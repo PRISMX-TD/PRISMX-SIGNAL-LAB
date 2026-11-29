@@ -30,7 +30,15 @@ export interface ProPrefs {
   // Whether the symbol card's sessions / spec sections are expanded (a collapse survives a reload)
   metaSess: boolean
   metaSpec: boolean
+  // 详情卡「技术指标」「区间表现」两段是否展开；techTf 是技术指标用的周期，chart = 跟随图表
+  // Whether the card's technicals / performance sections are expanded; techTf is the technicals
+  // timeframe, chart = follow the chart
+  metaTech: boolean
+  metaPerf: boolean
+  techTf: string
 }
+
+const TECH_TF_CODES = ['chart', '5', '15', '30', '60', '240', 'D', 'W']
 
 export const PANEL_MIN = 260
 export const PANEL_MAX = 520
@@ -48,6 +56,9 @@ export const DEFAULT_PRO_PREFS: ProPrefs = {
   wlPrice: true,
   metaSess: true,
   metaSpec: true,
+  metaTech: true,
+  metaPerf: true,
+  techTf: 'chart',
 }
 
 const clamp = (v: unknown, d: number, lo: number, hi: number) =>
@@ -67,6 +78,9 @@ export function normalizeProPrefs(raw: unknown): ProPrefs {
     wlPrice: typeof r.wlPrice === 'boolean' ? r.wlPrice : d.wlPrice,
     metaSess: typeof r.metaSess === 'boolean' ? r.metaSess : d.metaSess,
     metaSpec: typeof r.metaSpec === 'boolean' ? r.metaSpec : d.metaSpec,
+    metaTech: typeof r.metaTech === 'boolean' ? r.metaTech : d.metaTech,
+    metaPerf: typeof r.metaPerf === 'boolean' ? r.metaPerf : d.metaPerf,
+    techTf: typeof r.techTf === 'string' && TECH_TF_CODES.includes(r.techTf) ? r.techTf : d.techTf,
   }
 }
 

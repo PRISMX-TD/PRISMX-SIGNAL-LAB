@@ -72,7 +72,7 @@ import DrawToolsRow from '../components/charts/DrawToolsRow'
 import PositionMarkerToggle from '../components/charts/PositionMarkerToggle'
 import IntervalSeg from '../components/charts/IntervalSeg'
 import { useIndLayout, type IndLayoutUpdate } from '../components/charts/ind/useIndLayout'
-import type { IndLayout } from '../components/charts/ind/types'
+import { MAX_INSTANCES, type IndLayout } from '../components/charts/ind/types'
 import { defOf } from '../components/charts/ind/registry'
 import { MK_KEYS } from '../components/charts/ind/registry3'
 import { addInstance, normalizeLayout, removeInstance, updateInstance } from '../components/charts/ind/store'
@@ -119,6 +119,9 @@ import { useProPrefs, type ProLayout } from '../components/charts/pro/proPrefs'
 import ProTopBar from '../components/charts/pro/ProTopBar'
 import ProWidgets, { ProAlerts, ProDetails } from '../components/charts/pro/ProWidgets'
 import ProWatchlist from '../components/charts/pro/ProWatchlist'
+import ProTechPanel from '../components/charts/tech/ProTechPanel'
+import { ProTechMini } from '../components/charts/tech/ProTech'
+import '../styles/chart-tech.css'
 import ProDrawRail from '../components/charts/pro/ProDrawRail'
 import ProCommand, { type ProAction, type ProCommandMode } from '../components/charts/pro/ProCommand'
 import { ProDock, ProIsland, ProTabBar, type IslandEvent, type ProTab } from '../components/charts/pro/ProChrome'
@@ -1100,6 +1103,17 @@ export default function ChartsPage() {
     addIndicator(id)
   }, [addIndicator, isPro])
   const closeCmd = useCallback(() => { setCmd(null); focusChart() }, [focusChart])
+  // 「更多技术指标」完整面板：存的是打开时的周期，null = 没开。明细行「加到图表」带上评级用的参数。
+  // The full technicals panel: holds the timeframe it opened on, null = closed. A row's "add to chart"
+  // carries the rating's own inputs.
+  const [techTf, setTechTf] = useState<string | null>(null)
+  const closeTech = useCallback(() => setTechTf(null), [])
+  const addTechIndicator = useCallback((type: string, inputs: Record<string, number>) => {
+    if (defOf(type)?.pro && !isPro) { setTechTf(null); setSettingsOpen(true); return false }
+    if (!defOf(type) || activeInd.list.length >= MAX_INSTANCES) return false
+    updateActiveInd((l) => addInstance(l, type, { inputs })?.layout ?? l)
+    return true
+  }, [isPro, updateActiveInd, activeInd.list.length])
 
   // 返回手势 / 返回键（PWA 与 App）：先收掉最上面那层，再退出专业版，最后才离开图表页。
   // 弹窗类（ChartDialog / ChartPopover / ConfirmModal / 抽屉 / 全屏）各自已接管；这里补上图表页自己的
@@ -1691,7 +1705,7 @@ export default function ChartsPage() {
           width={proPrefs.panelW}
           onWidth={(px) => updatePro({ panelW: px })}
           watch={<ProWatchlist symbols={activeSymbols} active={activeSymbol} onSelect={pickSymbolPro} digitsFor={digitsFor} quotesDown={wsDisconnected} />}
-          details={<ProDetails symbol={activeSymbol} digits={decimals} dayStats={dayStats} fallback={lastPrice} stale={stale} down={wsDisconnected} timezone={cprefs.timezone} />}
+          details={<ProDetails symbol={activeSymbol} digits={decimals} dayStats={dayStats} fallback={lastPrice} stale={stale} down={wsDisconnected} timezone={cprefs.timezone} interval={activeInterval} onTechMore={setTechTf} />}
           data={dataWin}
           tree={<div ref={setTreeHost} className="pt-tree-host" />}
           trade={<>{ticket()}<AccountSummary account={activeAccount} /></>}
@@ -1764,6 +1778,9 @@ export default function ChartsPage() {
             <div className="term-sheet-body no-sb">
               {/* 手机「行情」抽屉用专业版同一张行情表（品种图标、多周期趋势、分组、列设置），
                   两边不再各长各的 / The phone sheet uses the pro terminal's quote table so the two stay in sync */}
+              {shownSheet === 'watchlist' && pro && (
+                <ProTechMini symbol={activeSymbol} interval={activeInterval} onMore={(tf) => { setSheet(null); setTechTf(tf) }} />
+              )}
               {shownSheet === 'watchlist' && (
                 <ProWatchlist
                   mobile
@@ -1825,6 +1842,9 @@ export default function ChartsPage() {
         />
       )}
 
+      {pro && techTf != null && activeSymbol && (
+        <ProTechPanel symbol={activeSymbol} digits={decimals} initialTf={techTf} onClose={closeTech} onAdd={addTechIndicator} />
+      )}
       {pro && (
         <ProCommand
           open={cmd != null}

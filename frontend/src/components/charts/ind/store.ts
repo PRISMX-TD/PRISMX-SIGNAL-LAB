@@ -230,7 +230,7 @@ export function migrateLegacy(flagsRaw: unknown, settingsRaw: unknown): IndLayou
 // ── 编辑操作（全部返回新对象）/ edits (all return a new layout) ──
 const CYCLE = ['#f5c451', '#38bdf8', '#a78bfa', '#22d3ee', '#fb7185', '#2ee07e', '#facc15', '#f472b6', '#ff6d00', '#2962ff']
 
-export function addInstance(l: IndLayout, type: string, at?: { pane?: string }): { layout: IndLayout; uid: string } | null {
+export function addInstance(l: IndLayout, type: string, at?: { pane?: string; inputs?: Record<string, unknown> }): { layout: IndLayout; uid: string } | null {
   const def = defOf(type)
   if (!def || l.list.length >= MAX_INSTANCES) return null
   const uid = newUid()
@@ -251,7 +251,7 @@ export function addInstance(l: IndLayout, type: string, at?: { pane?: string }):
     pane = `p${newUid()}`
     panes = [...panes, { id: pane, h: 1 }]
   }
-  const inst: IndInstance = { uid, type, inputs: { ...defaultInputs(def), ...(d?.inputs ?? {}) }, styles, pane }
+  const inst: IndInstance = { uid, type, inputs: { ...defaultInputs(def), ...(d?.inputs ?? {}), ...(at?.inputs ?? {}) } as IndInstance['inputs'], styles, pane }
   const recent = [type, ...l.recent.filter((x) => x !== type)].slice(0, 12)
   return { layout: { ...l, list: [...l.list, inst], panes, recent }, uid }
 }

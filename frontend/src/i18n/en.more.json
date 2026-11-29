@@ -2318,6 +2318,47 @@
       "close": "Close",
       "replay": "Replay this trade",
       "replayHint": "Play bar by bar from just before the entry"
+    },
+    "tech": {
+      "title": "Technicals",
+      "more": "More technicals",
+      "loading": "Calculating…",
+      "streak": "held for {{n}} bars",
+      "trail": "Recent rating trail",
+      "mtf": "Ratings by timeframe",
+      "following": "Following the chart ({{tf}}). Tap a timeframe above to pin it",
+      "pinned": "Pinned to {{tf}}. Tap it again to follow the chart",
+      "ai": "AI note",
+      "rule": "Moving averages are {{ma}}; oscillators are {{osc}}.",
+      "lean": {
+        "0": "strongly bearish",
+        "1": "bearish",
+        "2": "neutral",
+        "3": "bullish",
+        "4": "strongly bullish"
+      },
+      "disclaimer": "Derived from technical indicators, for reference only. Not investment advice.",
+      "perf": "Performance",
+      "adr": "Average daily range (14 d)",
+      "adrDone": "{{pct}}% covered today",
+      "osc": "Oscillators",
+      "ma": "Moving averages",
+      "summary": "Summary",
+      "colName": "Name",
+      "colValue": "Value",
+      "colAction": "Action",
+      "pivots": "Pivots",
+      "pivot": "Pivot",
+      "pk": {
+        "traditional": "Traditional",
+        "fibonacci": "Fibonacci",
+        "camarilla": "Camarilla",
+        "woodie": "Woodie",
+        "classic": "Classic"
+      },
+      "add": "Add to chart",
+      "added": "Added to chart",
+      "ichimokuBase": "Ichimoku base line"
     }
   },
   "winrate": {

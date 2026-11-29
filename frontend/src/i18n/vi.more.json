@@ -2318,6 +2318,47 @@
       "close": "Đóng",
       "replay": "Phát lại lệnh này",
       "replayHint": "Phát từng nến, bắt đầu ngay trước lúc vào lệnh"
+    },
+    "tech": {
+      "title": "Chỉ báo kỹ thuật",
+      "more": "Xem thêm chỉ báo kỹ thuật",
+      "loading": "Đang tính…",
+      "streak": "đã giữ {{n}} nến",
+      "trail": "Diễn biến đánh giá gần đây",
+      "mtf": "Đánh giá theo khung thời gian",
+      "following": "Theo khung của biểu đồ ({{tf}}). Chạm một khung ở trên để ghim",
+      "pinned": "Đã ghim {{tf}}. Chạm lần nữa để theo biểu đồ",
+      "ai": "AI nhận định",
+      "rule": "Đường trung bình {{ma}}; chỉ báo dao động {{osc}}.",
+      "lean": {
+        "0": "nghiêng mạnh về giảm",
+        "1": "nghiêng về giảm",
+        "2": "trung tính",
+        "3": "nghiêng về tăng",
+        "4": "nghiêng mạnh về tăng"
+      },
+      "disclaimer": "Tổng hợp từ các chỉ báo kỹ thuật, chỉ để tham khảo, không phải lời khuyên đầu tư.",
+      "perf": "Hiệu suất theo kỳ",
+      "adr": "Biên độ ngày trung bình (14 ngày)",
+      "adrDone": "Hôm nay đã đi {{pct}}%",
+      "osc": "Chỉ báo dao động",
+      "ma": "Đường trung bình động",
+      "summary": "Tổng hợp",
+      "colName": "Tên",
+      "colValue": "Giá trị",
+      "colAction": "Tín hiệu",
+      "pivots": "Điểm xoay",
+      "pivot": "Điểm xoay",
+      "pk": {
+        "traditional": "Truyền thống",
+        "fibonacci": "Fibonacci",
+        "camarilla": "Camarilla",
+        "woodie": "Woodie",
+        "classic": "Cổ điển"
+      },
+      "add": "Thêm vào biểu đồ",
+      "added": "Đã thêm vào biểu đồ",
+      "ichimokuBase": "Đường cơ sở Ichimoku"
     }
   },
   "winrate": {

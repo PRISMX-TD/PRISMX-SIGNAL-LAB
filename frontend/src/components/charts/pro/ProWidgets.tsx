@@ -21,6 +21,7 @@ import { PANEL_MAX, PANEL_MIN, useProPrefs, type ProWidget } from './proPrefs'
 import { IcBell, IcClose, IcData, IcDock, IcKeyboard, IcList, IcPlus, IcTrade, IcTree } from './icons'
 import { tzOffsetSec } from '../chartTime'
 import { convertSessions, fmtMin, useChartSpec, useSymbolSessions } from './symbolMeta'
+import { ProPerfCard, ProTechCard } from '../tech/ProTech'
 
 interface Props {
   widget: ProWidget | null
@@ -147,10 +148,11 @@ export default function ProWidgets({ widget, onWidget, width, onWidth, watch, de
 }
 
 // ── 品种详情卡 / symbol detail card ──
-// 大价格（大手 · 点位 · 末位）+ 涨跌幅、卖 / 买 / 点差三格、日内区间条（现价在区间里的位置）。
+// 大价格（大手 · 点位 · 末位）+ 涨跌幅、卖 / 买 / 点差三格、日内区间条（现价在区间里的位置），
+// 下面依次是技术指标、区间表现（components/charts/tech）、交易时段、合约规格四个可折叠段。
 // Big price (big figure · pips · last digit) + change, a sell / buy / spread trio, and the day
 // range bar with the live price's place in it.
-export function ProDetails({ symbol, digits, dayStats, fallback, stale, down, timezone = 'local' }: { symbol: string; digits: number; dayStats: DayStats | null; fallback: number; stale: boolean; down: boolean; timezone?: string }) {
+export function ProDetails({ symbol, digits, dayStats, fallback, stale, down, timezone = 'local', interval, onTechMore }: { symbol: string; digits: number; dayStats: DayStats | null; fallback: number; stale: boolean; down: boolean; timezone?: string; interval: string; onTechMore: (tf: string) => void }) {
   const { t } = useTranslation()
   const tt = (k: string) => String(t(k))
   const q = useGlobalQuote(symbol)
@@ -193,6 +195,8 @@ export function ProDetails({ symbol, digits, dayStats, fallback, stale, down, ti
         </div>
         <div className="pt-range-ends"><span>{f(lo)}</span><span>{f(hi)}</span></div>
       </div>
+      <ProTechCard symbol={symbol} interval={interval} onMore={onTechMore} />
+      <ProPerfCard symbol={symbol} />
       <ProSymbolMeta symbol={symbol} timezone={timezone} />
     </section>
   )

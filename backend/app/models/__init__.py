@@ -2721,3 +2721,19 @@ class PersonaPref(Base):
     loss_enabled = Column(Boolean, nullable=False, default=False)
     loss_fired_day = Column(String, nullable=True)
     updated_at = Column(DateTime, default=_now, onupdate=_now)
+
+
+class ChartTechNote(Base):
+    """技术评级的 AI 一句话解读（rev 59）。一行 = 一种评级状态（总评 / 均线 / 振荡三个档位 + RSI 区间 +
+    趋势强弱，共 750 种），不分品种、不分用户：同一种状态所有人看到同一句话。五种语言一次生成，存在
+    texts_json 里；过了保存期或提示词版本变了才重写。
+    AI one-liner for a technical-rating state (rev 59). One row per state (overall / MA / oscillator bands,
+    RSI zone, trend strength — 750 in all), shared by every symbol and user. All five languages are
+    written in one call and kept in texts_json until the row expires or the prompt version changes."""
+    __tablename__ = "chart_tech_notes"
+
+    sig = Column(String, primary_key=True)
+    texts_json = Column(Text, nullable=False)
+    model = Column(String, nullable=True)
+    prompt_ver = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime, default=_now)

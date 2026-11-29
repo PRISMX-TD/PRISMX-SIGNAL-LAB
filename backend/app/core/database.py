@@ -468,7 +468,11 @@ def _hash_legacy_api_tokens() -> None:
 #          新推送事件 persona_annual、loss_alert 进 ALWAYS_ON_EVENTS，不用补白名单。
 #          rev 58 — trading-report additions: new tables persona_annual_reports and persona_prefs via
 #          create_all. No ADD COLUMN, no backfill; the new push events are always on.
-CURRENT_SCHEMA_REV = 58
+# rev 59 — 技术评级 AI 解读（2026-11-30）：新表 chart_tech_notes（create_all 建表，一行一种评级状态的五语解读）。
+#          同 rev 58：无 ADD COLUMN、无回填；+1 只为让老库走一次完整迁移。
+#          rev 59 — technical-rating AI notes: new table chart_tech_notes via create_all (one row per rating
+#          state, five languages). No ADD COLUMN, no backfill.
+CURRENT_SCHEMA_REV = 59
 
 _SCHEMA_REV_KEY = "schema_rev"
 

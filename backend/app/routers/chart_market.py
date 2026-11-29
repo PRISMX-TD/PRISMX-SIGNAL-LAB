@@ -33,7 +33,7 @@ from app.core.database import get_db
 from app.core.strategy_limits import user_limiter
 from app.models import Candle, MT5Account
 from app.routers import chart as chart_router
-from app.services import chart_store, gateway_client, market_hours, quotes_store, shared_cache
+from app.services import chart_store, gateway_client, market_hours, quotes_store, shared_cache, tech_note
 # 服务端兜底的合约规模表与外汇判定，和收盘交易核对用的是同一张。
 # Server-side contract-size table and FX test, shared with the closed-trade plausibility check.
 from app.services.closed_trade_store import _CONTRACT_SIZE, _FX_CONTRACT_SIZE, _base_symbol, _is_fx
@@ -545,3 +545,29 @@ def chart_day_refs(
     """全部活跃品种的日内涨跌基准，全员同值、跨 worker 缓存 60 秒。普通 def：查库走线程池。
     Day-change refs for every active symbol; identical for everyone, cached 60 s across workers."""
     return shared_cache.cached_json(_DAY_REFS_KEY, _DAY_REFS_TTL, lambda: compute_day_refs(db))
+
+
+# ── 技术评级的 AI 一句话解读（rev 59）/ AI one-liner for a technical-rating state ──
+TECH_NOTE_RATE_LIMIT = "30/minute"
+
+
+@router.get("/chart/tech-note")
+@user_limiter.limit(TECH_NOTE_RATE_LIMIT)
+def chart_tech_note(
+    request: Request,
+    overall: int = Query(ge=0, le=4),
+    ma: int = Query(ge=0, le=4),
+    osc: int = Query(ge=0, le=4),
+    rsi: int = Query(ge=0, le=2),
+    adx: int = Query(ge=0, le=1),
+    db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id_light),
+):
+    """按评级状态取解读：参数全是档位编号（共 750 种组合），不带品种和价格，所以同一种状态人人同句。
+    没有解读（没配密钥 / 生成失败 / 输出不合格）时 texts 为 null，前端用规则句子。普通 def：生成走线程池。
+    The note for a rating state. Every parameter is a band index (750 combinations), no symbol or price,
+    so a state reads the same for everyone. texts is null when there is no note; the client falls back."""
+    return {
+        "sig": tech_note.signature(overall, ma, osc, rsi, adx),
+        "texts": tech_note.get_note(db, overall, ma, osc, rsi, adx),
+    }

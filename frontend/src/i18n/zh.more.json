@@ -2318,6 +2318,47 @@
       "close": "关闭",
       "replay": "回放这一单",
       "replayHint": "从开仓前开始，一根一根往后放"
+    },
+    "tech": {
+      "title": "技术指标",
+      "more": "更多技术指标",
+      "loading": "计算中…",
+      "streak": "已持续 {{n}} 根",
+      "trail": "最近的评级轨迹",
+      "mtf": "多周期评级",
+      "following": "跟随图表周期（{{tf}}），点上面的周期可固定",
+      "pinned": "已固定在 {{tf}}，再点一次恢复跟随图表",
+      "ai": "AI 解读",
+      "rule": "均线{{ma}}，振荡指标{{osc}}。",
+      "lean": {
+        "0": "强烈偏空",
+        "1": "偏空",
+        "2": "中性",
+        "3": "偏多",
+        "4": "强烈偏多"
+      },
+      "disclaimer": "由技术指标统计得出，仅供参考，不构成投资建议。",
+      "perf": "区间表现",
+      "adr": "日均波幅（14 日）",
+      "adrDone": "今日已走 {{pct}}%",
+      "osc": "振荡指标",
+      "ma": "移动平均线",
+      "summary": "总结",
+      "colName": "名称",
+      "colValue": "数值",
+      "colAction": "操作",
+      "pivots": "枢轴点",
+      "pivot": "枢轴",
+      "pk": {
+        "traditional": "传统",
+        "fibonacci": "斐波那契",
+        "camarilla": "卡玛利拉",
+        "woodie": "伍迪",
+        "classic": "经典"
+      },
+      "add": "加到图表",
+      "added": "已加到图表",
+      "ichimokuBase": "一目均衡基准线"
     }
   },
   "winrate": {

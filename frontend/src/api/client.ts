@@ -845,6 +845,12 @@ export const chartApi = {
   spec: (symbol: string) => request<ChartSymbolSpec>(`/chart/spec?symbol=${encodeURIComponent(symbol)}`),
   // 全部活跃品种的日内涨跌基准（后端缓存 60 秒）/ day-change refs for all active symbols (cached 60 s server-side)
   dayRefs: () => request<{ items: Record<string, ChartDayRef> }>('/chart/day-refs'),
+  // 技术评级的 AI 一句话解读：按评级状态取（档位编号，不带品种与价格），没有时 texts 为 null。
+  // AI one-liner for a technical-rating state (band indices only, no symbol or price); texts is null when absent.
+  techNote: (s: { overall: number; ma: number; osc: number; rsi: number; adx: number }) =>
+    request<{ sig: string; texts: Record<string, string> | null }>(
+      `/chart/tech-note?overall=${s.overall}&ma=${s.ma}&osc=${s.osc}&rsi=${s.rsi}&adx=${s.adx}`
+    ),
   // 图表布局：最多 30 份，每份 data ≤64KB。写入后推 WS CHART_LAYOUTS_UPDATE。
   // Chart layouts: at most 30, data ≤64KB each. Writes push WS CHART_LAYOUTS_UPDATE.
   listLayouts: () => request<{ layouts: ChartLayout[] }>('/chart/layouts'),

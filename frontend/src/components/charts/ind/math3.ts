@@ -470,11 +470,20 @@ export function performance(daily: Candle[], last: number, nowT: number, yearOf:
 
 // ── 技术评级（TradingView Technical Ratings 口径）/ technical ratings (TradingView's method) ──
 const sign = (b: boolean, s: boolean) => (b ? 1 : s ? -1 : 0)
-export function techRating(bars: Candle[]): { all: Out; ma: Out; osc: Out } {
+// 最后一根 K 线上每个成员指标的读数与信号（详情卡 / 完整面板用）。id 见 TECH_MA_IDS / TECH_OSC_IDS；
+// value 为 null 表示根数不够、这一项没参与平均。
+// Each member's reading and signal on the last bar (for the detail card and the full panel). A null
+// value means too few bars: the member took no part in the average.
+export interface TechItem { id: string; group: 'ma' | 'osc'; value: number | null; action: -1 | 0 | 1 | null }
+export const TECH_MA_LENS = [10, 20, 30, 50, 100, 200] as const
+export const TECH_MA_IDS = [...TECH_MA_LENS.flatMap((l) => [`sma${l}`, `ema${l}`]), 'vwma20', 'hma9', 'ichimoku'] as const
+export const TECH_OSC_IDS = ['rsi', 'stoch', 'cci', 'adx', 'ao', 'mom', 'macd', 'stochrsi', 'willr', 'bbp', 'uo'] as const
+export interface TechRating { all: Out; ma: Out; osc: Out; items: TechItem[] }
+export function techRating(bars: Candle[]): TechRating {
   const n = bars.length
   const close = bars.map((b) => b.c)
   const vol = bars.map((b) => b.v ?? 0)
-  const mas: Out[] = [10, 20, 30, 50, 100, 200].flatMap((l) => [sma(close, l), ema(close, l)])
+  const mas: Out[] = TECH_MA_LENS.flatMap((l) => [sma(close, l), ema(close, l)])
   mas.push(vwma(close, vol, 20), hma(close, 9))
   const ich = ichimoku(bars, 9, 26, 52)
   const r = rsi(close, 14)
@@ -492,49 +501,55 @@ export function techRating(bars: Candle[]): { all: Out; ma: Out; osc: Out } {
   const all = nulls(n)
   const maR = nulls(n)
   const oscR = nulls(n)
+  const items: TechItem[] = []
   const v = (x: Out, i: number) => x[i]
   for (let i = 1; i < n; i++) {
     const c = close[i]
+    const last = i === n - 1
     const up = s50[i] != null && c > (s50[i] as number)
     const dn = s50[i] != null && c < (s50[i] as number)
     // 均线组 / MA group
     const mr: number[] = []
-    for (const x of mas) { const y = v(x, i); if (y != null) mr.push(sign(y < c, y > c)) }
+    const or: number[] = []
+    // 记一项：参与平均，并在最后一根上留下读数 / record a member: joins the average, keeps its reading on the last bar
+    const put = (group: 'ma' | 'osc', id: string, value: number | null, sg: number | null) => {
+      if (sg != null) (group === 'ma' ? mr : or).push(sg)
+      if (last) items.push({ id, group, value: sg == null ? null : value, action: sg as -1 | 0 | 1 | null })
+    }
+    mas.forEach((x, k) => { const y = v(x, i); put('ma', TECH_MA_IDS[k], y, y == null ? null : sign(y < c, y > c)) })
     // 一目：基准线、转换线、云图都在价格下方且云为多 → 买 / Ichimoku
     const [cv, bs, la, lb] = [ich.conv[i], ich.base[i], i >= 26 ? ich.spanA[i - 26] : null, i >= 26 ? ich.spanB[i - 26] : null]
-    if (cv != null && bs != null && la != null && lb != null) {
-      mr.push(sign(la > lb && bs > la && cv > bs && c > cv, la < lb && bs < la && cv < bs && c < cv))
-    }
+    put('ma', 'ichimoku', bs, cv != null && bs != null && la != null && lb != null
+      ? sign(la > lb && bs > la && cv > bs && c > cv, la < lb && bs < la && cv < bs && c < cv) : null)
     // 振荡组 / oscillator group
-    const or: number[] = []
     const r0 = r[i]; const r1 = r[i - 1]
-    if (r0 != null && r1 != null) or.push(sign(r0 < 30 && r1 < r0, r0 > 70 && r1 > r0))
+    put('osc', 'rsi', r0, r0 != null && r1 != null ? sign(r0 < 30 && r1 < r0, r0 > 70 && r1 > r0) : null)
     const k = st.k[i]; const d = st.d[i]
-    if (k != null && d != null) or.push(sign(k < 20 && d < 20 && k > d, k > 80 && d > 80 && k < d))
+    put('osc', 'stoch', k, k != null && d != null ? sign(k < 20 && d < 20 && k > d, k > 80 && d > 80 && k < d) : null)
     const c0 = cc[i]; const c1 = cc[i - 1]
-    if (c0 != null && c1 != null) or.push(sign(c0 < -100 && c0 > c1, c0 > 100 && c0 < c1))
+    put('osc', 'cci', c0, c0 != null && c1 != null ? sign(c0 < -100 && c0 > c1, c0 > 100 && c0 < c1) : null)
     const ad = dm.adx[i]; const p0 = dm.plus[i]; const p1 = dm.plus[i - 1]; const m0 = dm.minus[i]; const m1 = dm.minus[i - 1]
-    if (ad != null && p0 != null && p1 != null && m0 != null && m1 != null) or.push(sign(ad > 20 && p1 < m1 && p0 > m0, ad > 20 && p1 > m1 && p0 < m0))
+    put('osc', 'adx', ad, ad != null && p0 != null && p1 != null && m0 != null && m1 != null
+      ? sign(ad > 20 && p1 < m1 && p0 > m0, ad > 20 && p1 > m1 && p0 < m0) : null)
     const a0 = a[i]; const a1 = a[i - 1]; const a2 = i >= 2 ? a[i - 2] : null
-    if (a0 != null && a1 != null && a2 != null) {
-      or.push(sign((a0 > 0 && a1 < 0) || (a0 > 0 && a1 > 0 && a0 > a1 && a2 > a1), (a0 < 0 && a1 > 0) || (a0 < 0 && a1 < 0 && a0 < a1 && a2 < a1)))
-    }
+    put('osc', 'ao', a0, a0 != null && a1 != null && a2 != null
+      ? sign((a0 > 0 && a1 < 0) || (a0 > 0 && a1 > 0 && a0 > a1 && a2 > a1), (a0 < 0 && a1 > 0) || (a0 < 0 && a1 < 0 && a0 < a1 && a2 < a1)) : null)
     const mo0 = m[i]; const mo1 = m[i - 1]
-    if (mo0 != null && mo1 != null) or.push(sign(mo0 > mo1, mo0 < mo1))
+    put('osc', 'mom', mo0, mo0 != null && mo1 != null ? sign(mo0 > mo1, mo0 < mo1) : null)
     const mc = md.macd[i]; const sg = md.signal[i]
-    if (mc != null && sg != null) or.push(sign(mc > sg, mc < sg))
+    put('osc', 'macd', mc, mc != null && sg != null ? sign(mc > sg, mc < sg) : null)
     const sk = sr.k[i]; const sd = sr.d[i]
-    if (sk != null && sd != null) or.push(sign(dn && sk < 20 && sd < 20 && sk > sd, up && sk > 80 && sd > 80 && sk < sd))
+    put('osc', 'stochrsi', sk, sk != null && sd != null ? sign(dn && sk < 20 && sd < 20 && sk > sd, up && sk > 80 && sd > 80 && sk < sd) : null)
     const w0 = wr[i]; const w1 = wr[i - 1]
-    if (w0 != null && w1 != null) or.push(sign(w0 < -80 && w0 > w1, w0 > -20 && w0 < w1))
+    put('osc', 'willr', w0, w0 != null && w1 != null ? sign(w0 < -80 && w0 > w1, w0 > -20 && w0 < w1) : null)
     const e0 = e13[i]; const e1 = e13[i - 1]
     if (e0 != null && e1 != null) {
       const bear0 = bars[i].l - e0; const bear1 = bars[i - 1].l - e1
       const bull0 = bars[i].h - e0; const bull1 = bars[i - 1].h - e1
-      or.push(sign(up && bear0 < 0 && bear0 > bear1, dn && bull0 > 0 && bull0 < bull1))
-    }
+      put('osc', 'bbp', bull0 + bear0, sign(up && bear0 < 0 && bear0 > bear1, dn && bull0 > 0 && bull0 < bull1))
+    } else put('osc', 'bbp', null, null)
     const u = uo[i]
-    if (u != null) or.push(sign(u > 70, u < 30))
+    put('osc', 'uo', u, u != null ? sign(u > 70, u < 30) : null)
     const avg = (x: number[]) => (x.length ? x.reduce((p, q) => p + q, 0) / x.length : null)
     const ma0 = avg(mr)
     const os0 = avg(or)
@@ -542,7 +557,7 @@ export function techRating(bars: Candle[]): { all: Out; ma: Out; osc: Out } {
     oscR[i] = os0
     all[i] = ma0 != null && os0 != null ? (ma0 + os0) / 2 : ma0 ?? os0
   }
-  return { all, ma: maR, osc: oscR }
+  return { all, ma: maR, osc: oscR, items }
 }
 
 // 评级档位：强卖 / 卖 / 中性 / 买 / 强买（TV 的 ±0.1、±0.5 分界）
