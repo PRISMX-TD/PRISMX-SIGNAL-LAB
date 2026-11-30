@@ -8,9 +8,9 @@ from app.models import ChartTechNote
 from app.services import tech_note
 from app.services.econ import deepseek
 
-GOOD = {"zh": "均线整体偏空，振荡指标中性。", "en": "Moving averages lean bearish while oscillators are neutral.",
-        "ja": "移動平均は弱気、オシレーターは中立です。", "th": "เส้นค่าเฉลี่ยโน้มไปทางขาลง ออสซิลเลเตอร์เป็นกลาง",
-        "vi": "Đường trung bình nghiêng về giảm, dao động trung tính."}
+GOOD = {"zh": "整体偏空，均线强烈偏空，振荡指标中性。", "en": "Overall bearish: moving averages are bearish, oscillators are neutral.",
+        "ja": "総合は弱気で、移動平均線は弱気、オシレーターは中立です。", "th": "ภาพรวมขาลง เส้นค่าเฉลี่ยเคลื่อนที่ขาลง ออสซิลเลเตอร์เป็นกลาง",
+        "vi": "Tổng thể giảm: đường trung bình động giảm, chỉ báo dao động trung tính."}
 
 
 class _Reply:
@@ -65,6 +65,10 @@ def test_no_key_returns_none_without_calling(db, monkeypatch):
     {**GOOD, "zh": "空" * 80},                          # 太长 / too long
     {k: v for k, v in GOOD.items() if k != "vi"},       # 缺语言 / missing language
     {**GOOD, "ja": ""},
+    {**GOOD, "zh": "整体偏多，MA 偏多，振荡指标偏多。"},                      # 没用固定叫法 / not the fixed term
+    {**GOOD, "vi": "Tổng thể tăng: đường trung bình tăng, dao động kế tăng."},
+    {**GOOD, "zh": "整体偏多，均线偏多，振荡指标偏多，两者不一致。"},          # 同向却说分歧 / same side called a disagreement
+    {**GOOD, "en": "Overall bullish: moving averages and oscillators are bullish but mixed."},
 ])
 def test_rejects_bad_output_and_backs_off(db, monkeypatch, bad):
     calls = []
@@ -73,6 +77,17 @@ def test_rejects_bad_output_and_backs_off(db, monkeypatch, bad):
     assert tech_note.get_note(db, 3, 3, 3, 1, 0) is None
     assert len(calls) == 1          # 十分钟内不重试 / no retry inside the back-off
     assert db.get(ChartTechNote, tech_note.signature(3, 3, 3, 1, 0)) is None
+
+
+def test_disagreement_wording_only_when_the_groups_are_opposed(db):
+    said = {**GOOD, "zh": "整体偏空，均线强烈偏空，振荡指标偏多，两者方向相反。",
+            "en": "Overall bearish: moving averages are strongly bearish, oscillators are bullish, and they point in opposite directions."}
+    assert tech_note.clean(said, 0, 3) == said          # 一组偏空一组偏多 / opposite sides
+    assert tech_note.clean(said, 3, 0) == said
+    assert tech_note.clean(said, 0, 2) is None          # 一组只是中性 / one group merely neutral
+    assert tech_note.clean(said, 4, 3) is None          # 同向 / same side
+    assert tech_note.clean(GOOD, 0, 2) == GOOD
+    assert tech_note.signature(1, 0, 2, 1, 1).startswith(f"v{tech_note.PROMPT_VER}:")
 
 
 def test_expired_row_is_rewritten_but_kept_when_the_rewrite_fails(db, monkeypatch):

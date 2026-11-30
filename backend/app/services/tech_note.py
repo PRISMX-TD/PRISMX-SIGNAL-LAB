@@ -9,7 +9,10 @@
 输出的限制（任何一条不满足就整条作废，前端退回规则生成的句子）：
 - 五种语言都要有，每种只能是一句话，长度有上限；
 - 不许出现数字（发出去的事实里本来就没有数字，出现了就是编的）；
-- 不许出现「建议 / 推荐 / 保证」这类给操作意见的词。
+- 不许出现「建议 / 推荐 / 保证」这类给操作意见的词；
+- 必须用每种语言固定的叫法称呼「均线」和「振荡指标」（TERMS，和界面上的标签一致）；
+- 只有均线和振荡指标一组偏多、一组偏空时才许说「方向相反」；其中一组只是中性时出现
+  「不一致 / 分歧 / 矛盾」这类词就作废（v2 起，v1 把「一组中性」也写成了分歧）。
 
 没配 DEEPSEEK_API_KEY、当天生成次数用完、或请求失败时返回 None；失败的状态十分钟内不再重试。
 
@@ -17,8 +20,9 @@ AI one-liner for a technical-rating state. The model never sees market numbers, 
 state (overall / MA / oscillator bands, RSI zone, trend strength — 750 states). Each state is written
 once, in five languages, into chart_tech_notes and then served verbatim to every symbol and user until
 the row expires or PROMPT_VER changes; a failed rewrite keeps the old text. Replies are rejected
-unless every language is present, one sentence, within the length cap, digit-free and free of
-advice wording. Returns None without a key, past the daily cap, or on failure (10-minute back-off).
+unless every language is present, one sentence, within the length cap, digit-free, free of
+advice wording, uses the fixed per-language names for the two groups (TERMS), and mentions a
+disagreement only when one group is on the buy side and the other on the sell side. Returns None without a key, past the daily cap, or on failure (10-minute back-off).
 """
 from __future__ import annotations
 
@@ -38,7 +42,7 @@ from app.services.econ import deepseek
 logger = logging.getLogger("prismx.tech_note")
 
 LANGS = ("zh", "en", "ja", "th", "vi")
-PROMPT_VER = 1
+PROMPT_VER = 2
 TTL_DAYS = 30
 # 每个 worker 每天最多新写多少条（全部状态也就 750 条）/ new notes per worker per day
 DAILY_CAP = 300
@@ -58,20 +62,60 @@ BANNED = (
     "khuyến nghị", "khuyên", "đảm bảo", "nên mua", "nên bán",
 )
 
+# 两组指标在每种语言里的固定叫法（和界面标签一致），文案里必须出现。小写比较。
+# Fixed per-language names of the two groups (same as the UI labels); a note must contain both. Lower-case.
+TERMS = {
+    "zh": ("均线", "振荡指标"),
+    "en": ("moving averages", "oscillators"),
+    "ja": ("移動平均線", "オシレーター"),
+    "th": ("เส้นค่าเฉลี่ยเคลื่อนที่", "ออสซิลเลเตอร์"),
+    "vi": ("đường trung bình động", "chỉ báo dao động"),
+}
+
+# 「两组打架」的说法：只有一组偏多、一组偏空时才许出现。小写比较。
+# Disagreement wording, allowed only when the two groups sit on opposite sides. Lower-case.
+DISAGREE = (
+    "不一致", "分歧", "矛盾", "背离", "相反", "相左", "冲突", "打架",
+    "disagree", "conflict", "diverg", "contradict", "opposite", "at odds", "mixed",
+    "一致していま", "一致しな", "対立", "乖離", "食い違", "逆方向", "相反",
+    "ขัดแย้ง", "สวนทาง", "ไม่สอดคล้อง", "ตรงข้าม", "ตรงกันข้าม",
+    "mâu thuẫn", "trái chiều", "trái ngược", "ngược chiều", "bất đồng", "phân kỳ", "không đồng",
+)
+
 _SYSTEM = (
     "You describe the current state of a technical-rating gauge inside a trading app, in ONE short sentence. "
     "You are given only category labels, never numbers: the overall rating, the moving-averages rating, "
     "the oscillators rating (each one of strong_sell, sell, neutral, buy, strong_buy), the RSI zone "
     "(oversold, neutral, overbought) and the trend strength from ADX (strong, weak_or_ranging). "
-    "Rules: describe, do not advise. Say what the moving averages and the oscillators lean towards, and add "
-    "the RSI zone or the trend strength only when it is not neutral / not weak. Point out when the two groups "
-    "disagree. Use the words bullish / bearish / neutral style wording (偏多 / 偏空 / 中性 in Chinese). "
+    "Describe, do not advise. Build the sentence from these parts, in this order, skipping a part when its "
+    "condition is not met: (1) the overall rating; (2) the moving-averages rating; (3) the oscillators rating; "
+    "(4) ONLY when one of the two groups is buy or strong_buy and the other is sell or strong_sell, that the two "
+    "groups point in opposite directions; (5) the RSI zone, ONLY when it is oversold or overbought; "
+    "(6) that the trend is strong, ONLY when trendStrength is strong. "
+    "A neutral group is not a disagreement: when either group is neutral, state it as neutral and never use "
+    "words such as disagree, diverge, conflict, mixed or contradict. Never mention a weak trend or a neutral RSI. "
+    "Use ONLY the fixed wording below, the same every time, and no synonyms. "
+    "zh: 整体 / 均线 / 振荡指标; strong_buy 强烈偏多, buy 偏多, neutral 中性, sell 偏空, strong_sell 强烈偏空; "
+    "opposite directions 方向相反; RSI 处于超买区 / RSI 处于超卖区; strong trend 趋势较强. "
+    "en: overall / moving averages / oscillators; strongly bullish, bullish, neutral, bearish, strongly bearish; "
+    "point in opposite directions; RSI is overbought / RSI is oversold; the trend is strong. "
+    "ja (always polite です・ます form): 総合 / 移動平均線 / オシレーター; 強い強気, 強気, 中立, 弱気, 強い弱気; "
+    "逆方向を示しています; RSI は買われすぎ / RSI は売られすぎ; トレンドは強いです. "
+    "th: ภาพรวม / เส้นค่าเฉลี่ยเคลื่อนที่ / ออสซิลเลเตอร์; ขาขึ้นแรง, ขาขึ้น, เป็นกลาง, ขาลง, ขาลงแรง; "
+    "ชี้สวนทางกัน; RSI อยู่ในโซน Overbought / RSI อยู่ในโซน Oversold; แนวโน้มแข็งแรง. "
+    "vi: tổng thể / đường trung bình động / chỉ báo dao động; tăng mạnh, tăng, trung tính, giảm, giảm mạnh; "
+    "trái chiều nhau; RSI ở vùng quá mua / RSI ở vùng quá bán; xu hướng mạnh. "
     "Never tell the reader to buy, sell, enter, hold or wait. No predictions, no prices, no digits at all, "
     "no symbol names, no emojis, no line breaks, no quotation marks. Exactly one sentence per language, "
     "at most 40 Chinese characters for zh and at most 25 words for the others. "
     "Write it in five languages: zh (Simplified Chinese), en (English), ja (Japanese), th (Thai), vi (Vietnamese). "
-    "Reply with one json object and nothing else, exactly these five string keys, for example: "
-    '{"zh": "均线整体偏空，振荡指标中性，下跌趋势较强。", "en": "...", "ja": "...", "th": "...", "vi": "..."}'
+    "Reply with one json object and nothing else, exactly these five string keys. Example for overall sell, "
+    "moving averages strong_sell, oscillators neutral, RSI neutral, trend strong: "
+    '{"zh": "整体偏空，均线强烈偏空，振荡指标中性，趋势较强。", '
+    '"en": "Overall bearish: moving averages are strongly bearish, oscillators are neutral, and the trend is strong.", '
+    '"ja": "総合は弱気で、移動平均線は強い弱気、オシレーターは中立、トレンドは強いです。", '
+    '"th": "ภาพรวมขาลง เส้นค่าเฉลี่ยเคลื่อนที่ขาลงแรง ออสซิลเลเตอร์เป็นกลาง และแนวโน้มแข็งแรง", '
+    '"vi": "Tổng thể giảm: đường trung bình động giảm mạnh, chỉ báo dao động trung tính và xu hướng mạnh."}'
 )
 
 _lock = threading.Lock()
@@ -95,8 +139,14 @@ def facts(overall: int, ma: int, osc: int, rsi: int, adx: int) -> dict:
     }
 
 
-def clean(data: object) -> dict | None:
+def opposed(ma: int, osc: int) -> bool:
+    """均线和振荡指标是否一组偏多、一组偏空。/ Whether the two groups sit on opposite sides."""
+    return (ma < 2 < osc) or (osc < 2 < ma)
+
+
+def clean(data: object, ma: int = 2, osc: int = 2) -> dict | None:
     """检查模型回复；合格返回五语字典，否则 None。/ Validate a reply; five-language dict or None."""
+    may_disagree = opposed(ma, osc)
     if not isinstance(data, dict):
         return None
     out: dict[str, str] = {}
@@ -111,6 +161,10 @@ def clean(data: object) -> dict | None:
             return None
         low = text.lower()
         if any(w in low for w in BANNED):
+            return None
+        if not all(term in low for term in TERMS[lang]):
+            return None
+        if not may_disagree and any(w in low for w in DISAGREE):
             return None
         out[lang] = text
     return out
@@ -158,7 +212,7 @@ def _generate(overall: int, ma: int, osc: int, rsi: int, adx: int) -> tuple[dict
     except deepseek.DeepSeekError as e:
         logger.warning("tech note failed: %s", e)
         return None, model
-    out = clean(reply.data)
+    out = clean(reply.data, ma, osc)
     if out is None:
         logger.warning("tech note rejected by output checks: %s", str(reply.data)[:300])
     return out, reply.model
