@@ -91,7 +91,7 @@
 
 /* ── 完整面板 / full panel ── */
 .tp-ov { align-items: center; padding: 24px 12px; }
-.tp {
+.tp-panel {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -153,7 +153,7 @@
 }
 @media (max-width: 767px) {
   .tp-ov { align-items: flex-end; padding: max(env(safe-area-inset-top, 0px), 28px) 0 0; }
-  .tp { width: 100%; max-height: 100%; border-radius: 18px 18px 0 0; }
+  .tp-panel { width: 100%; max-height: 100%; border-radius: 18px 18px 0 0; }
   .tp-hd { padding-left: 16px; }
   .tp-tabs { padding: 0 16px 10px; }
   .tp-body { padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
@@ -166,5 +166,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tg-needle, .tg-arc, .tc-adr-bar i { transition: none; }
-  .tp { animation: none; }
+  .tp-panel { animation: none; }
 }

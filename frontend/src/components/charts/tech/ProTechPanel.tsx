@@ -113,7 +113,7 @@ export default function ProTechPanel({ symbol, digits, initialTf, onClose, onAdd
 
   return createPortal(
     <div className="pt-cmd-ov tp-ov" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={boxRef} className="tp" role="dialog" aria-modal="true" aria-label={tt('charts.tech.title')} tabIndex={-1}
+      <div ref={boxRef} className="tp-panel" role="dialog" aria-modal="true" aria-label={tt('charts.tech.title')} tabIndex={-1}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}>
         <header className="tp-hd">
           <h2>{tt('charts.tech.title')}<small>{symbol}</small></h2>
