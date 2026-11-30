@@ -24,6 +24,7 @@ import asyncio
 import logging
 import time
 
+from app.core.config import settings
 from app.services import shared_state
 from app.services.connection_manager import manager
 from app.services.gateway_client import get_account as gw_get_account
@@ -162,9 +163,15 @@ def position_rows(login: str, positions, err: str) -> tuple[list[dict], bool]:
             logger.warning("Gateway 持仓读取失败 login=%s: %s", login, err)
         return [], False
 
+    # 是否本平台开的仓（开仓备注带平台前缀）。只用于界面标注「MT5 下单 · 不计入成绩」；
+    # 计分本身按订单表认仓位号，不看这里。前缀没配时一律当平台单。
+    # Whether the platform opened this position (comment carries the prefix). Display
+    # only, for the "placed in MT5 · not scored" tag; scoring matches the orders table.
+    prefix = (settings.GATEWAY_COMMENT_PREFIX or "").strip().upper()
     return [
         {
             "ticket": p.ticket,
+            "platform": (not prefix) or (p.comment or "").upper().startswith(prefix),
             "symbol": p.symbol,
             "side": p.side,
             "volume": p.volume,

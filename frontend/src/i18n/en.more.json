@@ -2537,6 +2537,7 @@
     "reverseHint": "Reverse-signal order: opposite side to the signal, TP and SL swapped"
   },
   "positions": {
+    "manualTag": "Placed in MT5 · not scored",
     "lots": "lots",
     "entry": "Entry",
     "current": "Current",
@@ -6709,7 +6710,7 @@
     },
     "title": "How returns are calculated",
     "hint": "Capital counts deposits only · trades below the floor don't count",
-    "lead": "Return = profit from counted trades ÷ capital. Weekly and monthly boards work the same way.",
+    "lead": "Return = profit from counted trades ÷ capital. Weekly and monthly boards work the same way. Only trades placed through this platform count; trades you place yourself in MT5 don't.",
     "formula": "Capital = balance at period start + deposits − withdrawals this period (a withdrawal first takes this period's trading profit, only the rest reduces capital; trading profit and loss never count as capital)",
     "case1": {
       "t": "Earn, then withdraw",

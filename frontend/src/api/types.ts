@@ -1627,6 +1627,8 @@ export interface Position {
   stopLoss?: number
   takeProfit?: number
   login?: string | null
+  // false = 用户在 MT5 里自己开的仓（不计入榜单 / 比赛成绩）；缺省当平台单
+  platform?: boolean
 }
 
 // 券商服务器上真实挂着的一张挂单（PENDING_ORDERS 推送，两条通道同一形状）。

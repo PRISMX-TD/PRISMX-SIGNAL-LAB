@@ -2537,6 +2537,7 @@
     "reverseHint": "Lệnh ngược tín hiệu: ngược chiều tín hiệu, đã hoán đổi TP và SL"
   },
   "positions": {
+    "manualTag": "Đặt trong MT5 · không tính thành tích",
     "lots": "lot",
     "entry": "Giá vào",
     "current": "Hiện tại",
@@ -3778,7 +3779,7 @@
     },
     "title": "Cách tính lợi nhuận",
     "hint": "Vốn chỉ tính tiền nạp · lệnh khi vốn chưa đủ ngưỡng không được tính",
-    "lead": "Lợi nhuận = tiền lãi của các lệnh được tính ÷ vốn. Bảng tuần và bảng tháng giống nhau.",
+    "lead": "Lợi nhuận = tiền lãi của các lệnh được tính ÷ vốn. Bảng tuần và bảng tháng giống nhau. Chỉ tính lệnh đặt qua nền tảng này; lệnh bạn tự đặt trong MT5 không được tính.",
     "formula": "Vốn = số dư đầu kỳ + tiền nạp trong kỳ − tiền rút trong kỳ (tiền rút trước hết trừ vào lãi trong kỳ, phần vượt mới giảm vốn; lãi lỗ giao dịch không tính là vốn)",
     "case1": {
       "t": "Lãi rồi rút",

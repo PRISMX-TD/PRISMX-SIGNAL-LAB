@@ -447,6 +447,7 @@ function PositionCard({ position: p, onActionDone, mobile = false, externalClosi
             <div className="pos-mc-sub">
               {fmtLots(p.volume)}<small>{t('positions.lots')}</small>
               {p.ticket ? <> · #{p.ticket}</> : null}
+              {p.platform === false ? <> · <span className="text-amber-400">{t('positions.manualTag')}</span></> : null}
             </div>
           </div>
           <div className={`pos-mc-pnl ${profitUp ? 'text-up' : 'text-down'}`}>
@@ -503,6 +504,7 @@ function PositionCard({ position: p, onActionDone, mobile = false, externalClosi
           <div className="mt-1 font-mono text-xs text-neutral-500">
             {fmtLots(p.volume)} {t('positions.lots')}
             {p.ticket ? ` · #${p.ticket}` : ''}
+            {p.platform === false ? <> · <span className="text-amber-400">{t('positions.manualTag')}</span></> : null}
           </div>
         </div>
         <div className="text-right">
