@@ -42,7 +42,7 @@ from app.services.econ import deepseek
 logger = logging.getLogger("prismx.tech_note")
 
 LANGS = ("zh", "en", "ja", "th", "vi")
-PROMPT_VER = 3
+PROMPT_VER = 4
 TTL_DAYS = 30
 # 每个 worker 每天最多新写多少条（全部状态也就 750 条）/ new notes per worker per day
 DAILY_CAP = 300
@@ -97,8 +97,11 @@ _SYSTEM = (
     "Use ONLY the fixed wording below, the same every time, and no synonyms. "
     "zh: 整体 / 均线 / 振荡指标; strong_buy 强烈偏多, buy 偏多, neutral 中性, sell 偏空, strong_sell 强烈偏空; "
     "opposite directions 方向相反; RSI 处于超买区 / RSI 处于超卖区; strong trend 趋势较强. "
-    "en: overall / moving averages / oscillators; strongly bullish, bullish, neutral, bearish, strongly bearish; "
-    "point in opposite directions; RSI is overbought / RSI is oversold; the trend is strong. "
+    "en (always this exact shape: Overall <rating>: moving averages are <rating>, oscillators are <rating>, "
+    "then any further parts, with a comma between parts and the word and before the last part; never write "
+    "Overall is, never drop are): overall / moving averages / oscillators; strongly bullish, bullish, neutral, "
+    "bearish, strongly bearish; "
+    "the two groups point in opposite directions; RSI is overbought / RSI is oversold; the trend is strong. "
     "ja (ONE sentence: only the final clause takes the polite です・ます ending, earlier clauses are joined with "
     "で or 、 and never end in です or ます): 総合 / 移動平均線 / オシレーター; 強い強気, 強気, 中立, 弱気, 強い弱気; "
     "両者は逆方向 (as the final clause 両者は逆方向です); RSI は買われすぎ / RSI は売られすぎ; トレンドは強い (final clause トレンドは強いです). "
