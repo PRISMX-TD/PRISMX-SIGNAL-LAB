@@ -499,11 +499,13 @@ class Settings(BaseSettings):
     # 群发每天（UTC 日）最多发多少封；0 = 不限。到了上限当天暂停、第二天自动接着发。
     # 2026-10-01 起账号是 Resend Pro：每月 5 万封、不限每天。1500 × 30 = 4.5 万，
     # 每月留出约 5000 封给找回密码——群发把月额度用光，忘了密码的人就收不到重置邮件。
-    # 换套餐时按「月额度 ÷ 30 再留一成」重算。
+    # 2026-12-01 起改为 0（不限）：管理员要求一次发完，Resend Pro 本身不限每天；
+    # 注意月额度仍是 5 万，发群发前留意 Resend 后台剩余量，别把找回密码的余量用光。
     # Daily (UTC) cap on broadcast sends; 0 = unlimited. Hitting it pauses until the
     # next day. On Resend Pro (50k/month, no daily limit) since 2026-10-01: 1500 × 30
     # = 45k, leaving ~5k a month for password resets.
-    BROADCAST_EMAIL_DAILY_CAP: int = 1500
+    # Set to 0 (unlimited) on 2026-12-01 at the admin's request; mind the monthly quota.
+    BROADCAST_EMAIL_DAILY_CAP: int = 0
     # 两封群发之间的间隔（秒）。Resend 默认限速每个团队每秒 10 次请求，且与找回密码
     # 共用；0.25 秒 = 每秒 4 次，给找回密码留足余量。1500 封约 6 分钟发完。
     # Gap between two broadcast sends. Resend allows 10 req/s per team, shared with
