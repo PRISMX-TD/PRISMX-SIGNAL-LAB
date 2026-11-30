@@ -42,7 +42,7 @@ from app.services.econ import deepseek
 logger = logging.getLogger("prismx.tech_note")
 
 LANGS = ("zh", "en", "ja", "th", "vi")
-PROMPT_VER = 2
+PROMPT_VER = 3
 TTL_DAYS = 30
 # 每个 worker 每天最多新写多少条（全部状态也就 750 条）/ new notes per worker per day
 DAILY_CAP = 300
@@ -99,8 +99,9 @@ _SYSTEM = (
     "opposite directions 方向相反; RSI 处于超买区 / RSI 处于超卖区; strong trend 趋势较强. "
     "en: overall / moving averages / oscillators; strongly bullish, bullish, neutral, bearish, strongly bearish; "
     "point in opposite directions; RSI is overbought / RSI is oversold; the trend is strong. "
-    "ja (always polite です・ます form): 総合 / 移動平均線 / オシレーター; 強い強気, 強気, 中立, 弱気, 強い弱気; "
-    "逆方向を示しています; RSI は買われすぎ / RSI は売られすぎ; トレンドは強いです. "
+    "ja (ONE sentence: only the final clause takes the polite です・ます ending, earlier clauses are joined with "
+    "で or 、 and never end in です or ます): 総合 / 移動平均線 / オシレーター; 強い強気, 強気, 中立, 弱気, 強い弱気; "
+    "両者は逆方向 (as the final clause 両者は逆方向です); RSI は買われすぎ / RSI は売られすぎ; トレンドは強い (final clause トレンドは強いです). "
     "th: ภาพรวม / เส้นค่าเฉลี่ยเคลื่อนที่ / ออสซิลเลเตอร์; ขาขึ้นแรง, ขาขึ้น, เป็นกลาง, ขาลง, ขาลงแรง; "
     "ชี้สวนทางกัน; RSI อยู่ในโซน Overbought / RSI อยู่ในโซน Oversold; แนวโน้มแข็งแรง. "
     "vi: tổng thể / đường trung bình động / chỉ báo dao động; tăng mạnh, tăng, trung tính, giảm, giảm mạnh; "
