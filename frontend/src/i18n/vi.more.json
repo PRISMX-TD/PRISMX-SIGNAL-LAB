@@ -2072,6 +2072,7 @@
       "dock": "Bảng giao dịch",
       "resize": "Kéo để chỉnh độ rộng bảng",
       "resizeDock": "Kéo để chỉnh chiều cao bảng giao dịch",
+      "resizeDet": "Kéo để chỉnh chiều cao danh sách và chi tiết, nhấp đúp để thu gọn hoặc mở rộng",
       "collapsePanel": "Thu gọn bảng",
       "details": "Chi tiết mã",
       "range": "Biên độ hôm nay",
@@ -2085,6 +2086,7 @@
       "offline": "Mất kết nối giá, đang kết nối lại…",
       "w": {
         "watch": "Danh sách theo dõi",
+        "details": "Chi tiết mã",
         "trade": "Giao dịch",
         "alerts": "Cảnh báo",
         "data": "Cửa sổ dữ liệu",

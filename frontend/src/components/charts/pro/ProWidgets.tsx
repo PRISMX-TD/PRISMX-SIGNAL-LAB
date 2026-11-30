@@ -1,5 +1,6 @@
-// 专业版终端右侧：最右一条图标栏 + 它左边可拖宽的面板。面板五种：
-//   自选（行情列表 + 当前品种详情卡）· 交易（下单票 + 账户）· 警报（列表，开关直接停 / 启）·
+// 专业版终端右侧：最右一条图标栏 + 它左边可拖宽的面板。面板六种：
+//   自选（行情列表 + 当前品种详情卡，中间的分隔条可上下拖，拖到底收起详情卡）· 品种详情（同一张卡单独占满一页）·
+//   交易（下单票 + 账户）· 警报（列表，开关直接停 / 启）·
 //   数据窗口（十字线那根的 OHLC / 对比 / 指标值，阶段 6）· 对象树（当前图的全部画线，阶段 6）。
 // 再点一次当前图标收起面板，图表变宽；宽度松手才存（拖动中只改本地样式）。
 // The pro terminal's right side: an icon strip on the far edge and a resizable panel beside
@@ -7,7 +8,7 @@
 // account) · alerts (list with inline stop / resume switches) · data window (OHLC / compare /
 // indicator values at the crosshair bar, phase 6) · object tree (the active chart's drawings, phase 6). Clicking the active icon again
 // collapses the panel and widens the chart; the width is saved on release only.
-import { useCallback, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChartAlert } from '../../../api/types'
 import { useGlobalQuote } from '../../../store/live'
@@ -17,8 +18,8 @@ import { EMPTY } from '../../../utils/format'
 import Switch from '../../Switch'
 import { splitPrice, type DayStats } from '../SymbolHeader'
 import { setAlertActive, useChartAlerts } from '../alert/alertStore'
-import { PANEL_MAX, PANEL_MIN, useProPrefs, type ProWidget } from './proPrefs'
-import { IcBell, IcClose, IcData, IcDock, IcKeyboard, IcList, IcPlus, IcTrade, IcTree } from './icons'
+import { DEFAULT_PRO_PREFS, DET_MAX, PANEL_MAX, PANEL_MIN, clampDet, useProPrefs, type ProWidget } from './proPrefs'
+import { IcBell, IcClose, IcData, IcDetail, IcDock, IcKeyboard, IcList, IcPlus, IcTrade, IcTree } from './icons'
 import { tzOffsetSec } from '../chartTime'
 import { convertSessions, fmtMin, useChartSpec, useSymbolSessions } from './symbolMeta'
 import { ProPerfCard, ProTechCard } from '../tech/ProTech'
@@ -44,6 +45,7 @@ interface Props {
 
 const ORDER: { id: ProWidget; icon: ReactNode }[] = [
   { id: 'watch', icon: <IcList size={19} /> },
+  { id: 'details', icon: <IcDetail size={19} /> },
   { id: 'trade', icon: <IcTrade size={19} /> },
   { id: 'alerts', icon: <IcBell size={19} /> },
   { id: 'data', icon: <IcData size={19} /> },
@@ -60,6 +62,21 @@ export default function ProWidgets({ widget, onWidget, width, onWidth, watch, de
   const [dragging, setDragging] = useState(false)
   const setW = (px: number) => { panelRef.current?.closest<HTMLElement>('.term-shell')?.style.setProperty('--pt-panel-w', `${px}px`) }
   const clampW = (v: number) => Math.round(Math.min(PANEL_MAX, Math.max(PANEL_MIN, v)))
+  // 自选页的上下分隔条：详情卡占面板高度的百分比，拖动中只写 CSS 变量，松手存偏好；拖到很小就收起（0）
+  // The watchlist split: the card's share of the panel height; dragging writes the CSS variable only and the
+  // release saves it; a very small share collapses the card (0)
+  const [prefs, updatePrefs] = useProPrefs()
+  const detPct = prefs.detPct
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const split = useRef<{ y0: number; p0: number; h: number; id: number } | null>(null)
+  const [splitting, setSplitting] = useState(false)
+  const paintDet = (p: number) => {
+    const el = bodyRef.current
+    if (!el) return
+    el.style.setProperty('--pt-det-h', `${p}%`)
+    el.classList.toggle('det-0', p === 0)
+  }
+  const splitAt = (d: { y0: number; p0: number; h: number }, y: number) => clampDet(d.p0 + ((d.y0 - y) / d.h) * 100)
 
   return (
     <>
@@ -108,11 +125,53 @@ export default function ProWidgets({ widget, onWidget, width, onWidth, watch, de
           {/* 三块内容都只在打开时挂载：下单票、自选各自订阅报价，收起就别再跟着跳价重渲染
               Each body mounts only while open: the ticket and watchlist subscribe to quotes */}
           {widget === 'watch' && (
-            <div className="pt-panel-body pt-watch">
+            <div ref={bodyRef} className={`pt-panel-body pt-watch ${detPct === 0 ? 'det-0' : ''}`} style={{ '--pt-det-h': `${detPct}%` } as CSSProperties}>
               <div className="pt-watch-list">{watch}</div>
+              <div
+                className={`pt-split ${splitting ? 'on' : ''}`}
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label={tt('charts.pro.resizeDet')}
+                title={tt('charts.pro.resizeDet')}
+                aria-valuenow={detPct}
+                aria-valuemin={0}
+                aria-valuemax={DET_MAX}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                  e.preventDefault()
+                  // 从收起状态按上键直接回到最小可见高度 / from collapsed, Up jumps to the smallest visible share
+                  const step = e.key === 'ArrowUp' ? 4 : -4
+                  updatePrefs({ detPct: detPct === 0 && step > 0 ? clampDet(16) : clampDet(detPct + step) })
+                }}
+                onDoubleClick={() => updatePrefs({ detPct: detPct === 0 ? DEFAULT_PRO_PREFS.detPct : 0 })}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return
+                  const h = bodyRef.current?.clientHeight ?? 0
+                  if (h <= 0) return
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  split.current = { y0: e.clientY, p0: detPct, h, id: e.pointerId }
+                  setSplitting(true)
+                }}
+                onPointerMove={(e) => {
+                  const d = split.current
+                  if (!d || d.id !== e.pointerId) return
+                  paintDet(splitAt(d, e.clientY))
+                }}
+                onPointerUp={(e) => {
+                  const d = split.current
+                  split.current = null
+                  setSplitting(false)
+                  if (!d || d.id !== e.pointerId) return
+                  const next = splitAt(d, e.clientY)
+                  if (next !== detPct) updatePrefs({ detPct: next })
+                }}
+                onPointerCancel={() => { split.current = null; setSplitting(false); paintDet(detPct) }}
+              />
               {details}
             </div>
           )}
+          {widget === 'details' && <div className="pt-panel-body pt-detpage">{details}</div>}
           {widget === 'trade' && <div className="pt-panel-body pt-trade no-sb">{trade}</div>}
           {widget === 'alerts' && <div className="pt-panel-body pt-alerts">{alerts}</div>}
           {widget === 'data' && <div className="pt-panel-body pt-data no-sb">{data}</div>}

@@ -11,8 +11,9 @@ export const PRO_PREFS_KEY = 'pro'
 
 export type ProLayout = 'classic' | 'pro'
 // data = 数据窗口，tree = 画线对象树（阶段 6）/ data = data window, tree = drawing object tree (phase 6)
-export type ProWidget = 'watch' | 'trade' | 'alerts' | 'data' | 'tree'
-export const PRO_WIDGETS: readonly ProWidget[] = ['watch', 'trade', 'alerts', 'data', 'tree']
+// details = 品种详情单独一页（自选页下半截的同一张卡，占满整个面板）/ details = the symbol card on a page of its own
+export type ProWidget = 'watch' | 'details' | 'trade' | 'alerts' | 'data' | 'tree'
+export const PRO_WIDGETS: readonly ProWidget[] = ['watch', 'details', 'trade', 'alerts', 'data', 'tree']
 
 export interface ProPrefs {
   layout: ProLayout
@@ -36,6 +37,9 @@ export interface ProPrefs {
   metaTech: boolean
   metaPerf: boolean
   techTf: string
+  // 自选页里详情卡占面板高度的百分比（拖分隔条改）；0 = 收起，只留行情列表
+  // The detail card's share of the watchlist panel height (drag the divider); 0 = collapsed, list only
+  detPct: number
 }
 
 const TECH_TF_CODES = ['chart', '5', '15', '30', '60', '240', 'D', 'W']
@@ -44,6 +48,9 @@ export const PANEL_MIN = 260
 export const PANEL_MAX = 520
 export const DOCK_MIN = 140
 export const DOCK_MAX = 520
+export const DET_MAX = 80
+// 拖到这个百分比以下就收起详情卡 / dragging below this share collapses the card
+export const DET_SNAP = 12
 
 export const DEFAULT_PRO_PREFS: ProPrefs = {
   layout: 'classic',
@@ -59,10 +66,13 @@ export const DEFAULT_PRO_PREFS: ProPrefs = {
   metaTech: true,
   metaPerf: true,
   techTf: 'chart',
+  detPct: 55,
 }
 
 const clamp = (v: unknown, d: number, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v))) : d
+
+export const clampDet = (v: number) => { const p = Math.round(Math.min(DET_MAX, Math.max(0, v))); return p < DET_SNAP ? 0 : p }
 
 export function normalizeProPrefs(raw: unknown): ProPrefs {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
@@ -81,6 +91,7 @@ export function normalizeProPrefs(raw: unknown): ProPrefs {
     metaTech: typeof r.metaTech === 'boolean' ? r.metaTech : d.metaTech,
     metaPerf: typeof r.metaPerf === 'boolean' ? r.metaPerf : d.metaPerf,
     techTf: typeof r.techTf === 'string' && TECH_TF_CODES.includes(r.techTf) ? r.techTf : d.techTf,
+    detPct: clampDet(clamp(r.detPct, d.detPct, 0, DET_MAX)),
   }
 }
 

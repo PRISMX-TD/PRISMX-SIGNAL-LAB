@@ -2072,6 +2072,7 @@
       "dock": "交易面板",
       "resize": "拖动调整面板宽度",
       "resizeDock": "拖动调整交易面板高度",
+      "resizeDet": "拖动调整行情与详情的高度，双击收起或展开详情",
       "collapsePanel": "收起面板",
       "details": "品种详情",
       "range": "今日区间",
@@ -2085,6 +2086,7 @@
       "offline": "行情连接中断，正在重连…",
       "w": {
         "watch": "自选",
+        "details": "品种详情",
         "trade": "交易",
         "alerts": "警报",
         "data": "数据窗口",

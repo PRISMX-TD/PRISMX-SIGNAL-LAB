@@ -1218,7 +1218,40 @@ svg.pt-ava { display: block; border-radius: 0; }
 /* ══ 阶段 6：右栏数据窗口 / 对象树、品种详情里的交易时段与合约规格 ══
    Phase 6: the data window / object tree widgets and the sessions / spec blocks in the detail card */
 /* 详情卡加了两节之后可能比面板高：卡片自己滚动，行情列表至少留 40% / the card may outgrow the panel: it scrolls itself, the list keeps ≥40% */
-.pt-watch .pt-det { max-height: 60%; overflow-y: auto; scrollbar-width: thin; }
+.pt-watch .pt-det { flex: 0 0 var(--pt-det-h, 55%); border-top: 0; overflow-y: auto; scrollbar-width: thin; }
+.pt-watch.det-0 .pt-det { display: none; }
+/* 自选页的上下分隔条：一直看得见一小段把手，悬停 / 拖动时变亮；拖到底收起详情卡，双击在收起与默认高度间切换
+   The watchlist split: a small grip is always visible and brightens on hover / drag; dragging to the bottom
+   collapses the card, a double click toggles between collapsed and the default height */
+.pt-split {
+  position: relative;
+  flex: 0 0 11px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  cursor: row-resize;
+  touch-action: none;
+}
+.pt-split::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-3);
+  opacity: 0.45;
+  transform: translateX(-50%);
+  transition: opacity var(--dur-fast) var(--ease-out), width var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.pt-split.on::after { width: 64px; background: var(--purple-hi); opacity: 1; }
+.pt-split:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .pt-split:hover::after { background: var(--purple-hi); opacity: 0.8; transition-delay: 0.12s; }
+}
+/* 品种详情单独一页：同一张卡占满面板，自己滚动 / the details page: the same card fills the panel and scrolls */
+.pt-detpage { overflow-y: auto; scrollbar-width: thin; }
+.pt-detpage .pt-det { border-top: 0; }
 .pt-meta { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .pt-meta-hd { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
 .pt-meta-hd::-webkit-details-marker { display: none; }

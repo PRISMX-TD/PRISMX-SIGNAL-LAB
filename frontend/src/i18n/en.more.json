@@ -2072,6 +2072,7 @@
       "dock": "Trading panel",
       "resize": "Drag to resize the panel",
       "resizeDock": "Drag to resize the trading panel",
+      "resizeDet": "Drag to resize the list and details, double-click to collapse or expand",
       "collapsePanel": "Collapse panel",
       "details": "Symbol details",
       "range": "Today's range",
@@ -2085,6 +2086,7 @@
       "offline": "Quotes disconnected, reconnecting…",
       "w": {
         "watch": "Watchlist",
+        "details": "Symbol details",
         "trade": "Trade",
         "alerts": "Alerts",
         "data": "Data window",
