@@ -96,3 +96,14 @@ describe('rowFromReceipt', () => {
     expect(rowFromReceipt(order({ action: 'CLOSE' }))).toBeNull()
   })
 })
+
+describe('overlayRows removed cap', () => {
+  it('keeps hiding a removed row past the added TTL until the server confirms', async () => {
+    const { OPTIMISTIC_REMOVED_TTL_MS } = await import('./optimisticRows')
+    const ov = createOverlay<Position>()
+    const p2 = pos(2)
+    ov.removed.set(rowKey(p2)!, 0)
+    expect(overlayRows([p2], ov, OPTIMISTIC_TTL_MS + 1)).toEqual([])
+    expect(overlayRows([p2], ov, OPTIMISTIC_REMOVED_TTL_MS + 1)).toEqual([p2])
+  })
+})

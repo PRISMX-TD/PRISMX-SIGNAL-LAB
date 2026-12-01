@@ -200,7 +200,10 @@ _TEXT = {
 
 
 @router.get("/i/{token}", response_class=HTMLResponse)
-async def share_image_page(token: str, lang: str = "zh"):
+# 审计 2026-12-01：HTML 页也按 IP 限流（与 .png 同一档），免得被当成验签 / 打点的免费靶子。
+# Audit 2026-12-01: the HTML page is IP-rate-limited too (same tier as the .png).
+@limiter.limit(RELAY_RATE)
+async def share_image_page(request: Request, token: str, lang: str = "zh"):
     """保存 / 分享页：在系统浏览器里打开。只放图和两个按钮，脚本内联、不引外部资源。
     Save / share page opened in the system browser: the image and two buttons, inline script only."""
     read_token(token)

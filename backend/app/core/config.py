@@ -395,6 +395,13 @@ class Settings(BaseSettings):
     # webhooks, the IPN, telemetry, unsubscribe and uploads live in admission.body_budget.
     REQUEST_BODY_MAX_BYTES: int = 1024 * 1024
     REQUEST_BODY_BULK_MAX_BYTES: int = 16 * 1024 * 1024
+    # /feed/* 单独的请求体上限（审计 2026-12-01）。最大的真实载荷是 EA 的全量回补：
+    # 品种数 × 6 个周期 × 500 根，每根约 70 字节——22 个品种也才 ~4.6MB；路由里 series ≤ 200、
+    # 每个 series ≤ 5000 根。8MB 留了余量，比原来共用桥接的 16MB 收紧一半。
+    # Separate body cap for /feed/* (audit 2026-12-01). The biggest real payload is the EA backfill:
+    # symbols x 6 intervals x 500 bars at ~70 bytes per bar, ~4.6MB even for 22 symbols; the route
+    # caps series at 200 and bars at 5000. 8MB keeps headroom while halving the shared 16MB.
+    REQUEST_BODY_FEED_MAX_BYTES: int = 8 * 1024 * 1024
 
     # MT5 Gateway（C# 程序，直接通过 Manager API 操作 MT5，不需要 bridge 轮询）。
     # Make Capital 用户的订单会走这条通道。
@@ -636,6 +643,22 @@ class Settings(BaseSettings):
     # no data, but the trading path is unaffected), so — unlike JWT_SECRET/
     # WEBHOOK_SECRET — this is not enforced as mandatory in production.
     EA_TOKEN: str = ""
+    # 审计 2026-12-01：行情 EA 与信号 EA 以前共用 EA_TOKEN，一处泄露两处都能写。下面两个是可选的
+    # 独立密钥；留空时回落到 EA_TOKEN，线上不改 .env 也照常工作（向后兼容）。
+    # · FEED_TOKEN：/feed/candles、/feed/quotes（X-EA-Token 头），以及 /webhook/trend 的 EA 那一路；
+    # · SIGNAL_WEBHOOK_TOKEN：/webhook/mt5-signal（body 的 secret）。
+    # Audit 2026-12-01: the market-feed EA and the signal EAs used to share EA_TOKEN, so one leak
+    # opened both. These optional secrets split them; empty falls back to EA_TOKEN, so production
+    # keeps working without an .env change (backward compatible).
+    # · FEED_TOKEN: /feed/candles, /feed/quotes (X-EA-Token header) and the EA path of /webhook/trend;
+    # · SIGNAL_WEBHOOK_TOKEN: /webhook/mt5-signal (body "secret").
+    FEED_TOKEN: str = ""
+    SIGNAL_WEBHOOK_TOKEN: str = ""
+    # 可选的行情品种白名单（逗号分隔，不带券商后缀，如 "XAUUSD,EURUSD"）。留空 = 不限名单，只做
+    # 格式校验（品种列表本来就跟着 EA 的 InpSymbols 走，写死会让 EA 加品种时被拒）。
+    # Optional feed symbol allowlist (comma-separated, no broker suffix). Empty = no list, format
+    # check only (the symbol set follows the EA's InpSymbols; hard-coding it would reject new ones).
+    FEED_SYMBOLS: str = ""
 
     # NOWPayments 加密货币支付 / Crypto payment gateway
     # API Key + IPN Secret（IPN 密钥仅在 NOWPayments 后台生成时展示一次!!）
@@ -1101,3 +1124,19 @@ if (
         " reach users connected to this process and charts are empty on the other workers. Go back"
         " to a single worker, or set REDIS_URL (e.g. redis://127.0.0.1:6379/0)."
     )
+
+
+def feed_token() -> str:
+    """行情接口的密钥：FEED_TOKEN，没配就用 EA_TOKEN。/ Feed secret: FEED_TOKEN, else EA_TOKEN."""
+    return settings.FEED_TOKEN or settings.EA_TOKEN
+
+
+def signal_webhook_token() -> str:
+    """MT5 信号 webhook 的密钥：SIGNAL_WEBHOOK_TOKEN，没配就用 EA_TOKEN。
+    MT5 signal webhook secret: SIGNAL_WEBHOOK_TOKEN, else EA_TOKEN."""
+    return settings.SIGNAL_WEBHOOK_TOKEN or settings.EA_TOKEN
+
+
+def feed_symbol_allowlist() -> frozenset[str]:
+    """FEED_SYMBOLS 解析成大写集合；空集合表示不限名单。/ FEED_SYMBOLS as an upper-case set; empty = no list."""
+    return frozenset(x.strip().upper() for x in (settings.FEED_SYMBOLS or "").split(",") if x.strip())

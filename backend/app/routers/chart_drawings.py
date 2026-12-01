@@ -31,14 +31,17 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.core.config import feed_symbol_allowlist
 from app.core.database import get_db
 from app.core.strategy_limits import user_limiter
-from app.models import ChartDrawing
+from app.models import Candle, ChartDrawing
+from app.services import quotes_store
+from app.services.symbol_aliases import symbol_match_set
 from app.services.connection_manager import manager
 from app.services.deps import get_current_user_id_light
 
@@ -53,6 +56,11 @@ DRAWINGS_MAX_BYTES = 512 * 1024
 DRAWINGS_MAX_COUNT = 500
 # 每个用户最多多少个品种有画线（行数上限）/ max symbol rows per user
 DRAWINGS_MAX_SYMBOLS = 300
+# 每个用户所有品种画线加起来的字节上限（审计 2026-12-01）。单行 512KB × 300 行理论上能到 150MB，
+# 这里把总量收在 5MB——正常用户几十个品种、每个几 KB，远到不了。
+# Per-user total across all symbols (audit 2026-12-01). 512KB x 300 rows could reach 150MB in
+# theory; 5MB total is far beyond a real user's dozens of symbols at a few KB each.
+DRAWINGS_MAX_TOTAL_BYTES = 5 * 1024 * 1024
 # 品种名：字母、数字、. _ - #，1~64 个字符（券商后缀如 XAUUSD.m、US30#）。不转大写——前端用什么
 # 键存就按什么键取，转了反而和本地已有的键对不上。
 # Symbol: letters, digits and . _ - #, 1-64 chars (broker suffixes like XAUUSD.m, US30#). Not
@@ -78,6 +86,52 @@ def _check_symbol(symbol: str) -> str:
                    "invalid symbol (letters, digits and . _ - # only, up to 64 characters)",
         )
     return symbol
+
+
+def _symbol_base(symbol: str) -> str:
+    """去掉券商后缀后的大写名：XAUUSD.m → XAUUSD，US30# → US30。/ Upper-case name without broker suffix."""
+    return re.split(r"[.#]", symbol.upper(), maxsplit=1)[0]
+
+
+def is_known_symbol(db: Session, symbol: str) -> bool:
+    """品种是否已知（审计 2026-12-01）：在行情报价里出现过、是别名表里的写法、在 FEED_SYMBOLS
+    名单里，或者库里有它的 K 线。都不满足就拒——否则任何字符串都能占一行。
+    报价快照为空（冷启动、行情还没来）时不拦，免得刚重启那几秒画线存不进去。阻塞调用（可能查库 / Redis）。
+    Whether the symbol is known (audit 2026-12-01): seen in the quote feed, an alias spelling, in
+    FEED_SYMBOLS, or has stored candles. Otherwise rejected, so arbitrary strings can't take rows.
+    An empty quote snapshot (cold start) fails open. Blocking (may hit the DB / Redis)."""
+    base = _symbol_base(symbol)
+    names = {symbol.upper(), base, *symbol_match_set(base)}
+    quoted = {str(q.get("symbol", "")).upper() for q in quotes_store.get_all()}
+    allow = feed_symbol_allowlist()
+    if not quoted and not allow:
+        return True
+    if names & (quoted | allow) or len(symbol_match_set(base)) > 1:
+        return True
+    return db.query(Candle.id).filter(Candle.symbol.in_(names)).limit(1).first() is not None
+
+
+def _lock_user(db: Session, user_id: str) -> None:
+    """Postgres 上按用户加事务级咨询锁，让"数行数 / 算总字节 → 插入"对同一用户串行，并发请求
+    不会一起越过上限；commit / rollback 自动释放。SQLite 没有这个函数，什么也不做（单写者）。
+    Per-user transaction-scoped advisory lock on Postgres so "count / sum then insert" is serial per
+    user and concurrent saves can't jointly overshoot the caps; released on commit/rollback.
+    No-op on SQLite (single writer)."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"chart_drawings:{user_id}"})
+
+
+def _other_rows_bytes(db: Session, user_id: str, symbol: str) -> int:
+    """该用户除这个品种外所有画线的字节数。Postgres 用 pg_column_size（存储大小，不用解 TOAST），
+    SQLite 用 length。/ Bytes of the user's drawings on other symbols: pg_column_size on Postgres
+    (stored size, no detoasting), length on SQLite."""
+    size = func.pg_column_size if db.get_bind().dialect.name == "postgresql" else func.length
+    total = (
+        db.query(func.coalesce(func.sum(size(ChartDrawing.data)), 0))
+        .filter(ChartDrawing.user_id == user_id, ChartDrawing.symbol != symbol)
+        .scalar()
+    )
+    return int(total or 0)
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -162,6 +216,14 @@ def save_drawings(db: Session, user_id: str, symbol: str, encoded: str, count: i
             db.commit()
         return None
 
+    _lock_user(db, user_id)
+    if _other_rows_bytes(db, user_id, symbol) + len(encoded.encode("utf-8")) > DRAWINGS_MAX_TOTAL_BYTES:
+        db.rollback()
+        raise HTTPException(
+            status_code=413,
+            detail=f"画线总量超过上限（所有品种合计 {DRAWINGS_MAX_TOTAL_BYTES // (1024 * 1024)}MB）/ "
+                   f"drawings exceed the total limit ({DRAWINGS_MAX_TOTAL_BYTES // (1024 * 1024)}MB across all symbols)",
+        )
     now = _now_ms()
     values = {"data": encoded, "count": count, "updated_at": now}
     if row_id is not None:
@@ -174,6 +236,7 @@ def save_drawings(db: Session, user_id: str, symbol: str, encoded: str, count: i
         db.query(func.count(ChartDrawing.id)).filter(ChartDrawing.user_id == user_id).scalar() or 0
     )
     if n_rows >= DRAWINGS_MAX_SYMBOLS:
+        db.rollback()
         raise HTTPException(
             status_code=422,
             detail=f"最多在 {DRAWINGS_MAX_SYMBOLS} 个品种上保存画线 / "
@@ -260,6 +323,10 @@ async def put_drawings(
     frontend compares updatedAt with its own PUT response and ignores a match)."""
     sym = _check_symbol(body.symbol)
     encoded = encode_drawings(body.drawings)
+    # 只在保存非空画线时查品种是否已知：删除（空数组）总要能做。
+    # Only non-empty saves require a known symbol; deleting (empty list) must always work.
+    if body.drawings and not await run_in_threadpool(is_known_symbol, db, sym):
+        raise HTTPException(status_code=422, detail="未知品种 / unknown symbol")
     updated = await run_in_threadpool(save_drawings, db, user_id, sym, encoded, len(body.drawings))
     updated_at = _iso(updated)
     await manager.push_to_client(user_id, {"type": WS_EVENT, "data": {"symbol": sym, "updatedAt": updated_at}})

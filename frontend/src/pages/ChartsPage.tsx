@@ -36,7 +36,8 @@
 // (components/charts/layout/). Cell 0 still uses the app-wide prefs (symbol, interval, indicators), and a
 // single chart mounts just that cell, exactly as before the split; the page's toolbars, hotkeys and
 // dialogs act on the active cell through ChartPaneHandle.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type RefObject } from 'react'
+import { lazyRetry } from '../utils/lazyRetry'
 import { useOverflowHint } from '../utils/useOverflowHint'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -52,8 +53,6 @@ import { useDialogA11y } from '../utils/useDialogA11y'
 import { pickDefaultAccount, useLastAccount } from '../utils/useLastAccount'
 import { useMediaQuery } from '../utils/useMediaQuery'
 import type { DrawLayerHandle } from '../components/charts/DrawLayer'
-import IndicatorDialog from '../components/charts/ind/IndicatorDialog'
-import IndicatorEditor from '../components/charts/ind/IndicatorEditor'
 import Toast from '../components/Toast'
 import Switch from '../components/Switch'
 import SymbolHeader from '../components/charts/SymbolHeader'
@@ -77,12 +76,9 @@ import { defOf } from '../components/charts/ind/registry'
 import { MK_KEYS } from '../components/charts/ind/registry3'
 import { addInstance, normalizeLayout, removeInstance, updateInstance } from '../components/charts/ind/store'
 import FullscreenToolbar from '../components/charts/FullscreenToolbar'
-import ChartSettingsDialog from '../components/charts/ChartSettingsDialog'
 import IntervalMenu from '../components/charts/IntervalMenu'
 import ChartTypeMenu from '../components/charts/ChartTypeMenu'
 import ChartBottomBar, { type RangeKey } from '../components/charts/ChartBottomBar'
-import GoToDateDialog from '../components/charts/GoToDateDialog'
-import ShortcutsDialog from '../components/charts/ShortcutsDialog'
 import QuickInput from '../components/charts/QuickInput'
 import ChartLoupe from '../components/charts/ChartLoupe'
 import ChartContextMenu, { type CtxState } from '../components/charts/ChartContextMenu'
@@ -105,8 +101,7 @@ import { readStorage } from '../utils/safeStorage'
 // 本页专属样式：跟着本页 chunk 按需加载，不进首屏的全站 CSS（见 styles/index.css 文件头）。
 import '../styles/terminal.css'
 import '../styles/chart-alerts.css'
-import AlertDialog, { type AlertInit } from '../components/charts/alert/AlertDialog'
-import AlertManager from '../components/charts/alert/AlertManager'
+import type { AlertInit } from '../components/charts/alert/AlertDialog'
 import { useChartAlerts } from '../components/charts/alert/alertStore'
 import { onChartAlertFired } from '../utils/chartAlertEvents'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -119,7 +114,6 @@ import { useProPrefs, type ProLayout } from '../components/charts/pro/proPrefs'
 import ProTopBar from '../components/charts/pro/ProTopBar'
 import ProWidgets, { ProAlerts, ProDetails } from '../components/charts/pro/ProWidgets'
 import ProWatchlist from '../components/charts/pro/ProWatchlist'
-import ProTechPanel from '../components/charts/tech/ProTechPanel'
 import { ProTechMini } from '../components/charts/tech/ProTech'
 import '../styles/chart-tech.css'
 import ProDrawRail from '../components/charts/pro/ProDrawRail'
@@ -134,8 +128,22 @@ import { createSyncBus } from '../components/charts/layout/syncBus'
 import { useChartLayouts } from '../components/charts/layout/useChartLayouts'
 import LayoutMenu from '../components/charts/layout/LayoutMenu'
 // 阶段 6：回放 / 对比 / 数据窗口 / phase 6: replay / compare / data window
-import { ReplayButton } from '../components/charts/replay/ReplayBar'
-import CompareDialog, { CompareButton } from '../components/charts/compare/CompareDialog'
+import ReplayButton from '../components/charts/replay/ReplayButton'
+import CompareButton from '../components/charts/compare/CompareButton'
+// 点开才用到的面板 / 弹窗按需加载（都是浮层或固定定位，Suspense 占位为 null 不会挤动布局）。
+// 图表本体、默认指标、常用画线工具仍是静态引入。
+// Panels / dialogs that only matter once opened are lazy-loaded (all overlays or fixed-position,
+// so a null Suspense fallback shifts nothing). The chart itself, default indicators and the
+// common drawing tools stay static.
+const IndicatorDialog = lazyRetry(() => import('../components/charts/ind/IndicatorDialog'), 'IndicatorDialog')
+const IndicatorEditor = lazyRetry(() => import('../components/charts/ind/IndicatorEditor'), 'IndicatorEditor')
+const ChartSettingsDialog = lazyRetry(() => import('../components/charts/ChartSettingsDialog'), 'ChartSettingsDialog')
+const GoToDateDialog = lazyRetry(() => import('../components/charts/GoToDateDialog'), 'GoToDateDialog')
+const ShortcutsDialog = lazyRetry(() => import('../components/charts/ShortcutsDialog'), 'ShortcutsDialog')
+const AlertDialog = lazyRetry(() => import('../components/charts/alert/AlertDialog'), 'AlertDialog')
+const AlertManager = lazyRetry(() => import('../components/charts/alert/AlertManager'), 'AlertManager')
+const ProTechPanel = lazyRetry(() => import('../components/charts/tech/ProTechPanel'), 'ProTechPanel')
+const CompareDialog = lazyRetry(() => import('../components/charts/compare/CompareDialog'), 'CompareDialog')
 import type { CompareHandle } from '../components/charts/compare/useCompare'
 import DataWindow from '../components/charts/datawin/DataWindow'
 import type { CandleColors as DwCandle } from '../components/charts/chartConfig'
@@ -1594,23 +1602,25 @@ export default function ChartsPage() {
         </div>
 
         {chartSetOpen && (
-          <ChartSettingsDialog
-            prefs={cprefs}
-            update={updatePrefs}
-            reset={resetPrefs}
-            candleColors={candleColors}
-            onCandleColors={changeCandleColors}
-            showCountdown={showCountdown}
-            onShowCountdown={setShowCountdown}
-            showPositions={showPositions}
-            onShowPositions={setShowPositions}
-            afterPlaceOpen={afterPlaceOpen}
-            onAfterPlaceOpen={setAfterPlaceOpen}
-            onClose={() => setChartSetOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <ChartSettingsDialog
+              prefs={cprefs}
+              update={updatePrefs}
+              reset={resetPrefs}
+              candleColors={candleColors}
+              onCandleColors={changeCandleColors}
+              showCountdown={showCountdown}
+              onShowCountdown={setShowCountdown}
+              showPositions={showPositions}
+              onShowPositions={setShowPositions}
+              afterPlaceOpen={afterPlaceOpen}
+              onAfterPlaceOpen={setAfterPlaceOpen}
+              onClose={() => setChartSetOpen(false)}
+            />
+          </Suspense>
         )}
-        {gotoOpen && <GoToDateDialog timezone={cprefs.timezone} onGo={(ts) => { void goToTime(ts) }} onClose={() => { setGotoOpen(false); focusChart() }} />}
-        {keysOpen && <ShortcutsDialog onClose={() => { setKeysOpen(false); focusChart() }} />}
+        {gotoOpen && <Suspense fallback={null}><GoToDateDialog timezone={cprefs.timezone} onGo={(ts) => { void goToTime(ts) }} onClose={() => { setGotoOpen(false); focusChart() }} /></Suspense>}
+        {keysOpen && <Suspense fallback={null}><ShortcutsDialog onClose={() => { setKeysOpen(false); focusChart() }} /></Suspense>}
         {drawOrder && (
           <ConfirmModal
             title={String(t('charts.trade.draftTitle'))}
@@ -1623,28 +1633,32 @@ export default function ChartsPage() {
           />
         )}
         {alertMgrOpen && (
-          <AlertManager
-            symbol={activeSymbol}
-            bid={alertBid}
-            onNew={() => openAlert({ price: quoteNow().bid ?? undefined })}
-            onEdit={(a, clone) => openAlert({ edit: a, clone })}
-            onPickSymbol={pickSymbolLoose}
-            onToast={showToast}
-            onClose={() => { setAlertMgrOpen(false); focusChart() }}
-          />
+          <Suspense fallback={null}>
+            <AlertManager
+              symbol={activeSymbol}
+              bid={alertBid}
+              onNew={() => openAlert({ price: quoteNow().bid ?? undefined })}
+              onEdit={(a, clone) => openAlert({ edit: a, clone })}
+              onPickSymbol={pickSymbolLoose}
+              onToast={showToast}
+              onClose={() => { setAlertMgrOpen(false); focusChart() }}
+            />
+          </Suspense>
         )}
         {alertInit && (
-          <AlertDialog
-            init={alertInit}
-            symbol={activeSymbol}
-            digits={decimals}
-            chartInterval={activeInterval}
-            indicators={shownList}
-            drawings={drawLayerRef.current?.getDrawings() ?? []}
-            bid={alertBid}
-            onClose={() => { setAlertInit(null); if (!alertMgrOpen) focusChart() }}
-            onSaved={(a, created) => showToast(String(t(created ? 'charts.alert.created' : 'charts.alert.saved', { msg: a.message })), 'success')}
-          />
+          <Suspense fallback={null}>
+            <AlertDialog
+              init={alertInit}
+              symbol={activeSymbol}
+              digits={decimals}
+              chartInterval={activeInterval}
+              indicators={shownList}
+              drawings={drawLayerRef.current?.getDrawings() ?? []}
+              bid={alertBid}
+              onClose={() => { setAlertInit(null); if (!alertMgrOpen) focusChart() }}
+              onSaved={(a, created) => showToast(String(t(created ? 'charts.alert.created' : 'charts.alert.saved', { msg: a.message })), 'success')}
+            />
+          </Suspense>
         )}
         {ctx && (
           <ChartContextMenu
@@ -1808,42 +1822,50 @@ export default function ChartsPage() {
       )}
 
       {indDialog.shown && (
-        <IndicatorDialog
-          closing={indDialog.closing}
-          layout={activeInd}
-          update={updateActiveInd}
-          isPro={isPro}
-          onAdd={addIndicator}
-          onClose={() => setSettingsOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <IndicatorDialog
+            closing={indDialog.closing}
+            layout={activeInd}
+            update={updateActiveInd}
+            isPro={isPro}
+            onAdd={addIndicator}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </Suspense>
       )}
 
       {indEditor.shown && (
-        <IndicatorEditor
-          uid={indEditor.shown}
-          closing={indEditor.closing}
-          layout={activeInd}
-          interval={activeInterval}
-          candle={candleColors}
-          symbols={activeSymbols}
-          onChange={(next) => updateActiveInd((l) => updateInstance(l, next.uid, () => next))}
-          onSaveDefault={(i) => updateActiveInd((l) => ({ ...l, defaults: { ...l.defaults, [i.type]: { inputs: i.inputs, styles: i.styles } } }))}
-          onClose={() => setEditUid(null)}
-        />
+        <Suspense fallback={null}>
+          <IndicatorEditor
+            uid={indEditor.shown}
+            closing={indEditor.closing}
+            layout={activeInd}
+            interval={activeInterval}
+            candle={candleColors}
+            symbols={activeSymbols}
+            onChange={(next) => updateActiveInd((l) => updateInstance(l, next.uid, () => next))}
+            onSaveDefault={(i) => updateActiveInd((l) => ({ ...l, defaults: { ...l.defaults, [i.type]: { inputs: i.inputs, styles: i.styles } } }))}
+            onClose={() => setEditUid(null)}
+          />
+        </Suspense>
       )}
 
       {cmpIdx != null && (
-        <CompareDialog
-          symbols={activeSymbols}
-          mainSymbol={paneSym(cmpIdx)}
-          entries={cg.panes[cmpIdx]?.compare ?? []}
-          onChange={(next) => onCompareChange(cmpIdx, next)}
-          onClose={() => { setCmpIdx(null); focusChart() }}
-        />
+        <Suspense fallback={null}>
+          <CompareDialog
+            symbols={activeSymbols}
+            mainSymbol={paneSym(cmpIdx)}
+            entries={cg.panes[cmpIdx]?.compare ?? []}
+            onChange={(next) => onCompareChange(cmpIdx, next)}
+            onClose={() => { setCmpIdx(null); focusChart() }}
+          />
+        </Suspense>
       )}
 
       {pro && techTf != null && activeSymbol && (
-        <ProTechPanel symbol={activeSymbol} digits={decimals} initialTf={techTf} onClose={closeTech} onAdd={addTechIndicator} />
+        <Suspense fallback={null}>
+          <ProTechPanel symbol={activeSymbol} digits={decimals} initialTf={techTf} onClose={closeTech} onAdd={addTechIndicator} />
+        </Suspense>
       )}
       {pro && (
         <ProCommand

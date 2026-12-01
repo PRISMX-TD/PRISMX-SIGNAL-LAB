@@ -20,10 +20,10 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.rate_limit import limiter
+from app.core.rate_limit import client_ip_key, limiter
 from app.models import Competition
 from app.schemas import PublicCompEventIn
-from app.services import shared_cache
+from app.services import shared_cache, shared_state
 from app.services.deps import get_db
 from app.services.gamification.public_board import (
     UUID_RE, build_public_payload, comp_public_eligible, featured_competition_id,
@@ -40,6 +40,23 @@ _NOT_FOUND = {"nf": 1}
 
 def _not_found() -> HTTPException:
     return HTTPException(404, MSG_PUBLIC_NOT_FOUND)
+
+
+# 漏斗打点去重（审计 2026-12-01）：同一个 IP（按 bucket_ip 分桶）对同一个目标在 FUNNEL_DEDUPE_SECONDS
+# 内只记一次——以前每次请求都 +1，刷新页面或脚本循环就能把转化数据刷到失真。用 shared_state，
+# 多 worker 共享；Redis 不可用时放行（宁可多记也不让打点接口报错）。
+# Funnel dedupe (audit 2026-12-01): one IP (bucketed by bucket_ip) counts once per target per
+# FUNNEL_DEDUPE_SECONDS; previously every request added one, so reloads or a script loop could
+# distort the funnel. Uses shared_state across workers; fails open if Redis errors.
+FUNNEL_DEDUPE_SECONDS = 30 * 60
+
+
+def _first_hit(request: Request, *target: str) -> bool:
+    try:
+        key = "funnel_dedupe:" + ":".join((client_ip_key(request), *(t or "" for t in target)))
+        return shared_state.incr_with_ttl(key, FUNNEL_DEDUPE_SECONDS) == 1
+    except Exception:  # noqa: BLE001 — 打点不能因去重出错而失败 / dedupe must never break the beacon
+        return True
 
 
 @router.get("/featured")
@@ -118,12 +135,14 @@ def open_account_redirect(
     # Validated on write already; checked again on the way out — http(s) only.
     if not is_http_url(url):
         raise _not_found()
-    record_funnel_event(db, comp.id, "open_account", chosen or "")
+    if _first_hit(request, "comp", comp.id, "open_account", chosen or ""):
+        record_funnel_event(db, comp.id, "open_account", chosen or "")
     return RedirectResponse(url, status_code=302)
 
 
 @router.post("/event", status_code=204)
 @limiter.limit(settings.RATE_LIMIT_INVITE_CLICK)
 def post_event(request: Request, body: PublicCompEventIn, db: Session = Depends(get_db)):
-    record_funnel_event(db, body.compId, body.step, body.ref)
+    if _first_hit(request, "comp", str(body.compId), str(body.step), str(body.ref or "")):
+        record_funnel_event(db, body.compId, body.step, body.ref)
     return Response(status_code=204)

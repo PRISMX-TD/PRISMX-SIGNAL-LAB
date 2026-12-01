@@ -1,8 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import localeGap from './scripts/locale-gap-plugin.mjs'
 
 export default defineConfig({
-  plugins: [react()],
+  // localeGap：ja/th/vi 只下载缺的英文键，见 scripts/locale-gap-plugin.mjs
+  // localeGap: ja/th/vi download only the English keys they lack (see that file).
+  plugins: [react(), localeGap()],
   server: {
     port: 5173,
     proxy: {

@@ -1610,7 +1610,7 @@ class OrderRequest(BaseModel):
     signalId: str | None = Field(default=None, max_length=64)
     symbol: str = Field(pattern=SYMBOL_PATTERN)
     side: Literal["BUY", "SELL"]
-    volume: float = Field(gt=0, le=10000)
+    volume: float = Field(gt=0, le=10000, allow_inf_nan=False)
     clientOrderId: str = Field(min_length=1, max_length=64)
     # 目标 MT5 账号 login（多账号时指定）/ target MT5 login (multi-account)
     mt5Login: str | None = Field(default=None, pattern=LOGIN_PATTERN)
@@ -1721,7 +1721,7 @@ class ClosePositionRequest(BaseModel):
     side: Literal["BUY", "SELL"]
     mt5Login: str | None = Field(default=None, pattern=LOGIN_PATTERN)
     # 平仓手数；省略或为 0 表示全平 / volume to close; omit or 0 means full close
-    volume: float | None = Field(default=None, ge=0, le=10000)
+    volume: float | None = Field(default=None, ge=0, le=10000, allow_inf_nan=False)
 
 
 class ModifyPositionRequest(BaseModel):

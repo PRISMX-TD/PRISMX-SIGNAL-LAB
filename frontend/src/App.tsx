@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useState, type ComponentType, type Re
 import { lazyRetry } from './utils/lazyRetry'
 import { onIdle, shouldSkipPrefetch } from './utils/idle'
 import { bootstrapApi, getToken } from './api/client'
-import { ensureMoreLocale, i18nReady, storedLang, syncLanguage } from './i18n'
+import { ensureMoreLocale, ensureStaffLocale, i18nReady, storedLang, syncLanguage } from './i18n'
 import { isHomeRoot, langFromPath, pageFromPath, type PageId } from './seo/meta'
 import {
   decidedHomeMode, demoteToLanding, markHomeView, releaseHomeHold, resolveHomeMode, type HomeMode,
@@ -64,11 +64,13 @@ type Preloadable<P> = ComponentType<P> & { preload: () => Promise<void> }
 function lazyPage<P extends object>(
   importer: () => Promise<{ default: ComponentType<P> }>,
   name: string,
-  opts?: { core?: boolean },
+  opts?: { core?: boolean; staff?: boolean },
 ): Preloadable<P> {
+  // { staff: true }：管理后台 / 客服台，另外再等员工语言包（i18n/staff/*.json）。
+  // { staff: true }: admin console / support desk, which also wait for the staff locale bundle.
   const factory = opts?.core
     ? importer
-    : () => Promise.all([importer(), ensureMoreLocale()]).then(([m]) => m)
+    : () => Promise.all([importer(), opts?.staff ? ensureStaffLocale() : ensureMoreLocale()]).then(([m]) => m)
   const Lazy = lazyRetry(factory, name) as unknown as ComponentType<P>
   let Loaded: ComponentType<P> | null = null
   let pending: Promise<void> | null = null
@@ -120,9 +122,9 @@ const OrdersPage = lazyPage(() => import('./pages/OrdersPage'), 'OrdersPage')
 const UpgradePage = lazyPage(() => import('./pages/UpgradePage'), 'UpgradePage')
 const DownloadPage = lazyPage(() => import('./pages/DownloadPage'), 'DownloadPage')
 const AccountPage = lazyPage(() => import('./pages/AccountPage'), 'AccountPage')
-const AdminPage = lazyPage(() => import('./pages/AdminPage'), 'AdminPage')
+const AdminPage = lazyPage(() => import('./pages/AdminPage'), 'AdminPage', { staff: true })
 // 客服台（设计 2026-10-17）/ support desk
-const SupportDeskPage = lazyPage(() => import('./components/support/SupportDeskPage'), 'SupportDeskPage')
+const SupportDeskPage = lazyPage(() => import('./components/support/SupportDeskPage'), 'SupportDeskPage', { staff: true })
 const SimulatorPage = lazyPage(() => import('./pages/SimulatorPage'), 'SimulatorPage')
 const StrategiesPage = lazyPage(() => import('./pages/StrategiesPage'), 'StrategiesPage')
 const AchievementsPage = lazyPage(() => import('./pages/AchievementsPage'), 'AchievementsPage')

@@ -245,7 +245,8 @@ class AdmissionMiddleware:
 _KB = 1024
 _SMALL_PREFIXES = (f"{_P}/webhook/", f"{_P}/telemetry/")
 _UPLOAD_PATHS = frozenset({f"{_P}/admin/upload-image", f"{_P}/tickets/upload-image", f"{_P}/share/image"})
-_BULK_PREFIXES = (f"{_P}/feed/", f"{_P}/bridge/")
+_FEED_PREFIX = f"{_P}/feed/"
+_BULK_PREFIXES = (f"{_P}/bridge/",)
 _TOO_LARGE = "请求体过大 / Request body too large"
 
 
@@ -264,6 +265,10 @@ def body_budget(path: str) -> int:
         return 16 * _KB
     if path in _UPLOAD_PATHS:
         return settings.UPLOAD_MAX_BYTES + 64 * _KB
+    # 行情单独一档（审计 2026-12-01）：路由里已限 series/bars 条数，8MB 足够，不必跟桥接共用 16MB。
+    # The feed gets its own tier (audit 2026-12-01): the route caps series/bars, 8MB is plenty.
+    if path.startswith(_FEED_PREFIX):
+        return min(settings.REQUEST_BODY_FEED_MAX_BYTES, settings.REQUEST_BODY_BULK_MAX_BYTES)
     if path.startswith(_BULK_PREFIXES):
         return settings.REQUEST_BODY_BULK_MAX_BYTES
     return settings.REQUEST_BODY_MAX_BYTES

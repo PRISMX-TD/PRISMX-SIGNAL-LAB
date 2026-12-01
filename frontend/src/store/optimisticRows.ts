@@ -23,6 +23,13 @@ import type { Order, PendingOrder, Position } from '../api/types'
 
 export const OPTIMISTIC_TTL_MS = 8000
 
+// removed 叠加项的上限更长：全平 / 撤单回执已经说没了，8 秒后服务器帧若还没跟上，行会
+// 「复活」再消失，比晚一点更糟。所以等服务器帧确认（那一行不见了）为止，最多 30 秒。
+// Removed entries get a longer cap: the receipt already said the row is gone, and letting
+// it reappear after 8s (then vanish again) is worse than waiting. They stay until a server
+// frame confirms the removal, capped at 30s.
+export const OPTIMISTIC_REMOVED_TTL_MS = 30_000
+
 /** 止损止盈：下单时填的值（回执里不带）。/ SL/TP as sent with the order (the receipt omits them). */
 export interface SlTp {
   stopLoss?: number | null
@@ -106,6 +113,7 @@ export function overlayRows<T extends { ticket?: number | null; login?: string |
   ov: OptimisticOverlay<T>,
   now: number,
   ttl = OPTIMISTIC_TTL_MS,
+  removedTtl = Math.max(ttl, OPTIMISTIC_REMOVED_TTL_MS),
 ): T[] {
   if (ov.added.size === 0 && ov.removed.size === 0) return server
   const present = new Set<string>()
@@ -114,7 +122,7 @@ export function overlayRows<T extends { ticket?: number | null; login?: string |
     if (k) present.add(k)
   }
   for (const [k, v] of ov.added) if (present.has(k) || now - v.at > ttl) ov.added.delete(k)
-  for (const [k, at] of ov.removed) if (!present.has(k) || now - at > ttl) ov.removed.delete(k)
+  for (const [k, at] of ov.removed) if (!present.has(k) || now - at > removedTtl) ov.removed.delete(k)
   if (ov.added.size === 0 && ov.removed.size === 0) return server
   const kept = ov.removed.size > 0
     ? server.filter((r) => {

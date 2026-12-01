@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.core.config import settings
+from app.core.config import feed_token, settings, signal_webhook_token
 from app.core.database import SessionLocal
 from app.core.rate_limit import client_ip_key, hit_limit, limiter
 from app.models import Signal, Trend
@@ -266,8 +266,11 @@ async def mt5_signal_webhook(request: Request, payload: TradingViewSignal, backg
     Authenticated with EA_TOKEN (shared with the market-feed EA) in the body's
     "secret" field; stored with source="mt5", otherwise identical pipeline.
     """
-    ok = bool(settings.EA_TOKEN) and secrets.compare_digest(
-        payload.secret.encode("utf-8"), settings.EA_TOKEN.encode("utf-8")
+    # 审计 2026-12-01：用 SIGNAL_WEBHOOK_TOKEN（没配就回落 EA_TOKEN），与行情 EA 的密钥分开。
+    # Audit 2026-12-01: SIGNAL_WEBHOOK_TOKEN (falling back to EA_TOKEN), split from the feed secret.
+    expected = signal_webhook_token()
+    ok = bool(expected) and secrets.compare_digest(
+        payload.secret.encode("utf-8"), expected.encode("utf-8")
     )
     _signal_gate(request, "mt5-signal", ok, "EA Token 无效 / invalid EA token")
 
@@ -302,8 +305,11 @@ def _valid_trend_secret(secret: str) -> bool:
         secret.encode("utf-8"), settings.WEBHOOK_SECRET.encode("utf-8")
     ):
         return True
-    if settings.EA_TOKEN and secrets.compare_digest(
-        secret.encode("utf-8"), settings.EA_TOKEN.encode("utf-8")
+    # 趋势由行情 EA 推送，所以认 FEED_TOKEN（没配就回落 EA_TOKEN）。
+    # Trend is pushed by the market-feed EA, so it takes FEED_TOKEN (falling back to EA_TOKEN).
+    expected = feed_token()
+    if expected and secrets.compare_digest(
+        secret.encode("utf-8"), expected.encode("utf-8")
     ):
         return True
     return False

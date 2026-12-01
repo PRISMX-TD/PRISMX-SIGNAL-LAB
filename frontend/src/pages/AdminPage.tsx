@@ -10,7 +10,8 @@
 // state sections hand to each other (users → email / assign / activity log, ops settings → the
 // invites tab's "is the trial on"). Each section reads and writes inside its own Panel; the real
 // permission boundary is the backend on every /admin/* endpoint.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazyRetry } from '../utils/lazyRetry'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
@@ -18,32 +19,9 @@ import { adminApi, adminSupportApi } from '../api/client'
 import { useAuth } from '../store/auth'
 import { useToast } from '../utils/useToast'
 import { Avatar } from '../components/support/supportUi'
-import ActivityLogPanel, { type LogsPreset } from '../components/admin/ActivityLogPanel'
-import AdminTicketsPanel from '../components/admin/AdminTicketsPanel'
-import AgentsPanel from '../components/admin/AgentsPanel'
-import AnnouncementsPanel from '../components/admin/AnnouncementsPanel'
-import CompetitionsPanel from '../components/admin/CompetitionsPanel'
-import EmailAutomationPanel from '../components/admin/EmailAutomationPanel'
-import EmailPanel from '../components/admin/EmailPanel'
-import EconCalendarPanel from '../components/admin/econ/EconCalendarPanel'
-import GamificationPanel from '../components/admin/GamificationPanel'
-import InviteLinksPanel from '../components/admin/InviteLinksPanel'
-import LuckyWheelPanel from '../components/admin/lucky/LuckyWheelPanel'
-import OpsSettingsPanel from '../components/admin/OpsSettingsPanel'
-import PlatformStrategiesPanel from '../components/admin/PlatformStrategiesPanel'
-import StrategyWinratePanel from '../components/admin/StrategyWinratePanel'
-import SystemSettingsPanel from '../components/admin/SystemSettingsPanel'
-import SystemStatusPanel from '../components/admin/SystemStatusPanel'
-import UsersPanel from '../components/admin/UsersPanel'
-import OverviewPanel from '../components/admin/overview/OverviewPanel'
+import type { LogsPreset } from '../components/admin/ActivityLogPanel'
 import UserDrawer, { UserDrawerContext, type UserDrawerActions } from '../components/admin/users/UserOverview'
 import UserQuickSearch from '../components/admin/users/UserQuickSearch'
-import ApprovalsPanel from '../components/admin/support/ApprovalsPanel'
-import AssignPanel from '../components/admin/support/AssignPanel'
-import PerformancePanel from '../components/admin/support/PerformancePanel'
-import ProgressPanel from '../components/admin/support/ProgressPanel'
-import StaffPanel from '../components/admin/support/StaffPanel'
-import TemplatesPanel from '../components/admin/support/TemplatesPanel'
 import { GroupIcon, IconReplay } from '../components/admin/console/consoleIcons'
 import {
   ADMIN_GROUPS,
@@ -56,6 +34,35 @@ import {
   type AdminSection,
 } from '../components/admin/console/sections'
 import '../styles/admin.css'
+
+// 每个分区的面板按需加载：进后台只下载当前分区，切到别的分区再拉那一块。
+// 用户抽屉 / Ctrl+K 搜索全局可用，保持静态引入。
+// Each section's panel is lazy-loaded: opening the console downloads only the current section,
+// others load when switched to. The user drawer / Ctrl+K search are global, so they stay static.
+const ActivityLogPanel = lazyRetry(() => import('../components/admin/ActivityLogPanel'), 'ActivityLogPanel')
+const AdminTicketsPanel = lazyRetry(() => import('../components/admin/AdminTicketsPanel'), 'AdminTicketsPanel')
+const AgentsPanel = lazyRetry(() => import('../components/admin/AgentsPanel'), 'AgentsPanel')
+const AnnouncementsPanel = lazyRetry(() => import('../components/admin/AnnouncementsPanel'), 'AnnouncementsPanel')
+const CompetitionsPanel = lazyRetry(() => import('../components/admin/CompetitionsPanel'), 'CompetitionsPanel')
+const EmailAutomationPanel = lazyRetry(() => import('../components/admin/EmailAutomationPanel'), 'EmailAutomationPanel')
+const EmailPanel = lazyRetry(() => import('../components/admin/EmailPanel'), 'EmailPanel')
+const EconCalendarPanel = lazyRetry(() => import('../components/admin/econ/EconCalendarPanel'), 'EconCalendarPanel')
+const GamificationPanel = lazyRetry(() => import('../components/admin/GamificationPanel'), 'GamificationPanel')
+const InviteLinksPanel = lazyRetry(() => import('../components/admin/InviteLinksPanel'), 'InviteLinksPanel')
+const LuckyWheelPanel = lazyRetry(() => import('../components/admin/lucky/LuckyWheelPanel'), 'LuckyWheelPanel')
+const OpsSettingsPanel = lazyRetry(() => import('../components/admin/OpsSettingsPanel'), 'OpsSettingsPanel')
+const PlatformStrategiesPanel = lazyRetry(() => import('../components/admin/PlatformStrategiesPanel'), 'PlatformStrategiesPanel')
+const StrategyWinratePanel = lazyRetry(() => import('../components/admin/StrategyWinratePanel'), 'StrategyWinratePanel')
+const SystemSettingsPanel = lazyRetry(() => import('../components/admin/SystemSettingsPanel'), 'SystemSettingsPanel')
+const SystemStatusPanel = lazyRetry(() => import('../components/admin/SystemStatusPanel'), 'SystemStatusPanel')
+const UsersPanel = lazyRetry(() => import('../components/admin/UsersPanel'), 'UsersPanel')
+const OverviewPanel = lazyRetry(() => import('../components/admin/overview/OverviewPanel'), 'OverviewPanel')
+const ApprovalsPanel = lazyRetry(() => import('../components/admin/support/ApprovalsPanel'), 'ApprovalsPanel')
+const AssignPanel = lazyRetry(() => import('../components/admin/support/AssignPanel'), 'AssignPanel')
+const PerformancePanel = lazyRetry(() => import('../components/admin/support/PerformancePanel'), 'PerformancePanel')
+const ProgressPanel = lazyRetry(() => import('../components/admin/support/ProgressPanel'), 'ProgressPanel')
+const StaffPanel = lazyRetry(() => import('../components/admin/support/StaffPanel'), 'StaffPanel')
+const TemplatesPanel = lazyRetry(() => import('../components/admin/support/TemplatesPanel'), 'TemplatesPanel')
 
 // 角标数字封顶，与客服后台一致 / badge cap, same as the support console
 const fmtBadge = (n: number | null) => (n ? (n >= 50 ? '50+' : String(n)) : null)
@@ -393,7 +400,10 @@ function AdminConsole({ section }: { section: AdminSection }) {
           {/* key=分区：换分区就重挂载，与原来切页签卸载面板的行为一致，也让淡入重播一次。
               key=section remounts on switch, as switching tabs used to, and replays the fade. */}
           <div key={section} className="adm-body adm-enter">
-            {content}
+            {/* 分区块加载中留出高度，免得页脚跳动 / hold some height while the section chunk loads */}
+            <Suspense fallback={<div className="adm-section-loading" style={{ minHeight: '60vh' }} aria-busy="true" />}>
+              {content}
+            </Suspense>
           </div>
         </div>
       </div>

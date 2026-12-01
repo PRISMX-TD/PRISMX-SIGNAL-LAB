@@ -12,6 +12,8 @@ ChartsPage's other endpoints.
 """
 import asyncio
 import logging
+import math
+import re
 import secrets
 import time
 from datetime import datetime, timezone
@@ -22,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import feed_symbol_allowlist, feed_token, settings
 from app.core.database import get_db
 from app.core.strategy_limits import user_limiter
 from app.models import Candle, User
@@ -86,9 +88,73 @@ FUTURE_SKEW_CORRECTION_THRESHOLD_SECONDS = 300
 
 
 def _valid_ea_token(token: str | None) -> bool:
-    if not settings.EA_TOKEN or not token:
+    # 审计 2026-12-01：用 FEED_TOKEN（没配就回落 EA_TOKEN），与信号 webhook 的密钥分开。
+    # Audit 2026-12-01: FEED_TOKEN (falling back to EA_TOKEN), separate from the signal webhook's.
+    expected = feed_token()
+    if not expected or not token:
         return False
-    return secrets.compare_digest(token.encode("utf-8"), settings.EA_TOKEN.encode("utf-8"))
+    return secrets.compare_digest(token.encode("utf-8"), expected.encode("utf-8"))
+
+
+# ---------- 行情数据校验（审计 2026-12-01）/ feed data validation (audit 2026-12-01) ----------
+# 品种名格式与 chart_market._SYMBOL_RE 一致（大写后）。品种集合本身跟着 EA 的 InpSymbols 走，
+# 不写死；配了 FEED_SYMBOLS 才按名单收。不合格的跳过并记日志，不让整批 500。
+# Symbol format matches chart_market._SYMBOL_RE (after upper-casing). The symbol set follows the
+# EA's InpSymbols and is not hard-coded; FEED_SYMBOLS, when set, is an allowlist. Rejects are
+# skipped and logged, never a 500 for the whole batch.
+_FEED_SYMBOL_RE = re.compile(r"^[A-Z0-9._#-]{1,32}$")
+# 一个 series 最多多少根：EA 全量回补 500 根、历史回填每批 2000 根（InpHistoryBatch），5000 留余量。
+# Bars per series: the EA backfill sends 500 and history seeding 2000 per batch; 5000 leaves headroom.
+FEED_MAX_BARS = 5000
+# 一次请求最多多少个 series：品种数 × 6 个周期（现在 7 × 6 = 42），200 够 33 个品种。
+# Series per request: symbols x 6 intervals (42 today); 200 covers 33 symbols.
+FEED_MAX_SERIES = 200
+# 单个报价相对上一次的跳变超过这个比例就丢弃（20%：外汇/黄金/原油/BTC 两次推送之间——最多几秒——
+# 正常不可能动这么多，周末跳空也远小于此）。连续被拒 FEED_QUOTE_JUMP_ACCEPT_AFTER 次就认为是
+# 真的换了价位，接受新价，避免一个坏的"上一次价格"把后面的真实报价永远挡住。
+# Drop a quote that moved more than 20% from the previous one (FX, gold, oil and BTC never move
+# that much between pushes seconds apart; weekend gaps are far smaller). After
+# FEED_QUOTE_JUMP_ACCEPT_AFTER consecutive rejections the new level is accepted, so one bad
+# "previous" price can't block real quotes forever.
+FEED_QUOTE_MAX_JUMP = 0.20
+FEED_QUOTE_JUMP_ACCEPT_AFTER = 5
+# 每个品种上一次接受的中间价、连续被拒次数（进程内；重启后第一条直接接受）。
+# Last accepted mid and consecutive-reject count per symbol (in-process; first quote after restart passes).
+_last_mid: dict[str, float] = {}
+_jump_rejects: dict[str, int] = {}
+
+
+def _feed_symbol_ok(symbol: str) -> bool:
+    if not _FEED_SYMBOL_RE.match(symbol):
+        return False
+    allow = feed_symbol_allowlist()
+    return not allow or symbol in allow
+
+
+def _bar_ok(b: dict) -> bool:
+    """OHLC 都是有限正数，且 high ≥ max(open, close)、low ≤ min(open, close)；成交量有限且不为负。
+    OHLC finite and positive, high >= max(open, close), low <= min(open, close); volume finite, >= 0."""
+    o, h, l, c, v = b["o"], b["h"], b["l"], b["c"], b.get("v", 0)
+    if not all(math.isfinite(x) and x > 0 for x in (o, h, l, c)):
+        return False
+    if not (math.isfinite(v) and v >= 0):
+        return False
+    return h >= max(o, c) and l <= min(o, c) and h >= l
+
+
+def _quote_jump_ok(symbol: str, bid: float, ask: float) -> bool:
+    mid = (bid + ask) / 2
+    prev = _last_mid.get(symbol)
+    if prev and abs(mid - prev) / prev > FEED_QUOTE_MAX_JUMP:
+        n = _jump_rejects.get(symbol, 0) + 1
+        if n < FEED_QUOTE_JUMP_ACCEPT_AFTER:
+            _jump_rejects[symbol] = n
+            logger.warning("feed quote dropped: %s mid %.6g vs last %.6g (%d in a row)", symbol, mid, prev, n)
+            return False
+        logger.warning("feed quote accepted after %d jumps: %s mid %.6g (was %.6g)", n, symbol, mid, prev)
+    _jump_rejects.pop(symbol, None)
+    _last_mid[symbol] = mid
+    return True
 
 
 # ---------- EA 写入 / EA write ----------
@@ -104,14 +170,14 @@ class FeedBar(BaseModel):
 class FeedSeries(BaseModel):
     symbol: str = Field(max_length=32)
     interval: str
-    bars: list[FeedBar] = []
+    bars: list[FeedBar] = Field(default_factory=list, max_length=FEED_MAX_BARS)
 
 
 class FeedRequest(BaseModel):
     # "backfill" 整段替换内存缓存 | "tick" 合并最新几根 | "history" 只落库
     # "backfill" replaces the cache | "tick" merges latest | "history" stores only
     mode: str
-    series: list[FeedSeries] = []
+    series: list[FeedSeries] = Field(default_factory=list, max_length=FEED_MAX_SERIES)
 
 
 # 每个(品种,周期)当前生效的纠偏量(秒)。用带迟滞的"同一挡位内取最小值"
@@ -397,7 +463,15 @@ async def feed_candles(
         if s.interval not in ALLOWED_INTERVALS:
             continue
         symbol = s.symbol.upper()
-        bars = [b.model_dump() for b in s.bars]
+        if not _feed_symbol_ok(symbol):
+            logger.warning("feed candles: unknown symbol %r skipped", symbol[:40])
+            continue
+        raw = [b.model_dump() for b in s.bars]
+        bars = [b for b in raw if _bar_ok(b)]
+        if len(bars) != len(raw):
+            logger.warning("feed candles: %s %s dropped %d invalid bars", symbol, s.interval, len(raw) - len(bars))
+        if not bars and raw:
+            continue
         interval_seconds = candle_store.INTERVAL_SECONDS.get(s.interval, 60)
         # history 批次只落库,不碰内存缓存也不求值策略,理由见本函数 docstring;
         # 纠偏也走只读那条,不能让历史批次擦掉实时链路的迟滞缓存(见 _apply_cached_skew)。
@@ -516,8 +590,9 @@ async def feed_candles(
 # ---------- EA 全局报价写入 / EA global quotes write ----------
 class FeedQuote(BaseModel):
     symbol: str = Field(max_length=32)
-    bid: float
-    ask: float
+    # 审计 2026-12-01：必须是有限正数。/ Audit 2026-12-01: finite and positive.
+    bid: float = Field(gt=0, allow_inf_nan=False)
+    ask: float = Field(gt=0, allow_inf_nan=False)
     digits: int | None = Field(default=None, ge=0, le=10)
     # 休市兜底：EA 在市场关闭、SymbolInfoDouble 读不到实时报价时,退回最后一次
     # 真实成交价继续推送(不然该品种会因收不到报价而被判定"不活跃"从网页消失),
@@ -531,7 +606,7 @@ class FeedQuote(BaseModel):
 
 
 class FeedQuotesRequest(BaseModel):
-    data: list[FeedQuote] = []
+    data: list[FeedQuote] = Field(default_factory=list, max_length=FEED_MAX_SERIES)
 
 
 @router.post("/feed/quotes")
@@ -543,7 +618,15 @@ async def feed_quotes(req: FeedQuotesRequest, x_ea_token: str | None = Header(de
     minimal."""
     if not _valid_ea_token(x_ea_token):
         raise HTTPException(status_code=401, detail="invalid EA token")
-    incoming = [{"symbol": q.symbol.upper(), "bid": q.bid, "ask": q.ask, "digits": q.digits, "closed": q.closed} for q in req.data]
+    incoming = []
+    for q in req.data:
+        sym = q.symbol.upper()
+        if not _feed_symbol_ok(sym):
+            logger.warning("feed quotes: unknown symbol %r skipped", sym[:40])
+            continue
+        if not _quote_jump_ok(sym, q.bid, q.ask):
+            continue
+        incoming.append({"symbol": sym, "bid": q.bid, "ask": q.ask, "digits": q.digits, "closed": q.closed})
     # 配了 Redis 时 update 是同步往返，经线程池跑 / blocking with Redis, so offloaded
     changed = await quotes_store.update_async(incoming)
     if changed:

@@ -8,7 +8,9 @@ Order presentation helpers, moved out of routers/orders.py so the service layer
 """
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, or_, update
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.config import settings
 from app.models import Order
@@ -121,6 +123,52 @@ def void_stale_order(o: Order, gateway: bool = False) -> None:
     gateway=True: a gateway-channel order; uses the outcome-unknown wording."""
     o.status = "FAILED"
     o.message = GATEWAY_STALE_ORDER_MESSAGE if gateway else STALE_ORDER_MESSAGE
+
+
+def conditional_order_update(db: Session, o: Order, values: dict, *extra_where) -> bool:
+    """条件更新一条订单：仅当它在库里仍是 PENDING（且满足 extra_where）时才写入 values。
+
+    返回 True = 本次真的改到了这一行（rowcount == 1），调用方才可以推送 / 发汇总；
+    False = 别的路径（回执、网关结果、另一轮清扫、撤单）已经先改了它，什么都不做。
+    这是 2026-12-01 审计 M1–M3 的共同底座：以前作废 / 撤单都是先把 ORM 行读进内存、
+    改属性、再按 id 无条件 flush，读与写之间若有一条 FILLED 落库，就会被这次 flush 覆盖。
+    改到了：把新值以「已提交」写回内存（不会再被 flush 一次）；没改到：把内存里的行作废，
+    下次读取拿库里的真实值。不提交事务。Postgres 与 SQLite 都按 rowcount 判定。
+
+    Conditionally update one order: values are written only while the row is still
+    PENDING in the database (plus any extra_where). Returns True when this call changed
+    the row (rowcount == 1) — only then may the caller push / send summaries; False means
+    another path (a receipt, a gateway result, another sweep, a cancel) got there first.
+    Shared base of the 2026-12-01 audit M1–M3: voids and cancels used to load the ORM row,
+    set attributes and flush unconditionally by id, overwriting a FILLED committed in
+    between. On success the new values are put back as committed state (never flushed
+    again); on a miss the in-memory row is expired so the next read sees the real value.
+    No commit. Decided by rowcount on both Postgres and SQLite.
+    """
+    stmt = (
+        update(Order)
+        .where(Order.id == o.id, Order.status == "PENDING", *extra_where)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    res = db.execute(stmt)
+    if res.rowcount == 1:
+        for k, v in values.items():
+            set_committed_value(o, k, v)
+        return True
+    db.expire(o)
+    return False
+
+
+def void_stale_order_if_pending(db: Session, o: Order, gateway: bool = False) -> bool:
+    """void_stale_order 的条件版本：只有库里仍是 PENDING 才置为 FAILED（不提交）。
+    返回是否真的作废了——只有 True 才能推 ORDER_UPDATE / 一键平仓汇总。
+    Conditional void_stale_order: FAILED only while still PENDING in the database (no
+    commit). Returns whether it actually voided; push only on True."""
+    return conditional_order_update(db, o, {
+        "status": "FAILED",
+        "message": GATEWAY_STALE_ORDER_MESSAGE if gateway else STALE_ORDER_MESSAGE,
+    })
 
 
 # 下单来源标签，写进券商单子的备注（comment）：跟信号 = SIG，个人策略 = STRAT，图表手动 = CHART。

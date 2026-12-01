@@ -59,7 +59,7 @@ from app.services.order_payload import (
     is_stale_pending,
     order_update_payload,
     serialize_order as _serialize,
-    void_stale_order,
+    void_stale_order_if_pending,
 )
 from app.services.pending_orders import gateway_logins, push_gateway_pending_orders, submit_to_main_loop
 from app.services import market_hours
@@ -476,8 +476,35 @@ def cancel_order(
                 "already dispatched for execution; wait for the result"
             ),
         )
-    order.status = "CANCELLED"
-    order.message = "用户已撤销 / Cancelled by user"
+    # 2026-12-01 审计 M3：上面两道检查读的是内存里的旧快照，读与写之间桥接可能刚领走它
+    # （delivered 落库）、网关可能刚标好「已下发」、回执可能刚落了 FILLED。所以真正的撤销是
+    # 一条条件 UPDATE：仍是 PENDING，并且「未下发」或「已超时」（与上面同一条规则）才写；
+    # rowcount=0 说明执行方先赢了，回 409，绝不再把一笔正在执行 / 已成交的单写成「已撤销」。
+    # Audit 2026-12-01 M3: the checks above read a stale in-memory snapshot; between
+    # read and write the bridge may have claimed it, the gateway marked it delivered, or a
+    # receipt recorded FILLED. The cancel itself is therefore a conditional UPDATE: still
+    # PENDING, and undelivered or stale (the same rule as above). rowcount 0 means the
+    # executor won: answer 409, never write "cancelled" over an executing / filled order.
+    from app.services.order_payload import conditional_order_update
+
+    stale_cutoff = (
+        datetime.now(timezone.utc) - timedelta(seconds=settings.ORDER_PENDING_TIMEOUT_SECONDS)
+    ).replace(tzinfo=None)
+    won = conditional_order_update(
+        db, order,
+        {"status": "CANCELLED", "message": "用户已撤销 / Cancelled by user"},
+        Order.user_id == user.id,
+        or_(Order.delivered.is_(False), Order.delivered.is_(None), Order.created_at < stale_cutoff),
+    )
+    if not won:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "指令已下发执行或已有结果，无法撤销，请等待回执 / "
+                "already dispatched for execution or settled; wait for the result"
+            ),
+        )
     db.commit()
     db.refresh(order)
     return _serialize(order)
@@ -630,29 +657,31 @@ _STALE_LOOKUPS_PER_PASS = 10
 _STALE_LOOKUP_TIMEOUT = 6.0
 
 
-def _settle_from_gateway(db: Session, o: Order) -> int:
-    """超时的网关 PENDING 单：先问网关这个 clientOrderId 到底有没有结果，有就按真实结果落库。
+def _lookup_gateway_result(o: Order) -> tuple[int, TradeRsp | None]:
+    """只问网关、不碰数据库：这条超时网关单的 clientOrderId 在网关那边有没有可采信的结果。
 
     只在网关明确答 status=done 时才采信，且 retcode 必须是 MT5 / 网关的正式返回码
     （或 ok=true）：网关内部异常（retcode=exception）、仍在执行（in_progress）、没有记录
-    （not_found）、旧网关不认识接口、连不上、超时——全部返回 False，调用方照旧走「结果未知」
-    文案。落库走 apply_trade_result，与下单当时收到同样回执时完全一致。网关那头只读。
-    返回 1 = 已按网关记录落库；0 = 网关答了但没有可采信的结果；-1 = 没问通（旧网关 / 连不上 /
-    超时 / 该动作没有幂等记录可查也算 0）。
-    Returns 1 settled, 0 answered without a usable verdict, -1 unreachable / old gateway.
-    A stale gateway PENDING order: ask the gateway what became of this clientOrderId and, if
-    it has a result, record the real outcome. Acted on only for status=done with a proper
-    retcode (or ok); every other answer — exception, in flight, unknown key, old gateway,
-    unreachable, slow — returns False and the caller keeps the "outcome unknown" wording.
-    Recording goes through apply_trade_result, identical to a live receipt.
+    （not_found）、旧网关不认识接口、连不上、超时——全部不采信，调用方照旧走「结果未知」文案。
+    返回 (1, rsp) = 有可采信结果；(0, None) = 网关答了但没有可采信的结果（该动作没有幂等
+    记录可查也算 0）；(-1, None) = 没问通（旧网关 / 连不上 / 超时）。
+    2026-12-01 审计 M1：拆成「问」与「落库」两步，问网关的这段不持有数据库事务，也不改
+    任何 ORM 行——落库由 _apply_gateway_settlement 以条件 UPDATE 完成。
+
+    Ask the gateway only, no database: does this stale gateway order's clientOrderId have
+    a usable result? Acted on only for status=done with a proper retcode (or ok); every
+    other answer is unusable and the caller keeps the "outcome unknown" wording. Returns
+    (1, rsp) usable; (0, None) answered without a verdict; (-1, None) unreachable / old
+    gateway. Audit 2026-12-01 M1: split "ask" from "record" so the network wait holds no
+    DB transaction and mutates no ORM row; recording is a conditional UPDATE.
     """
     action = _GATEWAY_RESULT_ACTIONS.get(o.action or "")
     if action is None or not o.client_order_id or not o.mt5_login:
-        return 0
+        return 0, None
     try:
         login = int(o.mt5_login)
     except (TypeError, ValueError):
-        return 0
+        return 0, None
 
     try:
         data = run_on_main_loop(
@@ -661,16 +690,16 @@ def _settle_from_gateway(db: Session, o: Order) -> int:
         )
     except Exception as e:
         logger.warning("查网关订单结果失败 %s: %s", o.client_order_id, e)
-        return -1
+        return -1, None
     if not data:
-        return -1
+        return -1, None
     if data.get("status") != "done":
-        return 0
+        return 0, None
 
     retcode = str(data.get("retcode", "") or "")
     trade_ok = bool(data.get("tradeOk"))
     if not trade_ok and not retcode.startswith("MT_RET_"):
-        return 0
+        return 0, None
 
     try:
         rsp = TradeRsp(
@@ -684,57 +713,141 @@ def _settle_from_gateway(db: Session, o: Order) -> int:
             replayed=True,
         )
     except (TypeError, ValueError):
-        return 0
+        return 0, None
+    return 1, rsp
 
-    apply_trade_result(o, rsp)
+
+def _apply_gateway_settlement(db: Session, o: Order, rsp: TradeRsp) -> bool:
+    """把网关的真实结果以条件 UPDATE 落库（仅当库里仍是 PENDING），返回是否真的落了。
+
+    结果先套在一份内存副本上（apply_trade_result 与下单当时收到同样回执完全一致），只把
+    变了的列写进 `UPDATE ... WHERE id=? AND status='PENDING'`。期间若回执 / 另一轮清扫 /
+    list_orders 已经先落了结果，rowcount=0，这里什么都不写、调用方也不推送——以前是改 ORM
+    属性后无条件 flush，会把别人刚提交的结果覆盖掉。不提交事务。
+    Record the gateway's real result with a conditional UPDATE (only while still PENDING);
+    returns whether it landed. The result is applied to an in-memory copy (same
+    apply_trade_result as a live receipt) and only changed columns go into
+    `UPDATE ... WHERE id=? AND status='PENDING'`. If a receipt / another sweep /
+    list_orders recorded first, rowcount is 0: nothing is written and the caller pushes
+    nothing — previously the ORM attributes were set and flushed unconditionally,
+    clobbering the other result. No commit.
+    """
+    from types import SimpleNamespace
+
+    from sqlalchemy import inspect as sa_inspect
+
     from app.services.gamification.stamp import is_stampable
-    if is_stampable(o.status, o.action) and o.trade_mode is None:
+    from app.services.order_payload import conditional_order_update
+
+    cols = [a.key for a in sa_inspect(Order).column_attrs]
+    before = {k: getattr(o, k) for k in cols}
+    scratch = SimpleNamespace(**before)
+    apply_trade_result(scratch, rsp)
+    values = {k: getattr(scratch, k) for k in cols if getattr(scratch, k) != before[k]}
+    values["status"] = scratch.status
+    if is_stampable(scratch.status, scratch.action) and before.get("trade_mode") is None:
         acc = gateway_account(db, o.mt5_login, o.user_id)
         if acc is not None and acc.trade_mode is not None:
-            o.trade_mode = acc.trade_mode
-    logger.info(
-        "超时订单按网关记录落库: %s %s -> %s (retcode=%s)",
-        o.action, o.client_order_id, o.status, retcode,
-    )
-    return 1
+            values["trade_mode"] = acc.trade_mode
+    landed = conditional_order_update(db, o, values)
+    if landed:
+        logger.info(
+            "超时订单按网关记录落库: %s %s -> %s (retcode=%s)",
+            o.action, o.client_order_id, values["status"], rsp.retcode,
+        )
+    else:
+        logger.info(
+            "超时订单已被别处落定，网关记录不再覆写 / already settled elsewhere: %s",
+            o.id,
+        )
+    return landed
+
+
+def _settle_from_gateway(db: Session, o: Order) -> int:
+    """超时的网关 PENDING 单：问网关 + 条件落库（保留给旧调用方）。
+    返回 1 = 已按网关记录落库；0 = 网关答了但没有可采信的结果，或已被别处落定；-1 = 没问通。
+    Stale gateway PENDING order: ask + conditional record (kept for older callers).
+    1 settled, 0 no usable verdict (or already settled elsewhere), -1 unreachable."""
+    verdict, rsp = _lookup_gateway_result(o)
+    if verdict != 1 or rsp is None:
+        return verdict
+    return 1 if _apply_gateway_settlement(db, o, rsp) else 0
 
 
 def _void_stale_orders(db: Session, stale: list[Order]) -> list[Order]:
-    """作废一批超时 PENDING 单，返回**实际被改动**的订单。
+    """作废一批超时 PENDING 单，返回**实际被改动**的订单（只有这些才可以推送 / 发汇总）。
 
-    网关通道的单先按 _settle_from_gateway 问一次网关，问到成交 / 拒绝就落真实结果；问不到
-    才走原来的 void_stale_order（网关文案「结果未知，先核对持仓」）。一次最多问
-    _STALE_LOOKUPS_PER_PASS 笔，某次问不通（网关不可达 / 旧网关）就不再问这一批的其余
-    订单，直接按未知处理——不让一批订单把数据库连接攥在网络等待上。超出额度的网关单
-    这一轮保持 PENDING，由下一轮清扫接着处理。不提交事务，由调用方提交。
-    Void a batch of stale PENDING orders; returns those actually changed. Gateway-channel
-    orders are first settled from the gateway's record; only unanswered ones fall back to
-    void_stale_order. Lookups are capped per pass and stop after the first unreachable
-    answer so a batch never pins a DB connection on network waits; gateway orders beyond
-    the cap stay PENDING for the next sweep. No commit.
+    网关通道的单先问一次网关（_lookup_gateway_result），问到成交 / 拒绝就落真实结果；问不到
+    才作废（网关文案「结果未知，先核对持仓」）。一次最多问 _STALE_LOOKUPS_PER_PASS 笔，某次
+    问不通（网关不可达 / 旧网关）就不再问这一批的其余订单，直接按未知处理。超出额度的网关
+    单这一轮保持 PENDING，由下一轮清扫接着处理。不提交事务，由调用方提交。
+
+    2026-12-01 审计 M1（作废覆盖新鲜结果）：
+      · 问网关之前先结束当前事务（只读，不作废已加载字段），网络等待期间不攥连接、不持锁；
+      · 每一笔的落库都是条件 UPDATE（WHERE id=? AND status='PENDING'），rowcount=1 才算
+        「本次改了」。回执 / 网关结果 / 另一轮清扫 / list_orders 抢先落定的，这里跳过，
+        不覆盖、不重复推送、不重复发一键平仓汇总；
+      · 不再改 ORM 属性等提交时无条件 flush。
+
+    Void a batch of stale PENDING orders; returns only those this call actually changed
+    (the only ones that may be pushed / summarised). Gateway orders are first settled from
+    the gateway's record; only unanswered ones are voided. Lookups are capped per pass and
+    stop after the first unreachable answer; gateway orders beyond the cap stay PENDING for
+    the next sweep. No commit.
+
+    Audit 2026-12-01 M1 (sweep overwrote fresh results): the read transaction is ended
+    before asking the gateway (fields kept loaded) so no connection or lock is held over the
+    network; every write is a conditional UPDATE (WHERE id=? AND status='PENDING') and counts
+    only at rowcount 1 — a row settled first by a receipt, a gateway result, another sweep or
+    list_orders is skipped, never overwritten, pushed or summarised twice; no ORM attribute is
+    left to an unconditional flush.
     """
     gw_pairs = _gateway_login_pairs(db, stale)
-    changed: list[Order] = []
-    lookups = 0
-    lookup_alive = True
+    # 先决定问哪些（纯内存），再一次性问完，最后逐条条件落库。
+    # Decide which to ask (memory only), ask them all, then record each conditionally.
+    plan: list[tuple[Order, bool, bool]] = []  # (order, is_gw, ask)
+    asks = 0
     for o in stale:
         is_gw = (o.user_id, o.mt5_login) in gw_pairs
-        if is_gw and o.action in _GATEWAY_RESULT_ACTIONS and lookup_alive:
-            if lookups >= _STALE_LOOKUPS_PER_PASS:
-                continue
-            lookups += 1
-            verdict = _settle_from_gateway(db, o)
-            if verdict == 1:
+        ask = is_gw and o.action in _GATEWAY_RESULT_ACTIONS
+        if ask:
+            if asks >= _STALE_LOOKUPS_PER_PASS:
+                continue  # 超额：留给下一轮 / over the cap: next sweep
+            asks += 1
+        plan.append((o, is_gw, ask))
+
+    if asks:
+        # 结束只读事务、归还连接，再去等网络；保留已加载字段，不为此再查库。
+        # End the read-only transaction (returning the connection) before the network
+        # wait; keep loaded fields so nothing is re-queried.
+        prev_expire = db.expire_on_commit
+        db.expire_on_commit = False
+        try:
+            db.commit()
+        finally:
+            db.expire_on_commit = prev_expire
+
+    results: dict[str, TradeRsp | None] = {}
+    lookup_alive = True
+    for o, _is_gw, ask in plan:
+        if not ask or not lookup_alive:
+            continue
+        verdict, rsp = _lookup_gateway_result(o)
+        results[o.id] = rsp if verdict == 1 else None
+        # -1 = 网关没问通：这一批后面的不再问。0 = 网关答了只是没有可采信的结果，后面的照常问。
+        # -1 = unreachable: stop asking for the rest of this batch. 0 = keep asking.
+        if verdict < 0:
+            lookup_alive = False
+
+    changed: list[Order] = []
+    for o, is_gw, _ask in plan:
+        rsp = results.get(o.id)
+        if rsp is not None:
+            if _apply_gateway_settlement(db, o, rsp):
                 changed.append(o)
-                continue
-            # -1 = 网关没问通：这一批后面的不再问。0 = 网关答了只是没有可采信的结果
-            # （没记录 / 仍在执行 / 内部异常），后面的照常问。
-            # -1 = unreachable: stop asking for the rest of this batch. 0 = it answered
-            # without a usable verdict; keep asking.
-            if verdict < 0:
-                lookup_alive = False
-        void_stale_order(o, gateway=is_gw)
-        changed.append(o)
+            continue
+        if void_stale_order_if_pending(db, o, gateway=is_gw):
+            changed.append(o)
     return changed
 
 
@@ -1186,13 +1299,38 @@ def close_position(
         )
 
     # 幂等 / idempotency by clientOrderId
-    existing = (
+    # 审计 L1（2026-12-01）：同一条 SELECT 顺带查这张仓位有没有在途的一键平仓子指令（不多加
+    # 语句）；有就 409，不再叠一条平仓——全平 + 部分平同时打到券商，部分平那条要么被拒、要么
+    # 在「部分成交」窗口里多平。先拿与 close_all.queue 共用的按用户事务级锁（Postgres；SQLite
+    # 空操作），检查与落库之间插不进一批新的。
+    # Audit L1: the same SELECT also looks for an in-flight close-all child on this
+    # position (no extra statement); if found, 409 instead of stacking another close.
+    # Takes close_all.queue's per-user transaction lock first (Postgres; no-op on
+    # SQLite) so no batch can be queued between this check and the insert.
+    close_all.lock_user_closes(db, user.id)
+    rows = (
         db.query(Order)
-        .filter(Order.user_id == user.id, Order.client_order_id == req.clientOrderId)
-        .first()
+        .filter(
+            Order.user_id == user.id,
+            or_(
+                Order.client_order_id == req.clientOrderId,
+                close_all.inflight_child_clause(req.mt5Login, req.ticket),
+            ),
+        )
+        .all()
     )
+    existing = next((r for r in rows if r.client_order_id == req.clientOrderId), None)
     if existing:
         return _serialize(existing)
+    if rows:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "该仓位正在一键平仓中，请等待结果 / "
+                "this position is already being closed by close-all; wait for the result"
+            ),
+        )
 
     mt5_login = _require_close_login(db, user.id, req.mt5Login)
     _assert_manage_market_open(db, user.id, mt5_login, req.symbol, account)

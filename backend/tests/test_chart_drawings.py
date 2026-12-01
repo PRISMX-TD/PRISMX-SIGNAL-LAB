@@ -288,7 +288,12 @@ def test_symbols_and_get_select_only_needed_columns(client, api_db):
         # 保存不读旧的 data / a save never reads the old data
         seen.clear()
         client.put("/api/chart/drawings", json={"symbol": "XAUUSD", "drawings": [_line(3)]})
-        assert seen and all("chart_drawings.data" not in _select_list(s) for s in seen)
+        # 5MB 总量检查是服务端聚合 sum(length(data))，只回一个整数，不算读 data；
+        # 只禁止把 data 列本身选出来。
+        # The 5 MB total check aggregates server-side (one integer back), so only a bare
+        # selected data column counts as reading it.
+        bare = re.compile(r"(?<![\w(])chart_drawings\.data(?![\w)])")
+        assert seen and all(not bare.search(_select_list(s)) for s in seen)
     finally:
         event.remove(api_db.get_bind(), "before_cursor_execute", _hook)
 

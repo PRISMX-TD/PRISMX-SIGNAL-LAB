@@ -8,7 +8,7 @@
 // page keeps accounts and trading, both shells, the watchlist, dialogs and the chart prefs; its toolbars,
 // hotkeys and context menu act on the active cell through ChartPaneHandle. With one chart the page mounts
 // a single cell that looks and behaves exactly as before the split.
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
+import { Suspense, forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import type { IChartApi, LogicalRange, Time } from 'lightweight-charts'
 import { useTranslation } from 'react-i18next'
 import type { Order, Quote } from '../../api/types'
@@ -57,11 +57,17 @@ import type { IndInstance } from './ind/types'
 import type { LegendStore } from './legendStore'
 import type { OhlcStore } from './ohlcStore'
 import type { ReplayApi } from './useChartData'
-import ReplayBar from './replay/ReplayBar'
-import ReplaySelectOverlay from './replay/ReplaySelectOverlay'
 import { useCompare, type CompareHandle } from './compare/useCompare'
 import CompareLegend from './compare/CompareLegend'
-import EconEventsLayer from './events/EconEventsLayer'
+import { lazyRetry } from '../../utils/lazyRetry'
+// 回放控制条 / 选起点浮层 / 财经事件徽章按需加载：都是叠在图上的绝对定位层，
+// Suspense 占位为 null 不挤动布局。财经事件层只在开关打开时才渲染（也就才下载）。
+// Replay bar / start-picker overlay / econ event badges load on demand: all absolutely
+// positioned over the chart, so a null fallback shifts nothing. The econ layer renders (and
+// downloads) only while its switch is on.
+const ReplayBar = lazyRetry(() => import('./replay/ReplayBar'), 'ReplayBar')
+const ReplaySelectOverlay = lazyRetry(() => import('./replay/ReplaySelectOverlay'), 'ReplaySelectOverlay')
+const EconEventsLayer = lazyRetry(() => import('./events/EconEventsLayer'), 'EconEventsLayer')
 import { useChartSpec } from './pro/symbolMeta'
 
 // ── 按账户过滤的持仓 / 挂单（页面的停靠区也用）/ positions / pending orders scoped to an account (the page's dock uses them too) ──
@@ -846,18 +852,20 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
         />
       )}
       {/* 财经事件徽章（主图底部；悬停 / 点按出卡片，卡片走 body portal）/ econ event badges (card in a body portal) */}
-      {drawReady && (
-        <EconEventsLayer
-          chart={chartRef.current}
-          series={seriesRef.current as never}
-          symbol={symbol}
-          enabled={cprefs.events.econ}
-          minImportance={cprefs.events.minImp}
-          timezone={cprefs.timezone}
-          theme={env.themeName}
-          getBarTimes={getBarTimes}
-          colors={env.dirColors}
-        />
+      {drawReady && cprefs.events.econ && (
+        <Suspense fallback={null}>
+          <EconEventsLayer
+            chart={chartRef.current}
+            series={seriesRef.current as never}
+            symbol={symbol}
+            enabled={cprefs.events.econ}
+            minImportance={cprefs.events.minImp}
+            timezone={cprefs.timezone}
+            theme={env.themeName}
+            getBarTimes={getBarTimes}
+            colors={env.dirColors}
+          />
+        </Suspense>
       )}
       {p.zoomOn && drawReady && (
         <ProZoomBox
@@ -870,9 +878,11 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
       {/* K 线回放：选起点遮罩 + 底部控制条（Shift+→ / Shift+↓ 只在焦点在这一格时生效）
           Bar replay: the start-picking overlay + the bottom control bar (hotkeys only while focus is in this cell) */}
       {replay.selecting && drawReady && chartRef.current && (
-        <ReplaySelectOverlay chart={chartRef.current} getBarTimes={getBarTimes} replay={replay} fmtTime={drawFmtTime} timezone={cprefs.timezone} />
+        <Suspense fallback={null}>
+          <ReplaySelectOverlay chart={chartRef.current} getBarTimes={getBarTimes} replay={replay} fmtTime={drawFmtTime} timezone={cprefs.timezone} />
+        </Suspense>
       )}
-      {replayActive && <ReplayBar replay={replay} fmtTime={drawFmtTime} scopeRef={chartBoxRef} />}
+      {replayActive && <Suspense fallback={null}><ReplayBar replay={replay} fmtTime={drawFmtTime} scopeRef={chartBoxRef} /></Suspense>}
 
       {/* 多图：每格右上角的最大化 / 还原（标题双击同效）/ multi: maximise / restore at each cell's top right (same as double-clicking the title) */}
       {multi && (

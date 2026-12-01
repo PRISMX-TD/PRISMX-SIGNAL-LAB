@@ -33,6 +33,13 @@ import thCore from './th.json'
 import thMore from './th.more.json'
 import viCore from './vi.json'
 import viMore from './vi.more.json'
+// 员工包：只有管理后台 / 客服台会拉（App.tsx 的 lazyPage { staff: true }）。
+// Staff bundles: fetched only by the admin console / support desk ({ staff: true } in lazyPage).
+import zhStaff from './staff/zh.json'
+import enStaff from './staff/en.json'
+import jaStaff from './staff/ja.json'
+import thStaff from './staff/th.json'
+import viStaff from './staff/vi.json'
 import type { OrderAction, OrderStatus } from '../api/types'
 
 function flat(o: object, p = '', out: Record<string, unknown> = {}): Record<string, unknown> {
@@ -50,9 +57,12 @@ const zc = flat(zhCore)
 const zm = flat(zhMore)
 const ec = flat(enCore)
 const em = flat(enMore)
+const zs = flat(zhStaff)
+const es = flat(enStaff)
 const coreKeys = new Set([...Object.keys(zc), ...Object.keys(ec)])
 const moreKeys = new Set([...Object.keys(zm), ...Object.keys(em)])
-const allKeys = new Set([...coreKeys, ...moreKeys])
+const staffKeys = new Set([...Object.keys(zs), ...Object.keys(es)])
+const allKeys = new Set([...coreKeys, ...moreKeys, ...staffKeys])
 const allBase = new Set([...allKeys].map(strip))
 
 // ---- 源码：模块图 + 字符串字面量 / module graph + string literals ----
@@ -132,14 +142,18 @@ for (const [file, text] of Object.entries(sources)) {
 // their closure is not entered from App.tsx.
 const APP = '/src/App.tsx'
 const appText = sources[APP]
-const lazyPageRe = /lazyPage\(\s*\(\)\s*=>\s*import\('([^']+)'\)\s*,\s*'[^']+'\s*(,\s*\{\s*core:\s*true\s*\})?\s*\)/g
+const lazyPageRe = /lazyPage\(\s*\(\)\s*=>\s*import\('([^']+)'\)\s*,\s*'[^']+'\s*(,\s*\{\s*(core|staff):\s*true\s*\})?\s*\)/g
 const corePageFiles: string[] = []
 const onDemandPageFiles = new Set<string>()
+const staffPageFiles = new Set<string>()
 for (const m of appText.matchAll(lazyPageRe)) {
   const r = resolveImport(APP, m[1])
   if (!r) continue
-  if (m[2]) corePageFiles.push(r)
-  else onDemandPageFiles.add(r)
+  if (m[3] === 'core') corePageFiles.push(r)
+  else {
+    onDemandPageFiles.add(r)
+    if (m[3] === 'staff') staffPageFiles.add(r)
+  }
 }
 
 function closure(roots: string[]): Set<string> {
@@ -194,13 +208,22 @@ describe('locale core + on-demand split', () => {
   it('core and on-demand halves do not overlap', () => {
     expect(Object.keys(zm).filter((k) => k in zc)).toEqual([])
     expect(Object.keys(em).filter((k) => k in ec)).toEqual([])
+    expect(Object.keys(zs).filter((k) => k in zc || k in zm)).toEqual([])
+    expect(Object.keys(es).filter((k) => k in ec || k in em)).toEqual([])
+  })
+
+  it('staff bundle is admin console / support desk only', () => {
+    expect([...staffPageFiles].sort()).toEqual(['/src/components/support/SupportDeskPage.tsx', '/src/pages/AdminPage.tsx'])
+    expect([...staffKeys].filter((k) => !k.startsWith('admin.') && !k.startsWith('supportDesk.'))).toEqual([])
   })
 
   it('zh and en split the same way', () => {
     // 每份只建一次集合（在 filter 回调里重建会变成平方级，键多了要跑近 10 秒）
     // Build each set once; rebuilding it inside the filter callback is quadratic (~10 s with today's key count)
     const base = (o: Record<string, unknown>) => new Set(Object.keys(o).map(strip))
-    const [zcB, ecB, zmB, emB] = [base(zc), base(ec), base(zm), base(em)]
+    const [zcB, ecB, zmB, emB, zsB, esB] = [base(zc), base(ec), base(zm), base(em), base(zs), base(es)]
+    expect([...zsB].filter((k) => !esB.has(k))).toEqual([])
+    expect([...esB].filter((k) => !zsB.has(k))).toEqual([])
     expect([...zcB].filter((k) => !ecB.has(k))).toEqual([])
     expect([...ecB].filter((k) => !zcB.has(k))).toEqual([])
     expect([...zmB].filter((k) => !emB.has(k))).toEqual([])
@@ -231,10 +254,17 @@ describe('locale core + on-demand split', () => {
     // Keys mentioned by each on-demand page's closure must exist in zh and en (core or more).
     const zhBase = new Set([...Object.keys(zc), ...Object.keys(zm)].map(strip))
     const enBase = new Set([...Object.keys(ec), ...Object.keys(em)].map(strip))
+    // 员工页额外能用员工包 / staff pages may also use the staff bundle
+    const zhStaffBase = new Set(Object.keys(zs).map(strip))
+    const enStaffBase = new Set(Object.keys(es).map(strip))
     const bad: string[] = []
     for (const page of onDemandPageFiles) {
       for (const k of mentioned(closure([page]))) {
-        if (!zhBase.has(strip(k)) || !enBase.has(strip(k))) bad.push(`${page} -> ${k}`)
+        const b = strip(k)
+        const staff = staffPageFiles.has(page)
+        const inZh = zhBase.has(b) || (staff && zhStaffBase.has(b))
+        const inEn = enBase.has(b) || (staff && enStaffBase.has(b))
+        if (!inZh || !inEn) bad.push(`${page} -> ${k}`)
       }
     }
     expect(bad).toEqual([])
@@ -248,28 +278,31 @@ describe('locale core + on-demand split', () => {
 // admin.* (operator-only) are deliberately left to the English fallback. Every other English
 // key must be translated, in the same half as English — this flags new keys that still need
 // the three translations.
-const EXTRA: [string, object, object][] = [
-  ['ja', jaCore, jaMore],
-  ['th', thCore, thMore],
-  ['vi', viCore, viMore],
+const EXTRA: [string, object, object, object][] = [
+  ['ja', jaCore, jaMore, jaStaff],
+  ['th', thCore, thMore, thStaff],
+  ['vi', viCore, viMore, viStaff],
 ]
 const untranslated = (k: string) => k.startsWith('legal.') || k.startsWith('admin.')
 
-describe.each(EXTRA)('%s locale', (_lang, core, more) => {
+describe.each(EXTRA)('%s locale', (_lang, core, more, staff) => {
   const c = flat(core)
   const m = flat(more)
+  const st = flat(staff)
   it('has no keys English lacks, in the same half as English', () => {
     expect(Object.keys(c).filter((k) => !(k in ec))).toEqual([])
     expect(Object.keys(m).filter((k) => !(k in em))).toEqual([])
+    expect(Object.keys(st).filter((k) => !(k in es))).toEqual([])
   })
   it('translates every English key outside legal / admin', () => {
     expect(Object.keys(ec).filter((k) => !untranslated(k) && !(k in c))).toEqual([])
     expect(Object.keys(em).filter((k) => !untranslated(k) && !(k in m))).toEqual([])
+    expect(Object.keys(es).filter((k) => !untranslated(k) && !(k in st))).toEqual([])
   })
   it('keeps every {{placeholder}}', () => {
     const ph = (v: unknown) => (String(v).match(/{{[^}]+}}/g) ?? []).sort().join('|')
-    const bad = [...Object.entries(c), ...Object.entries(m)]
-      .filter(([k, v]) => ph(v) !== ph(ec[k] ?? em[k]))
+    const bad = [...Object.entries(c), ...Object.entries(m), ...Object.entries(st)]
+      .filter(([k, v]) => ph(v) !== ph(ec[k] ?? em[k] ?? es[k]))
       .map(([k]) => k)
     expect(bad).toEqual([])
   })
@@ -283,9 +316,9 @@ describe('order status / action labels', () => {
   const statuses: Record<OrderStatus, true> = { PENDING: true, PLACED: true, FILLED: true, REJECTED: true, FAILED: true, CANCELLED: true }
   const actions: Record<OrderAction, true> = { ORDER: true, CLOSE: true, MODIFY: true, PENDING: true, MODIFY_PENDING: true, CANCEL_PENDING: true }
   const want = [...Object.keys(statuses).map((s) => `orders.status.${s}`), ...Object.keys(actions).map((a) => `orders.action.${a}`)]
-  for (const [lang, core, more] of [['zh', zhCore, zhMore], ['en', enCore, enMore], ['ja', jaCore, jaMore], ['th', thCore, thMore], ['vi', viCore, viMore]] as const) {
+  for (const [lang, core, more, staff] of [['zh', zhCore, zhMore, zhStaff], ['en', enCore, enMore, enStaff], ['ja', jaCore, jaMore, jaStaff], ['th', thCore, thMore, thStaff], ['vi', viCore, viMore, viStaff]] as const) {
     it(`${lang} has every key`, () => {
-      const keys = { ...flat(core), ...flat(more) }
+      const keys = { ...flat(core), ...flat(more), ...flat(staff) }
       expect(want.filter((k) => !keys[k])).toEqual([])
     })
   }

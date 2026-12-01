@@ -110,46 +110,83 @@ const LAZY_LOCALES: Record<string, () => Promise<{ default: ResourceKey }>> = {
 }
 
 // 按需包（见文件头）。/ On-demand halves (see the file header).
-const MORE_LOCALES: Record<string, () => Promise<{ default: ResourceKey }>> = {
+type Loader = () => Promise<{ default: ResourceKey }>
+const MORE_LOCALES: Record<string, Loader> = {
   zh: () => import('./zh.more.json'),
   en: () => import('./en.more.json'),
   ja: () => import('./ja.more.json'),
   th: () => import('./th.more.json'),
   vi: () => import('./vi.more.json'),
 }
-// 新语言缺的键（公开页 / 管理后台）落到英文，所以按需包也要连英文的一起补。
-// The new languages fall back to English for keys they lack, so their on-demand half
-// brings the English one along.
-const MORE_FALLBACK: Record<string, string> = { ja: 'en', th: 'en', vi: 'en' }
-const moreLoaded = new Set<string>()
-const moreLoading = new Map<string, Promise<void>>()
+// 员工包：admin.* / supportDesk.* 里只有管理后台、客服台用到的键（拆分方式见 i18n.test.ts）。
+// 只有 AdminPage / SupportDeskPage（lazyPage 的 { staff: true }）才拉，普通用户不再为它付费。
+// Staff bundle: the admin.* / supportDesk.* keys only the admin console and support desk use
+// (the split is checked by i18n.test.ts). Only AdminPage / SupportDeskPage ({ staff: true }
+// in lazyPage) fetch it; ordinary users no longer pay for it.
+const STAFF_LOCALES: Record<string, Loader> = {
+  zh: () => import('./staff/zh.json'),
+  en: () => import('./staff/en.json'),
+  ja: () => import('./staff/ja.json'),
+  th: () => import('./staff/th.json'),
+  vi: () => import('./staff/vi.json'),
+}
+// 新语言缺的键落到英文。以前为此连整份英文按需包一起下载；现在只下载构建时算出的
+// 「英文有、该语言没有」的键（scripts/locale-gap-plugin.mjs），并进 en 资源供逐键回退。
+// The new languages fall back to English for keys they lack. That used to download the whole
+// English half too; now only the build-time gap (keys English has and the language lacks,
+// scripts/locale-gap-plugin.mjs) is fetched and merged into en for per-key fallback.
+const GAP_LOCALES: Record<'more' | 'staff', Record<string, Loader>> = {
+  more: {
+    ja: () => import('virtual:locale-gap/ja/more'),
+    th: () => import('virtual:locale-gap/th/more'),
+    vi: () => import('virtual:locale-gap/vi/more'),
+  },
+  staff: {
+    ja: () => import('virtual:locale-gap/ja/staff'),
+    th: () => import('virtual:locale-gap/th/staff'),
+    vi: () => import('virtual:locale-gap/vi/staff'),
+  },
+}
+const loaded = new Set<string>()
+const loading = new Map<string, Promise<void>>()
 
-function loadMore(lng: string): Promise<void> {
-  const fb = MORE_FALLBACK[lng]
-  if (fb) return Promise.all([loadMore(fb), loadOwnMore(lng)]).then(() => {})
-  return loadOwnMore(lng)
+function loadHalf(half: 'more' | 'staff', lng: string): Promise<void> {
+  const own = (half === 'more' ? MORE_LOCALES : STAFF_LOCALES)[lng]
+  const gap = GAP_LOCALES[half][lng]
+  return Promise.all([
+    loadBundle(`${half}:${lng}`, lng, own, true),
+    // 缺口并进 en，但不覆盖已经在的英文（用户之前可能用过英文、整份已加载）。
+    // The gap goes into en without overwriting English that is already there.
+    gap ? loadBundle(`${half}-gap:${lng}`, 'en', gap, false) : undefined,
+  ]).then(() => {})
 }
 
-function loadOwnMore(lng: string): Promise<void> {
-  const load = MORE_LOCALES[lng]
-  if (!load || moreLoaded.has(lng)) return Promise.resolve()
-  let p = moreLoading.get(lng)
+function loadBundle(key: string, target: string, load: Loader | undefined, overwrite: boolean): Promise<void> {
+  if (!load || loaded.has(key)) return Promise.resolve()
+  let p = loading.get(key)
   if (!p) {
     // 先确保核心包已在库里：i18next 见到「该语言已有资源」就不再走 backend，
-    // 若先塞按需包，英文核心包会永远没人去拉。
+    // 若先塞按需包 / 缺口，英文核心包会永远没人去拉。
     // Core first: once a language has any resources i18next skips the backend, so adding
-    // the on-demand half first would leave the en core bundle never fetched.
+    // an on-demand half / gap first would leave the en core bundle never fetched.
     p = i18n
-      .loadLanguages(lng)
+      .loadLanguages(target)
       .then(() => load())
       .then((m) => {
-        i18n.addResourceBundle(lng, 'translation', m.default, true, true)
-        moreLoaded.add(lng)
+        i18n.addResourceBundle(target, 'translation', m.default, true, overwrite)
+        loaded.add(key)
       })
-      .finally(() => moreLoading.delete(lng))
-    moreLoading.set(lng, p)
+      .finally(() => loading.delete(key))
+    loading.set(key, p)
   }
   return p
+}
+
+function loadWanted(lng: string): Promise<void> {
+  return Promise.all([
+    moreWanted ? loadHalf('more', lng) : undefined,
+    staffWanted ? loadHalf('staff', lng) : undefined,
+  ]).then(() => {})
 }
 
 // 登录后功能页渲染前调用（App.tsx 的 lazyPage）：拉当前语言的按需包。之后切换语言时
@@ -160,9 +197,17 @@ function loadOwnMore(lng: string): Promise<void> {
 // so no call site (including store/prefs.tsx calling changeLanguage directly) sees raw keys.
 // Rejects on failure so the caller (lazyRetry) can retry.
 let moreWanted = false
+let staffWanted = false
 export function ensureMoreLocale(): Promise<void> {
   moreWanted = true
-  return loadMore(i18n.language || saved)
+  return loadHalf('more', i18n.language || saved)
+}
+// 管理后台 / 客服台渲染前调用：按需包 + 员工包。/ Before the admin console / support desk renders.
+export function ensureStaffLocale(): Promise<void> {
+  moreWanted = true
+  staffWanted = true
+  const lng = i18n.language || saved
+  return Promise.all([loadHalf('more', lng), loadHalf('staff', lng)]).then(() => {})
 }
 
 const localeBackend: BackendModule = {
@@ -229,7 +274,7 @@ export const i18nReady: Promise<unknown> = i18n
 // half (a failure still switches; missing keys fall back rather than blocking the UI).
 const rawChangeLanguage = i18n.changeLanguage.bind(i18n)
 i18n.changeLanguage = ((lng?: string, callback?: Parameters<typeof rawChangeLanguage>[1]) => {
-  const pre = moreWanted && lng ? loadMore(lng).catch(() => {}) : Promise.resolve()
+  const pre = (moreWanted || staffWanted) && lng ? loadWanted(lng).catch(() => {}) : Promise.resolve()
   return pre.then(() => rawChangeLanguage(lng, callback))
 }) as typeof i18n.changeLanguage
 

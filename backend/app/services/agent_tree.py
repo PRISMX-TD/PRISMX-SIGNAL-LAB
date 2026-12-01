@@ -19,11 +19,51 @@ do what lives in routers/invite.py.
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import and_, exists, or_
+from sqlalchemy import and_, exists, or_, text
 from sqlalchemy.orm import Session
 
 from app.models import AgentNode, InviteLink, User
 from app.services.audit import log_change
+
+
+# 整棵树的写锁键（"AGTR"）。与 emails.BROADCAST_LOCK_NS 等其它 advisory 键不冲突。
+# Tree-wide write-lock key ("AGTR"); distinct from other advisory keys such as emails.BROADCAST_LOCK_NS.
+TREE_LOCK_KEY = 0x41475452
+# 单个客户会员延长配额的锁命名空间（"AGEX"），第二个参数是 hashtext(user_id)。
+# Namespace for the per-customer extend-quota lock ("AGEX"); second arg is hashtext(user_id).
+EXTEND_LOCK_NS = 0x41474558
+
+
+def lock_tree(db: Session) -> None:
+    """所有改 agent_nodes 的写操作开头调用：Postgres 上拿事务级 advisory 锁（提交 / 回滚自动释放），
+    把整棵树的写串行化；SQLite（测试）不做锁。拿到锁后先 flush 再 expire_all，让之后读到的节点 /
+    用户都是锁后的最新值——调用方随后重新读取并校验（上级还在、还是推荐官、范围仍有效）。
+    否则「在一个刚被并发撤销的上级下面升人」会留下孤儿节点。
+
+    Call at the start of every agent_nodes write. On Postgres it takes a
+    transaction-scoped advisory lock (released on commit/rollback) so tree
+    writes are serialised; no-op on SQLite (tests). After the lock it flushes
+    and expires the session so every node/user read afterwards is post-lock
+    state; callers then re-read and re-validate (parent still exists / is still
+    an ambassador, actor scope still valid). Without this, promoting under a
+    parent that is being revoked concurrently leaves an orphan node."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": TREE_LOCK_KEY})
+    db.flush()
+    db.expire_all()
+
+
+def lock_extend_quota(db: Session, target_id: str) -> None:
+    """单个客户的会员延长配额锁：「数已用天数 → 写账本行」在同一把事务级锁里，并发的两次延长
+    不能都看到旧的已用天数而一起超额。Postgres 上 advisory 锁；SQLite 无操作。
+    Per-customer lock around "count used days → write ledger row", so two
+    concurrent extends cannot both see the old total and overshoot the rolling
+    quota. Advisory lock on Postgres; no-op on SQLite."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(:ns, hashtext(:k))"),
+            {"ns": EXTEND_LOCK_NS, "k": str(target_id)},
+        )
 
 
 def node_of(db: Session, user_id: str) -> AgentNode | None:

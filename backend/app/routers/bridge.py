@@ -22,7 +22,14 @@ from app.core.database import SessionLocal, get_db
 from app.core.rate_limit import client_ip_key, hit_limit, limit_exhausted
 from app.core.security import authenticate_api_token, hash_api_token
 from app.models import ClosedTrade, MT5Account, Order, Signal, User
-from app.services.order_payload import is_reverse_order, is_stale_pending, order_source_tag, order_update_payload, void_stale_order
+from app.services.order_payload import (
+    conditional_order_update,
+    is_reverse_order,
+    is_stale_pending,
+    order_source_tag,
+    order_update_payload,
+    void_stale_order_if_pending,
+)
 from app.schemas import LOGIN_PATTERN, SUFFIX_PATTERN, AccountSuffixRequest, MT5AccountOut
 from app.services.auto_manage import AUTO_PREFIX, evaluate_positions
 from app.services.connection_manager import manager
@@ -1093,8 +1100,10 @@ def _fetch_commands_db_work(
         # Stale command past the pending timeout: void instead of dispatching,
         # so it can't fill at an outdated price.
         if is_stale_pending(o, now):
-            void_stale_order(o)
-            voided.append(o)
+            # 条件作废（审计 M1）：库里仍是 PENDING 才作废，只推真的改到的。
+            # Conditional void (audit M1): only while still PENDING; push only real changes.
+            if void_stale_order_if_pending(db, o):
+                voided.append(o)
             continue
         # 自动仓管指令的超时窗口比通用指令短得多（30s vs 5min）：追踪止损/分批
         # 止盈是价格敏感的，旧指令的执行价已不可靠。已下发过一次且未回执、且超过
@@ -1122,8 +1131,8 @@ def _fetch_commands_db_work(
             o.client_order_id and o.client_order_id.startswith(AUTO_PREFIX)
             and created is not None and created < auto_deadline
         ):
-            void_stale_order(o)
-            voided.append(o)
+            if void_stale_order_if_pending(db, o):
+                voided.append(o)
             continue
         # 跳过已下发且仍在等待回执窗口内的订单 / skip recently delivered, still within ack window
         if o.delivered and o.delivered_at is not None:
@@ -1196,6 +1205,28 @@ def _fetch_commands_db_work(
             out_tp = o.tp if o.tp is not None else None
         else:
             out_sl, out_tp = stop_loss, take_profit
+        # 2026-12-01 审计 M2：原子领取。两条并发轮询（两个 worker / 长轮询唤醒与首轮重叠）
+        # 会读到同一批 PENDING，以前各自把它下发一遍再无条件写 delivered。现在先用条件
+        # UPDATE 领取：仍是 PENDING，且「从未下发」或「上次下发已过回执窗口」才算领到；
+        # rowcount=0（被另一条轮询领走、已有结果、已撤销）就不下发。逐行判 rowcount，
+        # Postgres 与 SQLite 一样可靠。
+        # Audit 2026-12-01 M2: atomic claim. Two concurrent polls (two workers, or a
+        # long-poll wake overlapping a first pass) read the same PENDING rows and each
+        # dispatched them, then wrote delivered unconditionally. Claim first with a
+        # conditional UPDATE: still PENDING and never delivered or past the ack window;
+        # rowcount 0 (claimed by the other poll, settled, cancelled) means skip. Per-row
+        # rowcount is equally reliable on Postgres and SQLite.
+        ack_cutoff_naive = ack_deadline.replace(tzinfo=None)
+        if not conditional_order_update(
+            db, o, {"delivered": True, "delivered_at": now},
+            or_(
+                Order.delivered.is_(False),
+                Order.delivered.is_(None),
+                Order.delivered_at.is_(None),
+                Order.delivered_at <= ack_cutoff_naive,
+            ),
+        ):
+            continue
         commands.append({
             "clientOrderId": o.client_order_id,
             "action": action,
@@ -1224,8 +1255,6 @@ def _fetch_commands_db_work(
             # Order source (SIG / CHART) for the comment; older bridges ignore it.
             "tag": order_source_tag(o),
         })
-        o.delivered = True
-        o.delivered_at = now
     db.commit()
 
     # 被作废订单的推送载荷（推送本身回到事件循环里做）

@@ -243,6 +243,12 @@ def get_note(db: Session, overall: int, ma: int, osc: int, rsi: int, adx: int) -
     try:
         if not _take_budget():
             return old
+        # 审计 2026-12-01：调 DeepSeek 可能要好几秒，先结束这次只读事务，把连接还给连接池，
+        # 别让一个慢请求一直占着数据库连接（池子小，几个并发就能把别的接口卡住）。写库时会重新取连接。
+        # Audit 2026-12-01: the DeepSeek call can take seconds; end the read-only transaction first
+        # so the pooled connection goes back instead of being held across the LLM call (the pool is
+        # small). The write below checks a connection out again.
+        db.rollback()
         texts, model = _generate(overall, ma, osc, rsi, adx)
         if texts is None:
             with _lock:

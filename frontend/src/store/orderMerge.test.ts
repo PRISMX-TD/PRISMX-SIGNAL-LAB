@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Order, OrderStatus } from '../api/types'
-import { upsertOrderList } from './orderMerge'
+import { mergeOrderSnapshot, upsertOrderList } from './orderMerge'
 
 const mk = (id: string, status: OrderStatus, updatedAt = '2026-09-29T10:00:00Z'): Order => ({
   id,
@@ -38,5 +38,17 @@ describe('upsertOrderList', () => {
     expect(upsertOrderList(list, mk('a', 'PENDING', '2026-09-29T10:00:01Z'))).toBe(list)
     const next = upsertOrderList(list, { ...mk('a', 'PENDING', '2026-09-29T10:00:09Z'), message: 'x' })
     expect(next[0].message).toBe('x')
+  })
+})
+
+describe('mergeOrderSnapshot', () => {
+  it('does not regress a newer local status and keeps WS-only orders', () => {
+    const prev = [mk('new', 'PENDING'), mk('a', 'FILLED', '2026-09-29T10:00:05Z')]
+    const snap = [mk('a', 'PLACED')]
+    const out = mergeOrderSnapshot(prev, snap, new Set(['new']))
+    expect(out.map((o) => [o.id, o.status])).toEqual([['new', 'PENDING'], ['a', 'FILLED']])
+  })
+  it('drops local orders not in the snapshot and not seen since', () => {
+    expect(mergeOrderSnapshot([mk('x', 'PENDING')], [mk('a', 'PLACED')]).map((o) => o.id)).toEqual(['a'])
   })
 })

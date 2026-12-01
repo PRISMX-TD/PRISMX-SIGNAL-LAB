@@ -21,9 +21,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.rate_limit import limiter
+from app.core.rate_limit import client_ip_key, limiter
 from app.schemas import GuestPreviewEventIn
 from app.routers.econ import calendar_payload
+from app.services import shared_state
 from app.services.deps import get_db
 from app.services.econ import rules, store
 from app.services.guest_preview import build_analysis_payload, build_preview_payload, record_event
@@ -35,6 +36,23 @@ router = APIRouter(prefix="/public/preview", tags=["public-preview"])
 def _require_enabled(db: Session) -> None:
     if not get_guest_preview_settings(db)["enabled"]:
         raise HTTPException(404, "Not found")
+
+
+# 漏斗打点去重（审计 2026-12-01）：同一个 IP（按 bucket_ip 分桶）对同一个目标在 FUNNEL_DEDUPE_SECONDS
+# 内只记一次——以前每次请求都 +1，刷新页面或脚本循环就能把转化数据刷到失真。用 shared_state，
+# 多 worker 共享；Redis 不可用时放行（宁可多记也不让打点接口报错）。
+# Funnel dedupe (audit 2026-12-01): one IP (bucketed by bucket_ip) counts once per target per
+# FUNNEL_DEDUPE_SECONDS; previously every request added one, so reloads or a script loop could
+# distort the funnel. Uses shared_state across workers; fails open if Redis errors.
+FUNNEL_DEDUPE_SECONDS = 30 * 60
+
+
+def _first_hit(request: Request, *target: str) -> bool:
+    try:
+        key = "funnel_dedupe:" + ":".join((client_ip_key(request), *(t or "" for t in target)))
+        return shared_state.incr_with_ttl(key, FUNNEL_DEDUPE_SECONDS) == 1
+    except Exception:  # noqa: BLE001 — 打点不能因去重出错而失败 / dedupe must never break the beacon
+        return True
 
 
 @router.get("")
@@ -54,7 +72,8 @@ def get_preview_analysis(request: Request, db: Session = Depends(get_db)):
 @router.post("/event", status_code=204)
 @limiter.limit(settings.RATE_LIMIT_INVITE_CLICK)
 def post_event(request: Request, body: GuestPreviewEventIn, db: Session = Depends(get_db)):
-    record_event(db, body.mode, body.step)
+    if _first_hit(request, "preview", str(body.mode), str(body.step)):
+        record_event(db, body.mode, body.step)
     return Response(status_code=204)
 
 

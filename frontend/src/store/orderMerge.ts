@@ -37,3 +37,34 @@ export function upsertOrderList(list: Order[], incoming: Order): Order[] {
   next[idx] = incoming
   return next
 }
+
+/** incoming 相对 cur 是不是「回退」（状态更早，或同级但更旧）。/ Whether `incoming` would regress `cur`. */
+function regresses(cur: Order, incoming: Order): boolean {
+  const rc = rank(cur.status)
+  const ri = rank(incoming.status)
+  if (ri < rc) return true
+  return ri === rc && ts(incoming.updatedAt) < ts(cur.updatedAt)
+}
+
+/**
+ * REST 整份快照并入本地列表：以快照为准、按快照顺序，但逐单防回退——WS 在请求飞行期间
+ * 推来的更新状态不会被较旧的快照盖掉；快照里没有、但请求发出后才经 WS / 回执收到的单
+ * （keepIds）保留在最前面。没变化时返回原数组引用。
+ * Merge a full REST snapshot into the local list: the snapshot wins and sets the order,
+ * but per order without regressing — a newer status pushed over WS while the request was
+ * in flight is not overwritten by the older snapshot; orders missing from the snapshot
+ * that arrived via WS / receipts after the request started (`keepIds`) stay on top.
+ * Returns the same array when nothing changed.
+ */
+export function mergeOrderSnapshot(prev: Order[], snapshot: Order[], keepIds: ReadonlySet<string> = new Set()): Order[] {
+  const byId = new Map(prev.map((o) => [o.id, o]))
+  const snapIds = new Set(snapshot.map((o) => o.id))
+  const merged = snapshot.map((s) => {
+    const cur = byId.get(s.id)
+    return cur && regresses(cur, s) ? cur : s
+  })
+  const extras = prev.filter((o) => !snapIds.has(o.id) && keepIds.has(o.id))
+  const next = extras.length ? [...extras, ...merged] : merged
+  if (next.length === prev.length && next.every((o, i) => o === prev[i])) return prev
+  return next
+}

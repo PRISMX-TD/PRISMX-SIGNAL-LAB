@@ -84,6 +84,9 @@ _SEP = "#"
 # 5 分钟，再留一点余量。/ TTL of the "summary already pushed" marker: a batch
 # resolves within the 5-minute stale sweep at worst, plus slack.
 _SUMMARY_MARK_TTL = 900
+# 上一次汇总推送的成交笔数保留多久（审计 L2）：更正最晚来自超时清扫后的回执，一天足够。
+# How long the last pushed filled count is kept (audit L2); corrections arrive well within a day.
+_SUMMARY_SENT_TTL = 86400
 
 
 def batch_id(client_order_id: str) -> str:
@@ -247,6 +250,56 @@ def drop_unverified_gateway_rows(
     return out
 
 
+def lock_user_closes(db: Session, user_id: str) -> None:
+    """把同一用户的「一键平仓排单」与「单笔平仓落库」串行化（审计 L1，2026-12-01）。
+
+    Postgres：pg_advisory_xact_lock(hashtext('close_all:<user_id>'))，锁随当前事务提交 /
+    回滚自动释放，不用手动解。两个并发的一键平仓（双击、两个 worker）以前都能在对方提交
+    之前通过「忙」检查，于是同一张仓位排出两条全平；单笔 /close 与一键平仓之间同理。
+    SQLite（测试）写本来就是库级串行，跳过。
+    Serialise one user's close-all queueing and single-close inserts (audit L1).
+    Postgres: pg_advisory_xact_lock(hashtext('close_all:<user_id>')), released with the
+    transaction. Two concurrent close-alls (double tap, two workers) could both pass the
+    busy check before either committed and queue two full closes per position; the same
+    held between a single /close and close-all. Skipped on SQLite (tests), whose writes
+    are serialised database-wide anyway.
+    """
+    from sqlalchemy import text
+
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"close_all:{user_id}"})
+
+
+def inflight_child_for(db: Session, user_id: str, mt5_login: str | None, ticket: int) -> Order | None:
+    """这张仓位（账号 + 票号）有没有一条还在途的一键平仓子指令（审计 L1）。
+    没记账号的子指令（旧记录）按「可能就是这一张」算，与 queue 的「忙」口径一致。
+    Is a close-all child for this (login, ticket) still in flight? A login-less child
+    (legacy) counts as possibly this one, matching queue()'s busy rule."""
+    return (
+        db.query(Order)
+        .filter(Order.user_id == user_id, inflight_child_clause(mt5_login, ticket))
+        .first()
+    )
+
+
+def inflight_child_clause(mt5_login: str | None, ticket: int):
+    """inflight_child_for 的 WHERE 条件（不含 user_id），供调用方并进自己的查询（不多加语句）。
+    The WHERE clause of inflight_child_for (without user_id), to fold into a caller's own
+    query without an extra statement."""
+    from sqlalchemy import and_
+
+    conds = [
+        Order.status == "PENDING",
+        Order.action == "CLOSE",
+        Order.ticket == ticket,
+        Order.client_order_id.like(CLOSE_ALL_PREFIX.replace("_", "\\_") + "%", escape="\\"),
+    ]
+    if mt5_login:
+        conds.append(or_(Order.mt5_login == mt5_login, Order.mt5_login.is_(None)))
+    return and_(*conds)
+
+
 def queue(
     db: Session,
     user_id: str,
@@ -300,6 +353,10 @@ def queue(
         wanted = wanted[:CLOSE_ALL_MAX_POSITIONS]
 
     tickets = [t for t, _, _ in wanted]
+    # 「忙」检查与下面的插入在同一把按用户的事务级锁里（审计 L1），提交时释放。
+    # The busy check and the insert below run under one per-user transaction lock
+    # (audit L1), released on commit.
+    lock_user_closes(db, user_id)
     # 「忙」按 (账号, 票号) 认，而且只认**全平**指令（volume 为 0，一键平仓的子指令
     # 也是全平）。
     #   · 账号：票号只在单个账号内唯一，另一个账号上同号仓位的平仓不该挡住这一个。
@@ -623,12 +680,39 @@ def push_summary_if_done(db: Session, user_id: str, batch: str) -> None:
     filled = sum(1 for o in rows if o.status == "FILLED")
     unresolved = len(rows) - filled
 
+    # 审计 L2（2026-12-01）：去重键带上成交笔数。汇总推过之后某笔子指令的结果又被更正
+    # （超时作废 FAILED → 网关 / 回执核实 FILLED），成交数变了，允许再推一条「结果更正」；
+    # 成交数没变的重复触发仍只推一次。上一次推送的成交数记在 sent_key 里。
+    # Audit L2: the dedupe key carries the filled count. When a child's result is
+    # corrected after the summary went out (voided FAILED -> verified FILLED), the count
+    # changes and a correction may be sent; repeats with an unchanged count still push
+    # once. The previously pushed count is kept under sent_key.
+    sent_key = f"closeall-summary-sent:{user_id}:{batch}"
+    try:
+        prev_filled = shared_state.kv_get(sent_key)
+    except Exception:  # noqa: BLE001 —— 读不到就按首次处理 / unreadable: treat as first
+        prev_filled = None
+    if prev_filled is not None and prev_filled == str(filled):
+        return
     if not shared_state.try_lock(
-        f"closeall-summary:{user_id}:{batch}", _SUMMARY_MARK_TTL, owner=uuid.uuid4().hex
+        f"closeall-summary:{user_id}:{batch}:{filled}", _SUMMARY_MARK_TTL, owner=uuid.uuid4().hex
     ):
         return
+    try:
+        shared_state.kv_set(sent_key, str(filled), ttl=_SUMMARY_SENT_TTL)
+    except Exception:  # noqa: BLE001
+        logger.warning("close_all: 记录汇总成交数失败 (user=%s batch=%s)", user_id, batch)
 
-    if unresolved == 0:
+    if prev_filled is not None:
+        # 结果更正：之前那条汇总的数字已经不对了，明确告诉用户以这条为准。
+        # Correction: the earlier summary's numbers are wrong now; say this one counts.
+        title = "一键平仓结果更正"
+        body = (
+            f"此前通知已平 {prev_filled} 笔，经核实已平 {filled} 笔"
+            + (f"，{unresolved} 笔未确认成交，请在 MT5 核对持仓" if unresolved else "，已全部平掉")
+        )
+        event = EVENT_ORDER_FILLED if unresolved == 0 else EVENT_ORDER_REJECTED
+    elif unresolved == 0:
         title = "一键平仓完成"
         body = f"{filled} 笔持仓已全部平掉"
         event = EVENT_ORDER_FILLED

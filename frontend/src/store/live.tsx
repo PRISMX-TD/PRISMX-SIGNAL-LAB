@@ -16,7 +16,7 @@ import { emitChartLayoutsUpdate } from '../components/charts/layout/layoutEvents
 import { emitChartAlertFired, emitChartAlertsUpdate } from '../utils/chartAlertEvents'
 import { isAppHidden, onForeground, APP_BACKGROUND_EVENT, APP_FOREGROUND_EVENT } from '../utils/appVisibility'
 import { usePollWhileVisible } from '../utils/usePollWhileVisible'
-import { upsertOrderList } from './orderMerge'
+import { mergeOrderSnapshot, upsertOrderList } from './orderMerge'
 import { pickBootstrapSection } from './bootstrapMerge'
 import { createOverlay, overlayRows, rowFromReceipt, rowKey, OPTIMISTIC_TTL_MS, type SlTp } from './optimisticRows'
 
@@ -305,6 +305,38 @@ function capExpired(signals: Signal[]): Signal[] {
   return signals.filter((s) => allow.has(s))
 }
 
+// WS 收到的信号 / 订单 id → 收到时刻（performance.now）。REST 整份替换时，请求发出之后才经
+// WS 到达、快照里却没有（或比快照新）的条目要保留，不能被较早发出的快照抹掉。
+// Signal / order ids seen over WS → when (performance.now). A full REST replace keeps
+// entries that arrived over WS after the request started and are missing from (or newer
+// than) the snapshot, instead of letting an older snapshot wipe them.
+const SEEN_KEEP_MS = 120_000
+function markSeen(m: Map<string, number>, id: string | undefined) {
+  if (!id) return
+  const now = performance.now()
+  m.set(id, now)
+  if (m.size > 500) for (const [k, at] of m) if (now - at > SEEN_KEEP_MS) m.delete(k)
+}
+function seenSince(m: Map<string, number>, since: number): Set<string> {
+  const out = new Set<string>()
+  for (const [k, at] of m) if (at >= since) out.add(k)
+  return out
+}
+
+/**
+ * 信号快照并入：快照为准；请求发出后经 WS 收到的（keepIds）以本地那份为准，快照里没有的放最前。
+ * Merge a signal snapshot: the snapshot wins, except ids seen over WS after the request
+ * started (`keepIds`), whose local copy wins; those missing from the snapshot go on top.
+ */
+export function mergeSignalSnapshot(prev: Signal[], snapshot: Signal[], keepIds: ReadonlySet<string>): Signal[] {
+  if (!keepIds.size) return snapshot
+  const byId = new Map(prev.map((x) => [x.id, x]))
+  const snapIds = new Set(snapshot.map((x) => x.id))
+  const extras = prev.filter((x) => keepIds.has(x.id) && !snapIds.has(x.id))
+  const merged = snapshot.map((x) => (keepIds.has(x.id) ? byId.get(x.id) ?? x : x))
+  return [...extras, ...merged]
+}
+
 export function LiveProvider({ children }: { children: ReactNode }) {
   const { applyRemotePrefs } = usePrefs()
   // 只用它的 refreshUser；套餐与信号一起重拉（见下面 resync 的说明）。
@@ -321,6 +353,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const isAdminRef = useRef(isAdmin)
   isAdminRef.current = isAdmin
   const [signals, setSignals] = useState<Signal[]>([])
+  const seenSignals = useRef(new Map<string, number>())
+  const seenOrders = useRef(new Map<string, number>())
   const [strategySignals, setStrategySignals] = useState<StrategySignal[]>([])
   const [orders, setOrders] = useState<Order[]>([])
   const [positions, setPositions] = useState<Position[]>([])
@@ -395,6 +429,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         .then((value): { ok: boolean; value: T | F } => ({ ok: true, value }))
         .catch((): { ok: boolean; value: T | F } => ({ ok: false, value: fallback }))
 
+    const startedAt = performance.now()
     const skipQuotes = opts?.quotes === false
     const skipSymbols = opts?.symbols === false
     const done = Promise.resolve()
@@ -428,7 +463,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       isAdminRef.current
         ? strategyApi.signals(20).then((r) => setStrategySignals((prev) => keepIfEqual(prev, r.signals))).catch(() => {})
         : done,
-      orderApi.list().then((r) => setOrders((prev) => keepIfEqual(prev, r.orders))).catch(() => {}),
+      orderApi.list().then((r) => setOrders((prev) => mergeOrderSnapshot(prev, r.orders, seenSince(seenOrders.current, startedAt)))).catch(() => {}),
       sect('trends')
         .then((v) => v ?? trendApi.list())
         .then((r) => setTrends((prev) => keepIfEqual(prev, Object.fromEntries((r.trends || []).map((t) => [t.symbol, t])))))
@@ -475,7 +510,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     // A failed call keeps the existing data instead of overwriting it with the []/null
     // fallback — one blip during a reconnect / resume resync must not wipe signals, accounts,
     // the account limit or the broker lock.
-    if (sig.ok) setSignals((prev) => keepIfEqual(prev, capExpired(sig.value.signals)))
+    if (sig.ok) {
+      const keep = seenSince(seenSignals.current, startedAt)
+      setSignals((prev) => keepIfEqual(prev, capExpired(mergeSignalSnapshot(prev, sig.value.signals, keep))))
+    }
     if (acc.ok) {
       setAccounts((prev) => keepIfEqual(prev, acc.value.accounts))
       setAccountLimit(acc.value.accountLimit)
@@ -536,13 +574,15 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const upsertOrder = useCallback((o: Order) => {
+    markSeen(seenOrders.current, o.id)
     setOrders((prev) => upsertOrderList(prev, o))
   }, [])
 
   const refreshOrders = useCallback(async () => {
+    const startedAt = performance.now()
     try {
       const r = await orderApi.list()
-      setOrders((prev) => keepIfEqual(prev, r.orders))
+      setOrders((prev) => mergeOrderSnapshot(prev, r.orders, seenSince(seenOrders.current, startedAt)))
     } catch {
       /* 保留现有列表，回执仍会经 WS ORDER_UPDATE 到达 / keep the list; receipts still arrive over WS */
     }
@@ -722,12 +762,18 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   const handleMessage = useCallback((msg: WSMessage) => {
     switch (msg.type) {
-      case 'SIGNAL_NEW':
-        setSignals((prev) => capExpired([msg.data as Signal, ...prev]))
+      case 'SIGNAL_NEW': {
+        // 按 id 去重：重连 / 重放可能把同一条再推一次，替换旧的而不是叠两条。
+        // Dedupe by id: a reconnect / replay may push the same signal again; replace it.
+        const sig = msg.data as Signal
+        markSeen(seenSignals.current, sig?.id)
+        setSignals((prev) => capExpired([sig, ...prev.filter((s) => s.id !== sig.id)]))
         break
+      }
       case 'SIGNAL_EXPIRED': {
         // 信号到期：置为 EXPIRED，前端置灰并禁用下单 / mark expired, grey out & disable
         const { id } = msg.data as { id: string }
+        markSeen(seenSignals.current, id)
         setSignals((prev) =>
           capExpired(prev.map((s) => (s.id === id ? { ...s, status: 'EXPIRED' as const } : s)))
         )
@@ -759,6 +805,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         break
       case 'ORDER_UPDATE': {
         const updated = msg.data as Order
+        markSeen(seenOrders.current, updated?.id)
         setOrders((prev) => upsertOrderList(prev, updated))
         break
       }
@@ -926,7 +973,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     }
   }, [applyRemotePrefs, accountQuotesStore, applyPositions])
 
-  const wsConnected = useClientSocket(handleMessage)
+  const wsConnected = useClientSocket(handleMessage, user?.id ?? null)
   wsConnectedRef.current = wsConnected
   // WS 一断立刻补一次账号轮询并回到 15 秒节奏（间隔由 ref 现读）。
   // On a WS drop poll accounts at once; the interval falls back to 15s (read via the ref).

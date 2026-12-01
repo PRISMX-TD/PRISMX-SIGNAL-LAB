@@ -26,6 +26,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import and_, func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -81,6 +82,8 @@ from app.services.admin_overview import activity_daily, headline
 from app.services.agents import is_agent  # noqa: F401 — 再导出给既有调用方 / re-exported
 from app.services.agent_tree import (
     add_node,
+    lock_extend_quota,
+    lock_tree,
     descendants,
     is_customer,
     links_by_code,
@@ -617,6 +620,8 @@ def assign_agent(db: Session, admin: User, link: InviteLink, target: User) -> No
         raise HTTPException(
             status_code=400, detail="比赛推广链接不能指派推荐官 / Competition promo links cannot have ambassadors"
         )
+    # 树写锁（见 agent_tree.lock_tree）/ Tree write lock (see agent_tree.lock_tree).
+    lock_tree(db)
     if node_of(db, target.id) is None:
         add_node(db, target.id, None, admin.id)
         _log_change(db, admin.id, target.id, "agent_parent", None, "-")
@@ -918,6 +923,13 @@ def _apply_agent_plan(
     code 是目标归属的链接码，进审计字段前缀。按链接改（旧端点）与按整棵树改（rev 47）共用。
     The shared execution half once the target is vetted; `code` is the target's
     link code for the audit prefix. Used by the per-link and the tree endpoint."""
+    # 先锁这个客户，再重读他的会员状态：「数已用天数 → 写账本行」必须串行，否则两次并发延长
+    # 都看到旧的已用天数，合起来超过滚动配额。
+    # Lock this customer, then re-read their plan: "count used days → write the
+    # ledger row" must be serialised, or two concurrent extends both see the old
+    # total and together exceed the rolling quota.
+    lock_extend_quota(db, target.id)
+    db.refresh(target)
     if target.plan == "PRO" and target.plan_expires_at is None:
         raise HTTPException(
             status_code=409,
@@ -1337,6 +1349,12 @@ def agent_promote(db: Session, actor: User, email: str) -> AgentTreeUserOut:
     agent_max_depth. A fresh link is minted (trial setting copied from their
     source link); the user and every admin get an in-app notification.
     """
+    # 先拿树写锁，下面所有校验（actor 还是推荐官、范围、上级节点仍存在）都读锁后的数据——
+    # 否则与「撤销上级」并发时会在已删除的上级下面挂出孤儿节点。
+    # Take the tree lock first so every check below (actor still an ambassador,
+    # scope, parent node still present) reads post-lock state; otherwise racing a
+    # concurrent revoke of the parent leaves an orphan node.
+    lock_tree(db)
     level = _caller_level(db, actor)
     if level is None:
         raise HTTPException(status_code=403, detail=_MSG_TOP_ONLY)
@@ -1354,7 +1372,13 @@ def agent_promote(db: Session, actor: User, email: str) -> AgentTreeUserOut:
     depth = (parent_node.depth or 1) + 1
     _check_depth(db, depth)
     source = db.query(InviteLink).filter(InviteLink.code == target.invite_code).first() if target.invite_code else None
-    add_node(db, target.id, parent_node, actor.id)
+    try:
+        add_node(db, target.id, parent_node, actor.id)
+    except IntegrityError:
+        # agent_nodes.user_id 唯一：并发的另一次升级抢先了 → 回滚并 409，与上面同一句话。
+        # Unique agent_nodes.user_id: a concurrent promote won the race → rollback, 409, same message.
+        db.rollback()
+        raise HTTPException(status_code=409, detail="该用户已经是推荐官 / This user is already an ambassador")
     _mint_agent_link(db, actor, target, bool(source.grants_trial) if source is not None else False)
     create_notification(db, target.id, KIND_AGENT_PROMOTED, link="/agent")
     admin_ids = _notify_admins_agent_write(
@@ -1396,6 +1420,7 @@ def agent_demote(db: Session, actor: User, email: str) -> AgentTeamOut:
     一律 404。返回刷新后的团队。
     A top-level agent removes an agent below them (see _revoke). Anyone not
     strictly below the actor — the actor included — is a 404."""
+    lock_tree(db)  # 树写锁，之后的校验读锁后数据 / tree lock; checks below read post-lock state
     _require_top(db, actor)
     target = db.query(User).filter(func.lower(User.email) == email.strip().lower()).first()
     node = node_of(db, target.id) if target is not None else None
@@ -1458,6 +1483,7 @@ def admin_set_plan_right(db: Session, admin: User, user_id: str, body: AdminAgen
     一级代理也不能替自己或下级开。没变化不写审计；审计字段 agent_plan_right（on / off）。
     Admin switches an agent's plan right (rev 51). Agents have no way to set it,
     top level included. Audited as agent_plan_right (on / off) when it changes."""
+    lock_tree(db)  # 树写锁 / tree write lock
     node = node_of(db, user_id)
     if node is None:
         raise HTTPException(status_code=404, detail="推荐官不存在 / Ambassador not found")
@@ -1477,6 +1503,7 @@ def admin_set_report_right(db: Session, admin: User, user_id: str, body: AdminAg
     下级推荐官的客户不在内；推荐官自己没有入口去开。审计字段 agent_report_right（on / off）。
     Admin switches an ambassador's right to view direct customers' trading reports (off by default).
     Direct customers only. Audited as agent_report_right (on / off) when it changes."""
+    lock_tree(db)  # 树写锁 / tree write lock
     node = node_of(db, user_id)
     if node is None:
         raise HTTPException(status_code=404, detail="推荐官不存在 / Ambassador not found")
@@ -1499,6 +1526,7 @@ def admin_appoint_agent(db: Session, admin: User, body: AdminAgentAppoint) -> Ad
     Admin appoints an agent under parentUserId (null = top) and always mints
     them a link. Touches no customer; add_node clears the appointee's own owner.
     409 if already an agent; 404 for a bad parent."""
+    lock_tree(db)  # 树写锁，上级是否仍是推荐官在锁后校验 / tree lock; parent re-validated post-lock
     target = db.get(User, body.userId)
     if target is None:
         raise HTTPException(status_code=404, detail=_MSG_USER_NOT_FOUND)
@@ -1511,7 +1539,12 @@ def admin_appoint_agent(db: Session, admin: User, body: AdminAgentAppoint) -> Ad
             raise HTTPException(status_code=404, detail="上级不是推荐官 / The upline is not an ambassador")
     depth = (parent.depth or 1) + 1 if parent is not None else 1
     _check_depth(db, depth)
-    add_node(db, target.id, parent, admin.id)
+    try:
+        add_node(db, target.id, parent, admin.id)
+    except IntegrityError:
+        # 唯一约束兜底 → 409 / unique-constraint backstop → 409
+        db.rollback()
+        raise HTTPException(status_code=409, detail="该用户已经是推荐官 / This user is already an ambassador")
     parent_user = db.get(User, parent.user_id) if parent is not None else None
     _log_change(db, admin.id, target.id, "agent_parent", None, parent_user.email if parent_user else "-")
     _mint_agent_link(db, admin, target, False)
@@ -1523,6 +1556,7 @@ def admin_appoint_agent(db: Session, admin: User, body: AdminAgentAppoint) -> Ad
 
 def admin_revoke_agent(db: Session, admin: User, user_id: str) -> AdminAgentTreeOut:
     """管理员撤销代理：与代理页撤销同一条路径（_revoke）。/ Same path as the agent page."""
+    lock_tree(db)  # 树写锁 / tree write lock
     node = node_of(db, user_id)
     if node is None:
         raise HTTPException(status_code=404, detail="推荐官不存在 / Ambassador not found")
@@ -1542,6 +1576,12 @@ def admin_move_agent(db: Session, admin: User, body: AdminAgentMove) -> AdminAge
     the tree changes; customers and sub-agents come along. Cycles, exceeding the
     depth cap, and no-op moves are rejected.
     """
+    # 树写锁在最前：环检测、子树高度、上级是否仍是推荐官全部在锁后（重新）计算，
+    # 两次并发改挂不能各自通过检查后拼出一个环或超深子树。
+    # Tree lock first: the cycle check, subtree height and "parent still an
+    # ambassador" are all (re)computed under it, so two concurrent moves cannot
+    # each pass and together form a cycle or an over-deep subtree.
+    lock_tree(db)
     node = node_of(db, body.userId)
     if node is None:
         raise HTTPException(status_code=404, detail="推荐官不存在 / Ambassador not found")

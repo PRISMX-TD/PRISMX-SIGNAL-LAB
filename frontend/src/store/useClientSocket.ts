@@ -93,13 +93,29 @@ export const WS_CLOSE_SUPERSEDED = 4008
 // 返回当前 WebSocket 连接状态，供上层在断线时提示"数据可能已过时"。
 // Returns the current WebSocket connection state, so callers can warn that
 // quotes/positions may be stale while disconnected.
-export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
+// 连续 AUTH_FAIL 达到这个次数后，重连间隔退到 60 秒：token 已失效时不必每几秒敲一次服务器。
+// After this many consecutive AUTH_FAILs the reconnect delay backs off to 60s: a dead token
+// should not hammer the server every few seconds.
+export const AUTH_FAIL_BACKOFF_AFTER = 5
+export const AUTH_FAIL_BACKOFF_MS = 60_000
+
+/**
+ * @param identity 当前登录身份（用户 id）。它变了而连接仍挂着旧 token 时，主动重连换成新 token。
+ *                 The signed-in identity (user id). When it changes while the socket still
+ *                 carries the old token, reconnect with the new one.
+ */
+export function useClientSocket(onMessage: (msg: WSMessage) => void, identity?: string | number | null): boolean {
   const handlerRef = useRef(onMessage)
   handlerRef.current = onMessage
   const [connected, setConnected] = useState(false)
+  const identityCheckRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    if (!getToken()) return
+    // 以前没有 token 就直接 return，之后登录也不会再建连；现在照常挂上监听，由
+    // connect() 自己跳过无 token 的一轮，身份变化时（下面的 effect）再连。
+    // This used to return outright without a token, so a later sign-in never connected;
+    // listeners are now always installed, connect() skips token-less rounds, and an
+    // identity change (effect below) connects.
 
     let ws: WebSocket | null = null
     let reconnectTimer: number | undefined
@@ -128,6 +144,16 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
     // 被服务端以 4008 顶掉后挂起：不按退避重连、不响应 online，只等回前台。
     // Parked after a 4008 close: no backoff reconnect, no online-triggered one; only foreground.
     let superseded = false
+    // 连接代次：每次 connect() 加一。异步回调（握手超时后的 reportApiFailure）只在代次
+    // 未变时才重连，免得把期间已经连上的新连接再踢掉。
+    // Connection generation, bumped by every connect(). Async callbacks (reportApiFailure
+    // after a handshake timeout) reconnect only if it is unchanged, so they can never kill
+    // a newer socket that connected in the meantime.
+    let gen = 0
+    // 连续 AUTH_FAIL 次数 / consecutive AUTH_FAIL count
+    let authFails = 0
+    // 当前连接用的 token，用来判断身份变了没有 / token the current socket authenticated with
+    let connectedToken: string | null = null
     const inRestartWindow = () => performance.now() < restartUntil
     const clearHandshake = () => {
       if (handshakeTimer !== undefined) window.clearTimeout(handshakeTimer)
@@ -155,8 +181,13 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
     // returns or the user comes back, without waiting out the timer.
     const scheduleReconnect = () => {
       if (closed || superseded) return
+      // 已有连接在用 / 在连：不再排一次重连（它会把那条连接关掉重来）。
+      // A socket is already open / connecting: don't queue a reconnect that would tear it down.
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return
       if (reconnectTimer) window.clearTimeout(reconnectTimer)
-      const delay = reconnectDelay(attempt, Math.random(), inRestartWindow() ? 'restart' : 'normal')
+      const delay = authFails >= AUTH_FAIL_BACKOFF_AFTER
+        ? AUTH_FAIL_BACKOFF_MS
+        : reconnectDelay(attempt, Math.random(), inRestartWindow() ? 'restart' : 'normal')
       attempt += 1
       reconnectTimer = window.setTimeout(connect, delay)
     }
@@ -312,6 +343,8 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
       // then close(), so however long the browser drags out the closing handshake
       // on a dead TCP connection, its eventual events cannot touch the socket
       // that replaced it.
+      gen += 1
+      const myGen = gen
       const previous = ws
       ws = null
       clearHandshake()
@@ -384,6 +417,7 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
       // Don't put the token in the URL (logged by proxies/gateways); send an AUTH frame after connect.
       const socket = new WebSocket(`${wsBase}/ws/client`)
       ws = socket
+      connectedToken = token
       connectStartedAt = performance.now()
       // 这条连接有没有走到 AUTH_OK：一次都没通就关掉，多半是入口连不上（可能被封），
       // 让 apiBase 探测、必要时换入口——下一轮重连读 API_BASE 时就是新的了。
@@ -413,7 +447,13 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
         netQuality.setState('offline')
         setConnected(false)
         if (closed) return
-        void reportApiFailure().then(scheduleReconnect)
+        // 只在仍是这一代、且期间没有新连接时才重连。
+        // Reconnect only if still this generation and no newer socket exists.
+        void reportApiFailure().then(() => {
+          if (closed || gen !== myGen) return
+          if (ws && ws.readyState !== WebSocket.CLOSED && ws.readyState !== WebSocket.CLOSING) return
+          scheduleReconnect()
+        })
       }
       handshakeTimer = window.setTimeout(onHandshakeTimeout, WS_OPEN_TIMEOUT_MS)
 
@@ -447,6 +487,7 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
           // never give up permanently — session validity is decided solely by
           // REST 401s. A real logout is caught by the "no token" branch above.
           if (msg.type === 'AUTH_FAIL') {
+            authFails += 1
             socket.close()
             return
           }
@@ -454,6 +495,7 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
           // onopen merely means the handshake finished
           if (msg.type === 'AUTH_OK') {
             authed = true
+            authFails = 0
             clearHandshake()
             restartUntil = 0
             setConnected(true)
@@ -528,19 +570,64 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void): boolean {
       reconnectNow()
     }, undefined, { focus: false })
 
+    // 身份变了（换号登录 / 登出 / 重新登录）：token 与当前连接的不同就立刻重连；
+    // 没有 token 时 connect() 只会关掉旧连接、不再建新的。
+    // Identity changed (account switch / sign-out / sign-in): if the token differs from the
+    // one this socket used, reconnect now; with no token connect() just closes the old one.
+    identityCheckRef.current = () => {
+      if (closed) return
+      const token = getToken()
+      if (token === connectedToken && (token == null || ws)) return
+      if (reconnectTimer) window.clearTimeout(reconnectTimer)
+      reconnectTimer = undefined
+      attempt = 0
+      authFails = 0
+      superseded = false
+      if (!token) {
+        connectedToken = null
+        setConnected(false)
+      }
+      connect()
+    }
+
     connect()
 
     return () => {
       closed = true
+      identityCheckRef.current = null
       setConnected(false)
       window.removeEventListener('online', handleOnline)
       offForeground()
       if (reconnectTimer) window.clearTimeout(reconnectTimer)
       clearHandshake()
       stopHeartbeat()
-      ws?.close()
+      // 先摘掉回调再关：否则 onclose 还会在卸载后跑一遍（setConnected / reportApiFailure）。
+      // Detach handlers before closing, or onclose would still run after unmount.
+      if (ws) {
+        ws.onopen = null
+        ws.onmessage = null
+        ws.onclose = null
+        ws.onerror = null
+        try {
+          ws.close()
+        } catch {
+          /* 已经关了 / already closed */
+        }
+        ws = null
+      }
     }
   }, [])
+
+  // 身份变化时检查是否要换 token 重连（首次挂载由上面的 connect() 负责）。
+  // On identity change, check whether to reconnect with a new token (mount is handled above).
+  const firstIdentity = useRef(true)
+  useEffect(() => {
+    if (firstIdentity.current) {
+      firstIdentity.current = false
+      return
+    }
+    identityCheckRef.current?.()
+  }, [identity])
 
   return connected
 }

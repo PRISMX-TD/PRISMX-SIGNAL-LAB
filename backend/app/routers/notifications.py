@@ -361,6 +361,19 @@ def push_subscribe(
                 detail="订阅地址不是已知的推送服务 / subscription endpoint is not a known push service",
             )
 
+    def _drop_other_owners() -> None:
+        # 审计 2026-12-01：一个推送地址只属于最后注册它的账号。同一台设备换号登录后，旧账号那行还在
+        # 的话，旧账号的通知会继续推到这台设备上。真正写入（刷新或新增）时删掉其他用户名下同一
+        # endpoint 的行；没有唯一索引（不改表结构），靠这一步收敛。stale 分支不写入，也不动别人的行。
+        # Audit 2026-12-01: an endpoint belongs to the last account that registered it; after an
+        # account switch on one device the old account's row would keep pushing to it. On a real
+        # write (refresh or insert) delete other users' rows for the endpoint; no unique index (no
+        # schema change). The stale branch writes nothing and leaves other rows alone.
+        db.query(PushSubscription).filter(
+            PushSubscription.endpoint == body.endpoint,
+            PushSubscription.user_id != current_user.id,
+        ).delete(synchronize_session=False)
+
     existing = (
         db.query(PushSubscription)
         .filter(
@@ -370,6 +383,7 @@ def push_subscribe(
         .first()
     )
     if existing:
+        _drop_other_owners()
         existing.keys_p256dh = p256dh
         existing.keys_auth = auth
     elif body.previously_reported:
@@ -377,6 +391,7 @@ def push_subscribe(
         # See PushSubscribeIn.previously_reported: don't resurrect a dead subscription.
         return {"ok": True, "stale": True}
     else:
+        _drop_other_owners()
         db.add(
             PushSubscription(
                 user_id=current_user.id,

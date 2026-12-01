@@ -109,15 +109,5 @@ export default function CompareDialog({ symbols, mainSymbol, entries, onChange, 
   )
 }
 
-// 顶栏上的「对比」按钮（页面自己管弹窗开关）/ the top-bar Compare button (the page owns the dialog state)
-export function CompareButton({ count, onClick, className = '', showLabel = false }: { count: number; onClick: () => void; className?: string; showLabel?: boolean }) {
-  const { t } = useTranslation()
-  const label = String(t('charts.compare.button'))
-  return (
-    <button type="button" className={`${className} ${count > 0 ? 'on' : ''}`} title={label} aria-label={count > 0 ? `${label} (${count})` : label} onClick={onClick}>
-      <Ico>{RI.compare}</Ico>
-      {showLabel && <span>{label}</span>}
-      {count > 0 && <em className="cmp-count">{count}</em>}
-    </button>
-  )
-}
+// 按钮拆到 CompareButton.tsx，弹窗才能按需加载 / the button lives in CompareButton.tsx so this dialog can lazy-load
+export { default as CompareButton } from './CompareButton'

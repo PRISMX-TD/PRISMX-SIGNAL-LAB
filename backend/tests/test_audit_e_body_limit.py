@@ -108,7 +108,8 @@ def test_budget_table():
     assert admission.body_budget(f"{P}/share/image") == up + 64 * 1024
     assert admission.body_budget(f"{P}/tickets/upload-image") == up + 64 * 1024
     assert admission.body_budget(f"{P}/admin/upload-image") == up + 64 * 1024
-    assert admission.body_budget(f"{P}/feed/candles") == settings.REQUEST_BODY_BULK_MAX_BYTES
+    assert admission.body_budget(f"{P}/feed/candles") == min(
+        settings.REQUEST_BODY_FEED_MAX_BYTES, settings.REQUEST_BODY_BULK_MAX_BYTES)
     assert admission.body_budget(f"{P}/bridge/trade-history") == settings.REQUEST_BODY_BULK_MAX_BYTES
     assert admission.body_budget(f"{P}/signals") == settings.REQUEST_BODY_MAX_BYTES
     # 线上真实最大载荷：日常 K 线回补约 1.9MB（EA 注释），要留足余量

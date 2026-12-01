@@ -8,6 +8,8 @@ import zhCore from '../../../i18n/zh.json'
 import zhMore from '../../../i18n/zh.more.json'
 import enCore from '../../../i18n/en.json'
 import enMore from '../../../i18n/en.more.json'
+import zhStaff from '../../../i18n/staff/zh.json'
+import enStaff from '../../../i18n/staff/en.json'
 
 export function makeI18n(lang: 'zh' | 'en'): I18n {
   const inst = i18next.createInstance()
@@ -22,6 +24,9 @@ export function makeI18n(lang: 'zh' | 'en'): I18n {
   })
   inst.addResourceBundle('zh', 'translation', zhMore, true, true)
   inst.addResourceBundle('en', 'translation', enMore, true, true)
+  // 员工包（admin.* / supportDesk.* 的后台部分）/ staff bundle
+  inst.addResourceBundle('zh', 'translation', zhStaff, true, true)
+  inst.addResourceBundle('en', 'translation', enStaff, true, true)
   return inst
 }
 

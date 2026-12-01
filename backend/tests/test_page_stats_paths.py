@@ -51,7 +51,19 @@ def _labels(locale: str) -> dict:
     more = FRONTEND / "i18n" / f"{locale}.more.json"
     if more.exists():
         data = {**data, **json.loads(more.read_text(encoding="utf-8"))}
+    # 2026-12-01 起后台文案（admin.*）拆进只给员工页加载的 i18n/staff/{locale}.json，按键深合并。
+    # Since 2026-12-01 staff-only strings live in i18n/staff/{locale}.json; deep-merge them.
+    staff = FRONTEND / "i18n" / "staff" / f"{locale}.json"
+    if staff.exists():
+        data = _deep_merge(data, json.loads(staff.read_text(encoding="utf-8")))
     return data["admin"]["pageStats"]["page"]
+
+
+def _deep_merge(base: dict, extra: dict) -> dict:
+    out = dict(base)
+    for k, v in extra.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
 
 
 # App.tsx 里**有意不统计**的路由，每条都要有理由。新增页面时如果不想统计它，

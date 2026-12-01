@@ -887,8 +887,31 @@ def _try_gateway_execute(
     # Callers (the order routes, a close-all batch) may have marked it when storing the
     # row: then nothing is dirty and no transaction is open, the commit below never
     # touches the database, and three round trips are saved.
+    #
+    # 2026-12-01 审计 M3：「标已下发」改成条件 UPDATE（仍是 PENDING 才标）。以前是内存里
+    # 设属性、按 id 无条件 flush：撤单若恰好在落库与这里之间提交了 CANCELLED，这里照样把
+    # 它当成待执行发往网关，结果再把「已撤销」覆写成成交。现在 rowcount=0 = 已被撤销 / 别处
+    # 落定，直接按库里的状态返回，不发网关。撤单接口同样是条件 UPDATE（要求未下发），两者
+    # 只会有一个赢。落库时就已标好的（delivered=True）撤单本来就赢不了，不必再写。
+    # Audit 2026-12-01 M3: the delivered mark is a conditional UPDATE (only while still
+    # PENDING). It used to be an in-memory attribute flushed by id unconditionally: a
+    # cancel committed between the insert and here was still sent to the gateway, and
+    # the fill then overwrote "cancelled". Now rowcount 0 = cancelled / settled
+    # elsewhere: return the stored state without calling the gateway. Cancel is a
+    # conditional UPDATE too (requires undelivered), so exactly one side wins. A row
+    # already stored delivered can never be cancelled and needs no write.
     if not order.delivered:
-        mark_delivered(order)
+        from app.services.order_payload import conditional_order_update
+
+        now = datetime.now(timezone.utc)
+        if not conditional_order_update(db, order, {"delivered": True, "delivered_at": now}):
+            db.commit()
+            db.refresh(order)
+            logger.warning(
+                "Gateway 执行前指令已不是 PENDING（%s），不再发出 / not sent: %s %s mt5=%s",
+                order.status, order.action, order.client_order_id, order.mt5_login,
+            )
+            return order_update_payload(order)
     prev_expire = db.expire_on_commit
     db.expire_on_commit = False
     try:
@@ -1017,7 +1040,21 @@ def _try_gateway_execute(
         def _write_back() -> None:
             db_row = db.query(Order.status, Order.message).filter(Order.id == order.id).first()
             db_status, db_message = (db_row[0], db_row[1]) if db_row is not None else (None, None)
-            if db_status is not None and db_status != "PENDING":
+            if db_status == "CANCELLED":
+                # 2026-12-01 审计 L3：执行前已撤销的单不可能走到这里——执行前那条条件 UPDATE
+                # 要求 PENDING，撤单又要求「未下发」，两者互斥。若真看到 CANCELLED，说明撤单是在
+                # 「已下发」之后才赢（只有超时规则允许），券商确实执行了，仍按真实结果写入；
+                # 但这属于不该发生的情况，记 ERROR 以便追查。
+                # Audit 2026-12-01 L3: an order cancelled before execution can never reach
+                # here — the pre-send conditional UPDATE requires PENDING and cancel requires
+                # undelivered, so they exclude each other. Seeing CANCELLED means the cancel
+                # won only after delivery (the stale rule); the broker did execute, so the
+                # real result is still written, but it is logged at ERROR as unexpected.
+                logger.error(
+                    "Gateway 结果到达时订单已被撤销（撤销晚于下发，不应发生）: %s %s mt5=%s",
+                    order.action, order.client_order_id, order.mt5_login,
+                )
+            elif db_status is not None and db_status != "PENDING":
                 logger.warning(
                     "Gateway 结果到达时订单已是 %s，按真实执行结果覆写: %s %s mt5=%s",
                     db_status, order.action, order.client_order_id, order.mt5_login,
