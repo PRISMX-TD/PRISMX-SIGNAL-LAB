@@ -1,0 +1,1462 @@
+/* ═════════════ 排行榜 · 黑金卡版式 / leaderboard · the black-gold card layout ═════════════
+   2026-12-02 重做。页面 = 舞台（前三名各一张金属会员卡）+ 名次表（第 4 名起）+
+   「我的名次」+「上榜条件」。只属于排行榜这一页，由 pages/LeaderboardPage.tsx 自己
+   import，随页面的 CSS chunk 加载，不进首屏的全站 CSS（做法见 index.css 文件头）。
+   懒加载的 CSS 排在全站 CSS 之后，所以这里的选择器全部带 .lb- 前缀，不和工具类抢同一条
+   声明。全站共用的 .lb-skel 与手机端控件行仍在 leaderboard.css。
+
+   金属是这一页的「物件」而不是界面的面：卡面、描边、烫金数字都是画出来的会员卡，和勋章、
+   名次币（components/badges）同一套语言，所以颜色用字面值，不进 tokens.css；界面本身
+   （名次表、上榜条件、按钮）仍然只用令牌。
+
+   Redone 2026-12-02. The page is a stage (one metal member card per top-three rank), the
+   ranked list from 4th place, "my rank" and the entry rules. Page-only, imported by
+   pages/LeaderboardPage.tsx so it ships in that page's CSS chunk (see the header of
+   index.css). Lazy CSS lands after the global sheet, so every selector here carries the
+   .lb- prefix. The shared .lb-skel and the mobile controls row stay in leaderboard.css.
+
+   The metal is an object drawn on the page, in the same language as the medals and rank
+   coins (components/badges), not a UI surface: its colours are literals and stay out of
+   tokens.css, while the interface itself (list, rules, buttons) uses tokens only. */
+
+.lb-page {
+  display: grid;
+  gap: 12px;
+  /* 卡面与烫金的配方：舞台和「我的名次」共用。
+     Card faces and foils, shared by the stage and the "my rank" card. */
+  --lb-gold: #e4be6a;
+  --lb-foil-gold: linear-gradient(100deg, #d0a440 0%, #ddb451 20%, #fceab0 52%, #ddb451 68%, #b9892f 100%);
+  --lb-foil-silver: linear-gradient(100deg, #a9aeba 0%, #d5d9e2 22%, #ffffff 52%, #c9ced8 70%, #8f95a3 100%);
+  --lb-foil-bronze: linear-gradient(100deg, #b07a4c 0%, #d9a575 22%, #f6d9bc 52%, #d09a68 70%, #94633b 100%);
+  /* 一道斜向的高光带 + 竖向拉丝：两层叠在卡面上，就是「拉丝金属」。
+     One diagonal sheen band plus vertical brushing: together they read as brushed metal. */
+  --lb-sheen: linear-gradient(104deg, rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, 0.085) 43%, rgba(255, 255, 255, 0.02) 51%, rgba(255, 255, 255, 0) 63%);
+  --lb-sheen-flip: linear-gradient(76deg, rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, 0.085) 43%, rgba(255, 255, 255, 0.02) 51%, rgba(255, 255, 255, 0) 63%);
+  --lb-brush: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.02) 0, rgba(255, 255, 255, 0.02) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 3px);
+}
+.lb-page > * {
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  .lb-page {
+    gap: 24px;
+  }
+}
+
+/* 烫金字：渐变裁进字形。-webkit-text-fill-color 而不是 color: transparent——万一裁剪
+   没生效，字仍然是 color 那个实色，不会整行消失。
+   Foil lettering: a gradient clipped to the glyphs. -webkit-text-fill-color rather than
+   color: transparent, so if the clip ever fails the text still shows in its solid colour. */
+.lb-foil {
+  color: var(--lb-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ═════════════ 舞台 / the stage ═════════════
+   舞台是一幅画，不是一组控件：三张卡的大小、位置、倾角是一起定的。所以里面的尺寸全部写成
+   「设计稿像素 × --u」，--u 是一个设计稿像素在当前宽度下的实际长度：
+     手机（叠放）  设计稿 358 宽，--u = (屏宽 − 两侧各 16) ÷ 358；480 以上固定 1.25px；
+     桌面（扇形）  设计稿 1100 宽，--u = (屏宽 − 两侧各 24 − 滚动条 17) ÷ 1100，1165 以上固定 1px。
+   这样整幅画等比缩放，窄屏不会挤、宽屏不会散。小字（账户号、「领先第 2 名」）不跟着缩，
+   固定 12–15px，免得缩到看不清。
+   用 vw 而不是 em：元素自己改了 font-size 之后，em 写的位置会跟着变。--u 是长度，
+   在哪个元素上用都是同一个值。
+
+   The stage is a picture, not a set of controls: the three cards' sizes, positions and
+   tilts were set together. Every dimension inside is "design pixels × --u", where --u is
+   the real length of one design pixel at the current width (358-wide design stacked on
+   phones, 1100-wide design fanned on desktop), so the whole picture scales as one. Small
+   text (account numbers, the lead label) stays at a fixed 12–15px so it never shrinks out
+   of legibility. vw rather than em: an em-based offset moves when the element changes
+   its own font-size, while --u is a length and means the same on every element. */
+.lb-stage {
+  --u: calc((100vw - 32px) / 358);
+  position: relative;
+  height: calc(var(--u) * 384);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(ellipse 95% 60% at 50% -6%, rgba(228, 190, 106, 0.16) 0%, rgba(228, 190, 106, 0) 68%),
+    linear-gradient(180deg, #0c0b09 0%, #070707 100%);
+}
+.lb-deck {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+/* 桌面才有的两层底纹（背后的玑镂环、卡下的一片暖光）。/ Desktop-only backdrop layers. */
+.lb-ring,
+.lb-under {
+  display: none;
+}
+/* 玑镂是细金线，不填色。线宽写在 CSS 里：手机上花小、线要粗一点才看得见。
+   Guilloche is fine gold line work, unfilled. Stroke width lives in CSS: the rosette is
+   smaller on phones and needs a slightly heavier line to register. */
+.lb-rose,
+.lb-ring {
+  fill: none;
+  stroke: var(--lb-gold);
+  stroke-width: 0.7;
+}
+
+/* 手机：周期与封存倒计时写在舞台顶上（桌面在页头那一行）。
+   Phones: the period and the seal countdown sit at the top of the stage. */
+.lb-cap {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--u) * 14);
+  right: calc(var(--u) * 18);
+  left: calc(var(--u) * 18);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #a39b88;
+  font-variant-numeric: tabular-nums;
+}
+.lb-cap > :first-child {
+  flex: none;
+  font-size: 13px;
+  color: #f2ecdd;
+}
+.lb-cap > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 卡 / the cards ── */
+.lb-card {
+  position: absolute;
+  left: 50%;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: calc(var(--u) * 16);
+  box-shadow: 0 calc(var(--u) * 22) calc(var(--u) * 30) calc(var(--u) * -14) rgba(0, 0, 0, 0.9), 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+.lb-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  background: var(--lb-sheen), var(--lb-brush);
+}
+/* 卡面（padding-box）压在描边渐变（border-box）上：1px 透明边框露出来的就是金属边。
+   The face (padding-box) sits on the edge gradient (border-box); the 1px transparent
+   border is where the metal edge shows. */
+.lb-c1 {
+  z-index: 3;
+  top: calc(var(--u) * 46);
+  width: calc(var(--u) * 324);
+  height: calc(var(--u) * 198);
+  margin-left: calc(var(--u) * -162);
+  transform: rotate(-2deg);
+  background:
+    linear-gradient(160deg, #1f1d19 0%, #131210 52%, #0a0908 100%) padding-box,
+    linear-gradient(135deg, #8e6626 0%, #fff0b8 26%, #e4be6a 48%, #8e6626 74%, #f3d68f 100%) border-box;
+}
+.lb-c2 {
+  z-index: 2;
+  top: calc(var(--u) * 166);
+  width: calc(var(--u) * 306);
+  height: calc(var(--u) * 142);
+  margin-left: calc(var(--u) * -153);
+  transform: rotate(1.4deg);
+  background:
+    linear-gradient(160deg, #24262b 0%, #16171b 52%, #0c0d0f 100%) padding-box,
+    linear-gradient(135deg, #6c7282 0%, #ffffff 26%, #bcc1cc 48%, #6c7282 74%, #d5d9e2 100%) border-box;
+}
+.lb-c3 {
+  z-index: 1;
+  top: calc(var(--u) * 236);
+  width: calc(var(--u) * 288);
+  height: calc(var(--u) * 128);
+  margin-left: calc(var(--u) * -144);
+  transform: rotate(-1deg);
+  background:
+    linear-gradient(160deg, #261b15 0%, #17100d 52%, #0d0908 100%) padding-box,
+    linear-gradient(135deg, #6b4322 0%, #f3cba3 26%, #c18a55 48%, #6b4322 74%, #dba574 100%) border-box;
+}
+
+/* 卡上的字与币：全部绝对定位，位置是设计稿上量的。
+   Everything on a card is absolutely placed at positions measured on the design. */
+.lb-card > * {
+  position: absolute;
+}
+.lb-no {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  font-variation-settings: "wdth" 118;
+  white-space: nowrap;
+}
+.lb-coin {
+  filter: drop-shadow(0 calc(var(--u) * 8) calc(var(--u) * 10) rgba(0, 0, 0, 0.6));
+}
+.lb-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--text-strong);
+}
+.lb-name > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-name > svg,
+.lb-name > .tag {
+  flex: none;
+}
+.lb-acct {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.22em;
+  white-space: nowrap;
+}
+.lb-score {
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  font-variation-settings: "wdth" 118;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 冠军卡 / the champion card */
+.lb-rose {
+  top: calc(var(--u) * -118);
+  right: calc(var(--u) * -112);
+  width: calc(var(--u) * 250);
+  height: calc(var(--u) * 250);
+  opacity: 0.42;
+  pointer-events: none;
+}
+.lb-c1 .lb-no {
+  top: calc(var(--u) * 16);
+  left: calc(var(--u) * 20);
+  background-image: linear-gradient(100deg, #d0a440, #fceab0 45%, #ddb451 70%, #a87b30);
+}
+.lb-c1 .lb-coin {
+  top: calc(var(--u) * 52);
+  left: calc(var(--u) * 18);
+  width: calc(var(--u) * 76);
+  height: calc(var(--u) * 76);
+}
+.lb-c1 .lb-name {
+  top: calc(var(--u) * 60);
+  right: calc(var(--u) * 18);
+  left: calc(var(--u) * 106);
+  font-size: calc(var(--u) * 18);
+  line-height: calc(var(--u) * 26);
+}
+.lb-c1 .lb-name > svg {
+  width: calc(var(--u) * 20);
+  height: calc(var(--u) * 20);
+}
+.lb-c1 .lb-acct {
+  top: calc(var(--u) * 92);
+  left: calc(var(--u) * 106);
+  color: #a39b88;
+}
+.lb-lead {
+  bottom: calc(var(--u) * 20);
+  left: calc(var(--u) * 20);
+  max-width: 40%;
+  font-size: 12px;
+  line-height: 16px;
+  color: #a39b88;
+}
+.lb-lead b {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+  color: #f2ecdd;
+  font-variant-numeric: tabular-nums;
+}
+.lb-c1 .lb-score {
+  right: calc(var(--u) * 20);
+  bottom: calc(var(--u) * 14);
+  font-size: calc(var(--u) * 46);
+  background-image: var(--lb-foil-gold);
+}
+/* 成绩字符多（+1234.5%）时缩一档，不压到左下角的「领先第 2 名」。
+   Longer scores (+1234.5%) step down so they never run into the lead label. */
+.lb-c1 .lb-score.is-l {
+  font-size: calc(var(--u) * 40);
+}
+.lb-c1 .lb-score.is-xl {
+  font-size: calc(var(--u) * 34);
+}
+
+/* 银卡、铜卡在手机上只露出下沿一条：名次币、名字、成绩排成一行，「No.」与账户号不显示。
+   On phones the silver and bronze cards show only a bottom strip: coin, name, score in
+   one row, without the "No." label or the account number. */
+.lb-side .lb-no,
+.lb-side .lb-acct {
+  display: none;
+}
+.lb-side .lb-coin,
+.lb-side .lb-well {
+  left: calc(var(--u) * 18);
+}
+.lb-c2 .lb-coin,
+.lb-c2 .lb-well {
+  bottom: calc(var(--u) * 12);
+  width: calc(var(--u) * 38);
+  height: calc(var(--u) * 38);
+}
+.lb-c3 .lb-coin,
+.lb-c3 .lb-well {
+  bottom: calc(var(--u) * 9);
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+}
+.lb-side .lb-name {
+  right: calc(var(--u) * 116);
+  font-size: calc(var(--u) * 15);
+  line-height: calc(var(--u) * 22);
+}
+.lb-side .lb-name > svg {
+  width: calc(var(--u) * 16);
+  height: calc(var(--u) * 16);
+}
+.lb-c2 .lb-name,
+.lb-c2 .lb-open {
+  bottom: calc(var(--u) * 20);
+  left: calc(var(--u) * 66);
+}
+.lb-c3 .lb-name,
+.lb-c3 .lb-open {
+  bottom: calc(var(--u) * 15);
+  left: calc(var(--u) * 62);
+}
+.lb-side .lb-score {
+  right: calc(var(--u) * 18);
+  font-size: calc(var(--u) * 22);
+}
+.lb-c2 .lb-score {
+  bottom: calc(var(--u) * 20);
+  color: #e8ebf0;
+}
+.lb-c3 .lb-score {
+  bottom: calc(var(--u) * 15);
+  color: #f0cdaa;
+}
+
+/* ── 空位卡 / an open seat ──
+   同一张金属卡，只是还没刻上名字：卡面和描边压暗、高光带减半，一眼看得出没人。放名次币的
+   位置是铣出来的一个浅坑，里面压着名次数字。
+   The same metal card with no name engraved yet: darker face and edge, half the sheen,
+   so it reads as unoccupied at a glance. Where the rank coin would sit is a milled well
+   holding the rank numeral. */
+.lb-card.is-blank {
+  box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 26) calc(var(--u) * -14) rgba(0, 0, 0, 0.85), 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+.lb-card.is-blank::before {
+  opacity: 0.4;
+}
+.lb-c2.is-blank {
+  background:
+    linear-gradient(160deg, #1a1b1f 0%, #111215 52%, #0a0b0c 100%) padding-box,
+    linear-gradient(135deg, #3d414b 0%, #9da2ad 26%, #70747d 48%, #3d414b 74%, #858993 100%) border-box;
+}
+.lb-c3.is-blank {
+  background:
+    linear-gradient(160deg, #1b1410 0%, #110c0a 52%, #0a0706 100%) padding-box,
+    linear-gradient(135deg, #3e2714 0%, #94795f 26%, #745334 48%, #3e2714 74%, #846446 100%) border-box;
+}
+.lb-well {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 28%, #040404, #151515);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.09);
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1;
+  font-variation-settings: "wdth" 112;
+}
+.lb-c2 .lb-well {
+  font-size: calc(var(--u) * 17);
+  color: rgba(188, 193, 204, 0.42);
+}
+.lb-c3 .lb-well {
+  font-size: calc(var(--u) * 15);
+  color: rgba(205, 150, 98, 0.46);
+}
+.lb-open {
+  font-size: calc(var(--u) * 13);
+  line-height: calc(var(--u) * 22);
+  white-space: nowrap;
+}
+.lb-c2 .lb-open {
+  color: #8a8f9b;
+}
+.lb-c3 .lb-open {
+  color: #9a8068;
+}
+/* 字距只给方块字：拉丁与泰文拉开字距会散。/ Tracking for CJK only; it scatters Latin and Thai. */
+:lang(zh) .lb-open,
+:lang(ja) .lb-open {
+  letter-spacing: 0.2em;
+}
+
+/* ── 空榜（手机）/ nobody ranked yet, phones ──
+   冠军卡是一张没刻名字的黑金卡，写着「本期还没有人上榜」和说明；银卡铜卡只在它下面各露
+   一道边；最底下一条是上期冠军。说明文字在别的语言里更长，所以这一态改成正常文档流：
+   卡随字数长高，舞台跟着长，不裁字。
+   The champion card is an unengraved black-gold card carrying the heading and the
+   explanation; the silver and bronze cards only show an edge below it; the previous
+   winner sits at the bottom. The explanation runs longer in other languages, so this
+   state is laid out in normal flow: the card grows with its text and the stage with it. */
+.lb-stage.is-empty {
+  height: auto;
+  padding: calc(var(--u) * 46) 0 calc(var(--u) * 16);
+}
+.lb-stage.is-empty .lb-deck {
+  position: relative;
+  padding-bottom: calc(var(--u) * 60);
+}
+.lb-stage.is-empty .lb-c1 {
+  position: relative;
+  top: auto;
+  left: auto;
+  height: auto;
+  min-height: calc(var(--u) * 198);
+  margin: 0 auto;
+  padding: calc(var(--u) * 16) calc(var(--u) * 20) calc(var(--u) * 24);
+}
+.lb-stage.is-empty .lb-c1 > * {
+  position: relative;
+}
+.lb-stage.is-empty .lb-c1 .lb-no {
+  top: auto;
+  left: auto;
+  display: block;
+}
+.lb-stage.is-empty .lb-rose {
+  position: absolute;
+  top: calc(var(--u) * -104);
+  right: calc(var(--u) * -96);
+  width: calc(var(--u) * 200);
+  height: calc(var(--u) * 200);
+  opacity: 0.34;
+}
+.lb-msg-h {
+  margin: calc(var(--u) * 30) 0 0;
+  /* 右边让开玑镂花。/ Keeps clear of the rosette on the right. */
+  padding-right: calc(var(--u) * 84);
+  font-size: calc(var(--u) * 18);
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--text-strong);
+}
+.lb-msg-p {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #b9b0a0;
+  font-variant-numeric: tabular-nums;
+}
+.lb-stage.is-empty .lb-side {
+  top: auto;
+}
+.lb-stage.is-empty .lb-c2 {
+  bottom: calc(var(--u) * 30);
+}
+.lb-stage.is-empty .lb-c3 {
+  bottom: 0;
+}
+.lb-stage.is-empty .lb-side > * {
+  display: none;
+}
+/* 上期冠军：空榜时舞台上唯一一枚真金币。/ The previous winner: the one real gold coin on an empty stage. */
+.lb-prev {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  margin: calc(var(--u) * 20) calc(var(--u) * 18) 0;
+  padding: 6px 14px 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-panel);
+  background:
+    linear-gradient(160deg, #17150f 0%, #0b0a09 100%) padding-box,
+    linear-gradient(135deg, rgba(142, 102, 38, 0.8) 0%, rgba(255, 240, 184, 0.8) 26%, rgba(228, 190, 106, 0.55) 48%, rgba(142, 102, 38, 0.55) 74%, rgba(243, 214, 143, 0.7) 100%) border-box;
+  font-size: 13px;
+  line-height: 18px;
+  color: #d8cfbb;
+}
+.lb-prev > svg {
+  flex: none;
+}
+.lb-prev > span {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.lb-prev > b {
+  flex: none;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  font-variation-settings: "wdth" 118;
+  font-variant-numeric: tabular-nums;
+  background-image: var(--lb-foil-gold);
+}
+
+/* 480 以上叠放的卡固定放大到 1.25 倍并居中，不再跟着屏宽长。
+   From 480px the stack holds at 1.25× and stays centred instead of growing with the screen. */
+@media (min-width: 480px) {
+  .lb-stage {
+    --u: 1.25px;
+  }
+}
+/* 640 以上周期行回到页头，舞台顶上那行不显示，整叠卡往上收 18。
+   From 640px the period row lives in the page header, so the in-stage caption is hidden
+   and the stack moves up by 18. */
+@media (min-width: 640px) {
+  .lb-cap {
+    display: none;
+  }
+  .lb-stage {
+    height: calc(var(--u) * 366);
+  }
+  .lb-deck {
+    top: calc(var(--u) * -18);
+  }
+  .lb-stage.is-empty {
+    height: auto;
+    padding-top: calc(var(--u) * 28);
+  }
+  .lb-stage.is-empty .lb-deck {
+    top: auto;
+  }
+  .lb-stage.is-empty .lb-c1,
+  .lb-prev {
+    max-width: calc(var(--u) * 324);
+    margin-right: auto;
+    margin-left: auto;
+  }
+}
+
+/* ═════════════ 舞台 · 桌面扇形 / the stage, fanned on desktop ═════════════
+   三张卡在宽屏上扇形排开：冠军的黑金卡在正中最前，银卡在左、铜卡在右各探出一半。两张
+   侧卡被冠军卡压住的那一侧留空，所以银卡的内容靠左、铜卡的内容靠右（镜像）。
+   On wide screens the three cards fan out: the champion's black-gold card front and
+   centre, silver on the left and bronze on the right, each half tucked behind it. The
+   covered side of a side card stays empty, so silver's content hugs the left and bronze's
+   mirrors to the right. */
+@media (min-width: 1024px) {
+  .lb-stage {
+    --u: calc((100vw - 65px) / 1100);
+    height: calc(var(--u) * 444);
+    background:
+      radial-gradient(ellipse 56% 66% at 50% -8%, rgba(228, 190, 106, 0.2) 0%, rgba(228, 190, 106, 0) 68%),
+      linear-gradient(180deg, #0c0b09 0%, #070707 100%);
+  }
+  .lb-deck {
+    top: 0;
+  }
+  .lb-ring {
+    position: absolute;
+    top: calc(var(--u) * 222);
+    left: 50%;
+    display: block;
+    width: calc(var(--u) * 760);
+    height: calc(var(--u) * 760);
+    margin: calc(var(--u) * -380) 0 0 calc(var(--u) * -380);
+    opacity: 0.11;
+    pointer-events: none;
+    -webkit-mask-image: radial-gradient(circle, #000 34%, rgba(0, 0, 0, 0) 70%);
+    mask-image: radial-gradient(circle, #000 34%, rgba(0, 0, 0, 0) 70%);
+  }
+  .lb-under {
+    position: absolute;
+    bottom: calc(var(--u) * 22);
+    left: 50%;
+    display: block;
+    width: calc(var(--u) * 620);
+    height: calc(var(--u) * 70);
+    margin-left: calc(var(--u) * -310);
+    background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(228, 190, 106, 0.13), rgba(228, 190, 106, 0) 100%);
+    pointer-events: none;
+  }
+
+  .lb-card {
+    border-radius: calc(var(--u) * 20);
+    box-shadow: 0 2px 0 var(--lb-thick), 0 calc(var(--u) * 34) calc(var(--u) * 44) calc(var(--u) * -20) rgba(0, 0, 0, 0.95), 0 0 calc(var(--u) * 46) rgba(0, 0, 0, 0.55);
+  }
+  .lb-c1 {
+    --lb-thick: #4d3a14;
+    top: calc(var(--u) * 66);
+    width: calc(var(--u) * 452);
+    height: calc(var(--u) * 286);
+    margin-left: calc(var(--u) * -226);
+    transform: rotate(-1.5deg);
+  }
+  .lb-c2 {
+    --lb-thick: #3a3d45;
+    top: calc(var(--u) * 134);
+    left: calc(var(--u) * 44);
+    width: calc(var(--u) * 356);
+    height: calc(var(--u) * 225);
+    margin-left: 0;
+    transform: rotate(-7deg);
+  }
+  .lb-c3 {
+    --lb-thick: #3d2715;
+    top: calc(var(--u) * 134);
+    right: calc(var(--u) * 44);
+    left: auto;
+    width: calc(var(--u) * 356);
+    height: calc(var(--u) * 225);
+    margin-left: 0;
+    transform: rotate(7deg);
+    background:
+      linear-gradient(200deg, #261b15 0%, #17100d 52%, #0d0908 100%) padding-box,
+      linear-gradient(225deg, #6b4322 0%, #f3cba3 26%, #c18a55 48%, #6b4322 74%, #dba574 100%) border-box;
+  }
+  .lb-c3::before {
+    background: var(--lb-sheen-flip), var(--lb-brush);
+  }
+
+  /* 冠军卡 / the champion card */
+  .lb-rose {
+    top: calc(var(--u) * -162);
+    right: calc(var(--u) * -150);
+    width: calc(var(--u) * 344);
+    height: calc(var(--u) * 344);
+    stroke-width: 0.55;
+  }
+  .lb-c1 .lb-no {
+    top: calc(var(--u) * 24);
+    left: calc(var(--u) * 28);
+    font-size: 15px;
+    line-height: 18px;
+  }
+  .lb-c1 .lb-coin {
+    top: calc(var(--u) * 72);
+    left: calc(var(--u) * 26);
+    width: calc(var(--u) * 104);
+    height: calc(var(--u) * 104);
+  }
+  .lb-c1 .lb-name {
+    top: calc(var(--u) * 94);
+    right: calc(var(--u) * 24);
+    left: calc(var(--u) * 148);
+    gap: 8px;
+    font-size: calc(var(--u) * 24);
+    line-height: calc(var(--u) * 32);
+  }
+  .lb-c1 .lb-name > svg {
+    width: calc(var(--u) * 24);
+    height: calc(var(--u) * 24);
+  }
+  .lb-c1 .lb-acct {
+    top: calc(var(--u) * 132);
+    left: calc(var(--u) * 148);
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .lb-lead {
+    bottom: calc(var(--u) * 28);
+    left: calc(var(--u) * 28);
+    max-width: 30%;
+  }
+  .lb-lead b {
+    margin-top: 3px;
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .lb-c1 .lb-score {
+    right: calc(var(--u) * 28);
+    bottom: calc(var(--u) * 20);
+    font-size: calc(var(--u) * 66);
+  }
+  .lb-c1 .lb-score.is-l {
+    font-size: calc(var(--u) * 58);
+  }
+  .lb-c1 .lb-score.is-xl {
+    font-size: calc(var(--u) * 50);
+  }
+
+  /* 侧卡 / the side cards */
+  .lb-side .lb-no,
+  .lb-side .lb-acct {
+    display: block;
+  }
+  .lb-side .lb-no {
+    top: calc(var(--u) * 20);
+  }
+  .lb-side .lb-coin,
+  .lb-side .lb-well {
+    top: calc(var(--u) * 56);
+    bottom: auto;
+    width: calc(var(--u) * 68);
+    height: calc(var(--u) * 68);
+  }
+  .lb-side .lb-name {
+    top: calc(var(--u) * 67);
+    right: auto;
+    bottom: auto;
+    width: calc(var(--u) * 170);
+    font-size: calc(var(--u) * 17);
+    line-height: calc(var(--u) * 24);
+  }
+  .lb-side .lb-name > svg {
+    width: calc(var(--u) * 18);
+    height: calc(var(--u) * 18);
+  }
+  .lb-side .lb-acct {
+    top: calc(var(--u) * 95);
+  }
+  .lb-side .lb-score {
+    right: auto;
+    bottom: calc(var(--u) * 20);
+    font-size: calc(var(--u) * 42);
+    color: #d5d9e2;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .lb-side .lb-open {
+    top: calc(var(--u) * 78);
+    bottom: auto;
+    font-size: calc(var(--u) * 15);
+    line-height: calc(var(--u) * 24);
+  }
+
+  .lb-c2 .lb-no {
+    left: calc(var(--u) * 24);
+    background-image: linear-gradient(100deg, #9ba1ae, #ffffff 45%, #c9ced8 70%, #8a909d);
+  }
+  .lb-c2 .lb-coin,
+  .lb-c2 .lb-well {
+    left: calc(var(--u) * 22);
+  }
+  .lb-c2 .lb-name {
+    left: calc(var(--u) * 104);
+  }
+  .lb-c2 .lb-acct {
+    left: calc(var(--u) * 104);
+    color: #8f95a3;
+  }
+  .lb-c2 .lb-score {
+    left: calc(var(--u) * 24);
+    background-image: var(--lb-foil-silver);
+  }
+  .lb-c2 .lb-open {
+    left: calc(var(--u) * 108);
+  }
+
+  .lb-c3 .lb-no {
+    right: calc(var(--u) * 24);
+    background-image: linear-gradient(100deg, #b07a4c, #f6d9bc 45%, #d09a68 70%, #8a5a34);
+  }
+  .lb-c3 .lb-coin,
+  .lb-c3 .lb-well {
+    right: calc(var(--u) * 22);
+    left: auto;
+  }
+  .lb-c3 .lb-name {
+    right: calc(var(--u) * 104);
+    left: auto;
+    flex-direction: row-reverse;
+  }
+  .lb-c3 .lb-acct {
+    right: calc(var(--u) * 104);
+    color: #a08467;
+  }
+  .lb-c3 .lb-score {
+    right: calc(var(--u) * 24);
+    color: #d9a575;
+    background-image: var(--lb-foil-bronze);
+  }
+  .lb-c3 .lb-open {
+    right: calc(var(--u) * 104);
+    left: auto;
+  }
+
+  /* 空位卡 / open seats */
+  .lb-card.is-blank {
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.7), 0 calc(var(--u) * 30) calc(var(--u) * 40) calc(var(--u) * -22) rgba(0, 0, 0, 0.9);
+  }
+  .lb-c3.is-blank {
+    background:
+      linear-gradient(200deg, #1b1410 0%, #110c0a 52%, #0a0706 100%) padding-box,
+      linear-gradient(225deg, #3e2714 0%, #94795f 26%, #745334 48%, #3e2714 74%, #846446 100%) border-box;
+  }
+  .lb-card.is-blank .lb-no {
+    opacity: 0.62;
+  }
+  .lb-side .lb-well {
+    font-size: calc(var(--u) * 29);
+    box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.09);
+  }
+
+  /* 空榜：三张卡都在原位，冠军卡上写说明，上期冠军压在舞台底边正中。
+     Nobody ranked: all three cards keep their places, the champion card carries the
+     message, and the previous winner sits at the bottom centre of the stage. */
+  .lb-stage.is-empty {
+    height: calc(var(--u) * 444);
+    padding: 0;
+  }
+  .lb-stage.is-empty .lb-deck {
+    position: absolute;
+    top: 0;
+    padding-bottom: 0;
+  }
+  .lb-stage.is-empty .lb-c1 {
+    position: absolute;
+    top: calc(var(--u) * 66);
+    left: 50%;
+    max-width: none;
+    height: calc(var(--u) * 286);
+    min-height: 0;
+    margin: 0 0 0 calc(var(--u) * -226);
+    padding: calc(var(--u) * 24) calc(var(--u) * 28);
+  }
+  .lb-stage.is-empty .lb-rose {
+    top: calc(var(--u) * -136);
+    right: calc(var(--u) * -124);
+    width: calc(var(--u) * 280);
+    height: calc(var(--u) * 280);
+    opacity: 0.36;
+  }
+  .lb-msg-h {
+    margin-top: calc(var(--u) * 64);
+    padding-right: calc(var(--u) * 150);
+    font-size: calc(var(--u) * 24);
+    line-height: 1.35;
+  }
+  .lb-msg-p {
+    margin-top: calc(var(--u) * 14);
+    padding-right: calc(var(--u) * 36);
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .lb-stage.is-empty .lb-side {
+    top: calc(var(--u) * 134);
+    bottom: auto;
+  }
+  .lb-stage.is-empty .lb-side > * {
+    display: block;
+  }
+  .lb-stage.is-empty .lb-side .lb-well {
+    display: grid;
+  }
+  .lb-prev {
+    position: absolute;
+    bottom: calc(var(--u) * 20);
+    left: 50%;
+    max-width: 70%;
+    margin: 0;
+    padding: 6px 20px 6px 7px;
+    border-radius: 23px;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+  .lb-prev > span {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lb-prev > b {
+    margin-left: 8px;
+  }
+}
+/* 内容区到 1100 封顶（GrowthHub 外壳），画也就不再放大。
+   The content column caps at 1100 (the GrowthHub shell), so the picture stops growing. */
+@media (min-width: 1165px) {
+  .lb-stage {
+    --u: 1px;
+  }
+}
+
+/* ═════════════ 舞台下面：名次表 +「我的名次」+「上榜条件」/ below the stage ═════════════
+   桌面有名次表时：表在左，右边一栏 332 宽放「我的名次」和「上榜条件」。上榜账户不超过
+   3 个时没有名次表，两张卡并排。640–1023 单列，「我的名次」排在表前面。手机的「我的名次」
+   是钉在底栏上方的那一条（见下），这里只在「未上榜且本期没有基线」时才出现在正文里。
+   With a list on desktop: list on the left, a 332px rail on the right for "my rank" and
+   the rules. With three or fewer ranked accounts there is no list and the two cards sit
+   side by side. From 640 to 1023 it is one column with "my rank" ahead of the list. On
+   phones "my rank" is the bar pinned above the tab bar (below); it only appears in the
+   page body when the viewer is unranked with no baseline this period. */
+.lb-body {
+  display: grid;
+  gap: 12px;
+}
+.lb-body > * {
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  .lb-body {
+    gap: 24px;
+  }
+  .lb-body.has-list .lb-mine {
+    order: -1;
+  }
+  .lb-body.no-list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1024px) {
+  .lb-body.has-list {
+    grid-template-columns: minmax(0, 1fr) 332px;
+    grid-template-rows: auto 1fr;
+    gap: 16px 24px;
+    align-items: start;
+  }
+  .lb-body.has-list .lb-list {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .lb-body.has-list .lb-mine {
+    order: 0;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .lb-body.has-list .lb-rules {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* ── 名次表 / the ranked list ── */
+.lb-list {
+  padding: 4px 16px 0;
+}
+.lb-th {
+  display: none;
+}
+.lb-tr {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.lb-tr:last-child {
+  border-bottom: 0;
+}
+.lb-rk {
+  font-size: 13px;
+  color: var(--text-3);
+}
+.lb-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 15px;
+  color: var(--text-2);
+}
+.lb-who > svg {
+  flex: none;
+}
+.lb-who > .lb-who-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-who > .tag {
+  flex: none;
+}
+.lb-tr .lb-tr-acct {
+  display: none;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.lb-sc {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* 自己那一行：紫色底 + 左侧一道紫边。手机上表有 16px 内边距，底色要铺到卡边。
+   The viewer's own row: a violet wash and a violet bar on the left. On phones the list has
+   16px padding, so the wash is pulled out to the card edge. */
+.lb-tr.is-me {
+  margin: 0 -16px;
+  padding: 0 16px;
+  background: rgb(var(--purple-rgb) / 0.12);
+}
+.lb-tr.is-me::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--purple-hi);
+}
+.lb-tr.is-me .lb-rk,
+.lb-tr.is-me .lb-who {
+  color: var(--text-strong);
+}
+.lb-tr.is-me .lb-who {
+  font-weight: 500;
+}
+.lb-tr.is-me .lb-tr-acct {
+  color: var(--text-2);
+}
+.lb-more {
+  display: block;
+  width: 100%;
+  height: 48px;
+  color: var(--purple-hi);
+  font-size: 13px;
+  font-weight: 500;
+}
+.lb-more:focus-visible {
+  outline: 2px solid var(--purple-hi);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lb-more:hover {
+    color: var(--purple-soft);
+  }
+}
+/* 手机默认只列到第 8 名，其余收在「展开全部」后面；桌面列到第 15 名。按钮是表里的最后
+   一个子元素，所以它前面那一行不是 :last-child，底线留着，正好把按钮隔开。
+   Phones list down to 8th by default and fold the rest behind "show all"; desktop lists
+   down to 15th. The button is the list's last child, so the row before it is not
+   :last-child and keeps the rule that separates the two. */
+@media (max-width: 639px) {
+  .lb-list:not(.is-open) .lb-tr.is-xs-extra {
+    display: none;
+  }
+}
+@media (min-width: 640px) {
+  .lb-list {
+    padding: 0;
+    overflow: hidden;
+  }
+  .lb-th,
+  .lb-tr {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 112px 104px;
+    align-items: center;
+    column-gap: 12px;
+    padding: 0 24px;
+  }
+  .lb-th {
+    height: 46px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .lb-th > :last-child {
+    text-align: right;
+  }
+  .lb-tr {
+    height: 52px;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .lb-tr.is-me {
+    margin: 0;
+    padding: 0 24px;
+  }
+  .lb-tr.is-me::before {
+    top: 9px;
+    bottom: 9px;
+  }
+  .lb-rk {
+    font-size: 15px;
+  }
+  .lb-tr .lb-tr-acct {
+    display: block;
+  }
+  .lb-more {
+    height: 52px;
+    border-top: 1px solid var(--line);
+  }
+  /* 第 9–15 名在桌面本来就显示，手机专用的「展开」按钮在这里不出现。
+     Ranks 9–15 already show on desktop; a phone-only "show all" button is hidden here. */
+  .lb-more.is-xs-only {
+    display: none;
+  }
+}
+
+/* ── 「我的名次」/ my rank ──
+   和舞台同一套金属卡，只是没有名次的石墨色。640 以下不显示已上榜、有进度两态：那两态在
+   手机上由钉在底栏上方的名次条承担。
+   The same metal card as the stage in rankless graphite. Below 640 the ranked and progress
+   states are hidden; on phones those are carried by the bar pinned above the tab bar. */
+.lb-mine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 22px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--r-lg);
+  background:
+    linear-gradient(160deg, #1e1e21 0%, #131315 52%, #0b0b0c 100%) padding-box,
+    linear-gradient(135deg, #3c3c44 0%, #b4b4be 26%, #62626c 48%, #33333a 74%, #8a8a94 100%) border-box;
+}
+.lb-mine::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  background: var(--lb-sheen), var(--lb-brush);
+  opacity: 0.82;
+}
+.lb-mine > * {
+  position: relative;
+}
+@media (max-width: 639px) {
+  .lb-mine.is-ranked,
+  .lb-mine.is-prog {
+    display: none;
+  }
+  .lb-mine {
+    padding: 16px 18px 18px;
+  }
+}
+.lb-mine-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lb-mine-h h3,
+.lb-rules-h h3 {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.lb-mine-h span {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.lb-mine-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.lb-mine-main > svg {
+  flex: none;
+}
+.lb-mine-rank {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  font-variation-settings: "wdth" 118;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong);
+}
+.lb-mine-score {
+  margin-left: auto;
+  text-align: right;
+}
+.lb-mine-score small {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.lb-mine-score b {
+  display: block;
+  margin-top: 2px;
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 400;
+  font-variation-settings: "wdth" 118;
+  font-variant-numeric: tabular-nums;
+}
+.lb-mine-gap {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.lb-mine-gap b {
+  color: var(--text-strong);
+}
+.lb-mine-share {
+  width: 100%;
+  height: 40px;
+  margin-top: 14px;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.lb-mine-share:active {
+  transform: scale(0.98);
+}
+.lb-mine-share:focus-visible {
+  outline: 2px solid var(--purple-hi);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lb-mine-share:hover {
+    background: rgba(255, 255, 255, 0.13);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-mine-share:active {
+    transform: none;
+  }
+}
+/* 未上榜：大字状态在上，进度（一句话 + 一格一笔的进度条 + 基线说明）沉到卡底。两张卡并排
+   被拉到等高时，空出来的地方落在两组之间，读起来是「状态」和「进度」两块。
+   Unranked: the status sits on top and the progress group (one sentence, a bar with one
+   segment per required trade, the baseline note) sinks to the bottom, so when the card is
+   stretched to match its neighbour the spare room falls between the two groups. */
+.lb-mine-nr {
+  display: block;
+  margin-top: 14px;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.lb-mine-pc {
+  margin-top: auto;
+  padding-top: 20px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.lb-mine-note {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.lb-mine.is-none .lb-mine-pc {
+  color: var(--text-2);
+}
+.lb-mine .lb-segs {
+  margin-top: 12px;
+}
+
+/* 进度条：门槛笔数不多时一格一笔，多了退回一条连续的。
+   The progress bar: one segment per required trade while the gate is small, a continuous
+   bar otherwise. */
+.lb-segs {
+  display: flex;
+  gap: 5px;
+}
+.lb-segs i {
+  flex: 1 1 0%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.lb-segs i.on {
+  background: linear-gradient(90deg, var(--purple-vivid), var(--purple-hi));
+}
+.lb-segs.is-solid {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.lb-segs.is-solid i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--purple-vivid), var(--purple-hi));
+}
+
+/* ── 「上榜条件」/ entry rules ── */
+.lb-rules {
+  padding: 20px 22px 8px;
+}
+.lb-rules-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lb-rules-h span {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-3);
+}
+.lb-rules-lead {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--text-strong);
+}
+.lb-rules ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.lb-rules li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+}
+.lb-rules li::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--line-hi);
+}
+/* 「收益率怎么算」接在卡底，用 CashflowRules 的安静档（.is-plain）。
+   The scoring explainer closes the card, in CashflowRules' quiet register (.is-plain). */
+.lb-rules .cf-rules.is-plain {
+  margin-top: 16px;
+}
+@media (max-width: 639px) {
+  .lb-rules {
+    padding: 18px 18px 6px;
+  }
+}
+@media (min-width: 640px) {
+  .lb-rules-h span {
+    display: none;
+  }
+}
+
+/* ═════════════ 手机：钉在底栏上方的名次条 / phones: the rank bar above the tab bar ═════════════
+   挂在 body 上（见组件里的说明），所以这里不能依赖 .lb-page 的变量。
+   Portaled to body (see the component), so nothing here may rely on .lb-page variables. */
+.lb-bar {
+  position: fixed;
+  right: 12px;
+  left: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--line-hi);
+  border-radius: var(--r-panel);
+  background: var(--bg);
+}
+.lb-bar.is-plain {
+  padding-right: 14px;
+}
+.lb-bar > svg {
+  flex: none;
+}
+.lb-bar-rank {
+  flex: none;
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.lb-bar-score {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lb-bar-cta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.lb-bar.is-prog {
+  gap: 14px;
+  padding: 0 14px;
+}
+.lb-bar-nr {
+  flex: none;
+}
+.lb-bar-nr b {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.lb-bar-nr .lb-segs {
+  width: 64px;
+  margin-top: 6px;
+  gap: 3px;
+}
+.lb-bar-nr .lb-segs i,
+.lb-bar-nr .lb-segs.is-solid {
+  height: 4px;
+  border-radius: 2px;
+}
+.lb-bar-pt {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.lb-bar-pt span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-bar-pt span + span {
+  color: var(--text-3);
+}
+@media (min-width: 640px) {
+  .lb-bar {
+    display: none;
+  }
+}
+
+/* ═════════════ 骨架 / the skeleton ═════════════
+   舞台的骨架就是一座空舞台（同样的高度、同样的黑底），数据到了卡直接落在上面，页面不跳。
+   The stage's skeleton is the empty stage itself (same height, same ground), so the cards
+   land on it without shifting the page. */
+.lb-stage.is-skel {
+  background: linear-gradient(180deg, #0c0b09 0%, #070707 100%);
+}

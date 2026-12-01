@@ -50,6 +50,7 @@ export default function CashflowRules({
   minBaselineUsd,
   maxBaselineUsd = null,
   variant,
+  plain: plainProp,
 }: {
   minBaselineUsd: number
   // 本金上限：只有设了上限的比赛传进来。与下限相等时两条说明合成一句「只收正好 X」。
@@ -69,9 +70,17 @@ export default function CashflowRules({
   // 32px round button reads as a foreign object — there it degrades to a fourth,
   // expandable item of that same list.
   variant: 'board' | 'competition'
+  // 外观单独指定（2026-12-02）：排行榜改版后这块接在「上榜条件」卡的底部，要用安静档的外观，
+  // 但文案仍是排行榜那一份。不传时沿用上面的老规矩（比赛 = 安静档，排行榜 = 卡片）。
+  // Look, set on its own (2026-12-02): on the redesigned leaderboard this closes the
+  // entry-rules card and needs the quiet look with the board's wording. Omitted, the old
+  // rule above applies (competition = quiet, board = card).
+  plain?: boolean
 }) {
   const { t } = useTranslation()
-  const plain = variant === 'competition'
+  // comp 管文案，plain 管外观。/ comp picks the wording, plain picks the look.
+  const comp = variant === 'competition'
+  const plain = plainProp ?? comp
   // 门槛例子的金额（门槛 100 时）：不够门槛 90、差额 10；补入金后那笔赚 11 = (100 + 10) 的 10%；
   // 持仓中补入金那笔赚 20 = 100 的 20%。例子里写死的 10% / 20% 靠这两个比例成立。
   // Floor example amounts (at a 100 floor): 90 below, a 10 gap; the post-top-up trade earns
@@ -88,8 +97,8 @@ export default function CashflowRules({
     <details className={plain ? 'cf-rules is-plain' : 'card glass cf-rules'}>
       <summary>
         <span className="min-w-0">
-          <span className="t">{t(plain ? 'cashflowRules.comp.title' : 'cashflowRules.title')}</span>
-          <span className="h">{t(plain ? 'cashflowRules.comp.hint' : 'cashflowRules.hint')}</span>
+          <span className="t">{t(comp ? 'cashflowRules.comp.title' : 'cashflowRules.title')}</span>
+          <span className="h">{t(comp ? 'cashflowRules.comp.hint' : 'cashflowRules.hint')}</span>
         </span>
         <span className="chev" aria-hidden="true">
           <svg width={plain ? 14 : 16} height={plain ? 14 : 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -98,7 +107,7 @@ export default function CashflowRules({
         </span>
       </summary>
 
-      {plain ? (
+      {comp ? (
         <div className="cf-body">
           <p className="cf-lead">{t('cashflowRules.comp.lead')}</p>
           <ul className="cf-notes">
