@@ -154,7 +154,16 @@ except Exception:
 # the official Releases page, never the asset that was just rejected, and every opened URL is
 # host-checked. Dependencies are pinned. Every release from here on must be signed with the
 # new release_sign.py.
-APP_VERSION = "1.4.9"
+#
+# 1.4.10（2026-12-01）：防重复下单。① 缺 clientOrderId 的指令不再执行（以前被记成键 "None"，
+# 之后缺编号的指令都回放同一条旧结果）；② 执行前先落一条「结果未知」占位，下单已发出、结果
+# 还没记下时进程被杀，重启后后端重发同一条只回报 FAILED（再只读核对），不会再下一次。
+#
+# 1.4.10 (2026-12-01): duplicate-order guards. Commands without a clientOrderId are no longer
+# executed (they used to share the cache key "None"), and an "outcome unknown" placeholder is
+# persisted before execution, so a crash between order_send and recording the result can no
+# longer cause a second order when the backend re-delivers the command.
+APP_VERSION = "1.4.10"
 
 # ---------- 更新检测 / Update check ----------
 # 通过 GitHub Releases 检查是否有更新的安装包版本。
