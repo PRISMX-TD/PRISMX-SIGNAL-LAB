@@ -13,6 +13,10 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+        # 安全头（2026-12-01，与香港边缘 / 直连入口一致）。只加在这个 location：
+        # location 里一出现 add_header，server 层的就不继承；/updates/ 与 /ops/ 不受影响。
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
     }
 
     listen 443 ssl;
