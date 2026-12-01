@@ -1805,6 +1805,7 @@
         "unfav": "Bỏ khỏi yêu thích",
         "addedN": "Đã có {{n}} trên biểu đồ",
         "limit": "Tối đa {{n}} chỉ báo",
+        "added": "Đã thêm {{name}}",
         "noMatch": "Không có chỉ báo phù hợp",
         "noFav": "Gắn sao để giữ chỉ báo ở đây",
         "noRecent": "Chưa thêm chỉ báo nào",

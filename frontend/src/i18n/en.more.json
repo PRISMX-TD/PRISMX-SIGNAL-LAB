@@ -1805,6 +1805,7 @@
         "unfav": "Remove from favourites",
         "addedN": "{{n}} on chart",
         "limit": "Up to {{n}} indicators",
+        "added": "{{name}} added",
         "noMatch": "No matching indicators",
         "noFav": "Star indicators to keep them here",
         "noRecent": "No indicators added yet",

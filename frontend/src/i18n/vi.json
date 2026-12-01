@@ -247,6 +247,8 @@
     "inviteTrialBanner": "Đăng ký qua liên kết này và xác minh email để nhận {{days}} ngày PRO",
     "emailTypo": "Email có vẻ bị gõ sai. Có phải bạn muốn nhập {{suggestion}}?",
     "emailTypoFix": "Dùng {{suggestion}}",
+    "registerMaybeExists": "Email này có thể đã được đăng ký (kể cả khi lần trước trông như thất bại). Hãy thử đăng nhập",
+    "goToLogin": "Đi đến đăng nhập",
     "inAppBrowserHint": "Bạn đang dùng trình duyệt trong ứng dụng, nơi không thể đăng nhập bằng Google. Nhấn menu ··· và chọn “Mở trong trình duyệt”, hoặc đăng ký bằng email."
   },
   "order": {

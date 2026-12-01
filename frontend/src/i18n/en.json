@@ -247,6 +247,8 @@
     "inviteTrialBanner": "Sign up through this link and verify your email to get {{days}} days of PRO",
     "emailTypo": "This email looks mistyped. Did you mean {{suggestion}}?",
     "emailTypoFix": "Use {{suggestion}}",
+    "registerMaybeExists": "This email may already be registered (even if a previous attempt looked like it failed). Try signing in instead",
+    "goToLogin": "Go to sign in",
     "inAppBrowserHint": "You're in an in-app browser, where Google sign-in doesn't work. Tap the ··· menu and choose “Open in browser”, or sign up with your email."
   },
   "order": {

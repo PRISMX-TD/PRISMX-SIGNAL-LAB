@@ -947,7 +947,14 @@ export default function ChartsPage() {
   const removeAllIndicators = useCallback(() => {
     updateActiveInd((l) => l.list.reduce((acc, i) => removeInstance(acc, i.uid), l))
   }, [updateActiveInd])
-  const addIndicator = useCallback((type: string) => { updateActiveInd((l) => addInstance(l, type)?.layout ?? l) }, [updateActiveInd])
+  // 加完弹「已添加 X」：手机上指标面板盖满屏，看不到图表变化，用户会一直点（2026-12-01 反馈）。
+  // 满额时面板里的按钮本身已禁用，这里不会被调到。
+  // Toast "X added": on phones the panel covers the chart, so users couldn't tell it worked and
+  // kept tapping (2026-12-01 report). At the cap the panel's buttons are disabled already.
+  const addIndicator = useCallback((type: string) => {
+    updateActiveInd((l) => addInstance(l, type)?.layout ?? l)
+    showToast(String(t('charts.ind.ui.added', { name: t(`charts.ind.name.${type}`) })), 'success', 1800)
+  }, [updateActiveInd, showToast, t])
 
   // ── 网格 / 同步 / 当前格 / 最大化 / grid / sync / active cell / maximise ──
   const setActivePane = useCallback((i: number) => {

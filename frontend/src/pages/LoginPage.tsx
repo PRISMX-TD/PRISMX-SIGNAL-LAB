@@ -34,6 +34,7 @@ export default function LoginPage() {
   // 注册邮箱域名拼错时改正后的写法（gamil.com → gmail.com），错误框里给一键改正。
   // The corrected address for a misspelled sign-up domain; the error box offers a one-tap fix.
   const [emailFix, setEmailFix] = useState<string | null>(null)
+  const [maybeExists, setMaybeExists] = useState(false)
   const [loading, setLoading] = useState(false)
 
   // 邀请链接送的试用天数；null = 没有或查不到，一律不显示横幅。
@@ -83,6 +84,7 @@ export default function LoginPage() {
     e.preventDefault()
     setError('')
     setEmailFix(null)
+    setMaybeExists(false)
     // 域名拼错直接拦下，不发请求：拼错的地址收不到验证信，注册了也是死号。后端同一套
     // 规则兜底（老 App 包），这里只是能用界面语言说清楚、并给一键改正。
     // A misspelled domain is stopped here without a request: it can never receive
@@ -109,7 +111,17 @@ export default function LoginPage() {
       // (same rule as the declarative redirect above).
       if (!resumeCompIntent(navigate, u)) navigate('/dashboard', { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? localizeApiError(err.message) : t('auth.errorFailed'))
+      // 后端对「邮箱已注册」只回一句防枚举的「无法完成注册」。常见真相是上一次注册其实成功了、
+      // 只是手机没收到响应（2026-12-01 一位用户就这样卡住），所以这里明说可能已注册并给「去登录」。
+      // The backend answers "email taken" only with the vague anti-enumeration line. Usually the
+      // previous attempt actually succeeded but the response was lost (a user got stuck this way
+      // on 2026-12-01), so say it may already exist and offer a one-tap switch to sign-in.
+      if (mode === 'register' && err instanceof Error && err.message.startsWith('无法完成注册')) {
+        setMaybeExists(true)
+        setError(t('auth.registerMaybeExists'))
+      } else {
+        setError(err instanceof Error ? localizeApiError(err.message) : t('auth.errorFailed'))
+      }
     } finally {
       setLoading(false)
     }
@@ -297,6 +309,19 @@ export default function LoginPage() {
                       className="mt-1.5 block break-all text-left font-semibold underline underline-offset-2 hover:opacity-80"
                     >
                       {t('auth.emailTypoFix', { suggestion: emailFix })}
+                    </button>
+                  )}
+                  {maybeExists && mode === 'register' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('login')
+                        setMaybeExists(false)
+                        setError('')
+                      }}
+                      className="mt-1.5 block text-left font-semibold underline underline-offset-2 hover:opacity-80"
+                    >
+                      {t('auth.goToLogin')}
                     </button>
                   )}
                 </div>

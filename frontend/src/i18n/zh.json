@@ -247,6 +247,8 @@
     "inviteTrialBanner": "通过此链接注册并验证邮箱，即得 {{days}} 天 PRO 会员",
     "emailTypo": "邮箱好像打错了，您是不是想输入 {{suggestion}}？",
     "emailTypoFix": "改用 {{suggestion}}",
+    "registerMaybeExists": "这个邮箱可能已经注册过了（包括刚才网络不好、看着没成功的那次），请直接登录",
+    "goToLogin": "去登录",
     "inAppBrowserHint": "当前是 App 内置浏览器，无法使用 Google 登录。请点右上角「···」选择「在浏览器中打开」，或直接用邮箱注册。"
   },
   "order": {
