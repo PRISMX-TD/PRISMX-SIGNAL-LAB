@@ -511,6 +511,17 @@ def _get_comp_or_404(db: Session, comp_id: str) -> Competition:
     return comp
 
 
+def _lock_comp_or_404(db: Session, comp_id: str) -> Competition:
+    """带行锁取比赛（FOR UPDATE + 重读），用于要和终审串行化的写操作。
+    Fetch the competition row FOR UPDATE (re-read), for writes that must serialise
+    with settlement."""
+    comp = (db.query(Competition).filter(Competition.id == comp_id)
+              .with_for_update().populate_existing().first())
+    if comp is None:
+        raise HTTPException(404, MSG_COMP_NOT_FOUND)
+    return comp
+
+
 @admin_router.get("")
 def admin_list_competitions(db: Session = Depends(get_db)):
     comps = db.query(Competition).order_by(Competition.created_at.desc()).all()
@@ -716,7 +727,9 @@ def admin_patch_participant(comp_id: str, participant_id: str,
                              body: CompetitionParticipantPatchIn,
                              db: Session = Depends(get_db),
                              admin: User = Depends(get_current_user)):
-    comp = _get_comp_or_404(db, comp_id)
+    # 先锁比赛行再看 status：与终审（同样锁这一行）串行化，终审后的取消资格一律被拒。
+    # Lock the competition row before checking status so this serialises with settle.
+    comp = _lock_comp_or_404(db, comp_id)
     sent = body.model_fields_set
     dq_sent = "disqualified" in sent and body.disqualified is not None
     # 终审冻结的是成绩相关的资格状态；公开榜上隐藏名字是隐私操作，终审后照样能做。

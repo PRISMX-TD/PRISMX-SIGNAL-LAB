@@ -352,6 +352,18 @@ EXECUTED_CACHE_PATH = os.path.join(os.path.expanduser("~"), ".prismx_bridge_exec
 # just needs to comfortably exceed the backend's 5-minute void window
 EXECUTED_CACHE_TTL = 24 * 3600
 
+# 执行前占位条目的标记（见 _remember_inflight）/ marks a pre-execution placeholder
+INFLIGHT_KEY = "_inflight"
+
+
+def _command_coid(cmd: dict) -> str:
+    """指令 / 结果里的 clientOrderId；缺失、None、空白都返回 ""（以前 str(None) 得到 "None"）。
+    The clientOrderId of a command or result; "" when missing, None or blank."""
+    v = cmd.get("clientOrderId") if isinstance(cmd, dict) else None
+    if v is None:
+        return ""
+    return str(v).strip()
+
 # 未成功回报后端的执行结果队列，同样持久化：回执没送达就关程序，
 # 重启后继续重试，后端不必等超时重发。
 # Queue of results not yet acked by the backend, also persisted: if the app
@@ -621,7 +633,8 @@ def _load_executed_cache() -> tuple[dict[str, dict], dict[str, float]]:
         return {}, {}
 
 
-def _save_executed_cache(results: dict[str, dict], stamps: dict[str, float]) -> None:
+def _save_executed_cache(results: dict[str, dict], stamps: dict[str, float],
+                         drop: "set[str] | None" = None) -> None:
     """把已执行结果缓存写盘；失败不影响运行 / persist the cache; never fatal.
 
     写盘是**合并**而不是整表覆盖：先把盘上已有、内存里没有的未超龄条目并进来（同时并进
@@ -636,7 +649,9 @@ def _save_executed_cache(results: dict[str, dict], stamps: dict[str, float]) -> 
     try:
         on_disk, disk_stamps = _load_executed_cache()
         for coid, r in on_disk.items():
-            if coid not in results:
+            # drop：本次刻意删掉的键（撤掉的执行前占位），不能从盘上合并回来。
+            # drop: keys deliberately removed (released placeholders), never merged back.
+            if coid not in results and not (drop and coid in drop):
                 results[coid] = r
                 stamps[coid] = disk_stamps.get(coid, time.time())
         payload = {
@@ -1262,9 +1277,22 @@ class BridgeEngine:
         Then re-read that terminal's positions and report them right away."""
         by_path: dict[str, list] = {}
         for cmd in commands:
-            coid = str(cmd.get("clientOrderId"))
+            coid = _command_coid(cmd)
+            if not coid:
+                # 没有 clientOrderId 就没有幂等：不执行（以前会被记成键 "None"，之后所有
+                # 缺编号的指令都命中它、回放旧结果）。后端每条指令都带编号，缺了是 bug。
+                # No clientOrderId means no idempotency: skip it. It used to be cached
+                # under the key "None", so every later id-less command replayed that result.
+                logger.warning("指令缺少 clientOrderId，不执行 / command without clientOrderId skipped: %s",
+                               {k: cmd.get(k) for k in ("action", "login", "symbol")})
+                continue
             cached = self._executed.get(coid)
-            if cached is not None:
+            # 执行前占位不在锁外处理：本进程里别的引擎可能正拿着锁执行这条，进锁等它记下
+            # 真实结果再命中；锁内仍是占位，说明上次执行时进程死了，才按 FAILED 重报。
+            # A placeholder is not acted on outside the lock: another engine in this
+            # process may be executing it right now, so wait inside the lock for the real
+            # result. Still a placeholder in there means the process died mid-execution.
+            if cached is not None and not cached.get(INFLIGHT_KEY):
                 # 重发的指令：只重报缓存结果，**绝不重新执行**。缓存里是 FAILED
                 # （不知道成没成）时先重跑一次确认，见 _reconfirm_cached。
                 # Re-delivered: re-report the cached result, never re-execute. A
@@ -1296,7 +1324,7 @@ class BridgeEngine:
                     break
                 todo = []
                 for cmd in cmds:
-                    coid = str(cmd.get("clientOrderId"))
+                    coid = _command_coid(cmd)
                     cached = self._executed.get(coid)
                     if cached is not None:
                         hits.append((coid, cached, cmd))
@@ -1304,11 +1332,21 @@ class BridgeEngine:
                         todo.append(cmd)
                 res: dict = {"results": [], "error": None}
                 if todo:
+                    # 先落一条「结果未知」占位再执行：order_send 已发出、结果还没记下时进程
+                    # 被杀，重启后后端重发同一条只会命中这条 FAILED（再由 _reconfirm_cached
+                    # 只读核对），而不会再下一次。
+                    # Persist an "outcome unknown" placeholder first: if the process dies
+                    # after order_send but before the result is recorded, the re-delivery
+                    # hits this FAILED entry instead of executing a second time.
+                    self._remember_inflight(todo)
+                    # poll_terminal 自己抛出时（极少）不知道走到哪一条：占位全部保留。
+                    # Should poll_terminal itself raise, every placeholder is kept.
                     with self._mt5_lock:
                         res = poll_terminal(path, orders=todo, read_state=False,
                                             should_stop=self._stop.is_set)
+                    self._release_unstarted(todo, res)
                 for r in res.get("results", []):
-                    coid = str(r.get("clientOrderId"))
+                    coid = _command_coid(r)
                     if coid:
                         # 缓存并落盘，以备幂等重报（重启后仍有效）
                         # cache & persist for idempotent retry (survives restarts)
@@ -1830,6 +1868,49 @@ class BridgeEngine:
         # 6) 通知 GUI 刷新 / notify GUI to refresh
         self.on_status(accounts, self.last_error, warning)
 
+    def _remember_inflight(self, cmds: list) -> None:
+        """执行前为每条指令落一条 FAILED 占位（一次落盘）。真实结果随后覆盖它。
+        Persist a FAILED placeholder per command (one disk write) before executing;
+        the real result overwrites it afterwards."""
+        now = time.time()
+        with _EXECUTED_LOCK:
+            for cmd in cmds:
+                coid = _command_coid(cmd)
+                self._executed[coid] = {
+                    "clientOrderId": coid,
+                    "success": False,
+                    "status": "FAILED",
+                    "message": "执行中断，结果未知，请核对持仓 / interrupted, outcome unknown",
+                    INFLIGHT_KEY: True,
+                }
+                self._executed_at[coid] = now
+            _save_executed_cache(self._executed, self._executed_at)
+
+    def _release_unstarted(self, todo: list, res: dict) -> None:
+        """poll_terminal 按顺序执行，结果按顺序追加。没拿到结果的指令里：
+        - 报错（res["error"]）时，第一条是正在执行时抛异常的那条，可能已经发出，占位保留；
+        - 其余（含正常返回时因停止而没开始的）一条都没发出，撤掉占位，留给后端重发。
+        poll_terminal runs commands in order and appends results in order. Of those
+        without a result, the first one is the command that raised (kept: it may have
+        been sent) when res has an error; the rest never started and are released.
+        """
+        start = len(res.get("results") or [])
+        if res.get("error"):
+            start += 1
+        unstarted = [_command_coid(c) for c in todo[start:]]
+        if not unstarted:
+            return
+        with _EXECUTED_LOCK:
+            released = set()
+            for coid in unstarted:
+                entry = self._executed.get(coid)
+                if entry is not None and entry.get(INFLIGHT_KEY):
+                    self._executed.pop(coid, None)
+                    self._executed_at.pop(coid, None)
+                    released.add(coid)
+            if released:
+                _save_executed_cache(self._executed, self._executed_at, drop=released)
+
     def _remember_executed(self, coid: str, result: dict) -> None:
         """记录一条已执行结果并落盘，同时清理超龄条目。两条循环都会调，加锁。
         Record one executed result, persist to disk and prune stale entries."""
@@ -1849,6 +1930,9 @@ class BridgeEngine:
         失败入队下一轮重试。
         Report one result. With the reporter thread running this only enqueues and returns
         (_report_loop sends it); otherwise it posts synchronously, queueing on failure."""
+        if result.get(INFLIGHT_KEY):
+            # 占位标记只给本地用，不发给后端 / the placeholder marker stays local
+            result = {k: v for k, v in result.items() if k != INFLIGHT_KEY}
         if self._async_reports:
             self._report_q.append(result)
             self._report_wake.set()

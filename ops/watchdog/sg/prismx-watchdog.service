@@ -12,5 +12,17 @@ Restart=always
 RestartSec=10
 Environment=PYTHONUNBUFFERED=1 PYTHONUTF8=1
 
+# 加固：整个文件系统只读，只放开看门狗自己写的两个目录（日志快照 + ops-history.jsonl 在
+# /var/log/prismx-watchdog，管理员缓存 ops-admins.json 在 /var/lib/prismx-watchdog；install.sh 会先建好）。
+# systemctl restart / journalctl 走 D-Bus 和 journald，不受只读影响。改了 .env 里 SNAPSHOT_DIR /
+# OPS_HISTORY_FILE / OPS_ADMIN_CACHE_FILE 的位置，这里要跟着加。
+# 运维口令文件 /etc/prismx-watchdog.operators 只由 --add-operator 等命令行（不在本服务里）写，不用放开。
+# Hardening: read-only FS except the watchdog's own state dirs (created by install.sh).
+# "-" = don't fail to start if a path is missing.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/var/log/prismx-watchdog -/var/lib/prismx-watchdog
+PrivateTmp=yes
+
 [Install]
 WantedBy=multi-user.target

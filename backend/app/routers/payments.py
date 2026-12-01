@@ -579,6 +579,11 @@ async def get_payment_status_local(
             logger.warning(
                 "NOWPayments 状态同步失败，回落本地缓存: payment=%s", payment_id, exc_info=True
             )
+            # 同步可能写了一半就抛错，Postgres 下事务已 abort：先回滚，否则下面序列化
+            # 读 record 会被级联拒绝（变成 500）。
+            # The sync may have failed mid-write leaving an aborted transaction;
+            # roll back so serialising the cached record below doesn't 500.
+            await run_in_threadpool(db.rollback)
 
     return await run_in_threadpool(_serialize_payment, record)
 

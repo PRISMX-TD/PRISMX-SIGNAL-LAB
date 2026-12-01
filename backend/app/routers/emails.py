@@ -25,7 +25,7 @@ from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -58,6 +58,8 @@ admin_router = APIRouter(prefix="/admin/emails", tags=["admin"], dependencies=[D
 
 # 同一位管理员多少秒内发起同标题的群发，视为连点 / window treated as a double-submit
 DUPLICATE_WINDOW_SECONDS = 60
+# 群发查重 advisory 锁的命名空间（int4，随意取、别和别处撞）/ advisory-lock namespace for broadcast dedupe
+BROADCAST_LOCK_NS = 0x454D4C42
 LIST_LIMIT = 50
 
 
@@ -245,6 +247,15 @@ def create_campaign(body: EmailCampaignIn, db: Session = Depends(get_db), admin:
     if not mailer.mail_configured():
         raise HTTPException(status_code=400, detail="发信未配置（RESEND_API_KEY）/ Email is not configured")
     content = _content(body.content)
+
+    # 同一管理员的发起串行化：「查重复 → 插入」在 Postgres 上用事务级 advisory 锁包住（提交 / 回滚自动释放），
+    # 否则两次并发请求都查不到对方、各发一遍（每日上限默认 0，没有别的兜底）。SQLite 测试库跳过。
+    # Serialise per admin: on Postgres a transaction-scoped advisory lock wraps the duplicate check and
+    # the insert (freed on commit/rollback); otherwise two concurrent requests miss each other and both
+    # send (the daily cap defaults to 0, so nothing else backs it). Skipped on SQLite.
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:ns, hashtext(:k))"),
+                   {"ns": BROADCAST_LOCK_NS, "k": str(admin.id)})
 
     since = eb._utcnow() - timedelta(seconds=DUPLICATE_WINDOW_SECONDS)
     dup = (

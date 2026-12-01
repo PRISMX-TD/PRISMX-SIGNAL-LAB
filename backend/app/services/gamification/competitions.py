@@ -1211,6 +1211,14 @@ def settle_competition(db, comp: Competition, admin_id: str,
     # late closes, and ranks are permanent once locked. To settle quickly in a test
     # database, move ends_at or the clock — don't leave a backdoor in production code.
     now = _aware(now) or datetime.now(timezone.utc)
+    # 行锁 + 锁内重读 status：两个并发终审（或终审与取消资格）在这里串行化，后到的一方
+    # 读到 settled 直接 400，不会把名次写两遍、勋章发两遍。SQLite 忽略 FOR UPDATE。
+    # Lock the competition row and re-read status under the lock, so concurrent
+    # settles (or settle vs. disqualify) serialise; the loser sees "settled" and bails.
+    locked = (db.query(Competition).filter(Competition.id == comp.id)
+                .with_for_update().populate_existing().first())
+    if locked is not None:
+        comp = locked
     if comp.status != "ended":
         raise HTTPException(
             status_code=400,
@@ -1238,7 +1246,8 @@ def settle_competition(db, comp: Competition, admin_id: str,
                     f"({logins}); review the integrity report, then settle with acknowledgeFlags"))
     by_login = {p.mt5_login: p for p in
                 db.query(CompetitionParticipant).filter(
-                    CompetitionParticipant.competition_id == comp.id)}
+                    CompetitionParticipant.competition_id == comp.id)
+                .with_for_update().populate_existing()}
 
     ranked = 0
     finisher_users: set[str] = set()

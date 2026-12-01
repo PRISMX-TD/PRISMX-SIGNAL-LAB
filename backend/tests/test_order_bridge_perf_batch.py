@@ -240,14 +240,20 @@ def test_bridge_result_background_push_failure_is_swallowed(db_session, monkeypa
     user = _user(db_session)
     _pending(db_session, user, "c-res2")
 
+    calls = []
+
     async def boom(*a, **k):
+        calls.append(a)
         raise RuntimeError("fcm down")
 
     monkeypatch.setattr(bridge_router, "dispatch_event_push_async", boom)
     bg = BackgroundTasks()
     req = BridgeResultRequest(clientOrderId="c-res2", success=False, status="REJECTED", message="x")
-    asyncio.run(bridge_router.bridge_result(req, bg, user, db_session))
-    asyncio.run(bg())  # 不抛
+    out = asyncio.run(bridge_router.bridge_result(req, bg, user, db_session))
+    assert out == {"ok": True}
+    assert calls == [], "推送不能在 ack 之前发 / push must not run before the ack"
+    asyncio.run(bg())  # 不抛 / does not raise
+    assert len(calls) == 1, "后台推送确实被调用过 / the background push really ran"
 
 
 # ---- 条目 4：挂单快照并行读 / 任一失败整帧不推 / fire-and-forget ----

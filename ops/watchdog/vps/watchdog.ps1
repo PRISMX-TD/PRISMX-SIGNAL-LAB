@@ -137,7 +137,11 @@ function Write-WdLog($msg) {
     try {
         $file = Join-Path $LogDir ("watchdog-{0:yyyyMMdd}.log" -f (Get-BeijingTime))
         [IO.File]::AppendAllText($file, $line + "`r`n", [Text.Encoding]::UTF8)
-    } catch { }
+    } catch {
+        # 写日志文件本身失败只能打到控制台(再调 Write-WdLog 会递归)。
+        # Can't recurse into Write-WdLog here; console only.
+        Write-Host "$ts  写日志文件失败(write log file failed):$($_.Exception.Message)"
+    }
 }
 
 function Remove-OldLogs {
@@ -145,7 +149,7 @@ function Remove-OldLogs {
         Get-ChildItem $LogDir -Filter "watchdog-*.log" |
             Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-14) } |
             Remove-Item -Force -ErrorAction SilentlyContinue
-    } catch { }
+    } catch { Write-WdLog "清理旧日志失败(log cleanup failed):$($_.Exception.Message)" }
 }
 
 # ---------------------------------------------------------------- 通知
@@ -231,7 +235,9 @@ function Invoke-Health($url, $timeoutSec) {
             $body = $sr.ReadToEnd()
         } finally { $resp.Close() }
         $data = $null
-        try { $data = $body | ConvertFrom-Json } catch { }
+        # 回了但不是 JSON:仍算活着(Ok),只是拿不到 MT5 状态;记一笔方便排查。
+        # Non-JSON body still counts as alive; log it.
+        try { $data = $body | ConvertFrom-Json } catch { Write-WdLog "/health 回的不是 JSON(non-JSON health body):$($_.Exception.Message)" }
         return @{ Ok = $true; Data = $data; Error = "" }
     } catch {
         $e = $_.Exception
@@ -263,7 +269,7 @@ function Test-Maintenance {
             if ($p.Name -eq "csc.exe") { return $true }
             if ([string]$p.CommandLine -match 'restart-gateway\.ps1|install-service\.ps1|build\.ps1') { return $true }
         }
-    } catch { }
+    } catch { Write-WdLog "查维护进程失败,按「没在维护」处理(maintenance check failed):$($_.Exception.Message)" }
     return $false
 }
 
@@ -276,7 +282,7 @@ function Get-SelfHealReason {
         try {
             $hit = Get-Content $f -Tail 3000 -Encoding UTF8 -ErrorAction Stop | Where-Object { $_ -match '自愈' } | Select-Object -Last 1
             if ($hit) { return $hit.Trim() }
-        } catch { }
+        } catch { Write-WdLog "读 gateway 日志失败(read gateway log failed)${f}:$($_.Exception.Message)" }
     }
     return ""
 }
@@ -284,7 +290,16 @@ function Get-SelfHealReason {
 function Restart-GatewayTask {
     Stop-ScheduledTask -TaskName $Cfg.TaskName -ErrorAction SilentlyContinue
     Get-Process -Name $Cfg.ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 3
+    # 等旧进程真正退出(最多 15 秒)再启动:旧进程还占着端口 / MT5 连接时新进程会起不来。
+    # Wait (≤15s) for the old process to exit before starting; it may still hold the port.
+    $deadline = (Get-Date).AddSeconds(15)
+    while ((Get-Process -Name $Cfg.ProcessName -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $deadline)) {
+        Start-Sleep -Milliseconds 500
+    }
+    if (Get-Process -Name $Cfg.ProcessName -ErrorAction SilentlyContinue) {
+        Write-WdLog "旧 gateway 进程 15 秒后仍未退出,照样尝试启动(old process still alive after 15s)"
+    }
+    Start-Sleep -Seconds 1
     Start-ScheduledTask -TaskName $Cfg.TaskName -ErrorAction Stop
 }
 
@@ -458,16 +473,16 @@ $OpsHistoryFile = Join-Path $LogDir "ops-history.jsonl"
 if (Test-Path $OpsHistoryFile) {
     try {
         foreach ($line in (Get-Content $OpsHistoryFile -Tail 50 -Encoding UTF8)) {
-            try { [void]$script:OpsHistory.Add(($line | ConvertFrom-Json)) } catch { }
+            try { [void]$script:OpsHistory.Add(($line | ConvertFrom-Json)) } catch { Write-WdLog "ops-history 有一行不是 JSON,跳过(skip bad line)" }
         }
-    } catch { }
+    } catch { Write-WdLog "读 ops-history 失败(read ops history failed):$($_.Exception.Message)" }
 }
 
 function Add-OpsHistory($action, $operator, $result, $source = "manual") {
     $item = [ordered]@{ at = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); action = $action; operator = $operator; result = $result; source = $source }
     [void]$script:OpsHistory.Add([pscustomobject]$item)
     while ($script:OpsHistory.Count -gt 50) { $script:OpsHistory.RemoveAt(0) }
-    try { [IO.File]::AppendAllText($OpsHistoryFile, (($item | ConvertTo-Json -Compress) + "`n"), (New-Object Text.UTF8Encoding($false))) } catch { }
+    try { [IO.File]::AppendAllText($OpsHistoryFile, (($item | ConvertTo-Json -Compress) + "`n"), (New-Object Text.UTF8Encoding($false))) } catch { Write-WdLog "写 ops-history 失败(write ops history failed):$($_.Exception.Message)" }
 }
 
 # 与 SG 端 prismx_ops.sign_request 完全相同的签名:方法、路径、时间戳、随机数、请求体,
@@ -515,6 +530,14 @@ function Invoke-OpsRequest($ctx) {
     $req = $ctx.Request
     $path = $req.Url.AbsolutePath.TrimEnd("/")
     $ip = [string]$req.RemoteEndPoint.Address
+    # 签名只覆盖路径、不含 query;SG 端(prismx_ops.call_vps)从不带 query,所以直接拒掉带 query 的
+    # 请求——这样没被签名的数据进不来,也不用两边同时改签名格式(兼容旧版 SG)。
+    # The signature covers the path only; SG never sends a query string, so reject any —
+    # no unsigned input gets in and the signing format stays backward-compatible.
+    if ($req.Url.Query) {
+        Write-WdLog "运维接口拒绝带 query 的请求(query string rejected)来自 $ip"
+        return Send-OpsJson $ctx 400 @{ ok = $false; error = "query_not_allowed" }
+    }
     $allowed = As-List $Cfg.OpsAllowedIps
     if ($allowed.Count -gt 0 -and -not ($allowed -contains $ip)) {
         Write-WdLog "运维接口拒绝来源 $ip"

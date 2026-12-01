@@ -49,26 +49,38 @@ namespace Prismx.Mt5Gateway
         /// </summary>
         public long Publish(string type, ulong login, Action<JsonWriter> fill)
         {
+            // JSON 在锁外拼好(fill 是业务回调,可能慢),锁里只取编号、拼上 seq、入环。
+            // 以前整段都在锁里,一次慢 fill 会挡住所有发布者和 /events 长轮询读者。
+            // Build the JSON outside the lock (fill is a caller callback and may be
+            // slow); inside it only take the seq, prepend it and enqueue. The whole thing
+            // used to run under the lock, so one slow fill stalled every publisher/reader.
+            JsonWriter j = new JsonWriter();
+            j.BeginObject()
+                .Field("type", type)
+                .Field("login", login)
+                .FieldLong("at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+
+            if (fill != null)
+            {
+                try { fill(j); }
+                catch (Exception ex) { j.Field("fillError", ex.Message); }
+            }
+
+            j.EndObject();
+
+            // body 形如 {"type":...};去掉开头的 { 接到 {"seq":N, 后面,seq 仍是第一个字段。
+            // body looks like {"type":...}; drop its leading { so seq stays the first field.
+            string body = j.ToString();
+            string rest = body.Substring(1);
+
             lock (_lock)
             {
                 long seq = _seq + 1;
 
-                JsonWriter j = new JsonWriter();
-                j.BeginObject()
-                    .FieldLong("seq", seq)
-                    .Field("type", type)
-                    .Field("login", login)
-                    .FieldLong("at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                string json = "{\"seq\":" + seq.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + "," + rest;
 
-                if (fill != null)
-                {
-                    try { fill(j); }
-                    catch (Exception ex) { j.Field("fillError", ex.Message); }
-                }
-
-                j.EndObject();
-
-                _buf[(int)(seq % _buf.Length)] = new Entry { Seq = seq, Json = j.ToString() };
+                _buf[(int)(seq % _buf.Length)] = new Entry { Seq = seq, Json = json };
                 _seq = seq;
 
                 Monitor.PulseAll(_lock);

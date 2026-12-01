@@ -40,17 +40,55 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # 普通 API 与香港边缘一致 180 秒（下单后端最长等 160 秒）；只有 /ws/ 长连接 3600 秒（见下）。
+        # Plain API: 180s like the HK edge; only /ws/ keeps 3600s.
+        proxy_read_timeout 180s;
+        proxy_send_timeout 180s;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location /_b/ws/ {
+        proxy_pass http://127.0.0.1:8000/ws/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+        proxy_buffering off;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
     }
     location /_b/ops/ {
+        # 从香港 IP 入口转来的请求 $remote_addr 是香港那台；只信它带来的 X-Real-IP（香港用
+        # $remote_addr 覆盖写入，客户端伪造不了），看门狗的「输错锁定」才是按用户真实 IP。
+        # Trust X-Real-IP only from the HK edge so the ops lockout is per real client.
+        set_real_ip_from 124.156.167.169;
+        real_ip_header X-Real-IP;
         proxy_pass http://127.0.0.1:8790/ops/;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_read_timeout 30s;
         client_max_body_size 4k;
     }
-    location ~ ^/(api|ws)/ {
+    location ~ ^/api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 180s;
+        proxy_send_timeout 180s;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location ~ ^/ws/ {
         proxy_pass http://127.0.0.1:8000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
@@ -61,6 +99,9 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+        proxy_buffering off;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
     }
     include snippets/prismx-updates.conf;
     include snippets/prismx-ops.conf;
@@ -73,6 +114,12 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_ssl_server_name on;
         proxy_ssl_name www.prismxsignallab.com;
+        # 校验 Vercel 证书（与香港 snippets/prismx-web.conf 同一套）：按上面 proxy_ssl_name 的名字验，
+        # 不验的话被中间人劫持到假源站也照样转发。
+        # Verify Vercel's certificate against proxy_ssl_name (same as the HK web snippet).
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
         proxy_connect_timeout 10s;
         proxy_redirect https://www.prismxsignallab.com/ /;
     }

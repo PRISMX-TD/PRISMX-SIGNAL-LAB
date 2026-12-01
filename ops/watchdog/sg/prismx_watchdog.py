@@ -17,6 +17,7 @@ systemd 只会拉起「已经死掉」的后端；进程活着却不响应（事
     · 后端这台机器连不上 gateway（隧道断了或 gateway 挂了）
     · 本机 Redis 不响应
     · 硬盘快满
+    · IP 入口证书（prismx-ip-cert.sh 签的 shortlived 证书）快过期 / 读不到
 
 每次重启或崩溃，都把当时的 journal 尾巴存到 SNAPSHOT_DIR，方便事后找根因；通知里只写
 文件路径，不贴日志正文（日志里有用户邮箱、IP 等）。
@@ -74,6 +75,11 @@ DEFAULTS = {
     "REDIS_DOWN_ALERT_SEC": "90",
     "DISK_ALERT_PCT": "90",
     "DISK_PATH": "/",
+    # IP 入口证书（ops/sg-direct/prismx-ip-cert.sh，Let's Encrypt shortlived 约 6 天、过半寿命才续）。
+    # 正常续期后剩 3 天左右；剩不到 IP_CERT_ALERT_DAYS 天说明续期坏了。路径留空 = 不查。
+    # IP-entry cert: shortlived (~6 days), renewed at half-life; < N days left means renewal broke.
+    "IP_CERT_PATH": "/etc/lego/certificates/sg-ip.crt",
+    "IP_CERT_ALERT_DAYS": "2",
     "SNAPSHOT_DIR": "/var/log/prismx-watchdog",
     "SNAPSHOT_KEEP": "30",
     "REPEAT_ALERT_SEC": "1800",
@@ -326,6 +332,37 @@ def _resp_cmd(*parts):
         b = p.encode("utf-8")
         out.append(("$%d\r\n" % len(b)).encode() + b + b"\r\n")
     return b"".join(out)
+
+
+def parse_openssl_enddate(text):
+    """解析 `openssl x509 -enddate -noout` 的输出（notAfter=Dec  7 12:00:00 2026 GMT），返回 UTC datetime；
+    解析不了返回 None。/ Parse openssl's notAfter line; None if unparseable."""
+    line = (text or "").strip()
+    if not line.startswith("notAfter="):
+        return None
+    try:
+        dt = datetime.strptime(" ".join(line[len("notAfter="):].split()), "%b %d %H:%M:%S %Y GMT")
+    except ValueError:
+        return None
+    return dt.replace(tzinfo=timezone.utc)
+
+
+def cert_days_left(path, now=None):
+    """证书还剩几天（可以是负数）。读不到 / 解析失败返回 None。
+    Days until the certificate expires (may be negative); None if unreadable."""
+    try:
+        r = subprocess.run(["openssl", "x509", "-enddate", "-noout", "-in", path],
+                           capture_output=True, text=True, timeout=10,
+                           env=dict(os.environ, LC_ALL="C"))
+    except Exception:
+        return None
+    if r.returncode != 0:
+        return None
+    end = parse_openssl_enddate(r.stdout)
+    if end is None:
+        return None
+    now = datetime.now(timezone.utc) if now is None else now
+    return (end - now).total_seconds() / 86400.0
 
 
 def disk_used_pct(path):
@@ -613,6 +650,25 @@ class Watchdog:
                     % (cfg["DISK_PATH"], pct), key="disk", now=now)
         except OSError:
             pass
+
+        # 7) IP 入口证书快过期（续期 timer 坏了时，IP 入口的用户会在证书过期那一刻全部连不上）
+        # IP-entry certificate close to expiry (renewal timer broken).
+        cert_path = cfg.get("IP_CERT_PATH", "")
+        if cert_path:
+            days = cert_days_left(cert_path)
+            if days is None:
+                self.notifier.send(
+                    "IP 入口证书读不到",
+                    "读不到 %s 的到期时间（文件不存在或 openssl 出错）。\n"
+                    "排查：systemctl status prismx-ip-cert.timer；journalctl -u prismx-ip-cert -n 50 --no-pager"
+                    % cert_path, key="ip-cert", now=now)
+            elif days < float(cfg.get("IP_CERT_ALERT_DAYS", "2")):
+                self.notifier.send(
+                    "IP 入口证书快过期",
+                    "%s 只剩 %.1f 天（正常续期后应剩 3 天左右），续期可能坏了。过期后 https://43.134.110.47 "
+                    "这个入口会全部握手失败。\n排查：systemctl status prismx-ip-cert.timer；"
+                    "journalctl -u prismx-ip-cert -n 50 --no-pager；手动续：systemctl start prismx-ip-cert"
+                    % (cert_path, days), key="ip-cert", now=now)
 
         return {"healthy": healthy, "error": err, "state": state, "uptime": unit.get("uptime"),
                 "deploying": deploying, "verdict": verdict, "streak": self.guard.streak}

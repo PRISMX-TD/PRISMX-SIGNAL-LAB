@@ -243,6 +243,11 @@ def persona_client(request: Request, body: ClientReportIn, db: Session = Depends
                    user: User = Depends(require_persona_visible)):
     """推荐官看直属客户的报告。不是直属客户、或没被授权，一律 404，不说明是哪种。
     An ambassador reads a direct customer's report; anything else is a plain 404."""
+    # 与 /clients 同一个开关：客户看板关着时，单个客户报告也不能看。
+    # Same switch as /clients: with the board off, single-client reports are off too.
+    feats = _features(db, user)
+    if not feats["agentBoard"]:
+        raise HTTPException(403, _MSG_OFF)
     node = node_of(db, user.id)
     if node is None or not node.can_view_reports:
         raise HTTPException(403, "没有查看客户报告的权限 / Not allowed to view customer reports")
@@ -254,7 +259,7 @@ def persona_client(request: Request, body: ClientReportIn, db: Session = Depends
         raise HTTPException(404, "不是你的直属客户 / Not one of your direct customers")
     client = {"email": target.email, "nickname": target.nickname}
     # 看客户的报告不带模拟盘预览（那是给本人看的钩子）/ no demo preview when reading a customer
-    feats = {**_features(db, user), "demoPreview": False}
+    feats = {**feats, "demoPreview": False}
     if body.period:
         return {"client": client, "report": _report(db, target.id, body.period, feats)}
     return {"client": client, **_overview(db, target.id, feats)}

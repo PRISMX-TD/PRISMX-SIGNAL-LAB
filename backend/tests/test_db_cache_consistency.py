@@ -452,14 +452,19 @@ def test_rev29_adds_signal_indexes_and_drops_duplicate_candle_index(rev28_engine
 def test_rev29_candle_drop_failure_does_not_abort_startup(rev28_engine, monkeypatch):
     import app.core.database as db_mod
 
+    touched = []
+
     class _Broken:
         def __getattr__(self, name):
+            touched.append(name)
             raise RuntimeError("no locks for you")
 
     real = db_mod.engine
     monkeypatch.setattr(db_mod, "engine", _Broken())
     db_mod._drop_redundant_candle_index(is_postgres=False)   # 只记警告，不抛
     monkeypatch.setattr(db_mod, "engine", real)
+    # 确实去碰了引擎并吃掉了异常（不是根本没尝试）/ the engine was really used and the error swallowed
+    assert touched, "没有尝试删索引 / the drop was never attempted"
 
 
 def test_candidate_symbols_loose_index_scan_matches_distinct(db_session):

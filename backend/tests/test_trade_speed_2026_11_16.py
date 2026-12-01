@@ -297,11 +297,24 @@ def test_post_fill_push_uses_the_logins_it_is_given(db_session, main_loop, monke
 def test_post_fill_push_with_no_gateway_logins_does_nothing(db_session, main_loop, monkeypatch):
     from app.services import gateway_snapshot
 
+    called = threading.Event()
+
     async def _push(*a, **k):  # pragma: no cover —— 被调用就是失败 / must not run
-        raise AssertionError("不该推 / must not push")
+        called.set()
 
     monkeypatch.setattr(gateway_snapshot, "push_positions_now", _push)
     gateway_execute._after_gateway_result(db_session, _filled_close(), _rsp(), [])
+
+    # 推送是丢到主循环上异步跑的：先在主循环上排一个空协程并等它跑完（之前排进去的都已执行），
+    # 再像上面的用例那样等一小会儿，确认推送从没被调用（原来 _push 里的 AssertionError 在另一个
+    # 线程的循环里抛，测试根本看不到）。
+    # The push runs on the main loop: drain it with a no-op, then wait briefly as the test
+    # above does; an AssertionError raised on the other thread's loop was never seen.
+    async def _noop():
+        return None
+
+    asyncio.run_coroutine_threadsafe(_noop(), main_loop).result(5)
+    assert not called.wait(0.3), "不该推 / must not push"
 
 
 def test_post_fill_push_looks_logins_up_off_the_request_session(tmp_path, main_loop, monkeypatch):

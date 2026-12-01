@@ -108,8 +108,17 @@ def test_subscriber_still_applies_wakes(redis_on, monkeypatch):
 def test_close_helper_never_lets_a_cleanup_failure_kill_the_loop():
     """关闭失败只记日志：清理出问题不该把订阅循环带下去。
     A cleanup failure must never propagate out of the loop."""
+    calls = []
+
     class _Boom:
         async def aclose(self):
+            calls.append("pubsub")
             raise RuntimeError("already gone")
 
-    asyncio.run(bridge_wake._close_pubsub(_Boom(), None))
+    class _Client:
+        async def aclose(self):
+            calls.append("client")
+
+    asyncio.run(bridge_wake._close_pubsub(_Boom(), _Client()))   # 不抛 / does not raise
+    # pubsub 关失败后照样去关 client / client still closed after the pubsub failure
+    assert calls == ["pubsub", "client"]

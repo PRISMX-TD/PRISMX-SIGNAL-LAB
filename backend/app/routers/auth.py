@@ -40,7 +40,7 @@ from app.schemas import (
     VerifyEmailRequest,
 )
 from app.services import activity_log, conversions, email_verification
-from app.services.deps import get_current_user
+from app.services.deps import disabled_account_error, get_current_user
 from app.services.email_domains import canonical_email_taken, is_disposable_email, suggest_domain_fix
 from app.services.password_reset import (
     consume_token,
@@ -372,6 +372,11 @@ def google_login(
             ),
         )
 
+    # 被停用的账号不发令牌、不记登录事件；措辞与 get_current_user 的 403 一致。
+    # Disabled accounts get no token and no login event; same 403 as get_current_user.
+    if user.disabled_at is not None:
+        raise disabled_account_error(user)
+
     if not created:
         # Google 这条路不维护「常用来源」名单（那是密码登录的锁定用的），说不出是不是新
         # 来源，new_source 记 None 而不是猜一个 False。
@@ -414,6 +419,12 @@ def login(
     if not ok:
         record_failed_login(email, source)
         raise HTTPException(status_code=401, detail="邮箱或密码错误 / Invalid email or password")
+
+    # 密码对了才判停用（不向猜密码的人泄露停用状态）：403、不发令牌、不记登录事件。
+    # Checked only after the password verifies (no leak to guessers): 403, no
+    # token, no login event — same error as get_current_user.
+    if user.disabled_at is not None:
+        raise disabled_account_error(user)
 
     clear_failed_logins(email, source)
     # 登录成功即认下这个来源：之后本人从这里再登录，走的是宽松得多的那条阈值，

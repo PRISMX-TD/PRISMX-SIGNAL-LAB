@@ -152,6 +152,107 @@ $ExePath    = Join-Path $GatewayDir $ExeName
 $IniPath    = Join-Path $GatewayDir "gateway.ini"
 $Port       = Get-ListenAddress $IniPath   # host:port
 
+# ---------------------------------------------------------------- stop helpers
+
+# 读 gateway.ini 里一个 key 的值(与 Config.cs 一样忽略 [section]),读不到回 $null。
+# Read one key from gateway.ini (sections ignored, like Config.cs); $null if absent.
+function Get-IniValue($iniPath, $key) {
+    if (-not (Test-Path $iniPath)) { return $null }
+    $val = $null
+    foreach ($line in [System.IO.File]::ReadAllLines($iniPath)) {
+        $t = $line.Trim()
+        if ($t.StartsWith("#") -or $t.StartsWith(";")) { continue }
+        if ($t -match ('^\s*' + [regex]::Escape($key) + '\s*=\s*(.*?)\s*$')) { $val = $matches[1] }
+    }
+    return $val
+}
+
+# 只认路径等于本目录 mt5gateway.exe 的进程。以前按进程名杀,同机另一份网关
+# (别的目录、别的端口,比如测试实例)会被一起杀掉。
+# Only processes whose Path is this folder's mt5gateway.exe. Killing by name also took
+# down any other gateway copy on the box (another folder/port, e.g. a test instance).
+function Get-GatewayProcesses {
+    $full = [System.IO.Path]::GetFullPath($ExePath)
+    Get-Process -Name ($ExeName -replace '\.exe$','') -ErrorAction SilentlyContinue |
+        Where-Object {
+            $p = $null
+            try { $p = $_.Path } catch { }
+            $p -and ([string]::Equals([System.IO.Path]::GetFullPath($p), $full,
+                [System.StringComparison]::OrdinalIgnoreCase))
+        }
+}
+
+# 优雅停止:先在本机 POST /admin/shutdown(带 api_token),网关不再接新请求、等在途
+# 交易做完再自己退出;最多等 dealer_timeout_ms + 15 秒,还在才 Stop-Process -Force。
+# 计划任务以 SYSTEM、无控制台运行,Ctrl+C 到不了,以前只能硬杀,在途交易被拦腰截断。
+# 注意:必须在 Stop-ScheduledTask 之前调——那一步会直接结束任务进程。
+# Graceful stop: POST /admin/shutdown on loopback (with api_token); the gateway takes
+# no new requests, drains in-flight trades and exits by itself. Wait up to
+# dealer_timeout_ms + 15s, then fall back to Stop-Process -Force. Must run before
+# Stop-ScheduledTask, which terminates the task's process outright.
+function Stop-GatewayGracefully {
+    $procs = @(Get-GatewayProcesses)
+    if ($procs.Count -eq 0) {
+        Write-Note "没有正在运行的进程"
+        return
+    }
+
+    $dealerMs = 60000
+    $d = Get-IniValue $IniPath "dealer_timeout_ms"
+    if ($d -match '^\d+$') { $dealerMs = [int]$d }
+    $waitMs = $dealerMs + 15000
+
+    $token = Get-IniValue $IniPath "api_token"
+    $portNum = ($Port -split ':')[-1]
+    $hostPart = ($Port -replace ':\d+$', '')
+    # 只能从回环调用:监听具体网卡 IP 时用那个 IP 连,源地址不是回环,网关会拒绝。
+    # Loopback only: connecting via a specific NIC IP gives a non-loopback source.
+    if ($hostPart -ne "127.0.0.1" -and $hostPart -ne "localhost" -and $hostPart -ne "[::1]") {
+        $hostPart = "127.0.0.1"
+    }
+    $url = "http://$($hostPart):$portNum/admin/shutdown"
+
+    $asked = $false
+    if ($token) {
+        try {
+            $req = [System.Net.HttpWebRequest]::Create($url)
+            $req.Method = "POST"
+            $req.Timeout = 5000
+            $req.ContentType = "application/json"
+            $req.Headers.Add("X-Gateway-Token", $token)
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes("{}")
+            $req.ContentLength = $bytes.Length
+            $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
+            $resp = $req.GetResponse()
+            $resp.Close()
+            $asked = $true
+            Write-Ok "已请求网关优雅停止(不接新请求,等在途交易完成,最多等 $([int]($waitMs / 1000)) 秒)"
+        } catch {
+            Write-Bad "优雅停止请求失败($($_.Exception.Message)),将直接结束进程"
+        }
+    } else {
+        Write-Bad "gateway.ini 里读不到 api_token,无法优雅停止,将直接结束进程"
+    }
+
+    if ($asked) {
+        $deadline = [DateTime]::UtcNow.AddMilliseconds($waitMs)
+        foreach ($p in $procs) {
+            $left = [int]($deadline - [DateTime]::UtcNow).TotalMilliseconds
+            if ($left -lt 0) { $left = 0 }
+            try { [void]$p.WaitForExit($left) } catch { }
+        }
+    }
+
+    $still = @(Get-GatewayProcesses)
+    if ($still.Count -gt 0) {
+        if ($asked) { Write-Bad "等满 $([int]($waitMs / 1000)) 秒仍未退出,强制结束" }
+        $still | Stop-Process -Force -ErrorAction SilentlyContinue
+        Write-Ok "进程已强制停止 (PID $($still.Id -join ','))"
+    } else {
+        Write-Ok "进程已自行退出 (PID $($procs.Id -join ','))"
+    }
+}
+
 # ---------------------------------------------------------------- status
 
 if ($Status) {
@@ -222,15 +323,13 @@ if ($Stop) {
         # 把它重新拉起来,可能正好卡在 csc 写 exe 的中间,编译再次失败。
         Disable-ScheduledTask -TaskName $TaskName | Out-Null
         Write-Ok "任务已禁用(看门狗不会再把它拉起来)"
-        Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     }
 
-    $proc = Get-Process -Name ($ExeName -replace '\.exe$','') -ErrorAction SilentlyContinue
-    if ($proc) {
-        $proc | Stop-Process -Force
-        Write-Ok "进程已停止 (PID $($proc.Id -join ','))"
-    } else {
-        Write-Note "没有正在运行的进程"
+    # 先优雅停(等在途交易),再 Stop-ScheduledTask:后者会直接结束任务进程。
+    # Graceful first (drains trades), then Stop-ScheduledTask, which kills outright.
+    Stop-GatewayGracefully
+    if ($task) {
+        Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     }
 
     # 确认 exe 真的没被占用了,否则编译还是会报 CS0016
@@ -256,6 +355,11 @@ if ($Stop) {
     Write-Host "  编译完:  .\install-service.ps1 -Start" -ForegroundColor Yellow
     Write-Host ""
     Write-Bad "注意:此刻 Gateway 通道处于离线状态,记得 -Start 回来。"
+    if ($task) {
+        # 任务保持禁用是刻意的(防止看门狗在编译中途拉起进程),但它不会自己恢复。
+        # The task stays disabled on purpose (no restart mid-build), but nothing re-enables it.
+        Write-Bad "警告:计划任务【保持禁用】——开机自启与看门狗自愈都不生效,直到执行  .\install-service.ps1 -Start"
+    }
     return
 }
 
@@ -295,14 +399,18 @@ if ($Uninstall) {
     Write-Step "卸载计划任务"
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     if ($task) {
+        # 先禁用,免得看门狗在优雅停止的等待期间又拉起一个。
+        # Disable first so the watchdog does not relaunch it while we drain.
+        Disable-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue | Out-Null
+    }
+    Stop-GatewayGracefully
+    if ($task) {
         Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
         Write-Ok "计划任务已删除"
     } else {
         Write-Note "计划任务本来就不存在"
     }
-    Get-Process -Name ($ExeName -replace '\.exe$','') -ErrorAction SilentlyContinue |
-        Stop-Process -Force -ErrorAction SilentlyContinue
     Write-Note "进程已停止。回到手工模式请执行:  .\$ExeName serve"
     return
 }
@@ -329,11 +437,15 @@ else         { Write-Note "改造前:$Port 无响应(gateway 当前没在跑)" }
 # ---------------------------------------------------------------- install
 
 Write-Step "停止现有进程"
-$running = Get-Process -Name ($ExeName -replace '\.exe$','') -ErrorAction SilentlyContinue
-if ($running) {
-    $running | Stop-Process -Force
+$running = @(Get-GatewayProcesses)
+if ($running.Count -gt 0) {
+    # 旧任务若存在先禁用,免得等待在途交易期间看门狗又拉起一个(下面 Register -Force 会重新启用)。
+    # Disable an existing task first so the watchdog cannot relaunch during the drain.
+    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+        Disable-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue | Out-Null
+    }
+    Stop-GatewayGracefully
     Start-Sleep -Seconds 2
-    Write-Ok "已停止旧进程 (PID $($running.Id -join ','))"
     Write-Note "从现在起 Gateway 通道短暂离线,请尽快完成后续步骤"
 } else {
     Write-Note "没有正在运行的进程"
@@ -407,6 +519,13 @@ try {
 } catch {
     Write-Bad "创建计划任务失败:$($_.Exception.Message)"
     Write-Bad "原有的同名任务(如果有)没被改动。"
+    # 上面停旧进程前把旧任务禁用了;注册失败时把它重新启用,看门狗才会把旧版本拉回来。
+    # The old task was disabled before the drain above; re-enable it so the watchdog
+    # brings the old version back.
+    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+        Enable-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue | Out-Null
+        Write-Bad "已重新启用原有任务,看门狗 2 分钟内会把旧进程拉起来。"
+    }
     exit 1
 }
 

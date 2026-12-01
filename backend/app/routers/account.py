@@ -2,14 +2,20 @@
 import json
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.rate_limit import limiter
+from app.core.rate_limit import (
+    clear_failed_logins,
+    is_login_locked,
+    limiter,
+    login_source,
+    record_failed_login,
+)
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -111,8 +117,8 @@ class AccountInfoOut(BaseModel):
     # 响应里也有，这里随 refreshUser() 刷新——报完名就变回 null。
     # Also on the login response; refreshed here so it turns null once entered.
     pendingCompetition: PendingCompetitionOut | None = None
-    class Config:
-        from_attributes = True
+    # pydantic v2 写法（原 `class Config:` 已弃用）/ v2 style; `class Config` is deprecated
+    model_config = ConfigDict(from_attributes=True)
 
 
 def lucky_flags(db: Session, user: User) -> tuple[bool, int]:
@@ -516,8 +522,17 @@ def change_password(
         raise HTTPException(status_code=400, detail="需提供旧密码 / old password is required")
     if not body.new_password:
         raise HTTPException(status_code=400, detail="需提供新密码 / new password is required")
+    # 旧密码错误与登录共用同一把「账号 + 来源」锁：拿到 JWT 的人不能在这里无限猜旧密码。
+    # Wrong old passwords share the login lockout (account + source), so a stolen
+    # JWT can't be used to brute-force the old password here.
+    _email = (current_user.email or "").lower()
+    _source = login_source(request)
+    if is_login_locked(_email, _source):
+        raise HTTPException(status_code=429, detail="尝试过于频繁，请稍后再试 / Too many attempts, please try again later")
     if not verify_password(body.old_password, current_user.password_hash):
+        record_failed_login(_email, _source)
         raise HTTPException(status_code=403, detail="旧密码错误 / old password is wrong")
+    clear_failed_logins(_email, _source)
     # 操作日志：走到这里一定是已有密码的账号，first_set 恒为 False（Google 账号第一次设密码
     # 走上面的邮件那一支，完成于 reset_password）。随下面的 commit 提交。
     # Activity row: only accounts that already had a password reach here, so

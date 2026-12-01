@@ -473,6 +473,13 @@ namespace Prismx.Mt5Gateway
                 link.Start();
 
                 http = new HttpServer(cfg, link);
+
+                // 计划任务以 SYSTEM 身份、无控制台运行,Ctrl+C 到不了;运维脚本改为先在本机
+                // POST /admin/shutdown(带 token),这里把它接到同一个退出信号上。
+                // The scheduled task runs as SYSTEM with no console, so Ctrl+C never arrives;
+                // the ops scripts POST /admin/shutdown locally (with the token) instead,
+                // which is wired to the same quit signal here.
+                http.ShutdownRequested = () => Quit.Set();
                 http.Start();
 
                 // 空白名单现在由 Config.Validate() 在启动时直接拒绝(除非配置里写了
@@ -508,6 +515,20 @@ namespace Prismx.Mt5Gateway
             finally
             {
                 if (http != null) http.Dispose();
+
+                // 在途请求没等完:它们可能还在调 SDK,这时释放 Mt5Link 等于让它们访问已
+                // 释放的原生对象(catch 不住的崩溃)。不释放,收好日志直接结束进程,由
+                // 操作系统回收连接。
+                // Requests still in flight may be inside the SDK; disposing Mt5Link now
+                // would hand them freed native objects (an uncatchable crash). Skip it,
+                // flush the log and end the process; the OS reclaims the connections.
+                if (http != null && !http.DrainedCleanly)
+                {
+                    Log.Error("在途请求未在时限内完成,跳过释放 MT5 连接,直接退出进程");
+                    Log.Shutdown();
+                    Environment.Exit(3);
+                }
+
                 if (link != null) link.Dispose();
 
                 Log.Info("已停止");

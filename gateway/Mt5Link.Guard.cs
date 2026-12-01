@@ -23,6 +23,7 @@
 //+------------------------------------------------------------------+
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -39,8 +40,47 @@ namespace Prismx.Mt5Gateway
         private readonly ConcurrentDictionary<ulong, SemaphoreSlim> _openSlotsByLogin =
             new ConcurrentDictionary<ulong, SemaphoreSlim>();
 
-        private readonly ConcurrentDictionary<ulong, SemaphoreSlim> _ticketLocks =
-            new ConcurrentDictionary<ulong, SemaphoreSlim>();
+        // 每张票一把锁,带引用计数:最后一个用完的人把条目删掉。以前条目只增不删,
+        // 每张平过/改过的票都永久占一个 SemaphoreSlim,常驻进程里无限增长。
+        // 不能用"CurrentCount==1 就删":别的线程可能已拿到旧实例正准备 Wait,删掉后
+        // 第三个线程会新建一把,同一张票就有两个人同时在做。引用计数在一把小锁里增减。
+        // Per-ticket lock with a refcount; the last user removes the entry. Entries used
+        // to be added and never removed, so every ticket ever closed/modified kept a
+        // SemaphoreSlim forever. "Remove when CurrentCount==1" is unsafe: another thread
+        // may already hold the old instance and be about to Wait, and a third would then
+        // create a fresh one — two operations on one ticket at once.
+        private sealed class TicketLock
+        {
+            public readonly SemaphoreSlim Sem = new SemaphoreSlim(1, 1);
+            public int Refs;
+        }
+
+        private readonly Dictionary<ulong, TicketLock> _ticketLocks =
+            new Dictionary<ulong, TicketLock>();
+
+        private TicketLock AcquireTicketRef(ulong ticket)
+        {
+            lock (_ticketLocks)
+            {
+                TicketLock t;
+                if (!_ticketLocks.TryGetValue(ticket, out t))
+                {
+                    t = new TicketLock();
+                    _ticketLocks[ticket] = t;
+                }
+                t.Refs++;
+                return t;
+            }
+        }
+
+        private void ReleaseTicketRef(ulong ticket, TicketLock t)
+        {
+            lock (_ticketLocks)
+            {
+                if (--t.Refs == 0)
+                    _ticketLocks.Remove(ticket);
+            }
+        }
 
         private struct RecentClose
         {
@@ -223,7 +263,7 @@ namespace Prismx.Mt5Gateway
             int deadline = unchecked(Environment.TickCount + waitMs);
 
             SemaphoreSlim perAccount = null;
-            SemaphoreSlim perTicket = null;
+            TicketLock perTicket = null;
             bool gotGlobal = false, gotAccount = false, gotTicket = false;
 
             try
@@ -241,8 +281,8 @@ namespace Prismx.Mt5Gateway
                 // 同一张仓位/挂单排成一列。/ One at a time per ticket.
                 if (ticket != 0)
                 {
-                    perTicket = _ticketLocks.GetOrAdd(ticket, _ => new SemaphoreSlim(1, 1));
-                    gotTicket = perTicket.Wait(Remaining(deadline));
+                    perTicket = AcquireTicketRef(ticket);
+                    gotTicket = perTicket.Sem.Wait(Remaining(deadline));
                     if (!gotTicket)
                         return Finish(tl, QueueFullResult(what, "同一仓位上一笔操作还在处理"), sw);
                 }
@@ -282,7 +322,10 @@ namespace Prismx.Mt5Gateway
                 if (gotGlobal)
                     TradeSlots.Release();
                 if (gotTicket)
-                    perTicket.Release();
+                    perTicket.Sem.Release();
+                // 没等到也要还引用,否则条目永远删不掉。/ Drop the ref even if the wait failed.
+                if (perTicket != null)
+                    ReleaseTicketRef(ticket, perTicket);
                 if (gotAccount)
                     perAccount.Release();
             }

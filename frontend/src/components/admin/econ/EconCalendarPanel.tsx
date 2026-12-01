@@ -166,9 +166,18 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
   const jobRunning = !!job?.running
   useEffect(() => {
     if (!jobRunning) return
+    // busy：上一轮请求还没回来就跳过这一轮，慢网下不会叠请求；cancelled：卸载 / 依赖变了以后，
+    // 迟到的响应不再 setState / 弹 toast。
+    // busy: skip a tick while the previous one is in flight; cancelled: late responses after
+    // cleanup must not set state or toast.
+    let cancelled = false
+    let busy = false
     const id = window.setInterval(async () => {
+      if (busy) return
+      busy = true
       try {
         const st = await adminApi.econStatus()
+        if (cancelled) return
         setStatus(st)
         if (!st.status.weekJob?.running) {
           void load()
@@ -183,13 +192,19 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
         } else {
           // 边写边刷新表格，写好的组马上能点开 / refresh the table so finished groups open right away
           const cal = await adminApi.econCalendar(fetchStart, 9, 1)
+          if (cancelled) return
           setItems(cal.items)
         }
       } catch {
         /* 下一轮再试 / retry next tick */
+      } finally {
+        busy = false
       }
     }, 4000)
-    return () => window.clearInterval(id)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+    }
   }, [jobRunning, fetchStart, load, showToast, t])
 
   const st = status

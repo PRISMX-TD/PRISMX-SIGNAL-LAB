@@ -26,6 +26,10 @@ install -d -m 755 -o root -g root /opt/prismx-watchdog
 install -m 755 -o root -g root "$HERE/prismx_watchdog.py" /opt/prismx-watchdog/prismx_watchdog.py
 install -m 644 -o root -g root "$HERE/prismx_ops.py" /opt/prismx-watchdog/prismx_ops.py
 
+# 服务是 ProtectSystem=strict，只有这两个目录可写，必须先建好。
+# The unit is ProtectSystem=strict; only these dirs are writable, create them first.
+install -d -m 700 -o root -g root /var/log/prismx-watchdog /var/lib/prismx-watchdog
+
 if [ -f /etc/prismx-watchdog.env ]; then
   echo ">> /etc/prismx-watchdog.env 已存在，保留不动"
 else

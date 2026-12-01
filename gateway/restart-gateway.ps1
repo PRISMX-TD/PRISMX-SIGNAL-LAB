@@ -79,8 +79,7 @@ function Get-ListenAddress($iniPath) {
 
 # 打一次 /health,拿到 HTTP 200 就返回响应体,否则返回 $null。优先用系统自带的 curl.exe
 # (Windows 10 1803 / Server 2019 起自带),没有就退回 WebClient。
-# 只看"进程起来了、HTTP 在答话":mt5Connected=false 不算失败——那多半是券商那头的事,
-# 回滚到旧版本也连不上,反而白白多停一次。
+# 现在同时要求 mt5Connected / dealerActive 为 true(见 Confirm-HealthJson),并多等几轮。
 # /health 必须是合法 JSON 且 ok=true 才算通过。只看能不能连上不够:2026-11-11 /health
 # 写出了非法 JSON(对象提前闭合),旧检查照样"通过",后端探活却解析失败,把所有网关账户
 # 判成离线约 20 分钟。不合法时记在 $script:HealthInvalid 里,失败提示据此说明原因。
@@ -98,6 +97,21 @@ function Confirm-HealthJson($body) {
     }
     if (-not ($o.ok -eq $true)) {
         $script:HealthInvalid = "返回的 ok 不是 true"
+        return $null
+    }
+    # 还要求 mt5Connected 与 dealerActive 都为 true:HTTP 在答话、但没连上券商或下单通道
+    # 没起来的版本照样下不了单,不能算"启动成功"。Wait-Health 会多等几轮;一直不过就按
+    # 下面原有的逻辑回滚(换过 exe 时)或报错。券商那头真出了问题时回滚也连不上,会明确
+    # 报"回滚后仍未通过",由人工判断。
+    # Also require mt5Connected and dealerActive: a build that answers HTTP but has no
+    # broker link or dealer channel cannot trade. Wait-Health retries several rounds; on
+    # persistent failure the existing rollback (when the exe was replaced) or error applies.
+    if (-not ($o.mt5Connected -eq $true)) {
+        $script:HealthInvalid = "mt5Connected 不是 true(没连上券商)"
+        return $null
+    }
+    if (-not ($o.dealerActive -eq $true)) {
+        $script:HealthInvalid = "dealerActive 不是 true(下单通道没起来)"
         return $null
     }
     $script:HealthInvalid = $null
@@ -250,7 +264,7 @@ if ($startOk) {
 }
 if (-not $health) {
     Warn "启动后 $listen/health 暂时没有响应,继续等..."
-    $health = Wait-Health $listen 10 3
+    $health = Wait-Health $listen 20 3
 }
 
 $rolledBack = $false
@@ -280,7 +294,7 @@ if ($health) {
     }
 
     & powershell -NoProfile -ExecutionPolicy Bypass -File $service -Start
-    $health = Wait-Health $listen 10 3
+    $health = Wait-Health $listen 20 3
 
     if ($health) {
         $rolledBack = $true

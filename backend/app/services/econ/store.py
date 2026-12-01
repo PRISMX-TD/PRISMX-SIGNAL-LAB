@@ -9,12 +9,13 @@ admin endpoints, as sentiment_store does.
 """
 import json
 import logging
+import threading
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
 from app.models import EconRelease, PlatformSetting
-from app.services import shared_cache
+from app.services import shared_cache, shared_state
 from app.services.econ import rules
 from app.services.settings_store import set_setting
 
@@ -114,21 +115,77 @@ def get_status() -> dict:
     return dict(_status)
 
 
+# 今日模型调用次数用 shared_state 的原子计数（Redis INCR，没配 Redis 时落进程内存后端，同其它计数器）。
+# 原来读状态 → 加一 → 整份写回，领导循环、整周任务、手动重写三处并发时会丢增量、超出每日上限。
+# 做法：调模型前先 reserve_llm_call 占一个名额（INCR，超过上限就退回并拒绝）；generate 里
+# count_llm_call 只把这次占的名额「兑现」；没走到调用（失败在前）就 release 退回。
+# Today's LLM-call count is an atomic shared_state counter (Redis INCR; the in-process memory backend
+# without Redis, like the other counters). The old read-merge-write of the status blob lost increments
+# when the leader loop, the week job and a manual regenerate ran at once. Callers reserve a slot before
+# the call (INCR; over the cap → give it back and refuse); count_llm_call consumes the reservation; a
+# reservation never used is released.
+LLM_COUNTER_TTL = 2 * 86400
+_llm_tls = threading.local()
+
+
+def _llm_counter_key(day: str | None = None) -> str:
+    # 放在 shared_cache 的前缀下，测试的 clear_for_tests 会一并清掉 / under the cache prefix so tests reset it
+    return shared_cache.CACHE_PREFIX + "econ:llm_calls:" + (day or utcnow().date().isoformat())
+
+
 def llm_calls_today() -> int:
-    st = get_status()
-    today = utcnow().date().isoformat()
-    return int(st.get("llmCalls", 0)) if st.get("llmDay") == today else 0
+    try:
+        return int(shared_state.kv_get(_llm_counter_key()) or 0)
+    except Exception:  # noqa: BLE001 —— 读失败按 0 / a failed read counts as 0
+        logger.warning("econ llm counter read failed", exc_info=True)
+        return 0
+
+
+def reserve_llm_call(cap: int) -> bool:
+    """原子占一个今日调用名额；超过 cap 退回并返回 False。
+    Atomically reserve one of today's call slots; over the cap, give it back and return False."""
+    key = _llm_counter_key()
+    n = shared_state.incr_with_ttl(key, LLM_COUNTER_TTL)
+    if n > cap:
+        shared_state.incr_with_ttl(key, LLM_COUNTER_TTL, by=-1)
+        return False
+    _llm_tls.pending = getattr(_llm_tls, "pending", 0) + 1
+    return True
+
+
+def release_llm_reservation() -> None:
+    """占了名额却没真正调用（generate 在调用前就失败）时退回。
+    Give back a reserved slot that no model call consumed."""
+    if getattr(_llm_tls, "pending", 0) > 0:
+        _llm_tls.pending -= 1
+        shared_state.incr_with_ttl(_llm_counter_key(), LLM_COUNTER_TTL, by=-1)
 
 
 def count_llm_call(tokens_in: int, tokens_out: int) -> None:
     today = utcnow().date().isoformat()
+    if getattr(_llm_tls, "pending", 0) > 0:
+        _llm_tls.pending -= 1          # 兑现已占的名额 / consume the reservation
+        calls = llm_calls_today()
+    else:                              # 没预占的调用也要记上 / unreserved calls still count
+        calls = shared_state.incr_with_ttl(_llm_counter_key(today), LLM_COUNTER_TTL)
+    # token 数只是展示用，仍走状态合并（偶尔少记不影响上限）/ tokens are display-only, status merge is fine
     st = get_status()
     if st.get("llmDay") != today:
-        st.update(llmDay=today, llmCalls=0, llmTokensIn=0, llmTokensOut=0)
-    _status.update(st)
-    update_status(llmDay=today, llmCalls=int(st.get("llmCalls", 0)) + 1,
+        st.update(llmTokensIn=0, llmTokensOut=0)
+    update_status(llmDay=today, llmCalls=calls,
                   llmTokensIn=int(st.get("llmTokensIn", 0)) + tokens_in,
                   llmTokensOut=int(st.get("llmTokensOut", 0)) + tokens_out)
+
+
+def generate_reserved(generate, cap: int, *args):
+    """占名额 → 调 generate → 没用掉的名额退回。名额不够返回 None。
+    Reserve → generate → release an unused slot. None when the cap is reached."""
+    if not reserve_llm_call(cap):
+        return None
+    try:
+        return generate(*args)
+    finally:
+        release_llm_reservation()
 
 
 # ---- 入库 / upsert ----

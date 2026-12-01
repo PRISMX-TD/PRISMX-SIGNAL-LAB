@@ -179,12 +179,17 @@ async def econ_generate_week(
         raise HTTPException(400, "未配置 DEEPSEEK_API_KEY / DEEPSEEK_API_KEY is not set")
     if loop.week_job_running():
         raise HTTPException(409, "已有一个生成任务在跑 / A generation job is already running")
+    # 原子抢分布式锁（带 TTL，崩了自动过期），多 worker 连点也只会起一个；任务的 finally 里释放。
+    # Take the TTL'd distributed lock atomically so double clicks across workers start one job; the
+    # job releases it in finally (a crash lets the TTL free it).
+    owner = loop.acquire_week_job_lock()
+    if owner is None:
+        raise HTTPException(409, "已有一个生成任务在跑 / A generation job is already running")
     lo = datetime.combine(start, datetime.min.time())
     hi = lo + timedelta(days=days)
-    # 先标记 running，避免连点两次各起一个任务 / mark running first so a double click can't start two
-    store.update_status(weekJob={"running": True, "startedAt": store.utcnow().isoformat() + "Z",
+    store.update_status(weekJob={"running": True, "lock": True, "startedAt": store.utcnow().isoformat() + "Z",
                                  "total": 0, "done": 0, "failed": 0})
-    task = asyncio.create_task(run_in_threadpool(loop.run_week_job, lo, hi))
+    task = asyncio.create_task(run_in_threadpool(loop.run_week_job, lo, hi, owner))
     _jobs.add(task)
     task.add_done_callback(_jobs.discard)
     return {"started": True}
@@ -214,12 +219,14 @@ def _regenerate(key: str) -> dict:
         if primary is None:
             raise HTTPException(400, "这组数据没有预期值，不写预案 / No consensus in this group, no preview")
         cfg = store.get_settings(db)
-        if store.llm_calls_today() >= cfg["dailyLlmCap"]:
-            raise HTTPException(429, "今天的模型调用已到上限 / Today's model-call cap is reached")
         existing = db.query(EconPreview).filter(EconPreview.group_key == key).first()
         if existing is not None:
             existing.consensus_sig = None   # 强制重写 / force a rewrite
-        p = previews.generate(db, key, rows, store.utcnow())
+        # 原子占名额再调模型 / atomically reserve a daily slot before the call
+        p = store.generate_reserved(previews.generate, cfg["dailyLlmCap"], db, key, rows, store.utcnow())
+        if p is None:
+            db.rollback()
+            raise HTTPException(429, "今天的模型调用已到上限 / Today's model-call cap is reached")
         db.commit()
         return _group_payload(key, rows, p)
     finally:

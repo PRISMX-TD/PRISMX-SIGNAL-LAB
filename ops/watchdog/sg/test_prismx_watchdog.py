@@ -130,5 +130,16 @@ class RedisProbeTest(unittest.TestCase):
         self.assertEqual(wd._resp_cmd("PING"), b"*1\r\n$4\r\nPING\r\n")
 
 
+class CertEndDateTest(unittest.TestCase):
+    def test_parses_openssl_enddate(self):
+        dt = wd.parse_openssl_enddate("notAfter=Dec  7 12:00:00 2026 GMT\n")
+        self.assertEqual((dt.year, dt.month, dt.day, dt.hour), (2026, 12, 7, 12))
+        self.assertIsNone(wd.parse_openssl_enddate("garbage"))
+        self.assertIsNone(wd.parse_openssl_enddate(""))
+
+    def test_missing_file_is_none(self):
+        self.assertIsNone(wd.cert_days_left("/nonexistent/prismx-test.crt"))
+
+
 if __name__ == "__main__":
     unittest.main()

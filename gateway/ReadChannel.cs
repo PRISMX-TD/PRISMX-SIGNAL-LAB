@@ -108,6 +108,11 @@ namespace Prismx.Mt5Gateway
         /// </summary>
         internal volatile bool Abandoned;
 
+        /// <summary>换下后由谁来关:0 = 还没人认领,1 = 已认领(只关一次、只减一次计数)。
+        /// Who closes a retired channel: 0 = unclaimed, 1 = claimed (closed and
+        /// counted exactly once).</summary>
+        internal int RetireClaimed;
+
         /// <summary>保留给交易路径(下单确认、密码核对等)的辅助通道。/ Reserved helper channel.</summary>
         internal bool IsHelper;
 
@@ -481,11 +486,36 @@ namespace Prismx.Mt5Gateway
                 return;
             }
 
+            // 先确认锁真的被人攥着:Busy 是另读的标志,读到 true 之后持有者可能已经放手。
+            // 锁能拿到就说明没人在用,不算卡死。
+            // Confirm the gate is really held: Busy was read separately and the holder may
+            // have let go since. If the gate is free, nothing is stuck.
+            if (Monitor.TryEnter(c.Gate, 0))
+            {
+                Monitor.Exit(c.Gate);
+                Interlocked.Decrement(ref _abandoned);
+                return;
+            }
+
             ReadChannel fresh = new ReadChannel(_cfg, c.Id);
             fresh.IsHelper = c.IsHelper;
             c.Abandon();
             _channels[slot] = fresh;
             Interlocked.Increment(ref _replacedTotal);
+
+            // 竞态:持有者可能恰好在上面确认之后、Abandon 之前 Release,它当时读到
+            // Abandoned=false 就不会去关——旧连接就漏了。所以置完标志再试一次锁:拿得到
+            // 说明没人攥着(之后来的人看到 Abandoned 会退出),由这里认领并关掉。
+            // Race: the holder may Release between the check above and Abandon(), see
+            // Abandoned=false and never close it — a leaked connection. So after setting
+            // the flag, try the gate again: if it's free nobody holds it (later takers see
+            // Abandoned and back off), so claim and close it here.
+            Thread.MemoryBarrier();
+            if (Monitor.TryEnter(c.Gate, 0))
+            {
+                Monitor.Exit(c.Gate);
+                RetireAbandoned(c);
+            }
 
             Log.Warn("查询通道 #{0} 被一次查询攥了 {1} 毫秒,判定卡死,已换一条新连接顶上(旧连接放手后关闭)",
                 c.Id, held);
@@ -648,15 +678,28 @@ namespace Prismx.Mt5Gateway
 
             // 已被换下的卡死通道:攥着它的查询终于回来了,现在可以关掉。
             // A retired stuck channel whose holder finally returned: close it now.
+            Thread.MemoryBarrier();
             if (c.Abandoned)
+                RetireAbandoned(c);
+        }
+
+        /// <summary>
+        /// 关掉一条已换下的通道。Release 与 ReplaceIfStuck 都可能走到这里,用 RetireClaimed
+        /// 保证只关一次、_abandoned 只减一次。
+        /// Close a retired channel. Both Release and ReplaceIfStuck may get here;
+        /// RetireClaimed makes sure it is closed and uncounted exactly once.
+        /// </summary>
+        private void RetireAbandoned(ReadChannel c)
+        {
+            if (Interlocked.CompareExchange(ref c.RetireClaimed, 1, 0) != 0)
+                return;
+
+            ThreadPool.QueueUserWorkItem(_ =>
             {
-                ThreadPool.QueueUserWorkItem(_ =>
-                {
-                    try { c.Dispose(); }
-                    catch { }
-                    Interlocked.Decrement(ref _abandoned);
-                });
-            }
+                try { c.Dispose(); }
+                catch { }
+                Interlocked.Decrement(ref _abandoned);
+            });
         }
 
         /// <summary>每条通道的状态,给 /health。/ Per-channel state for /health.</summary>

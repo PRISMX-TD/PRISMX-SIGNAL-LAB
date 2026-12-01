@@ -31,6 +31,22 @@ namespace Prismx.Mt5Gateway
         private readonly byte[] _tokenBytes;
         private volatile bool _stopping;
 
+        /// <summary>
+        /// 本机 POST /admin/shutdown 鉴权通过后调用(Program 把它接到 Quit.Set)。计划任务以
+        /// SYSTEM 身份、没有控制台运行,Ctrl+C 到不了,以前只能 Stop-Process -Force,
+        /// 在途交易被拦腰杀掉。
+        /// Invoked after an authenticated loopback POST /admin/shutdown (Program wires it
+        /// to Quit.Set). The scheduled task runs as SYSTEM with no console, so Ctrl+C never
+        /// arrives and stops used to be Stop-Process -Force, killing in-flight trades.
+        /// </summary>
+        public Action ShutdownRequested;
+
+        /// <summary>Dispose 是否在时限内等完了全部在途请求。false 时 Program 不能再释放
+        /// Mt5Link(还有请求在调 SDK),直接结束进程。
+        /// Whether Dispose drained every in-flight request in time. When false Program
+        /// must not dispose Mt5Link (requests may still be inside the SDK); it exits.</summary>
+        public bool DrainedCleanly { get; private set; }
+
         // 交易幂等缓存,见 Idempotency.cs。24 小时与桥接程序的 clientOrderId 缓存对齐,
         // 也远大于后端 GATEWAY_RECONCILE_TIMEOUT(75 秒)加网络余量。
         // **落盘**:部署方式是硬杀进程,内存缓存挡不住"重启后按同一 clientOrderId 重试"。
@@ -55,6 +71,7 @@ namespace Prismx.Mt5Gateway
             _link = link;
             _tokenBytes = Encoding.UTF8.GetBytes(cfg.ApiToken);
             _listener.Prefixes.Add(cfg.ListenPrefix);
+            DrainedCleanly = true;
 
             // 结果未知的单子事后核对出结论时,改写幂等记录:后端拿同一个 clientOrderId
             // 再问,就拿到真实结果(见 Mt5Link.Reconcile.cs)。
@@ -117,9 +134,16 @@ namespace Prismx.Mt5Gateway
                 return tr;
             };
 
-            if (clientOrderId.Length == 0)
+            // 没有 clientOrderId 就没有幂等保护:超时重发会真的再下一次。后端每条交易
+            // 指令都带(Order.client_order_id 非空),缺了只可能是调用方的 bug,直接拒绝,
+            // 什么都还没发出去。
+            // Without a clientOrderId there is no idempotency and a retried request
+            // would execute twice. The backend always sends one, so a missing id is a
+            // caller bug: reject before anything reaches MT5.
+            if (string.IsNullOrWhiteSpace(clientOrderId))
             {
-                WriteTradeResult(ctx, run(), false);
+                Log.Warn("{0} 缺少 clientOrderId,拒绝执行 login={1}", action, login);
+                WriteError(ctx, 400, "bad_request", "clientOrderId 必填");
                 return;
             }
 
@@ -154,7 +178,11 @@ namespace Prismx.Mt5Gateway
                 // 记成失败而不是删条目:异常若发生在 dealer 请求发出之后,仓位可能已
                 // 经开了,放重试再开一次比回"失败"危险(见 Idempotency.cs)。
                 // Recorded as a failure, not dropped — see Idempotency.cs.
-                _idem.Complete(key, TradeResult.Fail("exception", ex.Message));
+                // 异常原文只进日志,不进回给调用方(也会被回放)的结果。
+                // The exception text goes to the log only, not into the (replayable) result.
+                Log.Error("{0} 执行异常 login={1} clientOrderId={2}:{3}", action, login, clientOrderId, ex);
+                _idem.Complete(key, TradeResult.Fail("exception",
+                    "网关内部错误,结果未知,请按 clientOrderId 查询 / internal gateway error, outcome unknown"));
                 throw;
             }
 
@@ -318,12 +346,26 @@ namespace Prismx.Mt5Gateway
 
             try
             {
+                // 正在停止:拿到名额也不执行。这样 Dispose 收名额时不会再有新活插进来。
+                // Stopping: refuse even with a slot, so nothing new starts while Dispose drains.
+                if (_stopping && !IsHealth(ctx))
+                {
+                    try { WriteShuttingDown(ctx); }
+                    catch { }
+                    return;
+                }
+
                 Serve(ctx);
             }
             finally
             {
                 _slots.Release();
             }
+        }
+
+        private static void WriteShuttingDown(HttpListenerContext ctx)
+        {
+            WriteError(ctx, 503, "shutting_down", "网关正在停止,本次请求未执行,请稍后重试");
         }
 
         private void Serve(HttpListenerContext ctx)
@@ -334,11 +376,14 @@ namespace Prismx.Mt5Gateway
             }
             catch (Exception ex)
             {
-                Log.Error("处理请求异常:{0}", ex.Message);
+                // 异常详情只写日志;回给调用方的是固定文案,不泄露内部路径/SDK 信息。
+                // Details go to the log only; the client gets a fixed message, so nothing
+                // about internals (paths, SDK state) leaks.
+                Log.Error("处理请求异常:{0}", ex);
 
                 try
                 {
-                    WriteError(ctx, 500, "internal_error", ex.Message);
+                    WriteError(ctx, 500, "internal_error", "网关内部错误 / internal error");
                 }
                 catch
                 {
@@ -437,6 +482,24 @@ namespace Prismx.Mt5Gateway
                 return;
             }
 
+            // 正在停止:/health 之外一律不接新活(在途的照常做完)。
+            // Stopping: take no new work besides /health (in-flight requests finish).
+            if (_stopping)
+            {
+                WriteShuttingDown(ctx);
+                return;
+            }
+
+            // 优雅停止,只认本机回环 + 同一个 token。排在 IP 白名单之前:白名单里通常
+            // 只有后端地址,没有 127.0.0.1;而回环这一条本身就比白名单更严。
+            // Graceful stop: loopback only, plus the same token. Checked before the IP
+            // allowlist, which usually lists only the backend; loopback is stricter anyway.
+            if (path == "/admin/shutdown")
+            {
+                HandleAdminShutdown(ctx, method, path);
+                return;
+            }
+
             // 来源 IP 白名单(配了才生效)。排在 token 校验之前:不在白名单里的来源
             // 连"试 token"的机会都不该有。/health 不受限,监控探活可能来自别处。
             // Source-IP allowlist, checked before the token so a disallowed source
@@ -448,14 +511,8 @@ namespace Prismx.Mt5Gateway
                 return;
             }
 
-            if (!Authorized(ctx))
-            {
-                Log.Warn("鉴权失败:{0} {1} 来自 {2}", method, path,
-                    ctx.Request.RemoteEndPoint);
-
-                WriteError(ctx, 401, "unauthorized", "缺少或错误的 X-Gateway-Token");
+            if (!CheckAuth(ctx, method, path))
                 return;
-            }
 
             // 请求体上限。HttpListener 自己不限制,而 ReadBody 会把整个 body 读进内存、
             // JsonObject.Parse 再复制一份——一次大 POST 就能把进程 OOM,而这个进程一崩,
@@ -557,6 +614,210 @@ namespace Prismx.Mt5Gateway
         }
 
         /// <summary>
+        /// POST /admin/shutdown:只接受来自 127.0.0.1 / ::1 的请求,且要带正确的 token。
+        /// 回 202 后:立刻不再接新请求(回 503 shutting_down),Program 随即走 Dispose——
+        /// 等在途请求做完(最多 dealer 超时 + 10 秒)再关 listener、释放 Mt5Link、退出。
+        /// install-service.ps1 / restart-gateway.ps1 停止时先调它,等进程自己退出,
+        /// 超时才 Stop-Process -Force。
+        /// POST /admin/shutdown: loopback (127.0.0.1 / ::1) only, with the right token.
+        /// After the 202 no new requests are taken (503 shutting_down) and Program runs
+        /// Dispose: drain in-flight requests (up to dealer timeout + 10s), then close the
+        /// listener, dispose Mt5Link and exit. The ps1 stop paths call this first and only
+        /// fall back to Stop-Process -Force on timeout.
+        /// </summary>
+        private void HandleAdminShutdown(HttpListenerContext ctx, string method, string path)
+        {
+            if (!IsLoopback(ctx))
+            {
+                Log.Warn("拒绝非本机的停止请求:来自 {0}", RemoteIp(ctx));
+                WriteError(ctx, 403, "forbidden", "来源地址不被允许");
+                return;
+            }
+
+            if (!CheckAuth(ctx, method, path))
+                return;
+
+            if (method != "POST")
+            {
+                WriteError(ctx, 405, "method_not_allowed", "只接受 POST");
+                return;
+            }
+
+            Action cb = ShutdownRequested;
+            if (cb == null)
+            {
+                WriteError(ctx, 501, "not_supported", "当前运行模式不支持远程停止");
+                return;
+            }
+
+            // 先置标志,本请求之后进来的一律 503;回完 202 再通知 Program。
+            // Raise the flag first so anything after this gets 503; notify Program after the 202.
+            _stopping = true;
+            int inflight = _link.TradesInflight;
+            Log.Warn("收到本机停止请求:不再接新请求,等在途请求完成后退出(交易在途 {0})", inflight);
+
+            JsonWriter j = new JsonWriter();
+            j.BeginObject()
+                .Field("ok", true)
+                .Field("stopping", true)
+                .Field("tradesInflight", (uint)Math.Max(0, inflight))
+                .Field("drainTimeoutMs", (uint)Math.Max(0, _cfg.DealerTimeoutMs + 10000))
+             .EndObject();
+            WriteJson(ctx, 202, j.ToString());
+
+            try { cb(); }
+            catch (Exception ex) { Log.Error("触发停止失败:{0}", ex.Message); }
+        }
+
+        private static bool IsLoopback(HttpListenerContext ctx)
+        {
+            try
+            {
+                IPEndPoint ep = ctx.Request.RemoteEndPoint;
+                if (ep == null || ep.Address == null)
+                    return false;
+
+                IPAddress a = ep.Address;
+                if (a.IsIPv4MappedToIPv6)
+                    a = a.MapToIPv4();
+
+                return IPAddress.IsLoopback(a);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // ---- 鉴权失败退避 / auth-failure back-off ----
+        //
+        // 按来源 IP 计数:窗口内失败满 AuthFailThreshold 次就封这个 IP 一段时间,期间
+        // 连对的 token 也不看,直接 429(不给试探机会)。每多一轮再失败,封禁时长翻倍,
+        // 封顶 AuthBlockMaxMs。成功一次清零。条目超过上限时顺手清掉久未出错的。
+        // Per source IP: AuthFailThreshold failures inside the window block that IP for a
+        // while; during the block even a correct token is not checked (429, no oracle).
+        // Each further round doubles the block up to AuthBlockMaxMs. Success resets it.
+        // Stale entries are swept when the table grows past its cap.
+        private sealed class AuthFailState
+        {
+            public int Count;
+            public int Rounds;
+            public int FirstAt;
+            public int LastAt;
+            public int BlockedUntil;
+            public bool Blocked;
+        }
+
+        private const int AuthFailThreshold = 20;
+        private const int AuthFailWindowMs = 5 * 60 * 1000;
+        private const int AuthBlockBaseMs = 60 * 1000;
+        private const int AuthBlockMaxMs = 15 * 60 * 1000;
+        private const int AuthFailTableCap = 4096;
+
+        private readonly Dictionary<string, AuthFailState> _authFails =
+            new Dictionary<string, AuthFailState>(StringComparer.Ordinal);
+
+        private int _authBlockedCount;
+
+        /// <summary>鉴权(带退避)。返回 false 表示已经回了 401/429。
+        /// Auth with back-off; false means a 401/429 was already written.</summary>
+        private bool CheckAuth(HttpListenerContext ctx, string method, string path)
+        {
+            string ip = RemoteIp(ctx);
+            int now = Environment.TickCount;
+
+            lock (_authFails)
+            {
+                AuthFailState st;
+                if (_authFails.TryGetValue(ip, out st) && st.Blocked)
+                {
+                    if (unchecked(st.BlockedUntil - now) > 0)
+                    {
+                        Interlocked.Increment(ref _authBlockedCount);
+                        WriteError(ctx, 429, "too_many_auth_failures", "鉴权失败次数过多,请稍后再试");
+                        return false;
+                    }
+
+                    st.Blocked = false;
+                    st.Count = 0;
+                    st.FirstAt = now;
+                }
+            }
+
+            if (Authorized(ctx))
+            {
+                lock (_authFails)
+                    _authFails.Remove(ip);
+                return true;
+            }
+
+            bool nowBlocked = false;
+            int blockMs = 0;
+
+            lock (_authFails)
+            {
+                AuthFailState st;
+                if (!_authFails.TryGetValue(ip, out st))
+                {
+                    if (_authFails.Count >= AuthFailTableCap)
+                        SweepAuthFailsLocked(now);
+
+                    st = new AuthFailState { FirstAt = now };
+                    _authFails[ip] = st;
+                }
+
+                // 窗口过了就重新计数。/ Restart the count once the window has passed.
+                int sinceFirst = unchecked(now - st.FirstAt);
+                if (sinceFirst < 0 || sinceFirst > AuthFailWindowMs)
+                {
+                    st.Count = 0;
+                    st.FirstAt = now;
+                }
+
+                st.Count++;
+                st.LastAt = now;
+
+                if (st.Count >= AuthFailThreshold)
+                {
+                    int shift = Math.Min(st.Rounds, 4);
+                    blockMs = Math.Min(AuthBlockMaxMs, AuthBlockBaseMs << shift);
+                    st.Rounds++;
+                    st.Blocked = true;
+                    st.BlockedUntil = unchecked(now + blockMs);
+                    nowBlocked = true;
+                }
+            }
+
+            Log.Warn("鉴权失败:{0} {1} 来自 {2}", method, path, ip);
+            if (nowBlocked)
+                Log.Warn("来源 {0} 鉴权连续失败,封禁 {1} 秒", ip, blockMs / 1000);
+
+            WriteError(ctx, 401, "unauthorized", "缺少或错误的 X-Gateway-Token");
+            return false;
+        }
+
+        private void SweepAuthFailsLocked(int now)
+        {
+            List<string> stale = new List<string>();
+            foreach (KeyValuePair<string, AuthFailState> kv in _authFails)
+            {
+                AuthFailState st = kv.Value;
+                bool blockOver = !st.Blocked || unchecked(st.BlockedUntil - now) <= 0;
+                int idle = unchecked(now - st.LastAt);
+                if (blockOver && (idle < 0 || idle > AuthFailWindowMs))
+                    stale.Add(kv.Key);
+            }
+
+            foreach (string k in stale)
+                _authFails.Remove(k);
+
+            // 还是满:全是近期活跃的,清空也比无限增长强(最坏让攻击者少挨一轮封禁)。
+            // Still full: all recent; clearing beats unbounded growth.
+            if (_authFails.Count >= AuthFailTableCap)
+                _authFails.Clear();
+        }
+
+        /// <summary>
         /// 管理后台「重连 MT5」:不重启进程,只把与券商的连接断开重连(由 watchdog 线程
         /// 在 1 秒内执行)。重连期间下单回"重连中"、什么都没发出去,与平时断线一致。
         /// accepted=false 表示本来就没连上、重连已经在进行,这次请求什么也没做。
@@ -590,7 +851,10 @@ namespace Prismx.Mt5Gateway
             }
             catch (Exception ex)
             {
-                WriteError(ctx, 400, "bad_json", ex.Message);
+                // 解析细节只进日志。/ Parser details go to the log only.
+                Log.Warn("请求体解析失败 {0} 来自 {1}:{2}", ctx.Request.Url.AbsolutePath,
+                    RemoteIp(ctx), ex.Message);
+                WriteError(ctx, 400, "bad_json", "请求体不是合法 JSON 或超过大小上限 / invalid or oversized JSON body");
                 return;
             }
 
@@ -2262,14 +2526,23 @@ namespace Prismx.Mt5Gateway
 
         public void Dispose()
         {
+            // 第一步:不再接新活。置 _stopping 后,接收线程照样把连接派出去,但 Handle /
+            // ServeQueued 一律回 503 shutting_down(什么都没执行),/health 仍然回答。
+            // 这里刻意**不**先 _listener.Stop():HttpListener.Stop 会中止所有未完成的
+            // 请求,在途交易的回执就写不回去了(单子可能已成交,调用方却只看到断连)。
+            // Step 1: take no new work. With _stopping set the acceptors still hand off, but
+            // Handle/ServeQueued answer 503 shutting_down (nothing executed); /health still
+            // answers. The listener is deliberately NOT stopped first: HttpListener.Stop
+            // aborts every outstanding request, so in-flight trades could no longer send
+            // their answer (the order may have filled while the caller sees a dropped link).
             _stopping = true;
 
-            // 等在途请求做完再关。紧接着 Program 会释放 Mt5Link(销毁 SDK 对象),还在
+            // 第二步:等在途请求做完。紧接着 Program 会释放 Mt5Link(销毁 SDK 对象),还在
             // 跑的请求若这时调进 SDK,就是访问已释放的原生对象——catch 不住的崩溃。
             // 把名额全部收回来就说明没有在途请求了;最多等一次 dealer 超时再加余量。
-            // Drain before closing: Program disposes Mt5Link next, and a request still
-            // calling into the SDK then touches freed native objects — an uncatchable
-            // crash. Holding every slot means nothing is in flight.
+            // Step 2: drain. Program disposes Mt5Link next, and a request still calling into
+            // the SDK then touches freed native objects — an uncatchable crash. Holding every
+            // slot means nothing is in flight.
             if (_slots != null)
             {
                 int deadline = unchecked(Environment.TickCount + _cfg.DealerTimeoutMs + 10000);
@@ -2284,9 +2557,15 @@ namespace Prismx.Mt5Gateway
                 }
 
                 if (drained < _cfg.HttpMaxConcurrent)
+                {
+                    // 没等完:Program 看到这个就不再释放 Mt5Link,直接结束进程。
+                    // Not drained: Program then skips disposing Mt5Link and exits.
+                    DrainedCleanly = false;
                     Log.Warn("关闭时仍有 {0} 个请求未完成", _cfg.HttpMaxConcurrent - drained);
+                }
             }
 
+            // 第三步:关 listener。/ Step 3: close the listener.
             try
             {
                 _listener.Stop();

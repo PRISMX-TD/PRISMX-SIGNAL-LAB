@@ -91,12 +91,19 @@ def test_没给url和tag时不写进去(monkeypatch):
 def test_下发失败不抛出去(monkeypatch):
     # 兜底路径炸了只能吞掉：它的调用点就在真正的推送发送之前，抛出去等于
     # 让一条本来能正常推送的通知因为兜底失败而整条丢掉。
+    calls = []
+
     def boom(coro, timeout):
+        calls.append(timeout)
+        if hasattr(coro, "close"):
+            coro.close()            # 别留下 "never awaited" 警告 / avoid a never-awaited warning
         raise RuntimeError("主循环没了")
 
     m = _FakeManager(["u1"])
     _patch(monkeypatch, m, run=boom)
-    pd._ws_fallback(["u1"], "标题", "正文")  # 不抛即通过
+    pd._ws_fallback(["u1"], "标题", "正文")  # 不抛 / does not raise
+    # 确实走到了下发那一步、而且炸了被吞掉 / the send was really attempted and its failure swallowed
+    assert len(calls) == 1
 
 
 def test_在线名单读不出来时不抛也不发(monkeypatch):

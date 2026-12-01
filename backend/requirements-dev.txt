@@ -1,7 +1,9 @@
 # 测试依赖（不装到生产）/ test-only dependencies (not for production)
 -r requirements.txt
-pytest
-httpx
+# 2026-12-01：钉死到本地测试 venv 实际在用的版本，CI 与本地一致；升级时整体一起改并跑全套。
+# Pinned to the versions in the local test venv so CI matches; bump together and rerun the suite.
+pytest==9.2.0
+httpx==0.27.2
 # starlette 1.x 的 TestClient 改用 httpx2，只装 httpx 会在 import 时报弃用警告（pytest.ini 把警告当错误）。
 # starlette 1.x's TestClient wants httpx2; plain httpx raises a deprecation warning on import.
-httpx2
+httpx2==2.17.0

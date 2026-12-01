@@ -47,7 +47,12 @@
 #                              允许在 schema_rev 已经变化的情况下自动回滚代码
 #   PRISMX_SKIP_DB_SNAPSHOT=1  跳过 pg_dump 快照
 #   PRISMX_FORCE_DB_SNAPSHOT=1 schema_rev 不变时也照样快照（默认不变就跳过）
-#   PRISMX_DB_SNAPSHOT_TIMEOUT pg_dump 最长跑多少秒（默认 300），超时当作没有快照、继续部署
+#   PRISMX_DB_SNAPSHOT_TIMEOUT pg_dump 最长跑多少秒（默认 300）。schema 不变时超时当作没有快照、继续部署；
+#                              schema 要变时超时 / 失败 = 中止部署（见下一条）
+#   PRISMX_ALLOW_NO_SNAPSHOT=1 schema_rev 将要变化（要跑单向迁移）而快照失败 / 超时 / 没有 pg_dump 时，
+#                              仍然继续部署。默认中止：没有快照的单向迁移出事就无从恢复。
+#                              Proceed even though a schema-changing deploy has no snapshot
+#                              (dump failed / timed out / no pg_dump). Default: abort.
 #   PRISMX_FORCE=1             无视 failed-commits 的记忆，强行重试同一个 commit
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -158,7 +163,25 @@ read_schema_rev() {
 }
 
 # 重启前留一份数据库快照。迁移跑在应用启动时、单向、且含 DROP TABLE——
-# 回滚代码救不了 schema，只有这份快照能。失败不阻断部署，但会明说没有快照。
+# 回滚代码救不了 schema，只有这份快照能。schema 不变时失败不阻断部署；schema 要变时失败则中止（见 no_snapshot）。
+# schema 要变（这次启动会跑单向迁移）却拿不到快照：默认中止，把工作区退回与正在运行的服务一致
+#（与装依赖失败同一套处理），还没重启任何东西。PRISMX_ALLOW_NO_SNAPSHOT=1 才放行。
+# A schema-changing deploy without a snapshot aborts by default, resetting the working tree to
+# match the running service (same as a failed pip install); nothing has been restarted yet.
+# PRISMX_ALLOW_NO_SNAPSHOT=1 lets it through.
+SCHEMA_WILL_CHANGE=0
+no_snapshot() {
+  local why="$1"
+  if [ "$SCHEMA_WILL_CHANGE" = "1" ] && [ "${PRISMX_ALLOW_NO_SNAPSHOT:-0}" != "1" ]; then
+    log "🛑 $why；而这次部署会把 schema_rev 从 ${schema_before:-?} 迁到 ${target_rev:-?}（单向迁移）"
+    log "   没有快照就跑单向迁移，出事无从恢复，因此中止部署。修好 pg_dump 后重跑，"
+    log "   或确认可以不要快照：PRISMX_ALLOW_NO_SNAPSHOT=1 再跑一次。"
+    git reset -q --hard "$reset_to" || log "⚠ 回退工作区失败，请手工检查 git status"
+    die "schema 将变化但没有数据库快照，已中止（服务仍在 ${reset_to:0:7}，未重启）"
+  fi
+  log "⚠ $why，本次没有数据库快照（不阻断部署）"
+}
+
 snapshot_db() {
   if [ "${PRISMX_SKIP_DB_SNAPSHOT:-0}" = "1" ]; then
     log "已按 PRISMX_SKIP_DB_SNAPSHOT=1 跳过数据库快照"
@@ -172,7 +195,6 @@ snapshot_db() {
   # runs, so there is nothing for the snapshot to protect. Every deploy used to dump the
   # whole database (1.4M candle rows) — 87 dumps in a month, a large share of Supabase
   # egress — though most deploys change no schema. Unknown revisions still snapshot.
-  local target_rev
   target_rev=$(sed -n -E 's/^CURRENT_SCHEMA_REV = ([0-9]+).*/\1/p' \
                "$REPO/backend/app/core/database.py" 2>/dev/null | head -n 1)
   if [ "${PRISMX_FORCE_DB_SNAPSHOT:-0}" != "1" ] && [ -n "${schema_before:-}" ] \
@@ -180,10 +202,14 @@ snapshot_db() {
     log "schema_rev 不变（$schema_before），本次不跑迁移，跳过数据库快照（PRISMX_FORCE_DB_SNAPSHOT=1 可强制）"
     return 0
   fi
+  # 两个版本号都读得到且不同 = 这次确定要跑迁移 / both known and different: a migration will run
+  if [ -n "${schema_before:-}" ] && [ -n "$target_rev" ] && [ "$schema_before" != "$target_rev" ]; then
+    SCHEMA_WILL_CHANGE=1
+  fi
   local url out
-  url=$(find_database_url) || { log "⚠ 读不到 DATABASE_URL，本次没有数据库快照"; return 0; }
+  url=$(find_database_url) || { no_snapshot "读不到 DATABASE_URL"; return 0; }
   case "$url" in postgres*) ;; *) log "⚠ 非 Postgres，跳过数据库快照"; return 0 ;; esac
-  command -v pg_dump >/dev/null 2>&1 || { log "⚠ 没装 pg_dump，本次没有数据库快照"; return 0; }
+  command -v pg_dump >/dev/null 2>&1 || { no_snapshot "没装 pg_dump"; return 0; }
 
   mkdir -p "$SNAPSHOT_DIR"
   chmod 700 "$SNAPSHOT_DIR"
@@ -202,7 +228,7 @@ snapshot_db() {
     ls -1t "$SNAPSHOT_DIR"/*.dump 2>/dev/null | tail -n +6 | xargs -r rm -f
   else
     rm -f "$out"
-    log "⚠ pg_dump 失败，本次没有数据库快照（不阻断部署）"
+    no_snapshot "pg_dump 失败或超时"
   fi
 }
 

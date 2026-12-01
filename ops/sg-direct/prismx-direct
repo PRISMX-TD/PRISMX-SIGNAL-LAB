@@ -26,7 +26,26 @@ server {
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     client_max_body_size 5m;
+    # API 安全头（always：错误响应也带）。只加在 API 的 location 里，不放 server 层——
+    # location 里一出现 add_header，server 层的就不继承。
+    # API security headers, per location (a location's add_header drops inherited ones).
     location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # 与香港边缘一致：下单后端最长等 160 秒，这里 180 秒；只有 /ws/ 长连接给 3600 秒。
+        # Same as the HK edge: 180s for plain API; only /ws/ keeps 3600s.
+        proxy_read_timeout 180s;
+        proxy_send_timeout 180s;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location /ws/ {
         proxy_pass http://127.0.0.1:8000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
@@ -37,6 +56,9 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+        proxy_buffering off;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
     }
     include snippets/prismx-updates.conf;
     include snippets/prismx-ops.conf;
@@ -51,7 +73,26 @@ server {
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     client_max_body_size 5m;
+    # API 安全头（always：错误响应也带）。只加在 API 的 location 里，不放 server 层——
+    # location 里一出现 add_header，server 层的就不继承。
+    # API security headers, per location (a location's add_header drops inherited ones).
     location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # 与香港边缘一致：下单后端最长等 160 秒，这里 180 秒；只有 /ws/ 长连接给 3600 秒。
+        # Same as the HK edge: 180s for plain API; only /ws/ keeps 3600s.
+        proxy_read_timeout 180s;
+        proxy_send_timeout 180s;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location /ws/ {
         proxy_pass http://127.0.0.1:8000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
@@ -62,6 +103,9 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+        proxy_buffering off;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
     }
     include snippets/prismx-updates.conf;
     include snippets/prismx-ops.conf;
@@ -83,6 +127,12 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_ssl_server_name on;
         proxy_ssl_name www.prismxsignallab.com;
+        # 校验 Vercel 证书（与香港 snippets/prismx-web.conf 同一套）：按上面 proxy_ssl_name 的名字验，
+        # 不验的话被中间人劫持到假源站也照样转发。
+        # Verify Vercel's certificate against proxy_ssl_name (same as the HK web snippet).
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
         proxy_connect_timeout 10s;
         proxy_redirect https://www.prismxsignallab.com/ /;
     }

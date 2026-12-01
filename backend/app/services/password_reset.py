@@ -167,6 +167,17 @@ def consume_token(db: Session, raw: str) -> User | None:
         return None
 
     now = _now()
+    # 条件更新抢占令牌：只有 used_at 仍为空时才写入，rowcount==0 说明并发请求已先用掉——
+    # 同一链接并发提交两次只会有一次成功。
+    # Claim the token with a conditional UPDATE; rowcount 0 means a concurrent
+    # request already used it, so a link can't be redeemed twice in parallel.
+    claimed = db.query(PasswordResetToken).filter(
+        PasswordResetToken.id == row.id,
+        PasswordResetToken.used_at.is_(None),
+    ).update({"used_at": now}, synchronize_session=False)
+    if claimed != 1:
+        db.rollback()
+        return None
     row.used_at = now
     # 这个人其余还没用的令牌一起作废——连点三次「忘记密码」会有三封信，用了最
     # 新那封之后，躺在收件箱里的另外两封不能还能再改一次密码。

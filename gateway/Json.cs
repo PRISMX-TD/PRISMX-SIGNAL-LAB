@@ -392,9 +392,13 @@ namespace Prismx.Mt5Gateway
             if (!_values.TryGetValue(key, out v))
                 return fallback;
 
+            // NaN / Infinity 一律当「没解析出来」:否则 volume<=0 这类校验对 NaN 为
+            // false,平仓的 NaN 手数会一路走成全平。
+            // NaN / Infinity count as unparsable: `volume <= 0` is false for NaN, so a
+            // NaN close volume would otherwise slip through and close the whole position.
             double result;
             return double.TryParse(v, NumberStyles.Float,
-                CultureInfo.InvariantCulture, out result) ? result : fallback;
+                CultureInfo.InvariantCulture, out result) && IsFinite(result) ? result : fallback;
         }
 
         /// <summary>
@@ -414,10 +418,16 @@ namespace Prismx.Mt5Gateway
                 return null;
 
             double result;
-            if (!double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out result))
+            if (!double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out result)
+                || !IsFinite(result))
                 return null;
 
             return result;
+        }
+
+        private static bool IsFinite(double d)
+        {
+            return !double.IsNaN(d) && !double.IsInfinity(d);
         }
 
         public bool GetBool(string key, bool fallback = false)

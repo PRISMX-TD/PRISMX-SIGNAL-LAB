@@ -428,9 +428,25 @@ namespace Prismx.Mt5Gateway
             if (string.IsNullOrEmpty(group))
                 return false;
 
+            // 前缀必须落在边界上:完全相等,或前缀本身以 \ / - 结尾,或组名里紧跟前缀的
+            // 字符是 \ / -。以前是裸 StartsWith,"real" 会放行 "realX\..." 这种无关的组。
+            // The prefix must end on a boundary: exact match, a prefix that itself ends
+            // with \ or -, or a group whose next char after the prefix is \ or -. A bare
+            // StartsWith let "real" also admit unrelated groups such as "realX\...".
             foreach (string prefix in AllowedGroups)
             {
-                if (group.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                if (!group.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (group.Length == prefix.Length)
+                    return true;
+
+                char last = prefix[prefix.Length - 1];
+                if (last == '\\' || last == '-')
+                    return true;
+
+                char next = group[prefix.Length];
+                if (next == '\\' || next == '-')
                     return true;
             }
 

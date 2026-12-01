@@ -18,14 +18,16 @@ import asyncio
 import json
 import logging
 import time
+import uuid
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
+from sqlalchemy import update
 from starlette.concurrency import run_in_threadpool
 
 from app.core.database import SessionLocal
 from app.models import EconPreview, EconRelease
-from app.services import push_dispatch
+from app.services import push_dispatch, shared_state
 from app.services.econ import deepseek, narwhal, previews, rules, store
 
 logger = logging.getLogger("prismx.econ")
@@ -156,11 +158,28 @@ def run_alerts(db, cfg: dict, now: datetime) -> dict:
         return {"sent": 0}
     keys = {r.group_key for r in rows if r.group_key}
     previews_by_group = {p.group_key: p for p in db.query(EconPreview).filter(EconPreview.group_key.in_(keys)).all()}         if keys else {}
-    moments: dict[datetime, list[EconRelease]] = {}
+    # 原子认领：条件 UPDATE 只在 alert_sent_at 仍为空时生效，看 rowcount 判断是不是本次认领的。
+    # 领导循环和管理员「立即同步」(run_once(True)) 可能同时跑到这里，先查后赋值会两边都推一次。
+    # 逐行条件更新而不是 RETURNING，SQLite 测试库也能用。
+    # Atomic claim: a conditional UPDATE only fires while alert_sent_at is still NULL; rowcount tells
+    # whether this pass claimed the row. The leader loop and the admin "sync now" (run_once(True)) can
+    # both reach here, and select-then-assign pushed twice. Per-row updates (not RETURNING) keep SQLite working.
+    claimed: list[EconRelease] = []
     for r in rows:
-        moments.setdefault(r.at, []).append(r)
-        r.alert_sent_at = now
+        res = db.execute(update(EconRelease)
+                         .where(EconRelease.id == r.id, EconRelease.alert_sent_at.is_(None))
+                         .values(alert_sent_at=now)
+                         .execution_options(synchronize_session=False))
+        if res.rowcount == 1:
+            claimed.append(r)
     db.commit()
+    for r in rows:
+        db.refresh(r)
+    if not claimed:
+        return {"sent": 0}
+    moments: dict[datetime, list[EconRelease]] = {}
+    for r in claimed:
+        moments.setdefault(r.at, []).append(r)
     messages = []
     for at, members in moments.items():
         items: list[str] = []
@@ -183,27 +202,55 @@ def run_alerts(db, cfg: dict, now: datetime) -> dict:
 
 
 WEEK_JOB_STALE = timedelta(minutes=30)
+# 整周任务的分布式锁（shared_state.try_lock，SET NX EX）：多 worker 下原子互斥；进程崩了 TTL 一到自动释放，
+# 不会像只看状态里的 running 那样卡 30 分钟。任务每写完一组续一次期，finally 里释放。
+# Week-job distributed lock (shared_state.try_lock, SET NX EX): atomic across workers, and a crashed
+# job frees it once the TTL lapses instead of the 30-minute stale status flag. Renewed after every
+# group, released in finally.
+WEEK_JOB_LOCK = "econ:week_job"
+WEEK_JOB_LOCK_TTL = 180
+
+
+def acquire_week_job_lock() -> str | None:
+    """抢整周任务锁，成功返回持有者令牌。/ Take the week-job lock; returns the owner token."""
+    owner = uuid.uuid4().hex
+    return owner if shared_state.try_lock(WEEK_JOB_LOCK, WEEK_JOB_LOCK_TTL, owner=owner) else None
+
+
+def _week_lock_held() -> bool:
+    return shared_state.kv_get("lock:" + WEEK_JOB_LOCK) is not None
 
 
 def week_job_running(now: datetime | None = None) -> bool:
-    """管理员手动生成的整周任务还在跑吗（30 分钟没结束当作已死）。
-    Is an admin-triggered week job still running (treated as dead after 30 min)."""
+    """管理员手动生成的整周任务还在跑吗。新任务以锁为准（带 lock 标记）；没有标记的旧状态沿用 30 分钟判死。
+    Is an admin week job running? Jobs started with the lock are judged by the lock (TTL frees a crash);
+    status entries without the marker fall back to the old 30-minute staleness rule."""
+    try:
+        if _week_lock_held():
+            return True
+    except Exception:  # noqa: BLE001 —— 锁读不到就看状态 / lock unreadable, fall back to status
+        logger.warning("econ week-job lock read failed", exc_info=True)
     job = store.get_status().get("weekJob") or {}
-    if not job.get("running"):
+    if not job.get("running") or job.get("lock"):
         return False
     started = store._parse_at(job.get("startedAt"))
     return started is not None and (now or store.utcnow()) - started < WEEK_JOB_STALE
 
 
-def run_week_job(lo: datetime, hi: datetime) -> dict:
+def run_week_job(lo: datetime, hi: datetime, owner: str | None = None) -> dict:
     """管理员点「生成这一周预案」：把 [lo, hi) 里该写的组逐个写完（阻塞，放线程池）。
-    进度写进状态 weekJob，前端轮询。仍受每日调用上限约束。
+    进度写进状态 weekJob，前端轮询。仍受每日调用上限约束。owner 为接口里已抢到的锁令牌；不给就自己抢。
     Admin "generate this week": write every due group in [lo, hi) one by one (blocking). Progress goes
-    to status.weekJob for the page to poll. Still bound by the daily cap."""
-    db = SessionLocal()
+    to status.weekJob for the page to poll. Still bound by the daily cap. owner is the lock token the
+    endpoint already took; without it the job takes the lock itself."""
     now = store.utcnow()
-    job = {"running": True, "startedAt": now.isoformat() + "Z", "from": lo.isoformat() + "Z",
+    job = {"running": True, "lock": True, "startedAt": now.isoformat() + "Z", "from": lo.isoformat() + "Z",
            "to": hi.isoformat() + "Z", "total": 0, "done": 0, "failed": 0, "capHit": False}
+    if owner is None:
+        owner = acquire_week_job_lock()
+        if owner is None:
+            return {**job, "running": False, "error": "already running"}
+    db = SessionLocal()
     store.update_status(weekJob=job)
     try:
         cfg = store.get_settings(db)
@@ -211,10 +258,11 @@ def run_week_job(lo: datetime, hi: datetime) -> dict:
         job["total"] = len(groups)
         store.update_status(weekJob=dict(job))
         for key, rows in groups:
-            if store.llm_calls_today() >= cfg["dailyLlmCap"]:
+            shared_state.try_lock(WEEK_JOB_LOCK, WEEK_JOB_LOCK_TTL, owner=owner)   # 续期 / renew
+            p = store.generate_reserved(previews.generate, cfg["dailyLlmCap"], db, key, rows, store.utcnow())
+            if p is None:
                 job["capHit"] = True
                 break
-            p = previews.generate(db, key, rows, store.utcnow())
             db.commit()
             job["done" if p.status == "ok" else "failed"] += 1
             store.update_status(weekJob=dict(job))
@@ -226,8 +274,14 @@ def run_week_job(lo: datetime, hi: datetime) -> dict:
     finally:
         job["running"] = False
         job["finishedAt"] = store.utcnow().isoformat() + "Z"
-        store.update_status(weekJob=dict(job))
-        db.close()
+        try:
+            store.update_status(weekJob=dict(job))
+        finally:
+            db.close()
+            try:
+                shared_state.release_lock(WEEK_JOB_LOCK, owner=owner)
+            except Exception:  # noqa: BLE001 —— 释放失败等 TTL 到期 / TTL frees it
+                logger.warning("econ week-job lock release failed", exc_info=True)
 
 
 def run_previews(db, cfg: dict, now: datetime) -> int:
@@ -237,10 +291,11 @@ def run_previews(db, cfg: dict, now: datetime) -> int:
         return 0
     written = 0
     for key, rows in previews.due_groups(db, cfg, now)[:PREVIEWS_PER_PASS]:
-        if store.llm_calls_today() >= cfg["dailyLlmCap"]:
+        # 原子占名额，超上限就停 / reserve a slot atomically, stop at the cap
+        p = store.generate_reserved(previews.generate, cfg["dailyLlmCap"], db, key, rows, now)
+        if p is None:
             store.update_status(llmCapHit=now.isoformat() + "Z")
             break
-        p = previews.generate(db, key, rows, now)
         db.commit()
         if p.status == "ok":
             written += 1

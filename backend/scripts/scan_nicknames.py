@@ -94,7 +94,8 @@ def plan_key_rebuild(rows: list[tuple[str, str | None, str | None]]
 def main() -> int:
     parser = argparse.ArgumentParser(description="按新规则复查存量昵称 / re-check stored nicknames")
     parser.add_argument(
-        "--rebuild-keys", action="store_true",
+        # --apply 是与其它写库脚本统一的别名（2026-12-01）/ --apply: alias matching the other scripts
+        "--rebuild-keys", "--apply", dest="rebuild_keys", action="store_true",
         help="更新过时且不冲突的 nickname_key；不加只读 / write stale non-conflicting keys",
     )
     args = parser.parse_args()

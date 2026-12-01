@@ -1976,9 +1976,9 @@ def _reset_lucky_wheel_rev46(applied: int | None, is_postgres: bool, insp=None) 
     create_all 先于本函数执行，那时旧表还在，create_all 会跳过它们——不在这里重建，升级后就是
     「表被删了、没人再建」或者「旧结构还在」。
 
-    只跑一次的条件：库里记的版本 < 46。另外，版本读不到（None）但库里的 lucky_wheel_prizes 还是旧
-    结构（没有 round_id）时也重建——旧结构在 v2 下根本不能用。版本读不到、结构已是新的（新库，
-    create_all 刚建好）就不动，免得把 v2 的正式数据当成旧数据清掉。
+    触发条件（2026-12-01 起）：库里的 lucky_wheel_prizes 确实还是旧结构（没有 round_id），与版本号
+    无关——旧结构在 v2 下根本不能用；结构已是新的就绝不清表，哪怕版本号 < 46（版本行丢失 / 被改小），
+    免得把 v2 的正式数据当成旧数据清掉。版本 < 46 而结构已新时只删废弃开关行。
 
     Postgres 上 DDL 是事务性的：DROP、DELETE、CREATE 在同一个事务里，中途失败整体回滚、版本号不写，
     下次启动重来。DROP 用 CASCADE（库里若有手工加的视图 / 外键也一并处理）；SQLite 没有 CASCADE 关键字，
@@ -1993,10 +1993,10 @@ def _reset_lucky_wheel_rev46(applied: int | None, is_postgres: bool, insp=None) 
     function, while the old tables still exist, so create_all skips them — without rebuilding here the
     upgrade would leave either dropped tables nobody recreates or the old structure in place.
 
-    Runs once: when the stored revision is < 46. Also when the revision is unreadable (None) but
-    lucky_wheel_prizes still has the old structure (no round_id), which v2 can't use at all. An
-    unreadable revision with the new structure (a fresh database, just built by create_all) is left
-    alone so real v2 data is never mistaken for old data.
+    Trigger (since 2026-12-01): lucky_wheel_prizes still has the old structure (no round_id),
+    regardless of the revision. With the new structure the tables are never wiped, even when the
+    revision reads < 46 (lost or lowered row), so real v2 data is never mistaken for old data; only
+    the retired switch row is deleted then.
 
     On Postgres DDL is transactional: DROP, DELETE and CREATE share one transaction, so a failure
     midway rolls everything back, the revision isn't written and the next boot retries. DROP uses
@@ -2011,7 +2011,17 @@ def _reset_lucky_wheel_rev46(applied: int | None, is_postgres: bool, insp=None) 
     names = set(insp.get_table_names())
     legacy = ("lucky_wheel_prizes" in names
               and "round_id" not in {c["name"] for c in insp.get_columns("lucky_wheel_prizes")})
-    if not ((applied is not None and applied < 46) or legacy):
+    # 2026-12-01 审计：破坏性重建只在「旧结构确实还在」时做。以前 applied < 46 单独就够触发——
+    # 版本号行被误删 / 被手工改小（或从旧快照恢复了 platform_settings 而表是新的）时，会把 v2 的
+    # 正式数据当旧数据清掉。版本号只决定「要不要顺手删掉废弃开关行」这种无害清理。
+    # Audit 2026-12-01: the destructive rebuild now requires the legacy structure to actually
+    # be present. applied < 46 alone used to suffice, so a lost / hand-lowered revision row (or
+    # platform_settings restored from an old dump onto new tables) would wipe real v2 data. The
+    # revision now only gates the harmless retired-switch cleanup.
+    if not legacy:
+        if applied is not None and applied < 46 and "platform_settings" in names:
+            with engine.begin() as conn:
+                conn.execute(text("DELETE FROM platform_settings WHERE key = 'lucky_wheel_visible'"))
         return
     tables = [models.LuckyRound.__table__, models.LuckyPrize.__table__, models.LuckyTicketBatch.__table__,
               models.LuckyTicket.__table__, models.LuckyDraw.__table__]

@@ -137,7 +137,11 @@ def test_quota_counts_only_live_share_objects(storage, monkeypatch):
 
 def test_listing_failure_fails_open(storage):
     storage.list_fail = True
+    storage.folders["u1"] = [("a.png", 10**9, datetime.now(timezone.utc))]   # 远超配额 / far over quota
     iu.enforce_private_quota("u1")                  # 不抛 / does not raise
+    # 列目录失败时既不删也不传：放行而不是误删 / fail open: nothing deleted or uploaded
+    assert storage.deleted == []
+    assert storage.uploads == []
 
 
 def test_share_route_enforces_quota_before_storing(monkeypatch):

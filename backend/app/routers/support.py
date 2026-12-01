@@ -360,6 +360,11 @@ def _visible_user(db: Session, ctx: StaffCtx, user_id: str) -> tuple[User, Follo
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="用户不存在 / User not found")
+    # 客服不能查看/操作其他员工（admin / support）账号——哪怕对方提交过工单；自己除外。
+    # Agents can't view/act on other staff accounts (admin/support), even if they
+    # filed a ticket; their own account is the only exception.
+    if not ctx.is_admin and user.role in ("admin", "support") and user.id != ctx.user.id:
+        raise HTTPException(status_code=404, detail="用户不存在 / User not found")
     fu = _my_active_follow_up(db, ctx, user.id)
     if ctx.is_admin or fu is not None or _has_ticket(db, user.id):
         return user, fu

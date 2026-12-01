@@ -911,6 +911,20 @@ namespace Prismx.Mt5Gateway
                 trace.Acquired(member, line);
         }
 
+        /// <summary>锁已经由调用方 TryEnter 拿到,这里只负责记录与释放。
+        /// The caller already holds the lock (via TryEnter); only record and release.</summary>
+        public GateScope(object heldLock, GateTrace trace, string member, int line, bool alreadyHeld)
+        {
+            _lock = heldLock;
+            _trace = trace;
+
+            if (!alreadyHeld)
+                Monitor.Enter(heldLock);
+
+            if (trace != null)
+                trace.Acquired(member, line);
+        }
+
         public void Dispose()
         {
             try
@@ -945,6 +959,37 @@ namespace Prismx.Mt5Gateway
             [CallerLineNumber] int line = 0)
         {
             return new GateScope(_gate, _gateTrace, member, line);
+        }
+
+        /// <summary>
+        /// 交易路径上(还没发出任何东西之前)的本地读用这个进锁:最多等 EffectiveFailFastMs,
+        /// 等不到返回 false,调用方回 GateBusyResult("繁忙、未发出")。以前这几处是不限时
+        /// 的 Monitor.Enter,锁被一次挂住的 MT5 调用攥着时,下单会跟着无限期干等,
+        /// SendDealerRequest 里的 fail-fast 根本轮不到。gate_fail_fast_ms 不大于 0 时照旧死等。
+        /// Lock entry for local reads on trade paths (before anything is sent): wait at
+        /// most EffectiveFailFastMs and return false on timeout so the caller answers
+        /// GateBusyResult ("busy, not sent"). These used to be untimed Monitor.Enter, so an
+        /// order queued forever behind a hung MT5 call and never reached the fail-fast in
+        /// SendDealerRequest. With gate_fail_fast_ms not above 0 it still waits indefinitely.
+        /// </summary>
+        private bool TryEnterGateFast(out GateScope scope, [CallerMemberName] string member = "",
+            [CallerLineNumber] int line = 0)
+        {
+            int ms = EffectiveFailFastMs;
+            if (ms <= 0)
+            {
+                scope = new GateScope(_gate, _gateTrace, member, line);
+                return true;
+            }
+
+            if (!Monitor.TryEnter(_gate, ms))
+            {
+                scope = default(GateScope);
+                return false;
+            }
+
+            scope = new GateScope(_gate, _gateTrace, member, line, true);
+            return true;
         }
 
         /// <summary>给 *On(m, gate, ...) 这类既跑交易连接也跑查询通道的方法用:
@@ -1064,7 +1109,12 @@ namespace Prismx.Mt5Gateway
 
         private static bool Fresh(TimedString entry)
         {
-            return unchecked(Environment.TickCount - entry.AtTickCount) < ResolveCacheTtlMs;
+            // age 为负说明 TickCount 回绕(约 49.7 天一次)或条目来自"未来":一律当过期。
+            // 只判 < TTL 的话负数永远算新鲜,缓存会卡住近 25 天不刷新。与 _tradableCache 一致。
+            // A negative age means TickCount wrapped (every ~49.7 days); treat it as stale.
+            // With only "< TTL" a negative age stays fresh for ~25 days. Matches _tradableCache.
+            int age = unchecked(Environment.TickCount - entry.AtTickCount);
+            return age >= 0 && age < ResolveCacheTtlMs;
         }
 
         // 缓存:品种手数限制(volMin/volMax/volStep)。每次开仓都要校验手数,
@@ -3213,13 +3263,30 @@ namespace Prismx.Mt5Gateway
         private bool ReadPosition(ulong ticket, bool forceServer,
             out PositionSnapshot snap, out bool fromPump, out MTRetCode res)
         {
+            bool gateBusy;
+            return ReadPosition(ticket, forceServer, out snap, out fromPump, out res, out gateBusy);
+        }
+
+        /// <summary>gateBusy=true:本地读等锁超过 fail-fast,什么都没发出,调用方回 GateBusyResult。
+        /// gateBusy: the local read timed out on the lock; nothing was sent, answer GateBusyResult.</summary>
+        private bool ReadPosition(ulong ticket, bool forceServer,
+            out PositionSnapshot snap, out bool fromPump, out MTRetCode res, out bool gateBusy)
+        {
             snap = new PositionSnapshot();
             fromPump = false;
+            gateBusy = false;
             res = MTRetCode.MT_RET_ERR_NOTFOUND;
 
             if (!forceServer)
             {
-                using (EnterGate())
+                GateScope g;
+                if (!TryEnterGateFast(out g))
+                {
+                    gateBusy = true;
+                    return false;
+                }
+
+                using (g)
                 {
                     using (CIMTPosition p = _manager.PositionCreate())
                     {
@@ -4030,6 +4097,25 @@ namespace Prismx.Mt5Gateway
         //+------------------------------------------------------------------+
         public string ResolveSymbol(ulong login, string baseSymbol)
         {
+            bool gateBusy;
+            return ResolveSymbolCore(login, baseSymbol, false, out gateBusy);
+        }
+
+        /// <summary>
+        /// 交易路径用:进锁限时(见 TryEnterGateFast),gateBusy=true 时返回 null,调用方回
+        /// GateBusyResult。查询路径(品种时段、selftest)仍用上面不限时的版本,行为不变。
+        /// Trade-path variant with a bounded lock wait; gateBusy=true returns null and the
+        /// caller answers GateBusyResult. Read paths keep the untimed version above.
+        /// </summary>
+        private string ResolveSymbolForTrade(ulong login, string baseSymbol, out bool gateBusy)
+        {
+            return ResolveSymbolCore(login, baseSymbol, true, out gateBusy);
+        }
+
+        private string ResolveSymbolCore(ulong login, string baseSymbol, bool failFast, out bool gateBusy)
+        {
+            gateBusy = false;
+
             // 组与品种都命中缓存时不进 _gate(正常开仓几乎总是这样:前一步账号检查已填好组)。
             // Both group and symbol cached (the usual case): no _gate.
             TimedString fastGroup;
@@ -4049,7 +4135,21 @@ namespace Prismx.Mt5Gateway
             // 在 _gate 外取:本地没有时它要走辅助通道。/ Outside _gate: it may use the helper channel.
             string group = GroupForLogin(login);
 
-            using (EnterGate())
+            GateScope g;
+            if (failFast)
+            {
+                if (!TryEnterGateFast(out g))
+                {
+                    gateBusy = true;
+                    return null;
+                }
+            }
+            else
+            {
+                g = EnterGate();
+            }
+
+            using (g)
             {
 
                 if (group.Length == 0)
@@ -5115,7 +5215,10 @@ namespace Prismx.Mt5Gateway
 
             // 自动补后缀:不同组需要不同后缀品种(如 EURUSD.s)
             string requested = symbol;
-            symbol = ResolveSymbol(login, symbol);
+            bool resolveBusy;
+            symbol = ResolveSymbolForTrade(login, symbol, out resolveBusy);
+            if (resolveBusy)
+                return GateBusyResult(_gateTrace.HeldMs);
             long tResolve = prep.ElapsedMilliseconds;
 
             // 手数校验必须在补完后缀之后做,否则查不到品种、校验白写(详见
@@ -5701,8 +5804,13 @@ namespace Prismx.Mt5Gateway
             // 上除 dealer 回执之外唯一的一次网络往返。
             // Read the position from the local pump first; this was the only network
             // round trip on the close path besides the dealer answer itself.
-            if (!ReadPosition(ticket, false, out pos, out fromPump, out pres))
+            bool posGateBusy;
+            if (!ReadPosition(ticket, false, out pos, out fromPump, out pres, out posGateBusy))
+            {
+                if (posGateBusy)
+                    return GateBusyResult(_gateTrace.HeldMs);
                 return TradeResult.Fail(pres.ToString(), "找不到仓位 #" + ticket);
+            }
 
             if (pos.Login != login)
                 return TradeResult.Fail("MT_RET_ERR_PERMISSIONS",
@@ -5938,8 +6046,14 @@ namespace Prismx.Mt5Gateway
                 string symbol = null;
                 bool have = false;
 
-                // 先看本地 pump(内存读)。/ Local pump first (memory read).
-                using (EnterGate())
+                // 先看本地 pump(内存读)。这是下单**之后**的核对,不能回"未发出";等锁超过
+                // fail-fast 就跳过本地,直接走下面的服务器重读(辅助通道,不占 _gate)。
+                // Local pump first (memory read). This runs after the order was sent, so
+                // it must not answer "not sent": on a lock timeout skip the local read and
+                // use the server re-read below (helper channel, off _gate).
+                GateScope g;
+                if (TryEnterGateFast(out g))
+                using (g)
                 {
                     using (CIMTPosition p = _manager.PositionCreate())
                     {
@@ -6015,7 +6129,14 @@ namespace Prismx.Mt5Gateway
             if (string.IsNullOrEmpty(symbol))
                 return 0;
 
-            using (EnterGate())
+            // 只在下单后的 SL/TP 核对里用;等锁超时就回 0(精度未知,调用方按默认容差)。
+            // Used only by the post-order SL/TP check; a lock timeout returns 0 (unknown
+            // digits, the caller falls back to its default tolerance).
+            GateScope g;
+            if (!TryEnterGateFast(out g))
+                return 0;
+
+            using (g)
             {
                 using (CIMTConSymbol sym = _manager.SymbolCreate())
                 {
@@ -6064,8 +6185,13 @@ namespace Prismx.Mt5Gateway
             bool fromPump;
             MTRetCode pres;
 
-            if (!ReadPosition(ticket, false, out pos, out fromPump, out pres))
+            bool posGateBusy;
+            if (!ReadPosition(ticket, false, out pos, out fromPump, out pres, out posGateBusy))
+            {
+                if (posGateBusy)
+                    return GateBusyResult(_gateTrace.HeldMs);
                 return TradeResult.Fail(pres.ToString(), "找不到仓位 #" + ticket);
+            }
 
             if (pos.Login != login)
                 return TradeResult.Fail("MT_RET_ERR_PERMISSIONS",
@@ -6152,7 +6278,10 @@ namespace Prismx.Mt5Gateway
             double stopLoss, double takeProfit, string tag)
         {
             string requested = symbol;
-            symbol = ResolveSymbol(login, symbol);
+            bool resolveBusy;
+            symbol = ResolveSymbolForTrade(login, symbol, out resolveBusy);
+            if (resolveBusy)
+                return GateBusyResult(_gateTrace.HeldMs);
 
             // 手数校验与市价开仓同一套:非法手数不会被当场拒,而是变成一张永不
             // 成交的订单。挂单本来就是"挂着等"的形状,这里更难被用户发现。
@@ -6483,9 +6612,14 @@ namespace Prismx.Mt5Gateway
             // 原样带上,不能留空让服务器去猜。
             // Same prologue as the cancel path: read the order back, both to verify
             // ownership and to echo the fields this request is not changing.
-            if (!ReadPendingOrder(ticket, out ord, out ordLogin, out ores))
+            bool ordGateBusy;
+            if (!ReadPendingOrder(ticket, out ord, out ordLogin, out ores, out ordGateBusy))
+            {
+                if (ordGateBusy)
+                    return GateBusyResult(_gateTrace.HeldMs);
                 return TradeResult.Fail(ores.ToString(),
                     "找不到挂单 #" + ticket + "(可能已成交、已过期或已撤销)");
+            }
 
             if (ordLogin != login)
                 return TradeResult.Fail("MT_RET_ERR_PERMISSIONS",
@@ -6611,9 +6745,14 @@ namespace Prismx.Mt5Gateway
             ulong ordLogin;
             MTRetCode ores;
 
-            if (!ReadPendingOrder(ticket, out ord, out ordLogin, out ores))
+            bool ordGateBusy;
+            if (!ReadPendingOrder(ticket, out ord, out ordLogin, out ores, out ordGateBusy))
+            {
+                if (ordGateBusy)
+                    return GateBusyResult(_gateTrace.HeldMs);
                 return TradeResult.Fail(ores.ToString(),
                     "找不到挂单 #" + ticket + "(可能已成交、已过期或已撤销)");
+            }
 
             if (ordLogin != login)
                 return TradeResult.Fail("MT_RET_ERR_PERMISSIONS",
@@ -6645,17 +6784,29 @@ namespace Prismx.Mt5Gateway
         /// 按票号向服务器读一张挂单。找不到返回 false。
         /// Read one pending order by ticket from the server; false when it is gone.
         /// </summary>
-        private bool ReadPendingOrder(ulong ticket, out OrderInfo info, out ulong login, out MTRetCode res)
+        private bool ReadPendingOrder(ulong ticket, out OrderInfo info, out ulong login, out MTRetCode res,
+            out bool gateBusy)
         {
             info = null;
             login = 0;
+            gateBusy = false;
 
             // 先看本地 pump(PUMP_MODE_ORDERS,内存读)——只在本地挂单已被验证可信时
             // (见 LocalOrdersTrusted):撤单/改挂单要拿它的价格和手数去发请求。
             // Local pump first (memory read), only once local orders are proven
             // trustworthy (see LocalOrdersTrusted): cancel/modify send its price and volume.
-            if (LocalOrdersTrusted)
-            using (EnterGate())
+            // 等锁限时,见 TryEnterGateFast。/ Bounded lock wait, see TryEnterGateFast.
+            bool localTrusted = LocalOrdersTrusted;
+            GateScope g = default(GateScope);
+            if (localTrusted && !TryEnterGateFast(out g))
+            {
+                res = MTRetCode.MT_RET_ERR_NOTFOUND;
+                gateBusy = true;
+                return false;
+            }
+
+            if (localTrusted)
+            using (g)
             {
                 using (CIMTOrder o = _manager.OrderCreate())
                 {

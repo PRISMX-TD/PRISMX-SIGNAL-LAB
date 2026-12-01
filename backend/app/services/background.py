@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 
 from app.services import loop_health, shared_state
@@ -30,6 +31,8 @@ logger = logging.getLogger("prismx.background")
 LOCK_NAME = "background-loops"
 LOCK_TTL_SECONDS = 60
 POLL_SECONDS = 15
+# 续期失败多久后主动让位（须小于 LOCK_TTL_SECONDS）/ step down after renewals fail this long (< TTL)
+LEADER_GRACE_SECONDS = 45
 # 关停时等被取消的循环跑完 finally 的上限（见 aclose）。要盖过网关循环等事件泵
 # 交还租约的 GATEWAY_PUMP_STOP_WAIT（3 秒），又不能让一条卡死的循环拖住关停。
 # Upper bound on waiting for cancelled loops to finish their finally blocks on
@@ -85,6 +88,8 @@ class BackgroundLoops:
         # Lock owner: this process by default; tests pass distinct values to simulate workers.
         self._owner = owner or shared_state.WORKER_ID
         self.is_leader = False
+        # 最近一次成功抢到 / 续上领导锁的时刻（monotonic）/ last successful acquire or renewal
+        self._last_renewal: float | None = None
         self._control: asyncio.Task | None = None
 
     # ---- 直接起 / plain start（单 worker）----
@@ -158,10 +163,21 @@ class BackgroundLoops:
         """抢 / 续一次领导锁（**同步 Redis 往返**，协程里经 poll_async 走线程池）。
         One acquire/renew of the leader lock (a blocking Redis round-trip)."""
         try:
-            return shared_state.try_lock(LOCK_NAME, LOCK_TTL_SECONDS, owner=self._owner)
-        except Exception as e:  # Redis 抖动：已在跑的先别停，等下一轮再定 / keep running until the next round decides
+            held = shared_state.try_lock(LOCK_NAME, LOCK_TTL_SECONDS, owner=self._owner)
+        except Exception as e:
+            # Redis 抖动：短时间内已在跑的先别停；但连续续期失败超过 LEADER_GRACE_SECONDS（锁 TTL 60 秒），
+            # 锁可能已过期被别的 worker 抢走，必须让位，否则两个领导者同时跑。
+            # Redis blip: keep running briefly, but once renewals have failed for longer than
+            # LEADER_GRACE_SECONDS (TTL is 60s) the lock may have lapsed to another worker — step down.
+            if self.is_leader and self._last_renewal is not None                     and time.monotonic() - self._last_renewal > LEADER_GRACE_SECONDS:
+                logger.error("领导锁续期连续失败超过 %ss，让出后台循环 / leader renewals failing for >%ss, stepping down: %s",
+                             LEADER_GRACE_SECONDS, LEADER_GRACE_SECONDS, e)
+                return False
             logger.warning("后台循环领导锁不可用，本轮跳过 / leader lock unavailable: %s", e)
             return self.is_leader
+        if held:
+            self._last_renewal = time.monotonic()
+        return held
 
     def _apply(self, held: bool) -> bool:
         """按抢锁结果启停循环。create_task 必须在事件循环线程上调，所以这一半不进线程。

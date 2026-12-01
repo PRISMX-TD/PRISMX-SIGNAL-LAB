@@ -469,6 +469,9 @@ def test_api_gate_and_agent_access(api_db):
     assert client.post("/api/persona/client", json={"email": "cust@t.co"}, headers=h).status_code == 403
     node = db_session.query(AgentNode).filter_by(user_id=owner.id).one()
     node.can_view_reports = True; db_session.commit()
+    # 客户看板开关关着：单个客户报告同样 403（审计 2026-12-01）
+    assert client.post("/api/persona/client", json={"email": "cust@t.co"}, headers=h).status_code == 403
+    _admin_settings(db_session, persona_visible=True, persona_agent_board=True)
     r = client.post("/api/persona/client", json={"email": "CUST@t.co"}, headers=h)
     assert r.status_code == 200 and r.json()["client"]["email"] == "cust@t.co"
     # 不是直属客户 → 404
