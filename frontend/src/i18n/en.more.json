@@ -1804,6 +1804,8 @@
         "fav": "Add to favourites",
         "unfav": "Remove from favourites",
         "addedN": "{{n}} on chart",
+        "incOne": "Add one more {{name}}",
+        "decOne": "Remove one {{name}}",
         "limit": "Up to {{n}} indicators",
         "added": "{{name}} added",
         "noMatch": "No matching indicators",

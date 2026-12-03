@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router-dom'
 import { useScrollLock } from '../../../utils/scrollLock'
 import { useDialogA11y } from '../../../utils/useDialogA11y'
 import { IND_GROUPS, IND_IDS, defOf, defaultInputs } from './registry'
-import { BUILTIN_TEMPLATES, applyBuiltin, applyTemplate, templateOfLayout } from './store'
+import { BUILTIN_TEMPLATES, applyBuiltin, applyTemplate, removeInstance, templateOfLayout } from './store'
 import { instArgs } from './style'
 import { MAX_INSTANCES, type IndLayout } from './types'
 import type { IndLayoutUpdate } from './useIndLayout'
@@ -84,7 +84,14 @@ export default function IndicatorDialog({ layout, update, isPro, onAdd, onClose,
     window.clearTimeout(flashTimer.current)
     flashTimer.current = window.setTimeout(() => setFlash(null), 900)
   }
-  const toggleFav = (id: string) => update((l) => ({ ...l, favs: l.favs.includes(id) ? l.favs.filter((x) => x !== id) : [...l.favs, id] }))
+  const removeOne = (id: string) => {
+    setDup(null)
+    update((l) => {
+      const last = [...l.list].reverse().find((i) => i.type === id)
+      return last ? removeInstance(l, last.uid) : l
+    })
+  }
+  const toggleFav =(id: string) => update((l) => ({ ...l, favs: l.favs.includes(id) ? l.favs.filter((x) => x !== id) : [...l.favs, id] }))
 
   const cats: Cat[] = ['fav', 'recent', ...IND_GROUPS, 'tpl']
   const catLabel = (c: Cat) => String(t(`charts.ind.grp.${c}`))
@@ -174,8 +181,24 @@ export default function IndicatorDialog({ layout, update, isPro, onAdd, onClose,
                         <span className="nm">{name(id)}{d.pro && <span className="ind-tag">PRO</span>}{query && <span className="indx-g">{catLabel(d.group)}</span>}</span>
                         <span className="ds">{desc(id)}</span>
                       </span>
-                      {n > 0 && <span className="indx-n" aria-label={String(t('charts.ind.ui.addedN', { n }))}>{n}</span>}
                     </button>
+                    {/* 购物车式步进器：− 数量 +。− 去掉这种指标最后加的那一个，+ 直接再加一个
+                        （明确要多加，不再问重复）。Cart-style stepper: − drops the newest instance of
+                        this kind, + adds one more without the duplicate prompt. */}
+                    <div className={`indx-step${n ? ' on' : ''}`}>
+                      {n > 0 && (
+                        <>
+                          <button type="button" onClick={() => removeOne(id)} aria-label={String(t('charts.ind.ui.decOne', { name: d.abbr }))}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 12h14" /></svg>
+                          </button>
+                          <span className="num" aria-live="polite" aria-label={String(t('charts.ind.ui.addedN', { n }))}>{n}</span>
+                        </>
+                      )}
+                      <button type="button" onClick={() => add(id, n > 0)} disabled={full && !locked} aria-label={String(t('charts.ind.ui.incOne', { name: d.abbr }))}
+                        title={full ? String(t('charts.ind.ui.limit', { n: MAX_INSTANCES })) : undefined}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                      </button>
+                    </div>
                     <button type="button" className={`indx-star ${layout.favs.includes(id) ? 'on' : ''}`} aria-pressed={layout.favs.includes(id)}
                       aria-label={String(t(layout.favs.includes(id) ? 'charts.ind.ui.unfav' : 'charts.ind.ui.fav'))} onClick={() => toggleFav(id)}>
                       {star(layout.favs.includes(id))}

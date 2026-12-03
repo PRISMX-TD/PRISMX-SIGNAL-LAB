@@ -1804,6 +1804,8 @@
         "fav": "Thêm vào yêu thích",
         "unfav": "Bỏ khỏi yêu thích",
         "addedN": "Đã có {{n}} trên biểu đồ",
+        "incOne": "Thêm một {{name}} nữa",
+        "decOne": "Bỏ một {{name}}",
         "limit": "Tối đa {{n}} chỉ báo",
         "added": "Đã thêm {{name}}",
         "noMatch": "Không có chỉ báo phù hợp",

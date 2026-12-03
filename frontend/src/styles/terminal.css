@@ -3016,7 +3016,7 @@
 .indx-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .indx-main .ind-list { padding-top: 8px; }
 .indx-main .ind-disc { margin-top: 4px; }
-.indx-it { grid-template-columns: minmax(0, 1fr) 36px; gap: 0 4px; padding: 0 8px 0 0; cursor: default; }
+.indx-it { grid-template-columns: minmax(0, 1fr) auto 36px; gap: 0 4px; padding: 0 8px 0 0; cursor: default; }
 .indx-add {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) auto;
@@ -3043,6 +3043,16 @@
   color: var(--text-strong);
   font: 600 12px/20px var(--font-mono);
   text-align: center;
+}
+/* 购物车式步进器 / cart-style stepper: − n + */
+.indx-step { display: inline-flex; align-items: center; height: 28px; border-radius: 999px; border: 1px solid var(--border, rgb(255 255 255 / 0.12)); }
+.indx-step.on { border-color: rgb(var(--purple-rgb) / 0.55); background: rgb(var(--purple-rgb) / 0.12); }
+.indx-step button { display: grid; place-items: center; width: 28px; height: 26px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2, inherit); cursor: pointer; }
+.indx-step button:disabled { opacity: 0.4; cursor: not-allowed; }
+.indx-step button:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: -2px; }
+.indx-step span { min-width: 18px; text-align: center; font: 600 12px/26px var(--font-mono); color: var(--text-strong); }
+@media (hover: hover) and (pointer: fine) {
+  .indx-step button:not(:disabled):hover { color: var(--text-strong); background: rgb(var(--purple-rgb) / 0.18); }
 }
 .indx-g { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-3); }
 .indx-star { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: var(--text-3); cursor: pointer; }

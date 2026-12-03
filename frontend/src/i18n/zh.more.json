@@ -1804,6 +1804,8 @@
         "fav": "收藏",
         "unfav": "取消收藏",
         "addedN": "图上已有 {{n}} 个",
+        "incOne": "再加一个 {{name}}",
+        "decOne": "移除一个 {{name}}",
         "limit": "最多 {{n}} 个指标",
         "added": "已添加 {{name}}",
         "noMatch": "没有匹配的指标",
