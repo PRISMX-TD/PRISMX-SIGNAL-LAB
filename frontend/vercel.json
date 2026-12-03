@@ -1,5 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/dl/SignalLab.apk",
+      "has": [{ "type": "header", "key": "x-vercel-ip-country", "value": "CN" }],
+      "destination": "https://dl.prismxsignallab.com/SignalLab.apk",
+      "permanent": false
+    },
+    {
+      "source": "/dl/SignalLab.apk",
+      "destination": "https://github.com/PRISMX-TD/PRISMX-SIGNAL-LAB/releases/download/app-latest/SignalLab.apk",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api|assets/).*)",
