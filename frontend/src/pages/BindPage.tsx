@@ -89,6 +89,7 @@ export default function BindPage() {
   // ---------- Gateway 绑定状态（Make Capital 用户无需本地 Bridge）----------
   const [gwLogin, setGwLogin] = useState('')
   const [gwPassword, setGwPassword] = useState('')
+  const [showGwPassword, setShowGwPassword] = useState(false)
   const [gwVerifying, setGwVerifying] = useState(false)
   // 失败时只给固定的「账号或密码不正确」：后端不再回 MT5 返回码（恒为空串，只记服务端日志）。
   // A failure shows one fixed message: the backend no longer returns the MT5 retcode (always "").
@@ -210,14 +211,37 @@ export default function BindPage() {
             </div>
             <div className="bind-field">
               <label htmlFor="gw-password">{t('bind.gw.passwordPlaceholder')}</label>
-              <input
-                id="gw-password"
-                className="input num"
-                type="password"
-                autoComplete="current-password"
-                value={gwPassword}
-                onChange={(e) => { setGwPassword(e.target.value); setGwError(''); setGwResult(null) }}
-              />
+              {/* 显示/隐藏密码切换，方便核对输入（与登录页同一套图标与文案）。
+                  Show/hide toggle so users can check what they typed (same icons/copy as login). */}
+              <div className="relative">
+                <input
+                  id="gw-password"
+                  className="input num pr-11"
+                  type={showGwPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={gwPassword}
+                  onChange={(e) => { setGwPassword(e.target.value); setGwError(''); setGwResult(null) }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowGwPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-200 transition"
+                  title={showGwPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                  aria-label={showGwPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                  aria-pressed={showGwPassword}
+                >
+                  {showGwPassword ? (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c4.5 0 8.3 2.9 9.5 7a10 10 0 01-2.6 4.2M6.1 6.1A10 10 0 002.5 12c1.3 4.1 5 7 9.5 7a9.8 9.8 0 004.6-1.1" />
+                    </svg>
+                  ) : (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.5 12C3.7 7.9 7.5 5 12 5s8.3 2.9 9.5 7c-1.2 4.1-5 7-9.5 7s-8.3-2.9-9.5-7z" />
+                    </svg>
+                  )}
+                </button>
+              </div>
             </div>
             {emailUnverified && <EmailVerifyInline reason="bind" className="bind-verify" />}
             <button
