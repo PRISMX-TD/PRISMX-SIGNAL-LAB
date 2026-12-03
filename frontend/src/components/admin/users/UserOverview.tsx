@@ -233,7 +233,21 @@ export function UserOverviewBody({ userId, compact = false }: { userId: string; 
       </div>
 
       <Section title={t('supportDesk.activity.title')}>
-        <ActivityTimeline items={data.activity} initial={compact ? 5 : 8} onOpenTicket={ctx?.openTicket} />
+        <ActivityTimeline
+          items={data.activity}
+          initial={compact ? 5 : 8}
+          onOpenTicket={ctx?.openTicket}
+          onDeliverLucky={async (drawId) => {
+            // 标记转盘奖品已发放，后端只允许标一次；成功后静默刷新（不闪骨架屏）
+            // Mark a wheel prize delivered (backend allows once); refetch quietly on success
+            try {
+              await adminApi.luckyDeliver(drawId, '')
+              setData(await adminApi.userOverview(userId))
+            } catch (e) {
+              window.alert(e instanceof Error ? e.message : t('common.error'))
+            }
+          }}
+        />
       </Section>
 
       <Section title={t('admin.userDrawer.mt5')}>
