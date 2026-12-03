@@ -190,7 +190,7 @@ export type UserActivityItem =
       score: number | null
       disqualified: boolean
     }
-  | { kind: 'lucky'; at: string; prize: string | null; prizeKind: string | null; status: string; soldOut: boolean; ticketId: string | null }
+  | { kind: 'lucky'; id?: string; at: string; prize: string | null; prizeKind: string | null; status: string; soldOut: boolean; ticketId: string | null }
   | { kind: 'payment'; at: string; plan: string; amountUsd: number }
   | { kind: 'plan'; at: string; field: string; old: string | null; new: string | null; by: string | null }
   | { kind: 'ticket'; at: string; ticketId: string; title: string; category: string; status: string }

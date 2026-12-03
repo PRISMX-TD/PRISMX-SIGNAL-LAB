@@ -277,6 +277,9 @@
         "ended": "Đã kết thúc",
         "settled": "Đã chốt"
       },
+      "markDelivered": "Đánh dấu đã phát",
+      "deliverConfirm": "Xác nhận đã phát",
+      "delivering": "Đang lưu…",
       "luckyStatus": {
         "auto_done": "Đã tự động trao",
         "pending": "Chờ nhận",

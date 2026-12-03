@@ -134,6 +134,7 @@ def _lucky_items(db: Session, user_id: str) -> list[dict]:
             snap = {}
         out.append({
             "kind": "lucky",
+            "id": d.id,  # 客服台「标记已发放」用 / for the desk's "mark delivered" button
             "at": d.created_at,
             "prize": snap.get("name"),
             "prizeKind": snap.get("kind"),

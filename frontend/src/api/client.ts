@@ -2461,6 +2461,8 @@ export const supportApi = {
     post<{ ok: boolean; alreadyVerified: boolean }>(`/support/users/${sid(userId)}/resend-verification`),
   unbindMt5: (userId: string, accountId: string, reason: string) =>
     post<{ ok: boolean }>(`/support/users/${sid(userId)}/mt5/${sid(accountId)}/unbind`, { reason }),
+  luckyDeliver: (userId: string, drawId: string) =>
+    post<{ ok: boolean }>(`/support/users/${sid(userId)}/lucky/${sid(drawId)}/deliver`, {}),
   resetTrial: (userId: string, reason?: string) =>
     post<{ ok: boolean }>(`/support/users/${sid(userId)}/reset-trial`, { reason: reason || null }),
   // 超过上限 → applied=false + 审批单 / over the cap → applied=false plus an approval request

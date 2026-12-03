@@ -3090,6 +3090,9 @@
         "ended": "已结束",
         "settled": "已终审"
       },
+      "markDelivered": "标记已发放",
+      "deliverConfirm": "确认已发放",
+      "delivering": "标记中…",
       "luckyStatus": {
         "auto_done": "已自动发放",
         "pending": "待领取",

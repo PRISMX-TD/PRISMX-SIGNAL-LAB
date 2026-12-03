@@ -277,6 +277,9 @@
         "ended": "จบแล้ว",
         "settled": "ประกาศผลแล้ว"
       },
+      "markDelivered": "ทำเครื่องหมายว่าส่งแล้ว",
+      "deliverConfirm": "ยืนยันว่าส่งแล้ว",
+      "delivering": "กำลังบันทึก…",
       "luckyStatus": {
         "auto_done": "มอบให้อัตโนมัติแล้ว",
         "pending": "รอรับ",

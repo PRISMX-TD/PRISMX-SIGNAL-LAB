@@ -277,6 +277,9 @@
         "ended": "終了",
         "settled": "確定"
       },
+      "markDelivered": "発送済みにする",
+      "deliverConfirm": "発送済みを確認",
+      "delivering": "処理中…",
       "luckyStatus": {
         "auto_done": "自動付与済み",
         "pending": "受取待ち",

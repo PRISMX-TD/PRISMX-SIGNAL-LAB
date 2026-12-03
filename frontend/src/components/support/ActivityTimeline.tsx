@@ -26,13 +26,29 @@ export default function ActivityTimeline({
   items,
   initial = 6,
   onOpenTicket,
+  onDeliverLucky,
 }: {
   items: UserActivityItem[] | undefined
   initial?: number
   onOpenTicket?: (ticketId: string) => void
+  // 转盘奖品「标记已发放」；不传就不显示按钮 / wheel prize "mark delivered"; no button when omitted
+  onDeliverLucky?: (drawId: string) => Promise<void>
 }) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
+  // 点了先二次确认，防误触；请求中禁用，防双击 / confirm first, and disable while in flight
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const deliver = async (id: string) => {
+    if (!onDeliverLucky) return
+    setBusyId(id)
+    try {
+      await onDeliverLucky(id)
+    } finally {
+      setBusyId(null)
+      setConfirmId(null)
+    }
+  }
   if (!items || items.length === 0) return <p className="text-xs text-neutral-500">{t('supportDesk.activity.empty')}</p>
   const shown = all ? items : items.slice(0, initial)
 
@@ -122,6 +138,25 @@ export default function ActivityTimeline({
                       {c}
                     </span>
                   ))}
+                {it.kind === 'lucky' && it.id && onDeliverLucky && !it.soldOut && (it.status === 'pending' || it.status === 'submitted') && (
+                  confirmId === it.id ? (
+                    <span className="inline-flex items-center gap-1">
+                      <button type="button" disabled={busyId === it.id} onClick={() => void deliver(it.id!)}
+                        className="rounded-control bg-up/20 px-2 py-0.5 text-xs font-medium text-up hover:bg-up/30 disabled:opacity-50">
+                        {busyId === it.id ? t('supportDesk.activity.delivering') : t('supportDesk.activity.deliverConfirm')}
+                      </button>
+                      <button type="button" disabled={busyId === it.id} onClick={() => setConfirmId(null)}
+                        className="rounded-control px-2 py-0.5 text-xs text-neutral-400 hover:text-neutral-200">
+                        {t('common.cancel')}
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmId(it.id!)}
+                      className="rounded-control border border-up/40 px-2 py-0.5 text-xs font-medium text-up hover:bg-up/10">
+                      {t('supportDesk.activity.markDelivered')}
+                    </button>
+                  )
+                )}
               </div>
               {'sub' in l && l.sub && <div className="mt-0.5 text-xs text-neutral-400">{l.sub}</div>}
               <div className="num text-xs text-neutral-500">{fmtDate(it.at)}</div>

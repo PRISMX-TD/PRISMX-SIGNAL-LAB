@@ -558,7 +558,20 @@ export default function CustomerCard({
   // 最近动态：比赛名次、转盘奖品、会员变更、工单、登录（2026-10-28）/ recent activity (2026-10-28)
   const activity = block(
     t('supportDesk.activity.title'),
-    <ActivityTimeline items={card.activity} onOpenTicket={onOpenTicket} />,
+    <ActivityTimeline
+      items={card.activity}
+      onOpenTicket={onOpenTicket}
+      onDeliverLucky={async (drawId) => {
+        try {
+          await supportApi.luckyDeliver(c.id, drawId)
+          onToast('ok', t('supportDesk.activity.luckyStatus.delivered'))
+          onChanged()
+          await load()
+        } catch (err) {
+          onToast('err', errText(err, t('common.error')))
+        }
+      }}
+    />,
     undefined,
     'activity',
   )

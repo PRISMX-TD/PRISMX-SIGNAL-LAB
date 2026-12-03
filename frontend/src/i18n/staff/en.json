@@ -3101,6 +3101,9 @@
         "ended": "Ended",
         "settled": "Final"
       },
+      "markDelivered": "Mark delivered",
+      "deliverConfirm": "Confirm delivered",
+      "delivering": "Marking…",
       "luckyStatus": {
         "auto_done": "Auto-granted",
         "pending": "To claim",

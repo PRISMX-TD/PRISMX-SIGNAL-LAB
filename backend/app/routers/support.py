@@ -619,6 +619,41 @@ def support_unbind_mt5(
     return {"ok": True}
 
 
+@router.post("/users/{user_id}/lucky/{draw_id}/deliver", response_model=dict)
+@user_limiter.limit(RATE_LIMIT_SUPPORT_WRITE)
+def support_lucky_deliver(
+    request: Request,
+    user_id: str,
+    draw_id: str,
+    db: Session = Depends(get_db),
+    staff: StaffCtx = Depends(require_staff),
+    background_tasks: BackgroundTasks = None,
+):
+    """客服把用户的转盘奖品标记为已发放（同后台「待发奖」的发放）。只接受待领取 / 已申领的记录，
+    已发放或已取消的再点会 400——同一个奖品不会被标两次，防止用户重复申领重复发。
+    Staff mark a wheel prize delivered (same as the admin pending-prizes deliver). Only open
+    draws qualify; a delivered or cancelled one answers 400, so one prize can't be paid twice."""
+    from app.models import LuckyDraw
+    from app.services.lucky import claims
+
+    ctx = _ctx(staff)
+    user, _fu = _visible_user(db, ctx, user_id)
+    owner = db.query(LuckyDraw.user_id).filter(LuckyDraw.id == draw_id).scalar()
+    if owner != user.id:
+        raise HTTPException(status_code=404, detail="记录不存在 / Not found")
+    d = claims.deliver(db, ctx.user, draw_id, "")
+    name = claims.prize_name(d)
+    log_change(db, ctx.user.id, ctx.user.id, "lucky:deliver", None,
+               json.dumps({"drawId": d.id, "userId": user.id, "via": "support"}, ensure_ascii=False))
+    desk.log(db, ctx, activity_log.SUPPORT_ACTION, user_id=user.id, ref_id=d.id,
+             data={"action": "lucky_deliver", "prize": name})
+    db.commit()
+    notify_ws(user.id)
+    if background_tasks is not None:
+        background_tasks.add_task(claims.push_handled, user.id, True, name, None)
+    return {"ok": True}
+
+
 def _support_reset_count(db: Session, user_id: str) -> int:
     return (
         db.query(func.count(SupportAction.id))
