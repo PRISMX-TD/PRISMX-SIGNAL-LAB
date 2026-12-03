@@ -2761,7 +2761,7 @@
     "s3Desc": "Mở Signal Lab và đăng nhập bằng tài khoản này. Cài đặt và chiến lược được đồng bộ tự động.",
     "n1": "Khi có phiên bản mới, cứ cài đè lên bản cũ. Thông tin đăng nhập và cài đặt vẫn được giữ.",
     "n2": "Chỉ tải bộ cài từ trang này. Không bao giờ cài file APK do người khác gửi cho bạn.",
-    "n3": "Bộ cài được lưu trên GitHub, một số mạng có thể tải chậm. Nếu bị treo, hãy thử lại sau.",
+    "n3": "Không thể tải xuống trong WeChat. Nếu bạn quét bằng WeChat, hãy nhấn ··· ở góc trên bên phải và chọn Mở trong trình duyệt.",
     "downloadBtn": "Tải APK",
     "notesTitle": "Lưu ý khi cài đặt",
     "inApp": {

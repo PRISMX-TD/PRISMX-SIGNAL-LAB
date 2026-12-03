@@ -237,6 +237,11 @@ self.addEventListener("fetch", (event) => {
   // Otherwise navigations only. API / WS / images are left alone —
   // not calling respondWith hands the request back to the browser untouched.
   if (req.mode !== "navigate") return
+  // /dl/ 是 APK 下载跳转（vercel.json 按国家 307 到腾讯云 / GitHub），交给浏览器原生处理：
+  // 万一 SW 里的 fetch 失败，下面的兜底会回 app.html，用户扫码就只看到网页、下不到 APK。
+  // /dl/ is the APK download redirect; leave it to the browser so a failed fetch can never
+  // fall back to the app shell (scan → just the website, no APK).
+  if (new URL(req.url).pathname.startsWith("/dl/")) return
   event.respondWith(
     // 先用导航预加载的响应（activate 里开的），没有（不支持 / 没开上）再自己 fetch。
     // preloadResponse 在不支持的浏览器上是 undefined，Promise.resolve 一并接住。
