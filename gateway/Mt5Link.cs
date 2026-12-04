@@ -3378,6 +3378,7 @@ namespace Prismx.Mt5Gateway
             bool priority)
         {
             readBusy = false;
+            _lastPositionsFromPump = false;
 
             // 本地镜像(local_positions=true 时)。/ Local mirror when local_positions=true.
             PositionInfo[] local;
@@ -3424,7 +3425,19 @@ namespace Prismx.Mt5Gateway
             }
 
             if (!TradingLinkReadAllowed())
+            {
+                // 查询通道一条都用不了:先试交易连接的本地副本(见 TryOutageLocalPositions)。
+                // No usable query channel: try the trading link's local pump first.
+                PositionInfo[] fallback;
+                if (TryOutageLocalPositions(login, out fallback))
+                {
+                    _lastPositionsFromPump = true;
+                    res = MTRetCode.MT_RET_OK;
+                    return fallback;
+                }
+
                 return ReadUnavailable<PositionInfo[]>(out res, out readBusy);
+            }
 
             Interlocked.Increment(ref _tradingLinkReads);
             return GetPositionsOn(_manager, _gate, login, out res);

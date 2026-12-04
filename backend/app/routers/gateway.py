@@ -54,6 +54,7 @@ from app.services.settings_store import get_account_type_settings
 from app.services import shared_state
 from app.services.gateway_snapshot import (
     position_rows,
+    rows_are_stale,
     claim_periodic_push,
     read_positions_priority,
     record_priority_read,
@@ -811,6 +812,19 @@ GATEWAY_PREFETCH_MAX_AGE = 4.0
 # triggers, which the positions table surfaces first anyway. Each read is a round
 # trip across the public internet to the gateway, and egress is a standing concern.
 GATEWAY_PENDING_INTERVAL = 5.0
+
+# 持仓连续读不到多久，就告诉页面「暂时读不到」（POSITIONS_STATUS unavailable）。
+# 读不到时后端不推 POSITIONS（推残缺快照会让前端丢行），页面原先只能等 3 秒后当作「没有持仓」
+# ——2026-12-04 网关查询通道断线 44 分钟，605715 打开 App 看到「暂无持仓」以为单子没了。
+# 偶发的 read_busy 一两拍就恢复，所以留几秒余量，不让横幅一闪一闪。
+# How long position reads must keep failing before the page is told "unavailable".
+# Without it the page assumed "no positions" 3s after connecting (2026-12-04: 44 minutes of
+# query-channel outage, a user saw an empty table and thought his trades were gone). A few
+# seconds of slack so an occasional read_busy doesn't flash the banner.
+GATEWAY_POSITIONS_UNAVAILABLE_AFTER = 6.0
+# 持续读不到期间多久重推一次状态（新打开的页面最多等这么久就知道）。
+# While reads keep failing, re-send the status this often so freshly opened pages learn it.
+GATEWAY_POSITIONS_STATUS_REPEAT = 5.0
 
 # 一轮里同时处理的用户数上限。
 #
@@ -1727,6 +1741,13 @@ async def gateway_positions_loop() -> None:
     # The (login, ticket) set of each user's last periodic frame; only a change in the set
     # is recorded as "a frame went out" (see gateway_snapshot.claim_periodic_push).
     last_tick_tickets: dict[str, frozenset] = {}
+    # 持仓读取失败的状态（见 GATEWAY_POSITIONS_UNAVAILABLE_AFTER）：
+    #   positions_fail_since：该用户从哪一刻起连续读不到、最近一次失败在哪一刻（单调时钟）；
+    #   positions_unavailable：已经告诉过页面「读不到」的用户 -> 上次推送时刻，恢复时推一次 ok。
+    # Position-read failure state: (first, latest) failure time of each user's current failing
+    # streak, and which users were told "unavailable" (-> last push time) so recovery sends one "ok".
+    positions_fail_since: dict[str, tuple[float, float]] = {}
+    positions_unavailable: dict[str, float] = {}
 
     # 订阅是否活着。快拍每次调用都会更新它：
     #   - True：可以信任事件，慢拍能安全跳过空仓账号
@@ -2113,6 +2134,47 @@ async def gateway_positions_loop() -> None:
             and now - last_positions_read.get(login, 0.0) < GATEWAY_FLAT_RECHECK_INTERVAL
         )
 
+    async def _note_positions_unavailable(user_id: str, now: float) -> None:
+        """这一拍该用户的持仓没读到：连续读不到够久就推 POSITIONS_STATUS unavailable，
+        之后每 GATEWAY_POSITIONS_STATUS_REPEAT 秒重推一次（新打开的页面也能收到）。
+        This tick's position read failed: once it has kept failing long enough, push
+        POSITIONS_STATUS unavailable, repeated every GATEWAY_POSITIONS_STATUS_REPEAT seconds."""
+        since, last_fail = positions_fail_since.get(user_id, (now, now))
+        # 上一次失败已经是很久以前（用户中途离线、过会儿又连上）：重新计时，免得一次偶发
+        # read_busy 就直接亮横幅。/ Restart the clock after a long gap (e.g. the user went away).
+        if now - last_fail > 30.0:
+            since = now
+        positions_fail_since[user_id] = (since, now)
+        if now - since < GATEWAY_POSITIONS_UNAVAILABLE_AFTER:
+            return
+        last = positions_unavailable.get(user_id)
+        if last is not None and now - last < GATEWAY_POSITIONS_STATUS_REPEAT:
+            return
+        positions_unavailable[user_id] = now
+        if last is None:
+            logger.warning("Gateway 持仓连续 %.0f 秒读不到，已通知页面 user=%s", now - since, user_id)
+        try:
+            await manager.push_to_client(
+                user_id, {"type": "POSITIONS_STATUS", "source": "gateway", "state": "unavailable"}
+            )
+        except Exception:
+            logger.debug("POSITIONS_STATUS 推送失败 user=%s", user_id, exc_info=True)
+
+    async def _note_positions_ok(user_id: str) -> None:
+        """这一拍读成功：清掉失败计时；之前告诉过页面读不到的，推一次 ok 收回。
+        A successful tick: reset the failure clock and, if the page was told
+        "unavailable", send one "ok"."""
+        positions_fail_since.pop(user_id, None)
+        if positions_unavailable.pop(user_id, None) is None:
+            return
+        logger.info("Gateway 持仓读取已恢复 user=%s", user_id)
+        try:
+            await manager.push_to_client(
+                user_id, {"type": "POSITIONS_STATUS", "source": "gateway", "state": "ok"}
+            )
+        except Exception:
+            logger.debug("POSITIONS_STATUS 推送失败 user=%s", user_id, exc_info=True)
+
     async def _prefetch_batches(pairs: list[tuple[str, list[str]]]) -> None:
         """慢拍开头：把本拍要读的持仓 / 资金 / 常规窗口成交各用一次批量调用取回。
 
@@ -2342,7 +2404,9 @@ async def gateway_positions_loop() -> None:
             # position management, where a missing row could read as "closed".
             # Skip the whole round and let the next tick handle it.
             if failed:
+                await _note_positions_unavailable(user_id, now)
                 return
+            await _note_positions_ok(user_id)
 
             # 与 /bridge/positions 走同一个方法：缓存快照 + 附带按 login 汇总的
             # 浮动盈亏 + 跳过重复推送。gateway 的资金刷新是 15 秒一次，光靠它
@@ -2401,7 +2465,12 @@ async def gateway_positions_loop() -> None:
             # Auto-management runs outside the slot (see auto_manage_in_flight). If the
             # previous pass is still running, skip this tick; the next one evaluates
             # fresher positions anyway.
-            if user_id not in auto_manage_in_flight:
+            #
+            # 网关断线兜底读来的持仓（rows_are_stale）不拿来跑自动仓管：仓位是真的，但现价 /
+            # 浮盈可能停在旧值，按它移止损、保本会做出错误动作。等实时数据回来再评估。
+            # Rows from the gateway's outage fallback are kept out: the positions are real but
+            # price / profit may be frozen, and acting on them could move stops wrongly.
+            if user_id not in auto_manage_in_flight and not rows_are_stale(data):
                 auto_manage_in_flight.add(user_id)
                 _spawn(_run_auto_manage(user_id, data))
 

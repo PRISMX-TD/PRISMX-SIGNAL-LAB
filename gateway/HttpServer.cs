@@ -1117,6 +1117,9 @@ namespace Prismx.Mt5Gateway
             MTRetCode res;
             bool readBusy;
             PositionInfo[] list = _link.GetPositions(login, out res, out readBusy, false, priority);
+            // 查询通道全断、改读交易连接本地副本时为 true:浮盈可能不是最新的,后端据此标「非实时」。
+            // True when the query channels were all down and the trading link's pump answered.
+            bool stale = list != null && _link.LastPositionsFromPump;
 
             if (list == null && readBusy)
             {
@@ -1131,7 +1134,10 @@ namespace Prismx.Mt5Gateway
             }
 
             JsonWriter j = new JsonWriter();
-            j.BeginObject().Field("ok", true).BeginArray("positions");
+            j.BeginObject().Field("ok", true);
+            if (stale)
+                j.Field("stale", true);
+            j.BeginArray("positions");
 
             foreach (PositionInfo p in list)
             {

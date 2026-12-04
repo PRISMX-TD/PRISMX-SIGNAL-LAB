@@ -231,6 +231,12 @@ class PositionRsp:
     take_profit: float
     profit: float
     comment: str
+    # 网关的查询通道全断、改读交易连接本地副本时为 True（网关回 stale:true）：仓位本身可信，
+    # 浮盈 / 现价可能不是最新的。推给前端时标「非实时」，也不拿它跑自动仓管。
+    # True when the gateway's query channels were all down and the trading link's local
+    # copy answered (stale:true): the positions are real, profit / current price may lag.
+    # Shown as "not live" and kept out of auto-management.
+    stale: bool = False
 
 
 @dataclass
@@ -561,7 +567,11 @@ async def get_positions(
     data = await _post("/positions", body, timeout=timeout)
     if not data.get("ok"):
         return [], data.get("error", "unknown")
-    return [_parse_position(p) for p in data.get("positions", [])], ""
+    positions = [_parse_position(p) for p in data.get("positions", [])]
+    if data.get("stale"):
+        for p in positions:
+            p.stale = True
+    return positions, ""
 
 
 async def get_pending_orders(login: int, timeout: float = READ_TIMEOUT) -> tuple[list[PendingOrderRsp], str]:

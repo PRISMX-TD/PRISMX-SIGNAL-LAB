@@ -82,6 +82,13 @@ interface LiveContextValue {
   // Before the first POSITIONS frame the list is an empty array, which the pages
   // rendered as "no open positions" — alarming for someone who has some.
   positionsLoaded: boolean
+  // 后端告诉我们「持仓暂时读不到」（POSITIONS_STATUS unavailable：平台到券商的数据连接断了）。
+  // 这时列表为空不代表没有持仓，页面要说「暂时读不到」，不能说「暂无持仓」。
+  // 2026-12-04 一位用户在断线期间打开 App 看到「暂无持仓」，以为单子被平了。
+  // The backend says positions can't be read right now (POSITIONS_STATUS unavailable: the
+  // platform's data link to the broker is down). An empty list then does not mean "no
+  // positions", and the page must say so instead of "no open positions".
+  positionsUnavailable: boolean
   // 网页自身到后端的 WebSocket 是否连通；断开时报价/持仓可能已过时。
   // Whether the page's own WebSocket to the backend is up; quotes/positions
   // may be stale while it's down.
@@ -360,6 +367,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [positions, setPositions] = useState<Position[]>([])
   const [pendingOrders, setPendingOrders] = useState<PendingOrder[]>([])
   const [positionsLoaded, setPositionsLoaded] = useState(false)
+  const [positionsUnavailable, setPositionsUnavailable] = useState(false)
   const [accountFunds, setAccountFunds] = useState<Record<string, number>>({})
   const [accountAdj, setAccountAdj] = useState<Record<string, number>>({})
   // 按账户报价只进外部 store（见 AccountQuotesStoreContext），不进 state：本组件从不按它渲染。
@@ -833,6 +841,19 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         gotPositions.current = true
         stashedPositions.current = null
         applyPositions(data, nextFunds)
+        // 收到真实的一帧就说明读得到了（断线兜底读的那种行自带 stale 标记，另行提示）。
+        // A real frame means reads work again (fallback rows carry their own stale flag).
+        setPositionsUnavailable(false)
+        break
+      }
+      case 'POSITIONS_STATUS': {
+        // 后端：持仓连续读不到（unavailable）/ 恢复了（ok）。读不到时也算「已有定论」，
+        // 不再转骨架屏，而是显示「暂时读不到」。
+        // Backend: position reads keep failing (unavailable) / recovered (ok). Unavailable
+        // also settles positionsLoaded so the page shows "can't read" instead of a skeleton.
+        const unavailable = msg.state === 'unavailable'
+        setPositionsUnavailable(unavailable)
+        if (unavailable) setPositionsLoaded(true)
         break
       }
       case 'PENDING_ORDERS': {
@@ -1108,11 +1129,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LiveContextValue>(
     () => ({
       signals, strategySignals, orders, trends, activeSymbols, accounts, accountLimit, brokerLock, loaded,
-      anyOnline, onlineAccounts, refreshAll, upsertOrder, applyReceipt, dropRow, refreshOrders, positionsLoaded, wsConnected, wsDisconnected,
+      anyOnline, onlineAccounts, refreshAll, upsertOrder, applyReceipt, dropRow, refreshOrders, positionsLoaded, positionsUnavailable, wsConnected, wsDisconnected,
       backendUnreachable, closedTradeTick, announcementTick, notificationTick, refreshNotifications,
     }),
     [signals, strategySignals, orders, trends, activeSymbols, accounts, accountLimit, brokerLock, loaded,
-     anyOnline, onlineAccounts, refreshAll, upsertOrder, applyReceipt, dropRow, refreshOrders, positionsLoaded, wsConnected, wsDisconnected,
+     anyOnline, onlineAccounts, refreshAll, upsertOrder, applyReceipt, dropRow, refreshOrders, positionsLoaded, positionsUnavailable, wsConnected, wsDisconnected,
      backendUnreachable, closedTradeTick, announcementTick, notificationTick, refreshNotifications]
   )
 
@@ -1163,7 +1184,7 @@ export function StaticLiveProvider({
     () => ({
       signals, strategySignals: [], orders: [], trends, activeSymbols, accounts: [], accountLimit: null,
       brokerLock: null, loaded: true, anyOnline: true, onlineAccounts: [], refreshAll: noopAsync,
-      upsertOrder: noop, applyReceipt: noop, dropRow: noop, refreshOrders: noopAsync, positionsLoaded: true, wsConnected: true,
+      upsertOrder: noop, applyReceipt: noop, dropRow: noop, refreshOrders: noopAsync, positionsLoaded: true, positionsUnavailable: false, wsConnected: true,
       wsDisconnected: false, backendUnreachable: false, closedTradeTick: 0, announcementTick: 0,
       notificationTick: 0, refreshNotifications: noop,
     }),

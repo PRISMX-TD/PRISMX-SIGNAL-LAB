@@ -168,8 +168,9 @@ def position_rows(login: str, positions, err: str) -> tuple[list[dict], bool]:
     # Whether the platform opened this position (comment carries the prefix). Display
     # only, for the "placed in MT5 · not scored" tag; scoring matches the orders table.
     prefix = (settings.GATEWAY_COMMENT_PREFIX or "").strip().upper()
-    return [
-        {
+    rows = []
+    for p in positions:
+        row = {
             "ticket": p.ticket,
             "platform": (not prefix) or (p.comment or "").upper().startswith(prefix),
             "symbol": p.symbol,
@@ -183,8 +184,21 @@ def position_rows(login: str, positions, err: str) -> tuple[list[dict], bool]:
             "login": login,
             "comment": p.comment,
         }
-        for p in positions
-    ], True
+        # 网关查询通道断线、这批是交易连接本地副本（见 PositionRsp.stale）：前端标「非实时」，
+        # 自动仓管跳过。正常时不带这个键，推送内容与以前逐字节相同。
+        # The gateway's query channels were down and this came from the trading link's
+        # local copy: the page shows "not live" and auto-management skips it. Absent in
+        # normal operation, so pushes stay byte-identical to before.
+        if getattr(p, "stale", False):
+            row["stale"] = True
+        rows.append(row)
+    return rows, True
+
+
+def rows_are_stale(rows: list[dict]) -> bool:
+    """这批持仓行里有没有断线兜底读来的（浮盈可能不是最新的）。
+    Whether any row came from the outage fallback (profit may lag)."""
+    return any(r.get("stale") for r in rows)
 
 
 async def read_positions_priority(login: str) -> tuple[list[dict], bool]:

@@ -2507,6 +2507,9 @@
     "autoManageScopeHint": "Các cài đặt này áp dụng cho mọi tài khoản MT5 bạn đã liên kết; không thay đổi theo tài khoản đang chọn ở trên.",
     "noPositions": "Không có vị thế mở",
     "noPositionsHint": "Khi lệnh từ tín hiệu hoặc đặt tay được khớp, vị thế sẽ hiện tại đây theo thời gian thực; bạn có thể đóng hoặc sửa SL/TP tại đây.",
+    "linkDown": "Tạm thời không đọc được vị thế",
+    "linkDownHint": "Kết nối dữ liệu giữa nền tảng và sàn môi giới tạm thời bị gián đoạn và đang tự động kết nối lại. Các vị thế của bạn vẫn đang mở tại sàn, không bị đóng; chúng sẽ tự hiển thị lại khi kết nối được khôi phục.",
+    "linkStale": "Kết nối dữ liệu giữa nền tảng và sàn môi giới tạm thời bị gián đoạn. Dưới đây là các vị thế từ lần đồng bộ gần nhất; lãi/lỗ thả nổi có thể chưa cập nhật.",
     "goSignals": "Tới Tín hiệu",
     "goCharts": "Tới Biểu đồ",
     "summary": {

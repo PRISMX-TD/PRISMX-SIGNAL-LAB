@@ -202,6 +202,62 @@ namespace Prismx.Mt5Gateway
             return true;
         }
 
+        private int _outageLocalPositionReads;
+        private int _outageLocalLogged;
+
+        /// <summary>本线程上一次 GetPositions 是不是断线兜底读的本地副本(HTTP 层据此回 stale:true,
+        /// 后端标记这批持仓「非实时」、不拿它跑自动仓管)。
+        /// Whether this thread's last GetPositions was the outage fallback (HTTP answers
+        /// stale:true; the backend marks the rows as not live and keeps them out of
+        /// auto-management).</summary>
+        [ThreadStatic]
+        private static bool _lastPositionsFromPump;
+
+        public bool LastPositionsFromPump { get { return _lastPositionsFromPump; } }
+
+        public int OutageLocalPositionReads { get { return Thread.VolatileRead(ref _outageLocalPositionReads); } }
+
+        /// <summary>
+        /// 查询通道一条都用不了(断线、重连不上)时的兜底:改读交易连接本地 pump 的持仓。
+        ///
+        /// 2026-12-04 00:48~01:33,5 条查询通道全部断开、44 分钟重连不上,交易连接却一直在线。
+        /// 那段时间每次读持仓都回 read_busy,后端拿不到任何持仓,刚打开 App 的用户看到「暂无
+        /// 持仓」(605715 投诉单子不见了)。pump 那份副本一直在内存里、随订阅事件更新,影子比对
+        /// 也只在平仓那几百毫秒里有过差异——拿它顶上远好过一张空表。
+        ///
+        /// 只在「没有可用的查询通道」时用,不碰正常路径(那仍由 local_positions 决定);查询通道
+        /// 只是忙(saturated)不算,那条路径照旧回 read_busy。交易连接没连上、订阅没建立或刚建立
+        /// 30 秒内不用——那时 pump 里的东西不可信,照旧当读取失败。镜像被抽查停用(suspended)
+        /// 不拦:那是正常路径的判断,断线时没有更好的数据来源。读 pump 只是内存读,_gate 最多
+        /// 等 50ms,拿不到就放弃,不会拖住下单。
+        ///
+        /// Fallback when no query channel is usable at all: serve positions from the trading
+        /// link's local pump. On 2026-12-04 all five query channels were down for 44 minutes
+        /// while the trading link stayed up; every position read answered read_busy and users
+        /// who opened the app saw an empty table. Used only when no channel is usable (not when
+        /// merely saturated), never before the subscription has warmed up, and with a 50ms cap
+        /// on _gate so it never holds up trading.
+        /// </summary>
+        private bool TryOutageLocalPositions(ulong login, out PositionInfo[] list)
+        {
+            list = null;
+
+            if (!_connected || !_posSubscribed)
+                return false;
+
+            if (unchecked(Environment.TickCount - _ordSubscribedAt) < MirrorWarmupMs)
+                return false;
+
+            if (!ReadLocalPositions(login, 50, out list))
+                return false;
+
+            Interlocked.Increment(ref _outageLocalPositionReads);
+            int n = Interlocked.Increment(ref _outageLocalLogged);
+            if (n <= 5 || n % 1000 == 0)
+                Log.Warn("查询通道不可用,持仓改读交易连接本地副本 login={0}(第 {1} 次)", login, n);
+            return true;
+        }
+
         /// <summary>读本地 pump 的持仓;拿不到锁或出错返回 false。/ Pump positions, false when unavailable.</summary>
         private bool ReadLocalPositions(ulong login, int lockWaitMs, out PositionInfo[] list)
         {
@@ -413,6 +469,7 @@ namespace Prismx.Mt5Gateway
                 .FieldLong("suspensions", Thread.VolatileRead(ref _mirrorSuspensions))
                 .FieldLong("localOrderReads", LocalOrderReads)
                 .FieldLong("localPositionReads", LocalPositionReads)
+                .FieldLong("outageLocalPositionReads", OutageLocalPositionReads)
                 .FieldLong("ordersCompared", OrdersCompared)
                 .FieldLong("ordersMismatch", OrdersSetMismatch + OrdersFieldMismatch)
                 .FieldLong("positionsCompared", PositionsCompared)

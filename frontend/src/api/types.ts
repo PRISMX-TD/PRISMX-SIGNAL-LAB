@@ -1629,6 +1629,11 @@ export interface Position {
   login?: string | null
   // false = 用户在 MT5 里自己开的仓（不计入榜单 / 比赛成绩）；缺省当平台单
   platform?: boolean
+  // true = 网关到券商的查询连接断了，这行是交易连接里的本地副本：仓位是真的，浮盈 / 现价
+  // 可能不是最新的。正常时没有这个字段。
+  // true = the gateway's query link to the broker is down and this row is the trading link's
+  // local copy: the position is real, profit / current price may lag. Absent normally.
+  stale?: boolean
 }
 
 // 券商服务器上真实挂着的一张挂单（PENDING_ORDERS 推送，两条通道同一形状）。
@@ -1660,10 +1665,13 @@ export interface AccountFunds {
 }
 
 export interface WSMessage {
-  type: 'AUTH_OK' | 'AUTH_FAIL' | 'SIGNAL_NEW' | 'SIGNAL_EXPIRED' | 'ORDER_UPDATE' | 'POSITIONS' | 'ACCOUNTS_STATUS' | 'ACCOUNT_FUNDS' | 'QUOTES' | 'GLOBAL_QUOTES' | 'TREND_UPDATE' | 'PREFS_UPDATE' | 'CHART_DRAWINGS_UPDATE' | 'CHART_LAYOUTS_UPDATE' | 'CHART_ALERTS_UPDATE' | 'CHART_ALERT_FIRED' | 'STRATEGY_SIGNAL' | 'CLOSED_TRADE_NEW' | 'PENDING_ORDERS' | 'ANNOUNCEMENT_NEW' | 'NOTIFICATION_NEW' | 'PUSH_FALLBACK' | 'PONG'
+  type: 'AUTH_OK' | 'AUTH_FAIL' | 'SIGNAL_NEW' | 'SIGNAL_EXPIRED' | 'ORDER_UPDATE' | 'POSITIONS' | 'ACCOUNTS_STATUS' | 'ACCOUNT_FUNDS' | 'QUOTES' | 'GLOBAL_QUOTES' | 'TREND_UPDATE' | 'PREFS_UPDATE' | 'CHART_DRAWINGS_UPDATE' | 'CHART_LAYOUTS_UPDATE' | 'CHART_ALERTS_UPDATE' | 'CHART_ALERT_FIRED' | 'STRATEGY_SIGNAL' | 'CLOSED_TRADE_NEW' | 'PENDING_ORDERS' | 'ANNOUNCEMENT_NEW' | 'NOTIFICATION_NEW' | 'PUSH_FALLBACK' | 'PONG' | 'POSITIONS_STATUS'
   data?: unknown
   // 仅 POSITIONS 携带 / only present on POSITIONS
   funds?: AccountFunds[]
+  // 仅 POSITIONS_STATUS 携带：unavailable = 持仓暂时读不到，ok = 恢复了
+  // Only on POSITIONS_STATUS: unavailable = positions can't be read right now, ok = recovered
+  state?: 'unavailable' | 'ok'
   reason?: string
   userId?: string
 }

@@ -42,6 +42,7 @@ import Toast from '../components/Toast'
 import { useToastState } from '../utils/useToastState'
 import ConfirmModal from '../components/ConfirmModal'
 import PositionCard from '../components/PositionCard'
+import { PositionsStaleBanner, hasStalePositions } from '../components/PositionsLinkNotice'
 import PerformanceSummary from '../components/PerformanceSummary'
 import ClosedTradesList from '../components/ClosedTradesList'
 import type { PositionRow } from '../components/ClosedTradesList'
@@ -168,7 +169,7 @@ function LiveBook({ tab, isPhone, accounts, activeAccount, selectedLogin, choose
   onboarding: ReactNode
 }) {
   const { t } = useTranslation()
-  const { upsertOrder, positionsLoaded } = useLive()
+  const { upsertOrder, positionsLoaded, positionsUnavailable } = useLive()
   const serverPositions = usePositions()
   // 两帧持仓推送之间按实时报价推算浮盈和现价（见 store/livePositions）。卡片、汇总、净值
   // 全用这一份，三处数字永远对得上。
@@ -407,11 +408,26 @@ function LiveBook({ tab, isPhone, accounts, activeAccount, selectedLogin, choose
           </div>
           {/* 首帧持仓还没到时是骨架，不是「暂无持仓」：见 live.tsx 的 positionsLoaded。
               Skeleton, not "no positions", until the first frame; see positionsLoaded. */}
+          {/* 数据连接中断、手上是旧数据（或兜底副本）：列表上方说清楚不是最新。
+              Link down with old (or fallback) rows on screen: say they aren't current. */}
+          {visiblePositions.length > 0 && (positionsUnavailable || hasStalePositions(visiblePositions)) && (
+            <PositionsStaleBanner className="mt-3" />
+          )}
           {visiblePositions.length === 0 && !positionsLoaded ? (
             <div className={isPhone ? 'pos-mlist' : 'mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'} aria-busy="true">
               {[0, 1].map((i) => (
                 <div key={i} className="skeleton" style={{ height: isPhone ? 168 : 190, borderRadius: 'var(--r-lg)' }} aria-hidden="true" />
               ))}
+            </div>
+          ) : visiblePositions.length === 0 && positionsUnavailable ? (
+            // 读不到 ≠ 没有持仓：不说「暂无持仓」，说清楚是连接中断、单子还在。
+            // Can't read is not "no positions": say the link is down and the trades are still there.
+            <div className="ord-ghost" role="status">
+              <div className="ord-ghost-t">—</div>
+              <div className="ord-ghost-b">
+                <b>{t('orders.linkDown')}</b>
+                <p>{t('orders.linkDownHint')}</p>
+              </div>
             </div>
           ) : visiblePositions.length === 0 ? (
             // 与订单页签的空状态同形（.ord-ghost），并给两个入口：空列表要告诉人下一步去哪。

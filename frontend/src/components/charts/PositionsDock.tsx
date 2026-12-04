@@ -23,6 +23,7 @@ import SymbolLogo from './pro/SymbolLogo'
 import DockHistory from './DockHistory'
 import { createIdempotencyKeys } from '../../utils/idempotencyKeys'
 import ConfirmModal from '../ConfirmModal'
+import { PositionsStaleBanner, hasStalePositions } from '../PositionsLinkNotice'
 import { useBackToClose } from '../../utils/useBackToClose'
 import PendingEditor, { type PendingEdit } from './PendingEditor'
 import { onRovingKeyDown } from '../../utils/rovingTabs'
@@ -100,7 +101,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
   const { t } = useTranslation()
   // 首帧持仓还没到时显示骨架而不是「暂无持仓」，见 live.tsx 的 positionsLoaded。
   // Skeleton rather than "no positions" until the first frame; see positionsLoaded.
-  const { positionsLoaded, upsertOrder, dropRow } = useLive()
+  const { positionsLoaded, positionsUnavailable, upsertOrder, dropRow } = useLive()
   // 平仓 / 改单 / 撤挂单的幂等号：只在「没拿到任何响应」时复用，见 idempotencyKeys.ts。
   // Idempotency ids for close / modify / cancel-pending: reused only when no response arrived.
   const [idemKeys] = useState(createIdempotencyKeys)
@@ -534,13 +535,24 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                 </div>
               ))}
             </div>
+          ) : positions.length === 0 && positionsUnavailable ? (
+            // 读不到 ≠ 没有持仓（见 components/PositionsLinkNotice）。
+            // Can't read is not "no positions" (see components/PositionsLinkNotice).
+            <div className="term-dk-empty" role="status">
+              <b>{t('orders.linkDown')}</b>
+              <span>{t('orders.linkDownHint')}</span>
+            </div>
           ) : positions.length === 0 ? (
             <div className="term-dk-empty">
               <b>{t('charts.dock.noPositions')}</b>
               <span>{t('charts.dock.noPositionsHint')}</span>
             </div>
           ) : (
-            positions.map((p, i) => {
+            <>
+            {(positionsUnavailable || hasStalePositions(positions)) && (
+              <PositionsStaleBanner className="mx-3 my-2" />
+            )}
+            {positions.map((p, i) => {
               const d = digitsFor(p.symbol)
               const up = p.profit >= 0
               const isBuy = p.side === 'BUY'
@@ -680,7 +692,8 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                   )}
                 </Fragment>
               )
-            })
+            })}
+            </>
           )
         ) : pendingOrders.length === 0 && inFlight.length === 0 ? (
           <div className="term-dk-empty">

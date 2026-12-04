@@ -2507,6 +2507,9 @@
     "autoManageScopeHint": "These settings apply to every MT5 account you've linked; they don't change with the account selected above.",
     "noPositions": "No open positions",
     "noPositionsHint": "Positions show up here live once an order fills, from a signal or placed by hand. Close them or edit SL/TP here.",
+    "linkDown": "Positions temporarily unavailable",
+    "linkDownHint": "The platform's data link to the broker is temporarily down and reconnecting automatically. Your positions are still open at the broker and have not been closed; they will reappear once the link is back.",
+    "linkStale": "The platform's data link to the broker is temporarily down. These are the positions from the last sync; floating P/L may not be current.",
     "goSignals": "Go to Signals",
     "goCharts": "Go to Charts",
     "summary": {
