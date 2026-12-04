@@ -154,6 +154,24 @@ def test_merged_values_dedupes_overlapping_releases(db_session):
     assert merged[0]["consensus"] == "4.7"
 
 
+def test_merged_values_keeps_actual_from_one_copy_and_consensus_from_another(db_session):
+    # 2026-12-04 美国非农：公布值在一条发布，预期值在另一条（仍 pending）/ US payrolls split across releases
+    db = db_session
+    at = NOW - timedelta(hours=1)
+    store.upsert_releases(db, [
+        _release("rep", at=at, name="Employment report", family="labour",
+                 values=[{"measure": "nonfarm_payrolls_change", "unit": "thousands", "actual": "-6",
+                          "previous": "144", "previous_revised_from": "165"}]),
+        _release("pay", at=at, name="Payroll employment", family="labour",
+                 values=[{"measure": "nonfarm_payrolls_change", "unit": "thousands", "consensus": "90",
+                          "previous": "165", "value_status": "pending_capture"}]),
+    ], NOW)
+    db.commit()
+    (v,) = store.merged_values(db.query(EconRelease).all())
+    assert v["actual"] == "-6" and v["consensus"] == "90" and v["previous"] == "144"
+    assert "value_status" not in v
+
+
 def test_settings_fall_back_per_field(db_session):
     db = db_session
     db.add(PlatformSetting(key=store.SETTINGS_KEY, value=json.dumps(

@@ -417,19 +417,37 @@ def _drop_stale_previews(db: Session, keys: set[str]) -> int:
 
 
 def merged_values(rows: list[EconRelease]) -> list[dict]:
-    """同组多次发布合并数值：同名指标只留一份，优先留有预期值 / 有公布值的那份（Narwhal 偶尔把
-    同一组数据拆成几条发布、数值重叠，例如澳洲就业）。
-    Merge figures across a group: one entry per measure, preferring the copy with a consensus /
-    actual (Narwhal sometimes splits one release into several overlapping ones)."""
-    best: dict[str, dict] = {}
+    """同组多次发布合并数值：同名指标只留一份。以有公布值的那份为底（它的前值是修正后的），
+    缺的字段（通常是预期值）从其它份补上。Narwhal 会把同一组数据拆成几条重叠的发布：
+    例如 2026-12-04 美国非农，一条有公布值 -6 没预期，另一条有预期 90 却一直 pending_capture；
+    以前优先留「有预期值」的那份，公布值就丢了。
+    Merge figures across a group, one entry per measure: the copy with an actual is the base (its
+    previous is the revised one), and missing fields (usually the consensus) come from the other
+    copies. Narwhal splits one report into overlapping releases (e.g. US payrolls 2026-12-04: actual
+    in one, consensus in another still pending_capture); preferring the consensus copy lost the actual."""
+    copies: dict[str, list[dict]] = {}
     order: list[str] = []
     for row in rows:
         for v in values_of(row):
             m = v["measure"]
-            score = (v.get("consensus") not in (None, ""), v.get("actual") not in (None, ""))
-            if m not in best:
+            if m not in copies:
                 order.append(m)
-                best[m] = v
-            elif score > (best[m].get("consensus") not in (None, ""), best[m].get("actual") not in (None, "")):
-                best[m] = v
-    return [best[m] for m in order]
+                copies[m] = []
+            copies[m].append(v)
+    out = []
+    for m in order:
+        group = copies[m]
+        base = max(group, key=lambda v: (v.get("actual") not in (None, ""), v.get("consensus") not in (None, "")))
+        merged = dict(base)
+        for v in group:
+            if v is base:
+                continue
+            for k, x in v.items():
+                if k in ("value_status", "source", "actual") or x in (None, ""):
+                    continue
+                if merged.get(k) in (None, ""):
+                    merged[k] = x
+        if merged.get("actual") not in (None, ""):
+            merged.pop("value_status", None)
+        out.append(merged)
+    return out
