@@ -170,7 +170,6 @@
     "riskUnsupportedPair": "Risk-based sizing isn't supported for this pair yet. Enter the volume manually",
     "riskBelowMinLot": "At this risk %, the size is below the symbol’s minimum lot, and the minimum lot would risk more. Raise the risk %, tighten the stop, or enter the volume manually",
     "slWrongSide": "Stop loss is on the wrong side of the current price",
-    "slTooClose": "Stop loss is too close to the price (min 0.05%)",
     "tpWrongSide": "Take profit is on the wrong side of the current price",
     "signalExpiresIn": "Signal expires in",
     "signalExpiredInModal": "This signal just expired and can no longer be traded",

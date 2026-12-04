@@ -5564,6 +5564,30 @@ namespace Prismx.Mt5Gateway
                             login, ticket, m.Retcode);
 
                         r.Message = "已成交,但 SL/TP 设置失败:" + m.Retcode;
+
+                        // 要了止损却带不上:不让仓位裸奔,立刻全平,整张单按拒绝回给后端。
+                        // 平仓本身失败时仓位还在,只能照旧回成功并留下上面那句提示。
+                        // A requested stop-loss that will not stick: close the position at
+                        // once and report the whole order as rejected. If that close fails
+                        // the position still exists, so fall back to the filled-with-note reply.
+                        if (stopLoss > 0)
+                        {
+                            TradeResult c = ClosePositionUnguarded(login, ticket, 0, tag);
+                            if (c.Ok)
+                            {
+                                Log.Warn("止损无效,已自动平掉刚开的仓位:login={0} ticket={1}", login, ticket);
+                                r.Ok = false;
+                                r.Retcode = "SL_REJECTED";
+                                r.Message = "止损不被券商接受(" + m.Retcode + "),已自动平仓,本单作废 / "
+                                    + "stop loss rejected by the broker; the position was closed and the order voided";
+                            }
+                            else
+                            {
+                                Log.Error("止损无效且自动平仓失败,仓位无止损:login={0} ticket={1} {2}",
+                                    login, ticket, c.Retcode);
+                                r.Message = "已成交,但 SL/TP 设置失败:" + m.Retcode + ";自动平仓也失败:" + c.Retcode;
+                            }
+                        }
                     }
                 }
             }

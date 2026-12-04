@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { limitLotInput } from '../../../api/utils'
-import { checkSlTp, formatMoney, normalizeVolume, previewRisk, sanitizeDecimal, slTooClose, stepVolume, type SymbolSpec } from '../../order/orderMath'
+import { checkSlTp, formatMoney, normalizeVolume, previewRisk, sanitizeDecimal, stepVolume, type SymbolSpec } from '../../order/orderMath'
 import SlideToConfirm from '../../order/SlideToConfirm'
 import { useMarketClosedText, useMarketStatus } from '../../order/useMarketStatus'
 import { autoEntryType, fmtSigned, moveReadout, type Side } from './tradeMath'
@@ -80,7 +80,6 @@ export default function DraftTicket(p: Props) {
   const closedText = useMarketClosedText(market)
 
   const { slInvalid, tpInvalid } = checkSlTp(isBuy, d.sl, d.tp, d.price)
-  const slClose = !slInvalid && slTooClose(d.sl, d.price)
   const risk = previewRisk(p.symbol, d.volume, d.price, d.sl, d.tp, p.spec)
   const leg = (price: number | null) => (price == null ? null : moveReadout({ symbol: p.symbol, side: d.side, volume: vol, entry: d.price, price, digits: p.digits, spec: p.spec, balance: p.balance }))
   const slR = leg(d.sl)
@@ -95,8 +94,7 @@ export default function DraftTicket(p: Props) {
 
   const error = !p.login ? tt('charts.trade.noAccount')
     : market.closed ? closedText
-      : slInvalid || tpInvalid ? tt(slClose ? 'order.slTooClose' : 'charts.ticket.slTpWrong')
-        : slClose ? tt('order.slTooClose')
+      : slInvalid || tpInvalid ? tt('charts.ticket.slTpWrong')
           : !(vol > 0) ? tt('charts.ticket.invalidVolume')
             : null
   const canSubmit = error == null && !p.busy

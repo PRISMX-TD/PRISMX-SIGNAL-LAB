@@ -40,7 +40,7 @@ import type {
 import type { MainSeriesApi } from './useChartEngine'
 import type { PendingOrder, Position } from '../../api/types'
 import { baseSymbol, lotDecimals, localizeApiError } from '../../api/utils'
-import { checkPendingPrice, checkSlTp, defaultVolume, slTooClose, type SymbolSpec } from '../order/orderMath'
+import { checkPendingPrice, checkSlTp, defaultVolume, type SymbolSpec } from '../order/orderMath'
 import SlideToConfirm from '../order/SlideToConfirm'
 import { isChartAlive } from './chartLifecycle'
 import { DRAG_LOCK_SCROLL, scrollAfterDrag } from './chartConfig'
@@ -1375,7 +1375,6 @@ export default function PositionOverlay({
     const tp = d.tp != null ? roundPx(d.tp) : null
     const c = checkSlTp(isBuy, sl, tp, price)
     if (c.slInvalid || c.tpInvalid) { onToast(tt('charts.ticket.slTpWrong'), 'error'); return }
-    if (slTooClose(sl, price)) { onToast(tt('order.slTooClose'), 'error'); return }
     const perr = checkPendingPrice(type, isBuy, price, q.bid, q.ask)
     if (perr) { onToast(tt(perr, { price: EMPTY }), 'error'); return }
     const volume = parseFloat(d.volume)

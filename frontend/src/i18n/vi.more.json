@@ -170,7 +170,6 @@
     "riskUnsupportedPair": "Cặp này chưa hỗ trợ tính khối lượng theo rủi ro. Vui lòng nhập khối lượng thủ công",
     "riskBelowMinLot": "Với mức rủi ro % đã chọn, khối lượng thấp hơn lot tối thiểu của mã này, và lot tối thiểu sẽ rủi ro cao hơn. Hãy tăng % rủi ro, đặt cắt lỗ gần hơn hoặc nhập khối lượng thủ công",
     "slWrongSide": "Stop Loss nằm sai phía so với giá hiện tại",
-    "slTooClose": "Stop Loss quá gần giá hiện tại (tối thiểu 0.05%)",
     "tpWrongSide": "Take Profit nằm sai phía so với giá hiện tại",
     "signalExpiresIn": "Tín hiệu hết hạn sau",
     "signalExpiredInModal": "Tín hiệu này vừa hết hạn, không thể giao dịch nữa",
