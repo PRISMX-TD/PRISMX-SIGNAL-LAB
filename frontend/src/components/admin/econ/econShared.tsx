@@ -1,6 +1,6 @@
 // 财经日历的共用小工具：管理台日历页和仪表盘「今日财经」卡片都用。
 // Shared calendar helpers for the admin calendar and the dashboard today card.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { EconGroup, EconValue } from '../../../api/econTypes'
 import { measureZh, releaseZh } from './econNamesZh'
@@ -23,6 +23,53 @@ export function weekStartOf(d: Date): Date {
 
 export function filled(v: number | string | null | undefined): boolean {
   return v !== null && v !== undefined && v !== ''
+}
+
+// ---- 自动刷新（2026-12-04）/ auto refresh ----
+// 公布前 1 分钟到公布后 15 分钟内、还有带预期 / 前值却没公布值的橙 / 红数据：每 10 秒拉一次；平时每 2 分钟。
+// 页面在后台时不拉，切回来（超过 10 秒没拉过）立刻拉一次。
+// From 1 min before to 15 min after an orange / red release that still lacks figures: every 10 s;
+// otherwise every 2 min. Paused while hidden; refreshes on return when the last fetch is over 10 s old.
+export const ECON_HOT_REFRESH_MS = 10_000
+export const ECON_IDLE_REFRESH_MS = 120_000
+const HOT_BEFORE_MS = 60_000
+const HOT_AFTER_MS = 15 * 60_000
+
+export function econHot(items: readonly EconGroup[] | null | undefined, now: number): boolean {
+  return (items ?? []).some((g) => {
+    if (!g.at || g.status === 'cancelled' || g.importance < 2) return false
+    const at = new Date(g.at).getTime()
+    if (at < now - HOT_AFTER_MS || at > now + HOT_BEFORE_MS) return false
+    if (at > now) return true
+    return g.values.some((v) => !filled(v.actual) && (filled(v.consensus) || filled(v.previous)))
+  })
+}
+
+export function useEconAutoRefresh(items: readonly EconGroup[] | null | undefined, refresh: () => void) {
+  const state = useRef({ items, refresh, last: Date.now() })
+  state.current.items = items
+  state.current.refresh = refresh
+  useEffect(() => {
+    const run = () => {
+      state.current.last = Date.now()
+      state.current.refresh()
+    }
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return
+      const now = Date.now()
+      const every = econHot(state.current.items, now) ? ECON_HOT_REFRESH_MS : ECON_IDLE_REFRESH_MS
+      if (now - state.current.last >= every) run()
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - state.current.last > ECON_HOT_REFRESH_MS) run()
+    }
+    const id = window.setInterval(tick, 5_000)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 }
 
 /** 到某一时刻的倒计时，自己每秒走一次，不带动父组件重渲染。超过一天显示「几天几小时」。

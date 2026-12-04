@@ -55,7 +55,7 @@ GOOD_CONTENT = {
 def _no_tradingview(monkeypatch):
     # 不发外部请求：TradingView 兜底默认返回空 / no outbound call: the fallback sees no events
     monkeypatch.setattr(tradingview, "fetch_events", lambda *a, **k: [])
-    loop._last_tv.update(recent=0.0, old=0.0)
+    loop._last_tv.update(hot=0.0, recent=0.0, old=0.0)
 
 
 @pytest.fixture
@@ -706,10 +706,10 @@ def test_tradingview_match_is_strict():
     at = NOW - timedelta(hours=1)
     ev = [_tv("ISM Services PMI", at, 55.8, 54.5), _tv("ISM Services New Orders", at, 61.9, 55.9),
           _tv("S&P Global Services PMI Final", at - timedelta(minutes=15), 52.0, 54.5),
-          _tv("ISM Services Prices", at, 68.5, 70)]
+          _tv("ISM Services Prices", at, 68.5, 73000)]
     assert tradingview.match("USA", at, ISM[0], ev) == "55.8"
     assert tradingview.match("USA", at, ISM[1], ev) == "61.9"
-    assert tradingview.match("USA", at, ISM[2], ev) is None          # 前值对不上 / previous disagrees
+    assert tradingview.match("USA", at, ISM[2], ev) is None          # 量级不同 / different scale
     assert tradingview.match("CAN", at, ISM[0], ev) is None          # 国家不同 / other country
     assert tradingview.match("USA", at + timedelta(minutes=30), ISM[0], ev) is None   # 时间不同 / other time
     # 没前值可比：名字完全一致且是指数才收 / no previous: only an exact name on an index
@@ -757,3 +757,42 @@ def test_tradingview_error_does_not_break_the_pass(enabled, monkeypatch):
         raise tradingview.TradingViewError("down")
     monkeypatch.setattr(tradingview, "fetch_events", boom)
     assert loop.run_tradingview(db, store.get_settings(db), NOW)["filled"] == 0
+
+
+def test_tradingview_tolerates_a_revised_previous_on_an_exact_name():
+    at = NOW - timedelta(minutes=5)
+    nfp = {"measure": "nonfarm_payrolls_change", "unit": "thousands", "consensus": "90", "previous": "165"}
+    ev = [_tv("Nonfarm Payrolls Change", at, -6, 144)]
+    assert tradingview.match("USA", at, nfp, ev) == "-6"
+    # 名字不完全一致时不容忍 / no tolerance for a fuzzy name
+    assert tradingview.match("USA", at, nfp, [_tv("Nonfarm Payrolls Private Change", at, -6, 144)]) is None
+
+
+def test_tradingview_fills_missing_figures_in_a_partly_published_row(enabled, monkeypatch):
+    db = enabled
+    at = NOW - timedelta(minutes=5)
+    vals = [{"measure": "unemployment_rate", "unit": "percent", "previous": "4.1", "actual": "4.0"},
+            {"measure": "nonfarm_payrolls_change", "unit": "thousands", "consensus": "90", "previous": "165"}]
+    store.upsert_releases(db, [_release("emp", at=at, name="Employment report", family="labour",
+                                        status="published", values=vals)], NOW)
+    db.commit()
+    monkeypatch.setattr(tradingview, "fetch_events", lambda *a: [_tv("Nonfarm Payrolls Change", at, -6, 144)])
+    assert loop.run_tradingview(db, store.get_settings(db), NOW)["filled"] == 1
+    v = {x["measure"]: x for x in store.values_of(db.get(EconRelease, "emp"))}
+    assert v["nonfarm_payrolls_change"]["actual"] == "-6" and v["unemployment_rate"]["actual"] == "4.0"
+
+
+def test_loop_is_hot_around_a_release_until_figures_land(enabled):
+    db = enabled
+    cfg = store.get_settings(db)
+    store.upsert_releases(db, [_release("r1", at=NOW + timedelta(seconds=30), values=RETAIL)], NOW)
+    db.commit()
+    assert loop.is_hot(db, cfg, NOW)                                   # 马上公布 / imminent
+    assert not loop.is_hot(db, cfg, NOW - timedelta(minutes=5))        # 还早 / not yet
+    later = NOW + timedelta(minutes=3)
+    assert loop.is_hot(db, cfg, later)                                 # 刚公布、没值 / just out, missing
+    store.upsert_releases(db, [_release("r1", at=NOW + timedelta(seconds=30), status="published",
+                                        values=[dict(v, actual="0.6") for v in RETAIL])], later)
+    db.commit()
+    assert not loop.is_hot(db, cfg, later)                             # 有值了 / landed
+    assert not loop.is_hot(db, cfg, NOW + timedelta(minutes=20))

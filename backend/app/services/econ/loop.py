@@ -8,8 +8,9 @@
 4. 写预案：未来 24 小时内的中高重要度组（DeepSeek 高峰时段只写 6 小时内的），每轮最多 3 组，
    受每日调用上限约束。
 5. 公布值到了：给预案记上命中的情景（不调模型）。
-7. 兜底（2026-12-04）：已过公布时间仍没有公布值的，去 TradingView 公开日历补（见 econ/tradingview.py）。
-   最近 2 小时内的每分钟查一次，更早的（3 天内）每 15 分钟一次；免费、不花 Narwhal 额度。
+7. 兜底（2026-12-04）：已过公布时间仍缺公布值的项，去 TradingView 公开日历补（见 econ/tradingview.py）。
+   公布后 15 分钟内每 15 秒、2 小时内每分钟、3 天内每 15 分钟查一次；免费、不花 Narwhal 额度。
+8. 提速：公布前 1 分钟到公布后 15 分钟内还有缺值的中高重要度数据时，循环 10 秒一轮（平时 30 秒）。
 6. 红色数据公布前 30 分钟推送提醒（2026-11-23，rev 54；还要求「对用户开放」和「提醒」两个开关）。
 
 Calendar loop (leader worker only), every 30s: hourly schedule sync, post-release re-checks at
@@ -124,34 +125,65 @@ def run_checks(db, cfg: dict, now: datetime) -> dict:
     return {"checked": len(due), "calls": calls}
 
 
-# TradingView 兜底 / TradingView fallback
+# TradingView 兜底（2026-12-04）/ TradingView fallback
+# 按「离公布多久」分三档查：15 分钟内每 15 秒（这时循环也提速到 10 秒一轮，见 HOT_*），2 小时内每分钟，
+# 3 天内每 15 分钟。只看「还缺公布值的那几项」，一行里有的项有值、有的没有也会补（例：非农那份报告）。
+# Three tiers by time since release: within 15 min every 15 s (the loop also speeds up to 10 s, see
+# HOT_*), within 2 h every minute, within 3 days every 15 min. Works per missing figure, so a row
+# with some figures filled and others not still gets the rest.
+TV_HOT = timedelta(minutes=15)
+TV_HOT_EVERY = 15
 TV_RECENT = timedelta(hours=2)
 TV_RECENT_EVERY = 60
 TV_OLD_EVERY = 900
 TV_LOOKBACK = timedelta(days=3)
-_last_tv = {"recent": 0.0, "old": 0.0}
+_last_tv = {"hot": 0.0, "recent": 0.0, "old": 0.0}
+
+# 公布前后循环提速：公布前 1 分钟到公布后 15 分钟内还有缺公布值的，10 秒一轮
+# Speed the loop up around releases: from 1 min before to 15 min after, while figures are missing
+HOT_LOOP_SECONDS = 10
+HOT_BEFORE = timedelta(minutes=1)
+
+
+def _missing_measures(row: EconRelease) -> list[dict]:
+    return [v for v in store.values_of(row) if v.get("actual") in (None, "")]
 
 
 def missing_actuals(db, cfg: dict, now: datetime, since: datetime) -> list[EconRelease]:
-    return (db.query(EconRelease)
+    """[since, 现在-1分钟] 里还有缺公布值的项的发布。/ Releases in the window with a figure still missing."""
+    rows = (db.query(EconRelease)
             .filter(EconRelease.at.isnot(None), EconRelease.at >= since, EconRelease.at <= now - CHECK_OFFSETS[0],
-                    EconRelease.has_actual.is_(False), EconRelease.status != "cancelled",
-                    EconRelease.values_json != "[]", EconRelease.country.in_(cfg["countries"]))
+                    EconRelease.status != "cancelled", EconRelease.values_json != "[]",
+                    EconRelease.country.in_(cfg["countries"]))
             .all())
+    return [r for r in rows if _missing_measures(r)]
+
+
+def is_hot(db, cfg: dict, now: datetime) -> bool:
+    """马上要公布，或刚公布 15 分钟内还缺公布值？是就让循环提速。
+    A release is imminent, or one from the last 15 minutes still lacks figures: speed the loop up."""
+    rows = (db.query(EconRelease)
+            .filter(EconRelease.at.isnot(None), EconRelease.at >= now - TV_HOT, EconRelease.at <= now + HOT_BEFORE,
+                    EconRelease.status != "cancelled", EconRelease.values_json != "[]",
+                    EconRelease.importance >= rules.MEDIUM, EconRelease.country.in_(cfg["countries"]))
+            .all())
+    return any(r.at > now or _missing_measures(r) for r in rows)
 
 
 def run_tradingview(db, cfg: dict, now: datetime, force: bool = False) -> dict:
-    """已过公布时间还没公布值的，去 TradingView 补。返回补上的项数。
-    Fill actuals Narwhal has not delivered from TradingView. Returns how many figures were filled."""
+    """已过公布时间还缺公布值的项，去 TradingView 补。返回补上的项数。
+    Fill figures Narwhal has not delivered from TradingView. Returns how many were filled."""
     t = time.time()
     if force or t - _last_tv["old"] >= TV_OLD_EVERY:
-        since, kinds = now - TV_LOOKBACK, ("recent", "old")
+        since, tiers = now - TV_LOOKBACK, ("hot", "recent", "old")
     elif t - _last_tv["recent"] >= TV_RECENT_EVERY:
-        since, kinds = now - TV_RECENT, ("recent",)
+        since, tiers = now - TV_RECENT, ("hot", "recent")
+    elif t - _last_tv["hot"] >= TV_HOT_EVERY:
+        since, tiers = now - TV_HOT, ("hot",)
     else:
         return {"filled": 0}
     rows = missing_actuals(db, cfg, now, since)
-    for k in kinds:
+    for k in tiers:
         _last_tv[k] = t
     if not rows:
         return {"filled": 0}
@@ -165,9 +197,7 @@ def run_tradingview(db, cfg: dict, now: datetime, force: bool = False) -> dict:
         return {"filled": 0, "error": str(exc)}
     filled, groups = 0, set()
     for r in rows:
-        for v in store.values_of(r):
-            if v.get("actual") not in (None, ""):
-                continue
+        for v in _missing_measures(r):
             actual = tradingview.match(r.country, r.at, v, events)
             if actual is None:
                 continue
@@ -418,6 +448,10 @@ def run_once(force_sync: bool = False) -> dict:
                 logger.exception("econ alerts failed")
             out["outcomes"] = stamp_pending_outcomes(db, now)
             out["previews"] = run_previews(db, cfg, now)
+            try:
+                out["hot"] = is_hot(db, cfg, now)
+            except Exception:  # noqa: BLE001 —— 判断失败就按平常节奏 / fall back to the normal pace
+                logger.warning("econ hot check failed", exc_info=True)
         return out
     finally:
         db.close()
@@ -430,8 +464,10 @@ async def econ_calendar_loop() -> None:
     await asyncio.sleep(20)
     while True:
         loop_health.beat("econ_calendar")
+        out: dict = {}
         try:
-            await run_in_threadpool(run_once)
+            out = await run_in_threadpool(run_once) or {}
         except Exception:
             logger.exception("econ_calendar_loop error")
-        await asyncio.sleep(LOOP_INTERVAL_SECONDS)
+        # 公布前后提速到 10 秒一轮（2026-12-04）/ 10 s passes around releases
+        await asyncio.sleep(HOT_LOOP_SECONDS if out.get("hot") else LOOP_INTERVAL_SECONDS)

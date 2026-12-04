@@ -7,7 +7,7 @@ Narwhal 偶尔一直 pending_capture 不给公布值（例：2026-12-03 美国 I
 匹配从严，宁可漏不可错：
 - 国家一致、时刻相差 ≤ 10 分钟；
 - 指标名分词后的重合度 ≥ 0.75，且最佳候选唯一；
-- 两边都有前值时，前值要一致（容差 0.5%，也顺带挡住了单位 / 量级不同）；
+- 两边都有前值时，前值要一致（容差 0.5%，也顺带挡住了单位 / 量级不同）；名字完全一致的容忍前值修正（差 ≤ 50%）；
   没有前值可比时，只接受名字完全对上、单位是百分比或指数的。
 
 Fallback source for actuals: TradingView's public economic-calendar JSON. Releases past their time
@@ -65,6 +65,16 @@ def _num(x) -> float | None:
 
 def _same(a: float, b: float) -> bool:
     return abs(a - b) <= max(abs(a), abs(b), 1e-9) * PREV_TOLERANCE + 1e-9
+
+
+REVISION_TOLERANCE = 0.5
+
+
+def _revision(a: float, b: float) -> bool:
+    """前值修正的幅度：相差不超过较大者的一半（或两者都很小时差 ≤ 50）。
+    Plausible revision: within half of the larger magnitude (or within 50 when both are small)."""
+    diff = abs(a - b)
+    return diff <= max(abs(a), abs(b)) * REVISION_TOLERANCE or (max(abs(a), abs(b)) < 100 and diff <= 50)
 
 
 def _fmt(x: float) -> str:
@@ -130,12 +140,13 @@ def match(country: str, at: datetime, value: dict, events: list[dict]) -> str | 
     if len(scored) > 1 and (scored[1][0], scored[1][1]) == (best[0], best[1]):
         return None   # 两个一样好的候选，拿不准 / ambiguous
     e = best[2]
+    exact = best[0] == 1.0 and best[1] == 0
     ours_prev, their_prev = _num(value.get("previous")), _num(e.get("previous"))
     if ours_prev is not None and their_prev is not None:
-        if not _same(ours_prev, their_prev):
+        # 名字完全一致时容忍前值修正（例：非农 165 → 144），但量级要一致（挡住 K / 原值之差）
+        # An exact name tolerates a revised previous (payrolls 165 → 144) as long as the scale agrees
+        if not (_same(ours_prev, their_prev) or (exact and _revision(ours_prev, their_prev))):
             return None
-    else:
-        exact = best[0] == 1.0 and best[1] == 0
-        if not exact or (value.get("unit") or "") not in ("percent", "index"):
-            return None
+    elif not exact or (value.get("unit") or "") not in ("percent", "index"):
+        return None
     return _fmt(float(_num(e.get("actual"))))

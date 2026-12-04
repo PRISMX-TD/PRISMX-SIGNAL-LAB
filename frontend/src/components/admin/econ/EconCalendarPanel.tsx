@@ -14,7 +14,7 @@ import Switch from '../../Switch'
 import { segBtn } from '../../../utils/segBtn'
 import { useToast } from '../../../utils/useToast'
 import EconWeekView from './EconWeekView'
-import { addDays, weekStartOf, ymd } from './econShared'
+import { addDays, weekStartOf, ymd, useEconAutoRefresh } from './econShared'
 
 const LEVELS_KEY = 'econ.impactLevels'
 
@@ -78,8 +78,9 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
   // 后端按 UTC 日期取数，本地一周可能跨进前后一天的 UTC 日期，所以前后各多取一天再在前端按本地日期筛。
   // The backend slices by UTC date; fetch a day either side and filter by local date here.
   const fetchStart = ymd(addDays(week, -1))
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet：自动刷新用，不转圈、出错不弹提示 / quiet: auto refresh, no spinner, no error toast
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true)
     try {
       if (!isAdmin) {
         setItems((await econApi.calendar(fetchStart, 9, 1)).items)
@@ -90,12 +91,15 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
       setCountries(st.settings.countries.join(', '))
       setItems(cal.items)
     } catch (e) {
-      fail(e)
+      if (!quiet) fail(e)
     } finally {
-      setLoading(false)
+      if (!quiet) setLoading(false)
       setReady(true)
     }
   }, [fetchStart, fail, isAdmin])
+
+  // 公布前后每 10 秒、平时每 2 分钟自动刷新 / 10 s around releases, else every 2 min
+  useEconAutoRefresh(items, () => void load(true))
 
   // 周末打开时，这一周已经没有还没公布的橙 / 红数据了：自动翻到下一周。只在刚进来、地址里没指定
   // 日期时做一次，之后用户自己翻周不再干预。

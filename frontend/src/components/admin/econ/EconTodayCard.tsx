@@ -9,15 +9,14 @@
 // what is still ahead.
 // 游客预览首页也放这张卡（2026-11-26）：传 source 换成公开接口 /public/preview/econ，点击由游客门拦成注册弹窗。
 // The guest preview home shows it too: `source` swaps in the public endpoint; clicks hit the guest gate.
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { econApi } from '../../../api/client'
 import type { EconGroup } from '../../../api/econTypes'
-import { Countdown, Impact, addDays, dayKey, filled, fmtNum, isPast, rowsOf, ymd, type Row } from './econShared'
+import { Countdown, Impact, addDays, dayKey, filled, fmtNum, isPast, rowsOf, useEconAutoRefresh, ymd, type Row } from './econShared'
 
 const MAX_ROWS = 7
-const REFRESH_MS = 5 * 60_000
 const SHOWN_LEVELS: ReadonlySet<number> = new Set([2, 3])
 
 type Entry = { g: EconGroup; row: Row; past: boolean }
@@ -35,24 +34,26 @@ export default function EconTodayCard({ source = signedInLoad }: { source?: Econ
   const [items, setItems] = useState<EconGroup[] | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
-  useEffect(() => {
-    let alive = true
-    const load = async () => {
-      try {
-        const cal = await source()
-        // 管理员关掉「对用户开放」时整张卡不显示 / hidden entirely while "open to users" is off
-        if (alive) setItems(cal.public ? cal.items : null)
-      } catch {
-        /* 仪表盘上不为这张卡报错，下一轮再试 / stay quiet on the dashboard, retry next round */
-      }
-    }
-    void load()
-    const id = window.setInterval(load, REFRESH_MS)
-    return () => {
-      alive = false
-      window.clearInterval(id)
+  const load = useCallback(async (isAlive: () => boolean = () => true) => {
+    try {
+      const cal = await source()
+      // 管理员关掉「对用户开放」时整张卡不显示 / hidden entirely while "open to users" is off
+      if (isAlive()) setItems(cal.public ? cal.items : null)
+    } catch {
+      /* 仪表盘上不为这张卡报错，下一轮再试 / stay quiet on the dashboard, retry next round */
     }
   }, [source])
+
+  useEffect(() => {
+    let alive = true
+    void load(() => alive)
+    return () => {
+      alive = false
+    }
+  }, [load])
+
+  // 公布前后每 10 秒、平时每 2 分钟（2026-12-04 前固定 5 分钟）/ 10 s around releases, else 2 min (was 5 min)
+  useEconAutoRefresh(items, () => void load())
 
   // 半分钟走一次「现在」：到点后行变暗、箭头换到下一项 / dimming and the arrow follow the clock
   useEffect(() => {
