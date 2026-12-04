@@ -180,8 +180,8 @@ const LEGACY_ORDER = ['ma', 'ema', 'boll', 'donch', 'vwap', 'st', 'sar', 'rsi', 
 
 export function migrateLegacy(flagsRaw: unknown, settingsRaw: unknown): IndLayout {
   const flags = obj(flagsRaw)
-  // 旧默认：只开成交量 / legacy default: volume only
-  const on = (k: string) => (k in flags ? flags[k] === true : k === 'volume')
+  // 默认什么指标都不加载，只认用户明确打开过的 / default: no indicators, only ones the user explicitly turned on
+  const on = (k: string) => flags[k] === true
   const s: IndicatorSettings = mergeIndicatorSettings(DEFAULT_INDICATOR_SETTINGS, obj(settingsRaw) as Partial<IndicatorSettings>)
   const list: IndInstance[] = []
   const panes: IndPane[] = []
