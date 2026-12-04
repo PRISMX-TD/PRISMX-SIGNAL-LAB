@@ -26,7 +26,7 @@ import PageHead from '../components/PageHead'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { bridgeVersionApi, gatewayApi } from '../api/client'
-import { BRIDGE_DOWNLOAD_URL, BRIDGE_FILENAME } from '../api/bridgeDownload'
+import { BRIDGE_DOWNLOAD_URL, BRIDGE_FILENAME, BRIDGE_OPEN } from '../api/bridgeDownload'
 import { useLive } from '../store/live'
 import { localizeApiError } from '../api/utils'
 import PartnerBrokerCard, { usePartnerBroker } from '../components/PartnerBrokerCard'
@@ -82,7 +82,7 @@ export default function BindPage() {
   const [bridgeVersion, setBridgeVersion] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
-    bridgeVersionApi.status().then((r) => { if (alive && r.latest) setBridgeVersion(r.latest) }).catch(() => {})
+    if (BRIDGE_OPEN) bridgeVersionApi.status().then((r) => { if (alive && r.latest) setBridgeVersion(r.latest) }).catch(() => {})
     return () => { alive = false }
   }, [])
 
@@ -329,6 +329,7 @@ export default function BindPage() {
             Bridge entry, collapsed by default. Native <details> rather than
             useState: no extra state needed, and the browser already provides the
             keyboard affordance and click-the-heading-to-expand semantics. */}
+        {BRIDGE_OPEN && (
         <details className="card glass bind-bridge">
           <summary>
             <span className="min-w-0">
@@ -376,6 +377,7 @@ export default function BindPage() {
             <p className="bind-platform">{t('download.platform')}</p>
           </div>
         </details>
+        )}
       </div>
     </div>
   )

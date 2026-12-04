@@ -31,6 +31,7 @@
 // This card adds no new strings: the three steps reuse the download page's
 // existing download.g1~g4, which were written for exactly this and simply never
 // appeared anywhere the user reaches first.
+import { BRIDGE_OPEN } from '../api/bridgeDownload'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useLive } from '../store/live'
@@ -105,12 +106,14 @@ export default function OnboardingCard() {
       {/* 桥接程序：留一行给非合作券商的用户，但不再占据一个步骤位。
           The bridge keeps one line for non-partner-broker users, but no longer
           occupies a numbered step. */}
+      {BRIDGE_OPEN && (
       <p className="mt-4 border-t border-white/10 pt-3 text-xs leading-relaxed text-neutral-500">
         {t('onboarding.bridgeNote', { name: brokerName })}{' '}
         <Link to="/download" className="text-prism-300 underline-offset-2 transition hover:underline">
           {t('onboarding.bridgeCta')} →
         </Link>
       </p>
+      )}
     </section>
   )
 }

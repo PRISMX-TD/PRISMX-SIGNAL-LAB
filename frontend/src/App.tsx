@@ -9,6 +9,7 @@ import {
 } from './guest/homeMode'
 import { browserLangs, isPublicCompPath, pickPublicLang } from './utils/publicLang'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BRIDGE_OPEN } from './api/bridgeDownload'
 import { NavPendingBar, NavPendingRouter } from './components/NavPendingRouter'
 import { loggedOutRedirect } from './utils/loggedOutRedirect'
 import { adminTargetForDesk } from './components/admin/console/sections'
@@ -606,7 +607,7 @@ export default function App() {
               <Route path="/app/strategy/:id" element={<StrategyGuidePage />} />
               <Route path="/charts" element={<ChartsPage />} />
               <Route path="/bind" element={<BindPage />} />
-              <Route path="/bind/bridge" element={<BridgePage />} />
+              <Route path="/bind/bridge" element={BRIDGE_OPEN ? <BridgePage /> : <Navigate to="/bind" replace />} />
               <Route path="/orders" element={<OrdersPage />} />
               {/* 自定义策略：已对全体登录用户开放（2026-07 起）。登录即可进入
                   页面，PRO 专属开关与每用户策略数上限在后端按端点校验（见
@@ -672,7 +673,7 @@ export default function App() {
               <Route path="/u/:publicId" element={<ProfilePage />} />
               <Route path="/upgrade" element={<UpgradePage />} />
               <Route path="/account" element={<AccountPage />} />
-              <Route path="/download" element={<DownloadPage />} />
+              <Route path="/download" element={BRIDGE_OPEN ? <DownloadPage /> : <Navigate to="/bind" replace />} />
               <Route path="/app-download" element={<AppDownloadPage />} />
               <Route path="/support" element={<SupportPage />} />
               <Route path="/announcements" element={<AnnouncementsPage />} />
