@@ -15,6 +15,23 @@ namespace Prismx.Mt5Gateway
     {
         // --- MT5 连接 ---
         public string Server = "";
+
+        // --- 接入服务器自动切换(见 ServerPool.cs)---
+        // servers:自动轮换的名单,按优先顺序,逗号分隔,每项 "名字=地址" 或 "地址"。
+        // 留空 = 只用 server 这一台(旧行为)。填了 servers 时 server 可以不填。
+        // Auto-rotation list in priority order: "name=address" or "address", comma
+        // separated. Empty = just `server` (old behaviour).
+        public List<AccessServer> Servers = new List<AccessServer>();
+        // 紧急备用:默认不连,emergency_failover = true 才加入轮换。
+        // Emergency spares: never connected unless emergency_failover = true.
+        public List<AccessServer> EmergencyServers = new List<AccessServer>();
+        public bool EmergencyFailover = false;
+        // 同一台连续失败几次换下一台。/ Consecutive failures before moving on.
+        public int FailoverAfter = 3;
+        // 连上后撑过这么多秒才算这台是好的;更短就断的会话和连不上同样计数。
+        // A session must last this long to count as healthy.
+        public int StableSessionSec = 60;
+
         public ulong ManagerLogin;
         public string ManagerPassword = "";
 
@@ -176,6 +193,21 @@ namespace Prismx.Mt5Gateway
                     case "server":
                         cfg.Server = val;
                         break;
+                    case "servers":
+                        cfg.Servers = ParseServers(val, false);
+                        break;
+                    case "emergency_servers":
+                        cfg.EmergencyServers = ParseServers(val, true);
+                        break;
+                    case "emergency_failover":
+                        cfg.EmergencyFailover = ParseBoolLoose(val);
+                        break;
+                    case "failover_after":
+                        cfg.FailoverAfter = ParseInt(val, 3, 1, 20);
+                        break;
+                    case "stable_session_sec":
+                        cfg.StableSessionSec = ParseInt(val, 60, 0, 3600);
+                        break;
                     case "manager_login":
                         ulong login;
                         if (ulong.TryParse(val, out login))
@@ -293,6 +325,24 @@ namespace Prismx.Mt5Gateway
             return fallback;
         }
 
+        private static List<AccessServer> ParseServers(string val, bool emergency)
+        {
+            var list = new List<AccessServer>();
+            foreach (string tok in (val ?? "").Split(','))
+            {
+                AccessServer s = AccessServer.Parse(tok, emergency);
+                if (s != null)
+                    list.Add(s);
+            }
+            return list;
+        }
+
+        private static bool ParseBoolLoose(string val)
+        {
+            string v = (val ?? "").Trim().ToLowerInvariant();
+            return v == "1" || v == "true" || v == "yes" || v == "on";
+        }
+
         private static int ParseInt(string val, int fallback, int min, int max)
         {
             int v;
@@ -304,8 +354,25 @@ namespace Prismx.Mt5Gateway
 
         private void Validate()
         {
-            if (string.IsNullOrEmpty(Server))
-                throw new Exception("配置缺少 server");
+            // servers 没填就用 server 这一台;填了 servers 而 server 没填,server 取名单第一台
+            // (自检/日志里还在用它显示)。server 填了但不在名单里:放到名单最前,
+            // 以 server 为准,免得改了 server 却被旧名单盖掉。
+            // No `servers`: the list is just `server`. `server` missing: it becomes the
+            // first listed one. `server` not in the list: it goes first.
+            if (Servers.Count == 0)
+            {
+                if (string.IsNullOrEmpty(Server))
+                    throw new Exception("配置缺少 server");
+                Servers.Add(new AccessServer { Address = Server });
+            }
+            else if (string.IsNullOrEmpty(Server))
+            {
+                Server = Servers[0].Address;
+            }
+            else if (!Servers.Exists(x => string.Equals(x.Address, Server, StringComparison.OrdinalIgnoreCase)))
+            {
+                Servers.Insert(0, new AccessServer { Address = Server });
+            }
 
             if (ManagerLogin == 0)
                 throw new Exception("配置缺少 manager_login");

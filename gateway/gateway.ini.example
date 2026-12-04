@@ -7,6 +7,20 @@
 # MT5 服务器地址(填券商提供的 Manager 接入地址)
 server = mt5server.example.com:443
 
+# 接入服务器自动切换(见 ServerPool.cs)。券商通常有多台接入服务器(MT5 终端
+# 「重新扫描网络」里列的那些),地址各不相同、数据与下单完全一样。
+# servers:自动轮换名单,按优先顺序,"名字=地址" 逗号分隔。留空 = 只用上面的 server。
+# 同一台连续失败 failover_after 次(连不上,或连上不到 stable_session_sec 秒又断)
+# 就换下一台;别的连接刚在某台连上过,失败的连接直接跟过去。不会自动切回,
+# 重启网关回到名单第一台。
+# emergency_servers:紧急备用,默认不连;emergency_failover = true 才加入轮换。
+# 地址怎么查:MT5 终端 config/servers.dat 解码,或问券商。
+#servers = LD1=192.109.17.69:443, LD2=149.5.84.144:443
+#emergency_servers = HK4=8.212.24.85:443, JP5=8.222.89.146:443
+#emergency_failover = false
+#failover_after = 3
+#stable_session_sec = 60
+
 # Manager 账号
 manager_login = 12345
 manager_password = 请填真实密码

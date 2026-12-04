@@ -444,6 +444,9 @@ namespace Prismx.Mt5Gateway
                     // 累计因查询通道全忙回过多少次 503 read_busy(读接口不再溢到交易连接)。
                     // Total read_busy 503s (reads no longer spill onto the trading link).
                     .Field("readBusyCount", (uint)Thread.VolatileRead(ref _readBusyCount))
+                    // 接入服务器自动切换:名单、每条连接此刻连在哪台、累计切换次数(见 ServerPool.cs)。
+                    // Access-server failover: list, where each connection is, switch count.
+                    .With(_link.WriteAccessServers)
                     // 支持 /positions-batch、/accounts-batch、/deals-batch 与 GET /trade/result。
                     // 后端据此决定是否走批量;旧网关没有这个字段 = 不支持。
                     // Supports the batch read endpoints and GET /trade/result; absent on old builds.

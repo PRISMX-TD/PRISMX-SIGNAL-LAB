@@ -1168,6 +1168,55 @@ namespace Prismx.Mt5Gateway
         public Mt5Link(Config cfg)
         {
             _cfg = cfg;
+            _servers = new ServerPool(cfg);
+            _tradeCursor = _servers.NewCursor("交易连接");
+        }
+
+        /// <summary>接入服务器名单与各连接的位置(见 ServerPool.cs)。/ Access-server failover state.</summary>
+        private readonly ServerPool _servers;
+        private readonly ServerCursor _tradeCursor;
+
+        internal ServerPool AccessServers
+        {
+            get { return _servers; }
+        }
+
+        internal ServerCursor TradeCursor
+        {
+            get { return _tradeCursor; }
+        }
+
+        /// <summary>/health 的 accessServers 段。/ The accessServers block of /health.</summary>
+        internal void WriteAccessServers(JsonWriter j)
+        {
+            j.BeginObject("accessServers")
+                .Field("switches", (uint)_servers.Switches)
+                .Field("failoverAfter", (uint)_servers.FailoverAfter)
+                .Field("emergencyEnabled", _cfg.EmergencyFailover)
+                .Field("allDown", _servers.AllDown);
+
+            j.BeginArray("servers");
+            foreach (AccessServer s in _servers.Servers)
+                j.BeginObject().Field("name", s.Name ?? "").Field("address", s.Address)
+                    .Field("emergency", s.Emergency).EndObject();
+            j.EndArray();
+
+            j.BeginArray("connections");
+            foreach (ServerCursor c in _servers.Cursors)
+            {
+                AccessServer cur = c.Current;
+                j.BeginObject()
+                    .Field("owner", c.Owner)
+                    .Field("server", cur.Name ?? "")
+                    .Field("address", cur.Address)
+                    .Field("connected", c.Connected)
+                    .Field("consecutiveFails", (uint)c.ConsecutiveFails)
+                    .Field("switches", (uint)c.Switches)
+                    .Field("lastError", c.LastError)
+                    .EndObject();
+            }
+            j.EndArray();
+            j.EndObject();
         }
 
         public bool IsConnected
@@ -1226,7 +1275,16 @@ namespace Prismx.Mt5Gateway
                 {
                     try { Events.Publish("link", 0, j => j.Field("state", "down")); }
                     catch { }
+
+                    // 记到接入服务器游标上:够次数,下一次重连就换台。
+                    // Count it against the access server; enough drops move the next reconnect.
+                    _tradeCursor.NoteDropped("交易连接断开");
                 }
+            }
+            else if (!_connected)
+            {
+                // SDK 自己连回来了(OnConnect)。/ The SDK reconnected by itself.
+                _tradeCursor.NoteConnected();
             }
 
             _connected = value;
@@ -1305,8 +1363,9 @@ namespace Prismx.Mt5Gateway
             _sink = new ManagerSink(this);
             _manager.Subscribe(_sink);
 
-            // 首次连接失败直接抛出,让进程启动失败而不是带着坏连接跑起来
-            MTRetCode cres = ConnectOnce();
+            // 首次连接:名单里每台试一次,全都连不上才让进程启动失败。
+            // First connect: try each listed server once; fail startup only if all fail.
+            MTRetCode cres = ConnectFirstAvailable();
             if (cres != MTRetCode.MT_RET_OK)
                 throw new Exception("连接 MT5 失败:" + cres + " " + DescribeConnectError(cres));
 
@@ -1344,7 +1403,7 @@ namespace Prismx.Mt5Gateway
             // delay the HTTP listener at startup by up to 30s.
             if (_cfg.ReadChannels > 0)
             {
-                _reads = new ReadPool(_cfg);
+                _reads = new ReadPool(_cfg, _servers);
                 _readsKeeper = new Thread(ReadPoolLoop);
                 _readsKeeper.IsBackground = true;
                 _readsKeeper.Name = "mt5-read-channels";
@@ -1822,7 +1881,7 @@ namespace Prismx.Mt5Gateway
             _sink = new ManagerSink(this);
             _manager.Subscribe(_sink);
 
-            res = ConnectOnce();
+            res = ConnectFirstAvailable();
             if (res != MTRetCode.MT_RET_OK)
                 throw new Exception("连接失败:" + res + " " + DescribeConnectError(res));
 
@@ -1836,7 +1895,7 @@ namespace Prismx.Mt5Gateway
                 // 只订阅需要的数据,不用 PUMP_MODE_FULL:
                 // 全量推送会带来大量无用流量和内存占用。
                 MTRetCode res = _manager.Connect(
-                    _cfg.Server,
+                    _tradeCursor.Address,
                     _cfg.ManagerLogin,
                     _cfg.ManagerPassword,
                     null,
@@ -1847,10 +1906,42 @@ namespace Prismx.Mt5Gateway
                     ConnectTimeoutMs);
 
                 if (res == MTRetCode.MT_RET_OK)
+                {
+                    _tradeCursor.NoteConnected();
                     _connected = true;
+                    Log.Info("交易连接已连上 {0}", _tradeCursor.Current);
+                }
 
                 return res;
             }
+        }
+
+        /// <summary>
+        /// 启动时用:从名单第一台开始,每台试一次。密码/权限错误换哪台都一样,不再往下试。
+        /// Startup: try each listed server once, starting from the first. Auth errors
+        /// would be the same everywhere, so they stop the loop.
+        /// </summary>
+        private MTRetCode ConnectFirstAvailable()
+        {
+            MTRetCode res = MTRetCode.MT_RET_ERR_NETWORK;
+            for (int i = 0; i < _servers.Count; i++)
+            {
+                res = ConnectOnce();
+                if (res == MTRetCode.MT_RET_OK)
+                    return res;
+
+                Log.Error("交易连接连 {0} 失败:{1} {2}", _tradeCursor.Current, res, DescribeConnectError(res));
+
+                if (res.ToString().StartsWith("MT_RET_AUTH") || res == MTRetCode.MT_RET_ERR_PERMISSIONS)
+                    return res;
+
+                if (!_tradeCursor.ForceNext(res.ToString()))
+                    return res;
+
+                try { using (EnterGate()) { _manager.Disconnect(); } }
+                catch { }
+            }
+            return res;
         }
 
         public static string DescribeConnectError(MTRetCode res)
@@ -2498,7 +2589,7 @@ namespace Prismx.Mt5Gateway
                 }
                 else
                 {
-                    Log.Error("重连失败:{0} {1}", res, DescribeConnectError(res));
+                    Log.Error("重连失败({0}):{1} {2}", _tradeCursor.Current, res, DescribeConnectError(res));
 
                     // 密码/权限错误重试再勤也不会好,反而可能让券商按"反复登录失败"封 IP 或
                     // 账号。这类错误退到 5 分钟一次。
@@ -2507,7 +2598,16 @@ namespace Prismx.Mt5Gateway
                     string rc = res.ToString();
                     bool authFailure = rc.StartsWith("MT_RET_AUTH") ||
                         res == MTRetCode.MT_RET_ERR_PERMISSIONS;
-                    delaySec = authFailure ? 300 : Math.Min(delaySec * 2, ReconnectMaxDelaySec);
+
+                    // 同一台连续失败够次数就换下一台,换了马上连。
+                    // Enough failures on one server: move on and reconnect at once.
+                    if (_tradeCursor.NoteFailure(rc, authFailure))
+                    {
+                        delaySec = 1;
+                        _forcedDown = true;
+                    }
+                    else
+                        delaySec = authFailure ? 300 : Math.Min(delaySec * 2, ReconnectMaxDelaySec);
                 }
             }
         }

@@ -121,6 +121,13 @@ namespace Prismx.Mt5Gateway
 
         /// <summary>把一段已经写好的 JSON 当作数组元素原样放进去。
         /// Append an already-rendered JSON value as an array element.</summary>
+        /// <summary>Run a custom writer mid-chain.</summary>
+        public JsonWriter With(System.Action<JsonWriter> write)
+        {
+            write(this);
+            return this;
+        }
+
         public JsonWriter RawElement(string json)
         {
             Separate();

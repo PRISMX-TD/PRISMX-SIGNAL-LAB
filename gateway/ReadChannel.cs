@@ -52,7 +52,11 @@ namespace Prismx.Mt5Gateway
                 try
                 {
                     if (_owner._connected)
-                        Log.Warn("查询通道 #{0} 连接断开,查询暂回交易连接,稍后重连", _owner._id);
+                    {
+                        Log.Warn("查询通道 #{0} 连接断开({1}),查询暂回交易连接,稍后重连",
+                            _owner._id, _owner._cursor.Current);
+                        _owner.NoteDrop("SDK 报断线");
+                    }
                     _owner._connected = false;
                 }
                 catch { }
@@ -63,6 +67,15 @@ namespace Prismx.Mt5Gateway
 
         private readonly Config _cfg;
         private readonly int _id;
+
+        /// <summary>这条连接在接入服务器名单里的位置(见 ServerPool.cs)。卡死换新时由新通道接着用。
+        /// This channel's place in the access-server list; handed on when replaced.</summary>
+        private readonly ServerCursor _cursor;
+
+        internal ServerCursor Cursor
+        {
+            get { return _cursor; }
+        }
 
         /// <summary>这条连接自己的锁,与交易连接的 _gate 无关。/ This channel's own lock.</summary>
         internal readonly object Gate = new object();
@@ -129,10 +142,11 @@ namespace Prismx.Mt5Gateway
             _connected = false;
         }
 
-        public ReadChannel(Config cfg, int id)
+        public ReadChannel(Config cfg, int id, ServerCursor cursor)
         {
             _cfg = cfg;
             _id = id;
+            _cursor = cursor;
 
             // 必须从"现在"起算,不能留默认的 0:Environment.TickCount 在开机约 24.9 天后
             // 变成负数,TickCount - 0 < 0 会被当成"还没到重试时间",于是永远不去连
@@ -191,23 +205,35 @@ namespace Prismx.Mt5Gateway
                     _lastOkAt = Environment.TickCount;
                     _retryDelaySec = 5;
                     _loggedDown = false;
-                    Log.Info("查询通道 #{0} 已连接", _id);
+                    _cursor.NoteConnected();
+                    Log.Info("查询通道 #{0} 已连接({1})", _id, _cursor.Current);
                 }
                 else
                 {
+                    bool authFail = res.ToString().StartsWith("MT_RET_AUTH") ||
+                        res == MTRetCode.MT_RET_ERR_PERMISSIONS;
+
+                    // 同一台连续失败够次数就换下一台,换了就马上连,不再退避。
+                    // Enough failures on one server: move on and connect at once.
+                    if (_cursor.NoteFailure(res.ToString(), authFail))
+                    {
+                        _retryDelaySec = 5;
+                        _loggedDown = false;
+                        _nextRetryAt = Environment.TickCount;
+                        return;
+                    }
+
                     // 只在第一次失败时记 WARN,之后退避重试不刷屏;鉴权类错误退到 5 分钟,
                     // 免得被券商按反复登录失败封掉。
                     // Warn once, then back off quietly; auth errors back off to 5 min.
                     if (!_loggedDown)
                     {
                         _loggedDown = true;
-                        Log.Warn("查询通道 #{0} 连接失败:{1} {2}(查询继续走交易连接,后台重试)",
-                            _id, res, Mt5Link.DescribeConnectError(res));
+                        Log.Warn("查询通道 #{0} 连接失败({1}):{2} {3}(查询继续走交易连接,后台重试)",
+                            _id, _cursor.Current, res, Mt5Link.DescribeConnectError(res));
                     }
 
-                    bool auth = res.ToString().StartsWith("MT_RET_AUTH") ||
-                        res == MTRetCode.MT_RET_ERR_PERMISSIONS;
-                    _retryDelaySec = auth ? 300 : Math.Min(_retryDelaySec * 2, 60);
+                    _retryDelaySec = authFail ? 300 : Math.Min(_retryDelaySec * 2, 60);
                     _nextRetryAt = unchecked(Environment.TickCount + _retryDelaySec * 1000);
                 }
             }
@@ -216,9 +242,12 @@ namespace Prismx.Mt5Gateway
                 if (!_loggedDown)
                 {
                     _loggedDown = true;
-                    Log.Warn("查询通道 #{0} 连接异常:{1}", _id, ex.Message);
+                    Log.Warn("查询通道 #{0} 连接异常({1}):{2}", _id, _cursor.Current, ex.Message);
                 }
-                _nextRetryAt = unchecked(Environment.TickCount + 60000);
+                if (_cursor.NoteFailure("异常 " + ex.Message, false))
+                    _nextRetryAt = Environment.TickCount;
+                else
+                    _nextRetryAt = unchecked(Environment.TickCount + 60000);
             }
             finally
             {
@@ -311,7 +340,7 @@ namespace Prismx.Mt5Gateway
 
             // 只做请求-应答式查询,不需要服务器推任何数据。
             // Request/response queries only; nothing needs to be pumped.
-            return _manager.Connect(_cfg.Server, _cfg.ManagerLogin, _cfg.ManagerPassword,
+            return _manager.Connect(_cursor.Address, _cfg.ManagerLogin, _cfg.ManagerPassword,
                 null, CIMTManagerAPI.EnPumpModes.PUMP_MODE_NONE, ConnectTimeoutMs);
         }
 
@@ -320,10 +349,25 @@ namespace Prismx.Mt5Gateway
         internal void MarkBroken(MTRetCode why)
         {
             if (_connected)
-                Log.Warn("查询通道 #{0} 查询返回 {1},判定断开,稍后重连", _id, why);
+            {
+                Log.Warn("查询通道 #{0} 查询返回 {1}({2}),判定断开,稍后重连", _id, why, _cursor.Current);
+                NoteDrop(why.ToString());
+            }
 
             _connected = false;
             _nextRetryAt = unchecked(Environment.TickCount + 2000);
+        }
+
+        /// <summary>会话断了:记到游标上;够次数换了台就马上重连。
+        /// A session dropped: tell the cursor; reconnect at once if it moved.</summary>
+        private void NoteDrop(string why)
+        {
+            if (_cursor.NoteDropped(why))
+            {
+                _retryDelaySec = 5;
+                _loggedDown = false;
+                _nextRetryAt = Environment.TickCount;
+            }
         }
 
         public void Dispose()
@@ -396,12 +440,12 @@ namespace Prismx.Mt5Gateway
         /// Index of the reserved helper channel, -1 when none is reserved.</summary>
         private readonly int _helper;
 
-        public ReadPool(Config cfg)
+        public ReadPool(Config cfg, ServerPool servers)
         {
             _cfg = cfg;
             _channels = new ReadChannel[Math.Max(0, cfg.ReadChannels)];
             for (int i = 0; i < _channels.Length; i++)
-                _channels[i] = new ReadChannel(cfg, i + 1);
+                _channels[i] = new ReadChannel(cfg, i + 1, servers.NewCursor("查询通道 #" + (i + 1)));
 
             // 至少两条才单独留一条给交易路径:只有一条时留了,周期查询就没得用了。
             // Reserve one only with two or more; a lone channel must serve the polls too.
@@ -497,7 +541,11 @@ namespace Prismx.Mt5Gateway
                 return;
             }
 
-            ReadChannel fresh = new ReadChannel(_cfg, c.Id);
+            // 查询卡死多半是这台接入服务器出了问题(2026-12-04 凌晨就是 TIMEOUT 后卡住),
+            // 记一次失败,够次数新通道就会连到下一台。
+            // A stuck query usually means a bad access server: count it as a failure.
+            c.Cursor.NoteDropped("查询卡住 " + held + "ms");
+            ReadChannel fresh = new ReadChannel(_cfg, c.Id, c.Cursor);
             fresh.IsHelper = c.IsHelper;
             c.Abandon();
             _channels[slot] = fresh;

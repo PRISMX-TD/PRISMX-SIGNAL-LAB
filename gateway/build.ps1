@@ -108,6 +108,7 @@ try {
         "Idempotency.cs",
         "ReadChannel.cs",
         "EventRing.cs",
+        "ServerPool.cs",
         "Mt5Link.Fast.cs",
         "Mt5Link.Guard.cs",
         "Mt5Link.Reconcile.cs",
