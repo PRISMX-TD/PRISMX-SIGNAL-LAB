@@ -277,7 +277,7 @@ def econ_manual_actual(body: ManualActualIn, db: Session = Depends(get_db), admi
                  EconPreview.outcome_consensus: None, EconPreview.outcome_at: None}, synchronize_session=False)
         else:
             previews.apply_outcomes(db, [row.group_key], now)
-    log_change(db, admin.id, admin.id, f"econ_actual:{row.id}:{body.measure}", before, actual)
+    log_change(db, admin.id, admin.id, f"setting:econ_actual:{row.id}:{body.measure}", before, actual)
     db.commit()
     rows = db.query(EconRelease).filter(EconRelease.group_key == row.group_key).all() if row.group_key else [row]
     preview = db.query(EconPreview).filter(EconPreview.group_key == row.group_key).first() if row.group_key else None
