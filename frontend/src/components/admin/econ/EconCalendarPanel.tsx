@@ -356,6 +356,7 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
         focusKey={focusKey}
         initialDay={params.get('day')}
         admin={isAdmin}
+        onChanged={isAdmin ? () => void load() : undefined}
         emptyText={t(isAdmin ? 'admin.econ.emptyWeek' : 'econ.emptyWeek')}
         adminActions={
           isAdmin ? (

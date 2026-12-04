@@ -243,7 +243,7 @@ def _clean_values(raw) -> list[dict]:
         if not isinstance(v, dict) or not v.get("measure"):
             continue
         out.append({k: v[k] for k in ("measure", "concept", "unit", "transformation", "actual", "consensus",
-                                      "previous", "previous_revised_from", "provisional", "period", "value_status")
+                                      "previous", "previous_revised_from", "provisional", "period", "value_status", "source")
                     if k in v and v[k] is not None})
     return out
 
@@ -312,6 +312,12 @@ def upsert_releases(db: Session, releases: list[dict], now: datetime | None = No
         row.at = at
         row.date = r.get("date") if isinstance(r.get("date"), str) else (at.date().isoformat() if at else None)
         row.indicative = r.get("date_basis") == "indicative"
+        if not premature and row.values_json:
+            values = _keep_manual_actuals(values_of(row), values)
+            if status == "scheduled" and any(v.get("source") == MANUAL for v in values):
+                status = "published"
+                row.status = status
+        has_actual = any(v.get("actual") not in (None, "") for v in values)
         row.values_json = json.dumps(values, ensure_ascii=False)
         row.importance = rules.release_importance(country, row.family, row.name, values)
         row.group_key = group_key(country, at, row.family, row.name)
@@ -330,6 +336,57 @@ def upsert_releases(db: Session, releases: list[dict], now: datetime | None = No
     if premature_groups:
         stats["stalePreviewsDropped"] = _drop_stale_previews(db, premature_groups)
     return stats
+
+
+# 管理员手动补录的公布值（2026-12-04）：Narwhal 偶尔一直 pending_capture 不给公布值，管理员可以手填。
+# 存在 values_json 里那项的 actual 上，带 source="manual"。之后 Narwhal 同步过来：它也没有公布值就保留手填的；
+# 它有了就以 Narwhal 为准（source 去掉）。
+# Admin-entered actuals: Narwhal sometimes stays pending_capture. Stored on the value with
+# source="manual"; later syncs keep it while Narwhal still has no actual, and Narwhal wins once it does.
+MANUAL = "manual"
+
+
+def _keep_manual_actuals(old: list[dict], new: list[dict]) -> list[dict]:
+    manual = {v["measure"]: v for v in old if v.get("source") == MANUAL and v.get("actual") not in (None, "")}
+    if not manual:
+        return new
+    out = []
+    for v in new:
+        m = manual.get(v.get("measure"))
+        if m is not None and v.get("actual") in (None, ""):
+            v = {**{k: x for k, x in v.items() if k != "value_status"}, "actual": m["actual"], "source": MANUAL}
+        out.append(v)
+    return out
+
+
+def set_manual_actual(db: Session, row: EconRelease, measure: str, actual: str | None, now: datetime) -> bool:
+    """管理员手动填 / 清除一项的公布值（不提交）。返回这组是不是因此新有了公布值。
+    Admin sets / clears one measure's actual (no commit). Returns whether the row newly gained an actual."""
+    values = values_of(row)
+    target = next((v for v in values if v.get("measure") == measure), None)
+    if target is None:
+        raise KeyError(measure)
+    if actual is None:
+        if target.get("source") != MANUAL:
+            raise ValueError("只能清除手动补录的值 / only manual actuals can be cleared")
+        target.pop("actual", None)
+        target.pop("source", None)
+    else:
+        target.pop("value_status", None)
+        target["actual"] = actual
+        target["source"] = MANUAL
+    had = bool(row.has_actual)
+    row.values_json = json.dumps(values, ensure_ascii=False)
+    row.has_actual = any(v.get("actual") not in (None, "") for v in values)
+    if row.has_actual:
+        if row.status == "scheduled":
+            row.status = "published"
+        if not had:
+            row.actual_seen_at = now
+    elif row.status == "published" and not any(v.get("actual") not in (None, "") for v in values):
+        row.status = "scheduled"
+        row.actual_seen_at = None
+    return row.has_actual and not had
 
 
 def _drop_stale_previews(db: Session, keys: set[str]) -> int:

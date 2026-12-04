@@ -11,6 +11,7 @@
 // desktop shows the whole week. Both layouts share one DOM and switch in CSS at 1024px.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { adminApi } from '../../../api/client'
 import type { EconGroup, EconOutcome } from '../../../api/econTypes'
 import { Countdown, addDays, dayKey, filled, fmtNum, isPast, rowsOf, weekStartOf, ymd, type Row } from './econShared'
 import '../../../styles/econ.css'
@@ -94,6 +95,78 @@ function MiniCalendar({ week, onPick, lang }: { week: Date; onPick: (weekStart: 
   )
 }
 
+// ---- 管理员手动补录公布值（2026-12-04）/ admin: enter actuals Narwhal never delivered ----
+
+function ManualActuals({ rows, onChanged }: { rows: Row[]; onChanged?: () => void }) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const items = rows.filter((r) => r.v?.releaseId && (!filled(r.v.actual) || r.v.source === 'manual'))
+  if (!items.length) return null
+  const submit = async (releaseId: string, measure: string, actual: string | null) => {
+    setBusy(measure)
+    setErr(null)
+    try {
+      await adminApi.econSetActual(releaseId, measure, actual)
+      setDraft((d) => ({ ...d, [measure]: '' }))
+      onChanged?.()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <div className="mt-3 border-t border-white/10 pt-2">
+      <p className="mb-1 text-xs text-neutral-400">{t('admin.econ.manualActual.title')}</p>
+      {items.map((r) => {
+        const v = r.v!
+        const manual = v.source === 'manual' && filled(v.actual)
+        const text = draft[v.measure] ?? ''
+        return (
+          <div key={v.measure} className="flex items-center gap-2 py-0.5 text-xs">
+            <span className="min-w-0 flex-1 truncate text-neutral-300">{r.label}</span>
+            {manual ? (
+              <>
+                <span className="num text-neutral-100">{fmtNum(v.actual, v.unit)}</span>
+                <span className="text-amber-300">{t('admin.econ.manualActual.tag')}</span>
+                <button
+                  type="button"
+                  className="rounded border border-white/10 px-2 py-0.5 text-neutral-300 hover:bg-white/10 disabled:opacity-50"
+                  disabled={busy === v.measure}
+                  onClick={() => void submit(v.releaseId!, v.measure, null)}
+                >
+                  {t('admin.econ.manualActual.clear')}
+                </button>
+              </>
+            ) : (
+              <>
+                <input
+                  value={text}
+                  onChange={(e) => setDraft((d) => ({ ...d, [v.measure]: e.target.value }))}
+                  inputMode="decimal"
+                  placeholder={t('admin.econ.manualActual.placeholder')}
+                  className="w-20 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-neutral-100"
+                />
+                <button
+                  type="button"
+                  className="rounded border border-prism-500/50 bg-prism-600/20 px-2 py-0.5 text-prism-100 disabled:opacity-50"
+                  disabled={busy === v.measure || !text.trim()}
+                  onClick={() => void submit(v.releaseId!, v.measure, text.trim())}
+                >
+                  {t('admin.econ.manualActual.save')}
+                </button>
+              </>
+            )}
+          </div>
+        )
+      })}
+      {err && <p className="mt-1 text-xs text-red-400">{err}</p>}
+    </div>
+  )
+}
+
 // ---- 一组（一份报告）/ one group (a report) ----
 
 function GroupBlock({
@@ -107,6 +180,7 @@ function GroupBlock({
   showCountdown,
   newMoment,
   focused,
+  onChanged,
 }: {
   g: EconGroup
   rows: Row[]
@@ -118,6 +192,7 @@ function GroupBlock({
   showCountdown: boolean
   newMoment: boolean
   focused: boolean
+  onChanged?: () => void
 }) {
   const { t } = useTranslation()
   const c = g.preview?.status === 'ok' ? g.preview.content : null
@@ -267,6 +342,7 @@ function GroupBlock({
                       : t('admin.econ.previewPending')}
             </p>
           )}
+          {admin && past && <ManualActuals rows={rows} onChanged={onChanged} />}
         </div>
       )}
     </div>
@@ -288,6 +364,7 @@ export default function EconWeekView({
   admin,
   emptyText,
   adminActions,
+  onChanged,
 }: {
   week: Date
   onWeek: (weekStart: Date) => void
@@ -302,6 +379,8 @@ export default function EconWeekView({
   admin: boolean
   emptyText: string
   adminActions?: ReactNode
+  /** 管理员补录公布值后重新拉数据 / reload after an admin edits an actual */
+  onChanged?: () => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -465,6 +544,7 @@ export default function EconWeekView({
                           showCountdown={isNext && showTime}
                           newMoment={gi > 0 && showTime}
                           focused={g.key === focusKey}
+                          onChanged={onChanged}
                         />
                       )
                     })}

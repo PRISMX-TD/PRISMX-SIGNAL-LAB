@@ -1624,6 +1624,9 @@ export const adminApi = {
       `/admin/econ/previews/generate-week?${new URLSearchParams({ start, days: String(days) })}`,
       { method: 'POST' },
     ),
+  // 手动补录 / 清除公布值（actual 为 null 是清除）/ enter or clear an actual (null clears)
+  econSetActual: (releaseId: string, measure: string, actual: string | null) =>
+    request<EconGroup>('/admin/econ/actual', { method: 'POST', body: JSON.stringify({ releaseId, measure, actual }) }),
   econRegenerate: (groupKey: string) =>
     request<EconGroup>('/admin/econ/previews/regenerate', { method: 'POST', body: JSON.stringify({ groupKey }) }),
   // 群发邮件。「发送」只把名单入队就返回，真正发信在后台循环里，进度靠 listEmails 轮询。

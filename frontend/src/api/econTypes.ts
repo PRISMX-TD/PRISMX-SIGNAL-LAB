@@ -50,6 +50,10 @@ export type EconValue = {
   previous?: number | string | null
   /** 这一项自己的重要度（0–3）/ this figure's own importance */
   importance?: number
+  /** "manual" = 管理员手动补录的公布值 / an admin-entered actual */
+  source?: string | null
+  /** 管理接口才有：这一项属于哪条发布 / admin payload only: the release this figure belongs to */
+  releaseId?: string | null
 }
 
 export type EconImpact = {

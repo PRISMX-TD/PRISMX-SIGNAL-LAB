@@ -33,6 +33,13 @@ class EconSettingsIn(BaseModel):
     alerts: bool | None = None
 
 
+class ManualActualIn(BaseModel):
+    releaseId: str = Field(min_length=1, max_length=128)
+    measure: str = Field(min_length=1, max_length=128)
+    # 空 / null = 清除手动补录的值 / empty or null clears a manual actual
+    actual: str | None = Field(default=None, max_length=20)
+
+
 class RegenerateIn(BaseModel):
     groupKey: str = Field(min_length=5, max_length=128)
 
@@ -94,7 +101,9 @@ def _group_payload(key: str, rows: list[EconRelease], preview: EconPreview | Non
     first = rows[0]
     # 每个数值带自己的重要度（像 Forex Factory 一样逐行显示）/ per-figure importance, shown per row
     family_of = {v["measure"]: r.family for r in rows for v in store.values_of(r)}
-    values = [{**v, "importance": rules.measure_importance(first.country, family_of.get(v["measure"]), v["measure"])}
+    release_of = {v["measure"]: r.id for r in rows for v in store.values_of(r)}
+    values = [{**v, "importance": rules.measure_importance(first.country, family_of.get(v["measure"]), v["measure"]),
+               "releaseId": release_of.get(v["measure"])}
               for v in store.merged_values(rows)]
     primary, _ = previews._group_primary(first.country, rows)
     primary_measure = preview.primary_measure if preview and preview.primary_measure else (
@@ -231,3 +240,45 @@ def _regenerate(key: str) -> dict:
         return _group_payload(key, rows, p)
     finally:
         db.close()
+
+
+@router.post("/actual")
+def econ_manual_actual(body: ManualActualIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """管理员手动补录 / 清除某项公布值（2026-12-04）：Narwhal 迟迟不给公布值时用。只能补已经到公布时间的。
+    之后 Narwhal 有了公布值会以它为准。Admin enters / clears one actual when Narwhal never delivers it.
+    Only for releases already past their time; a later Narwhal actual takes over."""
+    row = db.get(EconRelease, body.releaseId)
+    if row is None:
+        raise HTTPException(404, "没有这条发布 / No such release")
+    now = store.utcnow()
+    if row.at is None or row.at > now:
+        raise HTTPException(400, "还没到公布时间 / Not released yet")
+    raw = (body.actual or "").strip().replace(",", "").rstrip("%").strip()
+    actual = None
+    if raw:
+        try:
+            float(raw)
+        except ValueError:
+            raise HTTPException(400, "公布值要是数字 / The actual must be a number") from None
+        actual = raw
+    before = next((v.get("actual") for v in store.values_of(row) if v.get("measure") == body.measure), None)
+    try:
+        store.set_manual_actual(db, row, body.measure, actual, now)
+    except KeyError:
+        raise HTTPException(404, "这条发布没有这项指标 / No such measure") from None
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    db.flush()
+    if row.group_key:
+        if actual is None:
+            # 清除后命中的情景也作废，下次有公布值再记 / drop the stamped outcome too
+            db.query(EconPreview).filter(EconPreview.group_key == row.group_key).update(
+                {EconPreview.outcome: None, EconPreview.outcome_actual: None,
+                 EconPreview.outcome_consensus: None, EconPreview.outcome_at: None}, synchronize_session=False)
+        else:
+            previews.apply_outcomes(db, [row.group_key], now)
+    log_change(db, admin.id, admin.id, f"econ_actual:{row.id}:{body.measure}", before, actual)
+    db.commit()
+    rows = db.query(EconRelease).filter(EconRelease.group_key == row.group_key).all() if row.group_key else [row]
+    preview = db.query(EconPreview).filter(EconPreview.group_key == row.group_key).first() if row.group_key else None
+    return _group_payload(row.group_key or row.id, rows, preview)

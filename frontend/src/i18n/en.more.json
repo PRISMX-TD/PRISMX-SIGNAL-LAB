@@ -2921,7 +2921,14 @@
       "genDone": "Week generated: {{done}} written, {{failed}} failed.",
       "genCapHit": "Daily model cap reached after {{done}} groups. Raise the cap in Settings and run again.",
       "public": "Open to users (dashboard card and calendar page)",
-      "alerts": "Push 30 min before red releases (users can turn it off in notification settings)"
+      "alerts": "Push 30 min before red releases (users can turn it off in notification settings)",
+      "manualActual": {
+        "title": "Enter actuals manually (when Narwhal has none; a later Narwhal actual takes over)",
+        "tag": "manual",
+        "clear": "Clear",
+        "placeholder": "Actual",
+        "save": "Save"
+      }
     }
   },
   "simulator": {

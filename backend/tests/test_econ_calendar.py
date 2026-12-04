@@ -340,7 +340,7 @@ def test_calendar_values_carry_per_row_importance(enabled):
 
 def test_check_stage_advances_while_actual_is_missing(enabled, monkeypatch):
     db = enabled
-    at = NOW - timedelta(minutes=3)
+    at = NOW - timedelta(seconds=90)
     store.upsert_releases(db, [_release("r1", at=at, values=RETAIL)], NOW - timedelta(hours=1))
     db.commit()
     seen = []
@@ -348,7 +348,7 @@ def test_check_stage_advances_while_actual_is_missing(enabled, monkeypatch):
     cfg = store.get_settings(db)
     loop.run_checks(db, cfg, NOW)
     assert db.get(EconRelease, "r1").check_stage == 1
-    # 下一档是 +5 分钟，现在才 +3，不查 / next stage is +5 min, not due at +3
+    # 下一档是 +2 分钟，现在才 +1.5，不查 / next stage is +2 min, not due at +1.5
     assert loop.due_checks(db, cfg, NOW) == []
     assert loop.due_checks(db, cfg, NOW + timedelta(minutes=2))[0].id == "r1"
 
@@ -619,3 +619,49 @@ def test_same_moment_splits_by_report_but_merges_split_reports(db_session):
     assert keys["gdp"] == f"USA|{t}|gdp" and keys["claims"] == f"USA|{t}|jobless-claims"
     assert keys["au1"] == keys["au2"] == f"AUS|{t}|labour"
     assert keys["pmi1"] == keys["pmi2"] == f"EMU|{t}|pmi"
+
+
+def test_manual_actual_survives_sync_until_narwhal_delivers(enabled):
+    db = enabled
+    at = NOW - timedelta(hours=2)
+    pending = [dict(v, value_status="pending_capture") for v in RETAIL]
+    store.upsert_releases(db, [_release("r1", at=at, values=pending)], NOW - timedelta(hours=1))
+    db.commit()
+    admin = _admin(db)
+    body = admin_econ.ManualActualIn(releaseId="r1", measure="retail_sales_mom", actual="0.5%")
+    g = admin_econ.econ_manual_actual(body, db, admin)
+    v = next(x for x in g["values"] if x["measure"] == "retail_sales_mom")
+    assert v["actual"] == "0.5" and v["source"] == "manual" and "value_status" not in v and g["status"] == "published"
+    row = db.get(EconRelease, "r1")
+    assert row.has_actual and row.actual_seen_at == NOW
+    # Narwhal 仍没有：手填的保留 / Narwhal still pending: the manual value stays
+    store.upsert_releases(db, [_release("r1", at=at, values=pending)], NOW)
+    db.commit()
+    row = db.get(EconRelease, "r1")
+    assert row.has_actual and row.status == "published"
+    assert next(x for x in store.values_of(row) if x["measure"] == "retail_sales_mom")["actual"] == "0.5"
+    # Narwhal 有了：以它为准 / Narwhal delivers: it wins
+    real = [dict(v, actual="0.7") for v in RETAIL]
+    store.upsert_releases(db, [_release("r1", at=at, status="published", values=real)], NOW)
+    db.commit()
+    v = next(x for x in store.values_of(db.get(EconRelease, "r1")) if x["measure"] == "retail_sales_mom")
+    assert v["actual"] == "0.7" and "source" not in v
+
+
+def test_manual_actual_validation_and_clear(enabled):
+    db = enabled
+    store.upsert_releases(db, [_release("r1", at=NOW + timedelta(hours=1), values=RETAIL),
+                               _release("r2", at=NOW - timedelta(hours=1), values=RETAIL)], NOW)
+    db.commit()
+    admin = _admin(db)
+    with pytest.raises(HTTPException) as e:
+        admin_econ.econ_manual_actual(admin_econ.ManualActualIn(releaseId="r1", measure="retail_sales_mom", actual="1"), db, admin)
+    assert e.value.status_code == 400   # 还没公布 / not out yet
+    with pytest.raises(HTTPException):
+        admin_econ.econ_manual_actual(admin_econ.ManualActualIn(releaseId="r2", measure="retail_sales_mom", actual="abc"), db, admin)
+    with pytest.raises(HTTPException) as e:
+        admin_econ.econ_manual_actual(admin_econ.ManualActualIn(releaseId="r2", measure="nope", actual="1"), db, admin)
+    assert e.value.status_code == 404
+    admin_econ.econ_manual_actual(admin_econ.ManualActualIn(releaseId="r2", measure="retail_sales_mom", actual="1"), db, admin)
+    g = admin_econ.econ_manual_actual(admin_econ.ManualActualIn(releaseId="r2", measure="retail_sales_mom", actual=None), db, admin)
+    assert g["status"] == "scheduled" and not db.get(EconRelease, "r2").has_actual
