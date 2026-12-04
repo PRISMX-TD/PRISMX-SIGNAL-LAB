@@ -1,13 +1,17 @@
 /* 图上财经事件的提示卡（.cev-*）。只由 components/charts/events/EconEventsLayer.tsx import。
-   卡片 portal 到 body、fixed 定位，不吃指针事件（不挡图表拖动）；颜色全取 tokens.css。
+   卡片 portal 到 body、fixed 定位；事件多时卡片内可上下滚动（吃指针事件，只挡卡片自身区域）；颜色全取 tokens.css。
    The chart econ-event card (.cev-*), imported only by EconEventsLayer.tsx. Portalled to body with
-   fixed positioning and no pointer events (never blocks chart drags); colours from tokens.css. */
+   fixed positioning; scrolls vertically when there are many events (takes pointer events on the card only); colours from tokens.css. */
 .cev-card {
   position: fixed;
   z-index: 60;
   max-width: calc(100vw - 16px);
   max-height: min(60vh, 440px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 4px 0;
   border: 1px solid var(--line-hi);
   border-radius: 10px;
@@ -15,7 +19,7 @@
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
   color: var(--text);
   font: 400 12px/1.4 var(--pt-font, var(--font-sans, system-ui));
-  pointer-events: none;
+  pointer-events: auto;
 }
 .cev-tail {
   position: absolute;

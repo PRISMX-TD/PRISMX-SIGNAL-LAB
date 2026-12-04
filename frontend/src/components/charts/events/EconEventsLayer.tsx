@@ -43,7 +43,7 @@ export interface EconEventsLayerProps {
 
 const DAY = 86400
 const CARD_W = 288
-const MAX_ROWS = 6
+const MAX_ROWS = 30
 const coarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 
 function EconEventsLayer({ chart, series, symbol, enabled, minImportance = 2, timezone, theme = 'dark', getBarTimes, colors }: EconEventsLayerProps) {
