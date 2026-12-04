@@ -314,7 +314,7 @@ def upsert_releases(db: Session, releases: list[dict], now: datetime | None = No
         row.indicative = r.get("date_basis") == "indicative"
         if not premature and row.values_json:
             values = _keep_manual_actuals(values_of(row), values)
-            if status == "scheduled" and any(v.get("source") == MANUAL for v in values):
+            if status == "scheduled" and any(v.get("source") in KEPT_SOURCES for v in values):
                 status = "published"
                 row.status = status
         has_actual = any(v.get("actual") not in (None, "") for v in values)
@@ -344,22 +344,27 @@ def upsert_releases(db: Session, releases: list[dict], now: datetime | None = No
 # Admin-entered actuals: Narwhal sometimes stays pending_capture. Stored on the value with
 # source="manual"; later syncs keep it while Narwhal still has no actual, and Narwhal wins once it does.
 MANUAL = "manual"
+# TradingView 兜底取到的公布值（2026-12-04，见 econ/tradingview.py），同样保留到 Narwhal 有值为止
+# Actuals filled from the TradingView fallback are kept the same way until Narwhal has one
+TRADINGVIEW = "tradingview"
+KEPT_SOURCES = (MANUAL, TRADINGVIEW)
 
 
 def _keep_manual_actuals(old: list[dict], new: list[dict]) -> list[dict]:
-    manual = {v["measure"]: v for v in old if v.get("source") == MANUAL and v.get("actual") not in (None, "")}
+    manual = {v["measure"]: v for v in old if v.get("source") in KEPT_SOURCES and v.get("actual") not in (None, "")}
     if not manual:
         return new
     out = []
     for v in new:
         m = manual.get(v.get("measure"))
         if m is not None and v.get("actual") in (None, ""):
-            v = {**{k: x for k, x in v.items() if k != "value_status"}, "actual": m["actual"], "source": MANUAL}
+            v = {**{k: x for k, x in v.items() if k != "value_status"}, "actual": m["actual"], "source": m["source"]}
         out.append(v)
     return out
 
 
-def set_manual_actual(db: Session, row: EconRelease, measure: str, actual: str | None, now: datetime) -> bool:
+def set_manual_actual(db: Session, row: EconRelease, measure: str, actual: str | None, now: datetime,
+                      source: str = MANUAL) -> bool:
     """管理员手动填 / 清除一项的公布值（不提交）。返回这组是不是因此新有了公布值。
     Admin sets / clears one measure's actual (no commit). Returns whether the row newly gained an actual."""
     values = values_of(row)
@@ -367,14 +372,14 @@ def set_manual_actual(db: Session, row: EconRelease, measure: str, actual: str |
     if target is None:
         raise KeyError(measure)
     if actual is None:
-        if target.get("source") != MANUAL:
+        if target.get("source") not in KEPT_SOURCES:
             raise ValueError("只能清除手动补录的值 / only manual actuals can be cleared")
         target.pop("actual", None)
         target.pop("source", None)
     else:
         target.pop("value_status", None)
         target["actual"] = actual
-        target["source"] = MANUAL
+        target["source"] = source
     had = bool(row.has_actual)
     row.values_json = json.dumps(values, ensure_ascii=False)
     row.has_actual = any(v.get("actual") not in (None, "") for v in values)

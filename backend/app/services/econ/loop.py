@@ -8,6 +8,8 @@
 4. 写预案：未来 24 小时内的中高重要度组（DeepSeek 高峰时段只写 6 小时内的），每轮最多 3 组，
    受每日调用上限约束。
 5. 公布值到了：给预案记上命中的情景（不调模型）。
+7. 兜底（2026-12-04）：已过公布时间仍没有公布值的，去 TradingView 公开日历补（见 econ/tradingview.py）。
+   最近 2 小时内的每分钟查一次，更早的（3 天内）每 15 分钟一次；免费、不花 Narwhal 额度。
 6. 红色数据公布前 30 分钟推送提醒（2026-11-23，rev 54；还要求「对用户开放」和「提醒」两个开关）。
 
 Calendar loop (leader worker only), every 30s: hourly schedule sync, post-release re-checks at
@@ -29,7 +31,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.database import SessionLocal
 from app.models import EconPreview, EconRelease
 from app.services import push_dispatch, shared_state
-from app.services.econ import deepseek, narwhal, previews, rules, store
+from app.services.econ import deepseek, narwhal, previews, rules, store, tradingview
 
 logger = logging.getLogger("prismx.econ")
 
@@ -120,6 +122,67 @@ def run_checks(db, cfg: dict, now: datetime) -> dict:
         fields["balance"] = balance
     store.update_status(**fields)
     return {"checked": len(due), "calls": calls}
+
+
+# TradingView 兜底 / TradingView fallback
+TV_RECENT = timedelta(hours=2)
+TV_RECENT_EVERY = 60
+TV_OLD_EVERY = 900
+TV_LOOKBACK = timedelta(days=3)
+_last_tv = {"recent": 0.0, "old": 0.0}
+
+
+def missing_actuals(db, cfg: dict, now: datetime, since: datetime) -> list[EconRelease]:
+    return (db.query(EconRelease)
+            .filter(EconRelease.at.isnot(None), EconRelease.at >= since, EconRelease.at <= now - CHECK_OFFSETS[0],
+                    EconRelease.has_actual.is_(False), EconRelease.status != "cancelled",
+                    EconRelease.values_json != "[]", EconRelease.country.in_(cfg["countries"]))
+            .all())
+
+
+def run_tradingview(db, cfg: dict, now: datetime, force: bool = False) -> dict:
+    """已过公布时间还没公布值的，去 TradingView 补。返回补上的项数。
+    Fill actuals Narwhal has not delivered from TradingView. Returns how many figures were filled."""
+    t = time.time()
+    if force or t - _last_tv["old"] >= TV_OLD_EVERY:
+        since, kinds = now - TV_LOOKBACK, ("recent", "old")
+    elif t - _last_tv["recent"] >= TV_RECENT_EVERY:
+        since, kinds = now - TV_RECENT, ("recent",)
+    else:
+        return {"filled": 0}
+    rows = missing_actuals(db, cfg, now, since)
+    for k in kinds:
+        _last_tv[k] = t
+    if not rows:
+        return {"filled": 0}
+    lo = min(r.at for r in rows) - tradingview.TIME_TOLERANCE
+    hi = max(r.at for r in rows) + tradingview.TIME_TOLERANCE
+    try:
+        events = tradingview.fetch_events(lo, hi, sorted({r.country for r in rows}))
+    except tradingview.TradingViewError as exc:
+        logger.warning("econ tradingview fallback: %s", exc)
+        store.update_status(tvError=str(exc)[:300], tvErrorAt=now.isoformat() + "Z")
+        return {"filled": 0, "error": str(exc)}
+    filled, groups = 0, set()
+    for r in rows:
+        for v in store.values_of(r):
+            if v.get("actual") not in (None, ""):
+                continue
+            actual = tradingview.match(r.country, r.at, v, events)
+            if actual is None:
+                continue
+            store.set_manual_actual(db, r, v["measure"], actual, now, source=store.TRADINGVIEW)
+            filled += 1
+            if r.group_key:
+                groups.add(r.group_key)
+    if filled:
+        db.commit()
+        previews.apply_outcomes(db, sorted(groups), now)
+        db.commit()
+        logger.info("econ tradingview fallback filled %d figures in %d groups", filled, len(groups))
+    store.update_status(tvLastAt=now.isoformat() + "Z", tvLastMissing=len(rows), tvLastFilled=filled,
+                        tvError=None, tvErrorAt=None)
+    return {"filled": filled, "missing": len(rows)}
 
 
 # 红色数据提醒：公布前 30 分钟以内、还没推过的就推（2026-11-23，rev 54）。同一时刻的几条合成一条。
@@ -341,6 +404,12 @@ def run_once(force_sync: bool = False) -> dict:
             store.update_status(lastError=str(exc)[:300], lastErrorAt=now.isoformat() + "Z")
             logger.warning("econ narwhal error: %s", exc)
             out["error"] = str(exc)
+        if cfg["enabled"] or force_sync:
+            try:
+                out["tradingview"] = run_tradingview(db, cfg, now, force=force_sync)
+            except Exception:   # 兜底出错不能挡住其它步骤 / the fallback must not block the rest
+                db.rollback()
+                logger.exception("econ tradingview fallback failed")
         if cfg["enabled"]:
             try:
                 out["alerts"] = run_alerts(db, cfg, now)

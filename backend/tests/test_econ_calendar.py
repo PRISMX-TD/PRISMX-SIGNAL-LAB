@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from app.models import EconPreview, EconRelease, PlatformSetting, User
 from app.routers import admin_econ
-from app.services.econ import deepseek, loop, narwhal, previews, rules, store
+from app.services.econ import deepseek, loop, narwhal, previews, rules, store, tradingview
 
 NOW = datetime(2026, 11, 20, 12, 0)
 
@@ -49,6 +49,13 @@ GOOD_CONTENT = {
                   "reason_zh": "消费走弱，降息预期升温。", "reason_en": "Weak spending lifts rate-cut bets."},
     },
 }
+
+
+@pytest.fixture(autouse=True)
+def _no_tradingview(monkeypatch):
+    # 不发外部请求：TradingView 兜底默认返回空 / no outbound call: the fallback sees no events
+    monkeypatch.setattr(tradingview, "fetch_events", lambda *a, **k: [])
+    loop._last_tv.update(recent=0.0, old=0.0)
 
 
 @pytest.fixture
@@ -665,3 +672,70 @@ def test_manual_actual_validation_and_clear(enabled):
     admin_econ.econ_manual_actual(admin_econ.ManualActualIn(releaseId="r2", measure="retail_sales_mom", actual="1"), db, admin)
     g = admin_econ.econ_manual_actual(admin_econ.ManualActualIn(releaseId="r2", measure="retail_sales_mom", actual=None), db, admin)
     assert g["status"] == "scheduled" and not db.get(EconRelease, "r2").has_actual
+
+
+ISM = [{"measure": "ism_services_pmi", "unit": "index", "consensus": "54.5", "previous": "54.5", "value_status": "pending_capture"},
+       {"measure": "ism_services_new_orders", "unit": "index", "consensus": "55.2", "previous": "55.9", "value_status": "pending_capture"},
+       {"measure": "ism_services_prices", "unit": "index", "consensus": "72", "previous": "73", "value_status": "pending_capture"}]
+
+
+def _tv(title, at, actual, previous, country="US"):
+    return {"title": title, "country": country, "date": at.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "actual": actual, "previous": previous, "forecast": None}
+
+
+def test_tradingview_match_is_strict():
+    at = NOW - timedelta(hours=1)
+    ev = [_tv("ISM Services PMI", at, 55.8, 54.5), _tv("ISM Services New Orders", at, 61.9, 55.9),
+          _tv("S&P Global Services PMI Final", at - timedelta(minutes=15), 52.0, 54.5),
+          _tv("ISM Services Prices", at, 68.5, 70)]
+    assert tradingview.match("USA", at, ISM[0], ev) == "55.8"
+    assert tradingview.match("USA", at, ISM[1], ev) == "61.9"
+    assert tradingview.match("USA", at, ISM[2], ev) is None          # 前值对不上 / previous disagrees
+    assert tradingview.match("CAN", at, ISM[0], ev) is None          # 国家不同 / other country
+    assert tradingview.match("USA", at + timedelta(minutes=30), ISM[0], ev) is None   # 时间不同 / other time
+    # 没前值可比：名字完全一致且是指数才收 / no previous: only an exact name on an index
+    assert tradingview.match("USA", at, {"measure": "ism_services_pmi", "unit": "index"}, ev) == "55.8"
+    assert tradingview.match("USA", at, {"measure": "ism_services_pmi", "unit": "usd"}, ev) is None
+
+
+def test_tradingview_fallback_fills_and_narwhal_wins_later(enabled, monkeypatch):
+    db = enabled
+    at = NOW - timedelta(hours=1)
+    store.upsert_releases(db, [_release("ism", at=at, name="ISM services PMI", values=ISM)], at)
+    db.commit()
+    asked = []
+    monkeypatch.setattr(tradingview, "fetch_events",
+                        lambda lo, hi, countries: asked.append(countries) or
+                        [_tv("ISM Services PMI", at, 55.8, 54.5), _tv("ISM Services New Orders", at, 61.9, 55.9)])
+    out = loop.run_tradingview(db, store.get_settings(db), NOW)
+    assert out["filled"] == 2 and asked == [["USA"]]
+    row = db.get(EconRelease, "ism")
+    vals = {v["measure"]: v for v in store.values_of(row)}
+    assert row.has_actual and row.status == "published"
+    assert vals["ism_services_pmi"]["actual"] == "55.8" and vals["ism_services_pmi"]["source"] == "tradingview"
+    assert "actual" not in vals["ism_services_prices"]
+    # 节流：一分钟内不再查 / throttled within a minute
+    assert loop.run_tradingview(db, store.get_settings(db), NOW) == {"filled": 0}
+    # Narwhal 还是没值：保留 / Narwhal still pending: kept
+    store.upsert_releases(db, [_release("ism", at=at, name="ISM services PMI", values=ISM)], NOW)
+    db.commit()
+    assert {v["measure"]: v for v in store.values_of(db.get(EconRelease, "ism"))}["ism_services_pmi"]["actual"] == "55.8"
+    # Narwhal 有了：以它为准 / Narwhal delivers: it wins
+    real = [dict({k: x for k, x in v.items() if k != "value_status"}, actual="55.9") for v in ISM]
+    store.upsert_releases(db, [_release("ism", at=at, name="ISM services PMI", status="published", values=real)], NOW)
+    db.commit()
+    v = {v["measure"]: v for v in store.values_of(db.get(EconRelease, "ism"))}["ism_services_pmi"]
+    assert v["actual"] == "55.9" and "source" not in v
+
+
+def test_tradingview_error_does_not_break_the_pass(enabled, monkeypatch):
+    db = enabled
+    at = NOW - timedelta(hours=1)
+    store.upsert_releases(db, [_release("ism", at=at, name="ISM services PMI", values=ISM)], at)
+    db.commit()
+
+    def boom(*a, **k):
+        raise tradingview.TradingViewError("down")
+    monkeypatch.setattr(tradingview, "fetch_events", boom)
+    assert loop.run_tradingview(db, store.get_settings(db), NOW)["filled"] == 0
