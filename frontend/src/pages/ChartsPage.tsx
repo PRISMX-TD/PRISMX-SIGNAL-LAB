@@ -322,7 +322,7 @@ export default function ChartsPage() {
   // ticket fills the screen so nothing is visible until you switch. The switch lives in
   // the header of the very sheet that pops up, where anyone annoyed by it will look.
   const [afterPlaceOpen, setAfterPlaceOpen] = useState<boolean>(
-    () => getPref<boolean>('charts', 'afterPlaceShowPositions', true)
+    () => getPref<boolean>('charts', 'afterPlaceShowPositions', false)
   )
   // K 线收线倒计时开关（默认开）与 K 线涨跌色，都在工具条齿轮菜单里改，云端同步。
   // Bar-close countdown switch (on by default) and candle colors, set from the
@@ -763,21 +763,25 @@ export default function ChartsPage() {
   // "Cannot update a component while rendering a different component"
   // warning, observed in testing to scramble the toggle state (clicking one
   // toggle also flipped others).
+  // 只在用户改过之后才写：首次挂载不把默认值记进用户偏好 / write only after a user change, never the mount-time defaults
+  const prefsMounted = useRef(false)
   useEffect(() => {
-    setPref('charts', 'showPositions', showPositions)
+    if (prefsMounted.current) setPref('charts', 'showPositions', showPositions)
   }, [showPositions, setPref])
 
   useEffect(() => {
-    setPref('charts', 'afterPlaceShowPositions', afterPlaceOpen)
+    if (prefsMounted.current) setPref('charts', 'afterPlaceShowPositions', afterPlaceOpen)
   }, [afterPlaceOpen, setPref])
 
   useEffect(() => {
-    setPref('charts', 'showCountdown', showCountdown)
+    if (prefsMounted.current) setPref('charts', 'showCountdown', showCountdown)
   }, [showCountdown, setPref])
 
   useEffect(() => {
-    setPref('charts', 'candleColors', candleColors)
+    if (prefsMounted.current) setPref('charts', 'candleColors', candleColors)
   }, [candleColors, setPref])
+  // 必须排在上面几个之后，首次提交时它们先看到 false / must come after them so they see false on the first commit
+  useEffect(() => { prefsMounted.current = true }, [])
 
   // 换 K 线颜色时成交量柱一起换：成交量的涨跌色本来是指标设置里单独一项，不同步的话
   // 换成红涨绿跌后量柱还是绿涨红跌，上下两块颜色意思相反。之后想单独改量柱仍可去指标面板。

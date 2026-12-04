@@ -123,12 +123,12 @@ export const DEFAULT_CHART_PREFS: ChartPrefs = {
   candle: { body: true, borders: false, wick: true },
   lineWidth: 2,
   lineColor: '#2962FF',
-  legend: { title: true, ohlc: true, change: true, volume: false, indicators: true },
+  legend: { title: false, ohlc: true, change: false, volume: false, indicators: true },
   lines: { lastPrice: true, bidAsk: false, highLow: false, prevClose: false, indicatorLabels: false, sessionBreaks: false },
   canvas: { bg: null, grid: 'both', crosshair: 'normal', crossStyle: 'dashed', watermark: false, rightOffset: 8 },
   transform: { renkoBox: 0, renkoWicks: false, lineBreak: 3, kagiReversal: 0, pnfBox: 0, pnfReversal: 3, pnfSource: 'close' },
   templates: [],
-  trading: { pnl: true, pnlUnit: 'money', lineButtons: true, pending: true, executions: true, buttons: true, oneClick: false, align: 'right', sound: false },
+  trading: { pnl: false, pnlUnit: 'money', lineButtons: false, pending: true, executions: true, buttons: true, oneClick: false, align: 'right', sound: false },
   events: { econ: true, minImp: 2 },
 }
 

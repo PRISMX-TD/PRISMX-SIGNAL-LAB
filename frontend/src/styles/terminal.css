@@ -1306,6 +1306,11 @@
   }
   .term-qs-px { order: 3; }
   .term-qs-st .term-st.term-st--desk { display: none; }
+  /* 2026-12-04 再简化：手机第一行只留品种 + 价格，涨跌幅和日内高低都不显示。
+     Simplified further: phones show just symbol + price on row 1; change % and day high/low are hidden. */
+  .term-qs-st, .term-qs-id .term-qs-chg-m { display: none; }
+  .term-qs-id { display: flex; align-items: center; padding-bottom: 12px; }
+  .term-qs-px { padding-bottom: 12px; }
   .term-qs-st .term-st { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .term-qs-st .term-st .k { font-size: 12px; letter-spacing: 0.04em; }
   .term-qs-st .term-st .v { margin-top: 0; font-size: 12px; }
