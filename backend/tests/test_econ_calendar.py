@@ -312,7 +312,7 @@ def test_full_sync_then_checks_after_release(enabled, monkeypatch):
     out = loop.run_once()
     assert out["sync"]["seen"] == 1
     assert out["checks"] == {"checked": 1, "calls": 1}
-    assert seen[0][1] == NOW.date() - timedelta(days=1) and seen[0][2] == NOW.date() + timedelta(days=7)
+    assert seen[0][1] == NOW.date() - timedelta(days=3) and seen[0][2] == NOW.date() + timedelta(days=7)
     assert seen[1][1] == seen[1][2] == at.date()
     row = db.get(EconRelease, "r1")
     assert row.has_actual and row.check_stage == 0

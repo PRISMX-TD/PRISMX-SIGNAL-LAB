@@ -1,7 +1,7 @@
 """财经日历后台循环（只在领导 worker 上跑，见 services/background.py）。每 30 秒一轮：
 
 1. 总开关关着或没配 NARWHAL_API_KEY：只记状态，不发任何请求。
-2. 每小时同步一次日程：关注的国家，昨天到 7 天后（约 2–3 次调用）。
+2. 每小时同步一次日程：关注的国家，3 天前到 7 天后（兜住晚到的公布值）（约 2–3 次调用）。
 3. 到点补查公布值：公布时刻后 2、5、15、60 分钟各查一次（按日期取，一次调用覆盖当天所有国家）。
    Narwhal 的 webhook 还没接（推送延迟未测），先用补查；每月调用量估算见临时计划第 5 节。
 4. 写预案：未来 24 小时内的中高重要度组（DeepSeek 高峰时段只写 6 小时内的），每轮最多 3 组，
@@ -37,13 +37,14 @@ FULL_SYNC_SECONDS = 3600
 CHECK_OFFSETS = [timedelta(minutes=m) for m in (2, 5, 15, 60)]
 PREVIEWS_PER_PASS = 3
 RETENTION_DAYS = 120
+SYNC_LOOKBACK_DAYS = 3  # 兜住 Narwhal 晚采集的公布值（2026-12-03 ISM 一直 pending_capture）
 
 _last_full_sync = 0.0
 
 
 def full_sync(db, cfg: dict, now: datetime) -> dict:
-    """同步昨天到 7 天后的日程并入库提交。/ Sync yesterday … +7 days and commit."""
-    start, end = now.date() - timedelta(days=1), now.date() + timedelta(days=7)
+    """同步 3 天前到 7 天后的日程并入库提交。/ Sync -3 days … +7 days and commit."""
+    start, end = now.date() - timedelta(days=SYNC_LOOKBACK_DAYS), now.date() + timedelta(days=7)
     res = narwhal.fetch_calendar(cfg["countries"], start, end)
     stats = store.upsert_releases(db, res.releases, now)
     db.commit()
