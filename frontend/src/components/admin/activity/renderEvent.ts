@@ -684,7 +684,7 @@ const R: Record<ActivityKind, (c: Ctx) => Part[]> = {
     sentence(t, t(p.method === 'google' ? 'admin.log.ev.login.google' : 'admin.log.ev.login.password'), null, [
       p.new_source === true && t('admin.log.x.newSource'),
     ]),
-  'user.email_verified': ({ t, p }) => [t(p.method === 'reset' ? 'admin.log.ev.emailVerified.reset' : 'admin.log.ev.emailVerified.link')],
+  'user.email_verified': ({ t, p }) => [t(p.method === 'reset' ? 'admin.log.ev.emailVerified.reset' : p.method === 'code' ? 'admin.log.ev.emailVerified.code' : 'admin.log.ev.emailVerified.link')],
   'user.password_reset_requested': ({ t }) => [t('admin.log.ev.pwResetRequested')],
   'user.password_reset': ({ t }) => [t('admin.log.ev.pwReset')],
   'user.password_changed': ({ t, p }) => [t(p.first_set === true ? 'admin.log.ev.pwChanged.first' : 'admin.log.ev.pwChanged.change')],

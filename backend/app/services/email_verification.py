@@ -40,6 +40,16 @@ _TOKEN_BYTES = 32
 VERIFY_MAX_PER_HOUR = 4
 _VERIFY_COUNT_KEY = "emailverify:{user_id}"
 
+# 6 位验证码：和链接写在同一封信里，两种方式任选其一。码短，所以有效期短，且每个
+# 账号每小时最多输错 CODE_MAX_FAILS_PER_HOUR 次，超了就要等。只能核对**自己账号**
+# 的码（要求登录），不存在拿码去撞别人账号的问题。
+# 6-digit code sent alongside the link; either works. Short code: short TTL and
+# a per-account wrong-guess cap per hour. Checked only against the caller's own
+# account (authenticated), so it cannot be sprayed across accounts.
+CODE_TTL_MINUTES = 15
+CODE_MAX_FAILS_PER_HOUR = 10
+_CODE_FAIL_KEY = "emailverifycode:{user_id}"
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -95,6 +105,7 @@ def issue_token(db: Session, user: User) -> str:
 # How the user proved the mailbox is theirs (mark_verified's method).
 METHOD_LINK = "link"    # 点了验证信里的链接 / clicked the verification link
 METHOD_RESET = "reset"  # 用找回密码邮件改了密码 / completed a password reset from the mail
+METHOD_CODE = "code"    # 输入了验证信里的 6 位码 / entered the 6-digit code from the mail
 
 
 def mark_verified(db: Session, user: User, *, method: str | None = None) -> None:
@@ -186,17 +197,109 @@ def consume_token(db: Session, raw: str) -> User | None:
     return user
 
 
+def _code_hash(user_id: str, code: str) -> str:
+    # 码只有百万种，带上 user_id 再哈希：不同账号同一个码不会撞唯一索引，也不会被
+    # 链接令牌的查找命中。/ Salted with the user id so equal codes on two accounts
+    # never collide and a code never matches a link-token lookup.
+    return hash_token(f"code:{user_id}:{code}")
+
+
+def issue_code(db: Session, user: User) -> str:
+    """签发一个 6 位验证码，返回明文。和 issue_token 一样不作废旧码。不 commit。
+    Issue a 6-digit code (plaintext returned once). Older codes stay valid."""
+    code = f"{secrets.randbelow(10**6):06d}"
+    h = _code_hash(user.id, code)
+    # 极少数情况下新码与本人仍有效的旧码相同：先删旧行，免得撞唯一索引。
+    db.query(EmailVerificationToken).filter(
+        EmailVerificationToken.token_hash == h
+    ).delete(synchronize_session=False)
+    db.add(EmailVerificationToken(
+        user_id=user.id,
+        token_hash=h,
+        expires_at=_now() + timedelta(minutes=CODE_TTL_MINUTES),
+    ))
+    return code
+
+
+CODE_OK = "ok"
+CODE_INVALID = "invalid"
+CODE_LOCKED = "locked"
+
+
+def consume_code(db: Session, user: User, code: str) -> str:
+    """核对当前用户输入的验证码，返回 CODE_OK / CODE_INVALID / CODE_LOCKED。调用方 commit。
+
+    先看错误次数是否已满（满了连对的码也不认，否则限次形同虚设）；只有输错才计数。
+    计数后端出错时放行，与发信频次一致——路由上还有 slowapi 的每分钟上限兜底。
+    Locked accounts are refused even with the right code; only wrong guesses
+    count. Counter failures fail open (the route is also rate limited).
+    """
+    from app.services import shared_state
+
+    if user.email_verified_at is not None:
+        return CODE_OK
+    key = _CODE_FAIL_KEY.format(user_id=user.id)
+    try:
+        fails = int(shared_state.kv_get(key) or 0)
+    except Exception:  # noqa: BLE001
+        logger.warning("验证码错误计数读取失败，放行 / code-fail counter read failed", exc_info=True)
+        fails = 0
+    if fails >= CODE_MAX_FAILS_PER_HOUR:
+        return CODE_LOCKED
+
+    code = (code or "").strip()
+    row = None
+    if len(code) == 6 and code.isdigit():
+        row = db.query(EmailVerificationToken).filter(
+            EmailVerificationToken.user_id == user.id,
+            EmailVerificationToken.token_hash == _code_hash(user.id, code),
+        ).first()
+    expires = _aware(row.expires_at) if row is not None else None
+    if row is None or expires is None or expires <= _now():
+        try:
+            shared_state.incr_with_ttl(key, 3600)
+        except Exception:  # noqa: BLE001
+            logger.warning("验证码错误计数失败 / code-fail counter failed", exc_info=True)
+        return CODE_INVALID
+
+    # 与 consume_token 同理：锁住用户行，并发提交只记一次日志。
+    # Same as consume_token: lock the user row so concurrent submits log once.
+    locked = (
+        db.query(User).filter(User.id == user.id).with_for_update().populate_existing().first()
+    )
+    if locked is None:
+        return CODE_INVALID
+    row.used_at = _now()
+    mark_verified(db, locked, method=METHOD_CODE)
+    return CODE_OK
+
+
 def _verify_url(raw_token: str) -> str:
     base = (settings.PUBLIC_WEB_URL or "").rstrip("/")
     return f"{base}/verify-email?token={raw_token}"
 
 
-def send_verification_email(to_email: str, raw_token: str) -> bool:
-    """发那封信。中英双语同信，理由同找回密码那封（后端不知道用户语言）。"""
+def send_verification_email(to_email: str, raw_token: str, code: str | None = None) -> bool:
+    """发那封信。中英双语同信，理由同找回密码那封（后端不知道用户语言）。
+    code 有值时信里主推 6 位验证码，链接作为备用。"""
     url = _verify_url(raw_token)
     hours = settings.EMAIL_VERIFY_TTL_HOURS
+    mins = CODE_TTL_MINUTES
     subject = "验证你的 PRISMX Signal Lab 邮箱 / Verify your PRISMX Signal Lab email"
-    text = (
+    code_text = ""
+    code_html = ""
+    if code:
+        subject = f"PRISMX Signal Lab 验证码 {code} / Your verification code {code}"
+        code_text = (
+            f"你的验证码：{code}（{mins} 分钟内有效），回到网页输入即可。\n"
+            f"Your verification code: {code} (valid for {mins} minutes). Enter it on the site.\n\n"
+            "也可以用下面的链接验证 / Or verify with the link below.\n\n"
+        )
+        code_html = f"""<p style="margin:0 0 6px;font-size:14px">你的验证码 / Your verification code</p>
+  <p style="margin:0 0 8px;font-size:32px;font-weight:700;letter-spacing:8px;font-family:Menlo,Consolas,monospace">{code}</p>
+  <p style="margin:0 0 20px;color:#52525b;font-size:13px">{mins} 分钟内有效，回到网页输入即可；也可以点下面的按钮验证。<br>Valid for {mins} minutes. Enter it on the site, or use the button below.</p>
+  """
+    text = code_text + (
         "欢迎注册 PRISMX Signal Lab！\n"
         f"打开下面的链接验证邮箱（{hours} 小时内有效）：\n\n"
         f"{url}\n\n"
@@ -216,7 +319,7 @@ def send_verification_email(to_email: str, raw_token: str) -> bool:
   <h2 style="margin:0 0 16px;font-size:18px;font-weight:600">验证邮箱 / Verify your email</h2>
   <p style="margin:0 0 8px">欢迎注册 PRISMX Signal Lab！点下面的按钮完成邮箱验证，之后即可绑定 MT5 账号、领取 PRO 试用。</p>
   <p style="margin:0 0 20px;color:#52525b;font-size:14px">Welcome to PRISMX Signal Lab! Use the button below to verify your email — then you can bind your MT5 account and claim your PRO trial.</p>
-  <p style="margin:0 0 20px">
+  {code_html}<p style="margin:0 0 20px">
     <a href="{url}" style="display:inline-block;background:#18181b;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:600">验证邮箱 / Verify email</a>
   </p>
   <p style="margin:0 0 20px;color:#52525b;font-size:13px">链接 {hours} 小时内有效。过期了登录后点「重新发送」即可。<br>This link expires in {hours} hours. If it does, sign in and tap "Resend".</p>

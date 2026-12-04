@@ -37,6 +37,7 @@ from app.schemas import (
     RegisterRequest,
     ResetPasswordRequest,
     UserOut,
+    VerifyEmailCodeRequest,
     VerifyEmailRequest,
 )
 from app.services import activity_log, conversions, email_verification
@@ -246,6 +247,7 @@ def register(
     # 转化识别（客服台 §6）：注册，幂等 / conversion tracking: sign-up, idempotent
     conversions.record(db, user.id, conversions.KIND_REGISTER)
     raw = email_verification.issue_token(db, user)
+    code = email_verification.issue_code(db, user)
     # 注册那封也计入每小时上限，免得注册完立刻连点「重新发送」多出一封。
     # The sign-up mail counts toward the hourly cap too.
     email_verification.too_many_recent_sends(user.id)
@@ -255,7 +257,7 @@ def register(
     # 用户登录后能在提示条里重新发送。明文令牌只交给发信函数。
     # Sent in the background so the sign-up button doesn't wait on the provider;
     # a failure only means "no mail yet" and the banner offers a resend.
-    background.add_task(email_verification.send_verification_email, user.email, raw)
+    background.add_task(email_verification.send_verification_email, user.email, raw, code)
 
     token = create_access_token(user.id, user.token_version)
     return AuthResponse(token=token, user=_user_out(user, db))
@@ -682,6 +684,33 @@ def resend_verification(
             detail="发送太频繁了，请稍后再试（也看看垃圾邮件箱） / Too many emails sent — try again later (and check your spam folder)",
         )
     raw = email_verification.issue_token(db, user)
+    code = email_verification.issue_code(db, user)
     db.commit()
-    background.add_task(email_verification.send_verification_email, user.email, raw)
+    background.add_task(email_verification.send_verification_email, user.email, raw, code)
     return MessageOut(message="验证邮件已发送 / Verification email sent")
+
+
+@router.post("/verify-email/code", response_model=MessageOut)
+@limiter.limit(settings.RATE_LIMIT_VERIFY_EMAIL)
+def verify_email_code(
+    request: Request,
+    req: VerifyEmailCodeRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """输入验证信里的 6 位码（需登录，只核对自己账号的码；每小时输错次数有上限）。
+    Enter the 6-digit code from the mail: authenticated, own account only,
+    wrong guesses capped per hour."""
+    result = email_verification.consume_code(db, user, req.code)
+    if result == email_verification.CODE_LOCKED:
+        raise HTTPException(
+            status_code=429,
+            detail="验证码输错次数太多，请一小时后再试，或点邮件里的链接验证 / Too many wrong codes. Try again in an hour, or use the link in the email",
+        )
+    if result != email_verification.CODE_OK:
+        raise HTTPException(
+            status_code=400,
+            detail="验证码不正确或已过期 / The code is wrong or has expired",
+        )
+    db.commit()
+    return MessageOut(message="邮箱已验证 / Email verified")

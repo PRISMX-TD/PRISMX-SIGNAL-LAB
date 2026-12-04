@@ -562,10 +562,11 @@ def support_resend_verification(
             detail="发送太频繁了，请稍后再试 / Too many emails sent — try again later",
         )
     raw = email_verification.issue_token(db, user)
+    code = email_verification.issue_code(db, user)
     desk.record_action(db, ctx.user.id, desk.ACT_RESEND, user.id)
     desk.log(db, ctx, activity_log.SUPPORT_ACTION, user_id=user.id, data={"action": "resend_verification"})
     db.commit()
-    background.add_task(email_verification.send_verification_email, user.email, raw)
+    background.add_task(email_verification.send_verification_email, user.email, raw, code)
     return {"ok": True, "alreadyVerified": False}
 
 

@@ -653,6 +653,13 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ token }),
     }),
+  // 输入验证信里的 6 位码（需登录，只核对自己账号；输错太多回 429）。
+  // Enter the 6-digit code from the mail (signed in, own account; too many misses → 429).
+  verifyEmailCode: (code: string) =>
+    request<{ message: string }>('/auth/verify-email/code', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
   // 给自己的注册邮箱再发一封验证信（需登录，每小时有上限，超限回 429）。
   // Resend the verification mail to the caller's own address (hourly cap → 429).
   resendVerification: () =>

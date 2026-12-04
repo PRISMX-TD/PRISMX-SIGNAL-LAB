@@ -155,6 +155,12 @@ class VerifyEmailRequest(BaseModel):
     token: str = Field(min_length=16, max_length=256)
 
 
+class VerifyEmailCodeRequest(BaseModel):
+    """输入验证信里的 6 位验证码（需登录）。/ The 6-digit code from the mail."""
+
+    code: str = Field(min_length=1, max_length=16)
+
+
 class MessageOut(BaseModel):
     """只带一句话的响应。用于那些**刻意不透露结果**的端点。"""
 

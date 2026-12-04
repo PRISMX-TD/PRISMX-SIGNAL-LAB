@@ -63,6 +63,70 @@ function useResend() {
   return { resend, sending, msg, label, disabled: sending || cooldown > 0 }
 }
 
+// 输入验证信里的 6 位码。只收数字、最多 6 位（整串粘贴带空格也行）；满 6 位自动提交。
+// 成功后刷新登录态，提示条与各处「先验证」引导随之消失。
+// 6-digit code entry: digits only, paste-friendly, auto-submits at 6 digits;
+// on success refreshes the session so every "verify first" prompt disappears.
+function CodeForm() {
+  const { t } = useTranslation()
+  const { refreshUser } = useAuth()
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const submit = useCallback(
+    async (value: string) => {
+      if (value.length !== 6 || busy) return
+      setBusy(true)
+      setMsg(null)
+      try {
+        await authApi.verifyEmailCode(value)
+        setMsg({ ok: true, text: t('emailVerify.codeDone') })
+        refreshUser()
+      } catch (err) {
+        setMsg({ ok: false, text: err instanceof Error ? localizeApiError(err.message) : t('emailVerify.codeFailed') })
+        setCode('')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [busy, refreshUser, t],
+  )
+
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit(code)
+      }}
+    >
+      <input
+        value={code}
+        onChange={(e) => {
+          const v = e.target.value.replace(/\D/g, '').slice(0, 6)
+          setCode(v)
+          if (v.length === 6) submit(v)
+        }}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        placeholder={t('emailVerify.codePlaceholder')}
+        aria-label={t('emailVerify.codePlaceholder')}
+        disabled={busy}
+        className="w-32 rounded-lg border border-warn/30 bg-black/20 px-2.5 py-1 font-mono tracking-[0.3em] text-neutral-100 placeholder:tracking-normal placeholder:text-neutral-500 focus:border-warn/60 focus:outline-none"
+      />
+      <button
+        type="submit"
+        disabled={busy || code.length !== 6}
+        className="rounded-lg bg-warn px-2.5 py-1 font-semibold text-black transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {busy ? t('emailVerify.codeChecking') : t('emailVerify.codeSubmit')}
+      </button>
+      {msg && <span className={msg.ok ? 'text-up' : 'text-down'} aria-live="polite">{msg.text}</span>}
+    </form>
+  )
+}
+
 export function EmailVerifyBanner() {
   const { t } = useTranslation()
   const { user, refreshUser } = useAuth()
@@ -94,7 +158,8 @@ export function EmailVerifyBanner() {
         <span className="min-w-0 break-words leading-relaxed opacity-80">
           {t('emailVerify.bannerBody', { email: user?.email ?? '' })}
         </span>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <CodeForm />
           {msg && <span className={msg.ok ? 'text-up' : 'text-down'} aria-live="polite">{msg.text}</span>}
           <button
             type="button"
@@ -122,7 +187,10 @@ export function EmailVerifyInline({ reason, className = '' }: { reason: 'bind' |
         {reason === 'bind' ? t('emailVerify.inlineBind') : t('emailVerify.inlineTrial')}
       </p>
       <p className="mt-1 break-words opacity-80">{t('emailVerify.inlineBody', { email: user?.email ?? '' })}</p>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      <div className="mt-2.5">
+        <CodeForm />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={resend}

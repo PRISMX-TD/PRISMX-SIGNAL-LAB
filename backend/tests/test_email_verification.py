@@ -115,9 +115,11 @@ def test_password_sign_up_starts_unverified_and_queues_a_mail(db_session):
     assert fn is email_verification.send_verification_email
     assert args[0] == "new@example.com"
     # 库里只有哈希 / only the hash is stored
-    row = db_session.query(EmailVerificationToken).one()
-    assert row.token_hash != args[1]
-    assert row.token_hash == email_verification.hash_token(args[1])
+    # 一行链接令牌、一行验证码，都只存哈希 / one link row + one code row, hashes only
+    hashes = {r.token_hash for r in db_session.query(EmailVerificationToken).all()}
+    assert len(hashes) == 2
+    assert args[1] not in hashes and args[2] not in hashes
+    assert email_verification.hash_token(args[1]) in hashes
 
 
 def test_invite_trial_is_held_back_until_verification(db_session):
@@ -363,3 +365,90 @@ def test_admin_mark_verified_unknown_user_is_404(db_session):
     with pytest.raises(HTTPException) as exc:
         mark_email_verified(user_id="nope", db=db_session, admin=admin)
     assert exc.value.status_code == 404
+
+
+# ---------- 6 位验证码 / 6-digit code ----------
+
+from app.routers.auth import verify_email_code as _code_decorated  # noqa: E402
+from app.schemas import VerifyEmailCodeRequest  # noqa: E402
+
+_verify_code = _code_decorated.__wrapped__
+
+
+def _code_from(bg) -> str:
+    fn, args, _ = bg.tasks[-1]
+    assert fn is email_verification.send_verification_email
+    return args[2]
+
+
+def _submit_code(db, user, code):
+    return _verify_code(request=None, req=VerifyEmailCodeRequest(code=code), user=user, db=db)
+
+
+def test_sign_up_mail_carries_a_six_digit_code_that_verifies(db_session):
+    _, bg = _sign_up(db_session)
+    code = _code_from(bg)
+    assert len(code) == 6 and code.isdigit()
+    user = db_session.query(User).filter(User.email == "new@example.com").one()
+    _submit_code(db_session, user, code)
+    db_session.refresh(user)
+    assert user.email_verified_at is not None
+    # 链接仍然可用（幂等成功）/ the link still works alongside
+    _verify(request=None, req=VerifyEmailRequest(token=_token_from(bg)), db=db_session)
+
+
+def test_wrong_code_is_rejected(db_session):
+    _, bg = _sign_up(db_session)
+    code = _code_from(bg)
+    wrong = f"{(int(code) + 1) % 10**6:06d}"
+    user = db_session.query(User).filter(User.email == "new@example.com").one()
+    with pytest.raises(HTTPException) as e:
+        _submit_code(db_session, user, wrong)
+    assert e.value.status_code == 400
+    assert user.email_verified_at is None
+
+
+def test_code_is_bound_to_its_own_account(db_session):
+    _, bg_a = _sign_up(db_session, email="a@example.com")
+    _sign_up(db_session, email="b@example.com")
+    b = db_session.query(User).filter(User.email == "b@example.com").one()
+    with pytest.raises(HTTPException):
+        _submit_code(db_session, b, _code_from(bg_a))
+
+
+def test_expired_code_is_rejected(db_session):
+    _, bg = _sign_up(db_session)
+    code = _code_from(bg)
+    user = db_session.query(User).filter(User.email == "new@example.com").one()
+    for row in db_session.query(EmailVerificationToken).all():
+        row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db_session.commit()
+    with pytest.raises(HTTPException) as e:
+        _submit_code(db_session, user, code)
+    assert e.value.status_code == 400
+
+
+def test_too_many_wrong_codes_locks_even_the_right_one(db_session):
+    _, bg = _sign_up(db_session)
+    code = _code_from(bg)
+    wrong = f"{(int(code) + 1) % 10**6:06d}"
+    user = db_session.query(User).filter(User.email == "new@example.com").one()
+    for _ in range(email_verification.CODE_MAX_FAILS_PER_HOUR):
+        with pytest.raises(HTTPException):
+            _submit_code(db_session, user, wrong)
+    with pytest.raises(HTTPException) as e:
+        _submit_code(db_session, user, code)
+    assert e.value.status_code == 429
+    assert user.email_verified_at is None
+
+
+def test_resend_issues_a_fresh_code_and_older_code_still_works(db_session):
+    _, bg = _sign_up(db_session)
+    first = _code_from(bg)
+    user = db_session.query(User).filter(User.email == "new@example.com").one()
+    bg2 = _Background()
+    _resend(request=None, background=bg2, user=user, db=db_session)
+    assert len(_code_from(bg2)) == 6
+    _submit_code(db_session, user, first)
+    db_session.refresh(user)
+    assert user.email_verified_at is not None

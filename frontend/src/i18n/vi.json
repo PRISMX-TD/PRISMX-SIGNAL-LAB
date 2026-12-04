@@ -573,7 +573,7 @@
   },
   "emailVerify": {
     "bannerTitle": "Vui lòng xác minh email",
-    "bannerBody": "Chúng tôi đã gửi liên kết xác minh tới {{email}}. Mở liên kết trong email để hoàn tất (hãy kiểm tra cả thư mục spam). Cần xác minh để liên kết MT5 và nhận dùng thử PRO.",
+    "bannerBody": "Mã xác minh đã được gửi tới {{email}}. Nhập mã tại đây (kiểm tra cả thư rác). Xác minh xong mới liên kết MT5 và nhận dùng thử PRO.",
     "resend": "Gửi lại",
     "resendIn": "Gửi lại sau {{s}} giây",
     "sending": "Đang gửi…",
@@ -581,14 +581,19 @@
     "sendFailed": "Không gửi được, vui lòng thử lại sau",
     "inlineBind": "Xác minh email để liên kết tài khoản MT5",
     "inlineTrial": "Xác minh email để nhận dùng thử",
-    "inlineBody": "Mở liên kết trong email xác minh đã gửi tới {{email}}. Không thấy? Hãy kiểm tra thư mục spam hoặc gửi lại.",
+    "inlineBody": "Nhập mã 6 chữ số đã gửi tới {{email}} (hoặc dùng liên kết trong email). Chưa nhận được? Kiểm tra thư rác hoặc gửi lại.",
     "pageVerifying": "Đang xác minh email…",
     "pageDoneTitle": "Đã xác minh email",
     "pageDoneBody": "Giờ bạn có thể liên kết tài khoản MT5 và nhận dùng thử PRO.",
     "pageFailTitle": "Xác minh không thành công",
     "pageFailBody": "Liên kết này không hợp lệ hoặc đã hết hạn. Đăng nhập rồi bấm \"Gửi lại\" trên thanh thông báo phía trên để nhận email mới.",
     "goBind": "Liên kết MT5",
-    "backToApp": "Quay lại ứng dụng"
+    "backToApp": "Quay lại ứng dụng",
+    "codePlaceholder": "Mã 6 chữ số",
+    "codeSubmit": "Xác minh",
+    "codeChecking": "Đang xác minh…",
+    "codeDone": "Đã xác minh email",
+    "codeFailed": "Mã không đúng hoặc đã hết hạn"
   },
   "lucky": {
     "title": "Vòng quay may mắn"

@@ -827,7 +827,8 @@
         },
         "emailVerified": {
           "link": "Verified email via the link",
-          "reset": "Email verified while resetting the password"
+          "reset": "Email verified while resetting the password",
+          "code": "Verified email with the code"
         },
         "pwResetRequested": "Requested a password reset",
         "pwReset": "Set a new password via the reset email",
