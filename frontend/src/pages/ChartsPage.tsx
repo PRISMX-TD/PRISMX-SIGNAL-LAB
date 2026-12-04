@@ -572,6 +572,8 @@ export default function ChartsPage() {
   // the account strip and positions/orders dock all follow selectedLogin, so
   // resolving it lower down would leave the panels disagreeing with the ticket.
   const { lastLogin } = useLastAccount()
+  // 记忆在「交易 › 持仓」那边改了：丢掉本页的手选，跟着记忆走 / the memory changed on the Orders page: drop the local pick
+  useEffect(() => { setSelectedLogin('') }, [lastLogin])
   const effectiveLogin = selectedLogin || (accounts.some((a) => a.login === lastLogin) ? lastLogin : '')
   const activeAccount = accounts.find((a) => a.login === effectiveLogin) ?? primaryAccount
 

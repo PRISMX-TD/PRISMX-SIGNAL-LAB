@@ -32,7 +32,6 @@ import { useAuth } from '../store/auth'
 import { useLive, usePositions, useAccountFunds, useAccountAdj } from '../store/live'
 import { liveEquity } from '../store/accountsStatus'
 import { useLivePositions } from '../store/livePositions'
-import { usePrefs } from '../store/prefs'
 import { orderApi } from '../api/client'
 import { useFirstReveal } from '../utils/useFirstReveal'
 import { baseSymbol, clientOrderId, displaySymbol, fmtLots, localizeApiError, parseTime } from '../api/utils'
@@ -63,6 +62,7 @@ import { onRovingKeyDown } from '../utils/rovingTabs'
 // 本页专属样式：跟着本页 chunk 按需加载，不进首屏的全站 CSS（见 styles/index.css 文件头）。
 import '../styles/orders.css'
 import { EMPTY } from '../utils/format'
+import { useLastAccount } from '../utils/useLastAccount'
 
 import { orderLogBucket, visibleStatusFilters, type StatusFilter } from '../utils/orderLogBucket'
 
@@ -521,21 +521,18 @@ export default function OrdersPage() {
   // unchanged — easy to misread as bad data. Declared first because the order
   // fetch and several derived values below depend on it.
   //
-  // 记住用户最后点的账号（prefs `orders.lastAccount`，按用户存后端、跨设备），下次
-  // 进来默认还是它，而不是永远回到第一个。只在用户点击时写入；下面那条"选中的
-  // 账号不在列表里就回落"是代码纠正状态，不写记忆——否则记忆的账号临时掉线一次
-  // 就被冲掉（与 useLastAccount 同一原则）。与下单表单的 trade.lastAccount 分开存：
-  // 这里看的是回执，不该改变默认下单账户。
-  // Remembers the last clicked account (prefs `orders.lastAccount`, server-side
-  // per user) so the page reopens on it instead of the first one. Written only
-  // on an explicit click; the fallback below never writes, so a transient
-  // dropout can't erase the preference. Kept separate from the order form's
-  // trade.lastAccount — viewing receipts must not change the ordering default.
-  const { getPref, setPref } = usePrefs()
-  const rememberedLogin = getPref<string>('orders', 'lastAccount', '')
+  // 记住用户最后点的账号（按用户存后端、跨设备），下次进来默认还是它。只在用户点击时写入；
+  // 下面那条"选中的账号不在列表里就回落"是代码纠正状态，不写记忆（与 useLastAccount 同一原则）。
+  // Remembers the last clicked account (server-side per user); written only on an explicit click,
+  // the fallback below never writes, so a transient dropout can't erase the preference.
+  // 2026-12-04 起与下单 / 行情图表共用 trade.lastAccount：在图表用哪个账户交易，
+  // 这里就默认显示哪个；这里点了哪个，图表也默认用哪个。
+  // Since 2026-12-04 this shares trade.lastAccount with the order ticket / charts page,
+  // so the account last traded on the chart opens here, and a pick here becomes the chart's default.
+  const { lastLogin: rememberedLogin, rememberAccount } = useLastAccount()
   const [selectedLogin, setSelectedLogin] = useState<string | null>(() => rememberedLogin || null)
   const touchedRef = useRef(false)
-  const chooseLogin = (login: string) => { touchedRef.current = true; setSelectedLogin(login); setPref('orders', 'lastAccount', login) }
+  const chooseLogin = (login: string) => { touchedRef.current = true; setSelectedLogin(login); rememberAccount(login) }
   useEffect(() => {
     if (accounts.length === 0) return
     const remembered = rememberedLogin && accounts.some((a) => a.login === rememberedLogin) ? rememberedLogin : null
@@ -547,6 +544,11 @@ export default function OrdersPage() {
       setSelectedLogin(remembered)
     }
   }, [accounts, selectedLogin, rememberedLogin])
+  // 记忆在别处（图表下单）改了：跟过去 / the memory changed elsewhere (chart ticket): follow it
+  useEffect(() => {
+    if (rememberedLogin && accounts.some((a) => a.login === rememberedLogin)) setSelectedLogin(rememberedLogin)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rememberedLogin])
   const activeAccount = accounts.find((a) => a.login === selectedLogin) ?? accounts[0]
 
   // 手机 / 桌面渲染不同的账号区与持仓形态（见文件头注释）
