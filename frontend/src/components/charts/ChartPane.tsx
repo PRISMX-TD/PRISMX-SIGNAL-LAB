@@ -695,7 +695,12 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
     if ((e.target as HTMLElement).closest?.('.term-status-ttl, .cg-ptools')) onToggleMax(idx)
   }, [multi, onToggleMax, idx])
 
-  const legend = useMemo(() => (multi ? { ...cprefs.legend, title: true } : cprefs.legend), [multi, cprefs.legend])
+  // 手机经典版：不显示「品种 · 周期」标题和涨跌额/涨跌幅 / mobile classic: hide the title and change line
+  const classicMobile = !env.pro && !env.isDesktop
+  const legend = useMemo(() => {
+    const base = multi ? { ...cprefs.legend, title: true } : cprefs.legend
+    return classicMobile ? { ...base, title: false, change: false } : base
+  }, [multi, cprefs.legend, classicMobile])
   const ready = drawReady && chartRef.current && seriesRef.current
   return (
     <div
