@@ -27,6 +27,16 @@ export type EconStatus = {
     lastError?: string | null
     lastErrorAt?: string | null
     llmCapHit?: string | null
+    /** 公布 15 分钟后兜底仍补不上的中高重要度项 / medium+ figures the fallback could not fill */
+    fallbackUnfilled?: {
+      id: string
+      at: string
+      country: string
+      name: string
+      measure: string
+      reason: string
+    }[]
+    fallbackCheckedAt?: string | null
     /** 管理员手动生成整周预案的进度 / progress of the admin week generation */
     weekJob?: {
       running: boolean

@@ -2898,6 +2898,8 @@
       "lastSync": "Last sync",
       "llmToday": "Model calls today",
       "lastError": "Last error",
+      "fallbackUnfilled": "Fallback could not fill ({{count}})",
+      "fallbackReason": {"no_event": "no matching event in sources", "no_candidate": "no similar title", "prev_mismatch": "previous does not match", "ambiguous": "several candidates", "conflict": "sources disagree", "no_previous": "no previous to verify"},
       "enabled": "Auto sync & previews (master switch)",
       "previews": "Write previews",
       "minImportance": "Preview min importance",

@@ -265,6 +265,28 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
               {t('admin.econ.lastError')}: {st.status.lastError}
             </p>
           )}
+          {!!st?.status.fallbackUnfilled?.length && (
+            <details className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <summary className="cursor-pointer">
+                {t('admin.econ.fallbackUnfilled', { count: st.status.fallbackUnfilled.length })}
+              </summary>
+              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
+                {st.status.fallbackUnfilled.map((u) => (
+                  <li key={`${u.id}:${u.measure}`} className="flex flex-wrap gap-x-2">
+                    <span className="tabular-nums text-amber-100/70">
+                      {new Date(u.at).toLocaleString([], { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    <span>{u.country}</span>
+                    <span className="text-amber-50">{u.name}</span>
+                    <span className="font-mono text-amber-100/70">{u.measure}</span>
+                    <span className="text-amber-300/80">
+                      {t(`admin.econ.fallbackReason.${u.reason}`, { defaultValue: u.reason })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {cfg && showSettings && (
             <div className="space-y-3 border-t border-white/5 pt-3">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">

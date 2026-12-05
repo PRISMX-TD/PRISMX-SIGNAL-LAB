@@ -2898,6 +2898,8 @@
       "lastSync": "上次同步",
       "llmToday": "今日模型调用",
       "lastError": "最近错误",
+      "fallbackUnfilled": "兜底未补上（{{count}}）",
+      "fallbackReason": {"no_event": "来源里没有这条", "no_candidate": "没有名字相近的", "prev_mismatch": "前值对不上", "ambiguous": "候选不唯一", "conflict": "两个来源不一致", "no_previous": "没有前值可核对"},
       "enabled": "自动同步与预案（总开关）",
       "previews": "写预案",
       "minImportance": "预案最低重要度",
