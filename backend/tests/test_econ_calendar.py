@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from app.models import EconPreview, EconRelease, PlatformSetting, User
 from app.routers import admin_econ
-from app.services.econ import deepseek, loop, narwhal, previews, rules, store, tradingview
+from app.services.econ import deepseek, fxstreet, loop, matcher, narwhal, previews, rules, store, tradingview
 
 NOW = datetime(2026, 11, 20, 12, 0)
 
@@ -55,6 +55,8 @@ GOOD_CONTENT = {
 def _no_tradingview(monkeypatch):
     # 不发外部请求：TradingView 兜底默认返回空 / no outbound call: the fallback sees no events
     monkeypatch.setattr(tradingview, "fetch_events", lambda *a, **k: [])
+    monkeypatch.setattr(fxstreet, "fetch_events", lambda *a, **k: [])
+    monkeypatch.setattr(store, "_seed_cache", {})
     loop._last_tv.update(hot=0.0, recent=0.0, old=0.0)
 
 
@@ -698,8 +700,17 @@ ISM = [{"measure": "ism_services_pmi", "unit": "index", "consensus": "54.5", "pr
 
 
 def _tv(title, at, actual, previous, country="US"):
-    return {"title": title, "country": country, "date": at.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-            "actual": actual, "previous": previous, "forecast": None}
+    return tradingview.normalize({"title": title, "country": country, "date": at.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                                  "actual": actual, "previous": previous, "forecast": None})
+
+
+def _fx(name, at, actual, previous, country="US", revised=None):
+    return fxstreet.normalize({"name": name, "countryCode": country, "dateUtc": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                               "actual": actual, "previous": previous, "revised": revised})
+
+
+def _m(country, at, value, events, learned=None):
+    return matcher.match(country, at, value, events, learned)[0]
 
 
 def test_tradingview_match_is_strict():
@@ -707,14 +718,14 @@ def test_tradingview_match_is_strict():
     ev = [_tv("ISM Services PMI", at, 55.8, 54.5), _tv("ISM Services New Orders", at, 61.9, 55.9),
           _tv("S&P Global Services PMI Final", at - timedelta(minutes=15), 52.0, 54.5),
           _tv("ISM Services Prices", at, 68.5, 73000)]
-    assert tradingview.match("USA", at, ISM[0], ev) == "55.8"
-    assert tradingview.match("USA", at, ISM[1], ev) == "61.9"
-    assert tradingview.match("USA", at, ISM[2], ev) is None          # 量级不同 / different scale
-    assert tradingview.match("CAN", at, ISM[0], ev) is None          # 国家不同 / other country
-    assert tradingview.match("USA", at + timedelta(minutes=30), ISM[0], ev) is None   # 时间不同 / other time
+    assert _m("USA", at, ISM[0], ev) == "55.8"
+    assert _m("USA", at, ISM[1], ev) == "61.9"
+    assert _m("USA", at, ISM[2], ev) is None          # 量级不同 / different scale
+    assert _m("CAN", at, ISM[0], ev) is None          # 国家不同 / other country
+    assert _m("USA", at + timedelta(minutes=30), ISM[0], ev) is None   # 时间不同 / other time
     # 没前值可比：名字完全一致且是指数才收 / no previous: only an exact name on an index
-    assert tradingview.match("USA", at, {"measure": "ism_services_pmi", "unit": "index"}, ev) == "55.8"
-    assert tradingview.match("USA", at, {"measure": "ism_services_pmi", "unit": "usd"}, ev) is None
+    assert _m("USA", at, {"measure": "ism_services_pmi", "unit": "index"}, ev) == "55.8"
+    assert _m("USA", at, {"measure": "ism_services_pmi", "unit": "usd"}, ev) is None
 
 
 def test_tradingview_fallback_fills_and_narwhal_wins_later(enabled, monkeypatch):
@@ -763,9 +774,9 @@ def test_tradingview_tolerates_a_revised_previous_on_an_exact_name():
     at = NOW - timedelta(minutes=5)
     nfp = {"measure": "nonfarm_payrolls_change", "unit": "thousands", "consensus": "90", "previous": "165"}
     ev = [_tv("Nonfarm Payrolls Change", at, -6, 144)]
-    assert tradingview.match("USA", at, nfp, ev) == "-6"
+    assert _m("USA", at, nfp, ev) == "-6"
     # 名字不完全一致时不容忍 / no tolerance for a fuzzy name
-    assert tradingview.match("USA", at, nfp, [_tv("Nonfarm Payrolls Private Change", at, -6, 144)]) is None
+    assert _m("USA", at, nfp, [_tv("Nonfarm Payrolls Private Change", at, -6, 144)]) is None
 
 
 def test_tradingview_fills_missing_figures_in_a_partly_published_row(enabled, monkeypatch):
@@ -805,14 +816,84 @@ def test_tradingview_previous_breaks_a_name_tie_and_prel_or_years_do_not_block()
           _tv("Michigan Consumer Sentiment Prel", at, 55.7, 51),
           _tv("Michigan Inflation Expectations Prel", at, 3.5, 4.3),
           _tv("Michigan 5 Year Inflation Expectations Prel", at, 3.2, 3.4)]
-    assert tradingview.match("CAN", at, {"measure": "ivey_pmi", "unit": "index", "previous": "58.3"}, ev) == "55.8"
-    assert tradingview.match("CAN", at, {"measure": "ivey_pmi_nsa", "unit": "index", "previous": "56.4"}, ev) == "52"
-    assert tradingview.match("USA", at, {"measure": "consumer_sentiment_michigan", "unit": "balance",
+    assert _m("CAN", at, {"measure": "ivey_pmi", "unit": "index", "previous": "58.3"}, ev) == "55.8"
+    assert _m("CAN", at, {"measure": "ivey_pmi_nsa", "unit": "index", "previous": "56.4"}, ev) == "52"
+    assert _m("USA", at, {"measure": "consumer_sentiment_michigan", "unit": "balance",
                                          "previous": "51.5"}, ev) == "55.7"
-    assert tradingview.match("USA", at, {"measure": "inflation_expectations_5y", "unit": "percent",
+    assert _m("USA", at, {"measure": "inflation_expectations_5y", "unit": "percent",
                                          "previous": "3.5"}, ev) == "3.2"
     # 百分比前值差 0.6 个点，不像修正，拒收 / 0.6 points apart is not a revision
-    assert tradingview.match("USA", at, {"measure": "inflation_expectations_1y", "unit": "percent",
+    assert _m("USA", at, {"measure": "inflation_expectations_1y", "unit": "percent",
                                          "previous": "3.7"}, ev) is None
     # 同名两条、前值都对不上：拿不准 / same names, neither previous agrees: ambiguous
-    assert tradingview.match("CAN", at, {"measure": "ivey_pmi", "unit": "index", "previous": "40"}, ev) is None
+    assert _m("CAN", at, {"measure": "ivey_pmi", "unit": "index", "previous": "40"}, ev) is None
+
+
+# ---- 兜底：FXStreet + 学到的对应表 + 未补清单（2026-12-05）/ fallback: FXStreet, learned map, unfilled list ----
+
+PMI = [{"measure": "services_pmi", "unit": "index", "previous": "52.4", "value_status": "pending_capture"}]
+
+
+def test_fxstreet_fills_what_tradingview_lacks_and_one_source_down_is_fine(enabled, monkeypatch):
+    db = enabled
+    at = NOW - timedelta(hours=1)
+    store.upsert_releases(db, [_release("pmi", at=at, name="S&P Global services PMI", values=PMI)], at)
+    db.commit()
+
+    def boom(*a, **k):
+        raise tradingview.TradingViewError("down")
+    monkeypatch.setattr(tradingview, "fetch_events", boom)
+    monkeypatch.setattr(fxstreet, "fetch_events", lambda *a: [_fx("S&P Global Services PMI", at, 54.1, 52.4)])
+    assert loop.run_fallback(db, store.get_settings(db), NOW)["filled"] == 1
+    v = store.values_of(db.get(EconRelease, "pmi"))[0]
+    assert v["actual"] == "54.1" and v["source"] == "fxstreet"
+    assert store.get_status()["fallbackErrors"] == {"tv": "down"}
+
+
+def test_sources_must_agree_and_revised_previous_counts():
+    at = NOW - timedelta(minutes=5)
+    value = {"measure": "services_pmi", "unit": "index", "previous": "52.6"}
+    fx = _fx("S&P Global Services PMI", at, 54.1, 52.4, revised=52.6)
+    assert _m("USA", at, value, [fx]) == "54.1"
+    assert matcher.match("USA", at, value, [fx, _tv("S&P Global Services PMI", at, 54.1, 52.6)])[1] == "agree"
+    assert matcher.match("USA", at, value, [fx, _tv("S&P Global Services PMI", at, 53.0, 52.6)])[:2] == (None, "conflict")
+
+
+def test_learned_mapping_is_built_from_narwhal_and_used_later(enabled, monkeypatch):
+    db = enabled
+    old = NOW - timedelta(days=1)
+    odd = [{"measure": "core_inflation_gauge", "unit": "percent", "previous": "2.0", "actual": "2.1"}]
+    store.upsert_releases(db, [_release("a", at=old, name="Odd gauge", status="published", values=odd)], NOW)
+    new_at = NOW - timedelta(minutes=30)
+    pend = [{"measure": "core_inflation_gauge", "unit": "percent", "previous": "2.1", "value_status": "pending_capture"}]
+    store.upsert_releases(db, [_release("b", at=new_at, name="Odd gauge", values=pend)], NOW)
+    db.commit()
+    # 来源标题和我们的名字只沾一点边：按名字补不上，靠学到的 / title barely resembles ours: only learning helps
+    monkeypatch.setattr(fxstreet, "fetch_events", lambda *a: [_fx("Trimmed Mean Inflation Gauge", old, 2.1, 2.0),
+                                                              _fx("Trimmed Mean Inflation Gauge", new_at, 2.3, 2.1)])
+    assert _m("USA", new_at, pend[0], [_fx("Trimmed Mean Inflation Gauge", new_at, 2.3, 2.1)]) is None
+    out = loop.run_fallback(db, store.get_settings(db), NOW)
+    assert out["filled"] == 1
+    assert store.live_learned(db) == {"USA|core_inflation_gauge": ["fx|gauge inflation mean trimmed"]}
+    assert store.values_of(db.get(EconRelease, "b"))[0]["actual"] == "2.3"
+
+
+def test_generic_measure_learned_against_many_titles_is_not_trusted():
+    at = NOW - timedelta(minutes=5)
+    learned = {"USA|bid_to_cover": ["tv|4 auction bid bill cover week", "tv|7y auction bid cover note",
+                                    "tv|6 auction bid bill cover month"]}
+    ev = [_tv("4-Week Bill Auction Bid to Cover", at, 2.9, None)]
+    assert _m("USA", at, {"measure": "bid_to_cover", "unit": "ratio"}, ev, learned) is None
+
+
+def test_unfilled_list_reports_medium_figures_with_reason(enabled):
+    db = enabled
+    at = NOW - timedelta(hours=1)
+    store.upsert_releases(db, [_release("ism", at=at, name="ISM services PMI", values=ISM)], at)
+    db.commit()
+    row = db.get(EconRelease, "ism")
+    out = loop.run_fallback(db, store.get_settings(db), NOW)
+    unfilled = store.get_status()["fallbackUnfilled"]
+    assert row.importance >= rules.MEDIUM
+    assert out["unfilled"] == len(ISM) and {u["reason"] for u in unfilled} == {"no_event"}
+    assert unfilled[0]["id"] == "ism"

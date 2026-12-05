@@ -11,6 +11,7 @@ import json
 import logging
 import threading
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
@@ -89,6 +90,57 @@ def save_settings(db: Session, patch: dict) -> dict:
     cleaned = _clean_settings(merged)
     set_setting(db, SETTINGS_KEY, cleaned)
     return cleaned
+
+
+# ---- 兜底对应表 / fallback learned map ----
+# 内置种子（econ/fallback_seed.json，由历史回放生成）+ 线上学到的（platform_settings），两者合并。
+# Built-in seed (replayed from history) merged with what the live loop learns (platform_settings).
+FALLBACK_MAP_KEY = "econ_fallback_map"
+_SEED_PATH = Path(__file__).with_name("fallback_seed.json")
+_seed_cache: dict | None = None
+
+
+def _seed_map() -> dict:
+    global _seed_cache
+    if _seed_cache is None:
+        try:
+            data = json.loads(_SEED_PATH.read_text(encoding="utf-8"))
+            _seed_cache = data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            logger.warning("econ fallback seed unreadable, starting empty")
+            _seed_cache = {}
+    return _seed_cache
+
+
+def learned_map(db: Session) -> dict:
+    """种子 + 线上学到的。/ Seed plus live-learned keys."""
+    out = {k: list(v) for k, v in _seed_map().items() if isinstance(v, list)}
+    row = db.query(PlatformSetting).filter(PlatformSetting.key == FALLBACK_MAP_KEY).first()
+    if row:
+        try:
+            live = json.loads(row.value)
+        except (ValueError, TypeError):
+            live = {}
+        if isinstance(live, dict):
+            for k, v in live.items():
+                if isinstance(v, list):
+                    cur = out.setdefault(k, [])
+                    cur.extend(x for x in v if isinstance(x, str) and x not in cur)
+    return out
+
+
+def save_learned(db: Session, live: dict) -> None:
+    """只存线上学到的部分（不提交）。/ Store only the live-learned part (no commit)."""
+    set_setting(db, FALLBACK_MAP_KEY, live)
+
+
+def live_learned(db: Session) -> dict:
+    row = db.query(PlatformSetting).filter(PlatformSetting.key == FALLBACK_MAP_KEY).first()
+    try:
+        data = json.loads(row.value) if row else {}
+    except (ValueError, TypeError):
+        data = {}
+    return data if isinstance(data, dict) else {}
 
 
 # ---- 运行状态 / run status ----
@@ -347,7 +399,8 @@ MANUAL = "manual"
 # TradingView 兜底取到的公布值（2026-12-04，见 econ/tradingview.py），同样保留到 Narwhal 有值为止
 # Actuals filled from the TradingView fallback are kept the same way until Narwhal has one
 TRADINGVIEW = "tradingview"
-KEPT_SOURCES = (MANUAL, TRADINGVIEW)
+FXSTREET = "fxstreet"   # 2026-12-05 起第二个兜底来源 / second fallback source
+KEPT_SOURCES = (MANUAL, TRADINGVIEW, FXSTREET)
 
 
 def _keep_manual_actuals(old: list[dict], new: list[dict]) -> list[dict]:

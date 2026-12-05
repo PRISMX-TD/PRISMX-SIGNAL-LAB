@@ -8,7 +8,8 @@
 4. 写预案：未来 24 小时内的中高重要度组（DeepSeek 高峰时段只写 6 小时内的），每轮最多 3 组，
    受每日调用上限约束。
 5. 公布值到了：给预案记上命中的情景（不调模型）。
-7. 兜底（2026-12-04）：已过公布时间仍缺公布值的项，去 TradingView 公开日历补（见 econ/tradingview.py）。
+7. 兜底（2026-12-04，12-05 加 FXStreet 与学习对应表）：已过公布时间仍缺公布值的项，去 TradingView / FXStreet
+   公开日历补（见 econ/tradingview.py、fxstreet.py、matcher.py）。
    公布后 15 分钟内每 15 秒、2 小时内每分钟、3 天内每 15 分钟查一次；免费、不花 Narwhal 额度。
 8. 提速：公布前 1 分钟到公布后 15 分钟内还有缺值的中高重要度数据时，循环 10 秒一轮（平时 30 秒）。
 6. 红色数据公布前 30 分钟推送提醒（2026-11-23，rev 54；还要求「对用户开放」和「提醒」两个开关）。
@@ -32,7 +33,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.database import SessionLocal
 from app.models import EconPreview, EconRelease
 from app.services import push_dispatch, shared_state
-from app.services.econ import deepseek, narwhal, previews, rules, store, tradingview
+from app.services.econ import deepseek, fxstreet, matcher, narwhal, previews, rules, store, tradingview
 
 logger = logging.getLogger("prismx.econ")
 
@@ -170,9 +171,54 @@ def is_hot(db, cfg: dict, now: datetime) -> bool:
     return any(r.at > now or _missing_measures(r) for r in rows)
 
 
-def run_tradingview(db, cfg: dict, now: datetime, force: bool = False) -> dict:
-    """已过公布时间还缺公布值的项，去 TradingView 补。返回补上的项数。
-    Fill figures Narwhal has not delivered from TradingView. Returns how many were filled."""
+# 兜底来源（2026-12-05）：TradingView + FXStreet，各自失败不影响另一个；匹配在 econ/matcher.py
+# Fallback sources: TradingView + FXStreet, each failing independently; matching in econ/matcher.py
+SOURCES = ((tradingview.SRC, tradingview, tradingview.TradingViewError, store.TRADINGVIEW),
+           (fxstreet.SRC, fxstreet, fxstreet.FXStreetError, store.FXSTREET))
+# 公布 15 分钟后仍补不上、重要度 ≥ 中的，列进「兜底未补」（运行状态 + 日志）
+# Medium+ figures still missing 15 minutes after release are reported as unfilled (status + log)
+UNFILLED_AFTER = timedelta(minutes=15)
+UNFILLED_MAX = 40
+
+
+def _fetch_all(lo: datetime, hi: datetime, countries: list[str], now: datetime) -> tuple[list[dict], dict]:
+    events, errors = [], {}
+    for src, mod, err, _ in SOURCES:
+        try:
+            events.extend(mod.fetch_events(lo, hi, countries))
+        except err as exc:
+            logger.warning("econ fallback %s: %s", src, exc)
+            errors[src] = str(exc)[:300]
+    store.update_status(fallbackErrors=errors or None, fallbackErrorAt=(now.isoformat() + "Z") if errors else None)
+    return events, errors
+
+
+def _learn(db, rows: list[EconRelease], events: list[dict], learned: dict) -> int:
+    """Narwhal 已给出的公布值 → 学到对应的来源标题，存进 platform_settings。返回新学到的条数。
+    Learn source titles from figures Narwhal published; stored in platform_settings."""
+    live = store.live_learned(db)
+    added = 0
+    for r in rows:
+        for v in store.values_of(r):
+            if v.get("actual") in (None, "") or v.get("source"):
+                continue
+            key = f"{r.country}|{v.get('measure')}"
+            new = [k for k in matcher.learn(r.country, r.at, v, events) if k not in learned.get(key, [])]
+            if new and matcher.merge_learned(live, key, new):
+                matcher.merge_learned(learned, key, new)
+                added += len(new)
+    if added:
+        store.save_learned(db, live)
+        db.commit()
+        logger.info("econ fallback learned %d new source titles", added)
+    return added
+
+
+def run_fallback(db, cfg: dict, now: datetime, force: bool = False) -> dict:
+    """已过公布时间还缺公布值的项，去 TradingView / FXStreet 补；每 15 分钟一轮完整的顺便学对应关系、
+    更新「兜底未补」清单。返回补上的项数。
+    Fill missing figures from TradingView / FXStreet; the 15-minute full pass also learns mappings
+    and refreshes the unfilled list."""
     t = time.time()
     if force or t - _last_tv["old"] >= TV_OLD_EVERY:
         since, tiers = now - TV_LOOKBACK, ("hot", "recent", "old")
@@ -182,26 +228,45 @@ def run_tradingview(db, cfg: dict, now: datetime, force: bool = False) -> dict:
         since, tiers = now - TV_HOT, ("hot",)
     else:
         return {"filled": 0}
+    full = "old" in tiers
     rows = missing_actuals(db, cfg, now, since)
     for k in tiers:
         _last_tv[k] = t
-    if not rows:
+    learn_rows = []
+    if full:
+        learn_rows = (db.query(EconRelease)
+                      .filter(EconRelease.at.isnot(None), EconRelease.at >= since, EconRelease.at <= now,
+                              EconRelease.has_actual.is_(True), EconRelease.country.in_(cfg["countries"]))
+                      .all())
+    span = [r.at for r in rows + learn_rows]
+    if not span:
+        if full:
+            store.update_status(fallbackUnfilled=[], fallbackCheckedAt=now.isoformat() + "Z")
         return {"filled": 0}
-    lo = min(r.at for r in rows) - tradingview.TIME_TOLERANCE
-    hi = max(r.at for r in rows) + tradingview.TIME_TOLERANCE
-    try:
-        events = tradingview.fetch_events(lo, hi, sorted({r.country for r in rows}))
-    except tradingview.TradingViewError as exc:
-        logger.warning("econ tradingview fallback: %s", exc)
-        store.update_status(tvError=str(exc)[:300], tvErrorAt=now.isoformat() + "Z")
-        return {"filled": 0, "error": str(exc)}
-    filled, groups = 0, set()
+    countries = sorted({r.country for r in rows + learn_rows})
+    events, errors = _fetch_all(min(span) - matcher.TIME_TOLERANCE, max(span) + matcher.TIME_TOLERANCE,
+                                countries, now)
+    if len(errors) == len(SOURCES):
+        store.update_status(tvError="; ".join(errors.values())[:300], tvErrorAt=now.isoformat() + "Z")
+        return {"filled": 0, "error": "; ".join(errors.values())}
+    learned = store.learned_map(db)
+    if learn_rows:
+        try:
+            _learn(db, learn_rows, events, learned)
+        except Exception:  # noqa: BLE001 — 学习失败不能挡住补值 / learning must not block filling
+            db.rollback()
+            logger.exception("econ fallback learning failed")
+    filled, groups, unfilled = 0, set(), []
     for r in rows:
         for v in _missing_measures(r):
-            actual = tradingview.match(r.country, r.at, v, events)
+            actual, reason, srcs = matcher.match(r.country, r.at, v, events, learned)
             if actual is None:
+                if full and r.importance >= rules.MEDIUM and r.at <= now - UNFILLED_AFTER:
+                    unfilled.append({"id": r.id, "at": r.at.isoformat() + "Z", "country": r.country,
+                                     "name": r.name, "measure": v.get("measure"), "reason": reason})
                 continue
-            store.set_manual_actual(db, r, v["measure"], actual, now, source=store.TRADINGVIEW)
+            source = store.TRADINGVIEW if tradingview.SRC in srcs else store.FXSTREET
+            store.set_manual_actual(db, r, v["measure"], actual, now, source=source)
             filled += 1
             if r.group_key:
                 groups.add(r.group_key)
@@ -209,10 +274,20 @@ def run_tradingview(db, cfg: dict, now: datetime, force: bool = False) -> dict:
         db.commit()
         previews.apply_outcomes(db, sorted(groups), now)
         db.commit()
-        logger.info("econ tradingview fallback filled %d figures in %d groups", filled, len(groups))
-    store.update_status(tvLastAt=now.isoformat() + "Z", tvLastMissing=len(rows), tvLastFilled=filled,
-                        tvError=None, tvErrorAt=None)
-    return {"filled": filled, "missing": len(rows)}
+        logger.info("econ fallback filled %d figures in %d groups", filled, len(groups))
+    status = {"tvLastAt": now.isoformat() + "Z", "tvLastMissing": len(rows), "tvLastFilled": filled,
+              "tvError": None, "tvErrorAt": None}
+    if full:
+        unfilled.sort(key=lambda u: u["at"], reverse=True)
+        status.update(fallbackUnfilled=unfilled[:UNFILLED_MAX], fallbackCheckedAt=now.isoformat() + "Z")
+        if unfilled:
+            logger.warning("econ fallback: %d medium+ figures still unfilled: %s", len(unfilled),
+                           ", ".join(f"{u['country']} {u['measure']} ({u['reason']})" for u in unfilled[:10]))
+    store.update_status(**status)
+    return {"filled": filled, "missing": len(rows), "unfilled": len(unfilled)}
+
+
+run_tradingview = run_fallback   # 旧名字 / old name
 
 
 # 红色数据提醒：公布前 30 分钟以内、还没推过的就推（2026-11-23，rev 54）。同一时刻的几条合成一条。
@@ -436,10 +511,10 @@ def run_once(force_sync: bool = False) -> dict:
             out["error"] = str(exc)
         if cfg["enabled"] or force_sync:
             try:
-                out["tradingview"] = run_tradingview(db, cfg, now, force=force_sync)
+                out["fallback"] = run_fallback(db, cfg, now, force=force_sync)
             except Exception:   # 兜底出错不能挡住其它步骤 / the fallback must not block the rest
                 db.rollback()
-                logger.exception("econ tradingview fallback failed")
+                logger.exception("econ fallback failed")
         if cfg["enabled"]:
             try:
                 out["alerts"] = run_alerts(db, cfg, now)

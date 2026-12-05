@@ -1,0 +1,1003 @@
+{
+"AUS|building_permits_mom": [
+"fx|building mom permits",
+"tv|approvals australia building permits"
+],
+"AUS|building_permits_yoy": [
+"fx|building permits yoy"
+],
+"AUS|business_inventories_qoq": [
+"tv|business inventories qoq"
+],
+"AUS|capital_expenditure_qoq": [
+"fx|capital expenditure private",
+"tv|capital expenditure private qoq"
+],
+"AUS|commodity_prices_yoy": [
+"fx|commodity rba sdr yoy"
+],
+"AUS|company_gross_profits_qoq": [
+"fx|company gross operating profits qoq",
+"tv|company gross profits qoq"
+],
+"AUS|construction_pmi": [
+"fx|ai construction group pmi",
+"tv|aig australia construction"
+],
+"AUS|construction_work_done_qoq": [
+"fx|construction done work",
+"tv|construction done qoq work"
+],
+"AUS|cpi_median_mom": [
+"tv|cpi median mom rba weighted"
+],
+"AUS|cpi_median_yoy": [
+"tv|cpi median rba weighted yoy"
+],
+"AUS|cpi_trim_mom": [
+"fx|cpi mean mom trimmed",
+"tv|cpi mean mom rba trimmed"
+],
+"AUS|cpi_trim_yoy": [
+"fx|cpi mean trimmed yoy",
+"tv|cpi mean rba trimmed yoy"
+],
+"AUS|cpi_yoy": [
+"fx|consumer price yoy",
+"tv|inflation yoy"
+],
+"AUS|employment_change": [
+"fx|employment",
+"tv|employment"
+],
+"AUS|exports_mom": [
+"fx|exports mom",
+"tv|exports mom"
+],
+"AUS|full_time_employment_change": [
+"fx|employment full time",
+"tv|chg employment full time"
+],
+"AUS|gdp_capital_expenditure_qoq": [
+"tv|capital expenditure gdp qoq"
+],
+"AUS|gdp_deflator_qoq": [
+"tv|chain gdp price qoq"
+],
+"AUS|gdp_qoq": [
+"fx|domestic gross product qoq",
+"tv|gdp growth qoq"
+],
+"AUS|gdp_yoy": [
+"fx|domestic gross product yoy",
+"tv|gdp growth yoy"
+],
+"AUS|goods_exports_mom": [
+"fx|exports mom",
+"tv|exports mom"
+],
+"AUS|goods_imports_mom": [
+"fx|imports mom",
+"tv|imports mom"
+],
+"AUS|goods_trade_balance": [
+"fx|balance mom trade"
+],
+"AUS|household_spending_mom": [
+"tv|household mom spending"
+],
+"AUS|imports_mom": [
+"fx|imports mom",
+"tv|imports mom"
+],
+"AUS|industry_index": [
+"fx|aig industry"
+],
+"AUS|inflation_gauge_mom": [
+"fx|cpi mean mom trimmed"
+],
+"AUS|manufacturing_pmi": [
+"fx|global manufacturing pmi",
+"fx|ai group manufacturing pmi",
+"tv|ai group manufacturing"
+],
+"AUS|net_exports_contribution_gdp": [
+"tv|contribution exports gdp net"
+],
+"AUS|part_time_employment_change": [
+"fx|employment part time",
+"tv|chg employment part time"
+],
+"AUS|participation_rate": [
+"fx|participation",
+"tv|participation"
+],
+"AUS|private_house_approvals_mom": [
+"tv|approvals house mom private"
+],
+"AUS|private_sector_credit_yoy": [
+"fx|credit private sector yoy",
+"tv|credit private sector yoy"
+],
+"AUS|unemployment_rate": [
+"fx|unemployment",
+"tv|unemployment"
+],
+"CAN|average_weekly_earnings_yoy": [
+"tv|average earnings weekly yoy"
+],
+"CAN|canadian_investment_in_foreign_securities": [
+"fx|canadian foreign investment portfolio securities",
+"tv|foreign investment securities"
+],
+"CAN|core_cpi_mom": [
+"fx|boc consumer core mom price",
+"tv|core inflation mom"
+],
+"CAN|cpi_common_yoy": [
+"fx|common cpi yoy",
+"tv|common cpi yoy"
+],
+"CAN|cpi_median_yoy": [
+"fx|cpi median yoy",
+"tv|cpi median yoy"
+],
+"CAN|cpi_mom": [
+"fx|consumer mom price",
+"tv|inflation mom"
+],
+"CAN|cpi_trim_yoy": [
+"fx|cpi mean trimmed yoy",
+"tv|cpi mean trimmed yoy"
+],
+"CAN|cpi_yoy": [
+"fx|consumer price yoy",
+"tv|inflation yoy"
+],
+"CAN|current_account_balance": [
+"fx|account current",
+"tv|account current"
+],
+"CAN|foreign_investment_in_canadian_securities": [
+"fx|canadian foreign investment portfolio securities",
+"tv|foreign purchases securities"
+],
+"CAN|gdp_deflator_qoq": [
+"tv|gdp implicit price qoq"
+],
+"CAN|gdp_mom": [
+"fx|domestic gross mom product",
+"tv|gdp mom monthly"
+],
+"CAN|gdp_qoq": [
+"fx|domestic gross product qoq",
+"tv|gdp growth qoq"
+],
+"CAN|gdp_qoq_annualized": [
+"fx|annualized domestic gross product",
+"tv|annualized gdp growth"
+],
+"CAN|ippi_mom": [
+"fx|industrial mom price product",
+"tv|mom ppi"
+],
+"CAN|labour_productivity_qoq": [
+"fx|labor productivity qoq",
+"tv|labor productivity qoq"
+],
+"CAN|manufacturing_pmi": [
+"fx|global manufacturing pmi"
+],
+"CAN|new_housing_price_index_mom": [
+"fx|housing mom new price",
+"tv|housing mom new price"
+],
+"CAN|participation_rate": [
+"fx|participation",
+"tv|participation"
+],
+"CAN|producer_prices_mom": [
+"fx|industrial mom price product",
+"tv|mom ppi"
+],
+"CAN|producer_prices_yoy": [
+"tv|ppi yoy"
+],
+"CAN|raw_materials_prices_mom": [
+"fx|material price raw",
+"tv|materials mom prices raw"
+],
+"CAN|raw_materials_prices_yoy": [
+"tv|commodity prices yoy"
+],
+"CAN|retail_sales_mom": [
+"fx|mom retail sales",
+"tv|mom retail sales"
+],
+"CAN|rmpi_mom": [
+"tv|materials mom prices raw"
+],
+"CAN|unemployment_rate": [
+"fx|unemployment",
+"tv|unemployment"
+],
+"CHE|cpi_mom": [
+"fx|consumer mom price",
+"tv|inflation mom"
+],
+"CHE|cpi_yoy": [
+"fx|consumer price yoy",
+"tv|inflation yoy"
+],
+"CHE|economic_sentiment_indicator": [
+"tv|economic sentiment"
+],
+"CHE|gdp_qoq": [
+"tv|gdp growth qoq",
+"tv|adjusted gdp growth qoq sport"
+],
+"CHE|industrial_production_yoy": [
+"fx|industrial production yoy",
+"tv|industrial production yoy"
+],
+"CHE|kof_leading_indicator": [
+"fx|indicator kof leading",
+"tv|indicators kof leading"
+],
+"CHE|manufacturing_pmi": [
+"tv|ch manufacturing pmi procure"
+],
+"CHE|retail_sales_mom": [
+"tv|mom retail sales"
+],
+"CHE|retail_sales_yoy": [
+"fx|real retail sales yoy",
+"tv|retail sales yoy"
+],
+"CHE|zew_economic_sentiment": [
+"fx|expectations survey zew",
+"tv|economic sentiment"
+],
+"CHN|composite_pmi": [
+"tv|general nbs pmi"
+],
+"CHN|fixed_asset_investment_ytd_yoy": [
+"fx|asset fixed investment yoy ytd",
+"tv|asset fixed investment yoy ytd"
+],
+"CHN|house_price_index_yoy": [
+"fx|house price",
+"tv|house price yoy"
+],
+"CHN|industrial_production_yoy": [
+"fx|industrial production yoy",
+"tv|industrial production yoy"
+],
+"CHN|industrial_profits_yoy": [
+"tv|industrial profits yoy ytd"
+],
+"CHN|manufacturing_pmi": [
+"fx|manufacturing nbs pmi",
+"tv|manufacturing nbs pmi",
+"fx|manufacturing pmi ratingdog"
+],
+"CHN|manufacturing_pmi_official": [
+"fx|manufacturing nbs pmi",
+"tv|manufacturing nbs pmi"
+],
+"CHN|non_manufacturing_pmi_official": [
+"fx|nbs pmi services",
+"tv|manufacturing nbs non pmi"
+],
+"CHN|prime_lending_rate": [
+"tv|1y loan prime"
+],
+"CHN|retail_sales_yoy": [
+"fx|retail sales yoy",
+"tv|retail sales yoy"
+],
+"CHN|services_pmi": [
+"fx|pmi ratingdog services"
+],
+"CHN|unemployment_rate": [
+"tv|unemployment"
+],
+"DEU|car_sales_mom": [
+"tv|car mom new registrations"
+],
+"DEU|composite_pmi": [
+"fx|composite hcob pmi"
+],
+"DEU|consumer_confidence": [
+"fx|confidence consumer gfk survey",
+"tv|confidence consumer gfk"
+],
+"DEU|cpi_bavaria_yoy": [
+"fx|bavaria cpi yoy",
+"tv|bavaria cpi yoy"
+],
+"DEU|cpi_hesse_mom": [
+"fx|cpi hesse mom",
+"tv|cpi hesse mom"
+],
+"DEU|cpi_north_rhine_westphalia_mom": [
+"fx|cpi mom north rhine westphalia"
+],
+"DEU|cpi_north_rhine_westphalia_yoy": [
+"fx|cpi north rhine westphalia yoy"
+],
+"DEU|cpi_saxony_mom": [
+"fx|cpi mom saxony",
+"tv|cpi mom saxony"
+],
+"DEU|economic_sentiment_indicator": [
+"fx|economic sentiment survey zew",
+"tv|economic sentiment zew"
+],
+"DEU|ifo_business_climate": [
+"fx|business climate ifo",
+"tv|business climate ifo"
+],
+"DEU|ifo_current_conditions": [
+"fx|assessment current ifo",
+"tv|conditions current ifo"
+],
+"DEU|ifo_expectations": [
+"fx|expectations ifo",
+"tv|expectations ifo"
+],
+"DEU|import_price_mom": [
+"fx|import mom price",
+"tv|import mom prices"
+],
+"DEU|import_price_yoy": [
+"fx|import price yoy",
+"tv|import prices yoy"
+],
+"DEU|manufacturing_pmi": [
+"fx|hcob manufacturing pmi"
+],
+"DEU|producer_prices_mom": [
+"fx|mom price producer",
+"tv|mom ppi"
+],
+"DEU|producer_prices_yoy": [
+"fx|price producer yoy",
+"tv|ppi yoy"
+],
+"DEU|retail_sales_mom": [
+"fx|mom retail sales",
+"tv|mom real retail sales"
+],
+"DEU|retail_sales_yoy": [
+"fx|retail sales yoy",
+"tv|retail sales yoy"
+],
+"DEU|services_pmi": [
+"fx|hcob pmi services"
+],
+"DEU|zew_current_conditions": [
+"fx|current situation survey zew",
+"tv|conditions current zew"
+],
+"DEU|zew_economic_sentiment": [
+"fx|economic sentiment survey zew",
+"tv|economic sentiment zew"
+],
+"EMU|composite_pmi": [
+"fx|composite hcob pmi"
+],
+"EMU|construction_output_mom": [
+"fx|construction mom output",
+"tv|construction mom output"
+],
+"EMU|construction_output_yoy": [
+"fx|construction d output w yoy",
+"tv|construction output yoy"
+],
+"EMU|consumer_confidence": [
+"fx|confidence consumer",
+"tv|confidence consumer"
+],
+"EMU|core_cpi_mom": [
+"fx|consumer core harmonized mom prices",
+"tv|core inflation mom"
+],
+"EMU|core_cpi_yoy": [
+"fx|consumer core harmonized prices yoy",
+"tv|core inflation yoy"
+],
+"EMU|core_hicp_yoy": [
+"fx|consumer core harmonized prices yoy",
+"tv|core inflation yoy"
+],
+"EMU|cpi_mom": [
+"fx|consumer harmonized mom prices",
+"tv|inflation mom"
+],
+"EMU|cpi_yoy": [
+"fx|consumer harmonized prices yoy",
+"tv|inflation yoy"
+],
+"EMU|economic_sentiment_indicator": [
+"fx|economic sentiment survey zew",
+"tv|economic sentiment zew",
+"fx|economic indicator sentiment",
+"tv|economic sentiment"
+],
+"EMU|hicp_mom": [
+"fx|consumer harmonized mom prices",
+"tv|inflation mom"
+],
+"EMU|hicp_yoy": [
+"fx|consumer harmonized prices yoy",
+"tv|inflation yoy"
+],
+"EMU|industrial_production_mom": [
+"fx|industrial mom production",
+"tv|industrial mom production"
+],
+"EMU|industrial_production_yoy": [
+"fx|d industrial production w yoy",
+"tv|industrial production yoy"
+],
+"EMU|manufacturing_pmi": [
+"fx|hcob manufacturing pmi"
+],
+"EMU|producer_prices_mom": [
+"fx|mom price producer",
+"tv|mom ppi"
+],
+"EMU|producer_prices_yoy": [
+"fx|price producer yoy",
+"tv|ppi yoy"
+],
+"EMU|retail_trade_volume_mom": [
+"fx|mom retail sales",
+"tv|mom retail sales"
+],
+"EMU|services_pmi": [
+"fx|hcob pmi services"
+],
+"EMU|unemployment_rate": [
+"fx|unemployment",
+"tv|unemployment"
+],
+"EMU|zew_economic_sentiment": [
+"fx|economic sentiment survey zew",
+"tv|economic sentiment zew"
+],
+"GBR|average_earnings_regular_pay_yoy": [
+"fx|3mo average bonus earnings excluding yr",
+"tv|average bonus earnings excluding"
+],
+"GBR|average_earnings_total_pay_yoy": [
+"fx|3mo average bonus earnings including yr",
+"tv|3mo average bonus earnings incl yr"
+],
+"GBR|car_sales_mom": [
+"tv|car mom new registrations"
+],
+"GBR|cbi_distributive_trades": [
+"tv|cbi distributive trades"
+],
+"GBR|claimant_count_change": [
+"fx|claimant count",
+"tv|claimant count"
+],
+"GBR|consumer_confidence": [
+"fx|confidence consumer gfk",
+"tv|confidence consumer"
+],
+"GBR|core_cpi_mom": [
+"tv|core inflation mom"
+],
+"GBR|core_cpi_yoy": [
+"fx|consumer core price yoy",
+"tv|core inflation yoy"
+],
+"GBR|core_producer_output_prices_mom": [
+"fx|core mom output ppi services",
+"tv|core mom output ppi"
+],
+"GBR|core_producer_output_prices_yoy": [
+"fx|core output ppi services yoy",
+"tv|core output ppi yoy"
+],
+"GBR|core_rpi_mom": [
+"tv|mom rpix"
+],
+"GBR|core_rpi_yoy": [
+"tv|rpix yoy"
+],
+"GBR|cpi_mom": [
+"fx|consumer mom price"
+],
+"GBR|cpi_yoy": [
+"fx|consumer price yoy",
+"tv|inflation yoy"
+],
+"GBR|employment_change": [
+"fx|3m employment",
+"tv|employment"
+],
+"GBR|house_price_asking_mom": [
+"fx|house mom price rightmove",
+"tv|house mom price rightmove"
+],
+"GBR|house_price_asking_yoy": [
+"fx|house price rightmove yoy",
+"tv|house price rightmove yoy"
+],
+"GBR|house_price_lender_mom": [
+"fx|housing mom nationwide prices",
+"tv|housing mom nationwide prices"
+],
+"GBR|house_price_lender_yoy": [
+"fx|housing nationwide prices services yoy",
+"tv|housing nationwide prices yoy"
+],
+"GBR|m4_money_supply_mom": [
+"fx|m4 mom money supply",
+"tv|m4 mom money supply"
+],
+"GBR|manufacturing_pmi": [
+"fx|global manufacturing pmi"
+],
+"GBR|producer_input_prices_mom": [
+"fx|input mom price producer services",
+"tv|input mom ppi"
+],
+"GBR|producer_input_prices_yoy": [
+"fx|input price producer services yoy",
+"tv|input ppi yoy"
+],
+"GBR|producer_output_prices_mom": [
+"fx|mom output price producer services",
+"tv|mom output ppi"
+],
+"GBR|producer_output_prices_yoy": [
+"fx|output price producer services yoy",
+"tv|output ppi yoy"
+],
+"GBR|producer_prices_mom": [
+"fx|mom output price producer services",
+"tv|mom output ppi"
+],
+"GBR|producer_prices_yoy": [
+"fx|output price producer services yoy",
+"tv|output ppi yoy"
+],
+"GBR|retail_sales_volume_mom": [
+"fx|mom retail sales",
+"tv|mom retail sales"
+],
+"GBR|retail_sales_volume_yoy": [
+"fx|retail sales yoy",
+"tv|retail sales yoy"
+],
+"GBR|rpi_mom": [
+"fx|mom price retail",
+"tv|mom price retail"
+],
+"GBR|rpi_yoy": [
+"fx|price retail yoy"
+],
+"GBR|unemployment_rate": [
+"fx|3m ilo unemployment",
+"tv|unemployment"
+],
+"JPN|capacity_utilization": [
+"fx|capacity utilization",
+"tv|capacity mom utilization"
+],
+"JPN|capital_expenditure_yoy": [
+"fx|capital spending",
+"tv|capital spending yoy"
+],
+"JPN|coincident_index": [
+"fx|coincident"
+],
+"JPN|construction_orders_yoy": [
+"fx|construction orders yoy",
+"tv|construction orders yoy"
+],
+"JPN|consumer_confidence": [
+"tv|confidence consumer"
+],
+"JPN|consumer_confidence_index": [
+"tv|confidence consumer"
+],
+"JPN|core_core_cpi_yoy": [
+"tv|cpi energy ex food tokyo yoy"
+],
+"JPN|core_cpi_yoy": [
+"tv|core inflation yoy",
+"fx|cpi ex food fresh tokyo yoy",
+"tv|core cpi tokyo yoy"
+],
+"JPN|core_machinery_orders_mom": [
+"fx|machinery mom orders",
+"tv|machinery mom orders"
+],
+"JPN|core_machinery_orders_yoy": [
+"fx|machinery orders yoy",
+"tv|machinery orders yoy"
+],
+"JPN|cpi_mom": [
+"tv|inflation mom"
+],
+"JPN|cpi_yoy": [
+"fx|consumer national price yoy",
+"tv|inflation yoy",
+"fx|consumer price tokyo yoy",
+"tv|cpi tokyo yoy"
+],
+"JPN|exports_yoy": [
+"fx|exports yoy",
+"tv|exports yoy"
+],
+"JPN|housing_starts_yoy": [
+"fx|housing starts yoy",
+"tv|housing starts yoy"
+],
+"JPN|imports_yoy": [
+"fx|imports yoy",
+"tv|imports yoy"
+],
+"JPN|industrial_production_mom": [
+"fx|industrial mom production",
+"tv|industrial mom production"
+],
+"JPN|industrial_production_yoy": [
+"fx|industrial production yoy",
+"tv|2 ahead forecast industrial months production"
+],
+"JPN|jobs_to_applicants_ratio": [
+"fx|applicants jobs ratio",
+"tv|applications jobs ratio"
+],
+"JPN|leading_index_mom": [
+"tv|economic leading"
+],
+"JPN|machinery_orders_mom": [
+"fx|machinery mom orders",
+"tv|machinery mom orders"
+],
+"JPN|machinery_orders_yoy": [
+"fx|machinery orders yoy",
+"tv|machinery orders yoy"
+],
+"JPN|manufacturing_pmi": [
+"fx|bank jibun manufacturing pmi"
+],
+"JPN|monetary_base_yoy": [
+"tv|base monetary yoy"
+],
+"JPN|producer_prices_yoy": [
+"fx|corporate price service yoy",
+"tv|ppi services yoy"
+],
+"JPN|retail_sales_mom": [
+"fx|mom retail trade"
+],
+"JPN|retail_sales_yoy": [
+"fx|retail trade yoy",
+"tv|retail sales yoy"
+],
+"JPN|services_pmi": [
+"fx|bank jibun pmi services"
+],
+"JPN|unemployment_rate": [
+"fx|unemployment",
+"tv|unemployment"
+],
+"NZL|anz_business_confidence": [
+"fx|anz business confidence",
+"tv|anz business confidence"
+],
+"NZL|building_permits_mom": [
+"fx|building mom permits",
+"tv|building mom permits"
+],
+"NZL|consumer_confidence": [
+"fx|anz confidence consumer morgan roy"
+],
+"NZL|export_price_qoq": [
+"tv|export prices qoq"
+],
+"NZL|food_prices_mom": [
+"fx|food mom price",
+"tv|food mom price"
+],
+"NZL|import_price_qoq": [
+"tv|import prices qoq"
+],
+"NZL|inflation_expectations": [
+"fx|expectations inflation qoq rbnz",
+"tv|business expectations inflation"
+],
+"NZL|producer_output_prices_qoq": [
+"fx|output price producer qoq",
+"tv|output ppi qoq"
+],
+"NZL|producer_prices_qoq": [
+"fx|input price producer qoq",
+"tv|input ppi qoq"
+],
+"NZL|retail_sales_qoq": [
+"fx|qoq retail sales",
+"tv|qoq retail sales"
+],
+"NZL|retail_sales_yoy": [
+"tv|retail sales yoy"
+],
+"NZL|terms_of_trade_qoq": [
+"fx|terms trade",
+"tv|qoq terms trade"
+],
+"USA|adp_employment_change": [
+"fx|adp employment",
+"tv|adp employment"
+],
+"USA|bid_to_cover": [
+"tv|4 auction bid bill cover week",
+"tv|7y auction bid cover note",
+"tv|6 auction bid bill cover month",
+"tv|3 auction bid bill cover month"
+],
+"USA|building_permits_mom": [
+"fx|building permits",
+"tv|building mom permits"
+],
+"USA|business_inventories_mom": [
+"fx|business inventories",
+"tv|business inventories mom"
+],
+"USA|capacity_utilization": [
+"fx|capacity utilization",
+"tv|capacity utilization"
+],
+"USA|chicago_pmi": [
+"fx|chicago pmi",
+"tv|chicago pmi"
+],
+"USA|construction_spending_mom": [
+"fx|construction mom spending",
+"tv|construction mom spending"
+],
+"USA|consumer_confidence_index": [
+"tv|cb confidence consumer"
+],
+"USA|consumer_spending_real_qoq": [
+"tv|consumer qoq real spending"
+],
+"USA|continuing_claims": [
+"tv|claims continuing jobless"
+],
+"USA|core_capital_goods_orders_mom": [
+"fx|aircraft capital ex goods nondefense orders"
+],
+"USA|core_pce_price_index_yoy": [
+"fx|consumption core expenditures personal price yoy",
+"tv|core pce price yoy"
+],
+"USA|corporate_profits_qoq": [
+"tv|corporate profits qoq"
+],
+"USA|dallas_fed_manufacturing": [
+"fx|business dallas fed manufacturing",
+"tv|dallas fed manufacturing"
+],
+"USA|dallas_fed_services": [
+"tv|dallas fed services"
+],
+"USA|dallas_fed_services_revenues": [
+"tv|dallas fed revenues services"
+],
+"USA|durable_goods_orders_ex_defense_mom": [
+"fx|defense durable ex goods orders",
+"tv|defense durable ex goods mom orders"
+],
+"USA|durable_goods_orders_ex_transport_mom": [
+"fx|durable ex goods orders transportation",
+"tv|durable ex goods mom orders transp"
+],
+"USA|durable_goods_orders_mom": [
+"fx|durable goods orders",
+"tv|durable goods mom orders"
+],
+"USA|empire_state_manufacturing": [
+"fx|empire manufacturing ny state",
+"tv|empire manufacturing ny state"
+],
+"USA|factory_orders_ex_transport_mom": [
+"tv|ex factory orders transportation"
+],
+"USA|factory_orders_mom": [
+"fx|factory mom orders",
+"tv|factory mom orders"
+],
+"USA|goods_trade_balance": [
+"fx|balance goods trade",
+"tv|balance goods trade"
+],
+"USA|home_price_composite_mom": [
+"tv|case home mom price shiller"
+],
+"USA|home_price_composite_yoy": [
+"fx|case home indices price shiller yoy",
+"tv|case home price shiller yoy"
+],
+"USA|house_price_index": [
+"tv|house price"
+],
+"USA|house_price_index_mom": [
+"fx|housing mom price",
+"tv|house mom price"
+],
+"USA|house_price_index_yoy": [
+"tv|house price yoy"
+],
+"USA|housing_market_index": [
+"fx|housing market nahb",
+"tv|housing market nahb"
+],
+"USA|housing_starts_mom": [
+"fx|housing starts",
+"tv|housing mom starts"
+],
+"USA|industrial_production_mom": [
+"fx|industrial mom production",
+"tv|industrial mom production"
+],
+"USA|initial_claims": [
+"fx|claims initial jobless",
+"tv|claims initial jobless"
+],
+"USA|initial_claims_4w_average": [
+"fx|4 average claims initial jobless week",
+"tv|4 average claims jobless week"
+],
+"USA|ism_manufacturing_employment": [
+"fx|employment ism manufacturing",
+"tv|employment ism manufacturing"
+],
+"USA|ism_manufacturing_new_orders": [
+"fx|ism manufacturing new orders",
+"tv|ism manufacturing new orders"
+],
+"USA|ism_manufacturing_pmi": [
+"fx|ism manufacturing pmi",
+"tv|ism manufacturing pmi"
+],
+"USA|ism_manufacturing_prices": [
+"fx|ism manufacturing paid prices",
+"tv|ism manufacturing prices"
+],
+"USA|ism_services_business_activity": [
+"tv|activity business ism services"
+],
+"USA|ism_services_employment": [
+"fx|employment ism services",
+"tv|employment ism services"
+],
+"USA|ism_services_new_orders": [
+"fx|ism new orders services",
+"tv|ism new orders services"
+],
+"USA|ism_services_pmi": [
+"fx|ism pmi services",
+"tv|ism pmi services"
+],
+"USA|ism_services_prices": [
+"fx|ism paid prices services",
+"tv|ism prices services"
+],
+"USA|kansas_fed_composite": [
+"tv|composite fed kansas"
+],
+"USA|kansas_fed_manufacturing": [
+"fx|activity fed kansas manufacturing",
+"tv|fed kansas manufacturing"
+],
+"USA|leading_index_mom": [
+"tv|cb leading mom"
+],
+"USA|manufacturing_pmi": [
+"fx|global manufacturing pmi"
+],
+"USA|manufacturing_production_mom": [
+"tv|manufacturing mom production"
+],
+"USA|mortgage_rate_30y": [
+"tv|30y mba mortgage",
+"tv|30y mortgage"
+],
+"USA|national_activity_index": [
+"fx|activity chicago fed national",
+"tv|activity chicago fed national"
+],
+"USA|new_home_sales_mom": [
+"fx|home mom new sales",
+"tv|home mom new sales"
+],
+"USA|nonfarm_payrolls_change": [
+"fx|nonfarm payrolls",
+"tv|farm non payrolls"
+],
+"USA|pce_price_index_yoy": [
+"fx|consumption expenditures personal price yoy",
+"tv|pce price yoy"
+],
+"USA|pending_home_sales_mom": [
+"fx|home mom pending sales",
+"tv|home mom pending sales"
+],
+"USA|pending_home_sales_yoy": [
+"fx|home pending sales yoy"
+],
+"USA|personal_income_mom": [
+"fx|income mom personal",
+"tv|income mom personal"
+],
+"USA|personal_spending_mom": [
+"tv|mom personal spending"
+],
+"USA|philly_fed_business_conditions": [
+"tv|business conditions fed philly"
+],
+"USA|philly_fed_capex": [
+"tv|capex fed philly"
+],
+"USA|philly_fed_employment": [
+"tv|employment fed philly"
+],
+"USA|philly_fed_manufacturing": [
+"fx|fed manufacturing philadelphia survey",
+"tv|fed manufacturing philadelphia"
+],
+"USA|philly_fed_new_orders": [
+"tv|fed new orders philly"
+],
+"USA|philly_fed_prices_paid": [
+"tv|fed paid philly prices"
+],
+"USA|retail_sales_ex_autos_mom": [
+"fx|autos ex mom retail sales",
+"tv|autos ex mom retail sales"
+],
+"USA|retail_sales_ex_gas_autos_mom": [
+"tv|autos ex gas mom retail sales"
+],
+"USA|retail_sales_mom": [
+"fx|mom retail sales",
+"tv|mom retail sales"
+],
+"USA|retail_sales_yoy": [
+"fx|retail sales yoy",
+"tv|retail sales yoy"
+],
+"USA|richmond_fed_manufacturing": [
+"fx|fed manufacturing richmond",
+"tv|composite fed richmond"
+],
+"USA|richmond_fed_services": [
+"tv|fed revenues richmond services"
+],
+"USA|richmond_fed_shipments": [
+"tv|fed manufacturing richmond shipments"
+],
+"USA|same_store_sales_yoy": [
+"fx|redbook yoy",
+"tv|redbook yoy"
+],
+"USA|unemployment_rate": [
+"fx|unemployment",
+"tv|unemployment"
+],
+"USA|wholesale_inventories_mom": [
+"fx|inventories wholesale",
+"tv|inventories mom wholesale"
+]
+}
