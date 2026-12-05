@@ -796,3 +796,23 @@ def test_loop_is_hot_around_a_release_until_figures_land(enabled):
     db.commit()
     assert not loop.is_hot(db, cfg, later)                             # 有值了 / landed
     assert not loop.is_hot(db, cfg, NOW + timedelta(minutes=20))
+
+
+def test_tradingview_previous_breaks_a_name_tie_and_prel_or_years_do_not_block():
+    # 2026-12-04 实测：Ivey PMI 与 Ivey PMI s.a 名字归一后相同，靠前值区分；密歇根带 Prel、5 Year
+    at = NOW - timedelta(minutes=5)
+    ev = [_tv("Ivey PMI", at, 52, 56.4, country="CA"), _tv("Ivey PMI s.a", at, 55.8, 58.3, country="CA"),
+          _tv("Michigan Consumer Sentiment Prel", at, 55.7, 51),
+          _tv("Michigan Inflation Expectations Prel", at, 3.5, 4.3),
+          _tv("Michigan 5 Year Inflation Expectations Prel", at, 3.2, 3.4)]
+    assert tradingview.match("CAN", at, {"measure": "ivey_pmi", "unit": "index", "previous": "58.3"}, ev) == "55.8"
+    assert tradingview.match("CAN", at, {"measure": "ivey_pmi_nsa", "unit": "index", "previous": "56.4"}, ev) == "52"
+    assert tradingview.match("USA", at, {"measure": "consumer_sentiment_michigan", "unit": "balance",
+                                         "previous": "51.5"}, ev) == "55.7"
+    assert tradingview.match("USA", at, {"measure": "inflation_expectations_5y", "unit": "percent",
+                                         "previous": "3.5"}, ev) == "3.2"
+    # 百分比前值差 0.6 个点，不像修正，拒收 / 0.6 points apart is not a revision
+    assert tradingview.match("USA", at, {"measure": "inflation_expectations_1y", "unit": "percent",
+                                         "previous": "3.7"}, ev) is None
+    # 同名两条、前值都对不上：拿不准 / same names, neither previous agrees: ambiguous
+    assert tradingview.match("CAN", at, {"measure": "ivey_pmi", "unit": "index", "previous": "40"}, ev) is None

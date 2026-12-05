@@ -39,8 +39,11 @@ PREV_TOLERANCE = 0.005
 
 _SYN = {"mm": "mom", "yy": "yoy", "qq": "qoq", "n": "services", "mfg": "manufacturing", "idx": "index",
         "unemp": "unemployment", "svcs": "services", "comp": "composite"}
-_DROP = {"final", "prelim", "preliminary", "flash", "advance", "sa", "nsa", "the", "of", "and", "s", "a", "r",
-         "index", "rate", "change", "total"}
+_DROP = {"final", "prelim", "preliminary", "prel", "flash", "advance", "sa", "nsa", "the", "of", "and", "s", "a",
+         "r", "index", "rate", "change", "total"}
+# 出处词：TradingView 标题里常带（「Michigan …」），我们的指标名没有时不算多出来的词
+# Source words TradingView titles carry ("Michigan …"); not counted as extra when our name lacks them
+_NOISE = {"michigan", "umich"}
 
 
 class TradingViewError(Exception):
@@ -48,7 +51,8 @@ class TradingViewError(Exception):
 
 
 def tokens(text: str | None) -> set[str]:
-    words = re.split(r"[^a-z0-9]+", (text or "").lower().replace("m/m", "mm").replace("y/y", "yy")
+    text = re.sub(r"(\d+)[\s-]*years?\b", r"\1y", (text or "").lower())   # 「5 Year」→ 5y
+    words = re.split(r"[^a-z0-9]+", text.replace("m/m", "mm").replace("y/y", "yy")
                      .replace("q/q", "qq").replace("non-manufacturing", "services"))
     out = {_SYN.get(w, w) for w in words if w}
     return {w for w in out if w not in _DROP}
@@ -67,14 +71,17 @@ def _same(a: float, b: float) -> bool:
     return abs(a - b) <= max(abs(a), abs(b), 1e-9) * PREV_TOLERANCE + 1e-9
 
 
-REVISION_TOLERANCE = 0.5
+# 前值修正容差（2026-12-04 收紧）：相对差 ≤ 20%；百分比类再要求绝对差 ≤ 0.3 个百分点
+# Revision tolerance: relative ≤ 20 %; percent figures also within 0.3 points
+REVISION_TOLERANCE = 0.2
+PERCENT_REVISION_ABS = 0.3
 
 
-def _revision(a: float, b: float) -> bool:
-    """前值修正的幅度：相差不超过较大者的一半（或两者都很小时差 ≤ 50）。
-    Plausible revision: within half of the larger magnitude (or within 50 when both are small)."""
+def _revision(a: float, b: float, unit: str | None = None) -> bool:
     diff = abs(a - b)
-    return diff <= max(abs(a), abs(b)) * REVISION_TOLERANCE or (max(abs(a), abs(b)) < 100 and diff <= 50)
+    if diff > max(abs(a), abs(b)) * REVISION_TOLERANCE + 1e-9:
+        return False
+    return unit != "percent" or diff <= PERCENT_REVISION_ABS + 1e-9
 
 
 def _fmt(x: float) -> str:
@@ -115,12 +122,22 @@ def _event_at(e: dict) -> datetime | None:
 
 def match(country: str, at: datetime, value: dict, events: list[dict]) -> str | None:
     """给一项指标找 TradingView 上的公布值，找不到或拿不准返回 None。
-    The TradingView actual for one figure, or None when there is no confident match."""
+    候选：同国家、时刻差 ≤ 10 分钟、有公布值，名字重合度 ≥ 0.75（前值完全一致时放宽到 ≥ 0.5）。
+    排序：前值一致的优先，再按重合度、多余词少；最好的两个并列就放弃（例：Ivey PMI 与 Ivey PMI s.a
+    名字一样，靠前值 56.4 / 58.3 区分）。采用条件：前值一致；或标题没有多余词、前值只差修正幅度；
+    或没前值可比时名字完全一致且是百分比 / 指数。
+    The TradingView actual for one figure, or None when there is no confident match. Candidates
+    need ≥ 0.75 name overlap (≥ 0.5 when the previous agrees); ranking prefers an agreeing previous,
+    then overlap, then fewer extra words; a tie means give up. Accepted when the previous agrees, or
+    the title has no extra words and the previous differs only by a plausible revision, or (no
+    previous to compare) the name is exact on a percent / index figure."""
     code = COUNTRY.get(country)
-    want = tokens(value.get("measure"))
-    if not code or not want:
+    base_want = tokens(value.get("measure"))
+    if not code or not base_want:
         return None
-    scored: list[tuple[float, int, dict]] = []
+    unit = value.get("unit") or ""
+    ours_prev = _num(value.get("previous"))
+    ranked: list[tuple[tuple, dict]] = []
     for e in events:
         if e.get("country") != code or _num(e.get("actual")) is None:
             continue
@@ -130,23 +147,34 @@ def match(country: str, at: datetime, value: dict, events: list[dict]) -> str | 
         have = tokens(e.get("title"))
         if not have:
             continue
+        want = set(base_want)
+        # 「1y」：TradingView 一年期标题不写年份 / one-year titles carry no year
+        if "1y" in want and not any(re.fullmatch(r"\d+y", w) for w in have):
+            want.discard("1y")
+        have = have - (_NOISE - want)
+        if not want:
+            continue
         score = len(want & have) / len(want)
-        if score >= MIN_SCORE:
-            scored.append((score, -len(have - want), e))
-    if not scored:
+        extra = len(have - want)
+        their_prev = _num(e.get("previous"))
+        prev_ok = ours_prev is not None and their_prev is not None and _same(ours_prev, their_prev)
+        if score < MIN_SCORE and not (prev_ok and score >= 0.5):
+            continue
+        ranked.append(((prev_ok, score, -extra), {"e": e, "score": score, "extra": extra, "prev_ok": prev_ok,
+                                                   "their_prev": their_prev}))
+    if not ranked:
         return None
-    scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
-    best = scored[0]
-    if len(scored) > 1 and (scored[1][0], scored[1][1]) == (best[0], best[1]):
+    ranked.sort(key=lambda t: t[0], reverse=True)
+    if len(ranked) > 1 and ranked[1][0] == ranked[0][0]:
         return None   # 两个一样好的候选，拿不准 / ambiguous
-    e = best[2]
-    exact = best[0] == 1.0 and best[1] == 0
-    ours_prev, their_prev = _num(value.get("previous")), _num(e.get("previous"))
-    if ours_prev is not None and their_prev is not None:
-        # 名字完全一致时容忍前值修正（例：非农 165 → 144），但量级要一致（挡住 K / 原值之差）
-        # An exact name tolerates a revised previous (payrolls 165 → 144) as long as the scale agrees
-        if not (_same(ours_prev, their_prev) or (exact and _revision(ours_prev, their_prev))):
+    best = ranked[0][1]
+    clean = best["score"] >= MIN_SCORE and best["extra"] == 0
+    their_prev = best["their_prev"]
+    if best["prev_ok"]:
+        pass
+    elif ours_prev is not None and their_prev is not None:
+        if not (clean and _revision(ours_prev, their_prev, unit)):
             return None
-    elif not exact or (value.get("unit") or "") not in ("percent", "index"):
+    elif not (best["score"] == 1.0 and best["extra"] == 0 and unit in ("percent", "index")):
         return None
-    return _fmt(float(_num(e.get("actual"))))
+    return _fmt(float(_num(best["e"].get("actual"))))
