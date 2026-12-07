@@ -495,6 +495,16 @@ async def get_account(login: int, timeout: float = READ_TIMEOUT) -> AccountRsp |
     return _parse_account(data, login)
 
 
+async def get_diag_account(login: int, timeout: float = READ_TIMEOUT) -> dict:
+    """客服诊断（/api/cs-diag，2026-12-07）：问网关「这个账号在券商存不存在、在哪个组、组在不在
+    白名单」。网关 /diag/account 只回 {ok, exists, group, allowed}，不验密码、不给资金。
+    旧网关没有这个接口时回 {"ok": False, "error": ..., "status": 404}，调用方据此说「网关未升级」。
+    Support diagnostics: does the login exist at the broker, which group, is that group
+    whitelisted. Never checks a password nor returns funds. An older gateway without the
+    endpoint answers ok=False / 404."""
+    return await _post("/diag/account", {"login": int(login)}, timeout=timeout)
+
+
 def _parse_position(p: dict) -> PositionRsp:
     """单人 /positions 与批量 /positions-batch 共用，两条路径的字段映射只此一份。
     Shared by /positions and /positions-batch so the field mapping exists once."""

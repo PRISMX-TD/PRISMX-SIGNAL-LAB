@@ -308,6 +308,7 @@ namespace Prismx.Mt5Gateway
             {
                 case "/verify":
                 case "/account":
+                case "/diag/account":
                 case "/positions":
                 case "/orders":
                 case "/deals":
@@ -555,6 +556,9 @@ namespace Prismx.Mt5Gateway
                     return;
                 case "/account":
                     RequirePost(ctx, method, HandleAccount);
+                    return;
+                case "/diag/account":
+                    RequirePost(ctx, method, HandleDiagAccount);
                     return;
                 case "/positions":
                     RequirePost(ctx, method, HandlePositions);
@@ -1081,6 +1085,60 @@ namespace Prismx.Mt5Gateway
                 .Field("lastPassChange", UnixSeconds(info.LastPassChange))
              .EndObject();
 
+            WriteJson(ctx, 200, j.ToString());
+        }
+
+        //+------------------------------------------------------------------+
+        //| POST /diag/account  客服诊断:账号在不在、在哪个组、组在不在白名单 |
+        //+------------------------------------------------------------------+
+        /// <summary>
+        /// 只给后端的 CS AI 只读诊断用(2026-12-07,/api/cs-diag/accounts/{login}/broker-check)。
+        /// 回 {ok, exists, group, allowed}:不验密码、不给资金、不碰交易。和 /account 的区别只有一条:
+        /// 白名单外的账号这里照实说「存在、组是 X、不在白名单」——客服排查「密码对却绑不上」
+        /// 需要的正是这句话,以前只能上 VPS 跑 selftest 或翻日志。
+        /// 这条信息能被拿来探号,所以只在后端经 X-Gateway-Token 调用,后端那一侧再限流,
+        /// CS AI 本身拿不到网关 token。
+        /// Support diagnostics only: whether the login exists, its group and whether that
+        /// group is whitelisted. No password check, no funds, no trading. Unlike /account it
+        /// tells the truth about non-whitelisted accounts, which is exactly what "the password
+        /// is right but binding fails" needs; the backend rate-limits it and the CS AI never
+        /// holds the gateway token.
+        /// </summary>
+        private void HandleDiagAccount(HttpListenerContext ctx, JsonObject body)
+        {
+            ulong login = body.GetUlong("login");
+            if (login == 0)
+            {
+                WriteError(ctx, 400, "bad_request", "login 必填");
+                return;
+            }
+
+            MTRetCode res;
+            bool readBusy;
+            AccountInfo info = _link.GetAccount(login, out res, out readBusy, false);
+
+            if (info == null && readBusy)
+            {
+                WriteReadBusy(ctx);
+                return;
+            }
+
+            JsonWriter j = new JsonWriter();
+            j.BeginObject().Field("ok", true).Field("login", login);
+            if (info == null)
+            {
+                j.Field("exists", false).Field("retcode", res.ToString());
+            }
+            else
+            {
+                j.Field("exists", true)
+                 .Field("group", info.Group)
+                 .Field("allowed", _cfg.IsGroupAllowed(info.Group));
+            }
+            j.EndObject();
+
+            Log.Info("诊断查询 /diag/account: login={0} exists={1} group={2}",
+                login, info != null, info != null ? info.Group : "");
             WriteJson(ctx, 200, j.ToString());
         }
 

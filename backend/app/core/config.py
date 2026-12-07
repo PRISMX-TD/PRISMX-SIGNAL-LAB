@@ -144,6 +144,12 @@ class Settings(BaseSettings):
     # every token issued before it.
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 30
 
+    # CS AI 只读诊断接口（/api/cs-diag/*，2026-12-07）的钥匙，只存 sha256 十六进制。
+    # 留空 = 整组接口关闭（一律 404）。明文只在 CS AI 那台机器的配置里。
+    # CS AI read-only diagnostics key (/api/cs-diag/*), stored as a sha256 hex digest
+    # only. Empty disables the whole router (404). The plaintext lives only on the CS AI host.
+    CS_DIAG_KEY_SHA256: str = ""
+
     # Google 登录 / Google Sign-In：在 Google Cloud Console 创建的 OAuth Web Client ID。
     # 留空则关闭 Google 登录端点。 / OAuth Web Client ID from Google Cloud Console;
     # empty disables the Google login endpoint.
