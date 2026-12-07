@@ -14,8 +14,8 @@ import { intervalLabel } from '../intervals'
 import { createAlert, updateAlert, alertsNow } from './alertStore'
 import {
   ALERT_INDS, ALERTS_MAX, CONDS_BAND, CONDS_LINE, CONDS_MOVE, PRICE_SCALE_INDS, SERVER_INTERVALS,
-  alertableInd, closeBased, defaultMessage, drawSpec, drawTargets, indName, isBand, isMove, serverInputs,
-  serverIntervalOf, triggersFor, type DrawTarget,
+  alertableInd, closeBased, defaultMessage, drawSpec, drawTargets, indName, isBand, isEventInd, isMove, plotLabel,
+  serverInputs, serverIntervalOf, triggersFor, type DrawTarget,
 } from './model'
 
 export interface AlertInit {
@@ -77,14 +77,14 @@ export default function AlertDialog({ init, symbol, digits, chartInterval, indic
     out.push({ key: 'price', kind: 'price', label: tt('charts.alert.price') })
     if (ed?.kind === 'indicator' && es.ind && typeof es.ind === 'object') {
       const i = es.ind as IndSpec
-      out.push({ key: 'ind:saved', kind: 'indicator', label: `${indName(i.type, i.inputs)}${ALERT_INDS[i.type]?.length > 1 ? ` · ${tt(`charts.alert.plot.${i.plot}`, { defaultValue: i.plot })}` : ''}`, ind: i })
+      out.push({ key: 'ind:saved', kind: 'indicator', label: `${indName(i.type, i.inputs)}${ALERT_INDS[i.type]?.length > 1 ? ` · ${plotLabel(i.type, i.plot, t)}` : ''}`, ind: i })
     }
     for (const inst of indicators.filter(alertableInd)) {
       const plots = ALERT_INDS[inst.type]
       for (const plot of plots) {
         out.push({
           key: `ind:${inst.uid}:${plot}`, kind: 'indicator',
-          label: `${indName(inst.type, inst.inputs)}${plots.length > 1 ? ` · ${tt(`charts.alert.plot.${plot}`, { defaultValue: plot })}` : ''}`,
+          label: `${indName(inst.type, inst.inputs)}${plots.length > 1 ? ` · ${plotLabel(inst.type, plot, t)}` : ''}`,
           ind: { type: inst.type, inputs: serverInputs(inst.type, inst.inputs), plot },
         })
       }
@@ -106,6 +106,8 @@ export default function AlertDialog({ init, symbol, digits, chartInterval, indic
 
   const condsOf = (s: Source | undefined): ChartAlertCond[] => {
     if (!s) return CONDS_LINE
+    // 事件类（Flow 的主动买入 / 卖出 / 吸收）：线是 0 / 1，固定「大于 0」/ event kinds: 0 / 1 plots, fixed at "greater than 0"
+    if (isEventInd(s.ind?.type)) return ['gt']
     if (s.kind === 'drawing') {
       if (s.target) return s.target.band ? CONDS_BAND : CONDS_LINE
       return Array.isArray(es.lines) && es.lines.length === 2 ? CONDS_BAND : CONDS_LINE
@@ -137,7 +139,7 @@ export default function AlertDialog({ init, symbol, digits, chartInterval, indic
   const pickSource = (key: string) => {
     setSrcKey(key)
     const s = sources.find((x) => x.key === key)
-    if (s?.kind !== 'indicator' || !s.ind) return
+    if (s?.kind !== 'indicator' || !s.ind || isEventInd(s.ind.type)) return
     const ty = s.ind.type
     if (PRICE_SCALE_INDS.has(ty)) { setTgt('price'); return }
     setTgt('value')
@@ -189,7 +191,8 @@ export default function AlertDialog({ init, symbol, digits, chartInterval, indic
     } else {
       if (!src?.ind) return tt('charts.alert.err.source')
       spec.ind = src.ind
-      if (!isMove(condNow)) {
+      if (isEventInd(src.ind.type)) spec.target = { kind: 'value', v: 0 }
+      else if (!isMove(condNow)) {
         if (isBand(condNow)) {
           const a = num(tlo), c = num(thi)
           if (!Number.isFinite(a) || !Number.isFinite(c) || a === c) return tt('charts.alert.err.band')
@@ -236,6 +239,7 @@ export default function AlertDialog({ init, symbol, digits, chartInterval, indic
 
   const preview = (() => { const b = build(); return typeof b === 'string' ? '' : b.message })()
   const indPlots = src?.ind ? ALERT_INDS[src.ind.type].filter((p) => p !== src.ind!.plot) : []
+  const isEvent = kind === 'indicator' && isEventInd(src?.ind?.type)
   const numIn = (v: string, set: (s: string) => void, label: string) => (
     <input className="ind-in wide" inputMode="decimal" value={v} onChange={(e) => setVal(set, e.target.value)} aria-label={label} />
   )
@@ -259,12 +263,12 @@ export default function AlertDialog({ init, symbol, digits, chartInterval, indic
             {sources.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
         </label>
-        <label className="alert-row">
+        {!isEvent && <label className="alert-row">
           <span>{tt('charts.alert.condition')}</span>
           <select className="ind-in wide" value={condNow} onChange={(e) => { setCondState(e.target.value as ChartAlertCond); setErr('') }}>
             {conds.map((c) => <option key={c} value={c}>{tt(`charts.alert.cond.${c}`)}</option>)}
           </select>
-        </label>
+        </label>}
 
         {kind === 'price' && !isMove(condNow) && (isBand(condNow) ? (
           <div className="alert-row">
@@ -275,7 +279,7 @@ export default function AlertDialog({ init, symbol, digits, chartInterval, indic
           <label className="alert-row"><span>{tt('charts.alert.value')}</span>{numIn(level, setLevel, tt('charts.alert.value'))}</label>
         ))}
 
-        {kind === 'indicator' && !isMove(condNow) && (isBand(condNow) ? (
+        {kind === 'indicator' && !isEvent && !isMove(condNow) && (isBand(condNow) ? (
           <div className="alert-row">
             <span>{tt('charts.alert.range')}</span>
             <div className="alert-pair">{numIn(tlo, setTlo, tt('charts.alert.lower'))}<i>–</i>{numIn(thi, setThi, tt('charts.alert.upper'))}</div>

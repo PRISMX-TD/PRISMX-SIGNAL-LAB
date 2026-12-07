@@ -2094,6 +2094,13 @@
         "mom": "Momentum",
         "roc": "ROC"
       },
+      "event": {
+        "flow": {
+          "buy": "Aggressive buying",
+          "sell": "Aggressive selling",
+          "abs": "Absorption"
+        }
+      },
       "part": {
         "line": "Line",
         "channel": "Channel",

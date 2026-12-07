@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import type { Drawing } from '../draw/model'
-import { ALERT_INDS, defaultMessage, drawTargets, priceLevels, sameGeometry, seg, serverInputs, serverIntervalOf, toIn } from './model'
+import { ALERT_INDS, alertableInd, defaultMessage, isEventInd, drawTargets, priceLevels, sameGeometry, seg, serverInputs, serverIntervalOf, toIn } from './model'
 import type { ChartAlert } from '../../../api/types'
 
 const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}:${JSON.stringify(o)}` : k)
 const dr = (over: Partial<Drawing>): Drawing => ({ id: 'd1', type: 'trend', pts: [{ t: 100, p: 10 }, { t: 200, p: 20 }], color: '#fff', ...over })
 
 describe('chart alert model', () => {
+  it('offers the Flow script’s three alertconditions as event alerts', () => {
+    expect(ALERT_INDS.flow).toEqual(['buy', 'sell', 'abs'])
+    expect(isEventInd('flow') && !isEventInd('rsi')).toBe(true)
+    expect(alertableInd({ uid: 'f', type: 'flow', inputs: { flZLen: 20 }, styles: {}, pane: 'main' } as never)).toBe(true)
+    const inputs = { flShow: 'all', flZLen: 30, flCustom: true, flLtf: 'm5', flSrc: 'auto', flAbs: true, flAbsMult: 2, flAbsMaxZ: 0.4, flSigThr: 1.8, flBubTr: 70 }
+    expect(serverInputs('flow', inputs)).toEqual({ flZLen: 30, flCustom: true, flLtf: 'm5', flSrc: 'auto', flAbs: true, flAbsMult: 2, flAbsMaxZ: 0.4, flSigThr: 1.8 })
+    const msg = defaultMessage({ symbol: 'XAUUSD', kind: 'indicator', cond: 'gt', spec: { ind: { type: 'flow', inputs: { flZLen: 30 }, plot: 'abs' }, target: { kind: 'value', v: 0 } } }, 2, t)
+    expect(msg).toBe('XAUUSD FLOW 30 charts.alert.event.flow.abs')
+  })
+
   it('maps chart intervals to server intervals', () => {
     expect(serverIntervalOf('15')).toBe('15')
     expect(serverIntervalOf('30')).toBe('15')

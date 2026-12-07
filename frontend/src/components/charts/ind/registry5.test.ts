@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Candle } from '../../../api/types'
 import { computeAll } from './compute'
 import { defaultInputs } from './registry'
-import { DEFS5, FLOW_SIZES, deltaFlowBins, flowLtf, fmtVol, intrabarDelta, rollingPercentile } from './registry5'
+import { DEFS5, FLOW_COVER, FLOW_LTF_MAX, FLOW_SIZES, deltaFlowBins, flowLtf, fmtFlow, fmtVol, intrabarDelta, rollingPercentile } from './registry5'
 import { blendColor } from './style'
 import type { IndExtras, IndInstance, Inputs } from './types'
 
@@ -30,13 +30,22 @@ describe('helpers', () => {
     expect(fmtVol(4385)).toBe('4.39K')
     expect(fmtVol(2_500_000)).toBe('2.5M')
     expect(fmtVol(999)).toBe('999')
+    // Flow 用原脚本的 fmt：没有 B 档 / Flow uses the script's fmt: no B tier
+    expect(fmtFlow(1_500_000_000)).toBe('1500M')
+    expect(fmtFlow(-10080)).toBe('-10.08K')
   })
 
-  it('percentile interpolates linearly over the last len values', () => {
+  it('percentile interpolates at rank q·len − 0.5 like TradingView', () => {
     const p = rollingPercentile([1, 2, 3, 4, 5], 5, 50)
     expect(p.slice(0, 4)).toEqual([null, null, null, null])
     expect(p[4]).toBe(3)
-    expect(rollingPercentile([10, 0, 20, 30], 4, 60)[3]).toBeCloseTo(18) // sorted 0 10 20 30, rank 1.8
+    expect(rollingPercentile([10, 0, 20, 30], 4, 60)[3]).toBeCloseTo(19) // sorted 0 10 20 30, rank 1.9
+    expect(rollingPercentile([10, 0, 20, 30], 4, 0)[3]).toBe(0)
+    expect(rollingPercentile([10, 0, 20, 30], 4, 100)[3]).toBe(30)
+    // TradingView 在 OANDA:XAUUSD 1 小时上 ta.percentile_linear_interpolation(volume, 20, 60) 的结果
+    // TradingView's ta.percentile_linear_interpolation(volume, 20, 60) on OANDA:XAUUSD 1h
+    const v = [6079, 16032, 21592, 59488, 66771, 30966, 17666, 31487, 43937, 33363, 45926, 45029, 72054, 53499, 50074, 97541, 85915, 97392, 74060, 27399]
+    expect(rollingPercentile(v, 20, 60)[19]).toBe(51786.5)
   })
 
   it('blends two colours and multiplies the alpha', () => {
@@ -103,13 +112,14 @@ describe('Flow delta bubbles', () => {
     expect(r.vw[0]).toBeCloseTo((10 * 5 / 3 + 5 * 2 + 4 * 4 / 3) / 19)
   })
 
-  it('picks the script’s lower timeframe, stepping up while it covers too few chart bars', () => {
-    expect(flowLtf('1', 1000, null)).toBe('1')
-    expect(flowLtf('15', 1000, null)).toBe('1')
-    expect(flowLtf('60', 1000, null)).toBe('5')
-    expect(flowLtf('240', 1000, null)).toBe('60')
-    expect(flowLtf('D', 1000, null)).toBe('240')
-    expect(flowLtf('60', 1000, '15')).toBe('15')
+  it('picks the script’s lower timeframe: intraday 1m, daily 5m, else 60m', () => {
+    expect(flowLtf('1', null)).toBe('1')
+    expect(flowLtf('15', null)).toBe('1')
+    expect(flowLtf('60', null)).toBe('1')
+    expect(flowLtf('240', null)).toBe('1')
+    expect(flowLtf('D', null)).toBe('5')
+    expect(flowLtf('W', null)).toBe('60')
+    expect(flowLtf('60', '15')).toBe('15')
   })
 
   const bars = randomBars(600, 7, 900)
@@ -121,7 +131,8 @@ describe('Flow delta bubbles', () => {
     expect(bub.length).toBeLessThan(bars.length * 0.6)
     expect(new Set(bub.map((d) => d.size)).size).toBeGreaterThan(2)
     expect(bub.every((d) => FLOW_SIZES.includes(d.size))).toBe(true)
-    expect(bub.every((d) => /^g:(agg|pas)[BS],(agg|pas)[BS],0,0\.3$/.test(d.color))).toBe(true)
+    // solid：透明度只看「气泡透明度」，同原脚本 color.new / solid: only Bubble Transparency counts, as the script's color.new
+    expect(bub.every((d) => /^g:(agg|pas)[BS],(agg|pas)[BS],0,0\.3,1$/.test(d.color))).toBe(true)
     const withNum = bub.filter((d) => d.text)
     expect(withNum.length).toBeGreaterThan(0)
     expect(withNum.length).toBeLessThan(bub.length)
@@ -161,9 +172,11 @@ describe('Flow delta bubbles', () => {
     const x = run('flow', bars, { flTable: true, flFilter: 'noFilter', flAbs: false }, { intrabar })
     vi.useRealTimers()
     expect(intrabar).toHaveBeenCalledTimes(1)
-    const [code, t0] = intrabar.mock.calls[0]
+    const [code, t0, , opt] = intrabar.mock.calls[0] as unknown as [string, number, string, object]
     expect(code).toBe('1')
-    expect((bars[bars.length - 1].t + 1800 - t0) / 60).toBeLessThanOrEqual(3000)
+    // 盖住最近 FLOW_COVER 根，可以只取到一部分 / covers the last FLOW_COVER bars, partial data allowed
+    expect(t0).toBe(bars[bars.length - FLOW_COVER].t)
+    expect(opt).toEqual({ max: FLOW_LTF_MAX, partial: true })
     // 有小周期的 K 线全是买气泡，位置在 VWAP（(h+l+h)/3）/ bars with intrabars are all buy bubbles at the VWAP
     const late = x.dots!.filter((d) => bars[d.i].t >= t0)
     expect(late.length).toBeGreaterThan(0)

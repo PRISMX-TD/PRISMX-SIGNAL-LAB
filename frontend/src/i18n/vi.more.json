@@ -2094,6 +2094,13 @@
         "mom": "Động lượng",
         "roc": "ROC"
       },
+      "event": {
+        "flow": {
+          "buy": "Mua chủ động",
+          "sell": "Bán chủ động",
+          "abs": "Hấp thụ"
+        }
+      },
       "part": {
         "line": "Đường",
         "channel": "Kênh",

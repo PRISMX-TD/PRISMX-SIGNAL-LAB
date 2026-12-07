@@ -54,6 +54,29 @@ describe('intrabar bars for volume profiles', () => {
     expect(r.bars).toHaveLength(4)
   })
 
+  it('partial + max: a bigger page budget, and a short history is still used as far as it goes', async () => {
+    const now = Date.now() / 1000
+    const t0 = now - 20 * 86400
+    // 每页 1000 根往回取，取到第 5 页就没了（库里只有约 3.5 天）/ pages of 1000 going back; history ends on page 5
+    let page = 0
+    history.mockImplementation(() => {
+      page++
+      const end = Math.floor(now / 60) * 60 - (page - 1) * 60000
+      return Promise.resolve({ bars: m1(end - 60000, 1000), hasMore: page < 5 })
+    })
+    expect(intrabarBars('EURUSD', '240', t0, Infinity, 'f1', '1', { max: 30000, partial: true })).toBeNull()
+    await flush()
+    expect(history).toHaveBeenCalledTimes(5) // 3000 根的默认上限只会取 3 页 / the 3000-bar default would stop at 3
+    const r = intrabarBars('EURUSD', '240', t0, Infinity, 'f1', '1', { max: 30000, partial: true })!
+    expect(r.code).toBe('1')
+    expect(r.bars).toHaveLength(5000)
+    // 不允许部分覆盖时同样的情况算这一级不可用 / without partial the same history marks the level unusable
+    resetIntrabar(); history.mockClear(); page = 0
+    intrabarBars('EURUSD', '240', t0, Infinity, 'f2', '1', { max: 30000 })
+    await flush()
+    expect(intrabarBars('EURUSD', '240', t0, Infinity, 'f2', '1', { max: 30000 })).toBeNull()
+  })
+
   it('places each lower-timeframe bar at the chart bar it falls in', () => {
     const chart = [{ x: 10, t: 0, o: 1, h: 1, l: 1, c: 1, v: 1 }, { x: 20, t: 3600, o: 1, h: 1, l: 1, c: 1, v: 1 }]
     const ib = [0, 1800, 3600, 5400].map((t) => ({ x: NaN, t, o: 1, h: 1, l: 1, c: 1, v: 1 }))

@@ -47,7 +47,16 @@ export const ALERT_INDS: Record<string, string[]> = {
   sma: ['ma'], ema: ['ma'], wma: ['ma'], vwma: ['ma'], hma: ['ma'], dema: ['ma'], tema: ['ma'], smma: ['ma'], lsma: ['ma'],
   rsi: ['rsi'], stoch: ['k', 'd'], macd: ['macd', 'signal', 'hist'], bb: ['basis', 'upper', 'lower'], dc: ['basis', 'upper', 'lower'],
   atr: ['atr'], cci: ['cci'], willr: ['r'], mom: ['mom'], roc: ['roc'],
+  flow: ['buy', 'sell', 'abs'],
 }
+// 事件类：线是 0 / 1（原 Pine 脚本的 alertcondition），条件固定「大于 0」，界面上只选事件
+// Event kinds: 0 / 1 plots (the Pine script's alertconditions); the condition is fixed at "greater than 0"
+// and the dialog only picks the event
+export const EVENT_INDS = new Set(['flow'])
+export const isEventInd = (type: string | undefined) => !!type && EVENT_INDS.has(type)
+// 线的名字：事件类用 charts.alert.event.<类型>.<线> / plot label; event kinds use charts.alert.event.<kind>.<plot>
+export const plotLabel = (type: string, plot: string, t: T): string =>
+  String(isEventInd(type) ? t(`charts.alert.event.${type}.${plot}`) : t(`charts.alert.plot.${plot}`, { defaultValue: plot }))
 // 叠在主图、和价格同一个量纲的（可以拿来跟价格比）/ overlays on the price scale (comparable with price)
 export const PRICE_SCALE_INDS = new Set(['sma', 'ema', 'wma', 'vwma', 'hma', 'dema', 'tema', 'smma', 'lsma', 'bb', 'dc'])
 export const alertableInd = (i: IndInstance) => i.type in ALERT_INDS && !Object.values(i.inputs).some((v) => typeof v === 'string' && v.startsWith('ind:'))
@@ -58,6 +67,7 @@ const IND_INPUT_KEYS: Record<string, string[]> = {
   rsi: ['len', 'src'], stoch: ['kLen', 'kSmooth', 'dLen'], macd: ['fast', 'slow', 'src', 'signal', 'oscMa', 'sigMa'],
   bb: ['len', 'maType', 'src', 'mult', 'offset'], dc: ['len', 'offset'], atr: ['len', 'smoothing'], cci: ['len', 'src'],
   willr: ['len'], mom: ['len', 'src'], roc: ['len', 'src'],
+  flow: ['flZLen', 'flCustom', 'flLtf', 'flSrc', 'flAbs', 'flAbsMult', 'flAbsMaxZ', 'flSigThr'],
 }
 export function serverInputs(type: string, inputs: Record<string, unknown>): Record<string, unknown> {
   const keys = IND_INPUT_KEYS[ALERT_INDS[type]?.[0] === 'ma' ? 'ma' : type] ?? []
@@ -178,7 +188,8 @@ export function fmtNum(v: unknown, digits: number): string {
 // 指标名：「RSI 14」/ indicator name: "RSI 14"
 export function indName(type: string, inputs: Record<string, unknown>): string {
   const abbr = type === 'smma' ? 'SMMA' : type === 'willr' ? '%R' : type === 'bb' ? 'BB' : type === 'dc' ? 'DC' : type.toUpperCase()
-  const args = type === 'macd' ? [inputs.fast, inputs.slow, inputs.signal]
+  const args = type === 'flow' ? [inputs.flZLen]
+    : type === 'macd' ? [inputs.fast, inputs.slow, inputs.signal]
     : type === 'stoch' ? [inputs.kLen, inputs.kSmooth, inputs.dLen]
     : type === 'bb' ? [inputs.len, inputs.mult]
     : [inputs.len]
@@ -188,11 +199,16 @@ export function indName(type: string, inputs: Record<string, unknown>): string {
 // 条件一句话（不带品种）：「上穿 2650.00」「RSI 14 上穿 70」/ the condition as one phrase, no symbol
 export function describe(a: Pick<ChartAlertIn, 'kind' | 'cond' | 'spec'>, digits: number, t: T): string {
   const s = a.spec as Record<string, unknown>
+  // 事件类只说「FLOW 20 主动买入」/ event kinds read "FLOW 20 Aggressive buying"
+  if (a.kind === 'indicator' && s.ind && typeof s.ind === 'object' && isEventInd((s.ind as { type?: string }).type)) {
+    const i = s.ind as { type: string; inputs: Record<string, unknown>; plot: string }
+    return `${indName(i.type, i.inputs)} ${plotLabel(i.type, i.plot, t)}`
+  }
   // 百分比移动的条件名去掉「%」，数值里已经带了 / pct moves drop the "%" from the name; the value carries it
   const condKey = a.cond === 'moveUpPct' ? 'moveUp' : a.cond === 'moveDownPct' ? 'moveDown' : a.cond
   const cond = String(t(`charts.alert.cond.${condKey}`))
   const subject = a.kind === 'indicator' && s.ind && typeof s.ind === 'object'
-    ? (() => { const i = s.ind as { type: string; inputs: Record<string, unknown>; plot: string }; const pl = ALERT_INDS[i.type]?.length > 1 ? ` ${t(`charts.alert.plot.${i.plot}`, { defaultValue: i.plot })}` : ''; return `${indName(i.type, i.inputs)}${pl}` })()
+    ? (() => { const i = s.ind as { type: string; inputs: Record<string, unknown>; plot: string }; const pl = ALERT_INDS[i.type]?.length > 1 ? ` ${plotLabel(i.type, i.plot, t)}` : ''; return `${indName(i.type, i.inputs)}${pl}` })()
     : ''
   let obj = ''
   if (isMove(a.cond)) {

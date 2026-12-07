@@ -171,6 +171,43 @@ def test_indicator_parity_with_frontend():
                 assert (shifted[i] is None) == (want is None), (typ, plot, i)
 
 
+def test_flow_parity_with_frontend():
+    """Flow 的三条事件线与前端 flow() 逐根一致（tests/fixtures/chart_alert_flow_parity.json：前端算出的箭头 =
+    信号、菱形 = 吸收；小周期从第 70 根才有，前面按估算）。
+    Flow's three event plots match the frontend's flow() bar by bar (arrows = signal, diamonds = absorption;
+    lower-timeframe bars only from bar 70, estimated before)."""
+    data = json.loads((Path(__file__).parent / "fixtures" / "chart_alert_flow_parity.json").read_text(encoding="utf-8"))
+    bars, ltf = data["bars"], data["ltf"]
+    assert len(data["cases"]) >= 5
+    for case in data["cases"]:
+        _t, inputs, _p = IND.clean("flow", case["inputs"], "buy")
+        code = IND.ltf_of("flow", inputs, data["interval"])
+        assert code == (None if inputs["flSrc"] == "synthetic" else "1")
+        for plot in ("buy", "sell", "abs"):
+            got = IND.series("flow", inputs, plot, bars, ltf if code else None)
+            # 前端的箭头从 ATR(14) 有值起才画 / the frontend draws arrows once ATR(14) exists
+            assert got[13:] == case[plot][13:], (inputs, plot)
+        assert sum(case["buy"]) + sum(case["sell"]) > 0
+
+
+def test_flow_lower_timeframe_rule_and_spec():
+    d = IND.clean("flow", {}, "buy")[1]
+    assert d == {"flZLen": 20, "flCustom": False, "flLtf": "m1", "flSrc": "auto", "flAbs": True,
+                 "flAbsMult": 1.5, "flAbsMaxZ": 0.5, "flSigThr": 1.5}
+    assert IND.ltf_of("flow", d, "15") == "1" and IND.ltf_of("flow", d, "240") == "1" and IND.ltf_of("flow", d, "D") == "5"
+    assert IND.ltf_of("flow", d, "1") is None  # 不比图表小：一根就是它自己 / not lower: each bar is its own
+    assert IND.ltf_of("flow", {**d, "flCustom": True, "flLtf": "h1"}, "15") is None
+    assert IND.ltf_of("flow", {**d, "flCustom": True, "flLtf": "m5"}, "60") == "5"
+    assert IND.ltf_of("flow", {**d, "flSrc": "synthetic"}, "15") is None
+    assert IND.ltf_of("rsi", {"len": 14, "src": "close"}, "15") is None
+    s = C.clean_spec("indicator", "gt", {"ind": {"type": "flow", "inputs": {"flAbs": False}, "plot": "abs"}, "target": {"kind": "value", "v": 0}})
+    assert s["ind"]["inputs"]["flAbs"] is False
+    with pytest.raises(C.SpecError):
+        C.clean_spec("indicator", "gt", {"ind": {"type": "flow", "inputs": {"flAbs": 1}, "plot": "abs"}, "target": {"kind": "value", "v": 0}})
+    with pytest.raises(C.SpecError):
+        C.clean_spec("indicator", "gt", {"ind": {"type": "flow", "plot": "delta"}, "target": {"kind": "value", "v": 0}})
+
+
 # ───────── 库与接口 / DB and API ─────────
 
 @pytest.fixture()
@@ -458,6 +495,34 @@ def test_close_trigger_and_indicator_alert(env):
     db = env["Session"]()
     assert db.query(ChartAlertLog).count() == 3
     assert {r.status for r in db.query(ChartAlert).all()} == {"active", "fired"}
+
+
+def test_flow_alert_uses_one_minute_bars(env):
+    """Flow 主动买入：最后一根 15 分钟线的 1 分钟线全部收涨（净量远超平时）→ 买入触发、卖出不触发。图表 K 线
+    本身是十字（估算净量为 0），所以只有真的用上 1 分钟线才会触发。
+    Flow aggressive buying: every 1-minute bar of the last 15-minute bar closes up → buy fires, sell does not.
+    The chart bars are dojis (estimated delta 0), so it only fires if the 1-minute bars are really used."""
+    inputs = IND.clean("flow", {}, "buy")[1]
+    for plot in ("buy", "sell"):
+        _add(env, kind="indicator", cond="gt", trigger="close", message=plot,
+             spec=json.dumps({"ind": {"type": "flow", "inputs": inputs, "plot": plot}, "target": {"kind": "value", "v": 0}}))
+    n = 60
+    t = _candles(env, [2600.0] * n)
+    rows = []
+    for k in range(n - 25, n):
+        start = t - (n - 1 - k) * 900
+        ups = 15 if k == n - 1 else 6 + k % 3  # 平时净量 −30 / −10 / +10，最后一根 +150
+        for j in range(15):
+            o = 2600.0
+            c = o + (0.5 if j < ups else -0.5)
+            rows.append(Candle(symbol="XAUUSD", interval="1", t=start + j * 60, o=o, h=max(o, c), l=min(o, c), c=c, v=10))
+    env["db"].add_all(rows)
+    env["db"].commit()
+    _close(t)
+    logs = env["Session"]().query(ChartAlertLog).all()
+    assert len(logs) == 1
+    fired = env["Session"]().query(ChartAlert).filter(ChartAlert.id == logs[0].alert_id).one()
+    assert fired.message == "buy"
 
 
 def test_stale_backfill_does_not_fire(env):

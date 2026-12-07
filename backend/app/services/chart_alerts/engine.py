@@ -59,6 +59,9 @@ SAFETY_RELOAD_SECONDS = 600.0
 _VER_KEY = "chart_alerts:ver"
 _VER_TTL_LOCAL = 2.0
 BARS_CACHE_MAX = 1600
+# 一次最多取多少根小周期 K 线（Flow 指标；4 小时图 × 1 分钟 × 23 根约 5500 根）
+# Most lower-timeframe rows per load (the Flow indicator; 4h chart x 1m x 23 bars is about 5500)
+LTF_ROWS_MAX = 40000
 
 
 @dataclass
@@ -364,16 +367,68 @@ def _bars_sync(symbol: str, interval: str, need: int) -> list[dict]:
         db.close()
 
 
-def eval_close(r: Rec, bars: list[dict]) -> bool:
-    """最新一根收盘时是否触发。/ whether the latest close fires."""
+def _ltf_sync(symbol: str, code: str, t_from: float, t_to: float) -> list[dict]:
+    """[t_from, t_to) 内的小周期 K 线（升序）。/ lower-timeframe bars in [t_from, t_to), ascending."""
+    from app.core.database import SessionLocal
+    from app.models import Candle
+
+    db = SessionLocal()
+    try:
+        rows = (
+            db.query(Candle.t, Candle.o, Candle.h, Candle.l, Candle.c, Candle.v)
+            .filter(Candle.symbol == symbol, Candle.interval == code, Candle.t >= t_from, Candle.t < t_to)
+            .order_by(Candle.t.asc()).limit(LTF_ROWS_MAX).all()
+        )
+        return [{"t": r[0], "o": r[1], "h": r[2], "l": r[3], "c": r[4], "v": r[5] or 0} for r in rows]
+    finally:
+        db.close()
+
+
+def _ltf_needs(recs: list[Rec], interval: str) -> dict[str, int]:
+    """这批警报要的小周期 → 要盖住最近几根图表 K 线。/ lower timeframes needed → chart bars to cover."""
+    out: dict[str, int] = {}
+    for r in recs:
+        if r.kind != "indicator":
+            continue
+        ind = r.spec["ind"]
+        code = IND.ltf_of(ind["type"], ind["inputs"], interval)
+        if code:
+            out[code] = max(out.get(code, 0), IND.ltf_bars(ind["type"], ind["inputs"]))
+    return out
+
+
+async def _load_ltf(symbol: str, interval: str, bars: list[dict], needs: dict[str, int]) -> dict[str, list[dict]]:
+    """按需取小周期 K 线；往前多取 60 根小周期，让涨跌状态（平盘沿用上一次）先跑热。
+    Load lower-timeframe bars as needed, 60 extra lower bars first so the up / down state (flat keeps
+    the last direction) is warmed up."""
+    out: dict[str, list[dict]] = {}
+    sec = C.INTERVAL_SECONDS.get(interval, 900)
+    for code, back in needs.items():
+        start = bars[max(0, len(bars) - back)]["t"] - 60 * C.INTERVAL_SECONDS[code]
+        try:
+            out[code] = await run_in_threadpool(_ltf_sync, symbol, code, start, bars[-1]["t"] + sec)
+        except Exception:  # noqa: BLE001 —— 取不到就跳过要它的警报，别的照判 / skip the alerts needing it, judge the rest
+            logger.exception("chart alerts: loading %s %s bars failed", symbol, code)
+    return out
+
+
+def eval_close(r: Rec, bars: list[dict], ltf: dict[str, list[dict]] | None = None) -> bool:
+    """最新一根收盘时是否触发。ltf = 小周期代码 → K 线（要的指标才用；缺了按没有小周期算）。
+    Whether the latest close fires. ltf = lower-timeframe code -> bars (for indicators that need them;
+    missing means no lower-timeframe data)."""
     if len(bars) < 2:
         return False
     s = r.spec
     t0, t1 = bars[-2]["t"], bars[-1]["t"]
     closes = [b["c"] for b in bars]
+    ltf_bars = None
     if r.kind == "indicator":
         ind = s["ind"]
-        a = IND.series(ind["type"], ind["inputs"], ind["plot"], bars)
+        code = IND.ltf_of(ind["type"], ind["inputs"], r.interval)
+        if code and ltf is not None and code not in ltf:
+            return False
+        ltf_bars = (ltf or {}).get(code, []) if code else None
+        a = IND.series(ind["type"], ind["inputs"], ind["plot"], bars, ltf_bars)
     else:
         a = closes
     a0, a1 = a[-2], a[-1]
@@ -409,7 +464,7 @@ def eval_close(r: Rec, bars: list[dict]) -> bool:
     if tk == "price":
         b = closes
     else:
-        b = IND.series(s["ind"]["type"], s["ind"]["inputs"], target["plot"], bars)
+        b = IND.series(s["ind"]["type"], s["ind"]["inputs"], target["plot"], bars, ltf_bars)
     if b[-1] is None:
         return False
     return C.check_line(r.cond, a0, b[-2], a1, b[-1])
@@ -446,12 +501,13 @@ async def on_bars_closed(symbol: str, interval: str, new_ts: list[int] | None) -
         bars = await run_in_threadpool(_bars_sync, sym, interval, need)
         if not bars or bars[-1]["t"] != latest:
             return
+        ltf = await _load_ltf(sym, interval, bars, _ltf_needs(recs, interval))
         hits: list[tuple[Rec, float, float]] = []
         for r in recs:
             if r.expires_at is not None and now > r.expires_at:
                 continue
             try:
-                hit = eval_close(r, bars)
+                hit = eval_close(r, bars, ltf)
             except Exception:  # noqa: BLE001 —— 一条坏警报不拖累别的 / one bad alert must not stop the rest
                 logger.exception("chart alert %s close eval failed", r.id)
                 continue

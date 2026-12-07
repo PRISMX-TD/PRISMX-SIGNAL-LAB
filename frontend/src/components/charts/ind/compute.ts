@@ -91,7 +91,7 @@ export interface CalcInput {
   priceBased: boolean
   symbol?: string
   other?: (symbol: string, interval: string) => Candle[] | null
-  intrabar?: (code: string, t0: number, key: string) => Candle[] | null
+  intrabar?: (code: string, t0: number, key: string, opt?: { max?: number; partial?: boolean }) => Candle[] | null
 }
 
 export function computeAll({ list, bars, interval, digits, priceBased, symbol, other, intrabar }: CalcInput): Map<string, InstResult> {

@@ -2094,6 +2094,13 @@
         "mom": "动量",
         "roc": "ROC"
       },
+      "event": {
+        "flow": {
+          "buy": "主动买入",
+          "sell": "主动卖出",
+          "abs": "吸收"
+        }
+      },
       "part": {
         "line": "线",
         "channel": "通道",

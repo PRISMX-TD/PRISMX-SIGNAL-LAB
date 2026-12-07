@@ -45,11 +45,11 @@ export function subscribeIntrabar(fn: () => void): () => void {
 }
 
 /** 照 TradingView 的阶梯挑候选周期（从小到大）/ candidate timeframes, smallest first, TradingView's ladder */
-export function intrabarLadder(chartSec: number, span: number): { code: string; sec: number }[] {
+export function intrabarLadder(chartSec: number, span: number, max = MAX_BARS): { code: string; sec: number }[] {
   const out: { code: string; sec: number }[] = []
   for (const [code, sec] of LADDER) {
     if (sec >= chartSec) break
-    if (span / sec <= MAX_BARS) out.push({ code, sec })
+    if (span / sec <= max) out.push({ code, sec })
   }
   return out
 }
@@ -86,13 +86,15 @@ function slice(s: Series, t0: number, end: number): Candle[] {
 }
 
 // 拉 [t0, end)：从 end 往左一页页取，直到盖过 t0 或没有更多 / page left from `end` until t0 is covered
-async function load(symbol: string, code: string, sec: number, s: Series, t0: number, end: number, live: boolean) {
+// max = 最多取几根；partial = 库里历史不够早也算可用（只用取到的那段）
+// max = most bars to take; partial = usable even when the database history starts later (use what came back)
+async function load(symbol: string, code: string, sec: number, s: Series, t0: number, end: number, live: boolean, max = MAX_BARS, partial = false) {
   s.loading = true
   try {
     let before: number | undefined = live ? undefined : Math.ceil(end / sec) * sec
     let earliest = Infinity
     let more = true
-    for (let page = 0; page < Math.ceil(MAX_BARS / PAGE) && more && earliest > t0; page++) {
+    for (let page = 0; page < Math.ceil(max / PAGE) && more && earliest > t0; page++) {
       const r = await chartApi.history(symbol, code, PAGE, before)
       absorb(s, r.bars)
       more = r.hasMore
@@ -102,7 +104,7 @@ async function load(symbol: string, code: string, sec: number, s: Series, t0: nu
     }
     // 小周期最早一根离区间起点还差一根图表 K 线以上：这一级历史不够，标记不可用
     // The earliest lower-timeframe bar starts well after the range: not enough history at this level
-    const ok = earliest <= t0 + Math.max(sec, 3600)
+    const ok = partial ? Number.isFinite(earliest) : earliest <= t0 + Math.max(sec, 3600)
     s.spans.push({ a: t0, b: live ? Infinity : end, ok })
     if (live) s.liveAt = Date.now()
     onArrive()
@@ -130,14 +132,15 @@ async function refreshLive(symbol: string, code: string, s: Series) {
  * Lower-timeframe bars in [t0, tEnd); tEnd = Infinity means up to the newest bar (anchored).
  * Null while not loaded or when no lower timeframe fits; the caller then uses chart bars.
  */
-export function intrabarBars(symbol: string, chartInterval: string, t0: number, tEnd: number, key: string, only?: string): { code: string; bars: Candle[] } | null {
+export function intrabarBars(symbol: string, chartInterval: string, t0: number, tEnd: number, key: string, only?: string, opt?: { max?: number; partial?: boolean }): { code: string; bars: Candle[] } | null {
   const chartSec = barSpacingSeconds(chartInterval)
   if (!symbol || !chartSec || !Number.isFinite(t0)) return null
   const nowSec = Date.now() / 1000
   const live = !Number.isFinite(tEnd) || tEnd > nowSec
   const end = live ? nowSec + chartSec : tEnd
-  // only = 只用这一级（指标自己挑好了周期）/ only = use just this level (an indicator already chose it)
-  for (const { code, sec } of intrabarLadder(chartSec, end - t0).filter((x) => !only || x.code === only)) {
+  // only = 只用这一级（指标自己挑好了周期）；opt 见 load / only = use just this level (an indicator already chose it); opt: see load
+  const max = opt?.max ?? MAX_BARS
+  for (const { code, sec } of intrabarLadder(chartSec, end - t0, max).filter((x) => !only || x.code === only)) {
     const s = seriesOf(`${symbol}|${code}`)
     const span = s.spans.find((x) => x.a <= t0 && x.b >= (live ? Infinity : end))
     if (span && !span.ok) continue
@@ -158,7 +161,7 @@ export function intrabarBars(symbol: string, chartInterval: string, t0: number, 
         if (prev) clearTimeout(prev.id)
         timers.set(key, { sig, id: setTimeout(() => {
           timers.delete(key)
-          if (!s.loading) void load(symbol, code, sec, s, t0, end, live)
+          if (!s.loading) void load(symbol, code, sec, s, t0, end, live, max, !!opt?.partial)
         }, DEBOUNCE_MS) })
       }
     }

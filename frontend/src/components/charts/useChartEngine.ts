@@ -410,18 +410,20 @@ export function useChartEngine(
       }
       if (c.startsWith('g:')) {
         // 'g:<填充 a>,<填充 b>,<t>,<透明度>'：任一填充关掉就不画 / either fill hidden = not drawn
-        const [a, b, t, al] = c.slice(2).split(',')
+        const [a, b, t, al, solid] = c.slice(2).split(',')
         const fa = def.fills?.find((k) => k.key === a)
         const fb = def.fills?.find((k) => k.key === b)
         if (!fa || !fb) return null
         const sa = fillStyle(inst, fa)
         const sb = fillStyle(inst, fb)
-        return sa.visible && sb.visible ? blendColor(sa, sb, Number(t), Number(al), cc) : null
+        if (!sa.visible || !sb.visible) return null
+        // 第 5 段 = 1：不用填充的透明度，只用 alpha / a fifth field of 1: ignore the fills' opacity, alpha alone
+        return solid === '1' ? blendColor({ ...sa, opacity: 100 }, { ...sb, opacity: 100 }, Number(t), Number(al), cc) : blendColor(sa, sb, Number(t), Number(al), cc)
       }
       return resolveColor(c, cc, 100)
     }
     const clear = 'rgba(0,0,0,0)'
-    const tx = (t: string) => (t.startsWith('mk.') ? txt[t] ?? t.slice(3) : t.includes('{{mk.') ? t.replace(/{{(mk.w+)}}/g, (_, k: string) => txt[k] ?? k.slice(3)) : t)
+    const tx = (t: string) => (t.startsWith('mk.') ? txt[t] ?? t.slice(3) : t.includes('{{mk.') ? t.replace(/\{\{(mk\.\w+)\}\}/g, (_, k: string) => txt[k] ?? k.slice(3)) : t)
     const prof = <T extends { up: string; dn: string; vaUp: string; vaDn: string; poc: string; vah?: string; val?: string; box?: string }>(p: T): T => {
       const lines: Record<string, { width: number; dash: LineDash }> = {}
       for (const k of ['poc', 'vah', 'val'] as const) { const ps = shapePlot(p[k]); if (ps) lines[k] = { width: ps.width, dash: ps.dash } }
@@ -476,7 +478,7 @@ export function useChartEngine(
     }
     const list = iv.list.filter((i) => handles.has(i.uid))
     // 小周期 K 线（周期成交量分布用）：与画线的成交量分布共用一份缓存 / lower-timeframe bars (periodic volume profile), shared with the drawing tools' cache
-    const intrabar = (code: string, t0: number, key: string) => intrabarBars(iv.symbol, iv.interval, t0, Infinity, key, code)?.bars ?? null
+    const intrabar = (code: string, t0: number, key: string, opt?: { max?: number; partial?: boolean }) => intrabarBars(iv.symbol, iv.interval, t0, Infinity, key, code, opt)?.bars ?? null
     const results = computeAll({ list, bars, interval: iv.interval, digits: iv.digits, priceBased: onBricks, symbol: iv.symbol, other: otherBars, intrabar })
     resultsRef.current = results
     const n = bars.length

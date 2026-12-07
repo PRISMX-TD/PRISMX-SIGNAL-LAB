@@ -365,6 +365,95 @@ def donchian(bars: list[dict], length: float) -> dict:
     return {"upper": upper, "lower": lower, "basis": _zip(upper, lower, lambda u, lo: (u + lo) / 2)}
 
 
+# ───────── Flow 主动量气泡（原 Pine 脚本的三个 alertcondition）/ Flow delta bubbles (the script's alertconditions) ─────────
+# 从前端 ind/registry5.ts 的 flow() 移植：每根的净主动量（小周期 K 线按涨跌归类，同 TradingView 的
+# requestVolumeDelta；没有小周期数据的 K 线用收盘价在高低区间里的位置估算），z = (净量 − 均值) / 总体标准差。
+# 三条「线」都是 0 / 1：buy = z ≥ 阈值（主动买入），sell = z ≤ −阈值（主动卖出），abs = 吸收（放量而 |z| 很小）。
+# 前端用「大于 0」挂警报。
+# Ported from flow() in the frontend's ind/registry5.ts: per-bar net aggressive volume (lower-timeframe bars
+# classified up / down as TradingView's requestVolumeDelta; bars without them estimated from the close's place
+# in the range), z = (delta − mean) / population stdev. The three "plots" are 0 / 1: buy = z ≥ threshold,
+# sell = z ≤ −threshold, abs = absorption (high volume, small |z|). The frontend alerts on "greater than 0".
+
+FLOW_LTF_OPT = {"m1": "1", "m5": "5", "m15": "15", "h1": "60", "h4": "240"}
+_IV_SEC = {"1": 60, "5": 300, "15": 900, "60": 3600, "240": 14400, "D": 86400}
+
+
+def flow_ltf(inputs: dict, interval: str) -> str | None:
+    """要另取的小周期（原脚本：日内 1 分钟、日线 5 分钟；自定义优先）。None = 不另取：估算模式，或小周期
+    不比图表小（一根就是它自己）。
+    The lower timeframe to load (the script: intraday 1m, daily 5m; custom wins). None = none: estimate
+    mode, or not lower than the chart (each bar is its own intrabar)."""
+    if inputs["flSrc"] == "synthetic":
+        return None
+    code = FLOW_LTF_OPT[inputs["flLtf"]] if inputs["flCustom"] else ("5" if interval == "D" else "1")
+    return code if _IV_SEC[code] < _IV_SEC.get(interval, 900) else None
+
+
+def flow_ltf_bars(inputs: dict) -> int:
+    """最后一根的 z 只看最近 zLen 根：小周期只需盖住这么多根（多留几根）。
+    The last bar's z only looks at the last zLen bars, so the lower timeframe needs to cover that many."""
+    return int(inputs["flZLen"]) + 3
+
+
+def intrabar_delta(bars: list[dict], ltf: list[dict]) -> Out:
+    """同前端 intrabarDelta：收涨算买、收跌算卖，平盘看和上一根小周期收盘比，再平就沿用；状态跨 K 线连续。
+    As the frontend's intrabarDelta: up close buys, down close sells, flat compares with the previous close,
+    else keeps the last direction; the state runs across chart bars."""
+    n = len(bars)
+    d: Out = _nulls(n)
+    is_buy = True
+    prev = None
+    i = -1
+    for b in ltf:
+        if b["c"] > b["o"]:
+            is_buy = True
+        elif b["c"] < b["o"]:
+            is_buy = False
+        elif prev is not None and b["c"] > prev:
+            is_buy = True
+        elif prev is not None and b["c"] < prev:
+            is_buy = False
+        prev = b["c"]
+        while i + 1 < n and bars[i + 1]["t"] <= b["t"]:
+            i += 1
+        if i < 0:
+            continue
+        v = b["v"] or 0
+        d[i] = (d[i] if d[i] is not None else 0) + (v if is_buy else -v)
+    return d
+
+
+def flow(bars: list[dict], inputs: dict, ltf: list[dict] | None = None) -> dict:
+    """ltf = 小周期 K 线；None 表示拿图表 K 线自己当小周期（见 flow_ltf）。
+    ltf = lower-timeframe bars; None means the chart bars serve as their own (see flow_ltf)."""
+    mode = inputs["flSrc"]
+    z_len = max(2, int(inputs["flZLen"]))
+    ib = None if mode == "synthetic" else intrabar_delta(bars, bars if ltf is None else ltf)
+    vol = [b["v"] or 0 for b in bars]
+    delta: Out = []
+    for k, b in enumerate(bars):
+        if mode == "intrabar" or (mode == "auto" and ib is not None and ib[k] is not None):
+            delta.append(ib[k] if ib is not None and ib[k] is not None else 0)
+            continue
+        rng = b["h"] - b["l"]
+        delta.append(vol[k] * ((2 * (b["c"] - b["l"])) / rng - 1) if rng > 0 else 0.0)
+    d_mean = sma(delta, z_len)
+    d_sd = stdev(delta, z_len)
+    vol_avg = sma(vol, z_len)
+    thr, mult, max_z = inputs["flSigThr"], inputs["flAbsMult"], inputs["flAbsMaxZ"]
+    buy, sell, absorb = [], [], []
+    for k, d in enumerate(delta):
+        sd = d_sd[k]
+        z = (d - d_mean[k]) / sd if sd is not None and sd > 0 else 0.0
+        buy.append(1.0 if z >= thr else 0.0)
+        sell.append(1.0 if z <= -thr else 0.0)
+        va = vol_avg[k]
+        hit = inputs["flAbs"] and vol[k] > 0 and va is not None and vol[k] > va * mult and abs(z) <= max_z
+        absorb.append(1.0 if hit else 0.0)
+    return {"buy": buy, "sell": sell, "abs": absorb}
+
+
 # ───────── 注册表 / registry ─────────
 # 每种：输入（键 → (种类, 默认, 取值范围或选项)）、线、计算。与前端 registry.ts 的同名指标一致。
 # Per kind: inputs (key -> (kind, default, range or options)), plots, compute. Mirrors registry.ts.
@@ -409,6 +498,14 @@ DEFS: dict[str, dict] = {
             "f": lambda bars, i: {"mom": change(src(bars, i["src"]), i["len"])}},
     "roc": {"inputs": {"len": _LEN(9), "src": _SRC()}, "plots": ("roc",),
             "f": lambda bars, i: {"roc": roc(src(bars, i["src"]), i["len"])}},
+    # event = 0 / 1 的事件线（原脚本的 alertcondition），ltf = 要小周期 K 线（引擎另取后传进来）
+    # event = 0 / 1 event plots (the script's alertconditions); ltf = needs lower-timeframe bars (the engine loads them)
+    "flow": {"inputs": {"flZLen": _LEN(20, 500), "flCustom": ("bool", False, None),
+                        "flLtf": ("sel", "m1", tuple(FLOW_LTF_OPT)), "flSrc": ("sel", "auto", ("auto", "intrabar", "synthetic")),
+                        "flAbs": ("bool", True, None), "flAbsMult": ("float", 1.5, (0.1, 20)),
+                        "flAbsMaxZ": ("float", 0.5, (0, 10)), "flSigThr": ("float", 1.5, (0.1, 10))},
+             "plots": ("buy", "sell", "abs"), "event": True, "ltf": True,
+             "f": lambda bars, i, ltf=None: flow(bars, i, ltf)},
 }
 
 
@@ -434,6 +531,11 @@ def clean(typ: Any, raw_inputs: Any, plot: Any) -> tuple[str, dict, str]:
                 raise SpecError(f"输入 {key} 无效 / invalid input {key}")
             out[key] = v
             continue
+        if kind == "bool":
+            if not isinstance(v, bool):
+                raise SpecError(f"输入 {key} 无效 / invalid input {key}")
+            out[key] = v
+            continue
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
             raise SpecError(f"输入 {key} 无效 / invalid input {key}")
         lo, hi = rng
@@ -450,10 +552,21 @@ def warmup(typ: str, inputs: dict) -> int:
     return min(1500, longest * 5 + 50)
 
 
-def series(typ: str, inputs: dict, plot: str, bars: list[dict]) -> Out:
-    """整条线（已按 offset 平移，同前端 offsetInput：正数往右）。/ the whole plot, offset applied."""
+def ltf_of(typ: str, inputs: dict, interval: str) -> str | None:
+    """这个指标在这个周期上要另取的小周期；不要就 None。/ the lower timeframe this indicator needs here, or None."""
+    return flow_ltf(inputs, interval) if DEFS.get(typ, {}).get("ltf") else None
+
+
+def ltf_bars(typ: str, inputs: dict) -> int:
+    """小周期要盖住最近多少根图表 K 线。/ how many recent chart bars the lower timeframe must cover."""
+    return flow_ltf_bars(inputs) if DEFS.get(typ, {}).get("ltf") else 0
+
+
+def series(typ: str, inputs: dict, plot: str, bars: list[dict], ltf: list[dict] | None = None) -> Out:
+    """整条线（已按 offset 平移，同前端 offsetInput：正数往右）。ltf 只给要小周期的指标。
+    The whole plot, offset applied. ltf only for indicators that need lower-timeframe bars."""
     d = DEFS[typ]
-    vals = d["f"](bars, inputs)[plot]
+    vals = (d["f"](bars, inputs, ltf) if d.get("ltf") else d["f"](bars, inputs))[plot]
     k = int(inputs.get("offset", 0)) if d.get("offset") else 0
     if k == 0:
         return vals

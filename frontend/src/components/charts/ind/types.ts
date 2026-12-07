@@ -85,7 +85,7 @@ export interface IndCtx {
   // 本品种的小周期 K 线 [t0, 最新]（周期代码、起点、去抖键；没到时 null，到了会触发重算）
   // This symbol's lower-timeframe bars from t0 to the newest (code, start, debounce key; null until
   // they arrive, which triggers a recompute)
-  intrabar?: (code: string, t0: number, key: string) => Candle[] | null
+  intrabar?: (code: string, t0: number, key: string, opt?: { max?: number; partial?: boolean }) => Candle[] | null
 }
 
 // 计算结果：每条 plot 一列数组；另有可选的特殊输出（标记、区域、竖条、背景色）。
