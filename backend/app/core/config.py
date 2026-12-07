@@ -278,6 +278,11 @@ class Settings(BaseSettings):
     # The page polls every 4s (~15/min per visitor) against a 3s shared cache, so origin load
     # doesn't grow with visitors; 600 leaves room for dozens of people behind one egress IP.
     RATE_LIMIT_GUEST_PREVIEW: str = "600/minute"
+    # 公开公告详情（2026-12-07）：公告链接被转发给未登录的人也能直接打开。数据来自已发布
+    # 公告的共享缓存，回源量与访客数无关；这个数字只挡病态刷量，理由同上面两条。
+    # Public announcement detail: shared announcement links open without logging in. Served
+    # from the shared published cache, so this only stops pathological hammering.
+    RATE_LIMIT_ANNOUNCEMENT_PUBLIC: str = "300/minute"
     # 工单图片上传：按用户。任何注册用户都能调这个端点往存储桶里写文件，日上限是为了
     # 别让一个账号把桶当网盘；正常提工单一天传不到十几张。
     # Ticket image uploads, per user. Any registered user can write to the bucket

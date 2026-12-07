@@ -553,6 +553,7 @@ app.include_router(competitions.admin_router, prefix=settings.API_PREFIX, depend
 # user dependency; the router enforces visibility itself.
 app.include_router(public_competitions.router, prefix=settings.API_PREFIX)
 app.include_router(public_preview.router, prefix=settings.API_PREFIX)
+app.include_router(announcements.public_router, prefix=settings.API_PREFIX)
 app.include_router(announcements.router, prefix=settings.API_PREFIX)
 app.include_router(announcements.admin_router, prefix=settings.API_PREFIX, dependencies=[Depends(require_admin)])
 app.include_router(emails.router, prefix=settings.API_PREFIX)

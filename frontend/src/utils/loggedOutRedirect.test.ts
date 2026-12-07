@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loggedOutRedirect } from './loggedOutRedirect'
+import { isOpenWhenLoggedOut, loggedOutRedirect } from './loggedOutRedirect'
 
 const ID = 'caf4c14f-af1f-4e0c-bf79-9f2224a84cc0'
 
@@ -18,5 +18,18 @@ describe('loggedOutRedirect', () => {
   it('其他受保护页面照旧去登录 / other protected pages still go to login', () => {
     expect(loggedOutRedirect('/dashboard', '')).toBe('/login')
     expect(loggedOutRedirect('/competitionsx', `?c=${ID}`)).toBe('/login')
+  })
+})
+
+describe('isOpenWhenLoggedOut', () => {
+  it('公告详情未登录可开 / announcement detail opens logged out', () => {
+    expect(isOpenWhenLoggedOut(`/announcements/${ID}`)).toBe(true)
+    expect(isOpenWhenLoggedOut(`/announcements/${ID}/`)).toBe(true)
+  })
+  it('公告列表与其他页面仍要登录 / list and other pages still need login', () => {
+    expect(isOpenWhenLoggedOut('/announcements')).toBe(false)
+    expect(isOpenWhenLoggedOut('/announcements/')).toBe(false)
+    expect(isOpenWhenLoggedOut(`/announcements/${ID}/x`)).toBe(false)
+    expect(isOpenWhenLoggedOut('/dashboard')).toBe(false)
   })
 })

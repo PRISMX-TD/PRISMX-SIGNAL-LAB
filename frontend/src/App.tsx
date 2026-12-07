@@ -8,10 +8,10 @@ import {
   decidedHomeMode, demoteToLanding, markHomeView, releaseHomeHold, resolveHomeMode, type HomeMode,
 } from './guest/homeMode'
 import { browserLangs, isPublicCompPath, pickPublicLang } from './utils/publicLang'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { BRIDGE_OPEN } from './api/bridgeDownload'
 import { NavPendingBar, NavPendingRouter } from './components/NavPendingRouter'
-import { loggedOutRedirect } from './utils/loggedOutRedirect'
+import { isOpenWhenLoggedOut, loggedOutRedirect } from './utils/loggedOutRedirect'
 import { adminTargetForDesk } from './components/admin/console/sections'
 import { AuthProvider, useAuth } from './store/auth'
 import { PrefsProvider } from './store/prefs'
@@ -342,6 +342,11 @@ function Protected({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation()
   // 站内比赛页地址被转发给未登录的人时，送去公开比赛页而不是登录页（见 loggedOutRedirect）。
   // A shared in-app competition URL opens the public page for logged-out visitors.
+  // 公告详情未登录也原地打开：不套 Layout（LiveProvider 未登录连不上），直接渲染子路由，
+  // 页面自己换成公开外壳（见 isOpenWhenLoggedOut、AnnouncementPage）。
+  // Announcement detail opens in place when logged out: skip Layout (its LiveProvider can't
+  // connect without a session) and render the child route; the page brings its own frame.
+  if (!isAuthed && isOpenWhenLoggedOut(pathname)) return <Outlet />
   if (!isAuthed) return <Navigate to={loggedOutRedirect(pathname, search)} replace />
   // 还欠手机号或昵称的账号一律先去补全（手机号目前只有 Google 注册的新用户会
   // 命中；昵称是全员必填，存量用户没设过的也会被拦一次）。放在这一层而不是各

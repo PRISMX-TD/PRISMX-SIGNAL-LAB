@@ -28,11 +28,13 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.rate_limit import limiter
 from app.models import Announcement, AnnouncementPopupSnooze, AnnouncementRead, User
 from app.schemas import (
     AnnouncementBlock,
@@ -54,6 +56,9 @@ logger = logging.getLogger("prismx.announcements")
 
 router = APIRouter(prefix="/announcements", tags=["announcements"])
 admin_router = APIRouter(prefix="/admin/announcements", tags=["admin"])
+# 未登录可读的公告详情：公告链接常被转发到群里，打开的人不一定有账号。
+# Logged-out detail: announcement links get forwarded to people who may have no account.
+public_router = APIRouter(prefix="/public/announcements", tags=["public-announcements"])
 
 
 def _now() -> datetime:
@@ -292,6 +297,22 @@ def get_announcement(
             already.source = "open"
             db.commit()
     return _to_out(a, read=True)
+
+
+# ---------- 公开（未登录）/ public, no login ----------
+
+@public_router.get("/{announcement_id}", response_model=AnnouncementOut)
+@limiter.shared_limit(settings.RATE_LIMIT_ANNOUNCEMENT_PUBLIC, scope="announcement-public")
+def get_public_announcement(request: Request, announcement_id: str, db: Session = Depends(get_db)):
+    """未登录访客打开公告链接。只在已发布公告的共享缓存里找，草稿与不存在一律同一个 404；
+    不碰按用户的已读 / 弹窗状态（没有用户）。公告本来就是发给全体用户的内容。
+    A logged-out visitor opening a shared announcement link. Looked up only in the shared
+    published cache, so drafts and unknown ids get the same 404; no per-user read or popup
+    state is touched (there is no user). Announcements are broadcast content already."""
+    for d in _published_payload(db):
+        if d["id"] == announcement_id:
+            return _out_from_cached(d, read=True)
+    raise HTTPException(status_code=404, detail="公告不存在 / announcement not found")
 
 
 # ---------- 管理端 / admin side ----------
