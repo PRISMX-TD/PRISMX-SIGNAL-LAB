@@ -176,15 +176,15 @@ def _run(coro):
 def test_broker_check_not_whitelisted(client, people, monkeypatch):
     _gw(monkeypatch, {"ok": True, "exists": True, "group": "real\\NEW-B", "allowed": False})
     body = client.get("/api/cs-diag/accounts/55556666/broker-check", headers=HDR).json()
-    assert body["existsAtBroker"] is True and body["groupWhitelisted"] is False
+    assert body["existsAtBroker"] is True and body["visibleToGateway"] is True and body["groupWhitelisted"] is False
     assert "白名单" in body["verdict"] and "real\\NEW-B" in body["verdict"]
 
 
 def test_broker_check_not_found(client, people, monkeypatch):
     _gw(monkeypatch, {"ok": True, "exists": False})
     body = client.get("/api/cs-diag/accounts/55556666/broker-check", headers=HDR).json()
-    assert body["existsAtBroker"] is False and body["group"] is None
-    assert "查不到" in body["verdict"]
+    assert body["visibleToGateway"] is False and body["existsAtBroker"] is None and body["group"] is None
+    assert "不等于账号不存在" in body["verdict"] and "Signal Lab 的组" in body["verdict"]
 
 
 def test_broker_check_locked_and_ok(client, people, monkeypatch):
