@@ -24,6 +24,8 @@ from app.core.strategy_limits import user_limiter
 from app.services.deps import get_current_user, require_admin, require_staff
 from app.engine.signal_engine import signal_expiry_loop, signal_loop
 from app.routers import account, admin, admin_activity, admin_econ, admin_geo, announcements, auth, automation, bootstrap, bridge, chart, chart_alerts, chart_drawings, chart_layouts, chart_market, competitions, ea, econ, email_automations, emails, gamification, gateway, invite, lucky_wheel, notifications, orders, payments, persona, public_competitions, public_preview, sentiment, share, signals, site, strategies, support, telemetry, tickets, trends, webhook, ws
+from app.routers import cs_diag
+from app.routers.cs_diag import require_cs_diag
 from app.routers.bridge import offline_monitor_loop
 from app.routers.gateway import gateway_positions_loop
 from app.routers.orders import stale_order_monitor_loop
@@ -523,6 +525,9 @@ app.include_router(tickets.admin_router, prefix=settings.API_PREFIX, dependencie
 # Support desk: /support (require_staff) and /admin/support (require_admin on the router).
 app.include_router(support.router, prefix=settings.API_PREFIX, dependencies=[Depends(require_staff)])
 app.include_router(support.admin_router, prefix=settings.API_PREFIX, dependencies=[Depends(require_admin)])
+# CS AI 只读诊断（/cs-diag，2026-12-07）：只认 X-CS-Diag-Key，见 routers/cs_diag.py。
+# CS AI read-only diagnostics: key-only auth (X-CS-Diag-Key), see routers/cs_diag.py.
+app.include_router(cs_diag.router, prefix=settings.API_PREFIX, dependencies=[Depends(require_cs_diag)])
 app.include_router(invite.router, prefix=settings.API_PREFIX)
 app.include_router(invite.admin_router, prefix=settings.API_PREFIX, dependencies=[Depends(require_admin)])
 app.include_router(invite.admin_agents_router, prefix=settings.API_PREFIX, dependencies=[Depends(require_admin)])
