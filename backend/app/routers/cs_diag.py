@@ -326,13 +326,23 @@ def broker_check(
         out = {
             "login": login,
             "gatewayReachable": True,
-            "existsAtBroker": exists,
+            # 网关管理账号只看得到它有权限的组：查不到 ≠ 账号不存在，所以查不到时 existsAtBroker=None（未知）。
+            # The manager login only sees groups it is permitted for: not found != nonexistent.
+            "visibleToGateway": exists,
+            "existsAtBroker": True if exists else None,
             "group": data.get("group") if exists else None,
             "groupWhitelisted": bool(data.get("allowed")) if exists else None,
             "bindLockedByFailures": locked,
         }
         if not exists:
-            out["verdict"] = "券商那边查不到这个账号：账号号码可能打错，或不是本券商（Make Capital）的账号。"
+            out["verdict"] = (
+                "网关查不到这个账号。注意：这不等于账号不存在——网关的管理账号只看得到 Signal Lab 的组，"
+                "别的组里的账号一律显示查不到（已用多个真实存在的 Make Capital 实盘账号验证过）。"
+                "可能原因按常见程度：1) 账号开在 Make Capital 但不在 Signal Lab 的组里（最常见；用户密码是对的，"
+                "但我们连不上）；2) 号码打错；3) 不是 Make Capital 的账号，或已被券商注销。"
+                "建议：先让用户核对号码和 MT5 登录界面的服务器名称；号码和服务器都对的话，"
+                "请管理员找券商确认这个账号的组别，必要时转到 Signal Lab 的组。"
+            )
         elif not out["groupWhitelisted"]:
             out["verdict"] = (f"账号存在，但所在组「{out['group']}」不在网关白名单里。用户会看到「账号或密码不正确」。"
                               "需要管理员把这个组加进网关白名单。")
