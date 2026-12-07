@@ -42,6 +42,22 @@ export function resolveColor(c: string, candle: CandleColors, opacity = 100): st
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, opacity) / 100})`
 }
 
+// 两种颜色（#hex / 'up' / 'down'，各带 0–100 透明度）按 t 混合，再乘 alpha（Pine 的 color.from_gradient + color.new）
+// Blend two colours (#hex / 'up' / 'down', each with a 0–100 opacity) at t, times alpha (Pine's color.from_gradient + color.new)
+export function blendColor(a: { color: string; opacity: number }, b: { color: string; opacity: number }, t: number, alpha: number, candle: CandleColors): string {
+  const rgb = (c: string) => {
+    const m = /^#([0-9a-f]{6})$/i.exec(resolveColor(c, candle))
+    const n = m ? parseInt(m[1], 16) : 0x888888
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  }
+  const k = Math.max(0, Math.min(1, t))
+  const A = rgb(a.color)
+  const B = rgb(b.color)
+  const ch = (j: number) => Math.round(A[j] + (B[j] - A[j]) * k)
+  const op = ((a.opacity + (b.opacity - a.opacity) * k) / 100) * Math.max(0, Math.min(1, alpha))
+  return `rgba(${ch(0)}, ${ch(1)}, ${ch(2)}, ${+op.toFixed(4)})`
+}
+
 // 图例标题里的参数：默认取数值 / 数据源 / 均线类型输入，按顺序空格分隔。
 // The legend title's parameters: numeric / source / MA-type inputs in order, space separated.
 // compact = 手机图例：数据源没改过（还是默认的收盘价等）就不写 / compact = phone legend: a source left at its default is omitted

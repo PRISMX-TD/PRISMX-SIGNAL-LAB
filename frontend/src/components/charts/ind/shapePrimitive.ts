@@ -19,6 +19,7 @@ import type { IndExtras, LineDash } from './types'
 export interface ShapeTheme { bg: string; text: string; border: string }
 export interface ShapeScene {
   rects: NonNullable<IndExtras['rects']>
+  dots?: NonNullable<IndExtras['dots']>
   segs: NonNullable<IndExtras['segs']>
   labels: NonNullable<IndExtras['labels']>
   profiles: NonNullable<IndExtras['profiles']>
@@ -121,6 +122,7 @@ export class IndShapePrimitive {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       for (const r of s.rects) if (!r.back) this.rect(ctx, r, mediaSize.width)
       for (const g of s.segs) this.seg(ctx, g, mediaSize.width)
+      if (s.dots?.length) this.dots(ctx, s.dots, mediaSize.width)
       for (const l of s.labels) this.label(ctx, l, mediaSize.width)
       if (s.table) this.table(ctx, s.table, mediaSize.width, mediaSize.height)
       if (s.gauge) this.gauge(ctx, s.gauge, mediaSize.width)
@@ -134,11 +136,13 @@ export class IndShapePrimitive {
     const y1 = this.y(r.top)
     const y2 = this.y(r.bottom)
     if (x1 == null || x2 == null || y1 == null || y2 == null) return
-    const l = r.ctr ? x1 : x1 - h
-    const w = (r.i2 < 0 || r.ctr ? x2 : x2 + h) - l
+    let l = r.ctr ? x1 : x1 - h
+    let w = (r.i2 < 0 || r.ctr ? x2 : x2 + h) - l
+    let t = Math.min(y1, y2)
+    let hh = Math.max(1, Math.abs(y2 - y1))
+    // 四周留缝（原脚本用背景色描边分隔）/ a gap all round (the script's background-coloured border)
+    if (r.gap) { l += 0.5; t += 0.5; w -= 1; hh = Math.max(1, hh - 1) }
     if (w <= 0 || l > width || l + w < 0) return
-    const t = Math.min(y1, y2)
-    const hh = Math.max(1, Math.abs(y2 - y1))
     if (r.fill) { ctx.fillStyle = r.fill; ctx.fillRect(l, t, w, hh) }
     if (r.stroke) {
       ctx.strokeStyle = r.stroke
@@ -146,6 +150,58 @@ export class IndShapePrimitive {
       ctx.setLineDash(DASHES[r.dash ?? 'solid'])
       ctx.strokeRect(Math.round(l) + 0.5, Math.round(t) + 0.5, Math.round(w) - 1, Math.round(hh) - 1)
       ctx.setLineDash([])
+    }
+    if (r.text) {
+      // 字号跟框高、框宽缩到放得下（Pine 的 text_size auto），小于 6px 就不写 / font fits the box height and width (Pine's auto size); skipped under 6px
+      const font = (px: number) => `${px}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`
+      let fs = Math.min(11, Math.floor(hh * 0.75))
+      ctx.font = font(fs)
+      const tw = ctx.measureText(r.text).width
+      if (tw > w - 4) fs = Math.floor((fs * (w - 4)) / tw)
+      if (fs < 6) return
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(l, t, w, hh)
+      ctx.clip()
+      ctx.font = font(fs)
+      ctx.fillStyle = r.textColor ?? this.scene.theme.text
+      ctx.textBaseline = 'middle'
+      const right = r.textAlign === 'right'
+      ctx.textAlign = right ? 'right' : 'center'
+      ctx.fillText(r.text, right ? l + w - 3 : l + w / 2, t + hh / 2 + 0.5)
+      ctx.restore()
+    }
+  }
+
+  // 点状图形：先画全部图形，再画全部文字（文字压在气泡上面，同 Pine 的 label 在 plotshape 之上）
+  // Dot shapes: all shapes first, then all texts (texts on top, as Pine labels sit above plotshapes)
+  private dots(ctx: Ctx, dots: NonNullable<ShapeScene['dots']>, width: number) {
+    const lr = this.chart?.timeScale().getVisibleLogicalRange()
+    const from = lr ? Math.floor(lr.from) - 2 : -Infinity
+    const to = lr ? Math.ceil(lr.to) + 2 : Infinity
+    const shown: { d: (typeof dots)[number]; x: number; y: number }[] = []
+    for (const d of dots) {
+      if (d.i < from || d.i > to) continue
+      const x = this.x(d.i, width)
+      const y = this.y(d.p)
+      if (x == null || y == null) continue
+      shown.push({ d, x, y })
+      const r = d.size / 2
+      ctx.fillStyle = d.color
+      ctx.beginPath()
+      if (d.shape === 'circle') ctx.arc(x, y, r, 0, Math.PI * 2)
+      else if (d.shape === 'diamond') { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath() }
+      else if (d.shape === 'triUp') { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x - r, y + r * 0.8); ctx.closePath() }
+      else { ctx.moveTo(x, y + r); ctx.lineTo(x + r, y - r * 0.8); ctx.lineTo(x - r, y - r * 0.8); ctx.closePath() }
+      ctx.fill()
+    }
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    for (const { d, x, y } of shown) {
+      if (!d.text) continue
+      ctx.font = `${d.bold ? '700 ' : ''}${d.textSize ?? 11}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`
+      ctx.fillStyle = d.textColor ?? this.scene.theme.text
+      ctx.fillText(d.text, x, y + 0.5)
     }
   }
 

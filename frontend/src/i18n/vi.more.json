@@ -1258,7 +1258,9 @@
         "corr": "Hệ số tương quan",
         "spread": "Chênh lệch / Tỷ lệ",
         "pvpr": "Hồ sơ khối lượng theo kỳ",
-        "crp": "CRP chiếu độ lệch chuẩn"
+        "crp": "CRP chiếu độ lệch chuẩn",
+        "dfvp": "DeltaFlow Hồ sơ khối lượng",
+        "flow": "Flow Bong bóng delta"
       },
       "desc": {
         "sma": "Trung bình cộng N nến gần nhất",
@@ -1361,7 +1363,9 @@
         "corr": "Tương quan Pearson với mã khác",
         "spread": "Tỷ lệ hoặc chênh lệch so với mã khác",
         "pvpr": "Hồ sơ khối lượng theo ngày / tuần / tháng, hiển thị tăng/giảm, tổng hoặc chênh lệch, dùng nến khung nhỏ khi có",
-        "crp": "Mức chiếu tại giá mở khung lớn ± k độ lệch chuẩn, có thể vẽ bảng nến khung lớn bên phải"
+        "crp": "Mức chiếu tại giá mở khung lớn ± k độ lệch chuẩn, có thể vẽ bảng nến khung lớn bên phải",
+        "dfvp": "Hồ sơ khối lượng của N nến gần nhất chia ô theo giá đóng cửa, vẽ bên phải nến mới nhất: bản đồ nhiệt delta, thanh khối lượng mua / bán, delta % và POC",
+        "flow": "Khối lượng chủ động ròng mỗi nến (dùng nến khung nhỏ khi có, nếu không thì ước tính), vẽ bong bóng theo điểm z, kèm hấp thụ và tín hiệu mua / bán mạnh"
       },
       "grp": {
         "fav": "Yêu thích",
@@ -1535,7 +1539,31 @@
         "leftAnchor": "Điểm neo trái của mức",
         "applyTo": "Chiếu lên",
         "rExt": "Kéo dài sang phải (nến)",
-        "lvlStyle": "Kiểu mức chiếu"
+        "lvlStyle": "Kiểu mức chiếu",
+        "dfBins": "Số ô",
+        "dfHeat": "Bản đồ nhiệt delta",
+        "dfDelta": "Nhãn delta",
+        "dfBars": "Thanh khối lượng mua / bán",
+        "dfPoc": "Hiện POC",
+        "flShow": "Hiện bong bóng",
+        "flBubPct": "Phân vị bong bóng %",
+        "flBubTr": "Độ trong suốt bong bóng",
+        "flFilter": "Cách lọc",
+        "flPlace": "Vị trí bong bóng",
+        "flMinimal": "Chế độ tối giản (chỉ chấm nhỏ)",
+        "flZLen": "Số nến nhìn lại cho z",
+        "flCustom": "Tự chọn khung nhỏ",
+        "flLtf": "Khung nhỏ",
+        "flSrc": "Nguồn delta",
+        "flAbs": "Phát hiện hấp thụ",
+        "flAbsMult": "Hấp thụ: bội số khối lượng (× TB)",
+        "flAbsMaxZ": "Hấp thụ: |z| tối đa",
+        "flCum": "Delta tích lũy trong ngày",
+        "flArrows": "Hiện mũi tên tín hiệu",
+        "flSigThr": "Ngưỡng z của tín hiệu",
+        "flNums": "Hiện số delta trên bong bóng",
+        "flLblPct": "Phân vị số delta %",
+        "flTable": "Hiện bảng thông tin"
       },
       "opt": {
         "session": "Phiên",
@@ -1591,7 +1619,23 @@
         "panel": "Chỉ trên bảng",
         "latest": "Chỉ nến mới nhất",
         "uniform": "Đồng nhất",
-        "perLevel": "Theo mức"
+        "perLevel": "Theo mức",
+        "buyOnly": "Chỉ mua",
+        "sellOnly": "Chỉ bán",
+        "off": "Tắt",
+        "strength": "Độ mạnh delta",
+        "volume": "Khối lượng",
+        "both": "Cả hai",
+        "noFilter": "Không lọc",
+        "vwap": "VWAP của nến",
+        "bodyMid": "Giữa thân nến",
+        "hl2": "Giữa cao-thấp",
+        "close": "Giá đóng cửa",
+        "m1": "1 phút",
+        "m5": "5 phút",
+        "m15": "15 phút",
+        "intrabar": "Khung nhỏ",
+        "synthetic": "Ước tính"
       },
       "src": {
         "open": "Mở cửa",
@@ -1765,7 +1809,16 @@
         "borderDn": "Viền nến giảm",
         "wickUp": "Bóng nến tăng",
         "wickDn": "Bóng nến giảm",
-        "tfLabel": "Nhãn khung thời gian"
+        "tfLabel": "Nhãn khung thời gian",
+        "dfBull": "Bên mua (đóng tăng)",
+        "dfBear": "Bên bán (đóng giảm)",
+        "flAggB": "Mua chủ động",
+        "flAggS": "Bán chủ động",
+        "flPasB": "Mua thường",
+        "flPasS": "Bán thường",
+        "flAbs": "Hấp thụ",
+        "flSigB": "Tín hiệu tăng",
+        "flSigS": "Tín hiệu giảm"
       },
       "kind": {
         "line": "Đường",
@@ -1923,7 +1976,19 @@
         "tr_sell": "Bán",
         "tr_neutral": "Trung tính",
         "tr_buy": "Mua",
-        "tr_strongBuy": "Mua mạnh"
+        "tr_strongBuy": "Mua mạnh",
+        "fl_src": "Nguồn",
+        "fl_intrabar": "Khung nhỏ",
+        "fl_synthetic": "Ước tính",
+        "fl_delta": "Delta",
+        "fl_z": "Điểm z",
+        "fl_sess": "Tích lũy ngày",
+        "fl_sig": "Tín hiệu",
+        "fl_abs": "Hấp thụ",
+        "fl_buy": "MUA",
+        "fl_sell": "BÁN",
+        "fl_yes": "CÓ",
+        "fl_no": "không"
       }
     },
     "alert": {

@@ -103,12 +103,16 @@ export interface IndExtras {
   // 整列背景色（交易时段）/ full-height column backgrounds (sessions)
   bg?: (string | null)[]
   // ── 第三批的图形（由 ind/shapePrimitive 画）。颜色可写 '#hex'、'up' / 'down'，或 'f:<填充 key>'（跟样式页
-  // 的填充色与透明度，填充关掉就不画）；文字以 'mk.' 开头的按 charts.ind.mk.* 翻译。K 线下标 i；i2 = -1 表示画到右边缘。
+  // 的填充色与透明度，填充关掉就不画），或 'g:<填充 a>,<填充 b>,<t>,<透明度>'（两色按 t 混合再乘透明度）；文字以 'mk.' 开头的按 charts.ind.mk.* 翻译。K 线下标 i；i2 = -1 表示画到右边缘。
   // ── Batch 3 shapes (drawn by ind/shapePrimitive). Colours: '#hex', 'up' / 'down', or 'f:<fill key>'
-  // (the style tab's fill colour and opacity; hidden fill = not drawn); texts starting 'mk.' are
+  // (the style tab's fill colour and opacity; hidden fill = not drawn) or 'g:<fill a>,<fill b>,<t>,<alpha>' (blended at t, times alpha); texts starting 'mk.' are
   // translated from charts.ind.mk.*. Bar index i; i2 = -1 means to the right edge.
   // ctr = 左右边在 K 线中心（不是整根的外沿）/ ctr = edges at bar centres rather than the bars' outer edges
-  rects?: { i1: number; i2: number; top: number; bottom: number; fill?: string; stroke?: string; dash?: LineDash; back?: boolean; ctr?: boolean }[]
+  // text = 框内文字（字号随框高，超出框的部分裁掉；textColor 缺省用主题文字色）；gap = 四周留 1px 缝（原脚本用背景色描边）
+  // text = text inside the box (sized to the box height, clipped; textColor defaults to the theme text); gap = a 1px gap all round (the scripts' background-coloured border)
+  rects?: { i1: number; i2: number; top: number; bottom: number; fill?: string; stroke?: string; dash?: LineDash; back?: boolean; ctr?: boolean; text?: string; textColor?: string; textAlign?: 'center' | 'right'; gap?: boolean }[]
+  // 点状图形（气泡、菱形、三角）：size = 直径 px；可带居中文字 / dot shapes (bubbles, diamonds, triangles): size = diameter px; optional centred text
+  dots?: { i: number; p: number; size: number; shape: 'circle' | 'diamond' | 'triUp' | 'triDn'; color: string; text?: string; textColor?: string; textSize?: number; bold?: boolean }[]
   segs?: { i1: number; p1: number; i2: number; p2: number; color: string; width?: number; dash?: LineDash }[]
   // size = 字号 px；文字可用 \n 换行；cd = 倒计时的结束时间（秒），画的时候每秒现算一行 'HH:MM:SS'
   // size = font px; texts may contain \n; cd = a countdown's end time (s), drawn live as an extra 'HH:MM:SS' line

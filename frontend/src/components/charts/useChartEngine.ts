@@ -54,7 +54,7 @@ import type { ChartPalette } from './chartTheme'
 import type { TimeFormatters } from './chartTime'
 import { computeAll, maxFuture, visibleOnInterval, latestValue, type InstResult } from './ind/compute'
 import { defOf } from './ind/registry'
-import { fillStyle, hlineStyle, plotStyle, resolveColor } from './ind/style'
+import { blendColor, fillStyle, hlineStyle, plotStyle, resolveColor } from './ind/style'
 import { IndFillPrimitive, type FillBetween, type FillBand } from './ind/fillPrimitive'
 import { EMPTY_SCENE, IndShapePrimitive, type ShapeScene } from './ind/shapePrimitive'
 import { otherBars, subscribeOtherBars } from './ind/otherBars'
@@ -384,10 +384,10 @@ export function useChartEngine(
     return Array.from({ length: k }, (_, i) => times[n - 1] + step * (i + 1))
   }
 
-  // 第三批图形：把颜色（'f:<填充>'、'up' / 'down'、#hex）和文字（'mk.*'）解析好交给图形层；没有图形时返回 null。
-  // Batch 3 shapes: resolve colours ('f:<fill>', 'up' / 'down', #hex) and texts ('mk.*') for the shape layer; null when none.
+  // 第三批图形：把颜色（'f:<填充>'、'g:<混色>'、'up' / 'down'、#hex）和文字（'mk.*'、'{{mk.*}}'）解析好交给图形层；没有图形时返回 null。
+  // Batch 3 shapes: resolve colours ('f:<fill>', 'g:<blend>', 'up' / 'down', #hex) and texts ('mk.*', '{{mk.*}}') for the shape layer; null when none.
   const shapeScene = (inst: IndInstance, def: IndDef, x: IndExtras, bars: Candle[]): ShapeScene | null => {
-    if (!x.rects && !x.segs && !x.labels && !x.profiles && !x.vpVisible && !x.tpos && !x.table && !x.gauge) return null
+    if (!x.rects && !x.segs && !x.labels && !x.profiles && !x.vpVisible && !x.tpos && !x.table && !x.gauge && !x.dots) return null
     const cc = candleColorsRef.current
     const txt = markerTextRef.current
     // 'p:<key>' 跟图形线样式（颜色、透明度、显隐；线宽线型在 segs 里取）/ 'p:<key>' follows a shape plot's style
@@ -408,10 +408,20 @@ export function useChartEngine(
         const fs = fillStyle(inst, f)
         return fs.visible ? resolveColor(fs.color, cc, fs.opacity) : null
       }
+      if (c.startsWith('g:')) {
+        // 'g:<填充 a>,<填充 b>,<t>,<透明度>'：任一填充关掉就不画 / either fill hidden = not drawn
+        const [a, b, t, al] = c.slice(2).split(',')
+        const fa = def.fills?.find((k) => k.key === a)
+        const fb = def.fills?.find((k) => k.key === b)
+        if (!fa || !fb) return null
+        const sa = fillStyle(inst, fa)
+        const sb = fillStyle(inst, fb)
+        return sa.visible && sb.visible ? blendColor(sa, sb, Number(t), Number(al), cc) : null
+      }
       return resolveColor(c, cc, 100)
     }
     const clear = 'rgba(0,0,0,0)'
-    const tx = (t: string) => (t.startsWith('mk.') ? txt[t] ?? t.slice(3) : t)
+    const tx = (t: string) => (t.startsWith('mk.') ? txt[t] ?? t.slice(3) : t.includes('{{mk.') ? t.replace(/{{(mk.w+)}}/g, (_, k: string) => txt[k] ?? k.slice(3)) : t)
     const prof = <T extends { up: string; dn: string; vaUp: string; vaDn: string; poc: string; vah?: string; val?: string; box?: string }>(p: T): T => {
       const lines: Record<string, { width: number; dash: LineDash }> = {}
       for (const k of ['poc', 'vah', 'val'] as const) { const ps = shapePlot(p[k]); if (ps) lines[k] = { width: ps.width, dash: ps.dash } }
@@ -425,8 +435,9 @@ export function useChartEngine(
       rects: (x.rects ?? []).flatMap((r) => {
         const fill = col(r.fill) ?? undefined
         const stroke = col(r.stroke) ?? undefined
-        return fill || stroke ? [{ ...r, fill, stroke }] : []
+        return fill || stroke ? [{ ...r, fill, stroke, textColor: col(r.textColor) ?? undefined }] : []
       }),
+      dots: (x.dots ?? []).flatMap((d) => { const c = col(d.color); return c ? [{ ...d, color: c, textColor: col(d.textColor) ?? undefined }] : [] }),
       segs: (x.segs ?? []).flatMap((g) => {
         const c = col(g.color)
         if (!c) return []

@@ -1258,7 +1258,9 @@
         "corr": "Correlation Coefficient",
         "spread": "Spread / Ratio",
         "pvpr": "Periodic Volume Profile",
-        "crp": "CRP σ Projection"
+        "crp": "CRP σ Projection",
+        "dfvp": "DeltaFlow Volume Profile",
+        "flow": "Flow Delta Bubbles"
       },
       "desc": {
         "sma": "Arithmetic mean of the last N bars",
@@ -1361,7 +1363,9 @@
         "corr": "Pearson correlation with another symbol",
         "spread": "Ratio or difference against another symbol",
         "pvpr": "Volume profile per day / week / month with up/down, total or delta histograms, built from lower-timeframe bars when available",
-        "crp": "Projection levels at the higher-timeframe open ± k standard deviations, with an optional HTF candle panel on the right"
+        "crp": "Projection levels at the higher-timeframe open ± k standard deviations, with an optional HTF candle panel on the right",
+        "dfvp": "Volume profile of the last N bars binned by close, drawn right of the newest bar: delta heat map, bull / bear volume bars, delta % and POC",
+        "flow": "Net aggressive volume per bar (lower-timeframe up / down volume when available, otherwise estimated), bubbles sized by z-score, with absorption and strong buy / sell signals"
       },
       "grp": {
         "fav": "Favourites",
@@ -1535,7 +1539,31 @@
         "leftAnchor": "Level left anchor",
         "applyTo": "Project onto",
         "rExt": "Right extension (bars)",
-        "lvlStyle": "Projected level style"
+        "lvlStyle": "Projected level style",
+        "dfBins": "Bins",
+        "dfHeat": "Delta heat map",
+        "dfDelta": "Delta tags",
+        "dfBars": "Bull / bear volume bars",
+        "dfPoc": "Show POC",
+        "flShow": "Show bubbles",
+        "flBubPct": "Bubble percentile %",
+        "flBubTr": "Bubble transparency",
+        "flFilter": "Filter type",
+        "flPlace": "Bubble placement",
+        "flMinimal": "Minimal mode (tiny dots only)",
+        "flZLen": "Z-score lookback",
+        "flCustom": "Custom lower timeframe",
+        "flLtf": "Lower timeframe",
+        "flSrc": "Delta source",
+        "flAbs": "Detect absorption",
+        "flAbsMult": "Absorption: volume multiple (× avg)",
+        "flAbsMaxZ": "Absorption: max |z|",
+        "flCum": "Session cumulative delta",
+        "flArrows": "Show signal arrows",
+        "flSigThr": "Signal z-score threshold",
+        "flNums": "Show delta numbers",
+        "flLblPct": "Delta number percentile %",
+        "flTable": "Show info table"
       },
       "opt": {
         "session": "Session",
@@ -1591,7 +1619,23 @@
         "panel": "Panel only",
         "latest": "Latest candle only",
         "uniform": "Uniform",
-        "perLevel": "Per level"
+        "perLevel": "Per level",
+        "buyOnly": "Buy only",
+        "sellOnly": "Sell only",
+        "off": "Off",
+        "strength": "Delta strength",
+        "volume": "Volume",
+        "both": "Both",
+        "noFilter": "None",
+        "vwap": "Candle VWAP",
+        "bodyMid": "Body mid",
+        "hl2": "HL2",
+        "close": "Close",
+        "m1": "1 minute",
+        "m5": "5 minutes",
+        "m15": "15 minutes",
+        "intrabar": "Intrabar",
+        "synthetic": "Synthetic"
       },
       "src": {
         "open": "Open",
@@ -1765,7 +1809,16 @@
         "borderDn": "Down border",
         "wickUp": "Up wick",
         "wickDn": "Down wick",
-        "tfLabel": "Timeframe label"
+        "tfLabel": "Timeframe label",
+        "dfBull": "Bull (up close)",
+        "dfBear": "Bear (down close)",
+        "flAggB": "Aggressive buy",
+        "flAggS": "Aggressive sell",
+        "flPasB": "Passive buy",
+        "flPasS": "Passive sell",
+        "flAbs": "Absorption",
+        "flSigB": "Bull signal",
+        "flSigS": "Bear signal"
       },
       "kind": {
         "line": "Line",
@@ -1923,7 +1976,19 @@
         "tr_sell": "Sell",
         "tr_neutral": "Neutral",
         "tr_buy": "Buy",
-        "tr_strongBuy": "Strong buy"
+        "tr_strongBuy": "Strong buy",
+        "fl_src": "Source",
+        "fl_intrabar": "Intrabar",
+        "fl_synthetic": "Synthetic",
+        "fl_delta": "Delta",
+        "fl_z": "Z-score",
+        "fl_sess": "Session Δ",
+        "fl_sig": "Signal",
+        "fl_abs": "Absorption",
+        "fl_buy": "BUY",
+        "fl_sell": "SELL",
+        "fl_yes": "YES",
+        "fl_no": "no"
       }
     },
     "alert": {

@@ -1258,7 +1258,9 @@
         "corr": "相关系数",
         "spread": "价差 / 比值",
         "pvpr": "周期成交量分布",
-        "crp": "CRP 标准差投影"
+        "crp": "CRP 标准差投影",
+        "dfvp": "DeltaFlow 成交量分布",
+        "flow": "Flow 主动量气泡"
       },
       "desc": {
         "sma": "最近 N 根的算术平均",
@@ -1361,7 +1363,9 @@
         "corr": "与另一个品种的皮尔逊相关系数",
         "spread": "与另一个品种的比值或差值",
         "pvpr": "按日 / 周 / 月切开的成交量分布，支持上涨/下跌、总量、差值，有小周期数据时按小周期落量",
-        "crp": "大周期开盘价 ± k 倍标准差的投影价位，可在右侧画大周期 K 线面板"
+        "crp": "大周期开盘价 ± k 倍标准差的投影价位，可在右侧画大周期 K 线面板",
+        "dfvp": "最近 N 根按收盘价分箱的成交量分布，画在最新 K 线右侧：差值热力图、多空成交量条、差值百分比与 POC",
+        "flow": "每根 K 线的净主动量（有小周期数据时按小周期涨跌归类，否则估算），按 z 分数画大小气泡，标出吸收与强买卖信号"
       },
       "grp": {
         "fav": "收藏",
@@ -1535,7 +1539,31 @@
         "leftAnchor": "价位左端",
         "applyTo": "投影用于",
         "rExt": "向右延伸（根）",
-        "lvlStyle": "投影价位样式"
+        "lvlStyle": "投影价位样式",
+        "dfBins": "分箱数",
+        "dfHeat": "差值热力图",
+        "dfDelta": "差值标签",
+        "dfBars": "多空成交量条",
+        "dfPoc": "显示 POC",
+        "flShow": "显示气泡",
+        "flBubPct": "气泡分位数 %",
+        "flBubTr": "气泡透明度",
+        "flFilter": "过滤方式",
+        "flPlace": "气泡位置",
+        "flMinimal": "极简模式（只画小点）",
+        "flZLen": "z 分数回看根数",
+        "flCustom": "自定义小周期",
+        "flLtf": "小周期",
+        "flSrc": "净量来源",
+        "flAbs": "识别吸收",
+        "flAbsMult": "吸收：成交量倍数（× 均量）",
+        "flAbsMaxZ": "吸收：最大 |z|",
+        "flCum": "统计本交易日累计净量",
+        "flArrows": "显示信号箭头",
+        "flSigThr": "信号 z 分数阈值",
+        "flNums": "气泡上显示净量",
+        "flLblPct": "净量文字分位数 %",
+        "flTable": "显示信息表"
       },
       "opt": {
         "session": "交易日",
@@ -1591,7 +1619,23 @@
         "panel": "只在面板",
         "latest": "只最新一根",
         "uniform": "统一",
-        "perLevel": "按级别"
+        "perLevel": "按级别",
+        "buyOnly": "只看买",
+        "sellOnly": "只看卖",
+        "off": "关闭",
+        "strength": "净量强度",
+        "volume": "成交量",
+        "both": "两者都满足",
+        "noFilter": "不过滤",
+        "vwap": "K 线 VWAP",
+        "bodyMid": "实体中点",
+        "hl2": "高低中点",
+        "close": "收盘价",
+        "m1": "1 分钟",
+        "m5": "5 分钟",
+        "m15": "15 分钟",
+        "intrabar": "小周期",
+        "synthetic": "估算"
       },
       "src": {
         "open": "开盘价",
@@ -1765,7 +1809,16 @@
         "borderDn": "下跌边框",
         "wickUp": "上涨影线",
         "wickDn": "下跌影线",
-        "tfLabel": "周期标签"
+        "tfLabel": "周期标签",
+        "dfBull": "多方（收涨）",
+        "dfBear": "空方（收跌）",
+        "flAggB": "强势买",
+        "flAggS": "强势卖",
+        "flPasB": "普通买",
+        "flPasS": "普通卖",
+        "flAbs": "吸收",
+        "flSigB": "看涨信号",
+        "flSigS": "看跌信号"
       },
       "kind": {
         "line": "线",
@@ -1923,7 +1976,19 @@
         "tr_sell": "卖出",
         "tr_neutral": "中性",
         "tr_buy": "买入",
-        "tr_strongBuy": "强烈买入"
+        "tr_strongBuy": "强烈买入",
+        "fl_src": "净量来源",
+        "fl_intrabar": "小周期",
+        "fl_synthetic": "估算",
+        "fl_delta": "净量",
+        "fl_z": "z 分数",
+        "fl_sess": "本日累计",
+        "fl_sig": "信号",
+        "fl_abs": "吸收",
+        "fl_buy": "买",
+        "fl_sell": "卖",
+        "fl_yes": "是",
+        "fl_no": "否"
       }
     },
     "alert": {
