@@ -1,12 +1,14 @@
 // API 基础地址与多入口自动切换。
 //
 // 生产用 VITE_API_BASE 指向线上后端，开发留空走 Vite 代理（留空时本文件什么都不做）。
-// 后端有七个入口，都到同一个新加坡后端：
+// 后端有九个入口，都到同一个新加坡后端：
 //   · 主域名 api.prismxsignallab.com —— 大陆经香港边缘节点（ops/hk-edge），海外直连新加坡；
 //   · 备用域名 api.pmxsl.com —— 也经香港，防的是「主域名被拉黑」；
 //   · 第三域名 api.ljlhxhsys.com —— 也经香港，名字与平台毫无关联。2026-11-11 泉州（电信 / 移动）
 //     按域名拉黑了前两个——连同它们的所有子域名，指向哪台服务器都一样；同一台服务器换个无关的
 //     名字就能打开。以后再被拉黑，就再买一个新域名加在这里。
+//   · 第四、第五域名 api.xhljlh.com、api.shbywz.com（2026-12-09）—— 同样经香港，接在第三域名后面；
+//     第五个先当冷备，不对外发。
 //   · 直连入口 api2.prismxsignallab.com、api2.pmxsl.com —— 不经香港、直接解析到新加坡源站，
 //     原本防「香港节点 IP 被封」；泉州实测是按名字拦，这两个名字一样被拦（香港 IP 没封），
 //     留给只拦了旧名字的地区。比香港慢，排在所有香港入口之后。
@@ -93,8 +95,14 @@
 const MAIN_DOMAIN = 'prismxsignallab.com'
 const BACKUP_DOMAIN = 'pmxsl.com'
 const THIRD_DOMAIN = 'ljlhxhsys.com'
-const BACKUP_BASE = `https://api.${BACKUP_DOMAIN}`
-const THIRD_BASE = `https://api.${THIRD_DOMAIN}`
+// 第四、第五域名（2026-12-09）：同样经香港、名字与平台无关。第五个先当冷备，不对外发。
+// Fourth and fifth domains (2026-12-09): via HK too, unrelated names; the fifth is a cold spare.
+const FOURTH_DOMAIN = 'xhljlh.com'
+const FIFTH_DOMAIN = 'shbywz.com'
+// 经香港的备用域名，按优先级排（主域名 configured 不在内，它永远第一）。
+// Backup domains served via HK, in priority order (the main one, `configured`, always leads).
+const HK_DOMAINS = [BACKUP_DOMAIN, THIRD_DOMAIN, FOURTH_DOMAIN, FIFTH_DOMAIN]
+const hkBase = (domain: string) => `https://api.${domain}`
 // 两个直连入口都解析到新加坡源站，名字分属两个域名。
 // Both direct entries resolve to the SG origin, under different domains.
 const DIRECT_MAIN_BASE = `https://api2.${MAIN_DOMAIN}`
@@ -182,15 +190,15 @@ function writeEntries(entries: string[]) {
 
 function candidateOrder(): string[] {
   const direct = [DIRECT_MAIN_BASE, DIRECT_BACKUP_BASE]
-  const hk = [configured, BACKUP_BASE, THIRD_BASE]
+  const hk = [configured, ...HK_DOMAINS.map(hkBase)]
   const ips = [HK_IP_BASE, IP_BASE]
   if (pageHost() === HK_IP) return [HK_IP_BASE, IP_BASE, ...hk, ...direct]
   if (pageHost() === SG_IP) return [IP_BASE, HK_IP_BASE, ...hk, ...direct]
   if (DIRECT_WEB_HOSTS.includes(pageHost())) return [...direct, ...hk, ...ips]
   // 页面所在域名的入口提前，其余顺序不变（Set 去重留第一次出现的位置）。
   // The page's own domain entry first, the rest in order (the Set keeps first occurrences).
-  if (onDomain(THIRD_DOMAIN)) return [THIRD_BASE, ...hk, ...direct, ...ips]
-  if (onDomain(BACKUP_DOMAIN)) return [BACKUP_BASE, ...hk, ...direct, ...ips]
+  const own = HK_DOMAINS.find(onDomain)
+  if (own) return [hkBase(own), ...hk, ...direct, ...ips]
   return [...hk, ...direct, ...ips]
 }
 

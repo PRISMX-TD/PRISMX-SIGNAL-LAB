@@ -31,4 +31,7 @@ issue pmxsl-edge -d api.pmxsl.com -d pmxsl.com -d www.pmxsl.com || rc=1
 # 第三个域名（2026-11-11）：泉州按域名拉黑了前两个，换一个毫无关联的名字。同样单独一张。
 # Third domain (2026-11-11): Quanzhou blacklisted the first two by name. Own cert as well.
 issue ljl-edge -d api.ljlhxhsys.com -d www.ljlhxhsys.com || rc=1
+# 第四、第五域名（2026-12-09），各自一张。/ Fourth and fifth domains, one cert each.
+issue xhl-edge -d api.xhljlh.com -d www.xhljlh.com || rc=1
+issue shb-edge -d api.shbywz.com -d www.shbywz.com || rc=1
 exit $rc

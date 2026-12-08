@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const MAIN = 'https://api.prismxsignallab.com'
 const BACKUP = 'https://api.pmxsl.com'
 const THIRD = 'https://api.ljlhxhsys.com'
+const FOURTH = 'https://api.xhljlh.com'
+const FIFTH = 'https://api.shbywz.com'
 const IP = 'https://43.134.110.47/_b'
 const HK_IP = 'https://124.156.167.169/_b'
 const DIRECT_MAIN = 'https://api2.prismxsignallab.com'
@@ -50,7 +52,7 @@ describe('apiBase failover', () => {
     stubStorage()
     const m = await load()
     expect(m.API_BASE).toBe(MAIN)
-    expect(m.API_CANDIDATES).toEqual([MAIN, BACKUP, THIRD, DIRECT_MAIN, DIRECT, HK_IP, IP])
+    expect(m.API_CANDIDATES).toEqual([MAIN, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT, HK_IP, IP])
   })
 
   it('prefers the direct entries when the page is served from www2', async () => {
@@ -58,7 +60,7 @@ describe('apiBase failover', () => {
     vi.stubGlobal('location', { hostname: 'www2.prismxsignallab.com' })
     const m = await load()
     expect(m.API_BASE).toBe(DIRECT_MAIN)
-    expect(m.API_CANDIDATES).toEqual([DIRECT_MAIN, DIRECT, MAIN, BACKUP, THIRD, HK_IP, IP])
+    expect(m.API_CANDIDATES).toEqual([DIRECT_MAIN, DIRECT, MAIN, BACKUP, THIRD, FOURTH, FIFTH, HK_IP, IP])
   })
 
   it('falls back to the direct entry when both HK entries are blocked', async () => {
@@ -92,7 +94,20 @@ describe('apiBase failover', () => {
     vi.stubGlobal('location', { hostname: 'www.ljlhxhsys.com' })
     const m = await load()
     expect(m.API_BASE).toBe(THIRD)
-    expect(m.API_CANDIDATES).toEqual([THIRD, MAIN, BACKUP, DIRECT_MAIN, DIRECT, HK_IP, IP])
+    expect(m.API_CANDIDATES).toEqual([THIRD, MAIN, BACKUP, FOURTH, FIFTH, DIRECT_MAIN, DIRECT, HK_IP, IP])
+  })
+
+  it('prefers the fourth and fifth domains when the page is served from them', async () => {
+    for (const [host, own, rest] of [
+      ['www.xhljlh.com', FOURTH, [MAIN, BACKUP, THIRD, FIFTH]],
+      ['www.shbywz.com', FIFTH, [MAIN, BACKUP, THIRD, FOURTH]],
+    ] as const) {
+      stubStorage()
+      vi.stubGlobal('location', { hostname: host })
+      const m = await load()
+      expect(m.API_BASE).toBe(own)
+      expect(m.API_CANDIDATES).toEqual([own, ...rest, DIRECT_MAIN, DIRECT, HK_IP, IP])
+    }
   })
 
   it('falls back to the IP entry when every domain is blocked', async () => {
@@ -109,7 +124,7 @@ describe('apiBase failover', () => {
     vi.stubGlobal('location', { hostname: '43.134.110.47' })
     const m = await load()
     expect(m.API_BASE).toBe(IP)
-    expect(m.API_CANDIDATES).toEqual([IP, HK_IP, MAIN, BACKUP, THIRD, DIRECT_MAIN, DIRECT])
+    expect(m.API_CANDIDATES).toEqual([IP, HK_IP, MAIN, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT])
   })
 
   it('prefers the HK IP entry over the SG IP when every domain is blocked', async () => {
@@ -126,7 +141,7 @@ describe('apiBase failover', () => {
     vi.stubGlobal('location', { hostname: '124.156.167.169' })
     const m = await load()
     expect(m.API_BASE).toBe(HK_IP)
-    expect(m.API_CANDIDATES).toEqual([HK_IP, IP, MAIN, BACKUP, THIRD, DIRECT_MAIN, DIRECT])
+    expect(m.API_CANDIDATES).toEqual([HK_IP, IP, MAIN, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT])
   })
 
   it('picks by priority, not by who answers first', async () => {
@@ -249,7 +264,7 @@ describe('admin entry list', () => {
   it('puts stored admin entries first and keeps every built-in entry after them', async () => {
     stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW]) })
     const m = await load()
-    expect(m.API_CANDIDATES).toEqual([NEW, MAIN, BACKUP, THIRD, DIRECT_MAIN, DIRECT, HK_IP, IP])
+    expect(m.API_CANDIDATES).toEqual([NEW, MAIN, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT, HK_IP, IP])
   })
 
   it('ignores a corrupted or unsafe stored list', async () => {

@@ -544,6 +544,12 @@ class Settings(BaseSettings):
         # Third domain (Quanzhou blacklisted the first two by name on 2026-11-11), via the HK edge.
         "https://ljlhxhsys.com",
         "https://www.ljlhxhsys.com",
+        # 第四、第五域名（2026-12-09），同样经香港边缘节点；第五个先当冷备。
+        # Fourth and fifth domains (2026-12-09), via the HK edge too; the fifth is a cold spare.
+        "https://xhljlh.com",
+        "https://www.xhljlh.com",
+        "https://shbywz.com",
+        "https://www.shbywz.com",
         # IP 网页入口（不用域名，泉州连新域名也拦；证书签给 IP 本身），见 ops/sg-direct。
         # IP web entry (no domain; Quanzhou blocks even fresh domains; cert issued to the IP).
         "https://43.134.110.47",
