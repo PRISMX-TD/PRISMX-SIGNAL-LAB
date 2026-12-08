@@ -13,5 +13,5 @@ exec /usr/local/bin/lego run \
   --cert.name hk-ip --key-type EC256 \
   --profile shortlived \
   --http --http.webroot /var/www/acme \
-  -d 124.156.167.169 \
+  -d __HK_IP__ \
   --deploy-hook "systemctl reload nginx"

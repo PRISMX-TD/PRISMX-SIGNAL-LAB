@@ -11,5 +11,5 @@ exec /usr/local/bin/lego run \
   --cert.name sg-ip --key-type EC256 \
   --profile shortlived \
   --http --http.webroot /var/www/acme \
-  -d 43.134.110.47 \
+  -d __SG_IP__ \
   --deploy-hook "systemctl reload nginx"

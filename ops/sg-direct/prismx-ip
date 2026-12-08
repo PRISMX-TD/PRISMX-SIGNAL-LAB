@@ -6,7 +6,7 @@
 #   · 这里是 443 / 80 的 default_server：不带 SNI（直接用 IP 访问）的连接只能落到默认 server，
 #     证书也只能从这里出。带 SNI 的 api.prismxsignallab.com（香港边缘回源、海外用户）仍按
 #     server_name 命中原来的 prismx 站点，不受影响。
-#   · /_b/ → 后端（去掉前缀）：前端的 IP 入口是 https://43.134.110.47/_b（src/api/apiBase.ts）；
+#   · /_b/ → 后端（去掉前缀）：前端的 IP 入口是 https://__SG_IP__/_b（src/api/apiBase.ts）；
 #     /_b/ops/ → 看门狗 8790。/api/、/ws/ 也直接转后端，兼容以前按 IP 直连的调用方。
 #   · 其余 → Vercel（Host www.prismxsignallab.com）：IP 直开的网页入口。
 # IP entry on the SG origin: no domain, certificate issued to the IP. See frontend apiBase.ts.
@@ -66,7 +66,7 @@ server {
         # 从香港 IP 入口转来的请求 $remote_addr 是香港那台；只信它带来的 X-Real-IP（香港用
         # $remote_addr 覆盖写入，客户端伪造不了），看门狗的「输错锁定」才是按用户真实 IP。
         # Trust X-Real-IP only from the HK edge so the ops lockout is per real client.
-        set_real_ip_from 124.156.167.169;
+        set_real_ip_from __HK_IP__;
         real_ip_header X-Real-IP;
         proxy_pass http://127.0.0.1:8790/ops/;
         proxy_set_header Host $host;

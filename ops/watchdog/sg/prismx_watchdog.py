@@ -665,8 +665,8 @@ class Watchdog:
             elif days < float(cfg.get("IP_CERT_ALERT_DAYS", "2")):
                 self.notifier.send(
                     "IP 入口证书快过期",
-                    "%s 只剩 %.1f 天（正常续期后应剩 3 天左右），续期可能坏了。过期后 https://43.134.110.47 "
-                    "这个入口会全部握手失败。\n排查：systemctl status prismx-ip-cert.timer；"
+                    "%s 只剩 %.1f 天（正常续期后应剩 3 天左右），续期可能坏了。过期后 IP 网页入口"
+                    "（https://<新加坡 IP>）会全部握手失败。\n排查：systemctl status prismx-ip-cert.timer；"
                     "journalctl -u prismx-ip-cert -n 50 --no-pager；手动续：systemctl start prismx-ip-cert"
                     % (cert_path, days), key="ip-cert", now=now)
 

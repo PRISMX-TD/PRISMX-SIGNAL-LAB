@@ -46,8 +46,21 @@ if ! grep -q '^OPS_SHARED_SECRET=.\+' /etc/prismx-watchdog.env; then
 fi
 
 echo ">> 安装 nginx 转发片段到 /etc/nginx/snippets/prismx-ops.conf"
+# 仓库是公开的，片段里香港边缘节点的 IP 写成 __HK_IP__，这里填回去：
+# 取环境变量 HK_IP（sudo HK_IP=x.x.x.x bash ...），没给就沿用服务器上已装片段里的值。
+# The repo is public, so the HK edge IP is __HK_IP__ in the snippet: filled from $HK_IP,
+# else from the snippet already installed on this server.
+HK_IP="${HK_IP:-$(sed -n 's/^[[:space:]]*set_real_ip_from[[:space:]]*\([0-9.]*\);.*/\1/p' \
+  /etc/nginx/snippets/prismx-ops.conf 2>/dev/null | head -n1)}"
+if ! printf '%s' "$HK_IP" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
+  echo "缺香港边缘节点 IP：sudo HK_IP=x.x.x.x bash $0" >&2
+  exit 1
+fi
 install -d -m 755 /etc/nginx/snippets
-install -m 644 -o root -g root "$HERE/nginx-ops.conf" /etc/nginx/snippets/prismx-ops.conf
+OPS_SNIPPET="$(mktemp)"
+sed "s/__HK_IP__/$HK_IP/g" "$HERE/nginx-ops.conf" > "$OPS_SNIPPET"
+install -m 644 -o root -g root "$OPS_SNIPPET" /etc/nginx/snippets/prismx-ops.conf
+rm -f "$OPS_SNIPPET"
 if ! grep -rqs 'snippets/prismx-ops.conf' /etc/nginx/sites-enabled /etc/nginx/conf.d; then
   echo "   !! nginx 还没引用它：在 api 域名的 server { } 里加一行"
   echo "        include snippets/prismx-ops.conf;"

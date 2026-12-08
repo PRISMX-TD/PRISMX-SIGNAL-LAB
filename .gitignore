@@ -183,3 +183,7 @@ APP Pack/
 # 发版要用的私钥集中放在项目根的 keys/，绝不入库（仓库是公开的）。
 # Release signing keys live in keys/ at the project root; never committed (public repo).
 /keys/
+
+# ===== 运维：真实服务器 IP 与填好 IP 的部署副本（ops/render.sh 生成），不入公开仓库 =====
+# Ops: real server IPs and IP-filled deploy copies (from ops/render.sh); never in the public repo.
+ops/private/
