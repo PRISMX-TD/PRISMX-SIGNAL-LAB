@@ -1,4 +1,4 @@
-"""开仓时的行情：顺势 / 逆势 / 盘整 / 不明确（services/persona/regime.py）。"""
+"""开仓时的行情：顺势 / 逆势 / 盘整（数据不够时单列）（services/persona/regime.py）。"""
 import math
 from datetime import datetime, timedelta, timezone
 
@@ -58,12 +58,12 @@ def test_single_spike_is_not_trend():
     """一根大 K 线把均线推上去，但收盘没有持续站在均线一侧 → 不算趋势。
     One big bar lifts the average but closes don't hold one side."""
     c = _closes(lambda i: 100 + (8 if i == 30 else 0) + 3 * math.sin((CHOP + i) * 1.3), tail_n=36)
-    assert _series(c).classify(_after(len(c)))[0] != "trend"
+    assert _series(c).classify(_after(len(c)))[0] == "range"
 
 
-def test_too_few_bars_is_unclear():
+def test_too_few_bars_is_nodata():
     s = _series([100 + i for i in range(100)])
-    assert s.classify(_after(100)) == ("unclear", 0)
+    assert s.classify(_after(100)) == ("nodata", 0)
 
 
 def test_no_lookahead_uses_only_closed_bars():
@@ -71,9 +71,9 @@ def test_no_lookahead_uses_only_closed_bars():
     assert _series(c).classify(_after(CHOP + 40))[0] == "range"
 
 
-def test_stale_data_is_unclear():
+def test_stale_data_is_nodata():
     c = _closes(_climb)
-    assert _series(c).classify(_after(len(c)) + 10 * 86400) == ("unclear", 0)
+    assert _series(c).classify(_after(len(c)) + 10 * 86400) == ("nodata", 0)
 
 
 def test_timeframe_by_hold():
@@ -105,17 +105,23 @@ def test_with_and_against_trend(db_session):
     ps = [_pos(1, "BUY"), _pos(2, "SELL", profit=-5), _pos(3, "BUY", symbol="EURGBP.s"),
           _pos(4, "BUY", hold=600)]   # M5 没数据 / no M5 bars
     r = regime.position_regimes(db_session, ps)
-    assert r == {("1", 1): "with", ("1", 2): "against", ("1", 3): "unclear", ("1", 4): "unclear"}
+    assert r == {("1", 1): "with", ("1", 2): "against", ("1", 3): "nodata", ("1", 4): "nodata"}
     br = engine.breakdowns(ps, r)["regime"]
-    assert [b["key"] for b in br] == ["with", "against", "unclear"]
+    assert [b["key"] for b in br] == ["with", "against", "nodata"]
 
 
-def test_higher_timeframe_disagreeing_makes_unclear(db_session):
+def test_higher_timeframe_opposite_makes_range(db_session):
     _seed(db_session, "XAUUSD", "60", H1, _closes(_climb))
     _seed(db_session, "XAUUSD", "240", H4, _closes(_fall))
     db_session.commit()
-    assert regime.position_regimes(db_session, [_pos(1, "BUY")]) == {("1", 1): "unclear"}
+    assert regime.position_regimes(db_session, [_pos(1, "BUY")]) == {("1", 1): "range"}
 
 
 def test_breakdowns_without_regimes_has_no_regime_key():
     assert "regime" not in engine.breakdowns([])
+
+
+def test_higher_timeframe_missing_does_not_veto(db_session):
+    _seed(db_session, "XAUUSD", "60", H1, _closes(_climb))
+    db_session.commit()
+    assert regime.position_regimes(db_session, [_pos(1, "SELL")]) == {("1", 1): "against"}

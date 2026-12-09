@@ -369,11 +369,11 @@ def _bucket(rows, key_fn, order=None):
     return [{"key": k, **{**acc[k], "profit": round(acc[k]["profit"], 2)}} for k in keys if k in acc]
 
 
-REGIME_ORDER = ["with", "against", "range", "unclear"]
+REGIME_ORDER = ["with", "against", "range", "nodata"]
 
 
 def breakdowns(positions, regimes: dict | None = None) -> dict:
-    """regimes：{(login, ticket): trend/range/unclear}，给了就多出「行情」一栏。
+    """regimes：{(login, ticket): with/against/range/nodata}，给了就多出「行情」一栏。
     regimes, when given, adds the market-regime breakdown."""
     ps = list(positions)       # 含存档时的浮亏单，与 summary 一致 / floating losers included, as in summary
 
@@ -393,7 +393,7 @@ def breakdowns(positions, regimes: dict | None = None) -> dict:
         "source": _bucket(ps, lambda p: p.source, ["signal", "reverse", "strategy", "chart"]),
     }
     if regimes is not None:
-        out["regime"] = _bucket(ps, lambda p: regimes.get((p.login, p.ticket), "unclear"), REGIME_ORDER)
+        out["regime"] = _bucket(ps, lambda p: regimes.get((p.login, p.ticket), "nodata"), REGIME_ORDER)
     return out
 
 

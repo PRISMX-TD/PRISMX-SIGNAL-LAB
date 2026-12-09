@@ -1,34 +1,30 @@
-"""开仓那一刻的行情：顺势、逆势、盘整还是不明确。回头拿 K 线表（candles）算，不在下单时记录。
+"""开仓那一刻的行情：顺势、逆势还是盘整。回头拿 K 线表（candles）算，不在下单时记录。
 
-规则（2026-12-10 第二版）：
-- 周期按持仓时长挑：不到 40 分钟看 M5，40 分钟到 1 天看 H1，超过 1 天看 H4；大一级周期用来确认
+规则（2026-12-10 第三版，二分法：市场不是趋势就是盘整）：
+- 周期按持仓时长挑：不到 40 分钟看 M5，40 分钟到 1 天看 H1，超过 1 天看 H4；大一级周期用来否决
   （M5→H1、H1→H4、H4→D）。
 - 只用开仓前已经收完的 K 线，不偷看开仓之后。
-- 斜率 = EMA20 最近 10 根走的距离 ÷ ATR(14)；阈值不写死，按这个品种这个周期自己前 300 根的
-  斜率排百分位（品种自适应）。
-- 带宽 = BB(20, 2) 相对宽度在前 100 根里的百分位。
-- 趋势：斜率百分位 ≥ 60%、带宽 ≥ 中位数、最近 10 根里至少 7 根 EMA 朝同一方向走、至少 7 根收盘
-  站在 EMA 同一侧，且大一级周期的 EMA 也朝这个方向。
-  趋势里跟着方向下单算「顺势」，反着下算「逆势」。
-- 盘整：斜率百分位 ≤ 30% 且带宽 ≤ 第 40 百分位。
-- 其余，以及 K 线不够、品种对不上、数据太旧，都算「不明确」。
+- 斜率 = EMA20 最近 10 根走的距离 ÷ ATR(14)，按这个品种这个周期自己前 300 根的斜率排百分位。
+- 趋势：斜率百分位 ≥ 50%，最近 10 根里至少 6 根 EMA 朝同一方向、至少 6 根收盘站在 EMA 同一侧，
+  且大一级周期没有明确朝反方向（大周期斜率百分位 ≥ 40% 才算有方向）。
+  跟着趋势方向下单算「顺势」，反着下算「逆势」。
+- 其余一律算盘整。只有 K 线不够、品种对不上、数据太旧才单列「数据不足」。
 
-Market regime at entry (with trend / against trend / range / unclear), computed after the fact.
-Slope = EMA20 move over 10 bars / ATR14, ranked against the same series' prior 300 slopes (per-symbol
-thresholds). Trend also needs 7/10 bars of EMA direction and closes on one side, plus a higher
-timeframe EMA pointing the same way. The trade's side then makes it "with" or "against".
+Market regime at entry: with trend / against trend / range (binary: not a trend means a range).
+Slope = EMA20 move over 10 bars / ATR14, ranked against the same series' prior 300 slopes. A trend
+needs slope pct >= 50%, 6/10 bars of EMA direction and closes on one side, and no clear opposite
+direction on the next timeframe up. Only missing data gets "nodata".
 """
 from __future__ import annotations
 
 import bisect
-import math
 from collections import defaultdict
 from datetime import timezone
 
 from app.models import Candle
 from app.services.symbol_availability import canonical_symbol
 
-REGIMES = ("with", "against", "range", "unclear")
+REGIMES = ("with", "against", "range", "nodata")
 
 # (持仓上限秒数, 周期, 每根秒数) / (hold upper bound, interval, bar seconds)
 TIMEFRAMES = ((2400, "5", 300), (86400, "60", 3600), (float("inf"), "240", 14400))
@@ -37,16 +33,10 @@ HIGHER = {"5": ("60", 3600), "60": ("240", 14400), "240": ("D", 86400)}
 EMA_LEN = 20
 SLOPE_BARS = 10
 ATR_LEN = 14
-BB_LEN = 20
-BB_K = 2.0
-WIDTH_LOOKBACK = 100
 SLOPE_LOOKBACK = 300
-PERSIST_MIN = 7                  # 最近 SLOPE_BARS 根里至少几根同向 / of the last SLOPE_BARS bars
-TREND_SLOPE_PCT = 0.6
-RANGE_SLOPE_PCT = 0.3
-TREND_WIDTH_PCT = 0.5
-RANGE_WIDTH_PCT = 0.4
-HTF_MIN_SLOPE_PCT = 0.0          # 大周期只要方向一致（2026-12-10 放宽）/ higher TF: direction only
+PERSIST_MIN = 6                  # 最近 SLOPE_BARS 根里至少几根同向 / of the last SLOPE_BARS bars
+TREND_SLOPE_PCT = 0.5
+HTF_MIN_SLOPE_PCT = 0.4          # 大周期斜率排到这以上才算有方向 / higher TF counts as directional above this
 MIN_BARS = EMA_LEN + SLOPE_BARS + 150   # 斜率百分位至少要有 150 个样本 / at least 150 slope samples
 LOAD_BARS = EMA_LEN + SLOPE_BARS + SLOPE_LOOKBACK + 20
 STALE_BARS = 3                   # 最后一根比开仓早超过 4 天或 3 根大周期就不算 / staleness
@@ -84,7 +74,6 @@ class Series:
         self.closes = closes = [b[3] for b in bars]
         self.ema: list[float | None] = [None] * n
         self.atr: list[float | None] = [None] * n
-        self.width: list[float | None] = [None] * n
         self.slope: list[float | None] = [None] * n      # 带符号 / signed
         if n >= EMA_LEN:
             e = sum(closes[:EMA_LEN]) / EMA_LEN
@@ -99,13 +88,6 @@ class Series:
             trs.append(max(h - l, abs(h - pc), abs(l - pc)))
             if i >= ATR_LEN:
                 self.atr[i] = sum(trs[i - ATR_LEN + 1:i + 1]) / ATR_LEN
-        for i in range(BB_LEN - 1, n):
-            win = closes[i - BB_LEN + 1:i + 1]
-            m = sum(win) / BB_LEN
-            if m <= 0:
-                continue
-            sd = math.sqrt(sum((x - m) ** 2 for x in win) / BB_LEN)
-            self.width[i] = 2 * BB_K * sd / m
         for i in range(n):
             j = i - SLOPE_BARS
             if j >= 0 and self.ema[i] is not None and self.ema[j] is not None and self.atr[i]:
@@ -128,8 +110,8 @@ class Series:
         return _pct(prior, abs(s))
 
     def direction(self, open_ts: int) -> int:
-        """大周期确认用：EMA 朝哪个方向、且不算太平。1 上、-1 下、0 没方向。
-        For higher-TF confirmation: 1 up, -1 down, 0 flat / unknown."""
+        """大周期否决用：EMA 朝哪个方向、且不算太平。1 上、-1 下、0 没方向。
+        For the higher-TF veto: 1 up, -1 down, 0 flat / unknown."""
         i = self._index(open_ts)
         if i is None or self.slope[i] is None:
             return 0
@@ -139,28 +121,24 @@ class Series:
         return 1 if self.slope[i] > 0 else -1
 
     def classify(self, open_ts: int) -> tuple[str, int]:
-        """→ ('trend' | 'range' | 'unclear', 方向 1/-1/0)。/ → (kind, direction)."""
+        """→ ('trend' | 'range' | 'nodata', 方向 1/-1/0)。/ → (kind, direction)."""
         i = self._index(open_ts)
         if i is None or i < MIN_BARS - 1:
-            return "unclear", 0
-        s, w = self.slope[i], self.width[i]
+            return "nodata", 0
+        s = self.slope[i]
         sp = self._slope_pct(i)
-        wp = _pct(self.width[i - WIDTH_LOOKBACK:i + 1], w) if w is not None else None
-        if s is None or sp is None or wp is None:
-            return "unclear", 0
-        if sp <= RANGE_SLOPE_PCT and wp <= RANGE_WIDTH_PCT:
+        if s is None or sp is None:
+            return "nodata", 0
+        if sp < TREND_SLOPE_PCT or s == 0:
             return "range", 0
-        if sp < TREND_SLOPE_PCT or wp < TREND_WIDTH_PCT:
-            return "unclear", 0
         d = 1 if s > 0 else -1
         lo = i - SLOPE_BARS + 1
         ema_steps = sum(1 for k in range(lo, i + 1)
                         if self.ema[k - 1] is not None and (self.ema[k] - self.ema[k - 1]) * d > 0)
         side_closes = sum(1 for k in range(lo, i + 1) if (self.closes[k] - self.ema[k]) * d > 0)
         if ema_steps < PERSIST_MIN or side_closes < PERSIST_MIN:
-            return "unclear", 0
+            return "range", 0
         return "trend", d
-
 
 def _load(db, symbol: str, interval: str, bar_seconds: int, t_from: int, t_to: int) -> Series:
     rows = (db.query(Candle.t, Candle.h, Candle.l, Candle.c)
@@ -172,7 +150,7 @@ def _load(db, symbol: str, interval: str, bar_seconds: int, t_from: int, t_to: i
 
 
 def position_regimes(db, positions) -> dict:
-    """{(login, ticket): 'with' | 'against' | 'range' | 'unclear'}；每个品种 + 周期只查一次库。
+    """{(login, ticket): 'with' | 'against' | 'range' | 'nodata'}；每个品种 + 周期只查一次库。
     One query per symbol + timeframe (plus its higher timeframe)."""
     groups: dict = defaultdict(list)
     for p in positions:
@@ -192,18 +170,20 @@ def position_regimes(db, positions) -> dict:
         opens = [_epoch(p.open_at) for p in ps]
         if not sym:
             for p in ps:
-                out[(p.login, p.ticket)] = "unclear"
+                out[(p.login, p.ticket)] = "nodata"
             continue
         s = series(sym, interval, sec, opens)
         hi_iv, hi_sec = HIGHER[interval]
         hs = None
         for p, ts in zip(ps, opens):
-            kind, d = s.classify(ts) if s.close_t else ("unclear", 0)
+            kind, d = s.classify(ts) if s.close_t else ("nodata", 0)
             if kind == "trend":
+                # 大周期明确朝反方向 → 小周期这段只是大周期里的回调，算盘整；大周期没数据或没方向不否决。
+                # Higher TF clearly the other way → a pullback, counted as range; no data / flat doesn't veto.
                 if hs is None:
                     hs = series(sym, hi_iv, hi_sec, opens)
-                if not hs.close_t or hs.direction(ts) != d:
-                    kind = "unclear"
+                if hs.close_t and hs.direction(ts) == -d:
+                    kind = "range"
             if kind == "trend":
                 side = 1 if (p.side or "").upper() == "BUY" else -1
                 kind = "with" if side == d else "against"

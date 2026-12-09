@@ -4586,9 +4586,9 @@
         "with": "With trend",
         "against": "Against trend",
         "range": "Ranging",
-        "unclear": "Unclear",
+        "nodata": "No data",
         "few": "Too few",
-        "note": "Judged from bars closed before the entry. A trend needs a moving-average slope in the top 40% of this symbol's own history, widening Bollinger Bands, the average and closes holding one direction for 7 of the last 10 bars, and the next timeframe up pointing the same way. Trading its way is with the trend, the other way against it; a flat average with narrow bands is a range. Holds under 40 min use M5, under a day H1, longer H4."
+        "note": "Judged from bars closed before the entry; the market is either trending or ranging. A trend needs a moving-average slope in the top half of this symbol's own history, the average and closes holding one direction for 6 of the last 10 bars, and the next timeframe up not clearly pointing the other way. Trading its way is with the trend, the other way against it; everything else is a range. Holds under 40 min use M5, under a day H1, longer H4."
       }
     },
     "tags": {
