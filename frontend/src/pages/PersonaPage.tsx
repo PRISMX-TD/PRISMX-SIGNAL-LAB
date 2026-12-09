@@ -49,8 +49,10 @@ import { EMPTY } from '../utils/format'
 import '../components/persona/persona.css'
 
 type ClientState = { email?: string; name?: string; annual?: number } | null
-type BreakKey = 'symbol' | 'session' | 'weekday' | 'hold' | 'source'
-const BREAKS: BreakKey[] = ['symbol', 'session', 'hold', 'weekday', 'source']
+type BreakKey = 'symbol' | 'session' | 'weekday' | 'hold' | 'source' | 'regime'
+const BREAKS: BreakKey[] = ['symbol', 'session', 'hold', 'weekday', 'source', 'regime']
+// 行情一栏少于这么多笔不给胜率 / regime rows with fewer trades show "not enough" instead of a win rate
+const REGIME_MIN_TRADES = 5
 const TAGS: PersonaTag[] = ['unprotected', 'heldLoser', 'earlyExit', 'movedStop', 'revenge', 'stoppedOut']
 const TAGGED_SHOWN = 8
 
@@ -949,7 +951,7 @@ function Breakdowns({ report }: { report: PersonaReport }) {
     <>
       <h3 className="pr-h3">{t('persona.break.title')}</h3>
       <div className="pr-tabs" role="tablist" aria-label={t('persona.break.title')} onKeyDown={onRovingKeyDown}>
-        {BREAKS.map((k) => (
+        {BREAKS.filter((k) => k !== 'regime' || report.breakdowns.regime).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={k === tab} tabIndex={k === tab ? 0 : -1} className={k === tab ? 'on' : ''} onClick={() => setTab(k)}>
             {t(`persona.break.${k}.tab`)}
           </button>
@@ -966,7 +968,7 @@ function Breakdowns({ report }: { report: PersonaReport }) {
           <div key={`${tab}-${String(r.key)}`} className="pr-row" role="row">
             <span role="cell" className="pr-row-k">{bucketLabel(t, tab, r)}</span>
             <span role="cell" className="num">{r.trades}</span>
-            <span role="cell" className="num">{pct(r.trades ? r.wins / r.trades : null)}</span>
+            <span role="cell" className="num">{tab === 'regime' && r.trades < REGIME_MIN_TRADES ? <span className="pr-dim">{t('persona.break.regime.few')}</span> : pct(r.trades ? r.wins / r.trades : null)}</span>
             <span role="cell" className="pr-row-p">
               {/* 以中线为零：盈利往右、亏损往左。/ Zero in the middle: profit grows right, loss left. */}
               <span className="pr-div" aria-hidden="true">
@@ -978,6 +980,7 @@ function Breakdowns({ report }: { report: PersonaReport }) {
         ))}
       </div>
       {tab === 'session' && <p className="pr-small">{t('persona.break.session.note')}</p>}
+      {tab === 'regime' && <p className="pr-small">{t('persona.break.regime.note')}</p>}
     </>
   )
 }

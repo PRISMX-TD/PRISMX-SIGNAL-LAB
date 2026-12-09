@@ -115,7 +115,8 @@ export interface PersonaReport extends PersonaReportExtras {
   persona: Persona | null
   summary: PersonaSummary
   calendar: { day: string; profit: number; trades: number }[]
-  breakdowns: Record<'symbol' | 'session' | 'weekday' | 'hold' | 'source', PersonaBucket[]>
+  /** regime（开仓时趋势 / 盘整）2026-12-09 起才有 / regime only on reports built from 2026-12-09 */
+  breakdowns: Record<'symbol' | 'session' | 'weekday' | 'hold' | 'source', PersonaBucket[]> & { regime?: PersonaBucket[] }
   tags: Record<PersonaTag, { count: number; profit: number }>
   taggedTrades: PersonaTaggedTrade[]
   /** 本月全部单（含没标签的）；2026-12-09 之前存档的报告没有。/ Every trade; absent on older archived reports. */

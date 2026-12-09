@@ -4454,6 +4454,14 @@
         "reverse": "Ngược tín hiệu",
         "strategy": "Chiến lược",
         "chart": "Từ biểu đồ"
+      },
+      "regime": {
+        "tab": "Thị trường",
+        "trend": "Xu hướng",
+        "range": "Đi ngang",
+        "unclear": "Không rõ",
+        "few": "Quá ít",
+        "note": "Xét theo các nến đã đóng trước khi vào lệnh: đường trung bình dốc rõ và dải Bollinger mở rộng là xu hướng; đường trung bình phẳng và dải hẹp là đi ngang. Giữ dưới 40 phút xem M5, dưới 1 ngày xem H1, lâu hơn xem H4."
       }
     },
     "tags": {

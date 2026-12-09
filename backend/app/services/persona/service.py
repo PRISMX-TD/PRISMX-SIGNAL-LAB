@@ -16,7 +16,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from app.models import PersonaReport, PersonaState
-from app.services.persona import engine
+from app.services.persona import engine, regime
 from app.services.persona.positions import (
     has_real_orders, load_positions, open_losing_positions, utcnow,
 )
@@ -141,6 +141,17 @@ def _tagged_trades(positions, tags, only_tagged: bool = True, limit: int = TAGGE
     return rows
 
 
+def _regimes(db, positions) -> dict | None:
+    """每笔单开仓时是趋势还是盘整；算失败就不出这一栏，报告其余部分照常。
+    Trend / range per position; on failure the breakdown is left out and the rest still builds."""
+    try:
+        with db.begin_nested():  # 查询失败只回滚这一段，不拖垮整个事务 / a failed query rolls back only this
+            return regime.position_regimes(db, positions)
+    except Exception:  # noqa: BLE001
+        logger.exception("persona regime failed")
+        return None
+
+
 def build_report(db, user_id: str, period: str, now: datetime, persona: dict | None,
                  extra_positions=None, window_positions=None) -> dict:
     """一个月的报告（不含点评）。extra_positions：存档时补进来的浮亏持仓。
@@ -170,7 +181,7 @@ def build_report(db, user_id: str, period: str, now: datetime, persona: dict | N
         "persona": persona,
         "summary": engine.summary(month),
         "calendar": engine.calendar(month),
-        "breakdowns": engine.breakdowns(month),
+        "breakdowns": engine.breakdowns(month, _regimes(db, month)),
         "tags": engine.tag_summary(month, tags),
         "taggedTrades": _tagged_trades(month, tags),
         # 本月全部单（含没标签的），报告里每笔都能点开回放。2026-12-09 之前存档的报告没有这一项。

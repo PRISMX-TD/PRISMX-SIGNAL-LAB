@@ -4580,6 +4580,14 @@
         "reverse": "Against signal",
         "strategy": "Strategy",
         "chart": "Chart"
+      },
+      "regime": {
+        "tab": "Market",
+        "trend": "Trending",
+        "range": "Ranging",
+        "unclear": "Unclear",
+        "few": "Too few",
+        "note": "Judged from bars closed before the entry: a clearly sloping moving average with widening Bollinger Bands is a trend; a flat average with narrow bands is a range. Holds under 40 min use M5, under a day H1, longer H4."
       }
     },
     "tags": {
