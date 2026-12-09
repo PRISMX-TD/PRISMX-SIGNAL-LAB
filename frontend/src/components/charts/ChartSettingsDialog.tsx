@@ -240,6 +240,9 @@ export default function ChartSettingsDialog(p: Props) {
             <Row label={tt('charts.cs.tr.lineButtons')} hint={tt('charts.cs.tr.lineButtonsHint')}>
               <Switch checked={tr.lineButtons} onChange={(v) => setTr({ lineButtons: v })} aria-label={tt('charts.cs.tr.lineButtons')} />
             </Row>
+            <Row label={tt('charts.cs.tr.labels')} hint={tt('charts.cs.tr.labelsHint')}>
+              <Seg value={tr.labels} label={tt('charts.cs.tr.labels')} options={(['full', 'line', 'off'] as const).map((v) => ({ v, label: tt(`charts.cs.tr.labels_${v}`) }))} onChange={(v) => setTr({ labels: v })} />
+            </Row>
             <Row label={tt('charts.cs.tr.align')}>
               <Seg value={tr.align} label={tt('charts.cs.tr.align')} options={(['left', 'right'] as const).map((v) => ({ v, label: tt(`charts.cs.tr.align_${v}`) }))} onChange={(v) => setTr({ align: v })} />
             </Row>

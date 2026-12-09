@@ -116,21 +116,31 @@ const LABEL_RIGHT_MARGIN = 10
  * Find a horizontal slot that does not overlap the labels already drawn: hop right from
  * the left edge, or left from the right edge; with no room, fall back to the first slot.
  */
-function placeLabel(taken: LabelBox[], top: number, bottom: number, w: number, bw: number, align: 'left' | 'right'): number {
+function placeLabel(taken: LabelBox[], top: number, bottom: number, w: number, bw: number, align: 'left' | 'right'): { x: number; dy: number } {
   const first = align === 'left' ? LABEL_X0 : Math.max(LABEL_X0, w - LABEL_RIGHT_MARGIN - bw)
-  const hitAt = (x: number) => taken.find((b) => top < b.bottom && bottom > b.top && x < b.x + b.w && x + bw > b.x)
+  const hitAt = (x: number, dy = 0) => taken.find((b) => top + dy < b.bottom && bottom + dy > b.top && x < b.x + b.w && x + bw > b.x)
+  if (!hitAt(first)) return { x: first, dy: 0 }
+  // 靠右：撞了就在右边上下错开叠放（交替往下 / 往上），不往左挤进 K 线。
+  // Right-aligned: on a collision stack the plate below / above at the right edge instead of
+  // pushing it left over the candles.
+  if (align === 'right') {
+    const step = bottom - top + 2
+    for (let i = 1; i <= 6; i++) {
+      for (const dy of [step * i, -step * i]) if (!hitAt(first, dy)) return { x: first, dy }
+    }
+    return { x: first, dy: 0 }
+  }
   let x = first
   for (let i = 0; i < 8; i++) {
     const hit = hitAt(x)
-    if (!hit) return x
-    const next = align === 'left' ? hit.x + hit.w + 4 : hit.x - 4 - bw
-    if (align === 'left' ? next + bw > w - LABEL_RIGHT_GUARD : next < LABEL_X0) break
+    if (!hit) return { x, dy: 0 }
+    const next = hit.x + hit.w + 4
+    if (next + bw > w - LABEL_RIGHT_GUARD) break
     x = next
   }
   // 这一侧跳不开（窄屏常见）：试试另一头，还不行才压着画。
-  // No room on this side (common on narrow panes): try the far edge, else overlap at the first slot.
-  const far = align === 'left' ? Math.max(LABEL_X0, w - LABEL_RIGHT_GUARD - bw) : LABEL_X0
-  return hitAt(far) ? first : far
+  const far = Math.max(LABEL_X0, w - LABEL_RIGHT_GUARD - bw)
+  return { x: hitAt(far) ? first : far, dy: 0 }
 }
 
 // 窄图（手机竖屏）上标签去掉价格部分，线本身就在那个价位上；省下的宽度让几条挨着的线不叠在一起。
@@ -185,6 +195,7 @@ interface RenderModel {
   dragging: string | null
   readout: Readout | null
   align: 'left' | 'right'
+  labels: 'full' | 'line'
   legendBox: () => LabelBox | null
 }
 
@@ -264,7 +275,7 @@ class PosPrimitive {
     if (legend) taken.push(legend)
     for (const spec of m.lines) {
       const k = spec.key
-      this._line(ctx, w, h, series, spec, k != null && m.hovered === k, k != null && m.dragging === k, m.hoveredBtn, taken, m.align, hits)
+      this._line(ctx, w, h, series, spec, k != null && m.hovered === k, k != null && m.dragging === k, m.hoveredBtn, taken, m.align, hits, m.labels)
     }
     if (m.readout) this._readout(ctx, w, h, series, m.readout)
     this.hits = hits
@@ -272,7 +283,7 @@ class PosPrimitive {
 
   private _line(
     ctx: CanvasRenderingContext2D, w: number, h: number, series: MainSeriesApi, spec: LineSpec,
-    hovered: boolean, dragging: boolean, hoveredBtn: string | null, taken: LabelBox[], align: 'left' | 'right', hits: BtnHit[],
+    hovered: boolean, dragging: boolean, hoveredBtn: string | null, taken: LabelBox[], align: 'left' | 'right', hits: BtnHit[], labels: 'full' | 'line' = 'full',
   ) {
     const y = series.priceToCoordinate(spec.price) as number | null
     if (y == null) return
@@ -290,6 +301,8 @@ class PosPrimitive {
     ctx.lineTo(w, y)
     ctx.stroke()
     ctx.setLineDash([])
+    // 「只显示横线」：不画标签牌和按钮 / line-only mode: no label plate, no buttons
+    if (labels === 'line') { ctx.restore(); return }
 
     ctx.font = FONT
     ctx.textBaseline = 'middle'
@@ -298,17 +311,19 @@ class PosPrimitive {
     const ew = spec.extra ? ctx.measureText(spec.extra.text).width : 0
     const textW = 5 + tw + (spec.extra ? 8 + ew : 0) + 5
     const bh = LABEL_H, bw = textW + spec.buttons.length * BTN_W
-    const top = y - bh / 2
-    const bx = placeLabel(taken, top, top + bh, w, bw, align)
+    const at = placeLabel(taken, y - bh / 2, y + bh / 2, w, bw, align)
+    const bx = at.x
+    const ly = y + at.dy
+    const top = ly - bh / 2
     taken.push({ x: bx, w: bw, top, bottom: top + bh })
     ctx.globalAlpha = 1
     ctx.fillStyle = 'rgba(9, 9, 11, 0.86)'
     ctx.fillRect(bx, top, bw, bh)
     ctx.fillStyle = spec.color
-    ctx.fillText(label, bx + 5, y + 0.5)
+    ctx.fillText(label, bx + 5, ly + 0.5)
     if (spec.extra) {
       ctx.fillStyle = spec.extra.color
-      ctx.fillText(spec.extra.text, bx + 5 + tw + 8, y + 0.5)
+      ctx.fillText(spec.extra.text, bx + 5 + tw + 8, ly + 0.5)
     }
     spec.buttons.forEach((b, i) => {
       const x0 = bx + textW + i * BTN_W
@@ -326,13 +341,21 @@ class PosPrimitive {
       ctx.lineTo(x0 + 0.5, top + bh - 2)
       ctx.stroke()
       ctx.globalAlpha = 1
-      drawGlyph(ctx, b.glyph, x0 + BTN_W / 2 + 0.5, y, b.glyph === 'close' || b.glyph === 'x' ? '#e4e4e7' : spec.color)
+      drawGlyph(ctx, b.glyph, x0 + BTN_W / 2 + 0.5, ly, b.glyph === 'close' || b.glyph === 'x' ? '#e4e4e7' : spec.color)
       hits.push({ id: b.id, tip: b.tip, x: x0, y: top, w: BTN_W, h: bh })
     })
     ctx.strokeStyle = spec.color
     ctx.lineWidth = 1
     ctx.globalAlpha = active ? 1 : 0.6
     ctx.strokeRect(bx + 0.5, top + 0.5, bw - 1, bh - 1)
+    // 错开叠放的标签用一小段竖线连回自己的线 / a stacked plate gets a short tie back to its line
+    if (at.dy !== 0) {
+      const tx = bx + bw - 6
+      ctx.beginPath()
+      ctx.moveTo(tx + 0.5, y)
+      ctx.lineTo(tx + 0.5, at.dy > 0 ? top : top + bh)
+      ctx.stroke()
+    }
 
     // 抓手：可拖的线悬停 / 拖动时画在标签对侧，提示「这条能拖」
     // Grip on the side opposite the label while a draggable line is hovered / dragged.
@@ -628,7 +651,7 @@ export default function PositionOverlay({
 
   // ── 全部线的画法规格（画序：挂单 → 投影单 → 持仓，持仓压在最上面）──
   // Every line's paint spec. Order: pending → draft → positions (positions end up on top).
-  const lines = useMemo<LineSpec[]>(() => {
+  const allLines = useMemo<LineSpec[]>(() => {
     const out: LineSpec[] = []
     const btns = trading.lineButtons
     const isStaged = (k: string) => staged[k] != null
@@ -730,8 +753,10 @@ export default function PositionOverlay({
   }, [dragKey, dragPrice, digits, dg, markers, symPending, draft, quote, refPrice, symbol, spec, balance, currency, tt])
 
   // primitive 每帧读这份快照 / the primitive reads this snapshot each frame
-  const modelRef = useRef<RenderModel>({ lines, hovered, hoveredBtn: hoveredBtn?.id ?? null, dragging: dragKey, readout, align: trading.align, legendBox: readLegendBox })
-  modelRef.current = { lines, hovered, hoveredBtn: hoveredBtn?.id ?? null, dragging: dragKey, readout, align: trading.align, legendBox: readLegendBox }
+  // 「隐藏」：整组订单线都不画，也不能拖 / 'off': no order lines at all, nothing draggable
+  const lines = useMemo(() => (trading.labels === 'off' ? [] : allLines), [allLines, trading.labels])
+  const modelRef = useRef<RenderModel>({ lines, hovered, hoveredBtn: hoveredBtn?.id ?? null, dragging: dragKey, readout, align: trading.align, labels: trading.labels === 'line' ? 'line' : 'full', legendBox: readLegendBox })
+  modelRef.current = { lines, hovered, hoveredBtn: hoveredBtn?.id ?? null, dragging: dragKey, readout, align: trading.align, labels: trading.labels === 'line' ? 'line' : 'full', legendBox: readLegendBox }
 
   const primRef = useRef<PosPrimitive | null>(null)
 
@@ -753,7 +778,7 @@ export default function PositionOverlay({
 
   useEffect(() => {
     primRef.current?.requestUpdate()
-  }, [lines, hovered, hoveredBtn, dragKey, readout, trading.align])
+  }, [lines, hovered, hoveredBtn, dragKey, readout, trading.align, trading.labels])
 
   useEffect(() => {
     if (!visible || typeof ResizeObserver === 'undefined') return

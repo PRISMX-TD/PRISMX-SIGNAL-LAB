@@ -46,3 +46,36 @@ export function olderBarsChanged(local: readonly Candle[], resp: readonly Candle
   }
   return false
 }
+
+// 一页服务器历史与本地同时间段是否对不上：这页时间范围内本地缺了某根、多了某根，或某根 OHLC 不同。
+// 用来做定期 / 回前台的校验——服务器后来补齐的 bar（EA 断线补推等）本地以前只有刷新才能拿到。
+// Whether a server history page disagrees with the local bars over the same span: a bar missing
+// locally, an extra local bar, or different OHLC. Drives the periodic / back-to-foreground check —
+// bars the server filled in later (an EA reconnect backfill, say) used to need a page refresh.
+export function pageDiffers(local: readonly Candle[], page: readonly Candle[]): boolean {
+  if (page.length === 0) return false
+  const from = page[0].t, to = page[page.length - 1].t
+  let lo = 0, hi = local.length
+  while (lo < hi) { const m = (lo + hi) >> 1; if (local[m].t < from) lo = m + 1; else hi = m }
+  let j = 0
+  for (let i = lo; i < local.length && local[i].t <= to; i++, j++) {
+    const a = local[i], b = page[j]
+    if (!b || a.t !== b.t || a.o !== b.o || a.h !== b.h || a.l !== b.l || a.c !== b.c) return true
+  }
+  return j !== page.length
+}
+
+// 把服务器最近的一段历史接到本地数据上。page 最早一根不晚于 anchorT（本地已有、且服务器确认过的最后
+// 时间）才算接上：保留本地更早的部分；接不上（中间缺的超过取回的页数）就只留 page——宁可左边少，
+// 也不留一个永远补不上的洞，往左拖时会照常翻页补回。
+// Join the newest server history onto the local bars. The page connects when its first bar is no
+// later than anchorT (the newest local, server-confirmed time): keep the older local part. When it
+// can't connect (the hole is wider than the pages fetched), keep only the page — fewer bars on the
+// left beats a hole that never fills; scrolling left pages them back as usual.
+export function joinTail(local: readonly Candle[], page: readonly Candle[], anchorT: number): { bars: Candle[]; connected: boolean } {
+  if (page.length === 0) return { bars: local.slice(), connected: true }
+  const firstT = page[0].t
+  const connected = local.length === 0 || firstT <= anchorT || firstT <= local[0].t
+  if (!connected) return { bars: page.slice(), connected: false }
+  return { bars: [...local.filter((b) => b.t < firstT), ...page], connected: true }
+}

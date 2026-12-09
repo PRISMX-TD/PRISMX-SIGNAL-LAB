@@ -161,6 +161,40 @@ function priceFormatOf(inst: IndInstance, def: IndDef, digits: number) {
   return { type: 'price' as const, precision: p, minMove: Math.pow(10, -p) }
 }
 
+/**
+ * 对数坐标下设价格区间。lightweight-charts 5.x 的坑：对数模式下 getVisibleRange 返回真实价格，
+ * setVisibleRange 却把传入值当「内部对数值」直接存——3776 被当成 10^3772 量级，整张图变黑（只有开了
+ * 对数坐标的用户会遇到）。内部值 = log10(价格 + 10^-L) + L，L 由库按价格区间宽度决定（宽度 ≥ 1 时 L = 4，
+ * 更窄时 4 + 小数位数），没暴露出来：逐个候选 L 试设，读回来和目标对得上的就是对的；都对不上就回到自动缩放。
+ * Set a log scale's visible range. lightweight-charts 5.x returns prices from getVisibleRange in log
+ * mode but stores setVisibleRange's input as internal log values, so 3776 became ~10^3772 and the
+ * chart went blank (only users with a log scale). Internal = log10(price + 10^-L) + L, where the
+ * private L is 4 (range width ≥ 1) or 4 + decimals: try each candidate and keep the one that reads back
+ * as the target; if none does, fall back to auto scale.
+ */
+export function setLogVisibleRange(
+  ps: { setVisibleRange(r: { from: number; to: number }): void; getVisibleRange(): { from: number; to: number } | null; setAutoScale(on: boolean): void },
+  from: number, to: number, prev: { from: number; to: number },
+): void {
+  if (!(from > 0 && to > 0)) return
+  const tol = Math.abs(to - from) * 0.01
+  for (let L = 4; L <= 20; L++) {
+    const c = Math.pow(10, -L)
+    ps.setVisibleRange({ from: Math.log10(from + c) + L, to: Math.log10(to + c) + L })
+    const got = ps.getVisibleRange()
+    if (got && Math.abs(got.from - from) <= tol && Math.abs(got.to - to) <= tol) return
+  }
+  // 没对上：先试着还原原区间，还不行就交回自动缩放 / no match: restore the previous range, else auto scale
+  for (let L = 4; L <= 20; L++) {
+    const c = Math.pow(10, -L)
+    ps.setVisibleRange({ from: Math.log10(prev.from + c) + L, to: Math.log10(prev.to + c) + L })
+    const got = ps.getVisibleRange()
+    const pt = Math.abs(prev.to - prev.from) * 0.01
+    if (got && Math.abs(got.from - prev.from) <= pt && Math.abs(got.to - prev.to) <= pt) return
+  }
+  ps.setAutoScale(true)
+}
+
 export function useChartEngine(
   containerRef: RefObject<HTMLDivElement>,
   ind: IndView,
@@ -822,8 +856,11 @@ export function useChartEngine(
       const g = log ? Math.exp : (v: number) => v
       const a = f(vr.from), b = f(vr.to), mid = (a + b) / 2, half = ((b - a) / 2) * k
       if (!Number.isFinite(half) || Math.abs(half) < 1e-12) return
+      const from = g(mid - half), to = g(mid + half)
+      if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return
       ps.setAutoScale(false)
-      ps.setVisibleRange({ from: g(mid - half), to: g(mid + half) })
+      if (ps.options().mode === PriceScaleMode.Logarithmic) setLogVisibleRange(ps, from, to, vr)
+      else ps.setVisibleRange({ from, to })
     }
     wheelHost.addEventListener('wheel', onAxisWheel, { capture: true, passive: false })
 

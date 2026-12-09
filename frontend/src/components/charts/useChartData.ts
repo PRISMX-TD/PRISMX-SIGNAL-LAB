@@ -10,15 +10,15 @@ import type { DayStats } from './SymbolHeader'
 import {
   FOLLOW_LIVE_SLACK_BARS,
   HISTORY_FIRST_PAGE, HISTORY_PAGE_SIZE, HISTORY_PREFETCH_BARS, MAX_CLIENT_BARS, POLL_MS, POLL_SLOW_MS, STALE_MS, WS_FRESH_MS,
-  BOUNDARY_RETRIES, BOUNDARY_RETRY_MS, nextBoundaryPollDelayMs, TAIL_REFILL_MIN_GAP_MS, barSpacingSeconds,
+  BOUNDARY_RETRIES, BOUNDARY_RETRY_MS, nextBoundaryPollDelayMs, TAIL_REFILL_MIN_GAP_MS, TAIL_REFILL_MAX_PAGES, TAIL_VERIFY_MS, HISTORY_RETRIES, barSpacingSeconds,
   computeDayStats,
 } from './chartConfig'
 import type { ChartEngine } from './useChartEngine'
 import { createChartFeed } from './derivedIntervals'
 import { keepIfEqual } from '../../store/keepIfEqual'
-import { olderBarsChanged, tailHasHole } from './tailRepair'
+import { joinTail, olderBarsChanged, pageDiffers, tailHasHole } from './tailRepair'
 import { netQuality } from '../../store/netQuality'
-import { isAppHidden } from '../../utils/appVisibility'
+import { isAppHidden, onForeground } from '../../utils/appVisibility'
 import { startPolling } from '../../utils/usePollWhileVisible'
 import { ReplayController, type ReplayState } from './replay/replayController'
 
@@ -272,7 +272,11 @@ export function useChartData(symbol: string, interval: string, digits: number, e
       setHasData(true)
     }
 
-    feed.history(HISTORY_FIRST_PAGE).then((r) => {
+    // 首页历史失败会退避重试（以前失败一次就只剩快照 / 轮询那几根，要刷新才完整）。
+    // The first history page retries with backoff (one failure used to leave only the snapshot /
+    // the poll's few bars until a refresh).
+    let historyTimer: number | undefined
+    const loadFirst = (attempt: number): void => { feed.history(HISTORY_FIRST_PAGE).then((r) => {
       if (!alive) return
       historyApplied = true
       // 回放已经开始（快照秒开后就点了回放）：历史只更新存着的实时数据，图上不动。
@@ -313,10 +317,16 @@ export function useChartData(symbol: string, interval: string, digits: number, e
       if (pendingLatest) handleLatest(pendingLatest)
     }).catch(() => {
       if (!alive) return
+      if (attempt < HISTORY_RETRIES) {
+        historyTimer = window.setTimeout(() => loadFirst(attempt + 1), Math.min(15_000, 1500 * 2 ** attempt))
+        if (historyApplied) return
+      }
+      if (historyApplied) return
       historyApplied = true
       if (!snap) setHasData(false)
       if (pendingLatest) handleLatest(pendingLatest)
-    })
+    }) }
+    loadFirst(0)
 
     // 往左拖到接近最早一根时，用 before 游标向数据库要更早的一页。
     // 必须 setData 整段重设而不是 update()：lightweight-charts 的 update() 只接受
@@ -419,31 +429,54 @@ export function useChartData(symbol: string, interval: string, digits: number, e
     // join the forming bar.
     let refilling = false
     let lastRefillAt = -Infinity
-    const refillTail = (): boolean => {
-      if (refilling || Date.now() - lastRefillAt < TAIL_REFILL_MIN_GAP_MS) return false
+    // 发现了洞、但还没补上（重拉被节流 / 正在进行 / 失败了）。期间 serverLastT 不往前推，
+    // 否则下一次轮询就看不出洞了——以前就是这样把洞永久「盖住」，只能刷新。
+    // A hole was seen but not yet filled (refill throttled / in flight / failed). serverLastT stays
+    // put meanwhile, or the next poll no longer sees the hole — which is how holes used to get
+    // masked for good until a page refresh.
+    let holeOpen = false
+    // 尾部重拉。onlyIfChanged：定期 / 回前台校验用，服务器这页与本地一致就什么都不动。
+    // 一页（50 根）接不上本地时，用 before 游标往前多翻几页直到接上（离开很久的 1 分钟图常见：
+    // 以前只拉一页，中间那段就成了永久缺口）。
+    // Tail refill. onlyIfChanged: for the periodic / back-to-foreground check — leaves everything
+    // alone when the server page matches. When one page (50 bars) doesn't reach the local data, page
+    // back with the before cursor until it does (common on a 1-minute chart left for an hour: a
+    // single page used to leave the middle as a permanent gap).
+    const refillTail = (opts: { onlyIfChanged?: boolean } = {}): boolean => {
+      if (!alive || refilling || replayCtl.isActive()) return false
+      if (!opts.onlyIfChanged && Date.now() - lastRefillAt < TAIL_REFILL_MIN_GAP_MS) return false
       refilling = true
       lastRefillAt = Date.now()
-      feed.history(HISTORY_FIRST_PAGE).then((r) => {
-        if (!alive || r.bars.length === 0 || replayCtl.isActive()) return
-        const firstT = r.bars[0].t
-        // 比这页更早的本地 bar 保留（用户可能往左翻过很多页）；这页之后的本地 bar 丢掉，
-        // 由下面的 latest 补回。/ Keep local bars older than this page (the user may have paged
-        // far left); drop newer local ones — the latest call below brings them back.
-        const merged = [...candlesRef.current.filter((b) => b.t < firstT), ...r.bars].slice(-MAX_CLIENT_BARS)
+      const anchorT = serverLastT || lastTimeRef.current
+      void (async () => {
+        let page = (await feed.history(HISTORY_FIRST_PAGE)).bars
+        if (!alive || page.length === 0 || replayCtl.isActive()) return
+        if (opts.onlyIfChanged && !holeOpen && !pageDiffers(candlesRef.current, page) && page[0].t <= anchorT) return
+        let more = true
+        for (let i = 0; i < TAIL_REFILL_MAX_PAGES && more && anchorT > 0 && page[0].t > anchorT; i++) {
+          const r = await feed.history(HISTORY_PAGE_SIZE, page[0].t)
+          if (!alive || replayCtl.isActive()) return
+          more = r.hasMore
+          if (r.bars.length === 0) break
+          page = [...r.bars.filter((x) => x.t < page[0].t), ...page]
+        }
+        const { bars: joined, connected } = joinTail(candlesRef.current, page, anchorT)
+        const merged = joined.slice(-MAX_CLIENT_BARS)
+        if (merged.length === 0) return
         const range = chartRef.current?.timeScale().getVisibleLogicalRange()
         candlesRef.current = merged
+        if (!connected) hasMoreHistoryRef.current = true
         lastTimeRef.current = merged[merged.length - 1].t
         serverLastT = lastTimeRef.current
+        holeOpen = false
         renderAll()
         recomputeIndicators()
         setDayStats((prev) => keepIfEqual(prev, dayStatsNow()))
-        // 不再自动滚回最新（2026-11-27 用户要求）：贴着最新时新 K 线由图表库自己右移，离开了就原地不动
-        // No automatic scroll back to live (user request 2026-11-27): at the live edge the library shifts on new
-        // bars by itself; away from it the view stays put
+        // 不再自动滚回最新（2026-11-27 用户要求）/ no automatic scroll back to live (user request 2026-11-27)
         if (!isFollowingLiveRef.current && range) chartRef.current?.timeScale().setVisibleLogicalRange(range)
         saveSnapshot(snapKey, candlesRef.current)
         void feed.latest(10).then(handleLatest).catch(() => {})
-      }).catch(() => {}).finally(() => {
+      })().catch(() => {}).finally(() => {
         refilling = false
       })
       return true
@@ -462,7 +495,8 @@ export function useChartData(symbol: string, interval: string, digits: number, e
         // A whole bar or more between the newest server-confirmed bar and the response's first:
         // a hole — refill. Comparing against the local last bar let a row of fake bars opened from
         // a stale quote "fill" the hole, so it never refilled.
-        if (tailHasHole(serverLastT || lastTimeRef.current, r.bars[0]?.t, barSpacingSeconds(interval))) {
+        if (holeOpen || tailHasHole(serverLastT || lastTimeRef.current, r.bars[0]?.t, barSpacingSeconds(interval))) {
+          holeOpen = true
           if (refillTail()) return
         }
         // 最新一根用券商 bid 做收盘价，免得每 2 秒被 K 线库的收盘价拽回去。
@@ -477,7 +511,7 @@ export function useChartData(symbol: string, interval: string, digits: number, e
         // they used to reach candlesRef only while the chart kept the stale one. Repaint after merging.
         const repaint = olderBarsChanged(candlesRef.current, bars, lastTimeRef.current)
         for (const b of bars) applyBar(b)
-        if (r.bars.length > 0) serverLastT = Math.max(serverLastT, r.bars[r.bars.length - 1].t)
+        if (r.bars.length > 0 && !holeOpen) serverLastT = Math.max(serverLastT, r.bars[r.bars.length - 1].t)
         // applyBar 已把更早的 bar 并进 candlesRef；图上要整段重画才看得到。
         // applyBar already merged earlier bars into candlesRef; a full render makes them visible.
         if (repaint) {
@@ -570,7 +604,16 @@ export function useChartData(symbol: string, interval: string, digits: number, e
     }
     scheduleBoundary()
 
+    // 定期 + 回前台校验最近一页：服务器后来补齐 / 改正的 bar 不必刷新就能出现。
+    // Periodic + back-to-foreground check of the newest page, so bars the server filled in or
+    // corrected later show up without a refresh.
+    const verifyTimer = window.setInterval(() => { if (!isAppHidden() && historyApplied) refillTail({ onlyIfChanged: true }) }, TAIL_VERIFY_MS)
+    const offForeground = onForeground(() => { if (historyApplied) refillTail({ onlyIfChanged: true }) }, 10_000, { focus: false })
+
     return () => {
+      window.clearInterval(verifyTimer)
+      offForeground()
+      if (historyTimer !== undefined) window.clearTimeout(historyTimer)
       alive = false
       loadOlderOnceRef.current = null
       // 回放中收尾：快照存实时数据而不是回放数据 / ending mid-replay: snapshot the live data, not the replay

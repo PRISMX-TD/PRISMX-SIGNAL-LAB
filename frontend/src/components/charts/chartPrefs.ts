@@ -105,6 +105,8 @@ export interface TradingPrefs {
   oneClick: boolean
   // 线上标签靠左还是靠右 / labels on the left or right
   align: 'left' | 'right'
+  // 订单线显示：完整标签 / 只显示横线 / 隐藏 / order lines: full labels, line only, hidden
+  labels: 'full' | 'line' | 'off'
   // 本品种成交时响一声 / a chime when an order on this symbol fills
   sound: boolean
 }
@@ -128,7 +130,7 @@ export const DEFAULT_CHART_PREFS: ChartPrefs = {
   canvas: { bg: null, grid: 'both', crosshair: 'normal', crossStyle: 'dashed', watermark: false, rightOffset: 8 },
   transform: { renkoBox: 0, renkoWicks: false, lineBreak: 3, kagiReversal: 0, pnfBox: 0, pnfReversal: 3, pnfSource: 'close' },
   templates: [],
-  trading: { pnl: false, pnlUnit: 'money', lineButtons: false, pending: true, executions: true, buttons: true, oneClick: false, align: 'right', sound: false },
+  trading: { pnl: false, pnlUnit: 'money', lineButtons: false, pending: true, executions: true, buttons: true, oneClick: false, align: 'right', labels: 'full', sound: false },
   events: { econ: true, minImp: 2 },
 }
 
@@ -224,6 +226,7 @@ export function normalizeChartPrefs(raw: unknown, isInterval: (c: string) => boo
       buttons: bool(tr.buttons, dt.buttons),
       oneClick: bool(tr.oneClick, dt.oneClick),
       align: pick(tr.align, ['left', 'right'] as const, dt.align),
+      labels: pick(tr.labels, ['full', 'line', 'off'] as const, dt.labels),
       sound: bool(tr.sound, dt.sound),
     },
     events: {

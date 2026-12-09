@@ -166,6 +166,12 @@ export function barSpacingSeconds(code: string): number | null {
 // Minimum spacing between tail refills when a hole is found (the app froze in the background and
 // came back to only the latest two bars), so a persistent hole can't trigger a refill loop.
 export const TAIL_REFILL_MIN_GAP_MS = 15_000
+// 尾部重拉接不上本地数据时，最多再往前翻几页（每页 HISTORY_PAGE_SIZE）/ extra pages a tail refill may fetch to reach the local data
+export const TAIL_REFILL_MAX_PAGES = 4
+// 定期校验最近一页历史的间隔 / how often the newest history page is re-checked
+export const TAIL_VERIFY_MS = 5 * 60_000
+// 首页历史失败的重试次数（退避 1.5s、3s、6s…封顶 15s）/ first-page history retries (backoff 1.5s, 3s, 6s… capped at 15s)
+export const HISTORY_RETRIES = 5
 
 // 距下一根 bar 开盘后 BOUNDARY_SETTLE_MS 还要多久（毫秒）；只支持 intervalSeconds 认的
 // epoch 对齐周期，其余 null（与 4H 一样靠慢轮询发现新 bar）。
