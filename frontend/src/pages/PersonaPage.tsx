@@ -985,13 +985,19 @@ function Breakdowns({ report }: { report: PersonaReport }) {
 function TagsPanel({ report, canOpen }: { report: PersonaReport; canOpen: boolean }) {
   const { t } = useTranslation()
   const [more, setMore] = useState(false)
-  const list = more ? report.taggedTrades : report.taggedTrades.slice(0, TAGGED_SHOWN)
+  // 「有标签 / 全部」切换：有标签的单时默认看标签，没有就默认看全部，每笔都能回放。
+  // Tagged / all switch: tagged by default when there are any, otherwise all, so every trade can be replayed.
+  const all = report.allTrades ?? null
+  const [showAll, setShowAll] = useState(false)
+  const viewAll = all != null && (showAll || report.taggedTrades.length === 0)
+  const source = viewAll ? all : report.taggedTrades
+  const list = more ? source : source.slice(0, TAGGED_SHOWN)
   const fmt = useMemo(() => new Intl.DateTimeFormat(LOCALE_TAG[currentLang()], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }), [])
   return (
     <>
       <div className="pr-panel-head">
         <h3 className="pr-h3">{t('persona.tags.title')}</h3>
-        <p className="pr-small">{t('persona.tags.lead')}{canOpen && report.taggedTrades.length > 0 ? ` ${t('persona.tags.tapHint')}` : ''}</p>
+        <p className="pr-small">{t('persona.tags.lead')}{canOpen && source.length > 0 ? ` ${t('persona.tags.tapHint')}` : ''}</p>
       </div>
       <div className="pr-tags">
         {TAGS.map((k) => {
@@ -1008,9 +1014,20 @@ function TagsPanel({ report, canOpen }: { report: PersonaReport; canOpen: boolea
           )
         })}
       </div>
-      {report.taggedTrades.length > 0 && (
+      {source.length > 0 && (
         <>
-          <h4 className="pr-h4">{t('persona.tags.trades')}</h4>
+          {all != null && report.taggedTrades.length > 0 ? (
+            <div className="pr-seg pr-trades-switch" role="group" aria-label={t('persona.tags.trades')}>
+              <button type="button" aria-pressed={!viewAll} className={!viewAll ? 'on' : ''} onClick={() => { setShowAll(false); setMore(false) }}>
+                {t('persona.tags.trades')} · {report.taggedTrades.length}
+              </button>
+              <button type="button" aria-pressed={viewAll} className={viewAll ? 'on' : ''} onClick={() => { setShowAll(true); setMore(false) }}>
+                {t('persona.tags.allTrades')} · {all.length}
+              </button>
+            </div>
+          ) : (
+            <h4 className="pr-h4">{viewAll ? t('persona.tags.allTrades') : t('persona.tags.trades')}</h4>
+          )}
           <ul className="pr-trades">
             {list.map((x, i) => (
               <li key={`${x.closeAt}-${i}`}>
@@ -1033,9 +1050,9 @@ function TagsPanel({ report, canOpen }: { report: PersonaReport; canOpen: boolea
               </li>
             ))}
           </ul>
-          {report.taggedTrades.length > TAGGED_SHOWN && (
+          {source.length > TAGGED_SHOWN && (
             <button type="button" className="pr-link" onClick={() => setMore((v) => !v)}>
-              {more ? t('persona.tags.less') : t('persona.tags.more', { n: report.taggedTrades.length - TAGGED_SHOWN })}
+              {more ? t('persona.tags.less') : t('persona.tags.more', { n: source.length - TAGGED_SHOWN })}
             </button>
           )}
         </>

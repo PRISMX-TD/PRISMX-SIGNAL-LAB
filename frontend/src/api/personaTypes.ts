@@ -118,6 +118,8 @@ export interface PersonaReport extends PersonaReportExtras {
   breakdowns: Record<'symbol' | 'session' | 'weekday' | 'hold' | 'source', PersonaBucket[]>
   tags: Record<PersonaTag, { count: number; profit: number }>
   taggedTrades: PersonaTaggedTrade[]
+  /** 本月全部单（含没标签的）；2026-12-09 之前存档的报告没有。/ Every trade; absent on older archived reports. */
+  allTrades?: PersonaTaggedTrade[]
   badges: PersonaBadge[]
   openLosers: number
   change: { from: string; to: string } | null

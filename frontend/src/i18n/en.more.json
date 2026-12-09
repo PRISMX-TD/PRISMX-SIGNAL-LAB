@@ -4614,7 +4614,8 @@
         "desc": "Closed by the system as a forced stop-out"
       },
       "onChart": "View this trade on the chart",
-      "tapHint": "Tap the arrow beside a trade to see its entry and exit on the chart."
+      "tapHint": "Tap the arrow beside a trade to see its entry and exit on the chart.",
+      "allTrades": "All trades"
     },
     "side": {
       "buy": "Buy",

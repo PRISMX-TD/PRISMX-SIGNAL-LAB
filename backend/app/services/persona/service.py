@@ -24,7 +24,8 @@ from app.services.persona.positions import (
 logger = logging.getLogger("prismx.persona")
 
 TAGGED_TRADES_LIMIT = 60     # 报告里列出的带标签的单最多几笔 / tagged trades listed per report
-REPORT_VERSION = 1           # report_json 的格式版本 / report_json format version
+ALL_TRADES_LIMIT = 300       # 「全部交易」列表最多几笔 / trades in the "all trades" list
+REPORT_VERSION = 1          # report_json 的格式版本 / report_json format version
 
 
 # ---------------------------------------------------------------- 月份 / months
@@ -126,14 +127,16 @@ def _trade_ref(p) -> dict:
     }
 
 
-def _tagged_trades(positions, tags) -> list[dict]:
+def _tagged_trades(positions, tags, only_tagged: bool = True, limit: int = TAGGED_TRADES_LIMIT) -> list[dict]:
+    """按平仓时间倒序列单。only_tagged=False 时列全部（每笔都能在图表上回放）。
+    Trades newest first; with only_tagged=False every trade is listed (so any of them can be replayed)."""
     rows = []
     for p in sorted(positions, key=lambda q: q.close_at, reverse=True):
         t = tags.get((p.login, p.ticket)) or []
-        if not t:
+        if only_tagged and not t:
             continue
         rows.append({**_trade_ref(p), "tags": t})
-        if len(rows) >= TAGGED_TRADES_LIMIT:
+        if len(rows) >= limit:
             break
     return rows
 
@@ -170,6 +173,9 @@ def build_report(db, user_id: str, period: str, now: datetime, persona: dict | N
         "breakdowns": engine.breakdowns(month),
         "tags": engine.tag_summary(month, tags),
         "taggedTrades": _tagged_trades(month, tags),
+        # 本月全部单（含没标签的），报告里每笔都能点开回放。2026-12-09 之前存档的报告没有这一项。
+        # Every trade this month so each can be replayed; reports archived before 2026-12-09 lack it.
+        "allTrades": _tagged_trades(month, tags, only_tagged=False, limit=ALL_TRADES_LIMIT),
         "badges": engine.badges(month, window_positions),
         "openLosers": sum(1 for p in month if p.unrealized),
         # 最大单笔盈利 / 亏损是哪一笔（summary 里只有金额）。2026-11-27 之前存档的报告没有这两项。

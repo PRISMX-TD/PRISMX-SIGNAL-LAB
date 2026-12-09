@@ -4488,7 +4488,8 @@
         "desc": "Bị hệ thống cưỡng chế đóng vị thế"
       },
       "onChart": "Xem lệnh này trên biểu đồ",
-      "tapHint": "Chạm mũi tên bên cạnh một lệnh để xem điểm vào và điểm ra trên biểu đồ."
+      "tapHint": "Chạm mũi tên bên cạnh một lệnh để xem điểm vào và điểm ra trên biểu đồ.",
+      "allTrades": "Tất cả lệnh"
     },
     "side": {
       "buy": "Mua",
