@@ -4457,11 +4457,12 @@
       },
       "regime": {
         "tab": "Thị trường",
-        "trend": "Xu hướng",
+        "with": "Thuận xu hướng",
+        "against": "Ngược xu hướng",
         "range": "Đi ngang",
         "unclear": "Không rõ",
         "few": "Quá ít",
-        "note": "Xét theo các nến đã đóng trước khi vào lệnh: đường trung bình dốc rõ và dải Bollinger mở rộng là xu hướng; đường trung bình phẳng và dải hẹp là đi ngang. Giữ dưới 40 phút xem M5, dưới 1 ngày xem H1, lâu hơn xem H4."
+        "note": "Xét theo các nến đã đóng trước khi vào lệnh. Xu hướng cần đủ: độ dốc đường trung bình nằm trong 40% cao nhất của chính mã đó, dải Bollinger mở rộng, ít nhất 7/10 nến gần nhất đường trung bình đi cùng hướng và giá đóng cửa ở cùng một phía, và khung thời gian lớn hơn một bậc cũng cùng hướng. Vào theo hướng xu hướng là thuận, ngược lại là ngược xu hướng; đường trung bình phẳng và dải hẹp là đi ngang. Giữ dưới 40 phút xem M5, dưới 1 ngày xem H1, lâu hơn xem H4."
       }
     },
     "tags": {

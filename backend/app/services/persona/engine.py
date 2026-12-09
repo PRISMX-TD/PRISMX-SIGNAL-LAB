@@ -369,7 +369,7 @@ def _bucket(rows, key_fn, order=None):
     return [{"key": k, **{**acc[k], "profit": round(acc[k]["profit"], 2)}} for k in keys if k in acc]
 
 
-REGIME_ORDER = ["trend", "range", "unclear"]
+REGIME_ORDER = ["with", "against", "range", "unclear"]
 
 
 def breakdowns(positions, regimes: dict | None = None) -> dict:

@@ -1,4 +1,4 @@
-"""开仓时趋势 / 盘整的判断（services/persona/regime.py）。/ Trend vs range at entry."""
+"""开仓时的行情：顺势 / 逆势 / 盘整 / 不明确（services/persona/regime.py）。"""
 import math
 from datetime import datetime, timedelta, timezone
 
@@ -6,61 +6,74 @@ from app.models import Candle
 from app.services.persona import engine, regime
 from app.services.persona.positions import Position
 
-H1 = 3600
-T_START = 1_760_000_000 - 1_760_000_000 % H1
+H1, H4 = 3600, 14400
+CHOP = 300
 
 
-def _bars(n, price_fn, t0=T_START, sec=H1):
-    out = []
-    for i in range(n):
-        c = price_fn(i)
-        out.append((t0 + i * sec, c + 0.5, c - 0.5, c))
-    return out
+def _chop(i):
+    return 100 + 3 * math.sin(i * 1.3)
 
 
-def _noisy_then(n_noise, tail_fn, tail_n):
-    """前段大幅震荡（把带宽基准撑高），后段交给 tail_fn。/ Wide chop first, then tail_fn."""
-    noise = lambda i: 100 + 3 * math.sin(i * 1.3)
-    return [noise(i) for i in range(n_noise)] + [tail_fn(i) for i in range(tail_n)]
+def _closes(tail_fn, tail_n=40, chop=CHOP):
+    """前段大幅震荡（斜率、带宽的基准），后段交给 tail_fn。/ Wide chop as the baseline, then tail_fn."""
+    return [_chop(i) for i in range(chop)] + [tail_fn(i) for i in range(tail_n)]
 
 
-def _series(closes, sec=H1):
-    return regime.Series([(T_START + i * sec, c + 0.2, c - 0.2, c) for i, c in enumerate(closes)], sec)
+def _climb(i):
+    return 100 + 0.8 * (i + 1)
 
 
-def _open_after(n, sec=H1):
-    return T_START + n * sec + 1
+def _fall(i):
+    return 100 - 0.8 * (i + 1)
 
 
-def test_steady_climb_is_trend():
-    closes = _noisy_then(150, lambda i: 100 + 0.8 * i, 40)
-    s = _series(closes)
-    assert s.classify(_open_after(len(closes))) == "trend"
+def _flat(i):
+    return 100 + 0.05 * math.sin(i)
+
+
+def _series(closes, t0=0, sec=H1):
+    return regime.Series([(t0 + i * sec, c + 0.2, c - 0.2, c) for i, c in enumerate(closes)], sec)
+
+
+def _after(n, t0=0, sec=H1):
+    return t0 + n * sec + 1
+
+
+def test_steady_climb_is_up_trend():
+    c = _closes(_climb)
+    assert _series(c).classify(_after(len(c))) == ("trend", 1)
+
+
+def test_steady_fall_is_down_trend():
+    c = _closes(_fall)
+    assert _series(c).classify(_after(len(c))) == ("trend", -1)
 
 
 def test_flat_squeeze_is_range():
-    closes = _noisy_then(150, lambda i: 100 + 0.05 * math.sin(i), 40)
-    s = _series(closes)
-    assert s.classify(_open_after(len(closes))) == "range"
+    c = _closes(_flat)
+    assert _series(c).classify(_after(len(c)))[0] == "range"
+
+
+def test_single_spike_is_not_trend():
+    """一根大 K 线把均线推上去，但收盘没有持续站在均线一侧 → 不算趋势。
+    One big bar lifts the average but closes don't hold one side."""
+    c = _closes(lambda i: 100 + (8 if i == 30 else 0) + 3 * math.sin((CHOP + i) * 1.3), tail_n=36)
+    assert _series(c).classify(_after(len(c)))[0] != "trend"
 
 
 def test_too_few_bars_is_unclear():
-    s = _series([100 + i for i in range(50)])
-    assert s.classify(_open_after(50)) == "unclear"
+    s = _series([100 + i for i in range(100)])
+    assert s.classify(_after(100)) == ("unclear", 0)
 
 
 def test_no_lookahead_uses_only_closed_bars():
-    """开仓那根还没收完，不算进去：平稳段之后才突然拉升，开仓时仍是盘整。
-    The bar still forming at entry is ignored."""
-    closes = _noisy_then(150, lambda i: 100 + 0.05 * math.sin(i), 40) + [100 + 5 * i for i in range(10)]
-    s = _series(closes)
-    assert s.classify(_open_after(190)) == "range"   # 只看到平稳段 / only the flat part is visible
+    c = _closes(_flat) + [100 + 5 * i for i in range(10)]
+    assert _series(c).classify(_after(CHOP + 40))[0] == "range"
 
 
 def test_stale_data_is_unclear():
-    closes = _noisy_then(150, lambda i: 100 + 0.8 * i, 40)
-    s = _series(closes)
-    assert s.classify(_open_after(len(closes)) + 10 * 86400) == "unclear"
+    c = _closes(_climb)
+    assert _series(c).classify(_after(len(c)) + 10 * 86400) == ("unclear", 0)
 
 
 def test_timeframe_by_hold():
@@ -69,25 +82,39 @@ def test_timeframe_by_hold():
     assert regime.timeframe_for(3 * 86400)[0] == "240"
 
 
-def _pos(i, open_ts, hold, symbol="XAUUSD.s", profit=10.0):
-    o = datetime.fromtimestamp(open_ts, tz=timezone.utc).replace(tzinfo=None)
-    return Position(login="1", ticket=i, symbol=symbol, side="BUY", volume=0.1, weighted_volume=0.1,
+# ---------------------------------------------------------------- 落库 + 大周期确认 / with the DB
+T_OPEN = 1_790_000_000 - 1_790_000_000 % H4
+
+
+def _seed(db, symbol, interval, sec, closes):
+    t0 = T_OPEN - len(closes) * sec
+    for i, c in enumerate(closes):
+        db.add(Candle(symbol=symbol, interval=interval, t=t0 + i * sec, o=c, h=c + 0.2, l=c - 0.2, c=c))
+
+
+def _pos(i, side, hold=3 * 3600, symbol="XAUUSD.s", profit=10.0):
+    o = datetime.fromtimestamp(T_OPEN + 1, tz=timezone.utc).replace(tzinfo=None)
+    return Position(login="1", ticket=i, symbol=symbol, side=side, volume=0.1, weighted_volume=0.1,
                     open_at=o, close_at=o + timedelta(seconds=hold), profit=profit, source="chart")
 
 
-def test_position_regimes_reads_candles_and_strips_suffix(db_session):
-    closes = _noisy_then(150, lambda i: 100 + 0.8 * i, 40)
-    for i, c in enumerate(closes):
-        db_session.add(Candle(symbol="XAUUSD", interval="60", t=T_START + i * H1, o=c, h=c + 0.2, l=c - 0.2, c=c))
+def test_with_and_against_trend(db_session):
+    _seed(db_session, "XAUUSD", "60", H1, _closes(_climb))
+    _seed(db_session, "XAUUSD", "240", H4, _closes(_climb))
     db_session.commit()
-    ts = _open_after(len(closes))
-    ps = [_pos(1, ts, 3 * 3600), _pos(2, ts, 3 * 3600, symbol="EURGBP.s", profit=-5),
-          _pos(3, ts, 600)]   # M5 没数据 / no M5 bars
+    ps = [_pos(1, "BUY"), _pos(2, "SELL", profit=-5), _pos(3, "BUY", symbol="EURGBP.s"),
+          _pos(4, "BUY", hold=600)]   # M5 没数据 / no M5 bars
     r = regime.position_regimes(db_session, ps)
-    assert r == {("1", 1): "trend", ("1", 2): "unclear", ("1", 3): "unclear"}
+    assert r == {("1", 1): "with", ("1", 2): "against", ("1", 3): "unclear", ("1", 4): "unclear"}
     br = engine.breakdowns(ps, r)["regime"]
-    assert [b["key"] for b in br] == ["trend", "unclear"]
-    assert br[0]["trades"] == 1 and br[0]["wins"] == 1
+    assert [b["key"] for b in br] == ["with", "against", "unclear"]
+
+
+def test_higher_timeframe_disagreeing_makes_unclear(db_session):
+    _seed(db_session, "XAUUSD", "60", H1, _closes(_climb))
+    _seed(db_session, "XAUUSD", "240", H4, _closes(_fall))
+    db_session.commit()
+    assert regime.position_regimes(db_session, [_pos(1, "BUY")]) == {("1", 1): "unclear"}
 
 
 def test_breakdowns_without_regimes_has_no_regime_key():
