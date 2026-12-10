@@ -58,7 +58,8 @@
     "supportDesk": "Support console",
     "skipToMain": "Skip to main content",
     "primary": "Main navigation",
-    "calendar": "Economic calendar"
+    "calendar": "Economic calendar",
+    "fundamentals": "Macro outlook"
   },
   "common": {
     "loading": "Loading…",

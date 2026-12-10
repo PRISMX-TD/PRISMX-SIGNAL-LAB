@@ -156,6 +156,12 @@ function TabIcon({ name }: { name: string }) {
           <path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
       )
+    case 'fundamentals':
+      return (
+        <svg className={c} viewBox="0 0 24 24" {...p}>
+          <path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" />
+        </svg>
+      )
     case 'announcements':
       return (
         <svg className={c} viewBox="0 0 24 24" {...p}>
@@ -527,6 +533,8 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
     { to: '/support', icon: 'support', label: t('nav.support') },
     { to: '/announcements', icon: 'announcements', label: t('nav.announcements') },
     { to: '/calendar', icon: 'calendar', label: t('nav.calendar') },
+    // 经济数据面（2026-12-10）：正式推出前只有管理员为 true / admin-only until launch
+    ...(user?.fundamentalsVisible ? [{ to: '/fundamentals', icon: 'fundamentals', label: t('nav.fundamentals') }] : []),
     ...(user?.plan !== 'PRO' ? [{ to: '/upgrade', icon: 'upgrade', label: t('nav.upgrade') }] : []),
     // 自定义策略：已对全体登录用户开放，见 App.tsx 路由处的说明；PRO 门槛在
     // 页面内/后端接口层生效，导航入口不再需要管理员身份。
@@ -996,6 +1004,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
                   isSupport={isSupport}
                   isAgent={!!user?.isAgent}
                   gamificationVisible={!!user?.gamificationVisible}
+                  fundamentalsVisible={!!user?.fundamentalsVisible}
                   gamificationLevel={user?.gamificationLevel}
                   gamificationTitle={user?.gamificationTitle}
                   onLogout={handleLogout}

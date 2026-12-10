@@ -1905,6 +1905,7 @@
         "/announcements": "公告列表",
         "/announcements/:id": "公告详情",
         "/calendar": "财经日历",
+        "/fundamentals": "经济数据面",
         "/support": "客服工单",
         "/upgrade": "升级 PRO",
         "/account": "账户设置",

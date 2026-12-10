@@ -24,6 +24,7 @@ export default function UserMenu({
   isSupport = false,
   isAgent = false,
   gamificationVisible,
+  fundamentalsVisible = false,
   gamificationLevel,
   gamificationTitle,
   onLogout,
@@ -36,6 +37,8 @@ export default function UserMenu({
   // 邀请链接代理入口（见 User.isAgent）/ invite-link agent entry (see User.isAgent)
   isAgent?: boolean
   gamificationVisible: boolean
+  // 经济数据面入口（2026-12-10，正式推出前只有管理员）/ economic-data panel entry (admin-only until launch)
+  fundamentalsVisible?: boolean
   // 等级/称号：随 /auth/me 一起下发（见 store/auth.tsx refreshUser），角标
   // 只在两者都有值时渲染——gamificationVisible 为假时后端本就不算，值是 null。
   // Level/title: delivered alongside /auth/me (see store/auth.tsx
@@ -141,6 +144,12 @@ export default function UserMenu({
           <Link to="/calendar" onClick={() => setOpen(false)} className={linkClass}>
             {t("nav.calendar")}
           </Link>
+          {/* 经济数据面（2026-12-10）：正式推出前只有管理员看得到 / admin-only until launch */}
+          {fundamentalsVisible && (
+            <Link to="/fundamentals" onClick={() => setOpen(false)} className={linkClass}>
+              {t("nav.fundamentals")}
+            </Link>
+          )}
           {/* 成就 / 排行榜 / 比赛三条入口 2026-09-07 撤出菜单：它们合并进顶栏的
               「成长」入口（见 Layout.tsx），上面的等级药丸仍直达成就页。
               The achievements / leaderboard / competitions links left this menu

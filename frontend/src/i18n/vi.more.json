@@ -4810,5 +4810,86 @@
       "tagDropped": "Điểm giảm",
       "tagInactive": "Ngừng giao dịch"
     }
+  },
+  "fundamentals": {
+    "subtitle": "Chấm điểm từng mã theo dữ liệu vĩ mô: thiên tăng hay thiên giảm, và vì sao. Khung ngày, cập nhật mỗi 15 phút và ngay sau khi có số liệu quan trọng.",
+    "updated": "Cập nhật {{t}}",
+    "notReady": "Đang tính lần đầu — vui lòng làm mới sau ít phút.",
+    "na": "chưa có",
+    "sep": ", ",
+    "up": "Hỗ trợ tăng",
+    "down": "Gây áp lực giảm",
+    "coverage": "Độ phủ dữ liệu {{n}}%",
+    "weight": "trọng số {{n}}%",
+    "show": "Xem từng yếu tố",
+    "hide": "Thu gọn",
+    "unsupported": "Mã này chưa có điểm vĩ mô.",
+    "howto": "Cách đọc: mỗi yếu tố được chấm từ -1 đến +1 (dương = thiên tăng), cộng theo trọng số; ≥ +0.15 thiên tăng, ≥ +0.5 thiên tăng mạnh, ngược lại là thiên giảm. Yếu tố thiếu dữ liệu không được tính; độ phủ dưới 40% thì không kết luận.",
+    "disclaimer": "Chỉ để tham khảo, không phải lời khuyên đầu tư. Đây là hướng trung và dài hạn; giá ngắn hạn có thể đi ngược lại. Hãy kết hợp với phân tích kỹ thuật và quản lý rủi ro của bạn.",
+    "sources": "Nguồn dữ liệu:",
+    "bias": {
+      "strong_bull": "Thiên tăng mạnh",
+      "bull": "Thiên tăng",
+      "neutral": "Trung lập",
+      "bear": "Thiên giảm",
+      "strong_bear": "Thiên giảm mạnh",
+      "insufficient": "Chưa đủ dữ liệu"
+    },
+    "move": {
+      "hike": "tăng lãi suất",
+      "cut": "giảm lãi suất",
+      "hold": "giữ nguyên"
+    },
+    "f": {
+      "real_yield": "Lãi suất thực",
+      "usd": "Sức mạnh đồng USD",
+      "fed_path": "Kỳ vọng giảm / tăng lãi suất",
+      "stress": "Căng thẳng tài chính",
+      "geo": "Mức độ tin tức xung đột",
+      "inflation_exp": "Kỳ vọng lạm phát",
+      "cot": "Mức dồn vị thế đầu cơ",
+      "retail": "Vị thế nhà đầu tư nhỏ lẻ (ngược chiều)",
+      "surprise": "Số liệu so với dự báo",
+      "policy": "Quyết định gần nhất của NHTW",
+      "rate_diff": "Chênh lệch lãi suất",
+      "gold_drivers": "Các yếu tố chung với vàng",
+      "industry": "Sản xuất (PMI)",
+      "gsr": "Tỷ lệ vàng/bạc"
+    },
+    "d": {
+      "real_yield": "Lãi suất thực 10 năm {{v}}%, thay đổi {{c}} trong một tháng",
+      "inflation_exp": "Kỳ vọng lạm phát 10 năm {{v}}%, thay đổi {{c}} trong một tháng",
+      "usd": "Rổ USD thay đổi {{c}}% trong một tháng",
+      "fed_path": "Trái phiếu 2 năm {{two}}% so với trần lãi suất Fed {{fed}}% (chênh {{s}}; âm = thị trường kỳ vọng giảm lãi suất)",
+      "stress": "Chỉ số căng thẳng tài chính của Fed St. Louis {{v}} (0 = bình thường)",
+      "geo": "Tin xung đột 7 ngày gần nhất gấp {{r}} lần 30 ngày trước đó",
+      "cot": "Vị thế mua ròng đầu cơ {{n}}% hợp đồng mở, ở phân vị {{p}} của một năm qua",
+      "retail": "Nhà đầu tư nhỏ lẻ mua {{l}}%",
+      "surprise": "{{base}} {{b}} ({{bn}} số liệu) so với {{quote}} {{q}} ({{qn}}), trong 45 ngày",
+      "policy": "{{base}}: {{b}}; {{quote}}: {{q}}",
+      "rate_diff": "{{base}} {{b}}% so với {{quote}} {{q}}%",
+      "gold_drivers": "Điểm tổng hợp của vàng {{s}}",
+      "industry": "PMI sản xuất Mỹ/Trung Quốc/Eurozone/Đức: {{a}} tốt hơn dự báo, {{b}} kém hơn",
+      "gsr": "Tỷ lệ vàng/bạc {{r}} (z một năm = {{z}}; càng cao bạc càng rẻ)"
+    },
+    "admin": {
+      "isHidden": "🔒 Chưa công khai: chỉ quản trị viên xem được",
+      "isPublic": "✅ Đã mở cho mọi người dùng đã đăng nhập",
+      "open": "Công khai cho người dùng",
+      "close": "Thu hồi (chỉ quản trị viên)",
+      "confirmOpen": "Công khai trang này cho mọi người dùng đã đăng nhập?",
+      "confirmClose": "Thu hồi? Người dùng thường sẽ không thấy trang này nữa.",
+      "refresh": "Lấy lại dữ liệu",
+      "refreshing": "Đang lấy…"
+    },
+    "sym": {
+      "XAUUSD": "Vàng",
+      "XAGUSD": "Bạc",
+      "EURUSD": "Euro/Đô la Mỹ",
+      "GBPUSD": "Bảng Anh/Đô la Mỹ",
+      "USDJPY": "Đô la Mỹ/Yên",
+      "WTI": "Dầu thô",
+      "BTCUSD": "Bitcoin"
+    }
   }
 }

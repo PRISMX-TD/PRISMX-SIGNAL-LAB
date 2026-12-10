@@ -118,6 +118,7 @@ ALLOWED_PATHS = frozenset({
     "/announcements",
     "/announcements/:id",
     "/calendar",
+    "/fundamentals",
     "/support",
     "/upgrade",
     "/account",

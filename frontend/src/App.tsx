@@ -142,6 +142,8 @@ const SupportPage = lazyPage(() => import('./pages/SupportPage'), 'SupportPage')
 const StrategyGuidePage = lazyPage(() => import('./pages/StrategyGuidePage'), 'StrategyGuidePage')
 const AnnouncementsPage = lazyPage(() => import('./pages/AnnouncementsPage'), 'AnnouncementsPage')
 const CalendarPage = lazyPage(() => import('./pages/CalendarPage'), 'CalendarPage')
+// 经济数据面（2026-12-10）：正式推出前只给管理员（页面按 fundamentalsVisible 自己挡）/ admin-only until launch
+const FundamentalsPage = lazyPage(() => import('./pages/FundamentalsPage'), 'FundamentalsPage')
 const AnnouncementPage = lazyPage(() => import('./pages/AnnouncementPage'), 'AnnouncementPage')
 const CompleteProfilePage = lazyPage(() => import('./pages/CompleteProfilePage'), 'CompleteProfilePage')
 const AgentPage = lazyPage(() => import('./pages/AgentPage'), 'AgentPage')
@@ -186,6 +188,7 @@ const APP_ROUTE_PAGES: Record<string, HasPreload> = {
   '/support': SupportPage,
   '/announcements': AnnouncementsPage,
   '/calendar': CalendarPage,
+  '/fundamentals': FundamentalsPage,
 }
 
 // 登录后空闲时预取：外壳 + 底栏四个常用 Tab。/ Prefetched on idle after login: shell + main tabs.
@@ -206,6 +209,7 @@ const MORE_SHEET_PAGES: Record<string, HasPreload> = {
   '/support': SupportPage,
   '/announcements': AnnouncementsPage,
   '/calendar': CalendarPage,
+  '/fundamentals': FundamentalsPage,
   '/upgrade': UpgradePage,
   '/strategies': StrategiesPage,
   '/achievements': AchievementsPage,
@@ -684,6 +688,7 @@ export default function App() {
               <Route path="/announcements" element={<AnnouncementsPage />} />
               {/* 财经日历：2026-11-21 对登录用户开放（只读），设置在管理台 / read-only for users, settings in admin */}
               <Route path="/calendar" element={<CalendarPage />} />
+              <Route path="/fundamentals" element={<FundamentalsPage />} />
               <Route path="/announcements/:id" element={<AnnouncementPage />} />
               <Route
                 path="/agent"

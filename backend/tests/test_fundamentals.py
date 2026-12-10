@@ -1,0 +1,191 @@
+"""经济数据面（2026-12-10）：打分规则、只给管理员看的开关、用测试库整体算一遍。"""
+import asyncio
+import json
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from app.models import Candle, EconRelease
+from app.routers import fundamentals as router
+from app.services import shared_cache
+from app.services.fundamentals import scoring, service
+
+NOW = datetime(2026, 12, 10, 12, 0)
+
+
+def _row(country, days_ago, measure, actual, consensus=None, previous=None, family="prices"):
+    return {"country": country, "at": NOW - timedelta(days=days_ago), "family": family,
+            "values": [{"measure": measure, "actual": actual, "consensus": consensus, "previous": previous}]}
+
+
+# ---- 打分 / scoring ----
+
+def test_band_edges():
+    assert scoring.band(None) == "insufficient"
+    assert scoring.band(0.5) == "strong_bull"
+    assert scoring.band(0.2) == "bull"
+    assert scoring.band(0.1) == "neutral"
+    assert scoring.band(-0.2) == "bear"
+    assert scoring.band(-0.9) == "strong_bear"
+
+
+def test_combine_renormalises_and_needs_coverage():
+    fs = [scoring.factor("a", 1.0, 0.5), scoring.factor("b", None, 0.5)]
+    out = scoring.combine(fs)
+    assert out["score"] == 1.0 and out["coverage"] == 0.5 and out["bias"] == "strong_bull"
+    thin = [scoring.factor("a", 1.0, 0.3), scoring.factor("b", None, 0.7)]
+    assert scoring.combine(thin)["bias"] == "insufficient"
+
+
+def test_surprise_direction_and_inverse_measures():
+    rows = [_row("USA", 2, "cpi_yoy", "3.2", "3.0"),                       # 高于预期 = 利多美元
+            _row("USA", 3, "unemployment_rate", "4.6", "4.4", family="labour")]   # 失业率高于预期 = 利空
+    s = scoring.surprise(rows, ["USA"], NOW)
+    assert s["n"] == 2 and abs(s["score"]) < 0.2   # 一好一坏，接近 0 / one good, one bad
+    good = scoring.surprise(rows[:1], ["USA"], NOW)
+    assert good["score"] == 1.0
+    bad = scoring.surprise(rows[1:], ["USA"], NOW)
+    assert bad["score"] == -1.0
+
+
+def test_surprise_ignores_old_and_other_countries():
+    rows = [_row("USA", 60, "cpi_yoy", "3.2", "3.0"), _row("JPN", 1, "cpi_yoy", "3.2", "3.0")]
+    assert scoring.surprise(rows, ["USA"], NOW)["score"] is None
+
+
+def test_policy_hike_cut_hold():
+    hike = [_row("USA", 5, "policy_rate", "4.75", previous="4.50", family="policy_rate")]
+    cut = [_row("USA", 5, "policy_rate", "4.25", previous="4.50", family="policy_rate")]
+    hold = [_row("USA", 5, "policy_rate", "4.50", previous="4.50", family="policy_rate")]
+    assert scoring.policy(hike, ["USA"], NOW)["score"] == 1.0
+    assert scoring.policy(cut, ["USA"], NOW)["score"] == -1.0
+    assert scoring.policy(hold, ["USA"], NOW) == {"score": 0.0, "rate": 4.5, "previous": 4.5,
+                                                  "date": (NOW - timedelta(days=5)).date().isoformat()}
+    old = [_row("USA", 70, "policy_rate", "4.75", previous="4.50", family="policy_rate")]
+    assert scoring.policy(old, ["USA"], NOW)["score"] == 0.5
+
+
+def test_fx_pair_is_base_minus_quote():
+    rows = [_row("EMU", 2, "cpi_yoy", "2.5", "2.2"), _row("USA", 2, "cpi_yoy", "2.8", "3.0"),
+            _row("EMU", 10, "policy_rate", "2.0", previous="2.0", family="policy_rate"),
+            _row("USA", 10, "policy_rate", "4.5", previous="4.5", family="policy_rate")]
+    fs = scoring.fx_pair("EURUSD", rows, NOW, retail_long=70.0)
+    by = {f["key"]: f for f in fs}
+    assert by["surprise"]["score"] == 1.0            # 欧元好、美元差 / EUR beat, USD missed
+    assert by["policy"]["score"] == 0.0
+    assert by["rate_diff"]["score"] < 0             # 美元利率更高 / USD pays more
+    assert by["retail"]["score"] == -0.8            # 散户 70% 做多 → 反向偏空 / crowded long
+    # USDJPY 方向反过来 / inverted pair
+    by2 = {f["key"]: f for f in scoring.fx_pair("USDJPY", rows, NOW, None)}
+    assert by2["surprise"]["score"] < 0 and by2["retail"]["score"] is None
+
+
+def test_gold_real_yield_falling_is_bullish():
+    days = [f"2026-11-{d:02d}" for d in range(1, 26)]
+    fred = {
+        "DFII10": [(d, 2.0 - i * 0.02) for i, d in enumerate(days)],   # 实际利率一个月降约 0.4
+        "DGS2": [(days[-1], 4.0)], "DFEDTARU": [(days[-1], 4.5)],       # 2 年期比政策利率低 → 押降息
+        "STLFSI4": [(days[-1], -0.45)],
+        "T10YIE": [(d, 2.1) for d in days],
+    }
+    closes = {"EURUSD": [1.0] * 10 + [1.02] * 20, "GBPUSD": [1.25] * 30, "USDJPY": [150.0] * 30}
+    fs = scoring.gold(fred, closes, None, None, None)
+    by = {f["key"]: f for f in fs}
+    assert by["real_yield"]["score"] == 1.0
+    assert by["fed_path"]["score"] > 0.6
+    assert by["stress"]["score"] < 0
+    assert by["usd"]["score"] > 0                    # 美元篮子走弱 / dollar basket down
+    assert by["geo"]["score"] is None and by["cot"]["score"] is None
+    total = scoring.combine(fs)
+    assert total["bias"] in ("bull", "strong_bull") and total["coverage"] >= 0.8
+    assert scoring.drivers(fs)["up"][0] == "real_yield"
+
+
+def test_cot_crowding_and_geo_heat_and_gsr():
+    rows = [{"date": f"2026-{1 + i // 4:02d}-{1 + i % 4:02d}", "oi": 100.0, "long": 50.0 + i, "short": 20.0}
+            for i in range(40)]
+    c = scoring.cot_crowding(rows)
+    assert c["percentile"] == 1.0 and c["score"] < -1 + 1e-9   # 历史最拥挤 → 反向偏空 / most crowded
+    geo = [(f"d{i}", 1.0) for i in range(30)] + [(f"e{i}", 1.6) for i in range(7)]
+    assert scoring.geo_heat(geo)["score"] == 1.0
+    gsr = scoring.gold_silver_ratio([80.0] * 40 + [90.0], [1.0] * 41)
+    assert gsr["score"] > 0                              # 比值偏高 → 白银便宜 / silver cheap
+    assert scoring.gold_silver_ratio([80.0] * 5, [1.0] * 5) is None
+
+
+# ---- 权限 / access ----
+
+def test_hidden_from_users_until_public(db_session):
+    user, admin = SimpleNamespace(role="user"), SimpleNamespace(role="admin")
+    with pytest.raises(HTTPException) as exc:
+        router._guard(user, db_session)
+    assert exc.value.status_code == 404
+    router._guard(admin, db_session)                     # 管理员可以 / admins can
+    service.save_settings(db_session, {"public": True})
+    db_session.commit()
+    router._guard(user, db_session)                      # 打开开关后普通用户也可以 / open after launch
+
+
+def test_settings_ignore_junk(db_session):
+    assert service.get_settings(db_session) == {"public": False}
+    service.save_settings(db_session, {"public": "yes"})
+    assert service.get_settings(db_session) == {"public": False}
+
+
+# ---- 整体 / end to end ----
+
+@pytest.fixture
+def mem_cache(monkeypatch):
+    store = {}
+    monkeypatch.setattr(shared_cache, "get_json", lambda k: store.get(k))
+    monkeypatch.setattr(shared_cache, "set_json", lambda k, v, ttl: store.__setitem__(k, json.loads(json.dumps(v))))
+    return store
+
+
+def test_compute_end_to_end(db_session, monkeypatch, mem_cache):
+    db_session.add(EconRelease(id="r1", country="USA", name="CPI", family="prices", status="published",
+                               at=NOW - timedelta(days=3), group_key="g1", has_actual=True,
+                               values_json=json.dumps([{"measure": "cpi_yoy", "actual": "3.2", "consensus": "3.0"}])))
+    db_session.add(EconRelease(id="r2", country="EMU", name="HICP", family="prices", status="published",
+                               at=NOW - timedelta(days=3), group_key="g2", has_actual=True,
+                               values_json=json.dumps([{"measure": "hicp_yoy", "actual": "2.0", "consensus": "2.2"}])))
+    for i in range(40):
+        for sym, px in (("XAUUSD", 4000 + i), ("XAGUSD", 50.0), ("EURUSD", 1.10), ("GBPUSD", 1.3), ("USDJPY", 150.0)):
+            db_session.add(Candle(symbol=sym, interval="D", t=1_760_000_000 + i * 86400, o=px, h=px, l=px, c=px, v=0))
+    db_session.commit()
+    monkeypatch.setattr(service.sentiment_store, "get_sentiment", lambda: {"sentiment": {"EURUSD": {"longPct": 40}}})
+    src = {"fred": {"DFII10": [("2026-12-01", 2.0), ("2026-12-09", 1.8)]}, "cot": {}, "geo": None}
+    out = service.compute(db_session, NOW, src)
+    by = {s["symbol"]: s for s in out["symbols"]}
+    assert by["WTI"]["status"] == "unsupported" and by["BTCUSD"]["status"] == "unsupported"
+    eu = by["EURUSD"]
+    assert eu["status"] == "ok" and eu["bias"] in ("bear", "strong_bear")   # 欧元差、美元好 / EUR miss, USD beat
+    assert "surprise" in eu["drivers"]["down"]
+    assert by["XAUUSD"]["factors"][0]["key"] == "real_yield"
+    assert out["sourceStatus"]["fred"] == "2026-12-09"
+    assert any(c["key"] == "gdelt" for c in out["credits"])
+    service.save_history(db_session, out)
+    db_session.commit()
+    assert service.history(db_session)["2026-12-10"]["EURUSD"][1] == eu["bias"]
+
+
+def test_cached_source_keeps_last_good_copy(mem_cache, monkeypatch):
+    calls = []
+    assert service._cached("k", 3600, lambda: calls.append(1) or {"a": 1}) == {"a": 1}
+    assert service._cached("k", 3600, lambda: calls.append(1) or {"a": 2}) == {"a": 1}   # 还新鲜 / still fresh
+    assert service._cached("k", 3600, lambda: None, force=True) == {"a": 1}           # 取不到沿用 / keep on failure
+    assert len(calls) == 1
+
+
+def test_get_endpoint_admin_computes_on_first_open(db_session, monkeypatch, mem_cache):
+    monkeypatch.setattr(service, "run_once", lambda force=False: {"updatedAt": "x", "symbols": []})
+
+    async def inline(fn, *a):
+        return fn(*a)
+    monkeypatch.setattr(router, "run_in_threadpool", inline)
+    out = asyncio.run(router.get_fundamentals(SimpleNamespace(role="admin"), db_session))
+    assert out["ready"] is True and out["public"] is False
+    with pytest.raises(HTTPException):
+        asyncio.run(router.get_fundamentals(SimpleNamespace(role="user"), db_session))

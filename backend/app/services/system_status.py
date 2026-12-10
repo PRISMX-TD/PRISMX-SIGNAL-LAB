@@ -62,6 +62,7 @@ LOOP_INTERVALS: dict[str, int] = {
     "econ_calendar": 30,            # 财经日历（rev 52）/ economic calendar
     "persona": 600,                 # 交易报告月底存档（rev 53）/ trading-report archive
     "persona_alerts": 60,           # 每日亏损提醒（rev 58）/ daily loss alerts
+    "fundamentals": 60,             # 经济数据面（2026-12-10）/ economic-data panel
 }
 STALE_DEFAULT = 3600
 LOOP_ERROR_RECENT_SEC = 3600

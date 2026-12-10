@@ -4936,5 +4936,86 @@
       "tagDropped": "Score dropped",
       "tagInactive": "Gone quiet"
     }
+  },
+  "fundamentals": {
+    "subtitle": "Scores each symbol from macro data: bullish or bearish, and why. Daily horizon, updated every 15 minutes and right after key releases.",
+    "updated": "Updated {{t}}",
+    "notReady": "Computing for the first time — please refresh shortly.",
+    "na": "n/a",
+    "sep": ", ",
+    "up": "Bullish",
+    "down": "Bearish",
+    "coverage": "Data coverage {{n}}%",
+    "weight": "weight {{n}}%",
+    "show": "Show factors",
+    "hide": "Hide",
+    "unsupported": "No macro score for this symbol yet.",
+    "howto": "How to read: each factor scores -1 to +1 (positive = bullish), combined by weight; ≥ +0.15 bullish, ≥ +0.5 strongly bullish, and the mirror for bearish. Missing factors are left out; below 40% coverage there is no verdict.",
+    "disclaimer": "For reference only, not investment advice. This reads the medium-term direction; short-term moves can go the other way. Combine it with technicals and your own risk management.",
+    "sources": "Sources:",
+    "bias": {
+      "strong_bull": "Strongly bullish",
+      "bull": "Bullish",
+      "neutral": "Neutral",
+      "bear": "Bearish",
+      "strong_bear": "Strongly bearish",
+      "insufficient": "Not enough data"
+    },
+    "move": {
+      "hike": "hike",
+      "cut": "cut",
+      "hold": "hold"
+    },
+    "f": {
+      "real_yield": "Real yield",
+      "usd": "US dollar",
+      "fed_path": "Rate-cut / hike pricing",
+      "stress": "Financial stress (risk-off)",
+      "geo": "Conflict news intensity",
+      "inflation_exp": "Inflation expectations",
+      "cot": "Speculator crowding",
+      "retail": "Retail positioning (contrarian)",
+      "surprise": "Data surprises",
+      "policy": "Latest central-bank decision",
+      "rate_diff": "Rate differential",
+      "gold_drivers": "Gold drivers",
+      "industry": "Manufacturing (PMI)",
+      "gsr": "Gold/silver ratio"
+    },
+    "d": {
+      "real_yield": "10Y real yield {{v}}%, {{c}} over a month",
+      "inflation_exp": "10Y breakeven {{v}}%, {{c}} over a month",
+      "usd": "Dollar basket {{c}}% over a month",
+      "fed_path": "2Y Treasury {{two}}% vs Fed upper bound {{fed}}% (gap {{s}}; negative = cuts priced)",
+      "stress": "St. Louis Fed Financial Stress Index {{v}} (0 = normal, higher = tighter)",
+      "geo": "Last 7 days of conflict news at {{r}}× the prior 30 days",
+      "cot": "Speculative net long {{n}}% of open interest, {{p}}th percentile of the past year (higher = more crowded)",
+      "retail": "Retail long {{l}}%",
+      "surprise": "{{base}} {{b}} ({{bn}} releases) vs {{quote}} {{q}} ({{qn}}), last 45 days, recent weighted more",
+      "policy": "{{base}}: {{b}}; {{quote}}: {{q}}",
+      "rate_diff": "{{base}} {{b}}% vs {{quote}} {{q}}%",
+      "gold_drivers": "Gold composite {{s}}",
+      "industry": "US/China/euro-area/German manufacturing PMI: {{a}} beat, {{b}} missed",
+      "gsr": "Gold/silver ratio {{r}} (1-year z = {{z}}; higher = silver cheaper)"
+    },
+    "admin": {
+      "isHidden": "🔒 Not public: only admins can see this page",
+      "isPublic": "✅ Public to all signed-in users",
+      "open": "Publish to users",
+      "close": "Unpublish (admins only)",
+      "confirmOpen": "Publish the macro outlook to all signed-in users?",
+      "confirmClose": "Unpublish? Regular users will no longer see this page.",
+      "refresh": "Refetch now",
+      "refreshing": "Fetching…"
+    },
+    "sym": {
+      "XAUUSD": "Gold",
+      "XAGUSD": "Silver",
+      "EURUSD": "Euro / US dollar",
+      "GBPUSD": "Pound / US dollar",
+      "USDJPY": "US dollar / Yen",
+      "WTI": "Crude oil",
+      "BTCUSD": "Bitcoin"
+    }
   }
 }

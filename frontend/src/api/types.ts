@@ -123,6 +123,8 @@ export interface User {
   luckyTickets?: number
   // 交易报告 + 交易人格入口（2026-11-22）/ Trading report + persona entry
   personaVisible?: boolean
+  // 经济数据面入口（2026-12-10）：正式推出前只有管理员为 true / Economic-data panel entry, admin-only until launch
+  fundamentalsVisible?: boolean
   // 等级/称号（§7）：随 gamificationVisible 一起搭 refreshUser()（GET
   // /auth/me）这趟便车下发，用户菜单角标不用再单独请求 gamificationApi.me()。
   // 只有 gamificationVisible 为真时后端才会算，否则是 null——先例同上面三个
@@ -3025,4 +3027,34 @@ export interface ActivityDetail {
   // 源行原始字段（契约 §5）/ the source row's raw fields (contract §5)
   raw: Record<string, unknown>
   position: ActivityPosition | null
+}
+
+// ---- 经济数据面（2026-12-10，后端 services/fundamentals）/ Economic-data panel ----
+export type FundBias = 'strong_bull' | 'bull' | 'neutral' | 'bear' | 'strong_bear' | 'insufficient'
+export type FundSource = 'fred' | 'cftc' | 'gdelt' | 'fxssi' | 'calendar' | 'quotes'
+export interface FundFactor {
+  key: string
+  // -1 ~ +1，正 = 对这个品种利多；null = 暂缺 / positive = bullish for the symbol; null = missing
+  score: number | null
+  weight: number
+  detail: Record<string, number | string | null>
+  asOf: string | null
+  source: FundSource | null
+}
+export interface FundSymbol {
+  symbol: string
+  status: 'ok' | 'unsupported'
+  score?: number | null
+  bias?: FundBias
+  coverage?: number
+  factors?: FundFactor[]
+  drivers?: { up: string[]; down: string[] }
+}
+export interface FundamentalsData {
+  ready: boolean
+  public: boolean
+  updatedAt?: string
+  symbols?: FundSymbol[]
+  sourceStatus?: { fred: string | null; cftc: string | null; gdelt: string | null; calendar: boolean; quotes: string[] }
+  credits?: { key: FundSource; name: string; url: string | null }[]
 }

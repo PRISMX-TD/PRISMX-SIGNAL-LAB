@@ -31,6 +31,7 @@ from app.models import MT5Account, User, UserPref, UserTask
 # rule must exist exactly once. Re-implementing it here to avoid touching an
 # underscore name is how the three set-password entry points drift apart.
 from app.schemas import PendingCompetitionOut, PhoneRequest, ProfilePatchIn, UserOut, _validate_password_bytes
+from app.services.fundamentals import service as fundamentals_service
 from app.services.gamification.conditions import LEVEL_TITLES, level_of
 from app.services.phone import compose_phone
 from app.services.connection_manager import manager
@@ -75,6 +76,8 @@ class AccountInfoOut(BaseModel):
     luckyTickets: int = 0
     # 交易报告 + 交易人格（2026-11-22）：总开关打开或管理员。/ Trading report + persona: switch on, or admin.
     personaVisible: bool = False
+    # 经济数据面（2026-12-10）：开关 fundamentals.public 打开或管理员。/ Economic-data panel: switch on, or admin.
+    fundamentalsVisible: bool = False
     nickname: str | None = None
     # 昵称是否还欠着。登录响应里也有同名字段，这里再下发一次是为了存量会话：
     # 强制上线时已经登录的人，本地缓存的 user 里根本没有这个键（undefined 即
@@ -226,6 +229,9 @@ def get_account(
         personaVisible=(
             True if current_user.role == "admin"
             else bool(get_gamification_settings(db).get("persona_visible"))
+        ),
+        fundamentalsVisible=(
+            True if current_user.role == "admin" else fundamentals_service.get_settings(db)["public"]
         ),
         nickname=current_user.nickname,
         needsNickname=not (current_user.nickname or "").strip(),

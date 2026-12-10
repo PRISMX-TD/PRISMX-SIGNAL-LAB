@@ -47,6 +47,7 @@ const TRACKED_PATHS = new Set([
   '/announcements',
   '/announcements/:id',
   '/calendar',
+  '/fundamentals',
   '/support',
   '/upgrade',
   '/account',

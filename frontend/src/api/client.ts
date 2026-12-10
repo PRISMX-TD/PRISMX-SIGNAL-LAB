@@ -4,6 +4,7 @@ import type { OpsStatus } from './types'
 import type { Signal, Order, OrderEntryType, CloseAllResult, User, MT5Account, Trend, PersonalWinRate, ClosedTrade, AdminUser, AdminPageStats, AdminNetQuality, AdminSystemStatus, AdminOverview, AdminPotentialCustomers, AdminTraderLevels, AdminTraderLevelUsers, AdminStrategyWinRate, AdminEmailGateSettings, AdminGuestPreview, AdminPricingSettings, AdminSocialSettings, AdminTrialSettings, AdminCandleSettings, AdminStrategySettings, AdminWinrateSettings, PlatformStrategy, TrialStatus, SimulateResult, UserRole, UserPlan, BrokerLock, AdminBrokerSettings, AutoManageSettings, Candle, SentimentRatio, Quote, StrategyPresets, UserStrategy, StrategyBacktestResult, StrategySignal, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategyCoverageResponse, StrategyPerformance, StrategySessionFilter, Ticket, TicketListItem, TicketCategory, TicketPriority, TicketStatus, InviteLink, InviteLinkCreate, InviteLinkPatch, InviteLinkListParams, PublicCompetitionPayload, CompetitionFunnel, CompetitionIntegrity, GamificationMe, GamificationWinRateSummary, ProfilePatch, ProfileOut, LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory, PublicProfile, GamificationSettings, GamificationSettingsPatch, CompetitionListGrouped, CompetitionDetail, CompetitionRegisterResult, CompetitionAdminRow, CompetitionCreate, CompetitionPatch, ParticipantAdminRow, ParticipantPatch, CompetitionSettleResult, AgentLink, AgentLinkUser, AgentLinkUsers, AgentOverview, AgentPlanChange, SocialLinks, StatsRangeQuery, GeoScope, AdminGeoDistribution, AdminUserIp, AdminIpUser } from './types'
 import type { PendingCompetition } from './types'
 import type { MarketStatus } from './types'
+import type { FundBias, FundamentalsData } from './types'
 import type { ChartAlert, ChartAlertIn, ChartAlertLogItem, ChartDrawingSymbol, ChartDrawingsOut, ChartDrawingsSaved } from './types'
 import type { ChartBatchOut, ChartDayRef, ChartLayout, ChartRangeOut, ChartSessions, ChartSymbolSpec } from './types'
 import type { LuckyAdminDraw, LuckyBatch, LuckyDraw, LuckyFulfillment, LuckyIssueBody, LuckyIssueResult, LuckyIssueRow, LuckyMode, LuckyPrizeInput, LuckyRankSource, LuckyRoundAdmin, LuckyRoundCreate, LuckyRoundDeleted, LuckyRoundDetail, LuckyRoundPatch, LuckySpinResult, LuckyState } from './luckyTypes'
@@ -1276,6 +1277,8 @@ export const userApi = {
       luckyTickets: number
       // 交易报告 + 交易人格（2026-11-22）：总开关或管理员。/ Trading report + persona: switch on, or admin.
       personaVisible: boolean
+      // 经济数据面（2026-12-10）：开关打开或管理员。/ Economic-data panel: switch on, or admin.
+      fundamentalsVisible?: boolean
       nickname: string | null
       // 是否还欠一个昵称（全员必填）。搭这趟车是为了强制上线时已经登录的会话——
       // 他们缓存的 user 里没有这个键，只有 refreshUser() 能补上（见后端注释）。
@@ -2234,6 +2237,17 @@ export const econApi = {
     request<{ public: boolean; start: string; days: number; items: EconGroup[] }>(
       `/econ/calendar?${new URLSearchParams({ start, days: String(days), minImportance: String(minImportance) })}`,
     ),
+}
+
+// 经济数据面（2026-12-10）：正式推出前只有管理员拿得到（其他人 404），见后端 routers/fundamentals.py。
+// Economic-data panel: admin-only (404 for others) until the public switch is on.
+export const fundamentalsApi = {
+  get: () => request<FundamentalsData>('/fundamentals'),
+  history: (days = 60) => request<{ days: Record<string, Record<string, [number | null, FundBias]>> }>(`/fundamentals/history?days=${days}`),
+  settings: () => request<{ public: boolean }>('/admin/fundamentals/settings'),
+  saveSettings: (body: { public: boolean }) =>
+    request<{ public: boolean }>('/admin/fundamentals/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  refresh: () => request<FundamentalsData>('/admin/fundamentals/refresh', { method: 'POST' }),
 }
 
 export const sentimentApi = {
