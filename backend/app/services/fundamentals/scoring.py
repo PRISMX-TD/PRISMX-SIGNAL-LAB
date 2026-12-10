@@ -132,31 +132,50 @@ def surprise(rows: list[dict], countries: list[str], now: datetime, only: set[st
     return {"score": (num / den) if den else None, "n": n, **counts}
 
 
-def policy(rows: list[dict], countries: list[str], now: datetime) -> dict:
+# 每家央行只认「主利率」：欧央行看存款便利利率（不看边际借贷利率）；英国 bank_rate；澳新等 *_cash_rate。
+# Only each bank's headline rate: ECB deposit facility (not marginal lending), BoE bank_rate, *_cash_rate.
+_POLICY_MEASURES = {"policy_rate", "deposit_facility_rate", "bank_rate"}
+POLICY_AHEAD_DAYS = 60
+
+
+def is_policy_measure(m: str) -> bool:
+    return m in _POLICY_MEASURES or m.endswith("_cash_rate")
+
+
+def policy(rows: list[dict], countries: list[str], now: datetime, fallback_rate: float | None = None) -> dict:
     """最近一次利率决议：加息 +1、降息 -1、不动 0（45 天后影响减半）；另给利率水平。
-    Latest rate decision: hike +1, cut -1, hold 0 (halved after 45 days), plus the level."""
+    近期没有已公布的决议时，利率水平取下一次决议上写的「前值」（即现行利率），再没有就用上次记住的。
+    Latest rate decision: hike +1, cut -1, hold 0 (halved after 45 days), plus the level. With no recent
+    published decision, the level comes from the next scheduled decision's "previous" (the current rate),
+    else from the last remembered level."""
     since = now - timedelta(days=POLICY_DAYS)
+    ahead = now + timedelta(days=POLICY_AHEAD_DAYS)
     best: dict | None = None
+    upcoming: dict | None = None
     for r in rows:
         at = r.get("at")
-        if r.get("country") not in countries or at is None or not (since <= at <= now):
+        if r.get("country") not in countries or at is None or not (since <= at <= ahead):
             continue
         for v in r.get("values") or []:
-            m = str(v.get("measure") or "")
-            if not (r.get("family") == "policy_rate" or "policy_rate" in m or m.endswith("_cash_rate")):
+            if not is_policy_measure(str(v.get("measure") or "")):
                 continue
             a = _num(v.get("actual"))
-            if a is None:
-                continue
-            if best is None or at > best["at"]:
-                best = {"at": at, "actual": a, "previous": _num(v.get("previous"))}
+            if at <= now and a is not None:
+                if best is None or at > best["at"]:
+                    best = {"at": at, "actual": a, "previous": _num(v.get("previous"))}
+            elif at > now and a is None:
+                p = _num(v.get("previous"))
+                if p is not None and (upcoming is None or at < upcoming["at"]):
+                    upcoming = {"at": at, "previous": p}
     if best is None:
-        return {"score": None, "rate": None}
+        rate = upcoming["previous"] if upcoming else fallback_rate
+        return {"score": None, "rate": rate, "rateFrom": "next" if upcoming else ("memory" if rate is not None else None)}
     prev = best["previous"]
     move = 0.0 if prev is None or abs(best["actual"] - prev) < 1e-9 else (1.0 if best["actual"] > prev else -1.0)
     if (now - best["at"]).days > 45:
         move *= 0.5
-    return {"score": move, "rate": best["actual"], "previous": prev, "date": best["at"].date().isoformat()}
+    return {"score": move, "rate": best["actual"], "previous": prev, "date": best["at"].date().isoformat(),
+            "rateFrom": "decision"}
 
 
 # ---- 时间序列小工具 / series helpers ----
@@ -246,9 +265,20 @@ def gold_silver_ratio(gold: list[float] | None, silver: list[float] | None) -> d
 
 # ---- 品种 / symbols ----
 
-def _currency(cur: str, rows: list[dict], now: datetime) -> dict:
+def _currency(cur: str, rows: list[dict], now: datetime, rates: dict[str, float] | None = None) -> dict:
     countries = CURRENCY_COUNTRIES[cur]
-    return {"surprise": surprise(rows, countries, now), "policy": policy(rows, countries, now)}
+    return {"surprise": surprise(rows, countries, now),
+            "policy": policy(rows, countries, now, (rates or {}).get(cur))}
+
+
+def currency_rates(rows: list[dict], now: datetime, remembered: dict[str, float] | None = None) -> dict[str, float]:
+    """每种货币当前的政策利率（取不到的用 remembered）。/ Current policy rate per currency."""
+    out = {}
+    for cur, countries in CURRENCY_COUNTRIES.items():
+        r = policy(rows, countries, now, (remembered or {}).get(cur)).get("rate")
+        if r is not None:
+            out[cur] = r
+    return out
 
 
 def _diff(a: float | None, b: float | None) -> float | None:
@@ -257,10 +287,11 @@ def _diff(a: float | None, b: float | None) -> float | None:
     return ((a or 0.0) - (b or 0.0)) / 2.0
 
 
-def fx_pair(symbol: str, rows: list[dict], now: datetime, retail_long: float | None) -> list[dict]:
+def fx_pair(symbol: str, rows: list[dict], now: datetime, retail_long: float | None,
+            rates: dict[str, float] | None = None) -> list[dict]:
     base, quote = PAIRS[symbol]
     w = WEIGHTS["fx"]
-    cb, cq = _currency(base, rows, now), _currency(quote, rows, now)
+    cb, cq = _currency(base, rows, now, rates), _currency(quote, rows, now, rates)
     rb, rq = cb["policy"].get("rate"), cq["policy"].get("rate")
     rate = None if rb is None or rq is None else clamp((rb - rq) / 3.0)
     return [

@@ -62,7 +62,7 @@ def test_policy_hike_cut_hold():
     assert scoring.policy(hike, ["USA"], NOW)["score"] == 1.0
     assert scoring.policy(cut, ["USA"], NOW)["score"] == -1.0
     assert scoring.policy(hold, ["USA"], NOW) == {"score": 0.0, "rate": 4.5, "previous": 4.5,
-                                                  "date": (NOW - timedelta(days=5)).date().isoformat()}
+                                                  "date": (NOW - timedelta(days=5)).date().isoformat(), "rateFrom": "decision"}
     old = [_row("USA", 70, "policy_rate", "4.75", previous="4.50", family="policy_rate")]
     assert scoring.policy(old, ["USA"], NOW)["score"] == 0.5
 
@@ -256,3 +256,41 @@ def test_geo_backfill_and_series(db_session, monkeypatch):
     assert series[-1] == ("20261210", 20.0) and series[0][1] == 10.0
     heat = scoring.geo_heat(series)
     assert heat["ratio"] > 1.5 and heat["score"] == 1.0
+
+
+def test_policy_uses_headline_rate_and_next_decision_level():
+    later = NOW + timedelta(days=7)
+    rows = [{"country": "EMU", "at": later, "family": "policy_rate",
+             "values": [{"measure": "deposit_facility_rate", "actual": None, "previous": "2.5"},
+                        {"measure": "marginal_lending_rate", "actual": None, "previous": "2.9"}]},
+            {"country": "GBR", "at": later, "family": "policy_rate",
+             "values": [{"measure": "policy_rate", "actual": None, "previous": "4"}]},
+            {"country": "USA", "at": NOW - timedelta(days=1), "family": "policy_rate",
+             "values": [{"measure": "policy_rate", "actual": "4.25", "previous": "4"}]},
+            {"country": "USA", "at": NOW - timedelta(days=1), "family": "policy_rate",
+             "values": [{"measure": "federal_funds_rate_median", "actual": "9", "previous": "1"}]}]
+    eur = scoring.policy(rows, ["EMU"], NOW)
+    assert eur == {"score": None, "rate": 2.5, "rateFrom": "next"}         # 存款利率，不是 2.9 / deposit, not 2.9
+    us = scoring.policy(rows, ["USA"], NOW)
+    assert us["score"] == 1.0 and us["rate"] == 4.25                         # 点阵图中值不算 / dot plot ignored
+    assert scoring.policy(rows, ["JPN"], NOW, fallback_rate=0.75)["rate"] == 0.75
+    rates = scoring.currency_rates(rows, NOW, {"JPY": 0.75})
+    assert rates == {"USD": 4.25, "EUR": 2.5, "GBP": 4.0, "JPY": 0.75}
+    by = {f["key"]: f for f in scoring.fx_pair("USDJPY", rows, NOW, None, rates)}
+    assert by["rate_diff"]["score"] == 1.0 and by["policy"]["score"] == 0.5
+
+
+def test_compute_remembers_rates(db_session, monkeypatch, mem_cache):
+    db_session.add(EconRelease(id="b1", country="GBR", name="Policy rate decision", family="policy_rate",
+                               status="scheduled", at=NOW + timedelta(days=7), group_key="b1",
+                               values_json=json.dumps([{"measure": "policy_rate", "previous": "4"}])))
+    db_session.commit()
+    monkeypatch.setattr(service.sentiment_store, "get_sentiment", lambda: {})
+    service.compute(db_session, NOW, {"fred": {}, "cot": {}, "geo": None})
+    db_session.commit()
+    assert service._load_json_setting(db_session, service.RATES_KEY)["GBP"][0] == 4.0
+    db_session.query(EconRelease).delete()
+    db_session.commit()
+    out = service.compute(db_session, NOW, {"fred": {}, "cot": {}, "geo": None})
+    gb = next(s for s in out["symbols"] if s["symbol"] == "GBPUSD")
+    assert next(f for f in gb["factors"] if f["key"] == "rate_diff")["detail"]["baseRate"] == 4.0

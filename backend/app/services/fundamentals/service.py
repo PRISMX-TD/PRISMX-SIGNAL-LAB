@@ -32,6 +32,7 @@ logger = logging.getLogger("prismx.fundamentals")
 SETTINGS_KEY = "fundamentals"
 SETTINGS_DEFAULTS = {"public": False}
 HISTORY_KEY = "fundamentals_history"
+RATES_KEY = "fundamentals_rates"
 HISTORY_DAYS = 400
 LATEST_KEY = "fund:latest"
 LATEST_TTL = 3 * 86400
@@ -203,8 +204,9 @@ def econ_rows(db, now: datetime) -> list[dict]:
     """近 130 天的财经日历发布，同一组同一指标只留一份（有公布值的优先）。
     Calendar releases for the last 130 days, one copy per (group, measure), preferring one with an actual."""
     since = now - timedelta(days=130)
+    until = now + timedelta(days=scoring.POLICY_AHEAD_DAYS)   # 未来的决议带着现行利率（前值）/ upcoming decisions carry the current rate
     rows = (db.query(EconRelease)
-            .filter(EconRelease.at.isnot(None), EconRelease.at >= since, EconRelease.at <= now,
+            .filter(EconRelease.at.isnot(None), EconRelease.at >= since, EconRelease.at <= until,
                     EconRelease.status != "cancelled")
             .all())
     seen: dict[tuple, dict] = {}
@@ -259,6 +261,13 @@ def compute(db, now: datetime | None = None, src: dict | None = None) -> dict:
     rows = econ_rows(db, now)
     closes = daily_closes(db)
     retail = retail_longs()
+    # 政策利率：日历里取得到就更新记忆，取不到用记忆（BoJ 之类日历里偶尔整段没有）
+    # Policy rates: refresh the remembered levels when the calendar has them, else fall back to memory
+    remembered = {k: v[0] for k, v in _load_json_setting(db, RATES_KEY).items()
+                  if isinstance(v, list) and v and isinstance(v[0], (int, float))}
+    rates = scoring.currency_rates(rows, now, remembered)
+    if rates != remembered:
+        set_setting(db, RATES_KEY, {k: [v, now.date().isoformat()] for k, v in rates.items()})
     symbols = []
     gold_factors = scoring.gold(src["fred"], closes, src["geo"], src["cot"].get("XAUUSD"), retail.get("XAUUSD"))
     gold_total = scoring.combine(gold_factors)
@@ -272,7 +281,7 @@ def compute(db, now: datetime | None = None, src: dict | None = None) -> dict:
             factors = scoring.silver(gold_total["score"], rows, now, closes, src["cot"].get("XAGUSD"),
                                      retail.get("XAGUSD"))
         else:
-            factors = scoring.fx_pair(sym, rows, now, retail.get(sym))
+            factors = scoring.fx_pair(sym, rows, now, retail.get(sym), rates)
         total = scoring.combine(factors)
         symbols.append({"symbol": sym, "status": "ok", **total, "factors": factors,
                         "drivers": scoring.drivers(factors)})
