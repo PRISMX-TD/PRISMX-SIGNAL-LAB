@@ -983,6 +983,9 @@ GAMIFICATION_DEFAULTS: dict = {
     "persona_demo_preview": False,
     "persona_goals": False,
     "persona_agent_board": False,
+    # 周小结 AI 点评（2026-12-10）：每周一给上周有平仓的用户写一段（DeepSeek，只发匿名汇总），默认关。
+    # Weekly digest AI comment, written every Monday for last week's active users; off by default.
+    "persona_week_ai": False,
 }
 
 _gamification_cache = _TtlCache()

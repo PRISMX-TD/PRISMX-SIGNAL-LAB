@@ -471,6 +471,9 @@
 .pr-wk-facts li:first-child { border-top: 0; }
 .pr-wk-facts span { color: var(--text-3); }
 .pr-wk-facts b { font-weight: 600; color: var(--text-strong); text-align: right; }
+.pr-wk-ai { display: grid; gap: 6px; margin-top: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.pr-wk-ai span { font-size: 12px; color: var(--text-3); }
+.pr-wk-ai p { font-size: 14px; line-height: 1.75; color: var(--text); white-space: pre-line; }
 .pr-wk-facts i { font-style: normal; margin-left: 6px; font-weight: 600; }
 .pr-wk-empty { padding: 26px 0; text-align: center; font-size: 13px; color: var(--text-3); }
 

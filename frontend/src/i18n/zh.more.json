@@ -4764,7 +4764,8 @@
       "topSymbol": "做得最多的品种",
       "bestDay": "最好的一天",
       "worstDay": "最差的一天",
-      "vsLast": "箭头是和上周比。"
+      "vsLast": "箭头是和上周比。",
+      "aiTitle": "AI 点评"
     },
     "streak": {
       "title": "纪律连续记录",

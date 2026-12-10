@@ -2821,7 +2821,9 @@
       "personaGoals": "Monthly goals + target persona",
       "personaGoalsHint": "When on, users can set up to 3 monthly goals and a target persona in the report; the result is stored in the monthly report on the 1st. Meeting a goal carries no reward.",
       "personaAgentBoard": "Ambassador customer board",
-      "personaAgentBoardHint": "When on, ambassadors allowed to view customer reports see their direct customers' persona mix, who went quiet and whose score dropped, above the customer list."
+      "personaAgentBoardHint": "When on, ambassadors allowed to view customer reports see their direct customers' persona mix, who went quiet and whose score dropped, above the customer list.",
+      "personaWeekAi": "Weekly digest AI comment",
+      "personaWeekAiHint": "Every Monday, writes a two-to-three-sentence comment for users who closed trades last week, shown on last week's digest. Written by DeepSeek from anonymous aggregates only; skipped without a DeepSeek key."
     }
   },
   "supportDesk": {

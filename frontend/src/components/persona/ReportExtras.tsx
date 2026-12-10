@@ -33,6 +33,8 @@ export function WeekDigest({ weeks }: { weeks: PersonaWeek[] }) {
   if (!w) return null
   const other = weeks[which === 0 ? 1 : 0]
   const s = w.summary
+  const lang = (i18n.language || 'zh').slice(0, 2) as 'zh' | 'en' | 'ja' | 'th' | 'vi'
+  const note = w.comment ? (w.comment[lang] || w.comment.en || w.comment.zh) : null
   const issue = TAG_ORDER.map((k) => ({ k, n: w.tags[k] ?? 0 })).sort((a, b) => b.n - a.n)[0]
   // 只有「本周」才和上周比；看上周时不反过来比。/ Only this week is compared (against last week).
   const cmp = which === 0 && other && other.summary.trades > 0 && s.trades > 0 ? other.summary : null
@@ -82,6 +84,12 @@ export function WeekDigest({ weeks }: { weeks: PersonaWeek[] }) {
             )}
           </ul>
           {cmp && <p className="pr-small">{t('persona.week.vsLast')}</p>}
+          {note && (
+            <div className="pr-wk-ai">
+              <span>{t('persona.week.aiTitle')}</span>
+              <p>{note}</p>
+            </div>
+          )}
         </>
       )}
     </>

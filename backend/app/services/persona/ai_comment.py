@@ -59,6 +59,9 @@ def _facts(report: dict) -> dict:
         "bySymbol": [{k: r[k] for k in ("key", "trades", "wins", "profit")} for r in (bd.get("symbol") or [])[:5]],
         "bySessionUtc": [{k: r[k] for k in ("key", "trades", "wins", "profit")} for r in bd.get("session") or []],
         "byHold": [{k: r[k] for k in ("key", "trades", "wins", "profit")} for r in bd.get("hold") or []],
+        # 开仓时的行情：with = 顺势，against = 逆势，range = 盘整，nodata = 没有 K 线数据
+        # Market at entry: with / against the trend, range, or no candle data.
+        "byMarketAtEntry": [{k: r[k] for k in ("key", "trades", "wins", "profit")} for r in bd.get("regime") or []],
         "tags": {k: v for k, v in tags.items() if v.get("count")},
         "badges": report.get("badges") or [],
         "changedFrom": (report.get("change") or {}).get("from"),

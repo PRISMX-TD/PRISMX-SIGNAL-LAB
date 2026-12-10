@@ -472,7 +472,11 @@ def _hash_legacy_api_tokens() -> None:
 #          同 rev 58：无 ADD COLUMN、无回填；+1 只为让老库走一次完整迁移。
 #          rev 59 — technical-rating AI notes: new table chart_tech_notes via create_all (one row per rating
 #          state, five languages). No ADD COLUMN, no backfill.
-CURRENT_SCHEMA_REV = 59
+# rev 60 — 周小结 AI 点评（2026-12-10）：新表 persona_week_comments（create_all 建表，每人每周一行）。
+#          同 rev 59：无 ADD COLUMN、无回填；+1 只为让老库走一次完整迁移。
+#          rev 60 — weekly digest AI comments: new table persona_week_comments via create_all
+#          (one row per user and week). No ADD COLUMN, no backfill.
+CURRENT_SCHEMA_REV = 60
 
 _SCHEMA_REV_KEY = "schema_rev"
 

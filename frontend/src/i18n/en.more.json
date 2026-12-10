@@ -4764,7 +4764,8 @@
       "topSymbol": "Most traded symbol",
       "bestDay": "Best day",
       "worstDay": "Worst day",
-      "vsLast": "Arrows compare with last week."
+      "vsLast": "Arrows compare with last week.",
+      "aiTitle": "AI comment"
     },
     "streak": {
       "title": "Discipline streaks",

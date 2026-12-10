@@ -2687,6 +2687,25 @@ class PersonaReport(Base):
     archived_at = Column(DateTime, nullable=False, default=_now)
 
 
+class PersonaWeekComment(Base):
+    """周小结的 AI 点评（2026-12-10，rev 60）。每周一给上周有实盘平仓的用户写一次，之后不再改。
+    week_start 是那一周周一的 UTC 日期 YYYY-MM-DD；comment_json 是各语言一份；ai_status：
+    ok / failed / empty（上周没有平仓，不写）。
+    AI comment on the weekly digest (rev 60), written once on Monday for last week's active users.
+    week_start is that Monday's UTC date; comment_json one text per language; ai_status ok / failed /
+    empty (no closed trades that week)."""
+    __tablename__ = "persona_week_comments"
+    __table_args__ = (UniqueConstraint("user_id", "week_start", name="uq_persona_week_comment_user_week"),)
+
+    id = Column(String, primary_key=True, default=_uuid)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    week_start = Column(String, nullable=False)
+    comment_json = Column(Text, nullable=True)
+    ai_status = Column(String, nullable=True)
+    ai_model = Column(String, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+
+
 class PersonaAnnualReport(Base):
     """一个用户一年的年度交易报告存档（2026-11-28，rev 58）。12 月的月报存完之后（1 月 1 号）生成一次，
     之后不再改。report_json 是整份年度报告（全年成绩、逐月走势、人格变化、各项纪录）。

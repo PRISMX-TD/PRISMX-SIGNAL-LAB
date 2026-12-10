@@ -302,6 +302,15 @@ def report_for(db, user_id: str, period: str, now: datetime | None = None, open_
     rep["outlook"] = _outlook(st, window + losers)
     from app.services.persona import extras
     rep["weeks"] = extras.weeks(window, now)
+    # 已经结束的那一周如果写过 AI 点评，挂上去 / attach a stored AI comment to the finished week
+    from app.services.persona import week_ai
+    try:
+        notes = week_ai.comments_for(db, user_id, [w["start"] for w in rep["weeks"] if not w.get("current")])
+    except Exception:  # noqa: BLE001
+        logger.exception("week comments read failed")
+        notes = {}
+    for w in rep["weeks"]:
+        w["comment"] = notes.get(w["start"])
     rep["streaks"] = extras.streaks(window, now)
     if goals:
         axes = (rep["outlook"] or {}).get("axes") or (persona or {}).get("axes")

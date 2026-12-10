@@ -21,7 +21,8 @@ def test_settings_roundtrip_partial(db_session):
                  "winrateRequireProfit": False,
                  "competitionsPublicEnabled": False, "featuredCompetitionId": None,
                  "personaVisible": False, "personaAiComment": False,
-                 "personaDemoPreview": False, "personaGoals": False, "personaAgentBoard": False}
+                 "personaDemoPreview": False, "personaGoals": False, "personaAgentBoard": False,
+                 "personaWeekAi": False}
     admin_patch_settings(GamificationSettingsPatchIn(leaderboardVisible=True), db=db_session)
     invalidate_gamification_cache()
     got = get_gamification_settings(db_session)

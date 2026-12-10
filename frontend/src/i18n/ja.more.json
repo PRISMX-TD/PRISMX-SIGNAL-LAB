@@ -4638,7 +4638,8 @@
       "topSymbol": "最も取引した銘柄",
       "bestDay": "最も良かった日",
       "worstDay": "最も悪かった日",
-      "vsLast": "矢印は先週との比較です。"
+      "vsLast": "矢印は先週との比較です。",
+      "aiTitle": "AI コメント"
     },
     "streak": {
       "title": "規律の連続記録",

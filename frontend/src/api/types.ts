@@ -2308,6 +2308,7 @@ export interface GamificationSettings {
   personaDemoPreview?: boolean
   personaGoals?: boolean
   personaAgentBoard?: boolean
+  personaWeekAi?: boolean
   // 公开比赛页总开关（设计 §1.7）：关掉时所有 /c 页 404，出问题先关这里。默认 false。
   // Kill switch for public competition pages (design §1.7); off = every /c page 404s.
   competitionsPublicEnabled: boolean
@@ -2332,6 +2333,7 @@ export interface GamificationSettingsPatch {
   personaDemoPreview?: boolean
   personaGoals?: boolean
   personaAgentBoard?: boolean
+  personaWeekAi?: boolean
   competitionsPublicEnabled?: boolean
   featuredCompetitionId?: string | null
 }

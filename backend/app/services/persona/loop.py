@@ -42,6 +42,9 @@ PUSH_TAG = "prismx-persona"
 # Annual report (rev 58): generated once December's monthly archive is complete; its own watermark.
 # The "it's out" notification only goes out within 24 hours of the new year.
 ANNUAL_WATERMARK_KEY = "persona_annual"
+# 周小结 AI 点评：周一 00:30（UTC）之后给上周写，写完记水位 / weekly comments: after Monday 00:30 UTC
+WEEK_WATERMARK_KEY = "persona_week_ai"
+WEEK_START_DELAY = timedelta(minutes=30)
 ANNUAL_NOTIFY_GRACE = timedelta(hours=24)
 # 年度报告出炉的推送文案，{y} 是年份。/ Push copy for the annual report; {y} is the year.
 ANNUAL_PUSH_COPY = {
@@ -296,6 +299,46 @@ def _notify_annual(db, year: int, user_ids: list[str]) -> None:
         logger.exception("annual report push failed")
 
 
+def run_week_pass(now=None) -> dict:
+    """周小结 AI 点评写一轮：上周（周一到周日 UTC）有实盘平仓的人各写一段。开关关着就什么都不做。
+    返回 {week, written, done} 或 {off} / {waiting}。
+    One weekly-comment pass for last week; does nothing while persona_week_ai is off."""
+    from app.models import PersonaWeekComment
+    from app.services.persona import engine, week_ai
+    from app.services.settings_store import get_gamification_settings, set_setting
+    now = now or utcnow()
+    this_week = engine.week_start(now)
+    start = this_week - timedelta(days=7)
+    week = start.date().isoformat()
+    db = SessionLocal()
+    try:
+        if not get_gamification_settings(db).get("persona_week_ai"):
+            return {"week": week, "off": True}
+        if now < this_week + WEEK_START_DELAY:
+            return {"week": week, "waiting": True}
+        if _mark(db, WEEK_WATERMARK_KEY, "week") == week:
+            return {"week": week, "done": True, "written": 0}
+        done_ids = {u for (u,) in db.query(PersonaWeekComment.user_id)
+                    .filter(PersonaWeekComment.week_start == week).all()}
+        todo = [u for u in week_ai.candidate_users(db, start, this_week) if u not in done_ids]
+        written = 0
+        for uid in todo[:MAX_USERS_PER_PASS]:
+            try:
+                row = week_ai.write_user(db, uid, start)
+            except Exception:  # noqa: BLE001 —— 一个人出错不拖累其他人 / one failure doesn't stop the rest
+                db.rollback()
+                logger.exception("week comment failed for a user")
+                continue
+            written += row.ai_status == "ok"
+        finished = len(todo) <= MAX_USERS_PER_PASS
+        if finished:
+            set_setting(db, WEEK_WATERMARK_KEY, {"week": week, "at": now.isoformat()})
+            db.commit()
+        return {"week": week, "written": written, "done": finished}
+    finally:
+        db.close()
+
+
 async def persona_loop(startup_delay: float = 50.0):
     await asyncio.sleep(startup_delay)
     from app.services import loop_health
@@ -308,6 +351,9 @@ async def persona_loop(startup_delay: float = 50.0):
             result = await run_in_threadpool(run_annual_pass)
             if result.get("archived"):
                 logger.info("persona annual %s", result)
+            result = await run_in_threadpool(run_week_pass)
+            if result.get("written"):
+                logger.info("persona week comments %s", result)
         except Exception:
             logger.exception("persona archive pass failed")
         await asyncio.sleep(LOOP_INTERVAL_SECONDS)

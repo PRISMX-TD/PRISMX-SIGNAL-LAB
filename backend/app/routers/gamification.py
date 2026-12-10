@@ -959,6 +959,7 @@ _SETTINGS_KEY_MAP = {
     "persona_demo_preview": "personaDemoPreview",
     "persona_goals": "personaGoals",
     "persona_agent_board": "personaAgentBoard",
+    "persona_week_ai": "personaWeekAi",
 }
 
 
@@ -1015,6 +1016,8 @@ def admin_patch_settings(body: GamificationSettingsPatchIn, db: Session = Depend
         patch["persona_goals"] = bool(body.personaGoals)
     if "personaAgentBoard" in sent:
         patch["persona_agent_board"] = bool(body.personaAgentBoard)
+    if "personaWeekAi" in sent:
+        patch["persona_week_ai"] = bool(body.personaWeekAi)
     if "competitionsPublicEnabled" in sent:
         patch["competitions_public_enabled"] = bool(body.competitionsPublicEnabled)
     if "featuredCompetitionId" in sent:

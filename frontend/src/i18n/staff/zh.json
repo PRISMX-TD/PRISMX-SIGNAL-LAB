@@ -2810,7 +2810,9 @@
       "personaGoals": "本月目标 + 目标人格",
       "personaGoalsHint": "打开后，用户可以在报告里设最多 3 条本月目标和一个目标人格；每月 1 号把达标情况存进月报。达标没有奖励。",
       "personaAgentBoard": "推荐官客户看板",
-      "personaAgentBoardHint": "打开后，有「看客户报告」权限的推荐官在「全部客户」页签顶部看到直属客户的人格分布、谁没交易了、谁的评分下滑。"
+      "personaAgentBoardHint": "打开后，有「看客户报告」权限的推荐官在「全部客户」页签顶部看到直属客户的人格分布、谁没交易了、谁的评分下滑。",
+      "personaWeekAi": "周小结 AI 点评",
+      "personaWeekAiHint": "每周一给上周有平仓的用户写一段两三句的点评，显示在报告的「上周」小结里。由 DeepSeek 写，只发匿名汇总数字；没配 DeepSeek 时不写。"
     }
   },
   "supportDesk": {

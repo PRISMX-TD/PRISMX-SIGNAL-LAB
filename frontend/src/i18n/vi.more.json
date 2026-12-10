@@ -4638,7 +4638,8 @@
       "topSymbol": "Sản phẩm giao dịch nhiều nhất",
       "bestDay": "Ngày tốt nhất",
       "worstDay": "Ngày tệ nhất",
-      "vsLast": "Mũi tên so sánh với tuần trước."
+      "vsLast": "Mũi tên so sánh với tuần trước.",
+      "aiTitle": "Nhận xét của AI"
     },
     "streak": {
       "title": "Chuỗi kỷ luật",

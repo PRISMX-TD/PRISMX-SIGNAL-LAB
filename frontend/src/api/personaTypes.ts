@@ -157,6 +157,8 @@ export interface PersonaWeek {
   topSymbol: PersonaBucket | null
   bestDay: { day: string; profit: number; trades: number } | null
   worstDay: { day: string; profit: number; trades: number } | null
+  /** 已结束那一周的 AI 点评（各语言一份）；没开或没写成时为空。/ AI comment on a finished week. */
+  comment?: Partial<Record<'zh' | 'en' | 'ja' | 'th' | 'vi', string>> | null
 }
 
 // 纪律连续记录：连续带止损的笔数、连续多少天没有扛单 / 报复加仓 / 反向挪止损。
