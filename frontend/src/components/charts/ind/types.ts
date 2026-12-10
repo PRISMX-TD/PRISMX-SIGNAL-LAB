@@ -27,6 +27,8 @@ export type InputDef =
   | { key: string; kind: 'select'; def: string; options: string[] }
   // 另一个品种（相关系数、价差）/ another symbol (correlation, spread)
   | { key: string; kind: 'symbol'; def: string }
+  // 一段短文字（名字、'1400-1600' 这样的时段），最多 24 字 / a short text (a name, a session like '1400-1600'), at most 24 chars
+  | { key: string; kind: 'text'; def: string }
 
 export type PlotKind = 'line' | 'step' | 'hist' | 'columns' | 'area' | 'points' | 'cross'
 export type LineDash = 'solid' | 'dashed' | 'dotted'

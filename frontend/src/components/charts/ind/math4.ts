@@ -1,8 +1,6 @@
-// 第四批指标的计算：周期成交量分布（PVP-R，按日 / 周 / 月切开，可用小周期 K 线）与 CRP（大周期开盘价 ±
-// k·σ 的投影价位，σ = 大周期涨跌幅 (收−开)/开 的标准差 × 本期开盘价）。纯函数。
+// 第四批指标的计算：周期成交量分布（PVP-R，按日 / 周 / 月切开，可用小周期 K 线），以及 CRP 用的周期收盘时刻与倒计时（CRP 本体在 crp.ts）。纯函数。
 // Batch 4 math: periodic volume profile (PVP-R, split by day / week / month, optionally from
-// lower-timeframe bars) and CRP (projection levels at the higher-timeframe open ± k·σ, where σ is the
-// standard deviation of the HTF's (close − open) / open times this period's open). Pure functions.
+// lower-timeframe bars), plus the period close time and countdown CRP uses (CRP itself is in crp.ts). Pure functions.
 import type { Candle } from '../../../api/types'
 import { brokerBucketStart, brokerOffsetSec, isBrokerAnchored, parseInterval } from '../intervals'
 import type { Profile } from './math3'
@@ -109,44 +107,6 @@ export function periodRanges(bars: Candle[], key: (t: number) => number): [numbe
     if (i === bars.length || key(bars[i].t) !== key(bars[s].t)) { out.push([s, i - 1]); s = i }
   }
   return out
-}
-
-// ── CRP ──
-// 大周期每根的 σ：前 len 根 (收−开)/开 的总体标准差 × 这根的开盘价（Pine 的 ta.stdev(...)[1] * open，
-// lookahead 开：本期一开盘就定了，不重绘）。不够 len 根时 null。
-// Per-HTF-bar σ: population stdev of (close − open) / open over the previous len bars, times this
-// bar's open (Pine's ta.stdev(...)[1] * open with lookahead on: fixed at the period's open, no
-// repaint). Null until len bars exist.
-export function crpSigma(htf: Candle[], len: number): (number | null)[] {
-  const n = htf.length
-  const r = htf.map((b) => (b.o ? (b.c - b.o) / b.o : 0))
-  const out = new Array<number | null>(n).fill(null)
-  let s = 0
-  let s2 = 0
-  for (let j = 0; j < n; j++) {
-    // 此时窗口是 r[j-len .. j-1] / the window is r[j-len .. j-1] here
-    if (j >= len) {
-      const mean = s / len
-      const v = Math.max(0, s2 / len - mean * mean)
-      out[j] = Math.sqrt(v) * htf[j].o
-    }
-    s += r[j]; s2 += r[j] * r[j]
-    if (j - len >= 0) { s -= r[j - len]; s2 -= r[j - len] * r[j - len] }
-  }
-  return out
-}
-
-// 启用的倍数（镜像时加上负的），升序；同时记下每个来自第几级（配色、线型用）
-// Enabled multiples (plus negatives when mirrored), ascending, each with the level it came from (for colour and style)
-export function crpLevels(levels: { on: boolean; k: number }[], mirror: boolean): { k: number; j: number }[] {
-  const out: { k: number; j: number }[] = []
-  levels.forEach((l, j) => {
-    if (!l.on) return
-    out.push({ k: l.k, j })
-    if (mirror && l.k !== 0) out.push({ k: -l.k, j })
-  })
-  // 稳定排序，与原脚本的冒泡一致 / stable sort, matching the script's bubble sort
-  return out.map((x, i) => ({ ...x, i })).sort((a, b) => a.k - b.k || a.i - b.i).map(({ k, j }) => ({ k, j }))
 }
 
 // 大周期这一根什么时候收（下一根的开盘时间，UTC 秒）/ when the HTF bar holding t closes (the next one's open, UTC s)

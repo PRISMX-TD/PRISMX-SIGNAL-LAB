@@ -49,6 +49,18 @@ function NumIn({ value, min, max, float, onChange, label, wide }: { value: numbe
   )
 }
 
+// 短文字输入：失焦或回车才提交 / short text input, committed on blur or Enter
+function TextIn({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const [text, setText] = useState(value)
+  useEffect(() => { setText(value) }, [value])
+  const commit = () => { const t = text.slice(0, 24); if (t !== value) onChange(t) }
+  return (
+    <input className="ind-in wide" value={text} maxLength={24} aria-label={label}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+  )
+}
+
 function Row({ label, children, sub }: { label: ReactNode; children: ReactNode; sub?: boolean }) {
   return (
     <div className={`inde-row ${sub ? 'sub' : ''}`}>
@@ -140,6 +152,8 @@ export default function IndicatorEditor({ uid, layout, onChange, onSaveDefault, 
             const opts = symbols.includes(String(v)) ? symbols : [String(v), ...symbols]
             return <Row key={d.key} label={label}><Sel value={String(v)} label={label} onChange={(x) => setInput(d.key, x)} options={opts.map((o) => ({ v: o, label: o }))} /></Row>
           }
+          case 'text':
+            return <Row key={d.key} label={label}><TextIn value={String(v ?? '')} label={label} onChange={(x) => setInput(d.key, x)} /></Row>
           case 'ma':
             return <Row key={d.key} label={label}><Sel value={String(v)} label={label} onChange={(x) => setInput(d.key, x)} options={(d.options ?? ['sma', 'ema', 'wma', 'rma', 'hma', 'dema', 'tema', 'vwma', 'alma', 'lsma']).map((o) => ({ v: o, label: MA_LABEL[o] ?? o }))} /></Row>
           case 'source':

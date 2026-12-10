@@ -54,6 +54,7 @@ export function cleanInputs(type: string, raw: unknown): Inputs {
       }
       case 'select': out[d.key] = typeof v === 'string' && d.options.includes(v) ? v : d.def; break
       case 'symbol': out[d.key] = typeof v === 'string' && /^[A-Za-z0-9._#&-]{1,24}$/.test(v) ? v : d.def; break
+      case 'text': out[d.key] = typeof v === 'string' ? v.slice(0, 24) : d.def; break
     }
   }
   return out
