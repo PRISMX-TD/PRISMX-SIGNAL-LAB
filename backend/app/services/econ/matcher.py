@@ -53,9 +53,41 @@ _POLICY_RE = re.compile(r"\b(?:interest[\s_-]+rate[\s_-]+decision|rate[\s_-]+dec
 _CB_NAMES = {"snb", "rba", "rbnz", "boc", "boe", "boj", "ecb", "fed", "fomc", "pboc", "decision"}
 
 
+# 同义说法（2026-12-10 重放审计后加）：「Consumer Price Index / Inflation Rate」都是 CPI；「Growth Rate」不区分指标；
+# 「core core」（日本剔除食品能源）与「Final Consumption」（含政府）是独立指标，合成一个词，不能被拆开或丢掉。
+# Synonyms added after the replay audit: consumer price index / inflation rate = cpi; "growth" is filler;
+# "core core" and "final consumption" are distinct indicators, fused into one token so they can't be lost.
+_PHRASES = ((re.compile(r"\bcore[\s_-]+core\b"), " corecore "),
+            (re.compile(r"\bfinal[\s_-]+consumption\b"), " finalconsumption "),
+            (re.compile(r"\bconsumer[\s_-]+price[\s_-]+index\b|\bconsumer[\s_-]+prices?\b"), " cpi "),
+            (re.compile(r"\binflation[\s_-]+rate\b"), " cpi "))
+# 限定词：来源标题多出这些词而我们的名字里没有，就一定是另一个指标（「核心」「剔除…」「销售」「4 周均值」…），
+# 不管前值是否碰巧一致都不收。
+# Qualifiers: a source title carrying one of these that our name lacks is a different indicator, whatever the
+# previous value says.
+_QUALIFIERS = {"core", "corecore", "ex", "excl", "excluding", "less", "sales", "average", "finalconsumption",
+               "trimmed", "median", "weighted", "underlying", "goods", "services", "manufacturing", "private",
+               "government", "nonfarm", "ppi", "import", "export", "cpi", "pce", "deflator", "chain", "real",
+               "nominal", "harmonised", "hicp"}
+_PERIODS = {"mom", "yoy", "qoq", "annualized"}
+
+
 def tokens(text: str | None) -> set[str]:
-    text = re.sub(r"(\d+)[\s-]*years?\b", r"\1y", (text or "").lower())   # 「5 Year」→ 5y
+    # 下划线先换空格，词组规则的 \b 才认得出 measure 里的词 / underscores → spaces so \b sees measure words
+    text = re.sub(r"(\d+)[\s-]*years?\b", r"\1y", (text or "").lower().replace("_", " "))   # 「5 Year」→ 5y
     text = _POLICY_RE.sub(" policy ", text)
+    for rx, rep_ in _PHRASES:
+        text = rx.sub(rep_, text)
+    text = text.replace("m/m", " mm ").replace("y/y", " yy ").replace("q/q", " qq ")
+    text = text.replace("non-manufacturing", "services").replace("s&p", " ")
+    out = {_SYN.get(w, w) for w in re.split(r"[^a-z0-9]+", text) if w}
+    return {w for w in out if w not in _DROP and w != "growth"}
+
+
+def _legacy_tokens(text: str | None) -> set[str]:
+    """学到的对应表的键沿用最初的分词，改进匹配规则不会让已学到的 356 条失效。
+    Learned-map keys keep the original tokenisation so matching improvements don't orphan learned entries."""
+    text = re.sub(r"(\d+)[\s-]*years?\b", r"\1y", (text or "").lower())
     text = text.replace("m/m", " mm ").replace("y/y", " yy ").replace("q/q", " qq ")
     text = text.replace("non-manufacturing", "services").replace("s&p", " ")
     out = {_SYN.get(w, w) for w in re.split(r"[^a-z0-9]+", text) if w}
@@ -63,7 +95,7 @@ def tokens(text: str | None) -> set[str]:
 
 
 def title_key(title: str | None) -> str:
-    return " ".join(sorted(tokens(title)))
+    return " ".join(sorted(_legacy_tokens(title)))
 
 
 def num(x) -> float | None:
@@ -106,7 +138,7 @@ def _their_prev(e: dict) -> float | None:
     return e["revised"] if e["revised"] is not None else e["previous"]
 
 
-def _score(measure_tokens: set[str], e: dict) -> tuple[float, int]:
+def _score(measure_tokens: set[str], e: dict, veto: bool = True) -> tuple[float, int]:
     want = set(measure_tokens)
     have = tokens(e["title"])
     # 「1y」：一年期标题常不写年份 / one-year titles often carry no year
@@ -116,6 +148,11 @@ def _score(measure_tokens: set[str], e: dict) -> tuple[float, int]:
     if "policy" in want:
         have = have - (_CB_NAMES - want)   # 央行简称不算多出来的词 / bank acronyms aren't extra words
     if not want or not have:
+        return 0.0, 99
+    extra = have - want
+    # 多出限定词、或周期不同（月率 vs 年率）→ 另一个指标 / extra qualifier or a different period → other indicator
+    # 学习时不否决：那边要求同一时刻、数值相同且唯一，本身就够严 / learning skips the veto (same moment + same value + unique)
+    if veto and (extra & _QUALIFIERS or ((have & _PERIODS) and (want & _PERIODS) and not (have & want & _PERIODS))):
         return 0.0, 99
     return len(want & have) / len(want), len(have - want)
 
@@ -173,6 +210,32 @@ def _match_source(country, at, value, events, src, learned_keys) -> tuple[float 
     return None, "no_previous"
 
 
+# 量级换算（2026-12-10 重放审计）：来源常把「千」写成「百万」（JOLTS 7.739 对我们 7739，新屋销售 0.701 对 701），
+# 前值核对因此失败、一直补不上。只对非百分比 / 指数 / 比率的项，且只在「换算后前值对得上」时才换算。
+# Scale fix: sources often quote thousands as millions (JOLTS 7.739 vs our 7739). Only for non-percent figures,
+# and only when the scaled previous matches ours.
+_SCALES = (1000.0, 0.001, 1e6, 1e-6)
+_NO_SCALE_UNITS = {"percent", "index", "ratio", "points"}
+
+
+def rescale(events: list[dict], value: dict) -> list[dict]:
+    ours = num(value.get("previous"))
+    if ours is None or ours == 0 or (value.get("unit") or "") in _NO_SCALE_UNITS:
+        return events
+    out = []
+    for e in events:
+        tp = [p for p in (e.get("previous"), e.get("revised")) if p is not None]
+        if e.get("actual") is None or not tp or any(same(ours, p) for p in tp):
+            out.append(e)
+            continue
+        f = next((f for f in _SCALES if any(same(ours, p * f) for p in tp)), None)
+        if f is None:
+            out.append(e)
+            continue
+        out.append({**e, **{k: (e[k] * f if e.get(k) is not None else None) for k in ("actual", "previous", "revised")}})
+    return out
+
+
 REASON_ORDER = ("conflict", "prev_mismatch", "ambiguous", "no_previous", "no_candidate", "no_event")
 
 
@@ -180,6 +243,7 @@ def match(country: str, at: datetime, value: dict, events: list[dict],
           learned: dict | None = None) -> tuple[str | None, str, list[str]]:
     """返回 (公布值或 None, 原因, 采用的来源)。/ Returns (actual or None, reason, sources used)."""
     keys = set((learned or {}).get(f"{country}|{value.get('measure')}", []))
+    events = rescale(events, value)
     results: dict[str, float] = {}
     reasons: list[str] = []
     how: list[str] = []
@@ -216,7 +280,7 @@ def learn(country: str, at: datetime, value: dict, events: list[dict]) -> list[s
         for e in _near(country, at, events, src):
             if not same(e["actual"], actual):
                 continue
-            score, _ = _score(want, e)
+            score, _ = _score(want, e, veto=False)
             if score <= 0:
                 continue
             if score >= LEARN_MIN_SCORE or _prev_ok(ours_prev, e):

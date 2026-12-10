@@ -911,7 +911,7 @@ def test_policy_rate_matches_rate_decision_titles():
            matcher.make_event("fx", "SNB Monetary Policy Assessment", "CHE", at, None, None)]
     v = {"measure": "policy_rate", "unit": "percent", "previous": "0"}
     assert matcher.match("CHE", at, v, evs) == ("0", "agree", ["fx", "tv"])
-    assert sorted(matcher.learn("CHE", at, {**v, "actual": "0"}, evs)) == ["fx|policy snb", "tv|policy snb"]
+    assert sorted(matcher.learn("CHE", at, {**v, "actual": "0"}, evs)) == ["fx|decision interest snb", "tv|decision interest snb"]
     au = [matcher.make_event("tv", "RBA Cash Rate", "AUS", at, "4.6", "4.85")]
     assert matcher.match("AUS", at, {"measure": "cash_rate", "unit": "percent", "previous": "4.85"}, au)[0] == "4.6"
     assert matcher.match("AUS", at, {"measure": "policy_rate", "unit": "percent", "previous": "4.85"}, au)[0] == "4.6"
@@ -929,3 +929,50 @@ def test_policy_tokens_keep_other_rates_apart():
     evs = [matcher.make_event("tv", "ECB Interest Rate Decision", "EMU", at, "2.15", "2.15"),
            matcher.make_event("tv", "ECB Deposit Facility Rate", "EMU", at, "2.5", "2.5")]
     assert matcher.match("EMU", at, {"measure": "deposit_facility_rate", "unit": "percent", "previous": "2.5"}, evs)[0] == "2.5"
+
+
+# ---- 2026-12-10 重放审计里兜底补错的真实案例 / real wrong fills found by the replay audit ----
+
+def test_qualifier_words_never_ignored():
+    from app.services.econ import matcher
+    at = datetime(2026, 11, 25, 13, 30)
+    gdp = [matcher.make_event("tv", "GDP Sales QoQ 2nd Est", "USA", at, "2.6", "2.2"),
+           matcher.make_event("tv", "GDP Growth Rate QoQ 2nd Est", "USA", at, "4.3", "1.5")]
+    # 前值碰巧和「GDP Sales」一样也不能收；真正的 GDP 前值对不上 → 宁可不填
+    assert matcher.match("USA", at, {"measure": "gdp_qoq", "unit": "percent", "previous": "2.2"}, gdp)[0] is None
+    assert matcher.match("USA", at, {"measure": "gdp_qoq", "unit": "percent", "previous": "1.5"}, gdp)[0] == "4.3"
+    au = [matcher.make_event("tv", "GDP Final Consumption QoQ", "AUS", at, "0.6", "0.5")]
+    assert matcher.match("AUS", at, {"measure": "gdp_consumption_qoq", "unit": "percent", "previous": "0.5"}, au)[0] is None
+    assert matcher.match("AUS", at, {"measure": "gdp_final_consumption_qoq", "unit": "percent", "previous": "0.5"}, au)[0] == "0.6"
+    tk = [matcher.make_event("tv", "Tokyo Core CPI YoY", "JPN", at, "2.9", "2.6"),
+          matcher.make_event("tv", "Tokyo CPI Ex Food and Energy YoY", "JPN", at, "2.5", "2.6")]
+    assert matcher.match("JPN", at, {"measure": "core_core_cpi_yoy", "unit": "percent", "previous": "2.6"}, tk)[0] is None
+    jp = [matcher.make_event("fx", "National CPI ex Fresh Food (YoY)", "JPN", at, "2.2", "2.1"),
+          matcher.make_event("tv", "Inflation Rate YoY", "JPN", at, "2.3", "2.1"),
+          matcher.make_event("tv", "Inflation Rate MoM", "JPN", at, "0.5", "0.4")]
+    assert matcher.match("JPN", at, {"measure": "cpi_yoy", "unit": "percent", "previous": "2.1"}, jp)[0] == "2.3"
+    assert matcher.match("JPN", at, {"measure": "cpi_mom", "unit": "percent", "previous": "0.4"}, jp)[0] == "0.5"
+    rs = [matcher.make_event("tv", "Real Personal Spending MoM", "USA", at, "0.0", "0.1"),
+          matcher.make_event("tv", "Personal Spending MoM", "USA", at, "0.3", "0.6")]
+    assert matcher.match("USA", at, {"measure": "personal_spending_mom", "unit": "percent", "previous": "0.6"}, rs)[0] == "0.3"
+
+
+def test_learned_keys_keep_original_tokenisation():
+    from app.services.econ import matcher
+    assert matcher.title_key("Inflation Rate YoY") == "inflation yoy"
+    assert matcher.title_key("SNB Interest Rate Decision") == "decision interest snb"
+    assert matcher.title_key("GDP Growth Rate QoQ") == "gdp growth qoq"
+
+
+def test_thousands_vs_millions_rescaled_only_when_previous_confirms():
+    from app.services.econ import matcher
+    at = datetime(2026, 12, 1, 15, 0)
+    ev = [matcher.make_event("tv", "JOLTs Job Openings", "USA", at, "7.739", "7.525"),
+          matcher.make_event("fx", "JOLTS Job Openings", "USA", at, "7.739", "7.523", "7.525")]
+    v = {"measure": "job_openings", "unit": "thousands", "previous": "7525"}
+    assert matcher.match("USA", at, v, ev)[:2] == ("7739", "agree")
+    # 前值换算后也对不上 → 不换算、不填 / previous doesn't match at any scale → nothing
+    assert matcher.match("USA", at, {**v, "previous": "6100"}, ev)[0] is None
+    # 百分比不换算 / percentages are never rescaled
+    pct = [matcher.make_event("tv", "Inflation Rate YoY", "USA", at, "0.003", "0.0025")]
+    assert matcher.match("USA", at, {"measure": "cpi_yoy", "unit": "percent", "previous": "2.5"}, pct)[0] is None
