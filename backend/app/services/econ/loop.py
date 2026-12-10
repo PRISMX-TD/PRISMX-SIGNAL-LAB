@@ -184,6 +184,34 @@ _SOURCE_LABEL = {src: label for src, _, _, label in SOURCES}
 # 公布 15 分钟后仍补不上、重要度 ≥ 中的，列进「兜底未补」（运行状态 + 日志）
 # Medium+ figures still missing 15 minutes after release are reported as unfilled (status + log)
 UNFILLED_AFTER = timedelta(minutes=15)
+# 纠正 Narwhal 旧值（2026-12-10，Rex 批准）：只看公布后 24 小时内的、且至少两个兜底来源一致给出另一个数。
+# 超过 24 小时不碰——来源事后会把历史改成修正值（如 TradingView 的初请续请），那不是 Narwhal 错。
+# Correct stale Narwhal figures: only within 24 h of release and only when 2+ fallback sources agree on another
+# number. Older rows are left alone — sources later rewrite history with revisions.
+CORRECT_WINDOW = timedelta(hours=24)
+
+
+def correct_stale(db, rows: list[EconRelease], events: list[dict], learned: dict, now: datetime) -> list[str]:
+    """不提交。返回改了的组 / No commit. Returns the touched group keys."""
+    groups = []
+    for r in rows:
+        if r.at is None or r.at < now - CORRECT_WINDOW:
+            continue
+        for v in store.values_of(r):
+            ours = matcher.num(v.get("actual"))
+            if ours is None or v.get("source"):
+                continue
+            probe = {k: x for k, x in v.items() if k not in ("actual", "source")}
+            evs = mt5cal.pick_scale(events, probe, learned.get(f"{r.country}|{v.get('measure')}", []))
+            got, reason, srcs = matcher.match(r.country, r.at, probe, evs, learned)
+            if got is None or len(srcs) < 2 or matcher.same(float(got), ours):
+                continue
+            source = next(_SOURCE_LABEL[s] for s in (mt5cal.SRC, tradingview.SRC, fxstreet.SRC) if s in srcs)
+            if store.correct_actual(db, r, v["measure"], got, source):
+                logger.warning("econ: corrected stale Narwhal figure %s %s %s: %s -> %s (%s agree)",
+                               r.country, r.at, v.get("measure"), v.get("actual"), got, "+".join(srcs))
+                groups.append(r.group_key or "")
+    return [g for g in groups if g]
 UNFILLED_MAX = 40
 
 
@@ -263,6 +291,15 @@ def run_fallback(db, cfg: dict, now: datetime, force: bool = False) -> dict:
             db.rollback()
             logger.exception("econ fallback learning failed")
     filled, groups, unfilled = 0, set(), []
+    if learn_rows:
+        try:
+            fixed = correct_stale(db, learn_rows, events, learned, now)
+            if fixed:
+                filled += len(fixed)
+                groups.update(fixed)
+        except Exception:  # noqa: BLE001 — 纠正失败不能挡住补值 / correction must not block filling
+            db.rollback()
+            logger.exception("econ stale correction failed")
     for r in rows:
         for v in _missing_measures(r):
             evs = mt5cal.pick_scale(events, v, learned.get(f"{r.country}|{v.get('measure')}", []))

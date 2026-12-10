@@ -976,3 +976,44 @@ def test_thousands_vs_millions_rescaled_only_when_previous_confirms():
     # 百分比不换算 / percentages are never rescaled
     pct = [matcher.make_event("tv", "Inflation Rate YoY", "USA", at, "0.003", "0.0025")]
     assert matcher.match("USA", at, {"measure": "cpi_yoy", "unit": "percent", "previous": "2.5"}, pct)[0] is None
+
+
+# ---- 纠正 Narwhal 旧值（2026-12-10）/ correcting stale Narwhal figures ----
+
+def _mich(at, actual="51"):
+    return [{"measure": "consumer_sentiment_michigan", "unit": "index", "previous": "48", "actual": actual},
+            {"measure": "inflation_expectations_1y", "unit": "percent", "previous": "4.7", "actual": "4.3"}]
+
+
+def test_stale_narwhal_corrected_when_two_sources_agree_and_kept_across_syncs(enabled, monkeypatch):
+    db = enabled
+    at = NOW - timedelta(hours=2)
+    store.upsert_releases(db, [_release("m", at=at, name="Consumer confidence", status="published", values=_mich(at))], NOW)
+    db.commit()
+    monkeypatch.setattr(tradingview, "fetch_events", lambda *a: [_tv("Michigan Consumer Sentiment Final", at, 51.5, 48.0),
+                                                                 _tv("Michigan Inflation Expectations Final", at, 3.7, 4.7)])
+    monkeypatch.setattr(fxstreet, "fetch_events", lambda *a: [_fx("Michigan Consumer Sentiment Index", at, 51.5, 51.0)])
+    loop.run_fallback(db, store.get_settings(db), NOW, force=True)
+    vals = {v["measure"]: v for v in store.values_of(db.get(EconRelease, "m"))}
+    assert vals["consumer_sentiment_michigan"]["actual"] == "51.5"
+    assert vals["consumer_sentiment_michigan"]["corrected_from"] == "51"
+    assert vals["inflation_expectations_1y"]["actual"] == "4.3"        # 只有一个来源 → 不改 / one source only
+    # Narwhal 下次同步还是 51 → 保留纠正；Narwhal 自己改了 → 以它为准
+    store.upsert_releases(db, [_release("m", at=at, name="Consumer confidence", status="published", values=_mich(at))], NOW)
+    db.commit()
+    assert store.values_of(db.get(EconRelease, "m"))[0]["actual"] == "51.5"
+    store.upsert_releases(db, [_release("m", at=at, name="Consumer confidence", status="published", values=_mich(at, "51.6"))], NOW)
+    db.commit()
+    v0 = store.values_of(db.get(EconRelease, "m"))[0]
+    assert v0["actual"] == "51.6" and not v0.get("source")
+
+
+def test_old_rows_never_corrected(enabled, monkeypatch):
+    db = enabled
+    at = NOW - timedelta(hours=30)
+    store.upsert_releases(db, [_release("o", at=at, name="Consumer confidence", status="published", values=_mich(at))], NOW)
+    db.commit()
+    monkeypatch.setattr(tradingview, "fetch_events", lambda *a: [_tv("Michigan Consumer Sentiment Final", at, 51.5, 48.0)])
+    monkeypatch.setattr(fxstreet, "fetch_events", lambda *a: [_fx("Michigan Consumer Sentiment Index", at, 51.5, 48.0)])
+    loop.run_fallback(db, store.get_settings(db), NOW, force=True)
+    assert store.values_of(db.get(EconRelease, "o"))[0]["actual"] == "51"

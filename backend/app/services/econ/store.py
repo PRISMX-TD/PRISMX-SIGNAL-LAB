@@ -408,6 +408,14 @@ KEPT_SOURCES = (MANUAL, TRADINGVIEW, FXSTREET, MT5)
 CALENDAR_VERSION = shared_cache.SharedVersion("econ_calendar")
 
 
+# 纠正 Narwhal 的旧值（2026-12-10，Rex 批准）：Narwhal 偶尔留着初值不更新（如密歇根终值仍是初值 51，实际 51.5）。
+# 两个兜底来源一致给出另一个数时改用它，并在 corrected_from 记下 Narwhal 当时的值；之后同步时 Narwhal 还是那个
+# 旧数就保留纠正，Narwhal 自己改了（不管改成什么）就以 Narwhal 为准。
+# Correcting stale Narwhal figures: when two fallback sources agree on a different number we use it and remember
+# Narwhal's value in corrected_from; later syncs keep the correction while Narwhal still shows that same number.
+CORRECTED_FROM = "corrected_from"
+
+
 def _keep_manual_actuals(old: list[dict], new: list[dict]) -> list[dict]:
     manual = {v["measure"]: v for v in old if v.get("source") in KEPT_SOURCES and v.get("actual") not in (None, "")}
     if not manual:
@@ -417,8 +425,23 @@ def _keep_manual_actuals(old: list[dict], new: list[dict]) -> list[dict]:
         m = manual.get(v.get("measure"))
         if m is not None and v.get("actual") in (None, ""):
             v = {**{k: x for k, x in v.items() if k != "value_status"}, "actual": m["actual"], "source": m["source"]}
+        elif m is not None and m.get(CORRECTED_FROM) not in (None, "") and str(v.get("actual")) == str(m[CORRECTED_FROM]):
+            v = {**v, "actual": m["actual"], "source": m["source"], CORRECTED_FROM: m[CORRECTED_FROM]}
         out.append(v)
     return out
+
+
+def correct_actual(db: Session, row: EconRelease, measure: str, actual: str, source: str) -> bool:
+    """用兜底来源一致的值替换 Narwhal 的旧值（不提交）。/ Replace a stale Narwhal figure (no commit)."""
+    values = values_of(row)
+    target = next((v for v in values if v.get("measure") == measure), None)
+    if target is None or target.get("source") or target.get("actual") in (None, ""):
+        return False
+    target[CORRECTED_FROM] = target["actual"]
+    target["actual"] = actual
+    target["source"] = source
+    row.values_json = json.dumps(values, ensure_ascii=False)
+    return True
 
 
 def set_manual_actual(db: Session, row: EconRelease, measure: str, actual: str | None, now: datetime,
