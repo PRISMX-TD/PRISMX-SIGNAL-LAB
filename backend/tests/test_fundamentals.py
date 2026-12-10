@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from app.models import Candle, EconRelease
 from app.routers import fundamentals as router
 from app.services import shared_cache
-from app.services.fundamentals import scoring, service
+from app.services.fundamentals import scoring, service, sources
 
 NOW = datetime(2026, 12, 10, 12, 0)
 
@@ -189,3 +189,70 @@ def test_get_endpoint_admin_computes_on_first_open(db_session, monkeypatch, mem_
     assert out["ready"] is True and out["public"] is False
     with pytest.raises(HTTPException):
         asyncio.run(router.get_fundamentals(SimpleNamespace(role="user"), db_session))
+
+
+# ---- 免费数据源的解析 / source parsing (2026-12-10: CFTC zips, GDELT raw files) ----
+
+COT_TXT = ('"Market and Exchange Names","As of Date in Form YYMMDD","As of Date in Form YYYY-MM-DD",'
+           '"CFTC Contract Market Code","Open Interest (All)","Noncommercial Positions-Long (All)",'
+           '"Noncommercial Positions-Short (All)"\n'
+           '"GOLD - COMMODITY EXCHANGE INC.",261201,2026-12-01,088691,  349733,  205002,   53764\n'
+           '"SILVER - COMMODITY EXCHANGE INC.",261201,2026-12-01,084691,  150000,   60000,   20000\n'
+           '"WHEAT",261201,2026-12-01,001602,  1,  1,   1\n')
+
+
+def test_parse_cot_annual():
+    out = sources.parse_cot_annual(COT_TXT, {"088691", "084691"})
+    assert out["088691"] == [{"date": "2026-12-01", "oi": 349733.0, "long": 205002.0, "short": 53764.0}]
+    assert out["084691"][0]["long"] == 60000.0
+
+
+def test_cftc_cot_all_merges_two_years(monkeypatch):
+    def fake(year, codes):
+        if year == 2025:
+            return {"088691": [{"date": "2025-12-30", "oi": 1.0, "long": 1.0, "short": 0.0}], "084691": []}
+        return sources.parse_cot_annual(COT_TXT, codes)
+    monkeypatch.setattr(sources, "_cot_year", fake)
+    out = sources.cftc_cot_all(datetime(2026, 12, 10).date())
+    assert [r["date"] for r in out["XAUUSD"]] == ["2025-12-30", "2026-12-01"]
+    assert len(out["XAGUSD"]) == 1
+    monkeypatch.setattr(sources, "_cot_year", lambda year, codes: None)
+    assert sources.cftc_cot_all(datetime(2026, 12, 10).date()) is None
+
+
+def _gdelt_line(quad):
+    cols = ["x"] * 61
+    cols[29] = str(quad)
+    return "\t".join(cols)
+
+
+def test_count_conflict():
+    text = "\n".join([_gdelt_line(4), _gdelt_line(1), _gdelt_line(4), _gdelt_line(3), "short\tline"])
+    assert sources.count_conflict(text) == (2, 4)
+    assert sources.count_conflict("") is None
+
+
+def test_geo_backfill_and_series(db_session, monkeypatch):
+    now = datetime(2026, 12, 10, 12, 40)
+    wanted = service.geo_wanted(now)
+    assert wanted[0] == "20261210120000" and len(wanted) == 5 + 8 * (service.GEO_DAYS - 1)
+    calls = []
+
+    def fake_slot(stamp):
+        calls.append(stamp)
+        if stamp.endswith("030000"):
+            return None                               # 缺文件 → 记 [0, 0] 不再重试 / missing file
+        return (20, 100) if stamp >= "20261204" else (10, 100)
+    monkeypatch.setattr(service.sources, "gdelt_slot", fake_slot)
+    first = service.update_geo(db_session, now, budget=100)
+    db_session.commit()
+    assert first["fetched"] == 100
+    rest = service.update_geo(db_session, now, budget=1000)
+    db_session.commit()
+    assert rest["fetched"] == len(wanted) - 100 and rest["have"] == len(wanted)
+    assert service.update_geo(db_session, now)["fetched"] == 0      # 都取过了 / nothing left
+    assert len(calls) == len(wanted)
+    series = service.geo_series(db_session)
+    assert series[-1] == ("20261210", 20.0) and series[0][1] == 10.0
+    heat = scoring.geo_heat(series)
+    assert heat["ratio"] > 1.5 and heat["score"] == 1.0

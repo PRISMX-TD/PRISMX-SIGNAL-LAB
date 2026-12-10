@@ -215,7 +215,7 @@ def retail_contrarian(long_pct: float | None) -> float | None:
 
 
 def geo_heat(points: list[tuple[str, float]] | None) -> dict | None:
-    """近 7 天冲突新闻热度 / 之前 30 天的均值。/ Last-7-day conflict-news intensity vs the prior 30 days."""
+    """近 7 天冲突事件占比 / 之前 30 天的均值（GDELT）。/ Last-7-day conflict share vs the prior 30 days."""
     if not points or len(points) < 20:
         return None
     vals = [v for _, v in points]
@@ -223,7 +223,8 @@ def geo_heat(points: list[tuple[str, float]] | None) -> dict | None:
     if not prior or not sum(prior):
         return None
     ratio = (sum(recent) / len(recent)) / (sum(prior) / len(prior))
-    return {"ratio": round(ratio, 2), "asOf": points[-1][0], "score": clamp((ratio - 1.0) / 0.4)}
+    # 用的是「冲突事件占比」，平时只在 ±10% 内晃，升 25% 就算满分 / a share, normally within ±10%; +25% = full score
+    return {"ratio": round(ratio, 2), "asOf": points[-1][0], "score": clamp((ratio - 1.0) / 0.25)}
 
 
 def gold_silver_ratio(gold: list[float] | None, silver: list[float] | None) -> dict | None:

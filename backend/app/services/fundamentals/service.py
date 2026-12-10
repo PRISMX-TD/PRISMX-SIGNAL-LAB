@@ -40,6 +40,15 @@ SRC_TTL = 7 * 86400
 FRED_EVERY = 3600
 CFTC_EVERY = 6 * 3600
 GDELT_EVERY = 3600
+# GDELT 冲突热度：自己攒一条日序列。每天抽 8 个 15 分钟文件（UTC 0/3/…/21 点），留 38 天（算「近 7 天 vs
+# 之前 30 天」够用）；首次上线一次最多补 80 个文件（约 80 × 60 KB），4 个小时内补齐。
+# GDELT conflict heat: our own daily series from 8 sampled 15-minute files per day, 38 days kept; the first
+# backfill fetches at most 80 files per pass (~80 x 60 KB) and completes within ~4 hourly passes.
+GEO_KEY = "fundamentals_geo"
+GEO_DAYS = 38
+GEO_SAMPLE_HOURS = (0, 3, 6, 9, 12, 15, 18, 21)
+GEO_FETCH_BUDGET = 80
+GEO_PUBLISH_LAG_MIN = 30
 COMPUTE_EVERY = 900
 LOOP_SECONDS = 60
 CANDLE_BARS = 270
@@ -56,6 +65,7 @@ SOURCE_CREDITS = [
 
 _last_compute = 0.0
 _last_version: str | None = None
+_last_geo = 0.0
 
 
 def utcnow() -> datetime:
@@ -106,15 +116,85 @@ def _cached(key: str, every: int, fetch, force: bool = False):
     return None
 
 
-def load_sources(force: bool = False) -> dict:
-    today = sources.utc_today()
+def _load_json_setting(db, key: str) -> dict:
+    row = db.query(PlatformSetting).filter(PlatformSetting.key == key).first()
+    try:
+        data = json.loads(row.value) if row else {}
+    except (ValueError, TypeError):
+        data = {}
+    return data if isinstance(data, dict) else {}
+
+
+def geo_wanted(now: datetime) -> list[str]:
+    """近 GEO_DAYS 天每天 8 个抽样时刻（UTC 0、3、…、21 点）里已经发布了的那些，新的在前。
+    The 8 daily sample slots over the last GEO_DAYS days that are already published, newest first."""
+    out = []
+    ready = now - timedelta(minutes=GEO_PUBLISH_LAG_MIN)
+    day = ready.replace(hour=0, minute=0, second=0, microsecond=0)
+    for d in range(GEO_DAYS):
+        base = day - timedelta(days=d)
+        for h in reversed(GEO_SAMPLE_HOURS):
+            t = base + timedelta(hours=h)
+            if t <= ready:
+                out.append(t.strftime("%Y%m%d%H%M%S"))
+    return out
+
+
+def update_geo(db, now: datetime, budget: int = GEO_FETCH_BUDGET) -> dict:
+    """补取还没取过的抽样文件（每次最多 budget 个，新的优先），结果存 platform_settings。不提交。
+    取不到的（GDELT 偶尔缺文件）记成 [0, 0]，不再重试。
+    Fetch missing sample files (at most `budget`, newest first) into platform_settings. No commit.
+    Files that fail are stored as [0, 0] and not retried."""
+    store = _load_json_setting(db, GEO_KEY)
+    raw = store.get("slots")
+    slots: dict = raw if isinstance(raw, dict) else {}
+    wanted = geo_wanted(now)
+    keep = set(wanted)
+    slots = {k: v for k, v in slots.items() if k in keep}
+    todo = [s for s in wanted if s not in slots][:budget]
+    for stamp in todo:
+        got = sources.gdelt_slot(stamp)
+        slots[stamp] = list(got) if got else [0, 0]
+    if todo or len(slots) != len(raw or {}):
+        set_setting(db, GEO_KEY, {"slots": slots})
+    return {"fetched": len(todo), "have": len(slots), "wanted": len(wanted)}
+
+
+def geo_series(db) -> list[tuple[str, float]] | None:
+    """每天的实质冲突占比（%），至少有 2 个有效抽样的日子才算。/ Daily material-conflict share (%)."""
+    slots = (_load_json_setting(db, GEO_KEY).get("slots") or {})
+    days: dict[str, list[int]] = {}
+    for stamp, v in slots.items():
+        try:
+            c, t = int(v[0]), int(v[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if t <= 0:
+            continue
+        acc = days.setdefault(stamp[:8], [0, 0, 0])
+        acc[0] += c
+        acc[1] += t
+        acc[2] += 1
+    out = [(d, round(a[0] / a[1] * 100, 3)) for d, a in sorted(days.items()) if a[2] >= 2]
+    return out or None
+
+
+def load_sources(db, force: bool = False, now: datetime | None = None) -> dict:
+    now = now or utcnow()
+    today = now.date()
     fred = _cached("fund:src:fred", FRED_EVERY, lambda: sources.fred_all(today), force) or {}
     fred = {k: [tuple(x) for x in v] for k, v in fred.items()}
-    cot = {sym: _cached(f"fund:src:cftc:{sym}", CFTC_EVERY, lambda c=code: sources.cftc_cot(c), force)
-           for sym, code in sources.CFTC_CODES.items()}
-    geo = _cached("fund:src:gdelt", GDELT_EVERY, sources.gdelt_geo, force)
-    geo = [tuple(x) for x in geo] if geo else None
-    return {"fred": fred, "cot": cot, "geo": geo}
+    cot = _cached("fund:src:cftc", CFTC_EVERY, lambda: sources.cftc_cot_all(today), force) or {}
+    global _last_geo
+    if force or time.time() - _last_geo >= GDELT_EVERY:
+        try:
+            update_geo(db, now)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("GDELT update failed")
+        _last_geo = time.time()
+    return {"fred": fred, "cot": cot, "geo": geo_series(db)}
 
 
 # ---- 库里的数据 / data from our DB ----
@@ -175,7 +255,7 @@ def retail_longs() -> dict[str, float]:
 
 def compute(db, now: datetime | None = None, src: dict | None = None) -> dict:
     now = now or utcnow()
-    src = src if src is not None else load_sources()
+    src = src if src is not None else load_sources(db, now=now)
     rows = econ_rows(db, now)
     closes = daily_closes(db)
     retail = retail_longs()
@@ -196,7 +276,7 @@ def compute(db, now: datetime | None = None, src: dict | None = None) -> dict:
         total = scoring.combine(factors)
         symbols.append({"symbol": sym, "status": "ok", **total, "factors": factors,
                         "drivers": scoring.drivers(factors)})
-    cot_dates = [r[-1]["date"] for r in src["cot"].values() if r]
+    cot_dates = [rows[-1]["date"] for rows in src["cot"].values() if rows]
     return {
         "updatedAt": now.isoformat() + "Z",
         "symbols": symbols,
@@ -244,7 +324,7 @@ def run_once(force_sources: bool = False) -> dict:
     global _last_compute
     db = SessionLocal()
     try:
-        src = load_sources(force=force_sources)
+        src = load_sources(db, force=force_sources)
         result = compute(db, src=src)
         shared_cache.set_json(LATEST_KEY, result, LATEST_TTL)
         save_history(db, result)
