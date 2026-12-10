@@ -2,6 +2,7 @@
 // Shared calendar helpers for the admin calendar and the dashboard today card.
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { subscribeEconUpdate } from '../../../api/econEvents'
 import type { EconGroup, EconValue } from '../../../api/econTypes'
 import { measureZh, releaseZh } from './econNamesZh'
 
@@ -63,10 +64,24 @@ export function useEconAutoRefresh(items: readonly EconGroup[] | null | undefine
     const onVisible = () => {
       if (document.visibilityState === 'visible' && Date.now() - state.current.last > ECON_HOT_REFRESH_MS) run()
     }
+    // 后端补上公布值时的 WS 信号（2026-12-10）：立刻拉，不等轮询。错开 0~1.5 秒，别让全站同一瞬间一起打后端。
+    // WS signal that a figure landed: fetch now instead of waiting for the poll, jittered 0–1.5 s so
+    // every open tab doesn't hit the backend in the same instant.
+    let pushTimer: number | undefined
+    const onPush = () => {
+      if (document.visibilityState !== 'visible' || pushTimer !== undefined) return
+      pushTimer = window.setTimeout(() => {
+        pushTimer = undefined
+        run()
+      }, Math.random() * 1_500)
+    }
+    const unsubscribe = subscribeEconUpdate(onPush)
     const id = window.setInterval(tick, 5_000)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       window.clearInterval(id)
+      if (pushTimer !== undefined) window.clearTimeout(pushTimer)
+      unsubscribe()
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [])

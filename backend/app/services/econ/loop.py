@@ -33,7 +33,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.database import SessionLocal
 from app.models import EconPreview, EconRelease
 from app.services import push_dispatch, shared_state
-from app.services.econ import deepseek, fxstreet, matcher, narwhal, previews, rules, store, tradingview
+from app.services.econ import deepseek, fxstreet, matcher, mt5cal, narwhal, previews, rules, store, tradingview
 
 logger = logging.getLogger("prismx.econ")
 
@@ -113,6 +113,8 @@ def run_checks(db, cfg: dict, now: datetime) -> dict:
         balance = res.balance if res.balance is not None else balance
         stats = store.upsert_releases(db, res.releases, now)
         db.commit()
+        if stats.get("newActuals"):
+            store.CALENDAR_VERSION.bump()
         previews.apply_outcomes(db, stats["actualGroups"], now)
     for r in due:
         db.refresh(r)
@@ -173,8 +175,12 @@ def is_hot(db, cfg: dict, now: datetime) -> bool:
 
 # 兜底来源（2026-12-05）：TradingView + FXStreet，各自失败不影响另一个；匹配在 econ/matcher.py
 # Fallback sources: TradingView + FXStreet, each failing independently; matching in econ/matcher.py
+# 2026-12-10 加第三个：MT5 日历（行情 EA 推上来，读的是共享缓存，不发网络请求；见 econ/mt5cal.py）
+# 2026-12-10 adds a third: the MT5 calendar pushed by the feed EA (reads the shared cache, no network)
 SOURCES = ((tradingview.SRC, tradingview, tradingview.TradingViewError, store.TRADINGVIEW),
-           (fxstreet.SRC, fxstreet, fxstreet.FXStreetError, store.FXSTREET))
+           (fxstreet.SRC, fxstreet, fxstreet.FXStreetError, store.FXSTREET),
+           (mt5cal.SRC, mt5cal, mt5cal.MT5CalendarError, store.MT5))
+_SOURCE_LABEL = {src: label for src, _, _, label in SOURCES}
 # 公布 15 分钟后仍补不上、重要度 ≥ 中的，列进「兜底未补」（运行状态 + 日志）
 # Medium+ figures still missing 15 minutes after release are reported as unfilled (status + log)
 UNFILLED_AFTER = timedelta(minutes=15)
@@ -259,13 +265,16 @@ def run_fallback(db, cfg: dict, now: datetime, force: bool = False) -> dict:
     filled, groups, unfilled = 0, set(), []
     for r in rows:
         for v in _missing_measures(r):
-            actual, reason, srcs = matcher.match(r.country, r.at, v, events, learned)
+            evs = mt5cal.pick_scale(events, v, learned.get(f"{r.country}|{v.get('measure')}", []))
+            actual, reason, srcs = matcher.match(r.country, r.at, v, evs, learned)
             if actual is None:
                 if full and r.importance >= rules.MEDIUM and r.at <= now - UNFILLED_AFTER:
                     unfilled.append({"id": r.id, "at": r.at.isoformat() + "Z", "country": r.country,
                                      "name": r.name, "measure": v.get("measure"), "reason": reason})
                 continue
-            source = store.TRADINGVIEW if tradingview.SRC in srcs else store.FXSTREET
+            # 多个来源一致时记 MT5 > TradingView > FXStreet（MT5 最先有值）/ label preference when sources agree
+            source = next((_SOURCE_LABEL[s] for s in (mt5cal.SRC, tradingview.SRC, fxstreet.SRC) if s in srcs),
+                          store.FXSTREET)
             store.set_manual_actual(db, r, v["measure"], actual, now, source=source)
             filled += 1
             if r.group_key:
@@ -274,6 +283,7 @@ def run_fallback(db, cfg: dict, now: datetime, force: bool = False) -> dict:
         db.commit()
         previews.apply_outcomes(db, sorted(groups), now)
         db.commit()
+        store.CALENDAR_VERSION.bump()
         logger.info("econ fallback filled %d figures in %d groups", filled, len(groups))
     status = {"tvLastAt": now.isoformat() + "Z", "tvLastMissing": len(rows), "tvLastFilled": filled,
               "tvError": None, "tvErrorAt": None}
@@ -288,6 +298,54 @@ def run_fallback(db, cfg: dict, now: datetime, force: bool = False) -> dict:
 
 
 run_tradingview = run_fallback   # 旧名字 / old name
+
+
+# EA 推来新公布值时当场补（2026-12-10）。范围：这批事件时刻 ±10 分钟内、已到公布时间（留 2 分钟时钟差）、
+# 还缺公布值的项。只用这批 MT5 事件 + 学到的对应表；对不上就不填，留给后台循环的完整兜底。
+# Fill on the spot when the EA pushes new actuals: rows within ±10 min of the pushed events, already due
+# (2-minute clock grace), still missing a figure. Only these MT5 events plus the learned map are used.
+FILL_NOW_GRACE = timedelta(minutes=2)
+
+
+def fill_now(db, raw_items: list[dict], now: datetime) -> dict:
+    cfg = store.get_settings(db)
+    if not cfg["enabled"]:
+        return {"filled": 0, "skipped": "disabled"}
+    events = [e for e in mt5cal.events_from(raw_items, cfg["countries"]) if e["actual"] is not None]
+    times = [e["at"] for e in events if e["at"] is not None]
+    if not times:
+        return {"filled": 0}
+    lo = min(times) - matcher.TIME_TOLERANCE
+    hi = min(max(times) + matcher.TIME_TOLERANCE, now + FILL_NOW_GRACE)
+    rows = (db.query(EconRelease)
+            .filter(EconRelease.at.isnot(None), EconRelease.at >= lo, EconRelease.at <= hi,
+                    EconRelease.status != "cancelled", EconRelease.values_json != "[]",
+                    EconRelease.country.in_(cfg["countries"]))
+            .all())
+    learned = store.learned_map(db)
+    filled, groups, missed = 0, set(), []
+    for r in rows:
+        for v in _missing_measures(r):
+            evs = mt5cal.pick_scale(events, v, learned.get(f"{r.country}|{v.get('measure')}", []))
+            actual, reason, _ = matcher.match(r.country, r.at, v, evs, learned)
+            if actual is None:
+                if reason not in ("no_event", "no_candidate"):
+                    missed.append(f"{r.country} {v.get('measure')} ({reason})")
+                continue
+            store.set_manual_actual(db, r, v["measure"], actual, now, source=store.MT5)
+            filled += 1
+            if r.group_key:
+                groups.add(r.group_key)
+    if filled:
+        db.commit()
+        previews.apply_outcomes(db, sorted(groups), now)
+        db.commit()
+        store.CALENDAR_VERSION.bump()
+        logger.info("econ mt5 push filled %d figures in %d groups", filled, len(groups))
+    if missed:
+        logger.info("econ mt5 push left unfilled: %s", ", ".join(missed[:10]))
+    store.update_status(mt5LastFillAt=now.isoformat() + "Z", mt5LastFilled=filled)
+    return {"filled": filled, "groups": len(groups)}
 
 
 # 红色数据提醒：公布前 30 分钟以内、还没推过的就推（2026-11-23，rev 54）。同一时刻的几条合成一条。

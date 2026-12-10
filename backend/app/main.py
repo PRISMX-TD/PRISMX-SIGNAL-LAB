@@ -508,6 +508,7 @@ app.include_router(admin_econ.router, prefix=settings.API_PREFIX, dependencies=[
 # 用户端只读日历（2026-11-21 对登录用户开放；设置、同步、生成预案仍只在管理接口）
 # Read-only calendar for signed-in users; settings, sync and generation stay on the admin router
 app.include_router(econ.router, prefix=settings.API_PREFIX)
+app.include_router(econ.feed_router, prefix=settings.API_PREFIX)   # EA 推 MT5 日历 / EA-pushed MT5 calendar
 app.include_router(automation.router, prefix=settings.API_PREFIX)
 app.include_router(sentiment.router, prefix=settings.API_PREFIX)
 app.include_router(site.router, prefix=settings.API_PREFIX)

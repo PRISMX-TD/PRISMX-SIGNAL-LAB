@@ -400,7 +400,12 @@ MANUAL = "manual"
 # Actuals filled from the TradingView fallback are kept the same way until Narwhal has one
 TRADINGVIEW = "tradingview"
 FXSTREET = "fxstreet"   # 2026-12-05 起第二个兜底来源 / second fallback source
-KEPT_SOURCES = (MANUAL, TRADINGVIEW, FXSTREET)
+MT5 = "mt5"             # 2026-12-10 起：行情 EA 推来的 MT5 日历（econ/mt5cal.py）/ MT5 calendar via the feed EA
+KEPT_SOURCES = (MANUAL, TRADINGVIEW, FXSTREET, MT5)
+
+# 用户端日历缓存的跨 worker 版本号（2026-12-10）：补上公布值就 bump，各 worker 的 15 秒缓存立刻作废。
+# Cross-worker version for the user calendar cache: bumped whenever an actual lands.
+CALENDAR_VERSION = shared_cache.SharedVersion("econ_calendar")
 
 
 def _keep_manual_actuals(old: list[dict], new: list[dict]) -> list[dict]:

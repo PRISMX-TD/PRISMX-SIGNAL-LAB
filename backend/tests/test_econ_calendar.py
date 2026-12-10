@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from app.models import EconPreview, EconRelease, PlatformSetting, User
 from app.routers import admin_econ
-from app.services.econ import deepseek, fxstreet, loop, matcher, narwhal, previews, rules, store, tradingview
+from app.services.econ import deepseek, fxstreet, loop, matcher, mt5cal, narwhal, previews, rules, store, tradingview
 
 NOW = datetime(2026, 11, 20, 12, 0)
 
@@ -56,6 +56,7 @@ def _no_tradingview(monkeypatch):
     # 不发外部请求：TradingView 兜底默认返回空 / no outbound call: the fallback sees no events
     monkeypatch.setattr(tradingview, "fetch_events", lambda *a, **k: [])
     monkeypatch.setattr(fxstreet, "fetch_events", lambda *a, **k: [])
+    monkeypatch.setattr(mt5cal, "fetch_events", lambda *a, **k: [])
     monkeypatch.setattr(store, "_seed_cache", {})
     loop._last_tv.update(hot=0.0, recent=0.0, old=0.0)
 

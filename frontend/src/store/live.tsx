@@ -14,6 +14,7 @@ import { showFallbackNotification } from '../utils/fallbackNotify'
 import { emitChartDrawingsUpdate } from '../utils/chartDrawingsEvents'
 import { emitChartLayoutsUpdate } from '../components/charts/layout/layoutEvents'
 import { emitChartAlertFired, emitChartAlertsUpdate } from '../utils/chartAlertEvents'
+import { notifyEconUpdate } from '../api/econEvents'
 import { isAppHidden, onForeground, APP_BACKGROUND_EVENT, APP_FOREGROUND_EVENT } from '../utils/appVisibility'
 import { usePollWhileVisible } from '../utils/usePollWhileVisible'
 import { mergeOrderSnapshot, upsertOrderList } from './orderMerge'
@@ -797,6 +798,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         break
       case 'ANNOUNCEMENT_NEW':
         setAnnouncementTick((n) => n + 1)
+        break
+      case 'ECON_UPDATE':
+        // 财经日历补上了公布值：帧里不带内容，日历视图各自重拉（api/econEvents.ts）
+        // A calendar figure landed; payload-free, each calendar view refetches (api/econEvents.ts)
+        notifyEconUpdate()
         break
       case 'NOTIFICATION_NEW':
         // 帧里不带内容，只是「去重拉一次」的信号——渲染字段由 /notifications/feed
