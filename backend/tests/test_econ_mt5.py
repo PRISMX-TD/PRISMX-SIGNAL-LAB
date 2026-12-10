@@ -81,6 +81,17 @@ def _values(db, rid):
     return {v["measure"]: v for v in store.values_of(db.get(EconRelease, rid))}
 
 
+def test_title_comes_from_the_english_event_code_not_the_localised_name():
+    raw = {**_raw(1, "国内生产总值季率 q/q", 0.4, 0.4), "code": "gross-domestic-product-qq"}
+    assert mt5cal.normalize(raw)[0]["title"] == "gdp qq"
+    gdp = {"measure": "gdp_qoq", "unit": "percent", "consensus": "0.4", "previous": "0.4"}
+    assert matcher.match("USA", AT, gdp, mt5cal.normalize(raw))[0] == "0.4"
+    rate = {**_raw(2, "美联储利率决议", 4.25, 4.0), "code": "fed-interest-rate-decision"}
+    pr = {"measure": "policy_rate", "unit": "percent", "consensus": "4.25", "previous": "4"}
+    assert matcher.match("USA", AT, pr, mt5cal.normalize(rate))[0] == "4.25"
+    assert mt5cal.title_of(_raw(3, "Some Name", 1, 1)) == "Some Name"   # 没有 code 才用 name / name only without code
+
+
 def test_normalize_adds_scaled_copies_and_drops_unknown_countries():
     ev = mt5cal.normalize(_raw(1, "Initial Jobless Claims", 192, 181, mult=3))
     assert [(e["title"], e["actual"], e["previous"], e["country"]) for e in ev] == [

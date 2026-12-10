@@ -61,6 +61,23 @@ def _scaled(x, power: int):
     return None if v is None else v * (10.0 ** power)
 
 
+# 名字用 MT5 的 event_code（英文、与终端界面语言无关），不用 name：终端是中文界面时 name 是中文，
+# 匹配器的分词只认英文，会一个都对不上（2026-12-10 上线后实测）。几个长写法换成 Narwhal 用的短写法。
+# Titles come from MT5's event_code (English, independent of the terminal language), not name: on a
+# Chinese terminal name is Chinese and the tokenizer matches nothing (seen live on 2026-12-10).
+_CODE_SYN = (("gross-domestic-product", "gdp"), ("consumer-price-index", "cpi"), ("producer-price-index", "ppi"),
+             ("interest-rate-decision", "policy-rate-decision"), ("cash-rate-decision", "policy-rate-decision"))
+
+
+def title_of(raw: dict) -> str:
+    code = str(raw.get("code") or "").strip().lower()
+    if not code:
+        return str(raw.get("name") or "")
+    for a, b in _CODE_SYN:
+        code = code.replace(a, b)
+    return code.replace("-", " ")
+
+
 def normalize(raw: dict) -> list[dict]:
     """一条 EA 推来的数值 → matcher 事件。mult > 0 时三份（按显示、乘回去、除下去），标题相同、key 不同
     （key 带 ~xN / ~dN，学到的对应关系能分清是哪一份）；匹配前用 pick_scale 每条只留一份。
@@ -72,7 +89,7 @@ def normalize(raw: dict) -> list[dict]:
     at = _at(raw.get("time"))
     if country is None or at is None:
         return []
-    name = str(raw.get("name") or "")
+    name = title_of(raw)
     vid = str(raw.get("id") or "")
     base = matcher.make_event(SRC, name, country, at, raw.get("actual"), raw.get("prev"), raw.get("revised"))
     base.update(mtid=vid, scale=0)
