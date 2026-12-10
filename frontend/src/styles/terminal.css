@@ -771,6 +771,13 @@
 /* 品种图标是 SVG 圆形，自带形状和底色 / the symbol logo is a round SVG with its own fill */
 .term-pr-id svg.sym-ava { display: block; border-radius: 0; background: none; }
 .term-pr-id b { font: 600 13px var(--font-mono); color: var(--text-strong); }
+/* 行首品种可点：点了把图表切到该品种。按钮去掉默认样式，只在悬停/聚焦时给名字一点反馈。
+   The row symbol is clickable (switches the chart); a bare button with a hover/focus cue on the name. */
+.term-pr-sym { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0; margin: 0;
+  border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 4px; }
+.term-pr-sym b { transition: color var(--dur-fast) var(--ease-out); }
+.term-pr-sym:hover b { color: var(--purple-hi); text-decoration: underline; text-underline-offset: 3px; }
+.term-pr-sym:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: 2px; }
 .term-tag {
   display: inline-flex;
   align-items: center;

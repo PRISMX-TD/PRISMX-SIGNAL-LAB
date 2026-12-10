@@ -55,6 +55,9 @@ interface Props {
   accountLabel?: string
   // 打开时落在哪个页签（手机抽屉下完挂单直接看挂单）/ the tab to open on
   initialTab?: Tab
+  // 点行首的品种（图标 + 名字）把图表切到该品种；不传则品种只是文字。
+  // Clicking a row's symbol (logo + name) switches the chart to it; omitted = plain text.
+  onSymbol?: (symbol: string) => void
 }
 
 type Tab = 'positions' | 'orders' | 'history'
@@ -97,7 +100,7 @@ const FRESH_GRACE_MS = 3000
 // Sentinel busyId for the in-flight close-all (other values are p-<ticket> / o-<id>).
 const CLOSE_ALL_ID = 'close-all'
 
-function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, className = '', mt5Login = null, accountLabel = '', initialTab = 'positions' }: Props) {
+function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, className = '', mt5Login = null, accountLabel = '', initialTab = 'positions', onSymbol }: Props) {
   const { t } = useTranslation()
   // 首帧持仓还没到时显示骨架而不是「暂无持仓」，见 live.tsx 的 positionsLoaded。
   // Skeleton rather than "no positions" until the first frame; see positionsLoaded.
@@ -471,6 +474,29 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
     }
   }
 
+  // 行首品种：传了 onSymbol 就是按钮，点了切图表；否则保持原来的纯文字。
+  // The row's symbol: a button that switches the chart when onSymbol is given, plain text otherwise.
+  const symId = (symbol: string) => {
+    const inner = (
+      <>
+        <SymbolLogo symbol={symbol} size={20} className="sym-ava" />
+        <b>{displaySymbol(symbol)}</b>
+      </>
+    )
+    if (!onSymbol) return inner
+    return (
+      <button
+        type="button"
+        className="term-pr-sym"
+        title={String(t('charts.dock.openChart', { symbol: displaySymbol(symbol) }))}
+        aria-label={String(t('charts.dock.openChart', { symbol: displaySymbol(symbol) }))}
+        onClick={() => onSymbol(symbol)}
+      >
+        {inner}
+      </button>
+    )
+  }
+
   const fmt = (n: number | null | undefined, digits: number) => (n == null ? EMPTY : n.toFixed(digits))
   const Cell = ({ k, v, tone, area }: { k: string; v: string; tone?: 'up' | 'down'; area: string }) => (
     <div className={area}>
@@ -602,8 +628,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                 <Fragment key={p.ticket ?? `${p.symbol}-${p.side}-${p.entryPrice ?? i}`}>
                   <div className={`term-pr${rowReveal ? ' is-in' : ''} ${isOpen ? 'open' : ''} ${isClosing ? 'closing' : ''} ${isFresh ? 'fresh' : ''}`} style={rowReveal ? { animationDelay: `${Math.min(i, 5) * 30}ms` } : undefined}>
                     <div className="term-pr-id">
-                      <SymbolLogo symbol={p.symbol} size={20} className="sym-ava" />
-                      <b>{displaySymbol(p.symbol)}</b>
+                      {symId(p.symbol)}
                       <span className={`term-tag ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? t('charts.dock.buy') : t('charts.dock.sell')} {p.volume.toFixed(2)}</span>
                     </div>
                     <Cell area="c-e" k={String(t('charts.dock.colEntry'))} v={fmt(p.entryPrice, d)} />
@@ -714,8 +739,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                 <Fragment key={`q-${o.login ?? ''}-${o.ticket}`}>
                 <div className={`term-pr pend q${rowReveal ? ' is-in' : ''} ${qOpen ? 'open' : ''}`} style={rowReveal ? { animationDelay: `${Math.min(i, 5) * 30}ms` } : undefined}>
                   <div className="term-pr-id">
-                    <SymbolLogo symbol={o.symbol} size={20} className="sym-ava" />
-                    <b>{displaySymbol(o.symbol)}</b>
+                    {symId(o.symbol)}
                     <span className={`term-tag ${isBuy ? 'buy' : 'sell'}`}>
                       {t(`order.pending.type.${o.type}`)} {o.volume.toFixed(2)}
                     </span>
@@ -756,8 +780,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
               return (
                 <div key={o.id} className={`term-pr pend${rowReveal ? ' is-in' : ''}`} style={rowReveal ? { animationDelay: `${Math.min(pendingOrders.length + i, 5) * 30}ms` } : undefined}>
                   <div className="term-pr-id">
-                    <SymbolLogo symbol={o.symbol} size={20} className="sym-ava" />
-                    <b>{displaySymbol(o.symbol)}</b>
+                    {symId(o.symbol)}
                     <span className={`term-tag ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? t('charts.dock.buy') : t('charts.dock.sell')} {o.volume.toFixed(2)}</span>
                   </div>
                   <div className="c-st"><span className="term-tag pending">{t('charts.dock.pending')}</span></div>

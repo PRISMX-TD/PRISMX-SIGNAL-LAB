@@ -809,6 +809,7 @@
       "noPositions": "No open positions",
       "noOrders": "No pending orders",
       "noPositionsHint": "Place an order with the ticket; filled positions show up here.",
+      "openChart": "Open {{symbol}} chart",
       "noOrdersHint": "Pick Limit or Stop as the entry on the ticket to place a pending order.",
       "colEntry": "Entry",
       "colCurrent": "Current",

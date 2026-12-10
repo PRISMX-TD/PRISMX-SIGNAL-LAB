@@ -809,6 +809,7 @@
       "noPositions": "Không có vị thế mở",
       "noOrders": "Không có lệnh chờ",
       "noPositionsHint": "Đặt lệnh bằng phiếu lệnh; vị thế đã khớp sẽ hiện tại đây.",
+      "openChart": "Mở biểu đồ {{symbol}}",
       "noOrdersHint": "Chọn Limit hoặc Stop ở Kiểu vào lệnh trên phiếu lệnh để đặt lệnh chờ.",
       "colEntry": "Giá vào",
       "colCurrent": "Hiện tại",

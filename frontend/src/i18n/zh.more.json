@@ -809,6 +809,7 @@
       "noPositions": "暂无持仓",
       "noOrders": "暂无挂单",
       "noPositionsHint": "用下单票下单，成交后持仓会出现在这里。",
+      "openChart": "查看 {{symbol}} 图表",
       "noOrdersHint": "在下单票的入场方式里选「限价」或「止损」即可挂单。",
       "colEntry": "开仓价",
       "colCurrent": "现价",

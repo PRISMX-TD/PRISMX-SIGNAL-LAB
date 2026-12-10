@@ -66,7 +66,7 @@ import type { ChartPlaceReq } from '../components/charts/trade/useTradeActions'
 import { clampLots, defaultVolume } from '../components/order/orderMath'
 import ConfirmModal from '../components/ConfirmModal'
 import { useLastVolume } from '../utils/useLastVolume'
-import { clientOrderId, localizeApiError, lotDecimals } from '../api/utils'
+import { baseSymbol, clientOrderId, localizeApiError, lotDecimals } from '../api/utils'
 import DrawToolsRow from '../components/charts/DrawToolsRow'
 import PositionMarkerToggle from '../components/charts/PositionMarkerToggle'
 import IntervalSeg from '../components/charts/IntervalSeg'
@@ -1180,6 +1180,22 @@ export default function ChartsPage() {
   const openTrade = useCallback((side: Side) => { setTradeSide(side); setSheet('trade') }, [])
   const openWatchlistSheet = useCallback(() => setSheet('watchlist'), [])
   const pickFromSheet = useCallback((s: string) => { setActiveSymbol(s); setSheet(null) }, [setActiveSymbol])
+  // 持仓 / 挂单行点品种 → 图表切过去。仓位上的品种名可能与活跃列表大小写或券商后缀不同
+  // （XAUUSD.m），先精确、再忽略大小写、再按去后缀的基础名对；都对不上就不切——否则
+  // 「当前品种不在活跃列表」的校正会把图表扔到第一个品种。手机抽屉里点完顺手收起抽屉。
+  // Dock row symbol → switch the chart. A position's symbol may differ from the active list
+  // in case or broker suffix, so match exact, then case-insensitive, then by base name; if
+  // none match, do nothing (the "not in active list" correction would jump to the first symbol).
+  const pickDockSymbol = useCallback((s: string) => {
+    const up = s.toUpperCase()
+    const base = baseSymbol(s).toUpperCase()
+    const hit = activeSymbols.find((x) => x === s)
+      ?? activeSymbols.find((x) => x.toUpperCase() === up)
+      ?? activeSymbols.find((x) => baseSymbol(x).toUpperCase() === base)
+    if (!hit) return
+    setActiveSymbol(hit)
+    if (!isDesktop) setSheet(null)
+  }, [activeSymbols, setActiveSymbol, isDesktop])
 
   // 稳定的下单回调：OrderTicket 已 memo，内联箭头函数会让它每次都重渲染。
   // A stable place callback: OrderTicket is memoized and an inline arrow would defeat it.
@@ -1704,13 +1720,13 @@ export default function ChartsPage() {
         {/* 持仓 / 挂单停靠（桌面；手机走底部抽屉）/ positions dock (desktop; mobile uses the sheet) */}
         {isDesktop && !isFullscreen && !pro && (
           <div className="hidden lg:flex lg:flex-shrink-0 lg:flex-col">
-            <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} />
+            <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} onSymbol={pickDockSymbol} />
           </div>
         )}
         {/* 专业版交易面板：可拖高、可从右侧图标栏收起 / pro trading panel: resizable, toggled from the strip */}
         {pro && isDesktop && proPrefs.dockOpen && !proPrefs.focus && (
           <ProDock height={proPrefs.dockH} onHeight={(h) => updatePro({ dockH: h })}>
-            <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} />
+            <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} onSymbol={pickDockSymbol} />
           </ProDock>
         )}
 
@@ -1826,7 +1842,7 @@ export default function ChartsPage() {
                 </>
               )}
               {shownSheet === 'positions' && (
-                <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} initialTab={sheetDockTab} />
+                <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} initialTab={sheetDockTab} onSymbol={pickDockSymbol} />
               )}
             </div>
           </div>

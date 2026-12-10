@@ -809,6 +809,7 @@
       "noPositions": "保有ポジションはありません",
       "noOrders": "待機中の注文はありません",
       "noPositionsHint": "注文チケットから注文すると、約定したポジションがここに表示されます。",
+      "openChart": "{{symbol}} のチャートを開く",
       "noOrdersHint": "注文チケットの執行方法で「指値」か「逆指値」を選ぶと予約注文を出せます。",
       "colEntry": "約定価格",
       "colCurrent": "現在値",
