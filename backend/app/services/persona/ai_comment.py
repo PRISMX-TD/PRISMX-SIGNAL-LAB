@@ -26,6 +26,20 @@ logger = logging.getLogger("prismx.persona.ai")
 
 LANGS = ("zh", "en", "ja", "th", "vi")
 
+# 报告界面里的叫法，点评必须照用，不让模型自己翻（2026-12-10：模型把 range 写成「区间单」）。
+# The app's own labels; the comment must reuse them rather than invent translations.
+GLOSSARY = (
+    "Use the app's own labels, exactly. Market at entry ('with' / 'against' / 'range'): "
+    "zh 顺势 / 逆势 / 盘整; en with the trend / against the trend / ranging; ja 順張り / 逆張り / レンジ; "
+    "th ตามเทรนด์ / สวนเทรนด์ / ไซด์เวย์; vi thuận xu hướng / ngược xu hướng / đi ngang. "
+    "Trade tags in zh: unprotected 无保护单, heldLoser 扛单, earlyExit 提前跑, movedStop 挪止损, "
+    "revenge 亏后加码, stoppedOut 强平; in en: unprotected trade, held loser, early exit, moved stop, "
+    "revenge trade, stopped out. "
+    "Round money to 2 decimals and percentages to whole numbers; winRate is a 0-1 fraction, say it as a percent. "
+    "Never turn a statistic (median hold time, average, drawdown) into a target such as 'hold longer than "
+    "1.96 minutes'; suggestions must be habits a person can follow. "
+)
+
 # DeepSeek 的 JSON 模式要求提示词里出现「json」并给出示例。
 # DeepSeek's JSON mode needs the word "json" and an example in the prompt.
 _SYSTEM = (
@@ -34,6 +48,9 @@ _SYSTEM = (
     "mention one concrete strength and one or two concrete things to fix, each tied to a number you were given. "
     "No investment advice, no market predictions, no symbols to buy or sell, no promises of profit, "
     "no emojis, no headings, no bullet lists. Do not invent numbers. "
+    "'byMarketAtEntry' tells whether trades were opened with the trend ('with'), against it ('against') "
+    "or in a range ('range'); 'nodata' means unknown, ignore it. "
+    + GLOSSARY +
     "Return the same comment in five languages: zh (Simplified Chinese, plain everyday wording), "
     "en (English), ja (Japanese), th (Thai), vi (Vietnamese). "
     "Reply with one json object and nothing else, exactly these five string keys, for example: "

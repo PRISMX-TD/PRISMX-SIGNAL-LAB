@@ -18,18 +18,21 @@ from app.core.config import settings
 from app.models import Order, PersonaWeekComment
 from app.services.econ import deepseek
 from app.services.persona import engine, regime
-from app.services.persona.ai_comment import LANGS
+from app.services.persona.ai_comment import GLOSSARY, LANGS
 from app.services.persona.positions import load_positions
 
 logger = logging.getLogger("prismx.persona.ai")
 
 _SYSTEM = (
-    "You write a very short comment on one week of a retail trader's results inside a trading app. "
-    "You get anonymous aggregate numbers for that week and the week before. Write like a frank, friendly "
-    "coach: 2 or 3 short sentences, name the one thing that stood out most this week (good or bad) and "
-    "one concrete thing to do next week, each tied to a number you were given. "
+    "You write a very short comment on LAST WEEK's results of a retail trader inside a trading app. "
+    "The trader reads it during the current week, so always call it 'last week' (zh 上周, ja 先週, "
+    "th สัปดาห์ที่แล้ว, vi tuần trước), never 'this week'. "
+    "You get anonymous aggregate numbers for last week ('week') and the week before it ('previousWeek'). "
+    "Write like a frank, friendly coach: 2 or 3 short sentences, name the one thing that stood out most "
+    "last week (good or bad) and one concrete habit to try this week, each tied to a number you were given. "
     "'byMarketAtEntry' tells whether trades were opened with the trend ('with'), against it ('against') "
-    "or in a range ('range'). "
+    "or in a range ('range'); 'nodata' means unknown, ignore it. "
+    + GLOSSARY +
     "No investment advice, no market predictions, no symbols to buy or sell, no promises of profit, "
     "no emojis, no headings, no lists. Do not invent numbers. "
     "Return the same comment in five languages: zh (Simplified Chinese, plain everyday wording), "

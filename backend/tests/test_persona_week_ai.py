@@ -92,3 +92,12 @@ def test_live_report_shows_comment_on_last_week_only(db_session, monkeypatch):
     by_start = {w["start"]: w for w in rep["weeks"]}
     assert by_start["2026-11-23"]["comment"] == FULL
     assert by_start["2026-11-30"]["comment"] is None
+
+
+def test_prompt_says_last_week_and_uses_app_labels():
+    """模型曾把上周说成「本周」、把盘整写成「区间单」：提示词里写死叫法。
+    The model once said 'this week' and invented a label for range; the prompt pins both."""
+    for text in (week_ai._SYSTEM,):
+        assert "上周" in text and "never 'this week'" in text
+    for text in (week_ai._SYSTEM, ai_comment._SYSTEM):
+        assert "盘整" in text and "提前跑" in text and "Never turn a statistic" in text
