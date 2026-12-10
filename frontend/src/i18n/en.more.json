@@ -4949,8 +4949,8 @@
     "weight": "weight {{n}}%",
     "show": "Show factors",
     "hide": "Hide",
-    "unsupported": "No macro score for this symbol yet.",
-    "howto": "How to read: each factor scores -1 to +1 (positive = bullish), combined by weight; ≥ +0.15 bullish, ≥ +0.5 strongly bullish, and the mirror for bearish. Missing factors are left out; below 40% coverage there is no verdict.",
+    "unsupported": "No fundamental score for this symbol yet.",
+    "howto": "How to read: each factor scores -100% to +100% (positive = bullish), combined by weight; above +15% is bullish, above +50% strongly bullish, and the mirror for bearish; within ±15% is neutral. Missing factors are left out; below 40% coverage there is no verdict.",
     "disclaimer": "For reference only, not investment advice. This reads the medium-term direction; short-term moves can go the other way. Combine it with technicals and your own risk management.",
     "sources": "Sources:",
     "bias": {
@@ -5003,7 +5003,7 @@
       "isPublic": "✅ Public to all signed-in users",
       "open": "Publish to users",
       "close": "Unpublish (admins only)",
-      "confirmOpen": "Publish the macro outlook to all signed-in users?",
+      "confirmOpen": "Publish the fundamental analysis to all signed-in users?",
       "confirmClose": "Unpublish? Regular users will no longer see this page.",
       "refresh": "Refetch now",
       "refreshing": "Fetching…"
@@ -5016,6 +5016,11 @@
       "USDJPY": "US dollar / Yen",
       "WTI": "Crude oil",
       "BTCUSD": "Bitcoin"
+    },
+    "gauge": {
+      "bear": "Bear",
+      "bull": "Bull",
+      "neutral": "Neutral"
     }
   }
 }

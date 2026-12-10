@@ -533,7 +533,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
     { to: '/support', icon: 'support', label: t('nav.support') },
     { to: '/announcements', icon: 'announcements', label: t('nav.announcements') },
     { to: '/calendar', icon: 'calendar', label: t('nav.calendar') },
-    // 经济数据面（2026-12-10）：正式推出前只有管理员为 true / admin-only until launch
+    // 基本面分析（2026-12-10）：正式推出前只有管理员为 true / admin-only until launch
     ...(user?.fundamentalsVisible ? [{ to: '/fundamentals', icon: 'fundamentals', label: t('nav.fundamentals') }] : []),
     ...(user?.plan !== 'PRO' ? [{ to: '/upgrade', icon: 'upgrade', label: t('nav.upgrade') }] : []),
     // 自定义策略：已对全体登录用户开放，见 App.tsx 路由处的说明；PRO 门槛在

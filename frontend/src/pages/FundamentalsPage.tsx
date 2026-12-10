@@ -1,4 +1,4 @@
-// 经济数据面（2026-12-10）：每个品种一张卡，给出「偏多 / 中性 / 偏空」和主要原因，展开看每个因素。
+// 基本面分析（2026-12-10，原名「经济数据面」）：每个品种一张卡，给出「偏多 / 中性 / 偏空」和主要原因，展开看每个因素。
 // 数据全来自免费公开来源（美联储 / 财政部、CFTC、GDELT、FXSSI）和我们自己的财经日历、报价，见后端
 // services/fundamentals。正式推出前只有管理员看得到：入口按 /auth/me 的 fundamentalsVisible 露，接口
 // 对其他人回 404；管理员在页面顶部可以一键公开 / 收回。只做展示和分析，不接进信号或下单。
@@ -33,15 +33,44 @@ const signed = (v: unknown, digits = 2): string | null => {
   return s !== null && Number(v) > 0 ? `+${s}` : s
 }
 
-// 分数条：中间是 0，往右绿（利多）往左红（利空）/ score bar centred on 0
-function ScoreBar({ score }: { score: number | null | undefined }) {
-  if (score === null || score === undefined) return <div className="h-1.5 w-full rounded-full bg-white/[0.06]" />
-  const w = Math.min(50, Math.abs(score) * 50)
+// 分数一律按百分比显示：-0.56 → -56%，+0.43 → +43%（Rex 2026-12-10）/ scores shown as percentages
+const pct = (v: number | null | undefined): string | null => {
+  if (v === null || v === undefined || !Number.isFinite(v)) return null
+  const n = Math.round(v * 100)
+  return `${n > 0 ? '+' : ''}${n}%`
+}
+// 中性区间 ±15%，与后端 scoring.MILD 一致 / neutral band, matches the backend's scoring.MILD
+const NEUTRAL = 0.15
+const toX = (v: number) => ((Math.max(-1, Math.min(1, v)) + 1) / 2) * 100
+
+// 刻度条：左红（空）→ 中间暗（中性）→ 右绿（多），白色竖条标出当前分数，虚线标出中性区间。
+// compact 用在每个因素下面：不带文字标签、细一些。
+// Gauge: red (bearish) → dim (neutral) → green (bullish), a white tick at the score, dashed marks at the
+// neutral band. `compact` is the slim, label-free version under each factor.
+function Gauge({ score, compact = false }: { score: number | null | undefined; compact?: boolean }) {
+  const { t } = useTranslation()
+  const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
+  const has = score !== null && score !== undefined && Number.isFinite(score)
+  const h = compact ? 'h-1' : 'h-2'
   return (
-    <div className="relative h-1.5 w-full rounded-full bg-white/[0.06]">
-      <div className="absolute inset-y-0 left-1/2 w-px bg-white/20" />
-      <div className={`absolute inset-y-0 rounded-full ${score >= 0 ? 'bg-up' : 'bg-down'}`}
-        style={score >= 0 ? { left: '50%', width: `${w}%` } : { right: '50%', width: `${w}%` }} />
+    <div className="w-full">
+      {!compact && (
+        <div className="mb-1.5 flex items-center text-[11px] font-medium">
+          <span className="text-down">▼ {tt('fundamentals.gauge.bear')} -100%</span>
+          <span className="mx-auto text-neutral-400">{tt('fundamentals.gauge.neutral')} ±{NEUTRAL * 100}%</span>
+          <span className="text-up">+100% {tt('fundamentals.gauge.bull')} ▲</span>
+        </div>
+      )}
+      <div className={`relative ${h} w-full rounded-full ${has ? '' : 'opacity-40'}`}
+        style={{ background: 'linear-gradient(90deg, rgb(var(--down-rgb)) 0%, rgb(var(--down-rgb) / .35) 30%, rgb(255 255 255 / .07) 50%, rgb(var(--up-rgb) / .35) 70%, rgb(var(--up-rgb)) 100%)' }}>
+        {!compact && [toX(-NEUTRAL), toX(NEUTRAL)].map((x) => (
+          <span key={x} className="absolute -top-0.5 -bottom-0.5 border-l border-dashed border-white/35" style={{ left: `${x}%` }} />
+        ))}
+        {has && (
+          <span className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,.6)] ${compact ? 'h-2.5 w-[3px]' : 'h-5 w-1'}`}
+            style={{ left: `${toX(score as number)}%` }} />
+        )}
+      </div>
     </div>
   )
 }
@@ -72,13 +101,13 @@ function useFactorText() {
       case 'retail':
         return tt('fundamentals.d.retail', { l: o(fmt(d.longPct, 0)) })
       case 'surprise':
-        return tt('fundamentals.d.surprise', { base: d.base, quote: d.quote, b: o(signed(d.baseScore)), q: o(signed(d.quoteScore)), bn: d.baseN ?? 0, qn: d.quoteN ?? 0 })
+        return tt('fundamentals.d.surprise', { base: d.base, quote: d.quote, b: o(pct(d.baseScore === null || d.baseScore === undefined ? null : Number(d.baseScore))), q: o(pct(d.quoteScore === null || d.quoteScore === undefined ? null : Number(d.quoteScore))), bn: d.baseN ?? 0, qn: d.quoteN ?? 0 })
       case 'policy':
         return tt('fundamentals.d.policy', { base: d.base, quote: d.quote, b: move(d.baseMove), q: move(d.quoteMove) })
       case 'rate_diff':
         return tt('fundamentals.d.rate_diff', { base: d.base, quote: d.quote, b: o(fmt(d.baseRate)), q: o(fmt(d.quoteRate)) })
       case 'gold_drivers':
-        return tt('fundamentals.d.gold_drivers', { s: o(signed(d.score)) })
+        return tt('fundamentals.d.gold_drivers', { s: o(pct(d.score === null || d.score === undefined ? null : Number(d.score))) })
       case 'industry':
         return tt('fundamentals.d.industry', { a: d.above ?? 0, b: d.below ?? 0 })
       case 'gsr':
@@ -116,9 +145,11 @@ function SymbolCard({ s }: { s: FundSymbol }) {
           {tt(`fundamentals.bias.${bias}`)}
         </span>
       </div>
-      <div className="mt-3 flex items-center gap-3">
-        <ScoreBar score={s.score} />
-        <span className="num w-12 shrink-0 text-right text-xs text-neutral-300">{signed(s.score) ?? '—'}</span>
+      <div className="mt-3 flex items-end gap-3">
+        <Gauge score={s.score} />
+        <span className={`num w-14 shrink-0 text-right text-base font-semibold ${(s.score ?? 0) >= NEUTRAL ? 'text-up' : (s.score ?? 0) <= -NEUTRAL ? 'text-down' : 'text-neutral-300'}`}>
+          {pct(s.score) ?? '—'}
+        </span>
       </div>
       <div className="mt-3 space-y-1 text-xs">
         {!!s.drivers?.up.length && (
@@ -140,10 +171,10 @@ function SymbolCard({ s }: { s: FundSymbol }) {
                 <span className="font-medium text-neutral-200">{tt(`fundamentals.f.${f.key}`)}</span>
                 <span className="text-[10px] text-neutral-500">{tt('fundamentals.weight', { n: Math.round(f.weight * 100) })}</span>
                 <span className={`num ml-auto ${f.score === null ? 'text-neutral-500' : f.score > 0.01 ? 'text-up' : f.score < -0.01 ? 'text-down' : 'text-neutral-300'}`}>
-                  {f.score === null ? tt('fundamentals.na') : signed(f.score)}
+                  {f.score === null ? tt('fundamentals.na') : pct(f.score)}
                 </span>
               </div>
-              <div className="mt-1"><ScoreBar score={f.score} /></div>
+              <div className="mt-1.5"><Gauge score={f.score} compact /></div>
               <p className="mt-1 text-neutral-400">
                 {text(f)}
                 {f.asOf && <span className="ml-1 text-neutral-600">· {f.asOf}</span>}

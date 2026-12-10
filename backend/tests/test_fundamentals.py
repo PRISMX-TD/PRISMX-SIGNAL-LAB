@@ -253,7 +253,7 @@ def test_geo_backfill_and_series(db_session, monkeypatch):
     assert service.update_geo(db_session, now)["fetched"] == 0      # 都取过了 / nothing left
     assert len(calls) == len(wanted)
     series = service.geo_series(db_session)
-    assert series[-1] == ("20261210", 20.0) and series[0][1] == 10.0
+    assert series[-1] == ("2026-12-10", 20.0) and series[0][1] == 10.0
     heat = scoring.geo_heat(series)
     assert heat["ratio"] > 1.5 and heat["score"] == 1.0
 

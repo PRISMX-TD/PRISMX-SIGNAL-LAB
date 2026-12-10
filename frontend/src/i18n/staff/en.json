@@ -1913,7 +1913,7 @@
         "/announcements": "Announcements",
         "/announcements/:id": "Announcement",
         "/calendar": "Economic calendar",
-        "/fundamentals": "Macro outlook",
+        "/fundamentals": "Fundamental analysis",
         "/support": "Support",
         "/upgrade": "Upgrade",
         "/account": "Account",

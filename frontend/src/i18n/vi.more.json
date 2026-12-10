@@ -4824,7 +4824,7 @@
     "show": "Xem từng yếu tố",
     "hide": "Thu gọn",
     "unsupported": "Mã này chưa có điểm vĩ mô.",
-    "howto": "Cách đọc: mỗi yếu tố được chấm từ -1 đến +1 (dương = thiên tăng), cộng theo trọng số; ≥ +0.15 thiên tăng, ≥ +0.5 thiên tăng mạnh, ngược lại là thiên giảm. Yếu tố thiếu dữ liệu không được tính; độ phủ dưới 40% thì không kết luận.",
+    "howto": "Cách đọc: mỗi yếu tố được chấm từ -100% đến +100% (dương = thiên tăng), cộng theo trọng số; trên +15% là thiên tăng, trên +50% là thiên tăng mạnh, ngược lại là thiên giảm; trong khoảng ±15% là trung lập. Yếu tố thiếu dữ liệu không được tính; độ phủ dưới 40% thì không kết luận.",
     "disclaimer": "Chỉ để tham khảo, không phải lời khuyên đầu tư. Đây là hướng trung và dài hạn; giá ngắn hạn có thể đi ngược lại. Hãy kết hợp với phân tích kỹ thuật và quản lý rủi ro của bạn.",
     "sources": "Nguồn dữ liệu:",
     "bias": {
@@ -4890,6 +4890,11 @@
       "USDJPY": "Đô la Mỹ/Yên",
       "WTI": "Dầu thô",
       "BTCUSD": "Bitcoin"
+    },
+    "gauge": {
+      "bear": "Giảm",
+      "bull": "Tăng",
+      "neutral": "Trung lập"
     }
   }
 }

@@ -176,7 +176,7 @@ def geo_series(db) -> list[tuple[str, float]] | None:
         acc[0] += c
         acc[1] += t
         acc[2] += 1
-    out = [(d, round(a[0] / a[1] * 100, 3)) for d, a in sorted(days.items()) if a[2] >= 2]
+    out = [(f"{d[:4]}-{d[4:6]}-{d[6:]}", round(a[0] / a[1] * 100, 3)) for d, a in sorted(days.items()) if a[2] >= 2]
     return out or None
 
 

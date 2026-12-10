@@ -37,7 +37,7 @@ export default function UserMenu({
   // 邀请链接代理入口（见 User.isAgent）/ invite-link agent entry (see User.isAgent)
   isAgent?: boolean
   gamificationVisible: boolean
-  // 经济数据面入口（2026-12-10，正式推出前只有管理员）/ economic-data panel entry (admin-only until launch)
+  // 基本面分析入口（2026-12-10，正式推出前只有管理员）/ economic-data panel entry (admin-only until launch)
   fundamentalsVisible?: boolean
   // 等级/称号：随 /auth/me 一起下发（见 store/auth.tsx refreshUser），角标
   // 只在两者都有值时渲染——gamificationVisible 为假时后端本就不算，值是 null。
@@ -144,7 +144,7 @@ export default function UserMenu({
           <Link to="/calendar" onClick={() => setOpen(false)} className={linkClass}>
             {t("nav.calendar")}
           </Link>
-          {/* 经济数据面（2026-12-10）：正式推出前只有管理员看得到 / admin-only until launch */}
+          {/* 基本面分析（2026-12-10）：正式推出前只有管理员看得到 / admin-only until launch */}
           {fundamentalsVisible && (
             <Link to="/fundamentals" onClick={() => setOpen(false)} className={linkClass}>
               {t("nav.fundamentals")}
