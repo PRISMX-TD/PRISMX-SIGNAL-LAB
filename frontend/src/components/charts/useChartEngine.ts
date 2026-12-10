@@ -44,6 +44,7 @@ import {
 import type { Candle } from '../../api/types'
 import { isChartAlive, markChartDisposed } from './chartLifecycle'
 import { ZonePrimitive, type BarStrip, type ZoneRect } from './zonePrimitive'
+import { normalizeBars } from './tailRepair'
 import { EMPTY_LEGEND, dirColorsOf, type CandleColors, type LegendValues } from './chartConfig'
 import { createLegendStore } from './legendStore'
 import { createOhlcStore } from './ohlcStore'
@@ -303,6 +304,13 @@ export function useChartEngine(
     fullRenderTimerRef.current = undefined
     lastFullRenderRef.current = performance.now()
     const v = viewRef.current
+    // 时间不严格递增（乱序 / 重复）时 setData 会抛错，下面又把错吞了——图上就停在旧数据上。
+    // 先在这里理顺，保证交给图表库的永远是能画出来的。
+    // setData throws on times that aren't strictly ascending and the catch below swallows it,
+    // leaving the chart on stale data. Straighten the series here so what reaches the library
+    // can always be drawn.
+    const fixed = normalizeBars(candlesRef.current)
+    if (fixed) candlesRef.current = fixed
     const src = candlesRef.current
     const kind = transformKindOf(v?.chartType ?? 'candles')
     const out = runTransform(kind, src, v?.transform)

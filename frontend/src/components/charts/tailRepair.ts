@@ -79,3 +79,77 @@ export function joinTail(local: readonly Candle[], page: readonly Candle[], anch
   if (!connected) return { bars: page.slice(), connected: false }
   return { bars: [...local.filter((b) => b.t < firstT), ...page], connected: true }
 }
+
+// ---- 缺口审计用的纯函数（调度在 chartDataSession）/ pure helpers for the gap audit (scheduling lives in chartDataSession) ----
+
+// 已经向服务器核实过「中间确实没有 K 线」的缺口。pairs 记具体的一对相邻时间；kinds 记缺口的「种类」
+// （长度 + 起点在一天里的时刻）：每天同一时刻的结算休市、每周同一时刻的周末，核实过一个，其余同类
+// 就不必再各问一遍。at 是这份结论的建立时间，由调用方按有效期整份作废。
+// Gaps the server has confirmed hold no bars. `pairs` keeps the exact adjacent times; `kinds` keeps
+// the gap's kind (length + time-of-day of its start): once one daily settlement break or one weekend
+// is verified, the others of that kind need no request of their own. `at` is when the verdicts were
+// started; the caller expires the whole set.
+export interface GapVerdicts { at: number; pairs: Set<string>; kinds: Set<string> }
+
+export const newGapVerdicts = (at: number): GapVerdicts => ({ at, pairs: new Set(), kinds: new Set() })
+
+const gapKind = (l: number, r: number) => `${r - l}|${((l % 86400) + 86400) % 86400}`
+
+export function markGapVerified(v: GapVerdicts, l: number, r: number): void {
+  v.pairs.add(`${l}|${r}`)
+  v.kinds.add(gapKind(l, r))
+}
+
+// 下一个要核实的缺口：相邻两根间隔超过一根、右边那根不比服务器确认过的最后一根新（尾部归尾部重拉管）、
+// 还没核实过。先查最宽的（拼接留下的洞通常一缺几十根，没成交造成的零星缺根只有一两根），一样宽先查新的。
+// The next gap to verify: adjacent bars more than one bar apart, the right one no newer than the last
+// server-confirmed bar (the tail belongs to the tail refill), not yet verified. Widest first (a
+// splice hole is usually dozens of bars, a no-trade skip one or two), newest first among equals.
+export function nextUnverifiedGap(
+  bars: readonly Candle[], spacing: number, serverLastT: number, v: GapVerdicts,
+): { l: number; r: number } | null {
+  let best: { l: number; r: number } | null = null
+  for (let i = bars.length - 1; i > 0; i--) {
+    const l = bars[i - 1].t, r = bars[i].t
+    if (r - l <= spacing || r > serverLastT) continue
+    if (best && r - l <= best.r - best.l) continue
+    if (v.pairs.has(`${l}|${r}`) || v.kinds.has(gapKind(l, r))) continue
+    best = { l, r }
+  }
+  return best
+}
+
+// 把服务器给的 (l, r) 之间的 K 线补进本地。l、r 必须仍是本地相邻的两根（请求在路上时数据可能被
+// 换过），否则返回 null；服务器那段里不在 (l, r) 之内或时间不递增的一律不要。
+// Splice the server's bars for (l, r) into the local series. l and r must still be adjacent locally
+// (the data can be swapped while the request is in flight), else null; server bars outside (l, r) or
+// not ascending are ignored.
+export function fillGap(local: readonly Candle[], l: number, r: number, bars: readonly Candle[]): Candle[] | null {
+  let lo = 0, hi = local.length
+  while (lo < hi) { const m = (lo + hi) >> 1; if (local[m].t < l) lo = m + 1; else hi = m }
+  if (lo >= local.length - 1 || local[lo].t !== l || local[lo + 1].t !== r) return null
+  const inner: Candle[] = []
+  let prev = l
+  for (const b of bars) {
+    if (b.t <= prev || b.t >= r) continue
+    inner.push(b)
+    prev = b.t
+  }
+  if (inner.length === 0) return null
+  return [...local.slice(0, lo + 1), ...inner, ...local.slice(lo + 1)]
+}
+
+// 时间必须严格递增才能交给图表库（setData 遇到乱序 / 重复会抛错，而那个错在引擎里是被吞掉的——
+// 图上就停在旧数据上，看着像「没加载全」）。已经有序返回 null；否则返回排好序、同一时间只留最后
+// 一份的新数组。
+// Times must be strictly ascending for the chart library (setData throws on out-of-order or duplicate
+// times, and the engine swallows that error — the chart then sits on stale data and looks "not fully
+// loaded"). Returns null when already ordered, else a new array sorted with the last copy of each time.
+export function normalizeBars(bars: readonly Candle[]): Candle[] | null {
+  let ok = true
+  for (let i = 1; i < bars.length; i++) if (bars[i].t <= bars[i - 1].t) { ok = false; break }
+  if (ok) return null
+  const byT = new Map<number, Candle>()
+  for (const b of bars) byT.set(b.t, b)
+  return [...byT.values()].sort((a, b) => a.t - b.t)
+}

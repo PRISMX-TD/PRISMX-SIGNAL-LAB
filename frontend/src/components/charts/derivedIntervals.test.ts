@@ -5,10 +5,12 @@ import type { Candle } from '../../api/types'
 
 const history = vi.fn()
 const latest = vi.fn()
+const range = vi.fn()
 vi.mock('../../api/client', () => ({
   chartApi: {
     history: (...a: unknown[]) => history(...a),
     latest: (...a: unknown[]) => latest(...a),
+    range: (...a: unknown[]) => range(...a),
   },
 }))
 
@@ -24,6 +26,7 @@ const day = (y: number, m: number, d: number) => Date.UTC(y, m, d) / 1000 - 3 * 
 beforeEach(() => {
   history.mockReset()
   latest.mockReset()
+  range.mockReset()
 })
 
 describe('aggregateBars', () => {
@@ -138,6 +141,49 @@ describe('createChartFeed', () => {
     const r = await feed.latest()
     expect(history).toHaveBeenLastCalledWith('XAUUSD', '15', 50)
     expect(r.bars).toEqual([{ t: T0, o: 5, h: 30, l: 4, c: 7, v: 2 }])
+  })
+})
+
+// 缺口审计用的 between：两根之间（不含两端）的已收盘 K 线。
+// between, for the gap audit: closed bars strictly between two bars.
+describe('createChartFeed.between', () => {
+  it('基础周期：查 (l, r) 开区间 / base interval asks for the open interval', async () => {
+    range.mockResolvedValue({ bars: [bar(T0 + 300, 1, 1, 1, 1)], truncated: false })
+    const out = await createChartFeed('XAUUSD', '5').between(T0, T0 + 900)
+    expect(range).toHaveBeenCalledWith('XAUUSD', '5', T0 + 1, T0 + 899)
+    expect(out.map((b) => b.t)).toEqual([T0 + 300])
+  })
+
+  it('M30：从源周期合成，左右两根自己的桶不算中间', async () => {
+    // 本地有 T0 与 T0+5400 两根 M30，中间缺 T0+1800、T0+3600。源从 l 取起，含左桶的两根 M15。
+    range.mockResolvedValue({
+      bars: [
+        bar(T0, 1, 2, 1, 2), bar(T0 + 900, 2, 3, 2, 3),
+        bar(T0 + 1800, 3, 9, 3, 4), bar(T0 + 2700, 4, 5, 2, 5),
+        bar(T0 + 3600, 5, 6, 5, 6), bar(T0 + 4500, 6, 7, 6, 7),
+      ],
+      truncated: false,
+    })
+    const out = await createChartFeed('XAUUSD', '30').between(T0, T0 + 5400)
+    expect(range).toHaveBeenCalledWith('XAUUSD', '15', T0, T0 + 5399)
+    expect(out).toEqual([
+      { t: T0 + 1800, o: 3, h: 9, l: 2, c: 5, v: 2 },
+      { t: T0 + 3600, o: 5, h: 7, l: 5, c: 7, v: 2 },
+    ])
+  })
+
+  it('M30：源数据被截断时，开头可能不完整的那一桶不要', async () => {
+    range.mockResolvedValue({
+      bars: [bar(T0 + 2700, 4, 5, 2, 5), bar(T0 + 3600, 5, 6, 5, 6), bar(T0 + 4500, 6, 7, 6, 7)],
+      truncated: true,
+    })
+    const out = await createChartFeed('XAUUSD', '30').between(T0, T0 + 5400)
+    expect(out.map((b) => b.t)).toEqual([T0 + 3600])
+  })
+
+  it('休市：中间没有就是空 / a closure returns nothing', async () => {
+    range.mockResolvedValue({ bars: [bar(T0, 1, 2, 1, 2), bar(T0 + 900, 2, 3, 2, 3)], truncated: false })
+    expect(await createChartFeed('XAUUSD', '30').between(T0, T0 + 7200)).toEqual([])
   })
 })
 

@@ -172,6 +172,15 @@ export const TAIL_REFILL_MAX_PAGES = 4
 export const TAIL_VERIFY_MS = 5 * 60_000
 // 首页历史失败的重试次数（退避 1.5s、3s、6s…封顶 15s）/ first-page history retries (backoff 1.5s, 3s, 6s… capped at 15s)
 export const HISTORY_RETRIES = 5
+// 缺口审计（chartDataSession）：数据并进来后多久开始查、两次查询的间隔（全应用共用）、每张图每个有效期最多查几次、
+// 「这是休市」的结论记多久（过期后重查一次，服务器后来补齐的 K 线才有机会出现）。
+// Gap audit (chartDataSession): delay after a merge, pace between requests (app-wide), cap per chart per verdict window, and
+// how long a "this is a closure" verdict is kept (rechecked after that, so bars the server filled in
+// later get a chance to appear).
+export const GAP_AUDIT_DELAY_MS = 400
+export const GAP_AUDIT_PACE_MS = 2500
+export const GAP_AUDIT_MAX = 20
+export const GAP_VERDICT_TTL_MS = 30 * 60_000
 
 // 距下一根 bar 开盘后 BOUNDARY_SETTLE_MS 还要多久（毫秒）；只支持 intervalSeconds 认的
 // epoch 对齐周期，其余 null（与 4H 一样靠慢轮询发现新 bar）。

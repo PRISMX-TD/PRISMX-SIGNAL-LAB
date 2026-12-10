@@ -260,6 +260,10 @@ type LatestResp = Awaited<ReturnType<typeof chartApi.latest>>
 export interface ChartFeed {
   history: (limit: number, before?: number) => Promise<HistoryResp>
   latest: (n?: number) => Promise<LatestResp>
+  // 严格在 (leftT, rightT) 之间的已收盘 K 线，升序；没有就是空数组。缺口审计用（chartDataSession）。
+  // Closed bars strictly between leftT and rightT, ascending; empty when there are none. For the
+  // gap audit (chartDataSession).
+  between: (leftT: number, rightT: number) => Promise<Candle[]>
   // 行情头日内统计用的 K 线：派生 bar 长于 4H（12H、日以上）时一根跨大半天甚至好几个月，
   // 得用源 bar；其它周期 null（用图上的 bar）。
   // Bars for the header's day stats: a derived bar longer than 4H (12H, daily and up)
@@ -280,6 +284,7 @@ export function createChartFeed(symbol: string, interval: string): ChartFeed {
     return {
       history: (limit, before) => chartApi.history(symbol, interval, limit, before),
       latest: (n) => chartApi.latest(symbol, interval, n),
+      between: (l, r) => (r - l <= 1 ? Promise.resolve([]) : chartApi.range(symbol, interval, l + 1, r - 1).then((x) => x.bars)),
       dayBars: () => null,
     }
   }
@@ -374,9 +379,29 @@ export function createChartFeed(symbol: string, interval: string): ChartFeed {
     return { ...r, bars }
   }
 
+  // 派生周期：取源周期 [leftT, rightT) 那段现场合成。从 leftT 取起是为了让合成时看得到左边那个桶
+  // （t 的递增保护要看前一桶）；属于左右两根自己那个桶的不算「中间」。
+  // Derived intervals: aggregate the source bars in [leftT, rightT). Starting at leftT gives the
+  // aggregation its left bucket (the ascending-t guard looks at the previous one); anything in the
+  // left or right bar's own bucket is not "between".
+  const between = async (l: number, r: number): Promise<Candle[]> => {
+    if (r - l <= 1) return []
+    const res = await chartApi.range(symbol, src, l, r - 1)
+    const kl = spec.bucketKey(l), kr = spec.bucketKey(r)
+    let buckets = aggregateKeyed(res.bars, spec)
+    // 源数据被截断（只给了最新的那部分）：第一个桶可能缺了开头几根，不能当成完整的一根用。
+    // Truncated source (only the newest part came back): the first bucket may lack its opening
+    // bars and must not pass for a complete one.
+    if (res.truncated) buckets = buckets.slice(1)
+    return buckets
+      .filter((x) => x.key !== kl && x.key !== kr && x.bar.t > l && x.bar.t < r)
+      .map((x) => x.bar)
+  }
+
   return {
     history,
     latest,
+    between,
     // 尾巴还空着时返回 []：行情头显示占位，而不是拿月线算出一个「整段窗口」的涨跌。
     // An empty tail returns []: the header shows placeholders instead of whole-window stats.
     dayBars: () => (spec.dayStatsFromSource ? tail : null),
