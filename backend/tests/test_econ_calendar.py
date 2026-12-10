@@ -898,3 +898,34 @@ def test_unfilled_list_reports_medium_figures_with_reason(enabled):
     assert row.importance >= rules.MEDIUM
     assert out["unfilled"] == len(ISM) and {u["reason"] for u in unfilled} == {"no_event"}
     assert unfilled[0]["id"] == "ism"
+
+
+# ---- 央行利率决议的名字对应（2026-12-10：SNB 决议两个兜底来源都有值却没填上）----
+# Central-bank rate decisions: our policy_rate vs "SNB Interest Rate Decision" (both sources had 0%, nothing filled)
+
+def test_policy_rate_matches_rate_decision_titles():
+    from app.services.econ import matcher
+    at = datetime(2026, 12, 10, 8, 30)
+    evs = [matcher.make_event("tv", "SNB Interest Rate Decision", "CHE", at, "0", "0"),
+           matcher.make_event("fx", "SNB Interest Rate Decision", "CHE", at, "0", "0"),
+           matcher.make_event("fx", "SNB Monetary Policy Assessment", "CHE", at, None, None)]
+    v = {"measure": "policy_rate", "unit": "percent", "previous": "0"}
+    assert matcher.match("CHE", at, v, evs) == ("0", "agree", ["fx", "tv"])
+    assert sorted(matcher.learn("CHE", at, {**v, "actual": "0"}, evs)) == ["fx|policy snb", "tv|policy snb"]
+    au = [matcher.make_event("tv", "RBA Cash Rate", "AUS", at, "4.6", "4.85")]
+    assert matcher.match("AUS", at, {"measure": "cash_rate", "unit": "percent", "previous": "4.85"}, au)[0] == "4.6"
+    assert matcher.match("AUS", at, {"measure": "policy_rate", "unit": "percent", "previous": "4.85"}, au)[0] == "4.6"
+
+
+def test_policy_tokens_keep_other_rates_apart():
+    from app.services.econ import matcher
+    assert matcher.tokens("deposit_facility_rate") == {"deposit", "facility"}
+    assert "policy" not in matcher.tokens("ECB Deposit Facility Rate")
+    assert "policy" not in matcher.tokens("Unemployment Rate")
+    assert "policy" not in matcher.tokens("Mortgage Rate")
+    assert "policy" not in matcher.tokens("30-Year Mortgage Interest Rate")
+    assert "policy" not in matcher.tokens("RBA Interest Rate Statement")
+    at = datetime(2026, 12, 17, 13, 15)
+    evs = [matcher.make_event("tv", "ECB Interest Rate Decision", "EMU", at, "2.15", "2.15"),
+           matcher.make_event("tv", "ECB Deposit Facility Rate", "EMU", at, "2.5", "2.5")]
+    assert matcher.match("EMU", at, {"measure": "deposit_facility_rate", "unit": "percent", "previous": "2.5"}, evs)[0] == "2.5"

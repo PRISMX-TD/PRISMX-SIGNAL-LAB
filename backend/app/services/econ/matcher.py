@@ -42,8 +42,20 @@ _DROP = {"final", "prelim", "preliminary", "prel", "flash", "advance", "adv", "s
 _NOISE = {"michigan", "umich", "hcob", "jibun", "bank", "global", "p", "caixin", "ratingdog"}
 
 
+# 央行主利率的各种叫法统一成「policy」：我们的 measure 叫 policy_rate / bank_rate / cash_rate，来源标题叫
+# 「SNB Interest Rate Decision」「RBA Cash Rate」——不统一的话一个词都对不上，既匹配不到也学不到（2026-12-10）。
+# 存款便利利率、边际借贷利率是另外的指标，不并进来。
+# Every name for a central bank's headline rate becomes "policy" (our policy_rate / bank_rate / cash_rate vs
+# source titles like "SNB Interest Rate Decision"); deposit-facility / marginal-lending rates stay separate.
+_POLICY_RE = re.compile(r"\b(?:interest[\s_-]+rate[\s_-]+decision|rate[\s_-]+decision|policy[\s_-]+rate|"
+                        r"cash[\s_-]+rate|bank[\s_-]+rate)(?![\s_-]*(?:statement|"
+                        r"projection|outlook|expectation|swap|differential))")
+_CB_NAMES = {"snb", "rba", "rbnz", "boc", "boe", "boj", "ecb", "fed", "fomc", "pboc", "decision"}
+
+
 def tokens(text: str | None) -> set[str]:
     text = re.sub(r"(\d+)[\s-]*years?\b", r"\1y", (text or "").lower())   # 「5 Year」→ 5y
+    text = _POLICY_RE.sub(" policy ", text)
     text = text.replace("m/m", " mm ").replace("y/y", " yy ").replace("q/q", " qq ")
     text = text.replace("non-manufacturing", "services").replace("s&p", " ")
     out = {_SYN.get(w, w) for w in re.split(r"[^a-z0-9]+", text) if w}
@@ -101,6 +113,8 @@ def _score(measure_tokens: set[str], e: dict) -> tuple[float, int]:
     if "1y" in want and not any(re.fullmatch(r"\d+y", w) for w in have):
         want.discard("1y")
     have = have - (_NOISE - want)
+    if "policy" in want:
+        have = have - (_CB_NAMES - want)   # 央行简称不算多出来的词 / bank acronyms aren't extra words
     if not want or not have:
         return 0.0, 99
     return len(want & have) / len(want), len(have - want)
