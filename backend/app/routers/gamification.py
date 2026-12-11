@@ -298,6 +298,15 @@ def build_board_rows_payload(db: Session, viewer: User, board: str, period_key: 
                             .filter(PeriodBaseline.user_id == viewer.id,
                                     PeriodBaseline.period_key == period_key)
                             .all())
+        # 已解绑的号不再代表这个用户：只要还有在绑的号，就只在在绑的号里挑
+        # （否则会显示一个已经不用的旧号的本金）。全解绑了才退回全部基线。
+        # Revoked accounts no longer represent the viewer: pick among bound ones
+        # when any exist, else fall back to every baseline row.
+        live_logins = {a.login for a in db.query(MT5Account.login)
+                       .filter(MT5Account.user_id == viewer.id,
+                               MT5Account.revoked_at.is_(None))}
+        if any(b.mt5_login in live_logins for b in baseline_rows):
+            baseline_rows = [b for b in baseline_rows if b.mt5_login in live_logins]
         if baseline_rows:
             logins = {b.mt5_login for b in baseline_rows}
             taken_at_by_login = {b.mt5_login: b.taken_at for b in baseline_rows}
@@ -313,7 +322,11 @@ def build_board_rows_payload(db: Session, viewer: User, board: str, period_key: 
                 scored = return_score(b, resolved, gates["min_baseline_usd"])
                 return scored[1] if scored else 0
             samples = {b.mt5_login: _sample(b) for b in baseline_rows}
-            best = max(baseline_rows, key=lambda b: samples[b.mt5_login])
+            # 笔数并列（常见：本期都还是 0 笔）时取最近拍基线的号，再按账户号定死，
+            # 不再看数据库返回顺序。Ties: newest baseline, then login — never row order.
+            best = max(baseline_rows, key=lambda b: (samples[b.mt5_login],
+                                                     b.taken_at or datetime.min,
+                                                     b.mt5_login))
             progress = {
                 "login": best.mt5_login,
                 "sample": samples[best.mt5_login],
