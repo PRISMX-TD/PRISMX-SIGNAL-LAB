@@ -181,7 +181,7 @@ export default function PersonaPage({ mode = 'self' }: { mode?: 'self' | 'client
     p.then((o) => {
       if (!alive) return
       setOverview(o)
-      if (o.status === 'unlocked' && o.report) {
+      if ((o.status === 'unlocked' || o.status === 'locked') && o.report) {
         setPeriod((cur) => cur ?? o.report!.period)
         setReports((m) => ({ ...m, [o.report!.period]: o.report! }))
       }
@@ -228,7 +228,7 @@ export default function PersonaPage({ mode = 'self' }: { mode?: 'self' | 'client
   // 月份那一排前面的年度入口：存好的年份；管理员多一个「今年」（预览到目前为止的）。
   // Year chips ahead of the months: archived years, plus the running year for admins (a live preview).
   const yearChips = useMemo(() => {
-    if (mode !== 'self' || overview?.status !== 'unlocked') return []
+    if (mode !== 'self' || overview?.status === 'demo' || !overview) return []
     const ys = new Set<number>(overview.annuals ?? [])
     if (isAdmin) ys.add(new Date().getUTCFullYear())
     if (wantAnnual != null) ys.add(wantAnnual)
@@ -312,6 +312,49 @@ export default function PersonaPage({ mode = 'self' }: { mode?: 'self' | 'client
   const fam = persona ? FAMILY_COLOR[familyOf(persona.code)] : null
   const famStyle = fam ? ({ '--fam': fam.main, '--fam-deep': fam.deep } as React.CSSProperties) : undefined
 
+  // 交易报告：人格解没解锁都显示（下过实盘就有）。/ The trading report, shown whether or not the persona is unlocked.
+  const months = overview.status === 'demo' ? [] : (overview.months ?? [])
+  const reportSection = overview.status === 'demo' || !months.length ? null : (
+    <section className="pr-sec" aria-labelledby="pr-month-h">
+      <div className="pr-st-head">
+        <div>
+          <p className="pr-kicker">{t('persona.report.title')}</p>
+          <h2 id="pr-month-h" className="pr-st-month">
+            {annualYear != null ? t('persona.annual.title', { y: annualYear }) : period ? monthLabel(period, i18n.language, 'long') : t('persona.report.title')}
+          </h2>
+        </div>
+        <div className="pr-months" role="tablist" aria-label={t('persona.report.title')} onKeyDown={onRovingKeyDown}>
+          {yearChips.map((y) => (
+            <button key={y} type="button" role="tab" aria-selected={y === annualYear} tabIndex={y === annualYear ? 0 : -1}
+              className={`pr-chip is-year ${y === annualYear ? 'on' : ''}`} onClick={() => setAnnualYear(y)}>
+              {t('persona.annual.chip', { y })}
+            </button>
+          ))}
+          {months.map((m) => {
+            const on = annualYear == null && m === period
+            return (
+              <button key={m} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1}
+                className={`pr-chip ${on ? 'on' : ''}`} onClick={() => pickMonth(m)}>
+                {monthLabel(m, i18n.language)}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {err && <p className="pr-err" role="alert">{err}</p>}
+      {annualYear != null ? (
+        annual === 'none' ? <div className="pr-slab pr-empty">{t('persona.annual.none')}</div>
+          : annual ? <AnnualReport key={annual.year} rep={annual} style={style} canOpen={mode === 'self'} onShare={() => void openReportShare('year')} sharing={sharing} />
+            : <div className="pr-slab pr-month-skel"><SkeletonLine width="30%" /><SkeletonLine width="60%" /><SkeletonLine width="80%" /></div>
+      ) : loadingMonth && !report ? (
+        <div className="pr-slab pr-month-skel"><SkeletonLine width="30%" /><SkeletonLine width="60%" /><SkeletonLine width="80%" /></div>
+      ) : report ? (
+        <MonthReport key={report.period} report={report} canOpen={mode === 'self'} features={persona ? features : features && { ...features, goals: false }} onReload={reload}
+          onShare={mode === 'self' ? () => void openReportShare('month') : undefined} sharing={sharing} />
+      ) : null}
+    </section>
+  )
+
   return (
     <div className="pr" style={famStyle}>
       {head}
@@ -323,44 +366,7 @@ export default function PersonaPage({ mode = 'self' }: { mode?: 'self' | 'client
             <Spectrum persona={persona} />
             {overview.report?.outlook && <Outlook persona={persona} outlook={overview.report.outlook} />}
           </div>
-          <section className="pr-sec" aria-labelledby="pr-month-h">
-            <div className="pr-st-head">
-              <div>
-                <p className="pr-kicker">{t('persona.report.title')}</p>
-                <h2 id="pr-month-h" className="pr-st-month">
-                  {annualYear != null ? t('persona.annual.title', { y: annualYear }) : period ? monthLabel(period, i18n.language, 'long') : t('persona.report.title')}
-                </h2>
-              </div>
-              <div className="pr-months" role="tablist" aria-label={t('persona.report.title')} onKeyDown={onRovingKeyDown}>
-                {yearChips.map((y) => (
-                  <button key={y} type="button" role="tab" aria-selected={y === annualYear} tabIndex={y === annualYear ? 0 : -1}
-                    className={`pr-chip is-year ${y === annualYear ? 'on' : ''}`} onClick={() => setAnnualYear(y)}>
-                    {t('persona.annual.chip', { y })}
-                  </button>
-                ))}
-                {overview.months.map((m) => {
-                  const on = annualYear == null && m === period
-                  return (
-                    <button key={m} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1}
-                      className={`pr-chip ${on ? 'on' : ''}`} onClick={() => pickMonth(m)}>
-                      {monthLabel(m, i18n.language)}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-            {err && <p className="pr-err" role="alert">{err}</p>}
-            {annualYear != null ? (
-              annual === 'none' ? <div className="pr-slab pr-empty">{t('persona.annual.none')}</div>
-                : annual ? <AnnualReport key={annual.year} rep={annual} style={style} canOpen={mode === 'self'} onShare={() => void openReportShare('year')} sharing={sharing} />
-                  : <div className="pr-slab pr-month-skel"><SkeletonLine width="30%" /><SkeletonLine width="60%" /><SkeletonLine width="80%" /></div>
-            ) : loadingMonth && !report ? (
-              <div className="pr-slab pr-month-skel"><SkeletonLine width="30%" /><SkeletonLine width="60%" /><SkeletonLine width="80%" /></div>
-            ) : report ? (
-              <MonthReport key={report.period} report={report} canOpen={mode === 'self'} features={features} onReload={reload}
-                onShare={mode === 'self' ? () => void openReportShare('month') : undefined} sharing={sharing} />
-            ) : null}
-          </section>
+          {reportSection}
           {(overview.peers || (mode === 'self' && overview.alert)) && (
             <div className={overview.peers && mode === 'self' && overview.alert ? 'pr-grid2' : 'pr-grid1'}>
               {overview.peers && <Rv className="pr-panel"><PeersPanel peers={overview.peers} persona={persona} /></Rv>}
@@ -371,7 +377,9 @@ export default function PersonaPage({ mode = 'self' }: { mode?: 'self' | 'client
       ) : overview.status === 'locked' ? (
         <>
           <LockedHero progress={overview.progress} client={mode === 'client'} />
+          {reportSection}
           {mode === 'self' && overview.preview && <PreviewBlock preview={overview.preview} style={style} sharing={sharing} onShare={(p) => void openShare(p, t('persona.preview.pill'))} />}
+          {mode === 'self' && overview.alert && <div className="pr-grid1"><Rv className="pr-panel"><LossAlertCard alert={overview.alert} /></Rv></div>}
         </>
       ) : (
         <>

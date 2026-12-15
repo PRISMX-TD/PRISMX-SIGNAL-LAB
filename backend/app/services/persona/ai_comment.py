@@ -65,11 +65,12 @@ def _facts(report: dict) -> dict:
     bd = report.get("breakdowns") or {}
     tags = report.get("tags") or {}
     return {
+        # 人格还没解锁的月报不带人格，点评也就不提 / reports below the persona unlock carry no persona
         "persona": {
             "code": persona.get("code"),
             "axes": {k: {"letter": v.get("letter"), "value": v.get("value")}
                      for k, v in (persona.get("axes") or {}).items()},
-        },
+        } if persona.get("code") else None,
         "month": {k: s.get(k) for k in (
             "trades", "wins", "losses", "winRate", "profit", "avgWin", "avgLoss", "payoff",
             "profitFactor", "medianHoldMin", "tradingDays", "greenDays", "maxDrawdown", "score")},

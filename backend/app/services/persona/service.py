@@ -322,8 +322,10 @@ def report_for(db, user_id: str, period: str, now: datetime | None = None, open_
 # ---------------------------------------------------------------- 月底存档 / month-end archive
 def archive_user(db, user_id: str, period: str, now: datetime, open_rows=None,
                  ai_enabled: bool = False, goals: bool = False) -> PersonaReport | None:
-    """把 period 那个月存档，并用最近 90 天重算人格。没解锁的人不存档。已存过的直接返回。
-    Archive `period` and recompute the persona over the last 90 days. Skips users who aren't unlocked."""
+    """把 period 那个月存档，并用最近 90 天重算人格。没解锁的人也存月报，人格那栏为空（2026-12-15 起）；
+    那个月一笔都没有、又没有人格的不存。已存过的直接返回。
+    Archive `period` and recompute the persona over the last 90 days. Users below the unlock bar get the
+    report archived without a persona; a month with no trades and no persona is skipped."""
     existing = (db.query(PersonaReport)
                   .filter(PersonaReport.user_id == user_id, PersonaReport.period == period).first())
     if existing is not None:
@@ -335,21 +337,21 @@ def archive_user(db, user_id: str, period: str, now: datetime, open_rows=None,
     window = load_positions(db, user_id, since, until) + losers
     state = db.query(PersonaState).filter(PersonaState.user_id == user_id).first()
     progress = engine.unlock_status(window)
-    if state is None and not progress["unlocked"]:
-        return None
     if progress["unlocked"]:
         persona = engine.compute_persona(window, previous_code=state.code if state else None)
         state = _save_state(db, user_id, persona, now)
         db.flush()
-    persona_d = _state_dict(state)
+    persona_d = _state_dict(state) if state is not None else None
     rep = build_report(db, user_id, period, cut, persona_d, extra_positions=losers, window_positions=window)
+    if persona_d is None and not rep["summary"]["trades"]:
+        return None
     rep["live"] = False
-    if goals:
+    if goals and persona_d is not None:
         # 「本月目标」开着：把这个月的达标情况一起存进去（用户设的目标一直沿用，所以存的是结果）
         # Monthly goals on: freeze this month's standing into the archive.
         from app.services.persona import extras
         rep["goal"] = extras.goal_block(db, user_id, rep, persona_d.get("axes"))
-    row = PersonaReport(user_id=user_id, period=period, code=persona_d["code"],
+    row = PersonaReport(user_id=user_id, period=period, code=persona_d["code"] if persona_d else None,
                         report_json=json.dumps(rep, ensure_ascii=False), ai_status="off",
                         archived_at=now.replace(tzinfo=None))
     if ai_enabled and rep["summary"]["trades"]:

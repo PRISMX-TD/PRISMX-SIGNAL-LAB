@@ -140,7 +140,9 @@ export interface PersonaReport extends PersonaReportExtras {
 
 export type PersonaOverview = (
   | { status: 'demo' }
-  | { status: 'locked'; progress: PersonaProgress }
+  // 2026-12-15 起报告不等人格解锁：locked 也带可看月份和当月报告（旧后端没有，所以可选）
+  // Reports no longer wait for the persona: locked carries months and the live report too.
+  | { status: 'locked'; progress: PersonaProgress; months?: string[]; report?: PersonaReport | null }
   | { status: 'unlocked'; persona: Persona; months: string[]; report: PersonaReport | null }
 ) & PersonaOverviewExtras
 

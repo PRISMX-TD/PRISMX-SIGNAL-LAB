@@ -229,10 +229,37 @@ def test_live_report_then_archive(db_session):
     assert db_session.query(PersonaReport).filter_by(user_id=u.id).count() == 1
 
 
-def test_archive_skips_locked_users(db_session):
+def test_archive_keeps_report_for_locked_users(db_session):
+    # 2026-12-15 起报告不等人格：没解锁的人也存月报，人格那栏为空；那个月没单的不存
     u = _user(db_session, "l@t.co", "tok_l")
     _seed(db_session, u, T0, n=5)
-    assert service.archive_user(db_session, u.id, "2026-11", datetime(2026, 12, 1, 1, tzinfo=timezone.utc)) is None
+    at = datetime(2026, 12, 1, 1, tzinfo=timezone.utc)
+    row = service.archive_user(db_session, u.id, "2026-11", at)
+    assert row is not None and row.code is None
+    out = service.report_for(db_session, u.id, "2026-11", at)
+    assert out["persona"] is None and out["summary"]["trades"] == 5
+    assert db_session.query(PersonaState).filter_by(user_id=u.id).count() == 0
+    assert service.archive_user(db_session, u.id, "2026-10", datetime(2026, 11, 1, 1, tzinfo=timezone.utc)) is None
+
+
+def test_api_locked_user_gets_report(api_db):
+    from app.services import shared_cache
+    db_session = api_db
+    who: dict = {}
+    client = _client(db_session, who)
+    u = _user(db_session, "lk@t.co", "tok_lk")
+    _seed(db_session, u, datetime.now(timezone.utc) - timedelta(days=2), n=5)
+    who["user"] = u
+    _admin_settings(db_session, persona_visible=True, persona_goals=True)
+    me = client.get("/api/persona/me").json()
+    assert me["status"] == "locked" and not me["progress"]["unlocked"]
+    assert me["report"]["persona"] is None and me["report"]["summary"]["trades"] >= 1
+    assert me["peers"] is None and "goal" not in me["report"] and me["months"]
+    r = client.get(f"/api/persona/me/report?period={me['months'][0]}")
+    assert r.status_code == 200 and r.json()["persona"] is None
+    # 本月目标仍挂在人格上：没解锁设不了
+    assert client.put("/api/persona/me/goal", json={"goals": []}).status_code == 404
+    shared_cache.clear_for_tests()
 
 
 def test_archive_pass_watermark(db_session, monkeypatch):

@@ -4709,7 +4709,7 @@
     },
     "locked": {
       "title": "A few more trades to unlock your trading persona",
-      "lead": "From your last 90 days of live trading, the system picks which of the 16 trading personas fits you best, and writes a trading report every month.",
+      "lead": "From your last 90 days of live trading, the system picks which of the 16 trading personas fits you best. Your trading report doesn't wait: it is already live below, built from your live trades.",
       "actions": "Trades in the last 90 days",
       "days": "Days with trades",
       "needMore": "Almost there — a few more trades and it unlocks.",
@@ -4936,7 +4936,7 @@
     "preview": {
       "pill": "Demo preview",
       "title": "On demo you are \"{{name}}\"",
-      "lead": "Computed from your last 90 days of demo trades with the same rules. It is a preview: go live and complete 20 entries to get your official persona and monthly reports.",
+      "lead": "Computed from your last 90 days of demo trades with the same rules. It is a preview: go live to get monthly trading reports right away, and complete 20 entries to get your official persona.",
       "progressTitle": "Preview your persona on demo",
       "progressLead": "Demo trades can preview your trading persona under the same conditions as live.",
       "share": "Share preview"

@@ -4583,7 +4583,7 @@
     },
     "locked": {
       "title": "Giao dịch thêm vài lệnh để mở khóa tính cách giao dịch",
-      "lead": "Dựa trên giao dịch tài khoản thật trong 90 ngày gần nhất, hệ thống chọn ra tính cách giống bạn nhất trong 16 loại và viết báo cáo giao dịch mỗi tháng.",
+      "lead": "Dựa trên giao dịch tài khoản thật trong 90 ngày gần nhất, hệ thống chọn ra tính cách giống bạn nhất trong 16 loại. Báo cáo giao dịch không cần chờ: đã có ngay bên dưới, cập nhật theo lệnh thật của bạn.",
       "actions": "Số lần vào lệnh trong 90 ngày",
       "days": "Số ngày có giao dịch",
       "needMore": "Dữ liệu còn thiếu một chút, giao dịch thêm vài lệnh là mở khóa.",
@@ -4810,7 +4810,7 @@
     "preview": {
       "pill": "Xem trước tài khoản demo",
       "title": "Trên tài khoản demo, bạn là \"{{name}}\"",
-      "lead": "Được tính từ lệnh demo 90 ngày gần nhất theo cùng bộ quy tắc, chỉ là bản xem trước. Mở tài khoản thật và hoàn thành 20 lần vào lệnh để có tính cách chính thức và báo cáo giao dịch hằng tháng.",
+      "lead": "Được tính từ lệnh demo 90 ngày gần nhất theo cùng bộ quy tắc, chỉ là bản xem trước. Mở tài khoản thật là có ngay báo cáo giao dịch hằng tháng; hoàn thành 20 lần vào lệnh để có tính cách chính thức.",
       "progressTitle": "Xem trước tính cách của bạn trên demo",
       "progressLead": "Lệnh demo cũng có thể xem trước tính cách giao dịch, với cùng điều kiện như tài khoản thật.",
       "share": "Chia sẻ bản xem trước"

@@ -1,6 +1,6 @@
 """交易报告 + 交易人格的用户端接口（2026-11-22）。
 
-- GET  /persona/me            自己的状态（demo / locked / unlocked）+ 可看月份 + 当月报告
+- GET  /persona/me            自己的状态（demo / locked / unlocked）+ 可看月份 + 当月报告（locked 也给，人格未解锁）
 - GET  /persona/me/report     某个月的报告（?period=YYYY-MM）
 - POST /persona/client        推荐官看**直属**客户的报告（管理员给了 can_view_reports 才行；按邮箱定位，
                               与推荐官名单一样不暴露用户 id）
@@ -38,6 +38,8 @@ _CACHE_SECONDS = 60
 
 _MSG_OFF = "功能内测中，暂未开放 / Feature in beta, not yet available"
 _MSG_BAD_PERIOD = "月份格式应为 YYYY-MM / Period must be YYYY-MM"
+# 能看交易报告的状态：下过实盘就行，人格解没解锁都可以 / statuses that get the report: any real trader
+_REPORT_STATUSES = ("locked", "unlocked")
 
 
 def _check_visible(db: Session, user: User) -> None:
@@ -92,14 +94,18 @@ def _overview(db: Session, user_id: str, feats: dict) -> dict:
 
     def compute():
         st = service.status(db, user_id, preview=bool(feats.get("demoPreview")))
-        if st["status"] != "unlocked":
+        if st["status"] not in _REPORT_STATUSES:
             return st
+        # 交易报告不等人格解锁：下过实盘就有（2026-12-15）。同人格对比和本月目标挂在人格上，解锁后才给。
+        # The report no longer waits for the persona: anyone with real trades gets it. Peers and goals
+        # hang off the persona, so they stay behind the unlock.
+        unlocked = st["status"] == "unlocked"
         now = service.utcnow()
         return {**st, "months": service.months(db, user_id, now),
                 "annuals": annual.years(db, user_id),
-                "peers": extras.peers(db, st["persona"]["code"]),
+                "peers": extras.peers(db, st["persona"]["code"]) if unlocked else None,
                 "report": service.report_for(db, user_id, service.period_of(now), now,
-                                             open_rows=_open_rows(user_id), goals=goals)}
+                                             open_rows=_open_rows(user_id), goals=goals and unlocked)}
     return shared_cache.cached_json(f"persona:me:{user_id}:{_flag(feats)}", _CACHE_SECONDS, compute)
 
 
@@ -107,9 +113,9 @@ def _report(db: Session, user_id: str, period: str, feats: dict) -> dict:
     if not service.valid_period(period):
         raise HTTPException(400, _MSG_BAD_PERIOD)
     st = service.status(db, user_id)
-    if st["status"] != "unlocked":
-        raise HTTPException(404, "报告还没解锁 / Report not unlocked yet")
-    goals = bool(feats.get("goals"))
+    if st["status"] not in _REPORT_STATUSES:
+        raise HTTPException(404, "还没有实盘交易，暂无报告 / No real trades yet, no report")
+    goals = bool(feats.get("goals")) and st["status"] == "unlocked"
 
     def compute():
         now = service.utcnow()
