@@ -903,6 +903,10 @@
       "more": "Hiện thêm {{n}} lệnh",
       "loadingOlder": "Đang tải các lệnh cũ hơn…",
       "rowAria": "Chi tiết {{sym}}"
+    },
+    "lg": {
+      "ms": "{{n}} ms",
+      "sec": "{{n}} giây"
     }
   }
 }

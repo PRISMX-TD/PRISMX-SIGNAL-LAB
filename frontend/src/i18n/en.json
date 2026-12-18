@@ -1134,6 +1134,10 @@
       "more": "Show {{n}} more",
       "loadingOlder": "Loading older trades…",
       "rowAria": "Details for {{sym}}"
+    },
+    "lg": {
+      "ms": "{{n}} ms",
+      "sec": "{{n}} s"
     }
   }
 }

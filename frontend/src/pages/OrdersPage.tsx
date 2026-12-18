@@ -40,6 +40,7 @@ import type { MT5Account, Order, OrderStatus } from '../api/types'
 import Toast from '../components/Toast'
 import { useToastState } from '../utils/useToastState'
 import ConfirmModal from '../components/ConfirmModal'
+import Ic from '../components/dash2/Ic'
 import Positions2 from '../components/tr2/Positions2'
 import History2 from '../components/tr2/History2'
 import { PositionsStaleBanner, hasStalePositions } from '../components/PositionsLinkNotice'
@@ -50,7 +51,6 @@ import AutoManageCard from '../components/AutoManageCard'
 import OnboardingCard from '../components/OnboardingCard'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePartnerBroker } from '../components/PartnerBrokerCard'
-import { symbolMeta } from '../utils/symbolMeta'
 import { readStorage, writeStorage } from '../utils/safeStorage'
 import { useClosedTrades } from '../utils/useClosedTrades'
 import { onRovingKeyDown } from '../utils/rovingTabs'
@@ -671,7 +671,6 @@ export default function OrdersPage() {
 
   // 一张回执单 / one receipt slip
   const renderSlip = (o: Order, i: number) => {
-    const meta = symbolMeta(baseSymbol(o.symbol))
     const shown = displaySymbol(o.symbol)
     const zhName = t(`signals.symbolNames.${baseSymbol(o.symbol)}`, { defaultValue: '' })
     // 后端将来若加了新状态，前端没跟上时显示原始状态码，而不是把 i18n 键名打出来。
@@ -695,70 +694,51 @@ export default function OrdersPage() {
     // A position SL/TP change has no deal ticket of its own (stored as 0): show the ticket of
     // the position it changed, as modify / cancel pending already do, instead of "–".
     const slipTicket = o.mt5Ticket || (act === 'MODIFY' ? o.ticket : null) || null
+    const created = parseTime(o.createdAt)?.getTime() ?? NaN
+    const updated = parseTime(o.updatedAt)?.getTime() ?? NaN
+    // 执行用时：回执落地时间减下单时间；还没回执、或者隔得太久（补录、重扫）就不写
+    // Execution time: receipt minus submit; omitted while pending or when implausibly long (backfills)
+    const took = o.status !== 'PENDING' && Number.isFinite(created) && Number.isFinite(updated) && updated > created && updated - created < 600000
+      ? updated - created : null
+    const tone = bad ? 'dsh-is-down' : o.status === 'PENDING' ? 'dsh-is-warn' : o.status === 'CANCELLED' ? 'dsh-is-mute' : ''
+    const ic = bad ? 'x' : ({ ORDER: 'right', CLOSE: 'check', MODIFY: 'swap', PENDING: 'clock', MODIFY_PENDING: 'swap', CANCEL_PENDING: 'x' } as const)[act] ?? 'right'
+    const pend = o.action === 'PENDING' && o.price != null ? priceParts(o.price) : null
     return (
-      <article key={o.id} className={`ord-slip${slipReveal ? ' is-in' : ''}`} data-status={o.status} style={{ '--i': Math.min(i, 5) } as CSSProperties}>
-        <div className="ord-stub">
-          <div className="ord-stub-t">{clockOf(o.createdAt)}</div>
-          {/* 本地库里有少量旧行 action 是 'OPEN'（不在 OrderAction 枚举里），
-              兜底成「开仓」而不是把 i18n 键名原样打出来。
-              A few legacy rows carry action 'OPEN' (outside the OrderAction
-              enum); fall back to "Open" rather than printing the raw i18n key. */}
-          <div className="ord-stub-a">
-            {t(`orders.action.${o.action ?? 'ORDER'}`, { defaultValue: t('orders.action.ORDER') })}
-          </div>
-        </div>
-        <div className="ord-body">
-          <div className="ord-ident">
-            <span className="sym-ava" style={{ background: meta.color + '33', color: meta.ink }}>{meta.letter}</span>
-            <span className="ord-name">{shown}</span>
-            {zhName && zhName !== shown && <span className="ord-zh">{zhName}</span>}
-            <span className={`tag ${o.side === 'BUY' ? 'bg-up/15 text-up' : 'bg-down/15 text-down'}`}>
-              {o.side === 'BUY' ? t('common.buy') : t('common.sell')}
-            </span>
-            {/* 反向信号单：与下单弹窗里「反向信号」同一个琥珀色。
-                Reverse-signal order, in the same amber as the order sheet's reverse option. */}
-            {o.reverse && (
-              <span className="tag ord-rev" title={t('orders.reverseHint')}>{t('orders.reverse')}</span>
-            )}
-            {/* 全平 / 改单 / 撤挂单的指令行不带手数（存的是 0），不再显示「0 手」。
+      <article key={o.id} className={`dsh-lg-r${slipReveal ? ' is-in' : ''}`} data-status={o.status} style={{ '--i': Math.min(i, 5) } as CSSProperties}>
+        <time className="dsh-lg-t num" dateTime={o.createdAt}>{clockOf(o.createdAt)}</time>
+        <span className={`dsh-lg-ic ${tone}`} aria-hidden="true"><Ic n={ic} /></span>
+        <div className="dsh-lg-m">
+          {/* 本地库里有少量旧行 action 是 'OPEN'（不在 OrderAction 枚举里），兜底成「开仓」。
+              A few legacy rows carry action 'OPEN'; fall back to "Open" rather than the raw key. */}
+          <p className="dsh-lg-l">
+            <b>{t(`orders.action.${o.action ?? 'ORDER'}`, { defaultValue: t('orders.action.ORDER') })}</b>
+            <span>{shown}</span>
+            <span className={o.side === 'BUY' ? 'dsh-up' : 'dsh-down'}>{o.side === 'BUY' ? t('common.buy') : t('common.sell')}</span>
+            {/* 全平 / 改单 / 撤挂单的指令行不带手数（存的是 0），不写「0 手」。
                 Full-close / modify / cancel rows carry no volume (stored as 0): no "0 lots". */}
             {o.volume > 0 ? (
-              <span className="ord-vol">{fmtLots(o.volume)}<small>{t('positions.lots')}</small></span>
+              <span className="num">{fmtLots(o.volume)} {t('positions.lots')}</span>
             ) : act === 'CLOSE' ? (
-              <span className="ord-vol">{t('orders.fullClose')}</span>
+              <span>{t('orders.fullClose')}</span>
             ) : null}
-          </div>
-          {msg && <div className={`ord-msg ${bad ? 'bad' : ''}`}>{msg}</div>}
+            {price && <span className="num">@ {price.int}{price.frac != null && <>.{price.frac}</>}</span>}
+            {/* 反向信号单：与下单弹窗里「反向信号」同一个琥珀色 / reverse-signal order, amber as in the order sheet */}
+            {o.reverse && <span className="dsh-lg-rev" title={t('orders.reverseHint')}>{t('orders.reverse')}</span>}
+          </p>
+          <small className="num">
+            {[zhName && zhName !== shown ? zhName : null, pend ? `${t('tr2.restsAt')} ${pend.int}${pend.frac != null ? '.' + pend.frac : ''}` : null, slipTicket ? `#${slipTicket}` : null].filter(Boolean).join(' · ') || EMPTY}
+          </small>
+          {msg && <p className={`dsh-lg-msg${bad ? ' dsh-bad' : ''}`}>{msg}</p>}
         </div>
-        <div className="ord-price">
-          <div className="ord-k">{t('orders.colPrice')}</div>
-          <div className={`ord-v ${price ? '' : 'none'}`}>
-            {price ? <>{price.int}{price.frac != null && <>.<span className="frac">{price.frac}</span></>}</> : EMPTY}
-          </div>
-        </div>
-        <div className="ord-tk">
-          <div className="ord-k">{t('orders.colTicket')}</div>
-          <div className={`ord-v ${slipTicket ? '' : 'none'}`}>{slipTicket ? `#${slipTicket}` : EMPTY}</div>
-        </div>
-        <div className="ord-stampcell">
+        <div className="dsh-lg-s">
           {o.status === 'PENDING' && (
-            <button
-              type="button"
-              onClick={() => setConfirmCancel(o)}
-              disabled={cancellingId === o.id}
-              className="btn rounded-control border border-down/40 bg-down/10 text-down hover:bg-down/20"
-            >
+            <button type="button" onClick={() => setConfirmCancel(o)} disabled={cancellingId === o.id} className="dsh-tbtn dsh-sm dsh-lg-x">
               {cancellingId === o.id ? t('orders.cancelling') : t('common.cancel')}
             </button>
           )}
-          <span key={o.status} className={`ord-stamp ${landed.has(o.id) ? 'land' : ''}`}>
-            {stamp}
-            {statusLabel.toUpperCase() !== stamp && (
-              <>
-                <i />
-                <span className="zh">{statusLabel}</span>
-              </>
-            )}
+          <span className="dsh-lg-st">
+            <b key={o.status} className={`${tone}${landed.has(o.id) ? ' dsh-land' : ''}`} title={stamp}>{statusLabel}</b>
+            {took != null && <small className="num">{took < 1000 ? t('tr2.lg.ms', { n: Math.round(took) }) : t('tr2.lg.sec', { n: (took / 1000).toFixed(1) })}</small>}
           </span>
         </div>
       </article>
@@ -767,15 +747,14 @@ export default function OrdersPage() {
 
   // 日期筛选请求中的骨架：贴合回执单的形状 / date-filter loading: slip-shaped skeletons
   const skeletonSlips = (
-    <div className="ord-slips mt-5">
+    <div className="dsh-lg-day" aria-hidden>
       {[0, 1, 2].map((i) => (
-        <article key={i} className="ord-slip skel" aria-hidden>
-          <div className="ord-stub"><span className="skeleton" style={{ display: 'block', width: 64, height: 14 }} /><span className="skeleton" style={{ display: 'block', width: 28, height: 10, marginTop: 10 }} /></div>
-          <div className="ord-body"><span className="skeleton" style={{ display: 'block', width: '46%', height: 16 }} /></div>
-          <div className="ord-price"><span className="skeleton" style={{ display: 'block', width: 80, height: 14, marginLeft: 'auto' }} /></div>
-          <div className="ord-tk"><span className="skeleton" style={{ display: 'block', width: 70, height: 12, marginLeft: 'auto' }} /></div>
-          <div className="ord-stampcell"><span className="skeleton" style={{ display: 'block', width: 104, height: 26, borderRadius: 4 }} /></div>
-        </article>
+        <div key={i} className="dsh-lg-r dsh-skel">
+          <span className="skeleton" style={{ display: 'block', width: 60, height: 12 }} />
+          <span className="skeleton" style={{ display: 'block', width: 30, height: 30, borderRadius: '50%' }} />
+          <span className="skeleton" style={{ display: 'block', width: '46%', height: 14 }} />
+          <span className="skeleton" style={{ display: 'block', width: 56, height: 14, marginLeft: 'auto' }} />
+        </div>
       ))}
     </div>
   )
@@ -891,7 +870,7 @@ export default function OrdersPage() {
       {tab === 'activity' && (
         <>
           {/* 筛选条：状态芯片（带计数）+ 品种 + 日期区间 / filter bar */}
-          <div className="ord-tb">
+          <div className="ord-tb dsh-lg-tb">
             <div className="ord-chips" role="tablist" aria-label={t('orders.filterStatus')} onKeyDown={onRovingKeyDown}>
               {visibleStatusFilters(statusCounts, statusF).map((s) => (
                 <button
@@ -984,12 +963,10 @@ export default function OrdersPage() {
           {pageLoading && visibleOrders.length === 0 ? (
             skeletonSlips
           ) : visibleOrders.length === 0 ? (
-            <div className="ord-ghost">
-              <div className="ord-ghost-t">--:--:--</div>
-              <div className="ord-ghost-b">
-                <b>{t('orders.empty')}</b>
-                <p>{t('orders.emptyHint')}</p>
-              </div>
+            <div className="dsh-tile dsh-tp-empty">
+              <span className="dsh-tp-eic" aria-hidden="true"><Ic n="clock" /></span>
+              <p>{t('orders.empty')}</p>
+              <small>{t('orders.emptyHint')}</small>
             </div>
           ) : (
             dayGroups.map((g, gi) => {
@@ -1000,15 +977,10 @@ export default function OrdersPage() {
               // waited 900ms before appearing.
               const start = dayGroups.slice(0, gi).reduce((n, x) => n + x.items.length, 0)
               return (
-                <div key={g.key}>
-                  <div className="ord-day">
-                    <div className="ord-day-d">{g.label}<span>{g.sub}</span></div>
-                    <div className="ord-day-n">{t('orders.day.count', { n: g.items.length })}</div>
-                  </div>
-                  <div className="ord-slips">
-                    {g.items.map((o, i) => renderSlip(o, start + i))}
-                  </div>
-                </div>
+                <section key={g.key} className="dsh-lg-day">
+                  <header className="dsh-hs-dh"><b>{g.label}</b><span>{g.sub}</span><span className="dsh-lg-n">{t('orders.day.count', { n: g.items.length })}</span></header>
+                  {g.items.map((o, i) => renderSlip(o, start + i))}
+                </section>
               )
             })
           )}
