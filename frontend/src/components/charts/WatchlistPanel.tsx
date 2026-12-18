@@ -29,7 +29,9 @@ import { useTranslation } from 'react-i18next'
 import { useGlobalQuotesPeek, useGlobalQuotesSubscribe } from '../../store/live'
 import { displaySymbol } from '../../api/utils'
 import SymbolLogo from './pro/SymbolLogo'
-import { FavoriteStar, SymbolTabBar, useSymbolTabs } from '../signals/SymbolTabs'
+import { useSymbolTabs } from '../signals/SymbolTabs'
+import { onRovingKeyDown } from '../../utils/rovingTabs'
+import { fmtPx } from './v2/fmt'
 import { createWatchTicks, type Dir, type WatchTicks } from './watchTicks'
 import { EMPTY } from '../../utils/format'
 import type { ChartDayRef } from '../../api/types'
@@ -45,8 +47,9 @@ interface Props {
   quotesDown?: boolean
 }
 
-const SPARK_W = 52
-const SPARK_H = 20
+// 2.0：46 × 22 的迷你走势，颜色跟日内涨跌（样稿 .wl-sp）/ 2.0: a 46 × 22 sparkline tinted by the day change
+const SPARK_W = 46
+const SPARK_H = 22
 
 export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, quotesDown = false, className = '' }: Props) {
   const { t } = useTranslation()
@@ -70,7 +73,8 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
   const [query, setQuery] = useState('')
   // 分类标签 + 自选（见 SymbolTabs）；搜索时不看标签，在全部品种里找。
   // Category tabs + favorites (see SymbolTabs); a search ignores the tab and looks through all symbols.
-  const { tabs, tab, setTab, visible, favEnabled, favSet, toggleFavorite } = useSymbolTabs(symbols, 'watchlistTab')
+  // 自选的星标 2.0 起在报价头上（样稿），行里不再放 / the favourite star moved to the quote header in 2.0
+  const { tabs, tab, setTab, visible } = useSymbolTabs(symbols, 'watchlistTab')
   const dayRefs = useDayRefs()
   const dirColors = useDirColors()
 
@@ -84,11 +88,12 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
       : tab === 'fav' ? t('signals.symbolTabs.favEmpty') : t('signals.symbolTabs.empty')
 
   return (
-    <div className={`term-col-inner ${quotesDown ? 'quotes-down' : ''} ${className}`}>
-      <div className="term-wls">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="11" cy="11" r="7" />
-          <path d="M21 21l-4-4" />
+    <div className={`term-col-inner dsh-chwl ${quotesDown ? 'quotes-down' : ''} ${className}`}>
+      <h2 className="dsh-chwl-h">{t('charts.watchlist.title')}</h2>
+      <label className="term-wls dsh-chwl-q">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4.5 4.5" />
         </svg>
         <input
           value={query}
@@ -96,8 +101,17 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
           placeholder={String(t('charts.watchlist.searchPlaceholder'))}
           aria-label={String(t('charts.watchlist.searchLabel'))}
         />
-      </div>
-      {symbols.length > 0 && !query.trim() && <SymbolTabBar tabs={tabs} tab={tab} onChange={setTab} className="term-wl-tabs" />}
+      </label>
+      {/* 分类：一条分段控件（样稿 .wl-cat）。产品多一个「全部」，留着 / categories as one segmented control; the product keeps "All" */}
+      {symbols.length > 0 && !query.trim() && (
+        <div className="dsh-sgm dsh-sm dsh-chwl-cat no-sb" role="tablist" aria-label={String(t('chv2.cats'))} onKeyDown={onRovingKeyDown}>
+          {tabs.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={k === tab} aria-pressed={k === tab} tabIndex={k === tab ? 0 : -1} onClick={() => setTab(k)}>
+              {k === 'crypto' ? t('chv2.catCrypto') : t(`signals.symbolTabs.${k}`)}
+            </button>
+          ))}
+        </div>
+      )}
       {quotesDown && <p className="term-wl-down">{t('charts.quotesDown')}</p>}
       <ul className="term-wl no-sb" aria-label={String(t('charts.watchlist.title'))}>
         {filtered.length === 0 ? (
@@ -110,12 +124,9 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
               ticks={ticks}
               digits={digitsFor(sym)}
               active={sym === active}
-              favEnabled={favEnabled}
-              fav={favSet.has(sym)}
               dayRef={dayRefs[sym]}
               colors={dirColors}
               onSelect={onSelect}
-              onToggleFav={toggleFavorite}
             />
           ))
         )}
@@ -138,17 +149,14 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
 // code whose ::after covers the row (.term-wr-pick in terminal.css), and the star is a
 // separate button beside it. The row used to have the option role, whose children are
 // presentational to screen readers, so the star button effectively did not exist.
-const WatchRow = memo(function WatchRow({ sym, ticks, digits, active, favEnabled, fav, dayRef, colors, onSelect, onToggleFav }: {
+const WatchRow = memo(function WatchRow({ sym, ticks, digits, active, dayRef, colors, onSelect }: {
   sym: string
   ticks: WatchTicks
   digits: number
   active: boolean
-  favEnabled: boolean
-  fav: boolean
   dayRef: ChartDayRef | undefined
   colors: { up: string; down: string }
   onSelect: (symbol: string) => void
-  onToggleFav: (symbol: string) => void
 }) {
   const { t } = useTranslation()
   const subscribe = useCallback((cb: () => void) => ticks.subscribe(sym, cb), [ticks, sym])
@@ -156,8 +164,8 @@ const WatchRow = memo(function WatchRow({ sym, ticks, digits, active, favEnabled
   const { bid, dir, hist } = useSyncExternalStore(subscribe, get, get)
   const chg = calcDayChange(bid, dayRef)
   return (
-    <li className={`term-wr ${favEnabled ? 'has-fav' : ''} ${active ? 'on' : ''}`}>
-      <SymbolLogo symbol={sym} size={24} className="sym-ava" />
+    <li className={`term-wr ${active ? 'on' : ''}`}>
+      <SymbolLogo symbol={sym} size={30} className="sym-ava" />
       <span>
         <button
           type="button"
@@ -169,14 +177,13 @@ const WatchRow = memo(function WatchRow({ sym, ticks, digits, active, favEnabled
         </button>
         <span className="term-wr-nm block">{t(`signals.symbolNames.${sym}`, { defaultValue: displaySymbol(sym) })}</span>
       </span>
-      <Spark points={hist} dir={dir} />
+      <Spark points={hist} dir={chg ? (chg.pct >= 0 ? 'up' : 'down') : dir} />
       <span className="term-wr-pxw">
-        <span className={`term-wr-px ${dir ?? ''}`}>{bid == null ? EMPTY : bid.toFixed(digits)}</span>
+        <span className={`term-wr-px ${dir ?? ''}`}>{fmtPx(bid, digits)}</span>
         <span className="term-wr-chg" style={chg && Math.abs(chg.pct) >= 0.005 ? { color: chg.pct > 0 ? colors.up : colors.down } : undefined}>
           {chg ? fmtPct(chg.pct) : EMPTY}
         </span>
       </span>
-      {favEnabled && <FavoriteStar on={fav} onToggle={() => onToggleFav(sym)} symbol={sym} />}
     </li>
   )
 })
@@ -203,8 +210,7 @@ const Spark = memo(function Spark({ points, dir }: { points: number[]; dir: Dir 
   const color = dir === 'down' ? 'var(--down)' : dir === 'up' ? 'var(--up)' : 'var(--text-3)'
   return (
     <svg className="term-wr-spark" viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} aria-hidden>
-      <polyline points={geo.line} fill="none" stroke={color} strokeWidth="1.25" strokeLinejoin="round" />
-      <circle cx={geo.cx} cy={geo.cy} r="1.6" fill={color} />
+      <polyline points={geo.line} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
 })

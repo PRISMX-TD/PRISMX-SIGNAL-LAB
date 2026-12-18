@@ -16,12 +16,12 @@ import type { CompetitionListGrouped, CompetitionSummary } from '../../api/types
 import { LOCALE_TAG, currentLang } from '../../i18n'
 import { useNowTicker } from '../../utils/competitionTime'
 import { EMPTY } from '../../utils/format'
-import RankCoin from '../badges/RankCoin'
-import { countdownOf, fmtRange, statusTagKey } from '../competition/compClock'
+import { countdownOf, statusTagKey } from '../competition/compClock'
+import { podSvg } from '../ar2a/art'
 import { badgeOf } from '../competition/ScoreText'
 import Ic from '../dash2/Ic'
 import ProfileLink from '../ProfileLink'
-import { PhaseLine, Podium, StatusRow, cdAria, cls, fmtScorePct, goalOf, pad2, scoreTone, splitMs, useSecond } from './parts'
+import { PhaseLine, Podium, StatusRow, cdAria, cls, fmtCompPct, goalOf, mdRange, pad2, scoreTone, splitMs, useSecond } from './parts'
 
 export const TrophyIc = () => (
   <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -52,7 +52,7 @@ function Ticker({ c, t }: { c: CompetitionSummary; t: TFunction }) {
     <>
       {top.length > 0
         ? top.map((r, i) => (
-            <span key={`${k}${i}`}>{pad2(i + 1)} <b>{r.displayName}</b> <span className={scoreTone(c.metric, r.score)}>{fmtScorePct(r.score)}</span></span>
+            <span key={`${k}${i}`}>{pad2(i + 1)} <b>{r.displayName}</b> <span className={scoreTone(c.metric, r.score)}>{fmtCompPct(c.metric, r.score, true)}</span></span>
           ))
         : <span key={`${k}e`}>{t('competition.ticker.empty')}</span>}
       {c.participants != null && <span key={`${k}p`}>{t('competition.ticker.participants', { n: c.participants })}</span>}
@@ -85,7 +85,7 @@ function Front({ c, nowMs, onOpen, t }: { c: CompetitionSummary; nowMs: number; 
       <div className="dsh-cz-tl"><PhaseLine c={c} nowMs={nowMs} t={t} /></div>
       <div className="dsh-cz-sub">
         {c.prizeNote && <span className="dsh-cz-prize"><small>{t('competition.prizeLabel')}</small>{c.prizeNote}</span>}
-        <span className="num"><small>{t('ar2b.c.period')}</small>{fmtRange(c)}</span>
+        <span className="num"><small>{t('ar2b.c.period')}</small>{mdRange(c)}</span>
         {c.participants != null && <span className="num"><small>{t('ar2b.c.joined')}</small>{t('ar2b.c.accounts', { n: c.participants })}</span>}
       </div>
       <div className="dsh-cz-go">
@@ -93,14 +93,14 @@ function Front({ c, nowMs, onOpen, t }: { c: CompetitionSummary; nowMs: number; 
       </div>
       <div className="dsh-cz-fr">
         <p className="dsh-ab-k"><i className="dsh-lamp" aria-hidden="true" />{t('ar2b.c.livePodium')}</p>
-        <Podium seats={seats} mode="live" t={t} compact />
+        <Podium seats={seats} mode="live" t={t} compact metric={c.metric} />
         {rest.length > 0 && (
           <ol className="dsh-cz-rest">
             {rest.map((r, i) => (
               <li key={i} className="dsh-cz-rr">
                 <span className="dsh-cz-rn num">{pad2(i + 4)}</span>
                 <span className="dsh-cz-rw">{badgeOf(r.equippedBadge, r.equippedBadgeTier)}<ProfileLink profileId={r.profileId} className="truncate">{r.displayName}</ProfileLink></span>
-                <span className={cls('dsh-cz-rs num', scoreTone(c.metric, r.score))}>{fmtScorePct(r.score)}</span>
+                <span className={cls('dsh-cz-rs num', scoreTone(c.metric, r.score))}>{fmtCompPct(c.metric, r.score, true)}</span>
               </li>
             ))}
           </ol>
@@ -148,7 +148,7 @@ function Plaque({ c, onOpen, t }: { c: CompetitionSummary; onOpen: () => void; t
   return (
     <li className={cls('dsh-cz-pq', champ ? 'is-won' : !settled ? 'is-wait' : 'is-none')}>
       <button type="button" onClick={onOpen} aria-label={c.name}>
-        <span className="dsh-cz-pqm"><RankCoin rank={1} size={52} /></span>
+        <span className="dsh-cz-pqm" aria-hidden="true" dangerouslySetInnerHTML={{ __html: podSvg(1, 52, t('ar2b.c.place1')) }} />
         <span className="dsh-cz-pt">
           <small className="num">{c.participants != null ? t('ar2b.c.ym', { ym, n: c.participants }) : ym}</small>
           <b>{c.name}</b>
@@ -156,10 +156,10 @@ function Plaque({ c, onOpen, t }: { c: CompetitionSummary; onOpen: () => void; t
         {champ ? (
           <>
             <span className="dsh-cz-pqc">
-              <small>{t('competition.champion')} · {t(`leaderboard.boards.${c.metric}`)}</small>
+              <small>{t('competition.champion')}</small>
               <span>{badgeOf(champ.equippedBadge, champ.equippedBadgeTier)}<span className="truncate">{champ.displayName}</span></span>
             </span>
-            <em className="num">{fmtScorePct(champ.score)}</em>
+            <em className="num">{fmtCompPct(c.metric, champ.score, true)}</em>
           </>
         ) : (
           <span className="dsh-cz-pw">

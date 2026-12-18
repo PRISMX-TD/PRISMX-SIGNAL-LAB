@@ -99,6 +99,9 @@ export default function LeaderboardPage() {
 
   const { year, week, month } = parsePeriodKey(periodSrc?.periodKey ?? '', period)
   const periodLabel = period === 'week' ? t('leaderboard.periodWeek', { year, week }) : t('leaderboard.periodMonth', { year, month })
+  // 样稿眉题用短写（第 51 周 / 12 月），前面带榜名（周榜 / 月榜）/ the sample's eyebrows use the short form after the period name
+  const periodShort = period === 'week' ? t('ar2a.lb.perWeek', { week }) : t('ar2a.lb.perMonth', { month })
+  const periodEye = `${t(`leaderboard.periods.${period}`)} · ${periodShort}`
   const range = periodSrc?.periodStart && periodSrc.periodEnd
     ? `${fmtUtcShortDate(periodSrc.periodStart)} – ${fmtUtcShortDate(new Date(new Date(periodSrc.periodEnd).getTime() - 86400000).toISOString())} UTC`
     : null
@@ -119,7 +122,7 @@ export default function LeaderboardPage() {
   if (data) {
     body = (
       <Board2 c={{
-        data, board, gates, periodLabel, range, ckey: key,
+        data, board, gates, periodLabel, periodShort, periodEye, range, ckey: key,
         sealText: countdown || t('leaderboard.sealed'),
         sealed: !countdown,
         baselineAt: data.periodStart ? fmtUtcClock(data.periodStart) : '',

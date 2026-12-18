@@ -15,9 +15,6 @@ import { FestivalAmbient, FestivalGarland, FestivalGround, FestivalTopper } from
 import SocialLinks from './SocialLinks'
 import PlanExpiryBanner from './PlanExpiryBanner'
 import { EmailVerifyBanner } from './EmailVerifyNotice'
-import LanguageToggle from './LanguageToggle'
-import EAStatusBadge from './EAStatusBadge'
-import SignalIndicator from './SignalIndicator'
 import NotificationBell from './NotificationBell'
 import UserMenu from './UserMenu'
 import AuroraBackground from './AuroraBackground'
@@ -32,6 +29,7 @@ import { useDialogA11y } from '../utils/useDialogA11y'
 import { reportPageView } from '../utils/pageTracking'
 import { onForeground } from '../utils/appVisibility'
 import CompetitionNavBadge from './CompetitionNavBadge'
+import { MoreGrid, MoreMenu, PpHead, ShellIc, StatusPill, type MoreItem } from './dash2/Shell'
 import { PAGE_OWNED, appTitle, routeTitleKey } from '../utils/routeTitle'
 
 // 桌面主导航项。选中态此前是一条「紫 → 青」的渐变下划线：那条青色是全站唯一
@@ -74,183 +72,18 @@ const ARENA_PATHS = ['/achievements', '/leaderboard', '/competitions', '/lucky']
 // page-enter comment below for why).
 const INSTANT_ROUTES = ['/app', '/charts', '/dashboard', '/orders', ...ARENA_PATHS]
 
-// 底部 Tab 图标 / bottom tab icons
-function TabIcon({ name }: { name: string }) {
-  const c = 'h-5 w-5'
-  const p = {
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.8,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-  }
-  switch (name) {
-    case 'dashboard':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <rect x="3" y="3" width="7" height="7" rx="1" />
-          <rect x="14" y="3" width="7" height="7" rx="1" />
-          <rect x="3" y="14" width="7" height="7" rx="1" />
-          <rect x="14" y="14" width="7" height="7" rx="1" />
-        </svg>
-      )
-    case 'signals':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M3 17l5-6 4 4 5-7 4 5" />
-        </svg>
-      )
-    case 'charts':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M3 3v18h18" />
-          <rect x="7" y="10" width="3" height="7" rx="0.5" />
-          <rect x="13" y="6" width="3" height="11" rx="0.5" />
-          <path d="M8.5 10V7.5M8.5 17v2M14.5 6V4M14.5 17v2" />
-        </svg>
-      )
-    case 'bind':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8" />
-        </svg>
-      )
-    case 'orders':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M5 3v18l2-1 2 1 2-1 2 1 2-1 2 1V3l-2 1-2-1-2 1-2-1-2 1-2-1z" />
-          <path d="M9 8h6M9 12h6" />
-        </svg>
-      )
-    case 'account':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M5 20a7 7 0 0 1 14 0" />
-        </svg>
-      )
-    case 'calendar':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M3 10h18M8 3v4M16 3v4" />
-        </svg>
-      )
-    case 'fundamentals':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" />
-        </svg>
-      )
-    case 'announcements':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M4 10v4a1 1 0 0 0 1 1h3l8 4V5L8 9H5a1 1 0 0 0-1 1z" />
-          <path d="M19 9.5a4 4 0 0 1 0 5M9 15v4h2" />
-        </svg>
-      )
-    case 'support':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M21 12a9 9 0 1 0-3.6 7.2L21 21l-1.2-3.6" />
-          <path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1 1-1.1 1.7v.3" />
-          <path d="M12 17h.01" />
-        </svg>
-      )
-    case 'strategies':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <line x1="4" y1="6" x2="20" y2="6" />
-          <line x1="4" y1="12" x2="20" y2="12" />
-          <line x1="4" y1="18" x2="20" y2="18" />
-          <circle cx="9" cy="6" r="1.8" fill="currentColor" />
-          <circle cx="16" cy="12" r="1.8" fill="currentColor" />
-          <circle cx="11" cy="18" r="1.8" fill="currentColor" />
-        </svg>
-      )
-    case 'download':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="7 10 12 15 17 10" />
-          <line x1="12" y1="15" x2="12" y2="3" />
-        </svg>
-      )
-    case 'more':
-      return (
-        <svg className={c} viewBox="0 0 24 24" fill="currentColor" stroke="none">
-          <circle cx="5" cy="12" r="1.7" />
-          <circle cx="12" cy="12" r="1.7" />
-          <circle cx="19" cy="12" r="1.7" />
-        </svg>
-      )
-    case 'admin':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
-          <path d="M9.5 12l1.8 1.8L14.5 10" />
-        </svg>
-      )
-    case 'desk':
-      // 耳机：客服台 / headset: support desk
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
-          <rect x="3" y="14" width="4" height="6" rx="1.5" />
-          <rect x="17" y="14" width="4" height="6" rx="1.5" />
-          <path d="M19 20a3 3 0 0 1-3 2h-3" />
-        </svg>
-      )
-    case 'agent':
-      // 两环相扣的链接图标 / interlocked-links icon
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M10 13a5 5 0 0 0 7.1.5l3-3a5 5 0 0 0-7.1-7.1L11.5 5" />
-          <path d="M14 11a5 5 0 0 0-7.1-.5l-3 3a5 5 0 0 0 7.1 7.1L12.5 19" />
-        </svg>
-      )
-    case 'upgrade':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <polygon points="12 2 22 22 2 22" />
-        </svg>
-      )
-    case 'achievements':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-          <path d="M8 5H5.5A1.5 1.5 0 0 0 4 6.5 3.5 3.5 0 0 0 7.5 10M16 5h2.5A1.5 1.5 0 0 1 20 6.5 3.5 3.5 0 0 1 16.5 10" />
-          <path d="M12 13v3M9 20h6M10 20v-2h4v2" />
-        </svg>
-      )
-    case 'leaderboard':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M4 20V11M10 20V4M16 20v-7M22 20H2" />
-        </svg>
-      )
-    case 'competitions':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M5 3v18" />
-          <path d="M5 4h13l-3 4 3 4H5" />
-        </svg>
-      )
-    default:
-      return null
-  }
-}
+// 底部 Tab 与「其他」的图标在 dash2/Shell.tsx（样稿那一套）/ tab and More icons live in dash2/Shell.tsx
 
 // 底部 Tab 项 / bottom tab item
 function TabItem({ to, icon, label }: { to: string; icon: string; label: string }) {
   return (
     <NavLink
       to={to}
-      end={to === '/app'}
+      // 不带 end：/app/strategy/:id 也点亮「信号」/ no end: strategy detail lights Signals too
       className={({ isActive }) => `lg-tab ${isActive ? 'on' : ''}`}
     >
       <span className="lg-ico">
-        <TabIcon name={icon} />
+        <ShellIc n={icon} />
       </span>
       <span className="lg-tab-label leading-none">{label}</span>
       {/* 只在选中的那个 Tab 上显示（见 festival.css）。/ shown on the active tab only */}
@@ -366,6 +199,13 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
     setConfirmLogout(false)
     logout()
     navigate('/', { replace: true })
+  }
+
+  // 头像菜单里的退出：手机上先确认（容易误触），电脑上直接退（原来的做法）。
+  // Log out from the avatar menu: confirm on phones (easy to mis-tap), direct on desktop (as before).
+  const askLogout = () => {
+    if (window.matchMedia('(max-width: 1023.98px)').matches) setConfirmLogout(true)
+    else handleLogout()
   }
 
   const isAdmin = user?.role === 'admin'
@@ -502,48 +342,42 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
   // 手机底部 4 个主入口，其余收进「其他」/ 4 primary mobile tabs, the rest go under "More"
   const mobileTabs = [
     { to: '/app', icon: 'signals', label: t('nav.signals') },
-    { to: '/charts', icon: 'charts', label: t('nav.charts') },
+    { to: '/charts', icon: 'charts', label: t('shell.tabCharts') },
     { to: '/dashboard', icon: 'dashboard', label: t('nav.dashboard') },
     { to: '/orders', icon: 'orders', label: t('nav.orders') },
   ]
-  const moreItems = [
-    { to: '/bind', icon: 'bind', label: t('nav.bind') },
-    { to: '/account', icon: 'account', label: t('nav.account') },
-    { to: '/app-download', icon: 'download', label: t('nav.appDownload') },
-    { to: '/support', icon: 'support', label: t('nav.support') },
-    { to: '/announcements', icon: 'announcements', label: t('nav.announcements') },
+  // 「其他」里的入口，顺序照样稿：竞技场（只在手机上，电脑顶栏已有）、财经日历、基本面、自定义策略、连接 MT5、
+  // 账户、公告、客服、下载 App、升级 PRO，后面是按身份出现的推荐官、客服后台、管理。
+  // "More" entries in the sample's order: arena (phones only; the desktop capsule has it), calendar,
+  // fundamentals, strategies, bind, account, announcements, support, download, upgrade, then the
+  // role-gated agent, support desk and admin.
+  const arenaItem: MoreItem[] = user?.gamificationVisible || user?.leaderboardVisible || user?.competitionsVisible || user?.luckyWheelVisible
+    ? [{
+        // 竞技场：四个内测开关任一打开即露出，落到第一个开着的页 / shown when any arena switch is on
+        to: user?.gamificationVisible ? '/achievements' : user?.leaderboardVisible ? '/leaderboard' : user?.competitionsVisible ? '/competitions' : '/lucky',
+        icon: 'arena',
+        label: t('nav.growth'),
+        match: ARENA_PATHS,
+      }]
+    : []
+  const deskMoreItems: MoreItem[] = [
     { to: '/calendar', icon: 'calendar', label: t('nav.calendar') },
     // 基本面分析（2026-12-10）：正式推出前只有管理员为 true / admin-only until launch
     ...(user?.fundamentalsVisible ? [{ to: '/fundamentals', icon: 'fundamentals', label: t('nav.fundamentals') }] : []),
-    ...(user?.plan !== 'PRO' ? [{ to: '/upgrade', icon: 'upgrade', label: t('nav.upgrade') }] : []),
-    // 自定义策略：已对全体登录用户开放，见 App.tsx 路由处的说明；PRO 门槛在
-    // 页面内/后端接口层生效，导航入口不再需要管理员身份。
-    // Custom strategies: open to all logged-in users now, see the comment at
-    // the App.tsx route; the PRO gate lives in-page/backend, so the nav entry
-    // no longer needs admin status.
+    // 自定义策略：对全体登录用户开放，PRO 门槛在页面内 / open to all; the PRO gate is in-page
     { to: '/strategies', icon: 'strategies', label: t('nav.strategies') },
-    // 竞技场（2026-11-02 起）：等级勋章 / 排行榜 / 交易比赛 / 幸运轮盘合成一个入口，
-    // 与电脑顶栏同一套判断——四个内测开关任一打开即露出，落到第一个开着的页，
-    // 四页之间靠 GrowthHub 的页签切换。直接打 URL 仍能进（各页自己兜底 403）。
-    // Arena (since 2026-11-02): achievements / leaderboard / competitions / lucky
-    // wheel merged into one entry, same checks as the desktop top nav — shown when
-    // any of the four beta switches is on, landing on the first open page; the
-    // GrowthHub tabs switch between them. Direct URLs still work (each page
-    // handles its own 403).
-    ...(user?.gamificationVisible || user?.leaderboardVisible || user?.competitionsVisible || user?.luckyWheelVisible
-      ? [{
-          to: user?.gamificationVisible ? '/achievements' : user?.leaderboardVisible ? '/leaderboard' : user?.competitionsVisible ? '/competitions' : '/lucky',
-          icon: 'achievements',
-          label: t('nav.growth'),
-          match: ARENA_PATHS,
-        }]
-      : []),
-    // 代理页：按 /auth/me 下发的 isAgent 露入口（见 User.isAgent），入口判断先例同上。
-    // Agent view: shown off the isAgent flag from /auth/me; same entry-hiding precedent.
+    { to: '/bind', icon: 'bind', label: t('nav.bind') },
+    { to: '/account', icon: 'account', label: t('nav.account') },
+    { to: '/announcements', icon: 'announcements', label: t('nav.announcements') },
+    { to: '/support', icon: 'support', label: t('nav.support') },
+    { to: '/app-download', icon: 'download', label: t('nav.appDownload') },
+    ...(user?.plan !== 'PRO' ? [{ to: '/upgrade', icon: 'upgrade', label: t('nav.upgrade') }] : []),
+    // 代理页：按 /auth/me 下发的 isAgent 露入口 / agent view, off the isAgent flag
     ...(user?.isAgent ? [{ to: '/agent', icon: 'agent', label: t('nav.agent') }] : []),
     ...(isSupport ? [{ to: '/support-desk', icon: 'desk', label: t('nav.supportDesk') }] : []),
     ...(isAdmin ? [{ to: '/admin', icon: 'admin', label: t('nav.admin') }] : []),
   ]
+  const moreItems: MoreItem[] = [...arenaItem, ...deskMoreItems]
   // 前缀也算：客服后台、管理控制台的子页面都在各自路径之下 / prefix counts too: both consoles have sub-pages
   const isOn = (m: { to: string; match?: string[] }) =>
     (m.match ?? [m.to]).some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))
@@ -871,7 +705,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
             clear gradient sits behind. Its measured height still feeds --app-hdr. */}
         <div className="v2-edge" aria-hidden="true" />
         <div className="v2-brand-row">
-          <div className="mx-auto flex w-full max-w-7xl items-center px-4 sm:px-6">
+          <div className="v2-wrap flex items-center">
             <div className="v2-brand">
               <Logo size={36} />
               {/* hdr-wordmark：极窄屏有比赛迷你徽标时由 competitions.css 隐藏。
@@ -881,11 +715,12 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
           </div>
         </div>
         <header ref={setHdrRef} className="v2-top">
-          <div className="v2-top-in mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="v2-top-in v2-wrap">
             <div className="v2-navcap gl">
               <nav className="v2-nav" aria-label={t('nav.primary')}>
               <NavItem to="/dashboard" label={t('nav.dashboard')} />
-              <NavItem to="/app" label={t('nav.signals')} />
+              {/* 策略详情 /app/strategy/:id 也算在「信号」下 / strategy detail pages count as Signals */}
+              <NavItem to="/app" label={t('nav.signals')} match={['/app']} />
               <NavItem to="/charts" label={t('nav.charts')} />
               <NavItem to="/orders" label={t('nav.orders')} />
               {/* 「成长」：成就 / 排行榜 / 比赛三页的唯一顶栏入口（2026-09-07），
@@ -901,36 +736,26 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
                   match={ARENA_PATHS}
                 />
               )}
+              {/* 其他：样稿导航胶囊的最后一项，从它里面长出一格一格的入口（竞技场已在胶囊里，不重复）。
+                  More: the last item of the sample's nav capsule; grows a grid of entries (arena is already in the capsule). */}
+              <MoreMenu items={deskMoreItems} isOn={isOn} onOpen={() => onMoreOpen?.(deskMoreItems.map((it) => it.to))} />
               </nav>
             </div>
             <div className="v2-top-r">
               <CompetitionNavBadge />
-              <SignalIndicator />
-              <EAStatusBadge />
+              {/* 连接状态一颗胶囊（原来的信号格 + MT5 徽标合成一颗，见 dash2/Shell.tsx）；语言挪进头像菜单。
+                  One status pill (the old signal bars + MT5 badge merged); language moved into the avatar menu. */}
+              <StatusPill />
               <NotificationBell />
-              {/* 手机顶栏只留 信号 / EA / 铃铛 三项：语言与登出都是低频操作，
-                  收进底部「其他」面板（2026-09-23）。
-                  Mobile header keeps only signal / EA / bell: language and
-                  logout are low-frequency and live in the "more" sheet
-                  (2026-09-23). */}
-              <div className="hidden lg:block">
-                <LanguageToggle />
-              </div>
-              {/* 桌面：头像菜单收纳账户/下载/升级/管理/退出 / desktop: avatar menu */}
-              <div className="hidden lg:block">
-                <UserMenu
-                  email={user?.email}
-                  showUpgrade={user?.plan !== 'PRO'}
-                  isAdmin={isAdmin}
-                  isSupport={isSupport}
-                  isAgent={!!user?.isAgent}
-                  gamificationVisible={!!user?.gamificationVisible}
-                  fundamentalsVisible={!!user?.fundamentalsVisible}
-                  gamificationLevel={user?.gamificationLevel}
-                  gamificationTitle={user?.gamificationTitle}
-                  onLogout={handleLogout}
-                />
-              </div>
+              {/* 头像：账户菜单（账户、隐藏金额、语言、连接 MT5、账户与安全、退出），手机上也在顶栏。
+                  Avatar: the account menu, on phones too. */}
+              <UserMenu
+                email={user?.email}
+                gamificationVisible={!!user?.gamificationVisible}
+                gamificationLevel={user?.gamificationLevel}
+                gamificationTitle={user?.gamificationTitle}
+                onLogout={askLogout}
+              />
             </div>
           </div>
           <FestivalGarland />
@@ -982,7 +807,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
               // footer's job. The footer always renders on non-terminal pages (same
               // !isTerminal condition below) and carries .clears-tabbar itself; a second
               // copy here left two tab bars of empty space above the footer on phones.
-              : `mx-auto ${isWorkspace ? 'max-w-[1600px]' : 'max-w-7xl'} px-4 pt-6 sm:px-6 pb-6`
+              : isWorkspace ? 'mx-auto max-w-[1600px] px-4 pt-6 sm:px-6 pb-6' : 'v2-wrap v2-main'
           }`}
         >
           {/* 节日问候卡：放在路由切换容器之外，换页不重播。行情终端全屏，不放。
@@ -1052,7 +877,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
             area included) instead of a hard-coded 96px, which fell short on
             full-screen phones and left the footer's second row under the bar. */}
         {!isTerminal && (
-        <footer className="clears-tabbar mx-auto w-full max-w-7xl px-4 sm:px-6 lg:pb-6">
+        <footer className="clears-tabbar v2-wrap lg:pb-6">
           {/* slate → neutral：slate 是带蓝调的灰，与本设计系统的中性 zinc 灰不同族，
               两者同屏时冷暖不一致。全站统一到 neutral。
               slate → neutral: slate is a blue-tinted grey from a different family than
@@ -1101,7 +926,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
               aria-expanded={moreOpen}
             >
               <span className="lg-ico">
-                <TabIcon name="more" />
+                <ShellIc n="more" />
               </span>
               <span className="lg-tab-label leading-none">{t('nav.more')}</span>
             </button>
@@ -1115,49 +940,34 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
         {moreSheet.shown && (
           <div className={`lg-sheet-overlay lg:hidden${moreSheet.closing ? ' closing' : ''}`}>
             <div ref={moreScrimRef} className="lg-sheet-scrim" onClick={() => setMoreOpen(false)} />
+            {/* 样稿的「其他」：一块玻璃，从底栏「其他」那颗钮里长出来盖住底栏；标题行可以往下拉关掉。
+                语言和退出登录挪进了头像菜单（顶栏右上角，手机上也有）。
+                The sample's "More": a glass panel growing out of the tab bar's More button and covering
+                the bar; the header row drags down to close. Language and log out moved to the avatar menu. */}
             <div
               ref={moreSheetRef}
-              className="lg-sheet"
+              className={`v2-pp-pop gl is-wide v2-more-sheet${moreSheet.closing ? ' is-closing' : ''}`}
               onClick={(e) => e.stopPropagation()}
               role="dialog"
               aria-modal="true"
               aria-label={t('nav.more')}
               tabIndex={-1}
             >
-              <div className="lg-sheet-grab" {...moreDrag}>
-                <div className="lg-sheet-handle" />
+              <div {...moreDrag}>
+                <PpHead title={t('nav.more')} onClose={() => setMoreOpen(false)} closeLabel={t('common.close')} />
               </div>
-              <div className="lg-sheet-grid">
-                {moreItems.map((it) => (
-                  <NavLink
-                    key={it.to}
-                    to={it.to}
-                    className={({ isActive }) => `lg-sheet-item ${isActive || ('match' in it && isOn(it)) ? 'on' : ''}`}
-                    // 点的就是当前页：路径不变，上面「路由切换时关闭」不会触发，面板原样挂着，
-                    // 像是点了没反应。直接收起，且不做同址导航（那会 replace 掉面板的返回占位）。
-                    // Tapping the current page: the path doesn't change, so the close-on-navigation
-                    // effect never fires and the sheet just stays — a tap that seems to do nothing.
-                    // Close it, and skip the same-path navigation (it would replace the sheet's
-                    // back placeholder).
-                    onClick={(e) => {
-                      if (location.pathname === it.to || ('match' in it && isOn(it))) {
-                        e.preventDefault()
-                        setMoreOpen(false)
-                      }
-                    }}
-                  >
-                    <TabIcon name={it.icon} />
-                    <span>{it.label}</span>
-                  </NavLink>
-                ))}
-              </div>
-              <div className="mt-3 flex items-center justify-between px-1 text-sm text-neutral-300">
-                <span>{t('netSignal.language')}</span>
-                <LanguageToggle placement="up" />
-              </div>
-              <button type="button" className="lg-sheet-logout" onClick={() => setConfirmLogout(true)}>
-                {t('nav.logout')}
-              </button>
+              <MoreGrid
+                items={moreItems}
+                isOn={isOn}
+                // 点的就是当前页：路径不变，「换页就关」不会触发，直接收起，且不做同址导航。
+                // Tapping the current page: close directly and skip the same-path navigation.
+                onPick={(e, it) => {
+                  if (isOn(it)) {
+                    e.preventDefault()
+                    setMoreOpen(false)
+                  }
+                }}
+              />
             </div>
           </div>
         )}

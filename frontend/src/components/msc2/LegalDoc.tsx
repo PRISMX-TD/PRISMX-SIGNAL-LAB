@@ -50,6 +50,13 @@ export default function LegalDoc({ kind }: { kind: LegalKind }) {
   const art = useRef<HTMLElement>(null)
   const pop = usePop()
   useEffect(() => { setAt(0) }, [kind])
+  // 窄屏上文档切换条会横向滚动：把当前这一页滚到中间（样稿 legal.js 同样做）
+  // on narrow screens the doc switcher scrolls sideways: centre the current doc in it (as the sample does)
+  const tb = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const bar = tb.current, on = bar?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (bar && on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2
+  }, [kind])
 
   // 读到哪一节：标题过了屏幕上方 190px 就算读到；拉到底算最后一节 / reading position
   useEffect(() => {
@@ -97,7 +104,7 @@ export default function LegalDoc({ kind }: { kind: LegalKind }) {
   return (
     <main id="main" className="dsh-lgl" tabIndex={-1}>
       <div className="dsh-lgl-w">
-        <nav className="dsh-lgl-tb" aria-label={t('msc2.pub.lg.docs')}>
+        <nav ref={tb} className="dsh-lgl-tb" aria-label={t('msc2.pub.lg.docs')}>
           {KINDS.map((k) => (
             <Link key={k} to={localePath(lang, `/${k}`)} aria-current={k === kind ? 'page' : undefined}>
               {k === 'faq' ? t('msc2.pub.hm.nav.faq') : t(`legal.${k}.title`)}
@@ -106,7 +113,8 @@ export default function LegalDoc({ kind }: { kind: LegalKind }) {
         </nav>
         <header className="dsh-lgl-h">
           <h1>{title}</h1>
-          {isFaq ? <p>{t('faqPage.intro')}</p> : <p className="num">{t('legal.lastUpdated')} {updated}</p>}
+          {/* 常见问题标题下面不放东西（样稿如此）/ nothing under the FAQ title, as in the sample */}
+          {!isFaq && <p className="num">{t('legal.lastUpdated')} {updated}</p>}
         </header>
         <nav className="dsh-lgl-c" aria-label={t('msc2.pub.lg.contents')}>{toc('')}</nav>
         <article ref={art} className="dsh-lgl-a" lang={lang === 'en' ? 'en' : 'zh-CN'}>

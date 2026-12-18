@@ -11,9 +11,9 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { orderApi } from '../../api/client'
-import type { MT5Account, PendingOrder, Position } from '../../api/types'
-import { displaySymbol, fmtLots, isLotOnStep, localizeApiError, lotStep, minLot, roundLots, snapLot } from '../../api/utils'
+import { automationApi, orderApi } from '../../api/client'
+import type { AutoManageSettings, MT5Account, PendingOrder, Position } from '../../api/types'
+import { baseSymbol, displaySymbol, fmtLots, isLotOnStep, localizeApiError, lotStep, minLot, roundLots, snapLot } from '../../api/utils'
 import { useGlobalQuote, useLive } from '../../store/live'
 import { createIdempotencyKeys } from '../../utils/idempotencyKeys'
 import { useBackToClose } from '../../utils/useBackToClose'
@@ -24,6 +24,7 @@ import SymbolLogo from '../charts/pro/SymbolLogo'
 import { fmtMoney, fmtPrice, fmtSignedPct, toneOf, useAcctFigures, useClosedSummary } from '../dash2/data'
 import Ic from '../dash2/Ic'
 import SigKChart, { K_TFS, type KLevels, type KTf } from '../sig2/SigKChart'
+import { nextOf } from './Risk2'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 type Toast = (msg: string, kind?: 'success' | 'error' | 'info') => void
@@ -362,7 +363,7 @@ type Actions = ReturnType<typeof useTradeActions>
 
 type Field = 'price' | 'sl' | 'tp'
 
-function Detail({ item, actions, externalClosing }: { item: Item; actions: Actions; externalClosing: boolean }) {
+function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; actions: Actions; externalClosing: boolean; auto: AutoManageSettings | null; onRisk?: () => void }) {
   const { t } = useTranslation()
   const pos = item.k === 'pos'
   const p = pos ? item.p : null
@@ -520,7 +521,7 @@ function Detail({ item, actions, externalClosing }: { item: Item; actions: Actio
         <Link className="dsh-link" to={`/charts?symbol=${encodeURIComponent(sym)}`}>{t('tr2.openChart')}<Ic n="right" /></Link>
       </div>
       <div className="dsh-pd-chart">
-        <SigKChart symbol={sym} tf={tf} levels={levels} digits={d} onLegend={() => {}} />
+        <SigKChart symbol={baseSymbol(sym)} tf={tf} levels={levels} digits={d} onLegend={() => {}} />
       </div>
 
       <div className={cls('dsh-pd-edit', !pos && 'dsh-is-3')}>
@@ -568,17 +569,30 @@ function Detail({ item, actions, externalClosing }: { item: Item; actions: Actio
             </div>
           </div>
           <div className="dsh-cl-b">
-            <div className="dsh-ed-s dsh-cl-s">
-              <button type="button" onClick={() => { setArmed(false); setPart(String(Math.max(minLot(sym), roundLots(partV - step)))) }} aria-label={t('tr2.lower', { f: t('tr2.volAria') })}>−</button>
-              <input className="num" inputMode="decimal" autoComplete="off" aria-label={t('tr2.volAria')} value={part === '' ? fmtLots(vol) : part}
-                onChange={(e) => { setArmed(false); setPart(e.target.value.replace(/[^\d.]/g, '')) }} />
-              <button type="button" onClick={() => { setArmed(false); setPart(String(Math.min(roundLots(vol), roundLots(partV + step)))) }} aria-label={t('tr2.higher', { f: t('tr2.volAria') })}>+</button>
-            </div>
+            {/* 样稿：一条滑杆拖手数（最少一手的最小单位，最多整笔）；小到分不了时不出 / sample: a slider for the lots; hidden when the trade can't be split */}
+            {vol - minLot(sym) >= step - 1e-9 && (
+              <div className="dsh-cl-sl">
+                <input type="range" className="dsh-rk-range" aria-label={t('tr2.volAria')} aria-valuetext={t('dash2.pos.lots', { n: fmtLots(partV) })}
+                  min={minLot(sym)} max={roundLots(vol)} step={step} value={Number.isFinite(partV) ? partV : vol}
+                  style={{ '--p': `${(((partV - minLot(sym)) / Math.max(step, vol - minLot(sym))) * 100).toFixed(1)}%` } as CSSProperties}
+                  onChange={(e) => { setArmed(false); setPart(String(roundLots(Number(e.target.value)))) }} />
+                <span className="num">{t('dash2.pos.lots', { n: fmtLots(partV) })}</span>
+              </div>
+            )}
             <button className={cls('dsh-tbtn dsh-cl-go num', armed && 'dsh-is-arm')} type="button" disabled={!partOk || actions.busy || closing} onClick={goPart}>
               {armed ? t('tr2.confirmLots', { n: fmtLots(partV) }) : t('charts.dock.closeLots', { lots: fmtLots(partV) })}
+              {!armed && pos && vol > 0 && Number.isFinite(partV) && <span className={toneOf(p!.profit * partV / vol)}>{fmtMoney(p!.profit * partV / vol, true)}</span>}
             </button>
           </div>
         </div>
+      )}
+
+      {pos && auto && (
+        <p className="dsh-pd-auto">
+          <span className="dsh-au-ic" aria-hidden="true"><Ic n="target" /></span>
+          <span><b>{t('tr2.pd.auto')}</b> {auto.enabled ? nextOf(p!, auto, t).text : t('tr2.pd.off')}</span>
+          {onRisk && <button className="dsh-link" type="button" onClick={onRisk}>{auto.enabled ? t('tr2.pd.adjust') : t('tr2.pd.turnOn')}<Ic n="right" /></button>}
+        </p>
       )}
 
       {ask && (
@@ -600,7 +614,7 @@ function Detail({ item, actions, externalClosing }: { item: Item; actions: Actio
 
 /* ───────── 整个持仓页签 ───────── */
 
-export default function Positions2({ account, equity, positions, pending, bulkClosing, closingAll, onCloseAll, onToast, empty }: {
+export default function Positions2({ account, equity, positions, pending, bulkClosing, closingAll, onCloseAll, onToast, onRisk, empty }: {
   account: MT5Account | undefined
   equity: number | null
   positions: Position[]
@@ -609,12 +623,19 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   closingAll: boolean
   onCloseAll: () => void
   onToast: Toast
+  /** 详情底下「智能风控 · 调整」跳到智能风控页签 / jump to the Smart risk tab */
+  onRisk?: () => void
   // 没有持仓、也没有挂单时下面那块写什么（加载中、连接中断、真的没有）/ what to show when there is nothing
   empty: ReactNode
 }) {
   const { t } = useTranslation()
   const stack = useMediaQuery('(max-width: 1099px)')
   const actions = useTradeActions(onToast)
+  // 智能风控的规则：只读一次，详情底下写这一笔下一步会被哪条规则动到（样稿 pd-auto）
+  // Smart-risk rules, read once, so the detail can say which rule moves this trade next (sample pd-auto)
+  const [auto, setAuto] = useState<AutoManageSettings | null>(null)
+  const hasPos = positions.length > 0
+  useEffect(() => { if (hasPos && !auto) automationApi.getSettings().then(setAuto).catch(() => {}) }, [hasPos, auto])
   const items: Item[] = useMemo(() => [
     ...positions.map((p): Item => ({ k: 'pos', p })),
     ...pending.map((o): Item => ({ k: 'ord', o })),
@@ -629,7 +650,7 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   const pick = (k: string) => setSel((s) => (stack && s === k ? null : k))
   const extClosing = (it: Item) => it.k === 'pos' && it.p.ticket != null && bulkClosing.has(it.p.ticket)
 
-  const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} /> : null
+  const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} auto={auto} onRisk={onRisk} /> : null
   const more = (k: string) => (stack && k === shownKey ? <div className="dsh-tp-more">{detail}</div> : null)
 
   return (

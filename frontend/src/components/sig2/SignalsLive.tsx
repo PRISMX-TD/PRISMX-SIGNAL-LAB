@@ -66,12 +66,21 @@ function ResChip({ r }: { r: SignalResult }) {
   return <span className={`dsh-res ${c}`}><Ic n={ic} /><span>{t(k)}</span></span>
 }
 
+function agoText(t: (k: string, o?: Record<string, unknown>) => string, ms: number) {
+  const m = Math.max(0, Math.floor(ms / 60_000))
+  return m < 1 ? t('sig2.justNow') : m < 60 ? t('sig2.minAgo', { n: m }) : t('sig2.hrAgo', { n: Math.floor(m / 60) })
+}
 function Ago({ iso }: { iso: string }) {
   const { t } = useTranslation()
   const now = useNow(15_000)
-  const ms = now - (parseTime(iso)?.getTime() ?? now)
-  const m = Math.max(0, Math.floor(ms / 60_000))
-  return <>{m < 1 ? t('sig2.justNow') : m < 60 ? t('sig2.minAgo', { n: m }) : t('sig2.hrAgo', { n: Math.floor(m / 60) })}</>
+  return <>{agoText(t, now - (parseTime(iso)?.getTime() ?? now))}</>
+}
+// 「刚结束」里写多久之前结束的（样稿「4 分钟前结束」）/ "ended 4 min ago" in the just-ended list
+function EndedAgo({ iso }: { iso: string | null | undefined }) {
+  const { t } = useTranslation()
+  const now = useNow(15_000)
+  const at = parseTime(iso)?.getTime()
+  return <>{at == null ? t('sig2.endedAt', { t: '--:--' }) : t('sig2.endedAgo', { ago: agoText(t, now - at) })}</>
 }
 
 function rrOf(s: Signal): string {
@@ -131,7 +140,7 @@ function EndedRow({ s, sel, onSel, children }: { s: Signal; sel: boolean; onSel:
     <li className={`dsh-en${sel ? ' dsh-is-sel' : ''}`} data-id={s.id}>
       <button className="dsh-en-row" type="button" aria-pressed={sel} onClick={() => onSel(s.id)}>
         {sideTag(s.side, t, true)}
-        <span className="dsh-sr-id"><b>{displaySymbol(s.symbol)}</b><small>{s.indicator || t('signals.indicatorNone')} · {t('sig2.endedAt', { t: clockOf(s.resolvedAt ?? s.expireAt) })}</small></span>
+        <span className="dsh-sr-id"><b>{displaySymbol(s.symbol)}</b><small>{s.indicator || t('signals.indicatorNone')} · <EndedAgo iso={s.resolvedAt ?? s.expireAt} /></small></span>
         <ResChip r={s.result} />
       </button>
       <div className="dsh-en-more">{children}</div>
@@ -214,7 +223,7 @@ function Detail({ s, live, wr, onTrade, tf, setTf }: {
     <article className="dsh-sd" aria-label={t('sig2.selected')}>
       <header className="dsh-sd-head">
         <div className="dsh-sd-id">
-          <SymbolLogo symbol={s.symbol} size={38} />
+          <SymbolLogo symbol={s.symbol} size={46} />
           <div>
             <h2>{displaySymbol(s.symbol)}{sideTag(s.side, t)}</h2>
             <p>{t(`signals.symbolNames.${s.symbol}`, { defaultValue: '' }) && <>{t(`signals.symbolNames.${s.symbol}`)} · </>}{s.indicator || t('signals.indicatorNone')} · {live ? <><Ago iso={s.createdAt} />{t('sig2.issued')}</> : t('sig2.issuedAt', { t: clockOf(s.createdAt) })}</p>
@@ -279,7 +288,7 @@ function Detail({ s, live, wr, onTrade, tf, setTf }: {
             <>
               <div className="dsh-sd-wr">
                 <p className="dsh-big num">{cur == null ? '—' : (cur * 100).toFixed(1)}{cur != null && <small>%</small>}</p>
-                <p className="dsh-wr-cap"><b>{t('dash2.wr.nowRange', { r: fmtHourRange(nowH * 60) })}</b><span className={`dsh-${grade}`}>{t(`dash2.wr.grade_${grade}`)}</span></p>
+                <p className="dsh-wr-cap"><b>{fmtHourRange(nowH * 60)}</b><span className={`dsh-${grade}`}>{t(`dash2.wr.grade_${grade}`)}</span></p>
               </div>
               <div className="dsh-bars" role="img" aria-label={t('dash2.wr.barsAria', { st: s.indicator, sym: s.symbol, r: cur == null ? '—' : (cur * 100).toFixed(1) + '%' })}>
                 <i className="dsh-bars-ref" style={{ bottom: `${(0.5 / 0.8) * 100}%` }}><em className="num">50%</em></i>
@@ -324,11 +333,14 @@ export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTr
   const { getPref, setPref } = usePrefs()
   const tf = (K_TFS as string[]).includes(getPref<string>('signals', 'ktf', 'M15')) ? getPref<KTf>('signals', 'ktf', 'M15') : 'M15'
   const setTf = (v: KTf) => setPref('signals', 'ktf', v)
-  const [selId, setSelId] = useState<string | null>(null)
+  // undefined = 还没点过（默认选队列第一条，窄屏上也在原地展开它，和样稿一样）；null = 窄屏上收起了
+  // undefined = untouched (the first ticket is selected, and opened in place on narrow screens too); null = collapsed
+  const [selId, setSelId] = useState<string | null | undefined>(undefined)
   const all = useMemo(() => [...items, ...f.ended], [items, f.ended])
-  const sel = (selId && all.find((s) => s.id === selId)) || (stack ? null : items[0] ?? f.ended[0] ?? null)
+  const first = items[0] ?? f.ended[0] ?? null
+  const sel = (selId && all.find((s) => s.id === selId)) || (stack && selId === null ? null : first)
   const liveIds = useMemo(() => new Set(isFree ? [] : items.map((s) => s.id)), [items, isFree])
-  const pick = (id: string) => setSelId((cur) => (stack && cur === id ? null : id))
+  const pick = (id: string) => setSelId(stack && sel?.id === id ? null : id)
   const trade = (s: Signal) => { if (!recentlyShifted()) onTrade(s as DisplaySignal) }
   const listRef = useRef<HTMLDivElement>(null)
 

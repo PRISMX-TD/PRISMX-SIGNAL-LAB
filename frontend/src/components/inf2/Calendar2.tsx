@@ -12,6 +12,7 @@
 // Data, refresh and filters are the user-mode EconCalendarPanel's: same endpoint, same auto refresh,
 // impact levels remembered locally, the weekend jump to next week, and ?day= / ?focus= from the dashboard.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode, type TouchEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { econApi } from '../../api/client'
@@ -22,12 +23,12 @@ import { usePositions } from '../../store/live'
 import { useLivePositions } from '../../store/livePositions'
 import { useMediaQuery } from '../../utils/useMediaQuery'
 import { releaseZh } from '../admin/econ/econNamesZh'
-import { addDays, filled, fmtNum, rowsOf, useEconAutoRefresh, weekStartOf, ymd, type Row } from '../admin/econ/econShared'
+import { addDays, filled, rowsOf, useEconAutoRefresh, weekStartOf, ymd, type Row } from '../admin/econ/econShared'
 import { CurrencyFlag } from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 import CalDetail from './CalDetail'
 import Dlg, { XBtn } from './Dlg'
-import { Cd, DAY, Imp, Tri, atMs, compare, dayOf, hm, parseDay, stateOf, type CalState } from './calKit'
+import { Cd, DAY, Imp, Tri, atMs, fmtN, compare, dayOf, hm, parseDay, stateOf, type CalState } from './calKit'
 
 const LEVELS_KEY = 'econ.impactLevels'
 const LEVELS = [3, 2, 1]
@@ -40,6 +41,22 @@ const TZ = (() => {
 })()
 
 /* ───────── 小月历 / mini month ───────── */
+
+// 月历上「有高影响数据的日子」：按月取一次（只要高影响，接口一次最多 14 天，分几段取），记在内存里。
+// High-impact days for the mini month: fetched once per month (high impact only, in 14-day slices — the
+// endpoint's limit) and kept in memory.
+const hiCache = new Map<string, Promise<Set<string>>>()
+function hiDays(first: Date, n: number): Promise<Set<string>> {
+  const key = `${ymd(first)}:${n}`
+  let p = hiCache.get(key)
+  if (!p) {
+    const from = addDays(first, -1), total = n + 2, parts: Promise<EconGroup[]>[] = []
+    for (let i = 0; i < total; i += 14) parts.push(econApi.calendar(ymd(addDays(from, i)), Math.min(14, total - i), 3).then((r) => r.items, () => []))
+    p = Promise.all(parts).then((all) => new Set(all.flat().filter((g) => g.importance >= 3 && g.status !== 'cancelled').map(dayOf)))
+    hiCache.set(key, p)
+  }
+  return p
+}
 
 function Month({ week, onPick, loc, pop, close }: { week: Date; onPick: (w: Date) => void; loc: string; pop?: boolean; close?: ReactNode }) {
   const { t } = useTranslation()
@@ -54,10 +71,17 @@ function Month({ week, onPick, loc, pop, close }: { week: Date; onPick: (w: Date
   const today = ymd(new Date())
   const picked = ymd(week)
   const names = Array.from({ length: 7 }, (_, i) => addDays(first, i).toLocaleDateString(loc, { weekday: 'narrow' }))
+  const [hi, setHi] = useState<Set<string>>(() => new Set())
+  const firstKey = ymd(first), nDays = weeks.length * 7
+  useEffect(() => {
+    let alive = true
+    void hiDays(parseDay(firstKey), nDays).then((s) => { if (alive) setHi(s) })
+    return () => { alive = false }
+  }, [firstKey, nDays])
   return (
     <div className={`dsh-fc-mo${pop ? ' dsh-pop-in' : ''}`}>
       <header>
-        <b className="num">{month.toLocaleDateString(loc, { year: 'numeric', month: 'long' })}</b>
+        <b className="num">{/^zh/.test(loc) ? `${month.getFullYear()} 年 ${month.getMonth() + 1} 月` : month.toLocaleDateString(loc, { year: 'numeric', month: 'long' })}</b>
         <span>
           <button type="button" className="dsh-fc-ar" aria-label={t('inf2.cal.prevMonth')} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><Ic n="left" /></button>
           <button type="button" className="dsh-fc-ar" aria-label={t('inf2.cal.nextMonth')} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><Ic n="right" /></button>
@@ -70,10 +94,11 @@ function Month({ week, onPick, loc, pop, close }: { week: Date; onPick: (w: Date
           aria-label={t('inf2.cal.weekOf', { d: w.toLocaleDateString(loc, { month: 'short', day: 'numeric' }) })} onClick={() => onPick(w)}>
           {Array.from({ length: 7 }, (_, i) => {
             const d = addDays(w, i)
-            return <span key={i} className={`num${d.getMonth() !== month.getMonth() ? ' dsh-out' : ''}${ymd(d) === today ? ' dsh-today' : ''}`}>{d.getDate()}</span>
+            return <span key={i} className={`num${d.getMonth() !== month.getMonth() ? ' dsh-out' : ''}${ymd(d) === today ? ' dsh-today' : ''}${hi.has(ymd(d)) ? ' dsh-hi' : ''}`}>{d.getDate()}</span>
           })}
         </button>
       ))}
+      <p className="dsh-fc-mon"><i />{t('inf2.cal.hiDays')}</p>
     </div>
   )
 }
@@ -147,6 +172,23 @@ export default function Calendar2() {
   const items = useMemo(() => (loaded ? data!.items : []), [loaded, data])
   // 公布前后每 10 秒、平时每 2 分钟自动刷新 / 10 s around releases, else every 2 min
   useEconAutoRefresh(items, () => void load(true))
+
+  // 开着页面时刚拿到公布值的那几组：竖线、那一行、大数字各闪一下（2.6 秒）；第一次读到的不算
+  // Groups whose figure arrived while the page was open get the landing animation for 2.6 s; the first load doesn't count
+  const hadActual = useRef<Map<string, boolean>>(new Map())
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    if (!loaded) return
+    const seen = hadActual.current, landed: string[] = []
+    for (const g of items) {
+      const has = g.values.some((v) => filled(v.actual))
+      if (seen.get(g.key) === false && has) landed.push(g.key)
+      seen.set(g.key, has)
+    }
+    if (!landed.length) return
+    setFresh((f) => new Set([...f, ...landed]))
+    window.setTimeout(() => setFresh((f) => { const n = new Set(f); landed.forEach((k) => n.delete(k)); return n }), 2600)
+  }, [items, loaded])
 
   // 手机上看哪一天、电脑上高亮哪一天；没选过（或翻了周）时按下面 activeDay 的规则
   // The day shown on phones / highlighted on desktop; unpicked (or after a week change) per activeDay below
@@ -332,7 +374,21 @@ export default function Calendar2() {
 
   /* ───────── 时间带：指针靠近哪条就提示哪条 / the band: hover tip on the nearest bar ───────── */
   const plotRef = useRef<HTMLDivElement>(null)
-  const [tip, setTip] = useState<{ key: string; x: number } | null>(null)
+  const [tip, setTip] = useState<{ key: string; x: number; y: number } | null>(null)
+  const tipRef = useRef<HTMLDivElement>(null)
+  // 提示跟样稿一样贴在竖线顶上、不出屏幕；页面一滚就收起 / the tip sits on the bar top, kept on screen; scrolling hides it
+  useLayoutEffect(() => {
+    const el = tipRef.current
+    if (!el || !tip) return
+    const w = el.offsetWidth
+    el.style.left = `${Math.max(w / 2 + 10, Math.min(window.innerWidth - w / 2 - 10, tip.x))}px`
+  })
+  useEffect(() => {
+    if (!tip) return
+    const off = () => setTip(null)
+    window.addEventListener('scroll', off, { passive: true })
+    return () => window.removeEventListener('scroll', off)
+  }, [tip])
   const nearBar = (clientX: number) => {
     let best: HTMLElement | null = null, bd = 13
     plotRef.current?.querySelectorAll<HTMLElement>('.dsh-fc-b:not(.dsh-off)').forEach((n) => {
@@ -347,8 +403,8 @@ export default function Calendar2() {
     if (!n) { if (tip) setTip(null); return }
     const key = n.dataset.key!
     if (tip?.key === key) return
-    const pr = plotRef.current!.getBoundingClientRect(), r = n.getBoundingClientRect()
-    setTip({ key, x: r.left + r.width / 2 - pr.left })
+    const r = n.getBoundingClientRect()
+    setTip({ key, x: r.left + r.width / 2, y: r.top })
   }
   const onPlotClick = (e: RMouseEvent<HTMLDivElement>) => {
     const n = phone ? null : nearBar(e.clientX)
@@ -374,7 +430,7 @@ export default function Calendar2() {
       if (x - last < gap) x = last + gap
       last = x
       const s = stateOf(e.g, now)
-      const cls = `dsh-fc-b dsh-fc-l${Math.max(1, Math.min(3, e.g.importance))}${s === 'done' || s === 'off' ? ' dsh-done' : ''}${vis(e) ? '' : ' dsh-off'}${e.g.key === selKey ? ' dsh-sel' : ''}${tip?.key === e.g.key ? ' dsh-hov' : ''}`
+      const cls = `dsh-fc-b dsh-fc-l${Math.max(1, Math.min(3, e.g.importance))}${s === 'done' || s === 'off' ? ' dsh-done' : ''}${vis(e) ? '' : ' dsh-off'}${e.g.key === selKey ? ' dsh-sel' : ''}${tip?.key === e.g.key ? ' dsh-hov' : ''}${fresh.has(e.g.key) ? ' dsh-fresh' : ''}`
       return <i key={e.g.key} className={cls} data-key={e.g.key} style={{ left: `${Math.min(98.4, x).toFixed(2)}%` }} />
     })
   }
@@ -385,8 +441,8 @@ export default function Calendar2() {
     const g = tipEnt.g, v = tipEnt.rows[0]?.v, s = stateOf(g, now)
     const o = s === 'done' && v ? compare(v.actual, v.consensus) : null
     const extra = s === 'off' ? t('inf2.cal.cancelled')
-      : s === 'done' && v && filled(v.actual) ? `${t('econ.actual')} ${fmtNum(v.actual, v.unit)}${o ? ' · ' + t(`econ.scenario.consensus.${o}`) : ''}`
-        : v && filled(v.consensus) ? `${t('econ.consensus')} ${fmtNum(v.consensus, v.unit)}` : ''
+      : s === 'done' && v && filled(v.actual) ? `${t('econ.actual')} ${fmtN(v.actual, v.unit, v)}${o ? ' · ' + t(`econ.scenario.consensus.${o}`) : ''}`
+        : v && filled(v.consensus) ? `${t('econ.consensus')} ${fmtN(v.consensus, v.unit, v)}` : ''
     return { title: `${g.currency ?? g.country} ${titleOf(g, tipEnt.rows)}`, sub: [clock(g), t(`econ.level.${Math.max(1, Math.min(3, g.importance))}`), extra].filter(Boolean).join(' · ') }
   })()
 
@@ -394,7 +450,7 @@ export default function Calendar2() {
     const g = e.g, v = r.v, sub = i > 0
     const o = s === 'done' && v ? compare(v.actual, v.consensus) : null
     let a: ReactNode
-    if (s === 'done') a = v && filled(v.actual) ? <>{fmtNum(v.actual, v.unit)}{o && <Tri o={o} label={t(`econ.scenario.consensus.${o}`)} />}</> : <span className="dsh-fc-dash">{!v ? (sub || g.allDay ? '' : t('dash2.cal.ended')) : '—'}</span>
+    if (s === 'done') a = v && filled(v.actual) ? <>{fmtN(v.actual, v.unit, v)}{o && <Tri o={o} label={t(`econ.scenario.consensus.${o}`)} />}</> : <span className="dsh-fc-dash">{!v ? (sub || g.allDay ? '' : t('dash2.cal.ended')) : '—'}</span>
     else if (s === 'off') a = sub ? '' : <span className="dsh-fc-dash">{t('inf2.cal.cancelled')}</span>
     else if (s === 'wait') a = sub ? '' : <span className="dsh-fc-dash dsh-fc-wait">{t('econ.ticker.awaiting')}</span>
     else a = !sub && isNext ? <Cd to={e.at} className={e.at - now < 3_600_000 ? 'dsh-fc-warn' : undefined} /> : <span className="dsh-fc-dash">—</span>
@@ -410,8 +466,8 @@ export default function Calendar2() {
         <span className="dsh-fc-cc">{!sub && <>{g.currency && <CurrencyFlag currency={g.currency} size={18} />}<span>{g.currency ?? g.country}</span></>}</span>
         <span className="dsh-fc-cn"><span>{r.label}</span>{!sub && s !== 'off' && e.mine && g.importance > 1 && <em className="dsh-fc-you">{t('inf2.cal.pos')}</em>}</span>
         <span className="dsh-fc-ca num">{a}</span>
-        <span className="dsh-fc-ce num">{v && filled(v.consensus) ? <><i>{t('econ.consensus')}</i>{fmtNum(v.consensus, v.unit)}</> : ''}</span>
-        <span className="dsh-fc-cp num">{v && filled(v.previous) ? <><i>{t('econ.previous')}</i>{fmtNum(v.previous, v.unit)}</> : ''}</span>
+        <span className="dsh-fc-ce num">{v && filled(v.consensus) ? <><i>{t('econ.consensus')}</i>{fmtN(v.consensus, v.unit, v)}</> : ''}</span>
+        <span className="dsh-fc-cp num">{v && filled(v.previous) ? <><i>{t('econ.previous')}</i>{fmtN(v.previous, v.unit, v)}</> : ''}</span>
         <span className="dsh-fc-cg">{tag}</span>
       </span>
     )
@@ -426,7 +482,7 @@ export default function Calendar2() {
         key={e.g.key}
         type="button"
         data-key={e.g.key}
-        className={`dsh-fc-g dsh-is-${s}${e.g.importance >= 3 ? ' dsh-hi' : ''}${isNext ? ' dsh-next' : ''}`}
+        className={`dsh-fc-g dsh-is-${s}${e.g.importance >= 3 ? ' dsh-hi' : ''}${isNext ? ' dsh-next' : ''}${fresh.has(e.g.key) ? ' dsh-fresh' : ''}`}
         {...(wide ? { 'aria-pressed': e.g.key === selKey } : { 'aria-haspopup': 'dialog' as const })}
         onClick={(ev) => show(e.g.key, ev.currentTarget)}
       >
@@ -445,7 +501,7 @@ export default function Calendar2() {
         <span className="dsh-h">
           {hi.map((e) => (
             <span key={e.g.key} className="dsh-fc-fo">
-              {e.g.currency ?? e.g.country} {e.rows.find((r) => r.v?.measure === e.g.outcome!.measure)?.label ?? e.rows[0]?.label}
+              {t(`inf2.cal.geo.${e.g.country}`, { defaultValue: e.g.currency ?? e.g.country })} {e.rows.find((r) => r.v?.measure === e.g.outcome!.measure)?.label ?? e.rows[0]?.label}
               <Tri o={e.g.outcome!.outcome} />
               <i>{t(`econ.scenario.${e.g.outcome!.basis ?? 'consensus'}.${e.g.outcome!.outcome}`)}</i>
             </span>
@@ -477,7 +533,7 @@ export default function Calendar2() {
       return (
         <div className="dsh-tile dsh-fc-empty">
           <Ic n="cal" />
-          <b>{t('econ.emptyWeek')}</b>
+          <b>{t('inf2.cal.emptyWeek')}</b>
           <span>{week.getTime() > weekStartOf(new Date(now)).getTime() + 7 * DAY ? t('inf2.cal.emptyLater') : t('inf2.cal.emptyOther')}</span>
           {!isThisWeek && <button type="button" className="dsh-tbtn" onClick={() => setWeek(weekStartOf(new Date()))}>{t('inf2.cal.backThis')}</button>}
         </div>
@@ -499,7 +555,7 @@ export default function Calendar2() {
           </header>
           {!seen.length ? (
             <div className="dsh-tile dsh-fc-none">
-              {day.length ? t('econ.emptyDay') : t('inf2.cal.noneDay')}
+              {day.length ? t('inf2.cal.emptyDay') : t('inf2.cal.noneDay')}
               {day.length > 0 && !allOn && <button type="button" className="dsh-link" onClick={() => { saveLevels(new Set([1, 2, 3])); setMineOnly(false) }}>{t('inf2.cal.showAll')}</button>}
             </div>
           ) : (
@@ -522,7 +578,7 @@ export default function Calendar2() {
   const selEnt = selKey ? byKey.get(selKey) : null
   const detailOf = (g: EconGroup, inDlg: boolean, close?: ReactNode) => {
     const rows = byKey.get(g.key)?.rows ?? rowsOf(g, zh)
-    return <CalDetail g={g} rows={rows} state={stateOf(g, now)} now={now} zh={zh} when={when(g)} title={titleOf(g, rows)} mine={mineOf(g)} inDlg={inDlg} close={close} />
+    return <CalDetail g={g} rows={rows} state={stateOf(g, now)} now={now} zh={zh} when={when(g)} title={titleOf(g, rows)} mine={mineOf(g)} inDlg={inDlg} close={close} fresh={fresh.has(g.key)} />
   }
   const dlgG = dlg ? (byKey.get(dlg.key)?.g ?? items.find((g) => g.key === dlg.key) ?? null) : null
 
@@ -560,7 +616,7 @@ export default function Calendar2() {
               <b>{titleOf(nc, ncRows)}</b>
               <small className="num">
                 {ncV && (filled(ncV.consensus) || filled(ncV.previous))
-                  ? [filled(ncV.consensus) && `${t('econ.consensus')} ${fmtNum(ncV.consensus, ncV.unit)}`, filled(ncV.previous) && `${t('econ.previous')} ${fmtNum(ncV.previous, ncV.unit)}`].filter(Boolean).join(' · ')
+                  ? [filled(ncV.consensus) && `${t('econ.consensus')} ${fmtN(ncV.consensus, ncV.unit, ncV)}`, filled(ncV.previous) && `${t('econ.previous')} ${fmtN(ncV.previous, ncV.unit, ncV)}`].filter(Boolean).join(' · ')
                   : t('inf2.cal.noFigureShort')}
               </small>
             </span>
@@ -620,10 +676,11 @@ export default function Calendar2() {
                 </div>
               ))}
             </div>
-            {tip && tipText && (
-              <div className="dsh-fc-tip" style={{ left: Math.max(90, Math.min((plotRef.current?.clientWidth ?? 0) - 90, tip.x)) }}>
+            {tip && tipText && createPortal(
+              <div ref={tipRef} className="dsh dsh-tip dsh-on dsh-fc-tip" aria-hidden="true" style={{ left: tip.x, top: tip.y }}>
                 <b>{tipText.title}</b><span>{tipText.sub}</span>
-              </div>
+              </div>,
+              document.body,
             )}
           </div>
         </div>

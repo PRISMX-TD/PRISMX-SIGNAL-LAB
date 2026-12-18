@@ -16,7 +16,7 @@ import type { FundFactor, FundSymbol, FundamentalsData } from '../../api/types'
 import { localizeApiError, parseTime } from '../../api/utils'
 import { LOCALE_TAG, currentLang } from '../../i18n'
 import { useMediaQuery } from '../../utils/useMediaQuery'
-import ConfirmModal from '../ConfirmModal'
+import Dlg from './Dlg'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 
@@ -26,7 +26,8 @@ const MILD = 0.15
 const fmt = (v: unknown, digits = 2): string | null => {
   if (v === null || v === undefined || v === '') return null
   const n = Number(v)
-  return Number.isFinite(n) ? n.toFixed(digits) : String(v)
+  // 负号用真正的减号（样稿 −0.11）/ a true minus sign, as in the sample
+  return Number.isFinite(n) ? n.toFixed(digits).replace(/^-/, '−') : String(v)
 }
 const signed = (v: unknown, digits = 2): string | null => {
   const s = fmt(v, digits)
@@ -178,6 +179,7 @@ function AdminBar({ data, onChange }: { data: FundamentalsData; onChange: (d: Fu
   const [busy, setBusy] = useState<'pub' | 'refresh' | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [ask, setAsk] = useState(false)
+  const pubBtn = useRef<HTMLButtonElement>(null)
   const togglePublic = async () => {
     const next = !data.public
     setAsk(false)
@@ -206,20 +208,22 @@ function AdminBar({ data, onChange }: { data: FundamentalsData; onChange: (d: Fu
         {err && <em className="dsh-is-down">{err}</em>}
       </span>
       <button type="button" className="dsh-tbtn" disabled={busy !== null} onClick={() => void refresh()}>
-        {busy === 'refresh' ? t('fundamentals.admin.refreshing') : t('fundamentals.admin.refresh')}
+        {busy === 'refresh' ? t('inf2.fu.fetching') : t('fundamentals.admin.refresh')}
       </button>
-      <button type="button" className="dsh-tbtn" disabled={busy !== null} onClick={() => setAsk(true)}>
-        {t(data.public ? 'fundamentals.admin.close' : 'fundamentals.admin.open')}
+      <button ref={pubBtn} type="button" className="dsh-tbtn" disabled={busy !== null} onClick={() => setAsk(true)}>
+        {t(data.public ? 'inf2.fu.btnClose' : 'inf2.fu.btnOpen')}
       </button>
-      {ask && (
-        <ConfirmModal
-          center
-          title={t(data.public ? 'fundamentals.admin.close' : 'fundamentals.admin.open')}
-          message={t(data.public ? 'fundamentals.admin.confirmClose' : 'fundamentals.admin.confirmOpen')}
-          onConfirm={() => void togglePublic()}
-          onCancel={() => setAsk(false)}
-        />
-      )}
+      {/* 确认框从「公开 / 收回」那颗钮里长出来，停在屏幕正中间（样稿 fu-ask）/ the confirm grows out of its button, centred */}
+      <Dlg open={ask} onClose={() => setAsk(false)} from={pubBtn.current} label={t(data.public ? 'inf2.fu.askClose' : 'inf2.fu.askOpen')} width={440}>
+        <div className="dsh-fu-ask">
+          <h2>{t(data.public ? 'inf2.fu.askClose' : 'inf2.fu.askOpen')}</h2>
+          <p>{t(data.public ? 'inf2.fu.askCloseSub' : 'inf2.fu.askOpenSub')}</p>
+          <div>
+            <button type="button" className="dsh-tbtn" onClick={() => setAsk(false)}>{t('common.cancel')}</button>
+            <button type="button" className="dsh-tbtn dsh-p" onClick={() => void togglePublic()}>{t(data.public ? 'inf2.fu.doClose' : 'inf2.fu.doOpen')}</button>
+          </div>
+        </div>
+      </Dlg>
     </div>
   )
 }
@@ -289,6 +293,8 @@ export default function Fundamentals2({ isAdmin, enabled }: { isAdmin: boolean; 
 
   const updated = data?.updatedAt ? parseTime(data.updatedAt) : null
   const fmtUp = new Intl.DateTimeFormat(LOCALE_TAG[currentLang()], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+  // 当天的只写几点几分（样稿「更新于 14:32」）/ same-day updates show just the time
+  const fmtHm = new Intl.DateTimeFormat(LOCALE_TAG[currentLang()], { hour: '2-digit', minute: '2-digit', hour12: false })
   const name = (s: FundSymbol) => t(`fundamentals.sym.${s.symbol}`, { defaultValue: s.symbol })
   const bias = (s: FundSymbol) => t(`fundamentals.bias.${s.bias ?? 'insufficient'}`)
 
@@ -307,7 +313,7 @@ export default function Fundamentals2({ isAdmin, enabled }: { isAdmin: boolean; 
     body = (
       <div className="dsh-tile dsh-fu-0">
         <span className="dsh-fu-eic"><Ic n="clock" /></span>
-        <b>{t('inf2.fu.firstTitle')}</b><p>{t('fundamentals.notReady')}</p>
+        <b>{t('inf2.fu.firstTitle')}</b><p>{t('inf2.fu.firstSub')}</p>
       </div>
     )
   } else if (narrow) {
@@ -317,7 +323,7 @@ export default function Fundamentals2({ isAdmin, enabled }: { isAdmin: boolean; 
           if (s.status !== 'ok') {
             return (
               <li key={s.symbol} className="dsh-fu-off">
-                <p><span className="dsh-fu-lg"><SymbolLogo symbol={s.symbol} size={28} /></span><span><b>{s.symbol}</b>{t('fundamentals.unsupported')}</span></p>
+                <p><span className="dsh-fu-lg"><SymbolLogo symbol={s.symbol} size={28} /></span><span><b>{s.symbol}</b>{t('inf2.fu.noScore')}</span></p>
               </li>
             )
           }
@@ -367,7 +373,7 @@ export default function Fundamentals2({ isAdmin, enabled }: { isAdmin: boolean; 
           {off.length > 0 && (
             <p className="dsh-fu-of">
               {off.map((s) => s.status !== 'ok' ? (
-                <span key={s.symbol}><span className="dsh-fu-lg"><SymbolLogo symbol={s.symbol} size={24} /></span><b>{s.symbol}</b>{t('fundamentals.unsupported')}</span>
+                <span key={s.symbol}><span className="dsh-fu-lg"><SymbolLogo symbol={s.symbol} size={24} /></span><b>{s.symbol}</b>{t('inf2.fu.noScore')}</span>
               ) : (
                 <button key={s.symbol} type="button" aria-pressed={s.symbol === selId} onClick={() => setPick(s.symbol)}>
                   <span className="dsh-fu-lg"><SymbolLogo symbol={s.symbol} size={24} /></span><b>{s.symbol}</b>{bias(s)}
@@ -401,28 +407,30 @@ export default function Fundamentals2({ isAdmin, enabled }: { isAdmin: boolean; 
       <header className="dsh-fu-h">
         <div>
           <h1>{t('nav.fundamentals')}</h1>
-          <p>{t('fundamentals.subtitle')}</p>
+          <p>{t('inf2.fu.sub')}</p>
         </div>
-        {updated && <span className="num">{t('fundamentals.updated', { t: fmtUp.format(updated) })}</span>}
+        {updated && <span className="num">{t('inf2.fu.updated', { t: (updated.toDateString() === new Date().toDateString() ? fmtHm : fmtUp).format(updated) })}</span>}
       </header>
       {isAdmin && data && <AdminBar data={data} onChange={setData} />}
       {body}
       {data?.ready && (
         <div className="dsh-fu-ft">
           <section><h2>{t('inf2.fu.howHead')}</h2>{/* 原文自带「怎么看：」开头，标题已经说了，去掉 / the text opens with its own label; the heading says it already */}
-            <p>{t('fundamentals.howto').replace(/^[^:：]{1,24}[:：]\s*/, '')}</p></section>
+            <p>{t('inf2.fu.how')}</p></section>
           <section>
             <h2>{t('inf2.fu.srcHead')}</h2>
             <p>
               {(data.credits ?? []).map((c, i) => (
                 <span key={c.key}>
-                  {i > 0 && t('fundamentals.sep')}
-                  {c.url ? <a href={c.url} target="_blank" rel="noopener noreferrer">{c.name}</a> : c.name}
+                  {i > 0 && t('inf2.fu.srcSep')}
+                  {/* 来源名按语言显示（样稿是中文名），没收录的照后端原名 / source names per language (the sample shows Chinese names); unknown ones keep the backend name */}
+                  {c.url ? <a href={c.url} target="_blank" rel="noopener noreferrer">{t(`inf2.fu.cr.${c.key}`, { defaultValue: c.name })}</a> : t(`inf2.fu.cr.${c.key}`, { defaultValue: c.name })}
                 </span>
               ))}
+              {(data.credits ?? []).length > 0 && t('inf2.fu.srcEnd')}
             </p>
           </section>
-          <p className="dsh-fu-ds">{t('fundamentals.disclaimer')}</p>
+          <p className="dsh-fu-ds">{t('inf2.fu.disc')}</p>
         </div>
       )}
     </>

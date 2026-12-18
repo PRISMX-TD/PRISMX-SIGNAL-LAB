@@ -25,7 +25,8 @@ import { NtEmptyIcon, usePick } from './Notices2'
 
 function fmtStamp(iso: string | null, clock = true): string {
   const d = iso ? parseTime(iso) : null
-  return d ? fmtSiteStamp(d, clock ? { clock: 'hm' } : {}) : ''
+  // 正文的发布时间写全年份（样稿 2026-12-17 10:00）；侧栏短日期照旧 / the article stamp carries the year (as in the sample); the rail's short dates don't
+  return d ? fmtSiteStamp(d, clock ? { clock: 'hm', year: 'always' } : {}) : ''
 }
 
 const LINK_PATH = 'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1'
@@ -136,7 +137,7 @@ export default function Notice2({ isAuthed }: { isAuthed: boolean }) {
     <div className={`dsh-nt-d${isAuthed ? '' : ' dsh-pub'}`}>
       {rail}
       <article className="dsh-nt-a">
-        <h1>{title}</h1>
+        <h1 className={/^[「『“]/.test(title) ? 'dsh-hang' : undefined}>{title}</h1>
         <p className="dsh-nt-m">
           {item.pinned && <span className="dsh-nt-pin">{t('announcements.pinned')}</span>}
           <span>{t('announcements.publishedAt')} <time className="num" dateTime={item.publishedAt ?? undefined}>{fmtStamp(item.publishedAt ?? item.createdAt)}</time></span>

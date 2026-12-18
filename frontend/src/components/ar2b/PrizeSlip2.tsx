@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import type { LuckyDraw } from '../../api/luckyTypes'
 import { parseTime } from '../../api/utils'
 import { ClaimForm, useClaim } from '../lucky/ClaimActions'
-import PrizeArt from '../lucky/PrizeArt'
+import PrizeTile from './PrizeTile'
 import { slotColor } from '../lucky/wheelArt'
 import { cls } from './parts'
 
@@ -38,7 +38,7 @@ export default function PrizeSlip2({ draw, onChange, navigate }: {
   const tone = status === 'pending' ? 's-todo' : status === 'cancelled' ? 's-void' : ''
   return (
     <li className={cls('dsh-lz-slip', tone)}>
-      <PrizeArt kind={draw.prize.kind} color={slotColor(draw.prize.color, draw.slotIndex ?? 0)} imageUrl={draw.prize.imageUrl} size={52} muted={status === 'cancelled'} />
+      <PrizeTile kind={draw.prize.kind} proDays={draw.prize.proDays} color={slotColor(draw.prize.color, draw.slotIndex ?? 0)} imageUrl={draw.prize.imageUrl} size={52} muted={status === 'cancelled'} />
       <div className="dsh-lz-slip-t">
         <b>{draw.prize.name}</b>
         <small className="num">{draw.roundName ? `${draw.roundName} · ` : ''}{clockOf(draw.createdAt)}</small>

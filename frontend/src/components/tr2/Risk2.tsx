@@ -137,7 +137,7 @@ function Sim({ cfg }: { cfg: AutoManageSettings | null }) {
 
 /* ───────── 现在的持仓：下一步会被哪条规则动到 / what happens next ───────── */
 
-function nextOf(p: Position, c: AutoManageSettings | null, t: (k: string, o?: Record<string, unknown>) => string) {
+export function nextOf(p: Position, c: AutoManageSettings | null, t: (k: string, o?: Record<string, unknown>) => string) {
   if (p.platform === false) return { r: null as number | null, text: t('tr2.rk.manual') }
   const entry = p.entryPrice, cur = p.currentPrice, sl = p.stopLoss || null
   if (!sl || !entry || !cur) return { r: null, text: t('tr2.rk.noSl') }

@@ -6,7 +6,7 @@
 // "Mark all read" is the bell's endpoint (feed + announcements together), unchanged.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { announcementApi, notificationApi } from '../../api/client'
 import { useLive } from '../../store/live'
 import { SITE_TZ, fmtStamp, localizeApiError, parseTime } from '../../api/utils'
@@ -18,9 +18,9 @@ import Ic from '../dash2/Ic'
 export function NtEmptyIcon() {
   return (
     <span className="dsh-nt-eic" aria-hidden="true">
-      <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M7 17v6a2 2 0 0 0 2 2h4l12 6V9L13 15H9a2 2 0 0 0-2 2z" />
-        <path d="M30 16a6 6 0 0 1 0 8M13 25v7h4" />
+      {/* 样稿的空状态：一颗不带底的铃铛 / the sample's empty state: a bare bell */}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2.2h-15L6 16ZM10 20.5a2 2 0 0 0 4 0" />
       </svg>
     </span>
   )
@@ -87,7 +87,8 @@ export default function Notices2() {
     // 中文、日文写「12月」，别的语言写月份名 / zh and ja read 12月, others the month name
     mo: new Intl.DateTimeFormat(loc, { month: /^(zh|ja)/.test(loc) ? 'numeric' : 'long', timeZone: SITE_TZ }),
     md: new Intl.DateTimeFormat(loc, { month: 'short', timeZone: SITE_TZ }),
-    yr: new Intl.DateTimeFormat(loc, { year: 'numeric', timeZone: SITE_TZ }),
+    // 年份只写数字（样稿「2026」，不写「2026年」）/ the year as bare digits
+    yr: new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: SITE_TZ }),
     key: new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: SITE_TZ }),
   }), [loc])
   const when = (a: Announcement) => parseTime(a.publishedAt ?? a.createdAt)
@@ -180,7 +181,7 @@ export default function Notices2() {
                 {ld && <time className="num" dateTime={lead.publishedAt ?? undefined}>{fmtStamp(ld, { clock: 'hm' })}</time>}
                 {!lead.read && <><i className="dsh-nt-dot" />{t('announcements.unread')}</>}
               </p>
-              <h2>{pick(lead.titleZh, lead.titleEn)}</h2>
+              <h2 className={/^[「『“]/.test(pick(lead.titleZh, lead.titleEn)) ? 'dsh-hang' : undefined}>{pick(lead.titleZh, lead.titleEn)}</h2>
               {(lead.summaryZh || lead.summaryEn) && <p>{pick(lead.summaryZh, lead.summaryEn)}</p>}
               <span className="dsh-nt-go">{t('inf2.nt.read')}<Ic n="right" /></span>
             </div>
@@ -194,7 +195,7 @@ export default function Notices2() {
         )}
         {byMonth.map((m) => (
           <section key={m.key} className="dsh-nt-mo">
-            <h2>{m.d ? <><b>{fmt.mo.format(m.d)}</b><span className="num">{fmt.yr.format(m.d)}</span></> : <b>—</b>}</h2>
+            <h2>{m.d ? <><b className="num">{/^zh/.test(loc) ? fmt.mo.format(m.d).replace(/\s*月$/, ' 月') : fmt.mo.format(m.d)}</b><span className="num">{fmt.yr.format(m.d)}</span></> : <b>—</b>}</h2>
             <ol className="dsh-tile">{m.list.map((a) => row(a))}</ol>
           </section>
         ))}
@@ -208,7 +209,7 @@ export default function Notices2() {
         <h1>{t('announcements.title')}</h1>
         {unread > 0 && (
           <>
-            <p>{t('inf2.nt.unreadN', { n: unread })}</p>
+            <p><Trans i18nKey="inf2.nt.unreadB" values={{ n: unread }} components={{ b: <b className="num" /> }} /></p>
             <button type="button" className="dsh-tbtn" onClick={() => void markAllRead()} disabled={readingAll}>
               {t('notifPanel.markAllRead')}
             </button>

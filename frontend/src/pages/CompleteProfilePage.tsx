@@ -55,10 +55,10 @@ export default function CompleteProfilePage() {
   if (!needsPhone && !needsNickname) return <Navigate to={postAuthDestination(user)} replace />
 
   const subtitle = needsPhone && needsNickname
-    ? t('auth.completeSubtitleBoth')
+    ? t('msc2.auth.profBothB')
     : needsPhone
-      ? t('auth.completeSubtitle')
-      : t('auth.completeSubtitleNickname')
+      ? t('msc2.auth.profPhoneB')
+      : t('msc2.auth.profNickB')
 
   const bad = (k: 'ph' | 'nk', text: ReactNode) => {
     setMsgs({ [k]: { text } })
@@ -111,8 +111,8 @@ export default function CompleteProfilePage() {
   return (
     <AuthShell hero="id" heroContent={ident} heroKey="id" lit={user.plan === 'PRO' ? 1.5 : 1} viewKey="complete" stageRef={stage}>
       <form onSubmit={onSubmit} noValidate>
-        <h1 tabIndex={-1}>{t('auth.completeTitle')}</h1>
-        <p><Trans i18nKey="msc2.auth.signedInAs" values={{ email: user.email }} components={{ b: <b /> }} /> {subtitle}</p>
+        <h1 tabIndex={-1}>{needsPhone ? t(needsNickname ? 'msc2.auth.profBoth' : 'msc2.auth.profPhone') : t('msc2.auth.profNick')}</h1>
+        <p>{needsPhone && <><Trans i18nKey="msc2.auth.signedInAs" values={{ email: user.email }} components={{ b: <b /> }} /> </>}{subtitle}</p>
         <div className="dsh-au-sp1" />
 
         {needsPhone && (
@@ -122,12 +122,12 @@ export default function CompleteProfilePage() {
               <AuthPhone id="complete-phone" value={phone} onChange={(v) => { setPhone(v); if (msgs.ph) setMsgs({}) }} bad={!!msgs.ph} autoFocus describedBy="e-complete-phone complete-phone-hint" />
             </div>
             <FieldMsg id="complete-phone" msg={msgs.ph ?? null} />
-            <p className="dsh-au-hint" id="complete-phone-hint">{t('auth.phoneHint')}</p>
+            <p className="dsh-au-hint" id="complete-phone-hint">{t('msc2.auth.phoneHint2')}</p>
           </div>
         )}
 
         {needsNickname && (
-          <Field id="complete-nickname" label={t('gamification.profile.nickname')} msg={msgs.nk}>
+          <Field id="complete-nickname" label={t('msc2.auth.nick')} msg={msgs.nk}>
             <InBox ref={(el) => { boxes.current.nk = el }} bad={!!msgs.nk}>
               <input
                 ref={(el) => { inputs.current.nk = el }}
@@ -138,7 +138,7 @@ export default function CompleteProfilePage() {
                 autoFocus={!needsPhone}
                 autoComplete="nickname"
                 spellCheck={false}
-                placeholder={t('auth.nicknamePlaceholder')}
+                placeholder={t('msc2.auth.nickPh')}
                 readOnly={loading}
                 aria-invalid={!!msgs.nk || undefined}
                 aria-describedby="e-complete-nickname complete-nickname-hint"
@@ -146,9 +146,9 @@ export default function CompleteProfilePage() {
             </InBox>
           </Field>
         )}
-        {needsNickname && <p className="dsh-au-hint" id="complete-nickname-hint">{t('auth.nicknameHint')}</p>}
+        {needsNickname && <p className="dsh-au-hint" id="complete-nickname-hint">{t('msc2.auth.nickHint')}</p>}
 
-        <GoBtn busy={loading} busyText={t('msc2.auth.saving')}>{t('auth.completeSubmit')}</GoBtn>
+        <GoBtn busy={loading} busyText={t('msc2.auth.saving')}>{t('msc2.auth.goOn')}</GoBtn>
 
         {/* 留一个出口。没有它，一个不想填的用户会被永久卡在这一页——既进不去
             也退不出，只能清浏览器数据，那是最糟的死角。
@@ -156,7 +156,7 @@ export default function CompleteProfilePage() {
             page they can neither pass nor leave, short of clearing site data. */}
         <p className="dsh-au-mini">
           {t('msc2.auth.notYou')}
-          <button className="dsh-au-a" type="button" onClick={() => { logout(); navigate('/login', { replace: true }) }}>{t('auth.completeSignOut')}</button>
+          <button className="dsh-au-a" type="button" onClick={() => { logout(); navigate('/login', { replace: true }) }}>{t('msc2.auth.signOut')}</button>
         </p>
       </form>
     </AuthShell>

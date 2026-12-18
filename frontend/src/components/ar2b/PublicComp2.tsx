@@ -7,11 +7,11 @@
 // podium on the right; then the timeline, the board (rules before the start), steps / prize / rules and the
 // risk note; on phones a sign-up bar floats up once the hero button scrolls away. Data, polling, events and the
 // sign-up intent stay in pages/PublicCompetitionPage.tsx; this file only draws.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import type { AppLang } from '../../i18n'
+import { APP_LANGS, type AppLang } from '../../i18n'
 import { localePath } from '../../seo/meta'
 import { API_BASE, readRefs } from '../../api/client'
 import type { PublicCompetition } from '../../api/types'
@@ -24,11 +24,13 @@ import { publicCta, publicLadderRows } from '../../utils/publicCompetition'
 import { fundsRule } from '../../utils/compPrep'
 import { EMPTY } from '../../utils/format'
 import Logo from '../Logo'
-import LanguageMenu from '../LanguageMenu'
+import Ic from '../dash2/Ic'
+import { GlobeIcon, usePop } from '../msc2/PubChrome'
 import RankCoin from '../badges/RankCoin'
 import { badgeOf } from '../competition/ScoreText'
 import CompetitionDesc from '../competition/CompetitionDesc'
-import { CdCells, DAY_MS, PhaseLine, cdAria, cls, fmtScorePct, scoreTone, useSecond } from './parts'
+import { DAY_MS, cdAria, cls, fmtCompPct, pad2, scoreTone, splitMs, useSecond } from './parts'
+import { medalSvg } from '../ar2a/art'
 
 type Ping = () => void
 
@@ -53,34 +55,59 @@ export function PubShell({ lang, onLang, compId, children }: {
     if (compId) storeCompIntent(compId)
   }
   return (
-    <div className="dsh dsh-ab dsh-pc">
-      <header className={cls('dsh-pc-top', scrolled && 'is-on')}>
-        <div className="dsh-pc-ti">
-          <Link to="/" className="dsh-pc-brand">
-            <Logo size={28} />
+    <div className="dsh dsh-ab dsh-pc dsh-pb">
+      <header className={cls('dsh-pb-top', scrolled && 'dsh-on')}>
+        <div className="dsh-pb-ti">
+          <Link to="/" className="v2-brand dsh-pb-brand" aria-label={t('msc2.pub.pb.home')}>
+            <Logo size={36} />
             <span>Signal Lab</span>
           </Link>
-          <div className="dsh-pc-tr">
-            <LanguageMenu value={lang} onChoose={onLang} />
-            <Link to="/login" className="dsh-pc-in">{t('landing.signIn')}</Link>
-            <Link to="/login?mode=register" onClick={onRegister} className="dsh-pc-up">{t('competition.pub.signUp')}</Link>
+          <div className="dsh-pb-tr">
+            <PubLang lang={lang} onLang={onLang} />
+            <Link to="/login" className="dsh-hm-in">{t('msc2.pub.pb.login')}</Link>
+            <Link to="/login?mode=register" onClick={onRegister} className="dsh-hm-b dsh-violet">{t('msc2.pub.pb.reg')}</Link>
           </div>
         </div>
       </header>
       <main className="dsh-pc-main">
-        {inApp && <p className="dsh-pc-ia" role="note">{t('competition.pub.inAppHint')}</p>}
+        {inApp && <div className="dsh-pc-iaw"><p className="dsh-pc-ia" role="note"><GlobeIcon /><span>{t('competition.pub.inAppHint')}</span></p></div>}
         {children}
       </main>
-      <footer className="dsh-pc-foot">
-        <div className="dsh-pc-fi">
-          <nav>
+      <footer className="dsh-pb-foot">
+        <div className="dsh-pb-fi">
+          <nav aria-label={t('msc2.pub.pb.footer')}>
+            <Link to={localePath(legal, '/faq')}>{t('msc2.pub.hm.nav.faq')}</Link>
             {(['terms', 'privacy', 'risk'] as const).map((d) => (
               <Link key={d} to={localePath(legal, `/${d}`)}>{t(`legal.${d}.title`)}</Link>
             ))}
           </nav>
-          <p>© {new Date().getFullYear()} PRISMX · {t('landing.footerRights')}</p>
+          <p>© {new Date().getFullYear()} PRISMX</p>
         </div>
       </footer>
+    </div>
+  )
+}
+
+// 地球钮 + 五种语言（公开比赛页用 ?lang=，不走公开页的中英地址）/ globe button with the five app languages (?lang=)
+function PubLang({ lang, onLang }: { lang: AppLang; onLang: (l: AppLang) => void }) {
+  const { t } = useTranslation()
+  const p = usePop()
+  return (
+    <div className="dsh-pbm-wrap">
+      <button ref={p.btn} type="button" className="v2-gbtn gl" aria-haspopup="true" aria-expanded={p.open} aria-label={t('msc2.pub.pb.lang')} onClick={() => p.setOpen((v) => !v)}>
+        <GlobeIcon />
+      </button>
+      {p.open && (
+        <div ref={p.box} className="dsh-pbm gl" role="menu" aria-label={t('msc2.pub.pb.lang')}>
+          {APP_LANGS.map((l) => (
+            <button key={l.code} type="button" role="menuitemradio" aria-checked={l.code === lang} lang={l.code} className="dsh-pbm-row"
+              onClick={() => { p.setOpen(false); if (l.code !== lang) onLang(l.code) }}>
+              <b>{l.label}</b>
+              {l.code === lang && <Ic n="check" />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -117,6 +144,13 @@ export function PubSkeleton() {
 const ms = (iso: string | null) => parseTime(iso)?.getTime() ?? null
 const when = (iso: string | null) => (iso ? fmtStamp(parseTime(iso) ?? new Date(NaN), { clock: 'hm' }) : EMPTY)
 
+// 样稿的写法：天也补零，不到一天就不写天 / the sample pads days too and drops them under a day
+function cells(left: number, t: TFunction): [string, string][] {
+  const p = splitMs(left)
+  const v: [string, string][] = [[pad2(p.d), t('lucky.unitD')], [pad2(p.h), t('lucky.unitH')], [pad2(p.m), t('lucky.unitM')], [pad2(p.s), t('lucky.unitS')]]
+  return p.d ? v : v.slice(1)
+}
+
 // 倒计时：开赛前数开赛（报名还没开就数开放报名），进行中数结束，结束后数公布名次；自己每秒刷新。
 // Countdown: before the start to the start (or to registration opening), while running to the end, after it to
 // the results; re-renders itself each second.
@@ -138,13 +172,51 @@ function Clock({ c, t }: { c: PublicCompetition; t: TFunction }) {
   return (
     <div className="dsh-pc-ck" role="timer" aria-label={cdAria(label, left, t)}>
       <small>{label}</small>
-      <CdCells ms={left} t={t} />
+      <p className="dsh-pc-cd" aria-hidden="true">
+        {cells(left, t).map(([v, u]) => <span key={u}><b>{v}</b><span>{u}</span></span>)}
+      </p>
     </div>
+  )
+}
+
+// 时间线（样稿 pc-tl）：几个点等分排开，最后一格靠右收住；走到哪亮到哪，两点之间按时间比例填线。
+// Timeline (sample pc-tl): points in equal columns, the last one hugging the right; lit up to now, the line
+// filled between two points in proportion to elapsed time.
+function PubLine({ c, nowMs, t }: { c: PublicCompetition; nowMs: number; t: TFunction }) {
+  const starts = ms(c.startsAt)
+  const ends = ms(c.endsAt)
+  if (starts == null || ends == null) return null
+  const reg = c.enrollment === 'signup' ? ms(c.regOpensAt) : null
+  const settled = c.status === 'settled'
+  const pts: [string, number, string][] = [
+    ...(reg != null ? [[t('ar2b.c.tl.reg'), reg, ''] as [string, number, string]] : []),
+    [t('ar2b.c.tl.start'), starts, ''],
+    [t('ar2b.c.tl.end'), ends, ''],
+    [t('ar2b.c.tl.settle'), ends + DAY_MS, settled ? '' : t('ar2b.c.tl.settleAfter')],
+  ]
+  const k = pts.length - 1
+  let f = 0
+  for (let i = 0; i < k; i++) {
+    if (nowMs >= pts[i + 1][1]) f = i + 1
+    else { if (nowMs >= pts[i][1]) f = i + (nowMs - pts[i][1]) / Math.max(1, pts[i + 1][1] - pts[i][1]); break }
+  }
+  if (settled) f = k
+  else if (c.status === 'ended') f = Math.min(f, k - 0.12)
+  return (
+    <ol className={cls('dsh-pc-tl num', k === 2 && 'is-3')} style={{ ['--f' as string]: (f / k).toFixed(4) } as CSSProperties}>
+      {pts.map(([label, at, sub], i) => (
+        <li key={i} className={f >= i ? 'is-on' : ''}><b>{label}</b><span>{sub || fmtStamp(new Date(at), { clock: 'hm' })}</span></li>
+      ))}
+    </ol>
   )
 }
 
 // 领奖台：前三名站上去；还没人（开赛前、没人有名次）就写「虚位以待」。只有本场成绩，没有每个名次的奖品，所以台面不刻奖品。
 // Podium: the top three stand on it; empty seats read "vacant". The payload has no per-place prizes, so none are engraved.
+// 台上立着的是「赛场」勋章：冠军金、亚军银、季军铜（静态图案，不含用户输入）
+// The podium carries the arena medal in gold, silver and bronze (static markup only)
+const PODM: Record<number, string> = { 1: medalSvg('arena', 3, 220), 2: medalSvg('arena', 2, 220), 3: medalSvg('arena', 1, 220) }
+
 function Stand({ c, rows, t }: { c: PublicCompetition; rows: ReturnType<typeof publicLadderRows>; t: TFunction }) {
   const final = c.status === 'settled'
   const label = final ? t('ar2b.p.podFinal') : t('ar2b.p.podNow')
@@ -154,14 +226,14 @@ function Stand({ c, rows, t }: { c: PublicCompetition; rows: ReturnType<typeof p
         const r = rows.find((x) => x.rank === k)
         return (
           <div key={k} className={`dsh-pc-c p${k}`}>
-            <span className="dsh-pc-m" aria-hidden="true"><RankCoin rank={k} size={k === 1 ? 168 : k === 2 ? 128 : 116} /></span>
+            <span className="dsh-pc-m" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PODM[k] }} />
             <div className="dsh-pc-f">
               <i aria-hidden="true" />
               <small>{t(`ar2b.c.place${k}`)}</small>
               {r ? (
                 <>
                   <b className={r.name === t('competition.pub.anon') ? 'is-an' : ''}>{r.name}</b>
-                  <em className="num">{fmtScorePct(r.score)}</em>
+                  <em className="num">{fmtCompPct(c.metric, r.score, true)}</em>
                 </>
               ) : <b className="is-an">{t(final ? 'ar2b.c.vacantFinal' : 'ar2b.c.vacant')}</b>}
             </div>
@@ -282,7 +354,7 @@ export function PubView({ c, nowMs, stale, ping }: { c: PublicCompetition; nowMs
       </section>
 
       <div className="dsh-pc-g">
-        <div className="dsh-pc-tl"><PhaseLine c={c} nowMs={nowMs} t={t} /></div>
+        <PubLine c={c} nowMs={nowMs} t={t} />
         {pre ? (
           <section className="dsh-pc-b" aria-label={t('competition.pub.rulesTitle')}>
             <h2>{t('competition.pub.rulesTitle')}</h2>
@@ -308,7 +380,7 @@ export function PubView({ c, nowMs, stale, ping }: { c: PublicCompetition; nowMs
                       {badgeOf(r.badgeId, r.badgeTier)}
                     </span>
                     <small className="num">{r.sub}</small>
-                    <em className={cls('num', scoreTone(c.metric, r.score))}>{fmtScorePct(r.score)}</em>
+                    <em className={cls('num', scoreTone(c.metric, r.score))}>{fmtCompPct(c.metric, r.score, true)}</em>
                   </li>
                 ))}
               </ol>

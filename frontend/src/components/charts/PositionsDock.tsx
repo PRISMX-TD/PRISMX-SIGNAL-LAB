@@ -58,6 +58,8 @@ interface Props {
   // 点行首的品种（图标 + 名字）把图表切到该品种；不传则品种只是文字。
   // Clicking a row's symbol (logo + name) switches the chart to it; omitted = plain text.
   onSymbol?: (symbol: string) => void
+  // 2.0 经典版：分段页签 + 表头一行（样稿 .ch-dock）；专业版不传 / the 2.0 classic look; pro leaves it off
+  v2?: boolean
 }
 
 type Tab = 'positions' | 'orders' | 'history'
@@ -100,7 +102,7 @@ const FRESH_GRACE_MS = 3000
 // Sentinel busyId for the in-flight close-all (other values are p-<ticket> / o-<id>).
 const CLOSE_ALL_ID = 'close-all'
 
-function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, className = '', mt5Login = null, accountLabel = '', initialTab = 'positions', onSymbol }: Props) {
+function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, className = '', mt5Login = null, accountLabel = '', initialTab = 'positions', onSymbol, v2 = false }: Props) {
   const { t } = useTranslation()
   // 首帧持仓还没到时显示骨架而不是「暂无持仓」，见 live.tsx 的 positionsLoaded。
   // Skeleton rather than "no positions" until the first frame; see positionsLoaded.
@@ -497,7 +499,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
     )
   }
 
-  const fmt = (n: number | null | undefined, digits: number) => (n == null ? EMPTY : n.toFixed(digits))
+  const fmt = (n: number | null | undefined, digits: number) => (n == null ? EMPTY : v2 ? n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : n.toFixed(digits))
   const Cell = ({ k, v, tone, area }: { k: string; v: string; tone?: 'up' | 'down'; area: string }) => (
     <div className={area}>
       <div className="k">{k}</div>
@@ -506,28 +508,28 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
   )
 
   return (
-    <div className={`term-dock ${className}`}>
+    <div className={`term-dock${v2 ? ' dsh-dk' : ''} ${className}`}>
       <div className="term-dk-tabs">
         {/* 两个页签单独包一层 tablist：右边的浮动盈亏合计和「全部平仓」不是页签，ARIA 规定
             tablist 只能装 tab，按钮混在里面会被读屏当成页签组的一部分念。
             The two tabs get their own tablist: the P&L sum and close-all on the right are
             not tabs; ARIA lets a tablist own only tabs, and a button inside it is read as
             part of the tab group. */}
-        <div className="term-dk-tablist" role="tablist" onKeyDown={onRovingKeyDown}>
-          <button type="button" role="tab" aria-selected={tab === 'positions'} tabIndex={tab === 'positions' ? 0 : -1} className={`term-dk-tab ${tab === 'positions' ? 'on' : ''}`} onClick={() => setTab('positions')}>
+        <div className={`term-dk-tablist${v2 ? ' dsh-sgm dsh-sm' : ''}`} role="tablist" onKeyDown={onRovingKeyDown}>
+          <button type="button" role="tab" aria-selected={tab === 'positions'} aria-pressed={v2 ? tab === 'positions' : undefined} tabIndex={tab === 'positions' ? 0 : -1} className={`term-dk-tab ${tab === 'positions' ? 'on' : ''}`} onClick={() => setTab('positions')}>
             {t('charts.dock.positions')} <b>{positions.length}</b>
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'orders'} tabIndex={tab === 'orders' ? 0 : -1} className={`term-dk-tab ${tab === 'orders' ? 'on' : ''}`} onClick={() => setTab('orders')}>
+          <button type="button" role="tab" aria-selected={tab === 'orders'} aria-pressed={v2 ? tab === 'orders' : undefined} tabIndex={tab === 'orders' ? 0 : -1} className={`term-dk-tab ${tab === 'orders' ? 'on' : ''}`} onClick={() => setTab('orders')}>
             {t('charts.dock.orders')} <b>{pendingOrders.length + inFlight.length}</b>
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'history'} tabIndex={tab === 'history' ? 0 : -1} className={`term-dk-tab ${tab === 'history' ? 'on' : ''}`} onClick={() => setTab('history')}>
+          <button type="button" role="tab" aria-selected={tab === 'history'} aria-pressed={v2 ? tab === 'history' : undefined} tabIndex={tab === 'history' ? 0 : -1} className={`term-dk-tab ${tab === 'history' ? 'on' : ''}`} onClick={() => setTab('history')}>
             {t('charts.dock.history')}
           </button>
         </div>
         {tab !== 'history' && positions.length > 0 && (
           <span className="term-dk-sum">
             {t('charts.dock.colPnl')}
-            <b className={pnlSum >= 0 ? 'up' : 'down'}>{pnlSum >= 0 ? '+' : ''}{pnlSum.toFixed(2)}</b>
+            <b className={`num ${pnlSum >= 0 ? 'up' : 'down'}`}>{pnlSum >= 0 ? '+' : '−'}{v2 ? Math.abs(pnlSum).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.abs(pnlSum).toFixed(2)}</b>
           </span>
         )}
         {/* 全部平仓：只在持仓页签且有仓时出现。文案与订单页共用 orders.closeAll.*，
@@ -577,6 +579,19 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
             <>
             {(positionsUnavailable || hasStalePositions(positions)) && (
               <PositionsStaleBanner className="mx-3 my-2" />
+            )}
+            {v2 && (
+              // 表头（样稿的 .dk-t thead）；手机上每行是一张小卡，表头不显示
+              // Column heads (the sample's table head); hidden on phones where rows become cards
+              <div className="term-pr dsh-dk-th" aria-hidden="true">
+                <div className="term-pr-id">{t('chv2.dock.sym')}</div>
+                <div className="c-e">{t('charts.dock.colEntry')}</div>
+                <div className="c-c">{t('charts.dock.colCurrent')}</div>
+                <div className="c-sl">{t('charts.dock.colSl')}</div>
+                <div className="c-tp">{t('charts.dock.colTp')}</div>
+                <div className="term-pnl">{t('charts.dock.colPnl')}</div>
+                <div className="term-pa" />
+              </div>
             )}
             {positions.map((p, i) => {
               const d = digitsFor(p.symbol)
@@ -635,7 +650,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                     <Cell area="c-c" k={String(t('charts.dock.colCurrent'))} v={fmt(p.currentPrice, d)} />
                     <Cell area="c-sl" k={String(t('charts.dock.colSl'))} v={p.stopLoss ? fmt(p.stopLoss, d) : EMPTY} tone={p.stopLoss ? 'down' : undefined} />
                     <Cell area="c-tp" k={String(t('charts.dock.colTp'))} v={p.takeProfit ? fmt(p.takeProfit, d) : EMPTY} tone={p.takeProfit ? 'up' : undefined} />
-                    <div className={`term-pnl pnl ${up ? 'up' : 'down'}`}>{up ? '+' : ''}{p.profit.toFixed(2)}</div>
+                    <div className={`term-pnl pnl ${up ? 'up' : 'down'}`}>{up ? '+' : '−'}{v2 ? Math.abs(p.profit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.abs(p.profit).toFixed(2)}</div>
                     <div className="term-pa">
                       {isClosing ? (
                         <span className="term-closing" role="status"><i aria-hidden="true" />{t('charts.dock.closing')}</span>

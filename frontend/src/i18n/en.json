@@ -160,7 +160,7 @@
     "prPerMonth": "mo",
     "faqTitle": "Questions you might have",
     "faq1q": "Is my money safe? Do you ever touch my funds?",
-    "faq1a": "No, and we couldn't. Your funds stay in an account opened in your own name at the partner broker; PRISMX never handles them. Our connector does exactly one thing: it sends the orders you have confirmed to the MT5 terminal running on your own machine. You can disconnect or reset your token at any time.",
+    "faq1a": "No, and we cannot. Your money stays in the broker account under your own name. Signal Lab never handles it and has no withdrawal rights. We only pass the orders you confirm to your broker, and you can disconnect at any time under Connect MT5.",
     "faq2q": "Is this an automated trading bot (EA)? Could it trade behind my back?",
     "faq2a": "No. PRISMX makes no decisions for you: every single order requires your explicit confirmation before it is sent. What it solves is everything after the confirmation: position sizing, stop and target placement, execution speed and receipts.",
     "faq3q": "Are rank and badge data real? How do you prevent cheating?",
@@ -168,11 +168,11 @@
     "faq4q": "I'm a complete beginner. Can I use this?",
     "faq4a": "Yes. Beginners arguably benefit the most. You don't need to read charts or indicators: every signal carries a complete plan, and you can size positions simply as \"the percent of my account I'm willing to risk\". We recommend starting on a demo account.",
     "faq5q": "What do I need to get connected?",
-    "faq5a": "Three things: 1) an MT5 account at the partner broker MakeCapital (live or demo, takes minutes to open); 2) a Windows PC running MT5 that stays on and online; 3) a PRISMX account. Your phone can watch signals and send orders from anywhere; execution happens on that PC's MT5.",
+    "faq5a": "Two things: (1) an MT5 account with our partner broker Make Capital, live or demo, which takes a few minutes to open; (2) a Signal Lab account. Enter the account number and password under Connect MT5 and you are connected. There is nothing to install and no computer to keep running.",
     "faq6q": "Do trades I place myself inside MT5 count toward rank?",
     "faq6a": "No. Only live trades placed through the platform count toward ranks, badges, boards and contests. That is what makes every honor verifiable: each trade maps to a real platform order. Demo trades count only for the single beginner condition \"First Steps\".",
     "faq7q": "Does it cost anything right now?",
-    "faq7a": "FREE is free forever (delayed signals plus the public record, built for auditing us). PRO is a subscription: see the pricing section on this page for current prices, yearly is better value, USDT accepted. Any price changes are announced in advance.",
+    "faq7a": "FREE is free forever (delayed signals plus the public record, built for auditing us). PRO is a subscription: see the membership section on the home page for current prices, yearly is better value, USDT accepted. Any price changes are announced in advance.",
     "faq8q": "Will following the signals make me money?",
     "faq8a": "Nobody can promise that, and anyone who does is lying to you. Trading always carries risk and past win rates never guarantee future results. What PRISMX provides is discipline and transparency: complete plans, locked-in stops, honest records. The decisions, and the risk, stay yours.",
     "faq9q": "What's the real difference between FREE and PRO? Does rank cost money?",
@@ -356,8 +356,8 @@
     "intro": "Everything about fund safety, requirements, signal scoring and subscriptions. The first 9 match the homepage FAQ; the rest go deeper.",
     "q10": "Is it MT5 only? Can I use MT4?",
     "a10": "MT5 only for now. One-tap execution and Smart risk rely on MT5's integration capabilities, which MT4 cannot match, and accounts at the partner broker are MT5 by default.",
-    "q11": "My PC can't stay on all day. Can I use a VPS?",
-    "a11": "Yes. Any Windows environment that runs MT5 can play the execution role, including a cloud Windows VPS. A common setup is exactly that: MT5 on a VPS stays online while your phone watches signals and sends orders.",
+    "q11": "My PC can't stay on all day. Do I need a VPS?",
+    "a11": "No. Once you connect with your account number and password, our server sends orders straight to the broker. Your computer and phone can both be off.",
     "q12": "What happens when PRO expires or I stop paying?",
     "a12": "You simply drop back to FREE. Your account, history and personal win rate are all kept. Nothing is deleted, and you can upgrade again anytime. USDT payments have no auto-renewal: the panel reminds you before expiry, and not paying just means not being charged.",
     "q13": "Why do I have to use the partner broker's MT5 account?",
@@ -1054,7 +1054,12 @@
       "k40": "40–50%",
       "kLow": "Below 40%",
       "kNow": "Now"
-    }
+    },
+    "endedAgo": "ended {{ago}}",
+    "fNote": "Pick as many as you like; each takes effect right away. Your filters follow your account to other devices.",
+    "noSigNow": "No signals right now",
+    "myStratSub": "Signals from strategies you connected yourself",
+    "closeFilter": "Close filter"
   },
   "tr2": {
     "equity": "Account equity · {{cur}}",
@@ -1192,11 +1197,173 @@
       "trOn": "Trailing {{d}} behind the high",
       "nextNone": "No rule will move it again",
       "off": "Smart risk is off — it won't touch this"
+    },
+    "ps": {
+      "aria": "Trading persona",
+      "artAlt": "Illustration of the “{{name}}” persona",
+      "bind": "Link a live account",
+      "book": "16 personas",
+      "bookAll": "See all 16",
+      "bookTitle": "Trading persona",
+      "demoActions": "Demo entries",
+      "demoFirst": "Preview it on demo first",
+      "demoN": "Based on {{n}} demo trades",
+      "demoNext": "Once a live account is linked, monthly reports start from your first trade; 20 entries give you a formal persona.",
+      "dial": "Flip the four switches above to see who you'd become.",
+      "diff": "{{n}} letters away from you: {{list}}.",
+      "early": "Early result",
+      "earlyN": "{{n}} trades; formal at {{need}}",
+      "faceAria": "{{k}}: {{name}}",
+      "flipTo": "At this pace it flips to “{{pole}}”",
+      "formal": "Formal result",
+      "formalN": "Based on {{n}} live trades",
+      "lockFam": "Persona not unlocked yet",
+      "nextOf": "{{m}} (est.)",
+      "notePv": "Same method as live, using your demo trades from the last 90 days.",
+      "nowWord": "Now",
+      "or": "or",
+      "progress": "Last 90 days",
+      "realNeed": "A formal persona needs live trades",
+      "same": "No change",
+      "sameAsStart": "Same as at the start of the month",
+      "sep": ", ",
+      "sep2": "; ",
+      "sharePv": "Share preview",
+      "swapTo": "{{a}} → {{b}}",
+      "tabAll": "All 16",
+      "tabHow": "How it works",
+      "thisIsYou": "This is you right now.",
+      "unlockRule": "To unlock: 20 entries and at least 3 trading days in the last 90 days. Orders on the same symbol and side within 60 seconds count as one entry.",
+      "way": "Direction"
+    },
+    "rp": {
+      "aiPrev": "Want to see what it looks like? Switch to last month.",
+      "aiWait": "Written when the month is archived",
+      "aiWaitHint": "It will go through this month's trades one by one and write you a note.",
+      "alDown": "Lower",
+      "alUp": "Raise",
+      "alFired": "Limit reached; you were alerted once today",
+      "alOff": "Alert is off",
+      "alOn": "On: you'll be alerted when today's loss hits {{v}}",
+      "alNote": "Today's closed P&L plus the floating P&L of open positions. When it's reached you get one notification: no orders are blocked or closed. Once a day.",
+      "allFour": "All four met; at this pace you'll become it on the 1st",
+      "annualNote": "All of {{y}}, month by month.",
+      "archived": "Archived. ",
+      "avg": "Avg win {{w}} · avg loss {{l}}",
+      "become": "Become “{{name}}”",
+      "bestRun": "Longest {{v}}",
+      "br": {
+        "symbol": "Symbol",
+        "session": "Session",
+        "weekday": "Weekday",
+        "hold": "Hold",
+        "source": "Source",
+        "regime": "Market"
+      },
+      "brFrom": "Most of the money came from “{{a}}”.",
+      "brLeak": "Most of the money came from “{{a}}”; “{{b}}” is leaking {{v}}.",
+      "calMeta": "Dates in UTC",
+      "change": "Change",
+      "curveAria": "Cumulative net P&L for {{m}}",
+      "dd": "Drawdown {{v}}",
+      "disc": "Discipline",
+      "discMeta": "How long unbroken",
+      "discNone": "Nothing to count yet",
+      "emptyHint": "Once you close your first trade, monthly P&L, win rate and habits start here.",
+      "emptyT": "No live trades to count yet",
+      "fewPts": "Too few trades to draw a curve",
+      "full": "No previous month to compare",
+      "goalOf": "Goals for {{m}}",
+      "greenDays": "{{g}} green of {{n}} days",
+      "justRef": "Just a reference, not a ranking",
+      "lots": "lots",
+      "months": "Months",
+      "netOf": "{{m}} net P&L · USD",
+      "none": "None",
+      "note": "Counts only orders placed on the platform from your live accounts, closed trades only; dates in UTC.",
+      "ofWin": "{{n}}× winners",
+      "pe": {
+        "medianHoldMin": "Median hold",
+        "perDay": "Entries per day",
+        "payoff": "Payoff ratio",
+        "holdRatio": "Losers held",
+        "signalShare": "Follows signals",
+        "manageShare": "Edited after entry"
+      },
+      "peers": "Compared with peers",
+      "peersFew": "Not enough peers yet",
+      "peersLock": "Available once your persona unlocks",
+      "peersLockHint": "Then you'll be compared with traders of the same persona: hold time, entries per day, payoff ratio, how much you follow signals.",
+      "peersN": "{{n}} “{{name}}” traders",
+      "pickOne": "Pick one",
+      "recent": "Recent",
+      "recentNote": "These three show now, not the month picked above.",
+      "regimeNote": "With trend, against trend or range, judged at entry.",
+      "resultOf": "Results for {{m}}",
+      "scoreAria": "Overall score {{s}}",
+      "scoreDown": "{{n}} below {{m}}",
+      "scoreUp": "{{n}} above {{m}}",
+      "scoreSame": "Same as {{m}}",
+      "semi": "; ",
+      "share": "Share this month",
+      "tagAll": "Every trade ({{n}})",
+      "tagBack": "Tags only",
+      "tagMeta": "Tagged by rules, no journal needed",
+      "tagMore": "{{n}} more",
+      "them": "They: {{v}}",
+      "times": "{{n}}×",
+      "topSym": "Most traded",
+      "unit": {
+        "trades": "trades",
+        "days": "days"
+      },
+      "wd": {
+        "0": "Mo",
+        "1": "Tu",
+        "2": "We",
+        "3": "Th",
+        "4": "Fr",
+        "5": "Sa",
+        "6": "Su"
+      },
+      "wkAi": "AI recap of last week",
+      "wkAria": "Net P&L for each day this week; grey lines are the same day last week",
+      "x": "{{n}}×",
+      "daysLeft": "{{n}} days left"
+    },
+    "tabShort": {
+      "risk": "Risk",
+      "persona": "Report"
+    },
+    "lg2": {
+      "n7": "Orders, last 7 days",
+      "ok": "Executed",
+      "med": "Median receipt time",
+      "bad": "Not executed",
+      "unit": "",
+      "ms": "ms",
+      "stripAria": "Receipt time of each recent order",
+      "taller": "Taller bar, slower receipt",
+      "badKey": "Not executed"
+    },
+    "h2": {
+      "mfe": "Best along the way",
+      "mae": "Worst",
+      "gaveBack": "Given back at close",
+      "noSl": "None",
+      "ticket": "MT5 ticket {{n}}",
+      "openChart": "Open in chart"
+    },
+    "pd": {
+      "auto": "Smart risk",
+      "adjust": "Adjust",
+      "turnOn": "Turn on",
+      "off": "is off — keep an eye on this one yourself"
     }
   },
   "msc2": {
     "strat": {
-      "sub": "Watch the market with conditions you pick and get a signal of your own when they line up. Backtest first, enable when you like it.",
+      "sub": "Hand your own entry rules to the system to watch, and get a signal when they line up",
       "iv": {
         "1": "1 min",
         "5": "5 min",
@@ -1328,7 +1495,59 @@
       "liveOnly": "These limits apply to live signals only; backtests ignore the daily cap, cooldown and hours.",
       "toBacktest": "Backtest",
       "recap": "This strategy",
-      "signalOnly": "Once enabled it only sends signals; it never places orders."
+      "signalOnly": "Once enabled it only sends signals; it never places orders.",
+      "say": {
+        "ma": {
+          "price_cross_above": "price crosses above {{maType}} {{period}}",
+          "price_cross_below": "price crosses below {{maType}} {{period}}",
+          "price_above": "price is above {{maType}} {{period}}",
+          "price_below": "price is below {{maType}} {{period}}",
+          "rising": "{{maType}} {{period}} is rising",
+          "falling": "{{maType}} {{period}} is falling"
+        },
+        "macd": {
+          "cross_above_signal": "MACD crosses above its signal line",
+          "cross_below_signal": "MACD crosses below its signal line",
+          "cross_above_zero": "MACD crosses above zero",
+          "cross_below_zero": "MACD crosses below zero",
+          "above_zero": "MACD is above zero",
+          "below_zero": "MACD is below zero",
+          "rising": "MACD is rising",
+          "falling": "MACD is falling"
+        },
+        "rsi": {
+          "cross_above_level": "RSI {{period}} crosses above {{level}}",
+          "cross_below_level": "RSI {{period}} crosses below {{level}}",
+          "below_level": "RSI {{period}} is below {{level}}",
+          "above_level": "RSI {{period}} is above {{level}}",
+          "rising": "RSI {{period}} is rising",
+          "falling": "RSI {{period}} is falling"
+        },
+        "bollinger": {
+          "break_upper": "price breaks above the upper Bollinger band",
+          "break_lower": "price breaks below the lower Bollinger band",
+          "back_above_middle": "price gets back above the middle Bollinger band",
+          "back_below_middle": "price drops back below the middle Bollinger band",
+          "bounce_off_lower": "price bounces off the lower Bollinger band",
+          "reject_off_upper": "price is rejected at the upper Bollinger band"
+        },
+        "donchian": {
+          "new_high": "price makes a {{period}}-bar high",
+          "new_low": "price makes a {{period}}-bar low",
+          "upper_half": "price is in the upper half of the {{period}}-bar channel",
+          "lower_half": "price is in the lower half of the {{period}}-bar channel"
+        },
+        "atr": {
+          "volatility_above_average": "volatility is above {{mult}}× its usual level",
+          "volatility_below_average": "volatility is below {{mult}}× its usual level"
+        }
+      },
+      "saveOnly2": "Save only, don't enable",
+      "nameLbl": "Name",
+      "ivDaysHint2": "The days under each timeframe are how much history it has for backtesting right now. Smaller timeframes keep less.",
+      "pickTitle": "Where to start",
+      "pickSub": "Each picture is recent gold 1-hour price with the lines that preset uses. After you pick, the symbol, timeframe and conditions can all still change.",
+      "blankHint2": "Pick conditions straight from the six indicators"
     },
     "auth": {
       "home": "Signal Lab · Home",
@@ -1375,7 +1594,44 @@
       "yourNick": "Your nickname",
       "signedInAs": "Signed in as <b>{{email}}</b>.",
       "notYou": "Not your account?",
-      "phonePh": "Without dial code"
+      "phonePh": "Without dial code",
+      "phoneHint2": "For account security and important notices. Never shown publicly.",
+      "typo2": "Did you mean <b>{{x}}</b>?",
+      "fix2": "Use {{x}}",
+      "invite2": "Register with this invite link and verify your email<br/><b>to get {{days}} days of PRO</b>",
+      "inApp2": "This page is open inside another app, where Google sign-in doesn't work.<br/>Use your email, or open the page in your browser.",
+      "forgotSub2": "Enter the email you registered with. We'll send a link that lets you set a new password.",
+      "forgotGo2": "Send link",
+      "sentTitle2": "Check your inbox",
+      "sentBody2": "If <b>{{email}}</b> is registered, the link is on its way. It works for 30 minutes, once.",
+      "whyNo": "Nothing arrived?",
+      "whyPlain": "Check your spam folder first. One address gets at most 3 mails an hour, so pressing again won't send more.",
+      "whyStrict": "Check your spam folder first. {{box}} also often blocks mail from abroad: look in the blocked-mail log under Settings, or add us to your allow list.",
+      "resetSub2": "Once it's set, your other devices are signed out and you sign in again with the new password.",
+      "pwAgain": "Type it again",
+      "resetGo2": "Save new password",
+      "resetOkT": "Password changed",
+      "resetOkB": "Your other devices are signed out. Sign in with the new password.",
+      "goLogin": "Sign in",
+      "vWait": "Verifying your email",
+      "vOkT": "Email verified",
+      "vOkB": "You can connect MT5 now.",
+      "vOkOut": "You can carry on on the device you registered with, or sign in here.",
+      "vGoBind": "Connect MT5",
+      "vGoDash": "Dashboard first",
+      "vBadT": "This link no longer works",
+      "vBadB": "It may have expired or already been used. After signing in, you can send a new one from the notice at the top.",
+      "profBoth": "Two more things",
+      "profPhone": "One more thing",
+      "profNick": "Pick a nickname",
+      "profBothB": "Add your phone number and pick a nickname.",
+      "profPhoneB": "Add your phone number.",
+      "profNickB": "Your account is ready. Pick a name and you can start.",
+      "nick": "Nickname",
+      "nickPh": "2 to 20 characters",
+      "nickHint": "Shown on leaderboards and your public profile. You can change it later in Account.",
+      "goOn": "Continue",
+      "signOut": "Sign out and switch account"
     },
     "pub": {
       "hm": {
@@ -1575,7 +1831,37 @@
           "follow": "Follow us",
           "help": "Need help"
         },
-        "demo": "Prices and figures shown are demo data"
+        "demo": "Prices and figures shown are demo data",
+        "freeF1": "Full access to ranks, badges, boards and contests",
+        "freeF2": "Manual orders from the chart, 1 MT5 account",
+        "freeF3": "Signals after they expire, with the final result",
+        "freeF4": "Platform win rate and every scoring rule",
+        "proF1": "Live signals. FREE sees them about 10 minutes late",
+        "proF2": "Slide to send the order to MT5",
+        "proF3": "Lots worked out from the share you are willing to lose",
+        "proF4": "Break-even, trailing stop and partial targets",
+        "proF5": "Account and combined win rates side by side",
+        "proF6": "Unlimited MT5 accounts",
+        "proF7": "New signals pushed to your phone",
+        "qa1q": "Is my money safe?",
+        "qa1a": "Your money stays in a broker account under your own name. We never handle it. Signal Lab does one thing: it sends the orders you confirm to your MT5. Disconnect any time.",
+        "qa2q": "Will it place orders behind my back?",
+        "qa2a": "No. Every order waits for you to confirm it. It helps with what comes after: sizing, stop and target, moving the stop, keeping the record.",
+        "qa3q": "How do you keep ranks and win rates honest?",
+        "qa3a": "Every close has to match a real platform order before it counts. Anything that does not match is visible to you but stays out of ranks, badges, boards and contests. Whether an account is live or demo is decided on the server from the broker group; if it is unclear, it does not count.",
+        "qa4q": "I am new to this. Can I use it?",
+        "qa4a": "Yes. You do not need to draw lines or read indicators; each signal carries a full plan. Lots can be worked out from the most you are willing to lose. Start with a demo account.",
+        "qa5q": "What do I need?",
+        "qa5a": "An MT5 account with our partner broker Make Capital, live or demo, and a Signal Lab account. Enter your MT5 login and password to connect. Nothing to install, and no computer to leave running.",
+        "qa6q": "Do trades I place in MT5 count toward my rank?",
+        "qa6a": "No. Only live orders placed through Signal Lab count, so each one can be traced. Demo trades count only for the beginner task.",
+        "qa7q": "How do FREE and PRO differ?",
+        "qa7a": "FREE shows signals about 10 minutes after they expire, with manual orders from the chart on 1 account. PRO has live signals, one-slide orders, automatic stop moves and unlimited accounts. Ranks, badges, boards and contests are the same on both, and paying does not speed them up.",
+        "qa8q": "What does it cost?",
+        "qa8a": "FREE stays free. PRO is monthly or yearly at the prices above, paid in USDT. Price changes are announced in advance.",
+        "qa9q": "Will I make money by following signals?",
+        "qa9a": "Nobody can promise that. Past win rates say nothing certain about the future and any trade can lose. We give you a complete plan and an honest record. Whether to trade, and how much, is your decision and your risk.",
+        "riskT": "Risk warning: trading forex, precious metals and crypto carries high risk and you can lose your capital. Past signal performance does not predict future results. Ranks, badges and boards only reflect trading records verified on this platform; they are not a measure of ability or a promise of returns. PRISMX provides technical signals and execution tools only, not investment advice. Whether and how to trade is your decision."
       },
       "pb": {
         "login": "Sign in",
@@ -1636,14 +1922,14 @@
     "retry": "Try again",
     "saved": "Saved",
     "savedBack": "Not saved, switched back: {{why}}",
-    "ok": "OK",
+    "ok": "Got it",
     "logout": "Log out",
     "card": {
       "since": "Member since",
       "rate": "Win rate",
-      "trades": "Trades",
+      "trades": "Graded trades",
       "persona": "Trading stats",
-      "notPublic": "Private",
+      "notPublic": "Not public",
       "leftDays_one": "Ends in {{count}} day",
       "leftDays_other": "Ends in {{count}} days",
       "validThru": "Valid thru",
@@ -1653,14 +1939,14 @@
       "shutD": "You're off every leaderboard too. To be seen again, turn off \"Leave all leaderboards\".",
       "flipAria": "Flip the card",
       "sideAria": "Card side",
-      "mine": "What I see",
+      "mine": "What you see",
       "others": "What others see"
     },
     "ix": {
       "aria": "Account sections",
       "mt5": "MT5 accounts",
-      "mt5N_one": "{{count}}",
-      "mt5N_other": "{{count}}",
+      "mt5N_one": "{{count}} linked",
+      "mt5N_other": "{{count}} linked",
       "mt5None": "None yet",
       "proOnly": "PRO only",
       "off": "Off",
@@ -1675,23 +1961,29 @@
       "soonT_one": "PRO ends in {{count}} day",
       "soonT_other": "PRO ends in {{count}} days",
       "d": "After that, live signals and push stop, and MT5 accounts beyond the free limit disconnect.",
-      "renew": "Renew"
+      "renew": "Renew now"
     },
     "prof": {
-      "pageT": "Public profile",
-      "pageD": "What people see when they tap your name on a leaderboard",
-      "pageOff": "Hidden while you're off the leaderboards",
-      "statsOff": "Your profile is hidden right now; this choice is kept for later"
+      "pageT": "My public profile",
+      "pageD": "This is what people see when they tap your name on a leaderboard",
+      "pageOff": "Off. You left the leaderboards, so your profile is closed too",
+      "statsOff": "Your profile is closed, so nobody would see this",
+      "statsD": "Let others see your win rate and graded trades on your profile",
+      "outD": "You disappear from the boards and your public profile closes. Competitions you've entered carry on",
+      "outOnD": "You're off the boards and your public profile is closed. Competitions you've entered carry on",
+      "nickD": "2–20 characters, unique across the site. Shown on leaderboards, competition boards and your public profile.",
+      "nickDBasic": "2–20 characters, unique across the site."
     },
     "sec": {
-      "mail": "Email",
-      "viaGoogle": " · signed in with Google",
-      "verified": " · verified",
+      "mail": "Sign-in email",
+      "viaGoogle": ", signed in with Google",
+      "verified": ", verified",
       "pw": "Password",
       "pwD": "After a change, other devices must sign in again",
       "pwGoogle": "Not set yet. Set one to also sign in with email and password",
       "setPw": "Set password",
-      "allBtn": "Log out all"
+      "allBtn": "Log out all",
+      "allD": "Think someone is using your account? Tap here. This device signs out too"
     },
     "pw": {
       "doneT": "Password changed",
@@ -1701,7 +1993,17 @@
       "new": "New password",
       "afterT": "After the change",
       "min": "At least 8 characters",
-      "short": "{{n}} more to go"
+      "short": "{{n}} more to go",
+      "busy": "Changing",
+      "needOld": "Enter your current password first",
+      "tipMix": "use letters and digits to make it stronger",
+      "tipSym": "add a symbol to make it stronger",
+      "tipLen": "make it 12 long to make it stronger",
+      "gD": "You sign in with Google. To make sure it's you, we'll send a link to set a password to <b>{{mail}}</b>. Google sign-in keeps working afterwards.",
+      "gSend": "Send email",
+      "gSending": "Sending",
+      "gSentT": "It's on its way",
+      "gSentD": "Open the link in <b>{{mail}}</b> and set a password. Can't find it? Check your spam folder."
     },
     "all": {
       "t": "Log out of every device?",
@@ -1709,7 +2011,8 @@
       "l1d": "Including this one",
       "l2": "MT5 accounts and Smart Risk keep running",
       "l2d": "Positions, stop loss and take profit are untouched",
-      "pwHint": "Think someone knows your password? Logging out isn't enough; change the password too."
+      "pwHint": "Think someone knows your password? Signing out isn't enough; they can sign in again.",
+      "pwBtn": "Change password"
     },
     "n": {
       "title": "Notifications",
@@ -1739,7 +2042,18 @@
       "ruleCats": "Only signals from <b>{{cats}}</b>, any symbol.",
       "ruleSyms": "Only <b>{{syms}}</b> signals, from any strategy.",
       "ownD": "Every strategy of yours that is enabled, regardless of the symbols above",
-      "always": "<b>These always push:</b> fills and rejections, Smart Risk actions, account disconnects or re-verification, chart alerts, daily loss alerts, badges, announcements, trading reports and the lucky wheel."
+      "always": "<b>These always push:</b> fills and rejections, Smart Risk actions, account disconnects or re-verification, chart alerts, daily loss alerts, badges, announcements, trading reports and the lucky wheel.",
+      "test": "Try one",
+      "testT": "Try a notification",
+      "whyT": "Why nothing arrives",
+      "testHint": "If your phone and computer are both registered, each one will ring.",
+      "sendTest": "Send a test",
+      "sendAgain": "Send another",
+      "win": "Only push during set hours",
+      "to": "to",
+      "cats": "Strategies",
+      "syms": "Symbols",
+      "and": " and "
     },
     "pref": {
       "title": "Preferences",
@@ -1984,8 +2298,8 @@
       "foldN": "{{n}} released",
       "fold": "Collapse",
       "errTitle": "The calendar can't be loaded right now",
-      "emptyLater": "Official schedules usually come out about two weeks ahead and will show up here automatically.",
-      "emptyOther": "Try another week.",
+      "emptyLater": "Official schedules usually come out about two weeks ahead and will show up here automatically",
+      "emptyOther": "Try another week",
       "backThis": "Back to this week",
       "noneDay": "Nothing is released this day",
       "showAll": "Show all",
@@ -2001,7 +2315,49 @@
         "1": "Low",
         "2": "Med",
         "3": "High"
-      }
+      },
+      "hiDays": "Days with high-impact data",
+      "cdDays": "{{d}}d {{h}}h",
+      "emptyWeek": "No releases this week",
+      "emptyDay": "Nothing on this day matches the filter",
+      "geo": {
+        "USA": "United States",
+        "EMU": "Euro area",
+        "DEU": "Germany",
+        "FRA": "France",
+        "ITA": "Italy",
+        "ESP": "Spain",
+        "GBR": "United Kingdom",
+        "JPN": "Japan",
+        "CAN": "Canada",
+        "AUS": "Australia",
+        "NZL": "New Zealand",
+        "CHE": "Switzerland",
+        "CHN": "China"
+      },
+      "asset": {
+        "USD": "USD",
+        "EUR": "EUR",
+        "JPY": "JPY",
+        "GBP": "GBP",
+        "AUD": "AUD",
+        "CAD": "CAD",
+        "CHF": "CHF",
+        "NZD": "NZD",
+        "CNY": "CNY",
+        "XAU": "Gold",
+        "XAG": "Silver",
+        "OIL": "Oil",
+        "SPX": "S&P 500",
+        "NDX": "Nasdaq 100",
+        "DJI": "Dow",
+        "DAX": "DAX 40",
+        "N225": "Nikkei 225",
+        "HSI": "Hang Seng",
+        "BTC": "Bitcoin",
+        "ETH": "Ether"
+      },
+      "small": "little effect"
     },
     "fu": {
       "notEnough": "Data coverage is only {{n}}%, below 40%, so no call yet.",
@@ -2020,7 +2376,32 @@
       "firstTitle": "Running the first calculation",
       "axisAria": "Each symbol's bias, from bearish to bullish",
       "howHead": "How to read it",
-      "srcHead": "Data sources"
+      "srcHead": "Data sources",
+      "noScore": "no fundamental score yet",
+      "sub": "Scores each symbol from macro data: bullish or bearish, and mainly why. It reads the medium- to long-term direction.",
+      "updated": "Updated {{t}}, every 15 minutes",
+      "how": "Each factor scores from −100% to +100%, positive is bullish and negative bearish; added up by share they make the total. Above +15% is bullish, above +50% strongly bullish; the mirror for bearish; within ±15% is neutral. Missing factors are left out, and below 40% data there is no verdict.",
+      "srcSep": ", ",
+      "srcEnd": ".",
+      "disc": "For reference only, not investment advice. Short-term moves can run completely against the fundamental direction; combine it with technicals and your own risk management.",
+      "askOpen": "Make it public to all signed-in users?",
+      "askClose": "Take this page back?",
+      "askOpenSub": "Once public, anyone signed in can open it from More. You can take it back any time.",
+      "askCloseSub": "After that, only admins can see it.",
+      "doOpen": "Make public",
+      "doClose": "Take back",
+      "firstSub": "Usually takes a few minutes; it will show up here on its own.",
+      "cr": {
+        "fred": "Federal Reserve Bank of St. Louis (FRED) / U.S. Treasury",
+        "cftc": "U.S. Commodity Futures Trading Commission (COT)",
+        "gdelt": "The GDELT Project",
+        "fxssi": "FXSSI",
+        "calendar": "Signal Lab economic calendar",
+        "quotes": "Signal Lab market data"
+      },
+      "btnOpen": "Publish",
+      "btnClose": "Unpublish",
+      "fetching": "Fetching"
     },
     "nt": {
       "errTitle": "Announcements didn't load",
@@ -2029,7 +2410,8 @@
       "copy": "Copy link",
       "copied": "Copied",
       "zoom": "View full size",
-      "others": "Other announcements"
+      "others": "Other announcements",
+      "unreadB": "<b>{{n}}</b> unread"
     }
   },
   "ar2a": {
@@ -2039,7 +2421,11 @@
       "k": "Level {{n}} / {{max}}",
       "gap": "{{n}} more to reach {{title}}",
       "done": "{{done}} / {{total}} done",
-      "trackAria": "The six levels"
+      "trackAria": "The six levels",
+      "lockOk": "You'd pass right now; it's checked once the other tasks are done",
+      "lockWait": "Checked once the other tasks are done",
+      "start": "Starting point · yours on sign-up",
+      "none": "{{title}} comes with signing up, so this level has no stage."
     },
     "hero": {
       "aria": "Badge showcase",
@@ -2066,7 +2452,8 @@
     "act": {
       "auto": "Awarded automatically once you qualify",
       "noteDefault": "This is your default badge, shown next to your name on the leaderboard and competition boards",
-      "noteWorn": "Worn as no. {{n}}; set it as default to show it next to your name on the boards"
+      "noteWorn": "Worn as no. {{n}}; set it as default to show it next to your name on the boards",
+      "wearHint": "Once worn it shows on your public profile and the boards"
     },
     "gal": {
       "k": "All badges",
@@ -2075,17 +2462,22 @@
       "counts": "{{a}} tiered · {{b}} special and limited",
       "kind": {
         "special": "Special",
-        "limited": "Limited"
+        "limited": "Limited",
+        "tiered": "Tiered"
       },
       "markDefault": "Default",
       "markWorn": "Wearing",
       "allTiers": "All three tiers",
       "nextTier": "Next: {{t}}",
       "notStarted": "Not started",
-      "oneShot": "Earned in one go"
+      "oneShot": "Earned in one go",
+      "closes": "Closes {{date}}",
+      "left": "Closes in {{n}} days",
+      "got": "Earned {{date}}"
     },
     "view": {
-      "owners": "{{n}} owners · {{pct}}"
+      "owners": "{{n}} owners · {{pct}}",
+      "drag": "Drag to turn it"
     },
     "lb": {
       "pickBoard": "Choose board",
@@ -2130,16 +2522,23 @@
       "nobody": "This period · nobody ranked yet",
       "firstIn": "The first trader to qualify will appear at No. 1.",
       "lane": "No. {{a}}–{{b}} · {{n}} more",
-      "collapse": "Show less"
-    }
+      "collapse": "Show less",
+      "perWeek": "Week {{week}}",
+      "perMonth": "Month {{month}}"
+    },
+    "win": {
+      "met": "Meets the next level’s win-rate bar ({{pct}})",
+      "note": "Rule: {{rule}} "
+    },
+    "tierBadge": "{{t}}"
   },
   "ar2b": {
     "c": {
       "tl": {
-        "reg": "Registration opens",
+        "reg": "Sign-up",
         "start": "Starts",
         "end": "Ends",
-        "settle": "Results",
+        "settle": "Final",
         "settleAfter": "24 h after the end"
       },
       "toSettle": "Results in",
@@ -2160,7 +2559,7 @@
       "period": "Dates",
       "joined": "Entrants",
       "accounts": "{{n}} accounts",
-      "livePodium": "Live top three",
+      "livePodium": "Live podium",
       "upTitle": "Coming up",
       "upCount": "{{n}} events",
       "ym": "{{ym}} · {{n}} accounts",
@@ -2206,7 +2605,11 @@
       "trWon": "Won",
       "trInfo": "Claim info",
       "trTicket": "Ticket",
-      "trSent": "Sent"
+      "trSent": "Sent",
+      "ready": "Your luck is loaded. Tap the dome below to spin",
+      "notStarted": "Not started",
+      "back": "Back to Lucky wheel",
+      "daysPro": "days PRO"
     },
     "p": {
       "toReg": "Registration opens in",
@@ -2215,6 +2618,73 @@
       "all": "Show all {{n}}",
       "less": "Show less",
       "regEnds": "Registration closes"
+    }
+  },
+  "shell": {
+    "noAcct": "No account connected yet",
+    "offline": "Offline",
+    "hideSub": "Show equity and P/L as dots",
+    "bindRow": "Connect or unlink accounts",
+    "security": "Account & security",
+    "tabCharts": "Charts"
+  },
+  "chv2": {
+    "strip": "Chart tools",
+    "draw": "Draw",
+    "setTip": "Chart settings: position lines, economic data, look",
+    "pickSymbol": "Switch symbol",
+    "tfMin": "{{n}} min",
+    "tfHour": "{{n}} h",
+    "tfDay1": "Daily",
+    "tfDay": "{{n}} days",
+    "tfWeek1": "Weekly",
+    "tfWeek": "{{n}} weeks",
+    "tfMonth1": "Monthly",
+    "tfMonth": "{{n}} months",
+    "cats": "Categories",
+    "catCrypto": "Crypto",
+    "more": {
+      "proSub": "Full screen: multi-chart, alerts, data window, command palette",
+      "setSub": "Position lines, economic data and look",
+      "drawOn": "Drawing tools",
+      "drawOff": "Hide drawing tools",
+      "drawSub": "Trend line, horizontal line, rectangle, measure",
+      "reset": "Back to latest, reset zoom",
+      "resetSub": "Or double-click the chart",
+      "alertSub": "Price alerts, pushed to your phone",
+      "pos": "Position and order lines"
+    },
+    "dock": {
+      "sym": "Symbol"
+    },
+    "tk": {
+      "dir": "Direction",
+      "byLots": "By lots",
+      "byRisk": "By risk",
+      "sizeBy": "How to size",
+      "lotsUnit": " lots",
+      "quickLots": "Common lot sizes",
+      "riskChips": "Max loss per trade, % of equity",
+      "riskSub": "Risk at most {{pct}}% of equity ({{amt}}); lots follow from the stop distance",
+      "riskNeedsSl": "Set a stop loss first to size by risk",
+      "clear": "Clear",
+      "clearX": "Clear {{name}}",
+      "dec": "{{name}} down one step",
+      "inc": "{{name}} up one step",
+      "none": "None",
+      "noSl": "No stop loss: the loss has no limit",
+      "noTp": "No take profit: close it yourself",
+      "hitSl": "At stop ",
+      "hitTp": "At target ",
+      "away": " · {{n}} pts from entry",
+      "trigAway": "{{d}} from market · {{n}} pts",
+      "maxLoss": "Max loss",
+      "noLimit": "No limit",
+      "margin": "Margin",
+      "go": "{{side}} {{lots}} lots",
+      "goPending": "Pending · {{type}} {{lots}} lots",
+      "wait": "Waiting for fill ",
+      "eq": "Equity {{v}}"
     }
   }
 }

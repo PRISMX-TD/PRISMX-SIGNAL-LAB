@@ -3,11 +3,11 @@
 //
 // Small shared pieces for the 2.0 arena pages (competitions, lucky wheel, public competition page):
 // countdown cells, the phase line, the status row, score formatting and the podium.
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { fmtScorePct, fmtStamp, parseTime } from '../../api/utils'
 import type { CompetitionMetric, CompetitionSummary } from '../../api/types'
-import RankCoin from '../badges/RankCoin'
+import { podSvg } from '../ar2a/art'
 import { badgeOf } from '../competition/ScoreText'
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
@@ -35,8 +35,15 @@ export function splitMs(ms: number) {
 export const scoreTone = (metric: CompetitionMetric, v: number) =>
   metric === 'return_pct' ? (v > 0 ? 'dsh-is-up' : v < 0 ? 'dsh-is-down' : '') : ''
 // 两个成绩之间差多少（百分点）/ gap between two scores, in points
-export const fmtGap = (v: number) => `${(Math.abs(v) * 100).toFixed(1)}%`
+export const fmtGap = (v: number) => `${(Math.abs(v) * 100).toFixed(2)}%`
 export { fmtScorePct }
+// 样稿的成绩写法：收益榜两位小数（公开页再带正负号），胜率榜一位小数。数值是小数（0.1286 = 12.86%）。
+// The sample's score format: two decimals on return boards (signed on the public page), one on win rate.
+export function fmtCompPct(metric: CompetitionMetric, v: number, signed = false): string {
+  if (metric !== 'return_pct') return fmtScorePct(v)
+  const p = Math.abs(v * 100).toFixed(2)
+  return (v > 0 && signed ? '+' : v < 0 ? '\u2212' : '') + p + '%'
+}
 
 // 「天 时 分 秒」一格一个单位的倒计时（金属数字）。
 // Countdown, one cell per unit (metallic digits).
@@ -76,6 +83,12 @@ export function StatusRow({ c, tagKey, t }: { c: Pick<CompetitionSummary, 'metri
       <span>{t(`competition.enrollment.${c.enrollment}`)}</span>
     </p>
   )
+}
+
+// 赛期的短写「12-04 – 12-23」（样稿 R.md）/ the short period "12-04 – 12-23" (sample R.md)
+export function mdRange(c: { startsAt: string | null; endsAt: string | null }): string {
+  const md = (v: string | null) => { const d = parseTime(v); return d ? fmtStamp(d, { clock: 'hm' }).split(' ')[0] : '' }
+  return `${md(c.startsAt)} – ${md(c.endsAt)}`
 }
 
 // 赛程线：报名、开赛、结束、终审四个点按真实时长摊开，现在走到哪就亮到哪。终审最早在结束后 24 小时（后端规则）。
@@ -145,7 +158,8 @@ export interface PodiumSeat {
 
 // 一场比赛的领奖台：亚军、冠军、季军三块玻璃台阶，冠军在中间最高；台上站着名次铸币。
 // The competition podium: three glass plinths (runner-up, champion, third), champion tallest in the middle.
-export function Podium({ seats, mode, t, kicker, compact = false }: {
+export function Podium({ seats, mode, t, kicker, compact = false, metric }: {
+  metric?: CompetitionMetric
   seats: (PodiumSeat | null)[]
   // pre：还没开赛；empty：结束了但这一名没人
   // pre: not started yet; empty: over and nobody holds this place
@@ -155,6 +169,8 @@ export function Podium({ seats, mode, t, kicker, compact = false }: {
   compact?: boolean
 }) {
   const medal = (k: number) => (compact ? [0, 112, 84, 84][k] : [0, 196, 148, 138][k])
+  // 台上站的是竞技场的金银铜奖章（样稿 pod），不是名次铸币 / the arena podium medals (sample pod), not rank coins
+  const svgs = useMemo(() => ([1, 2, 3] as const).map((k) => podSvg(k, medal(k), t(`ar2b.c.place${k}`))), [compact, t])
   return (
     <section className={cls('dsh-cz-pod', mode === 'pre' && 'is-pre', compact && 'is-mini')} aria-label={t('ar2b.c.podium')}>
       {kicker && <p className="dsh-ab-k dsh-cz-podk">{kicker}</p>}
@@ -166,7 +182,7 @@ export function Podium({ seats, mode, t, kicker, compact = false }: {
           const next = k === 1 ? seats[1] : null
           return (
             <div key={k} className={cls('dsh-cz-pc', `k${k}`, !s && 'is-open', s?.isSelf && 'is-me')}>
-              <div className="dsh-cz-pm"><RankCoin rank={k} size={medal(k)} /></div>
+              <div className="dsh-cz-pm" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svgs[k - 1] }} />
               <div className="dsh-cz-pd">
                 <p className="dsh-cz-pk num">{t(`ar2b.c.place${k}`)}{compact ? '' : ' · No. ' + k}</p>
                 {s ? (
@@ -177,7 +193,7 @@ export function Podium({ seats, mode, t, kicker, compact = false }: {
                       {s.isSelf && <span className="dsh-ab-you">{t('leaderboard.youTag')}</span>}
                     </div>
                     {s.sub && <p className="dsh-cz-cm num">{s.sub}</p>}
-                    <p className="dsh-cz-cs num">{fmtScorePct(s.score)}</p>
+                    <p className="dsh-cz-cs num">{metric ? fmtCompPct(metric, s.score, true) : fmtScorePct(s.score)}</p>
                     {!compact && prev && (
                       <p className="dsh-cz-cg num">{t('ar2b.c.behind', { who: t(`ar2b.c.place${k - 1}`) })} <b>{fmtGap(prev.score - s.score)}</b></p>
                     )}

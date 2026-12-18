@@ -212,9 +212,9 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
   }
 
   const head = (sub: string, right?: React.ReactNode) => (
-    <div className="dsh-fc-h">
+    <div className="dsh-hf-h">
       <SymbolLogo symbol="XAUUSD" size={40} />
-      <div><b>XAUUSD <span className="dsh-fc-s">{t('msc2.pub.hm.buy')}</span></b><small>{sub}</small></div>
+      <div><b>XAUUSD <span className="dsh-hf-s">{t('msc2.pub.hm.buy')}</span></b><small>{sub}</small></div>
       {right}
     </div>
   )
@@ -252,17 +252,17 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
 
           <div className="dsh-hm-g dsh-fm-cols">
             {panel(0, card(<>
-              {head(`${t('msc2.pub.hm.strat')} · ${t('msc2.pub.hm.ago')}`, <div className="dsh-fc-r">{t('msc2.pub.hm.left')}<b className="num">09:58</b></div>)}
-              <dl className="dsh-fc-l">
+              {head(`${t('msc2.pub.hm.strat')} · ${t('msc2.pub.hm.ago')}`, <div className="dsh-hf-r">{t('msc2.pub.hm.left')}<b className="num">09:58</b></div>)}
+              <dl className="dsh-hf-l">
                 <div><dt>{t('msc2.pub.hm.en')}</dt><dd className="num">{P(9)}</dd></div>
                 <div><dt>{t('msc2.pub.hm.sl')}</dt><dd className="num"><small className="dsh-is-down">−7.00</small>{P(2)}</dd></div>
                 <div><dt>{t('msc2.pub.hm.tp')}</dt><dd className="num"><small className="dsh-is-up">+14.00</small>{P(23)}</dd></div>
               </dl>
-              <div className="dsh-fc-rr" role="img" aria-label={`${t('msc2.pub.hm.rr')} 1 : 2`}><i /><i /></div>
+              <div className="dsh-hf-rr" role="img" aria-label={`${t('msc2.pub.hm.rr')} 1 : 2`}><i /><i /></div>
             </>))}
             {panel(1, card(<>
               {head(t('msc2.pub.hm.acc'))}
-              <dl className="dsh-fc-l">
+              <dl className="dsh-hf-l">
                 <div><dt>{t('msc2.pub.hm.lots')}</dt><dd className="num">0.10</dd></div>
                 <div><dt>{t('msc2.pub.hm.risk')}</dt><dd className="num dsh-is-down">−$70.00</dd></div>
                 <div><dt>{t('msc2.pub.hm.win')}</dt><dd className="num dsh-is-up">+$140.00</dd></div>
@@ -271,13 +271,13 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
                 <div className="dsh-slc-well"><i className="dsh-slc-fill" /><span className="dsh-slc-text">{t('msc2.pub.hm.slide')}</span></div>
                 <span className="dsh-slc-knob"><Ic n="arrow" /><Ic n="check" /></span>
               </div>
-              <p className="dsh-fc-ok" ref={slok} hidden><Ic n="check" />{t('msc2.pub.hm.sent')} <span className="num">{P(9)}</span></p>
+              <p className="dsh-hf-ok" ref={slok} hidden><Ic n="check" />{t('msc2.pub.hm.sent')} <span className="num">{P(9)}</span></p>
             </>))}
             {panel(2, card(<>
               {head(`0.10 · ${t('msc2.pub.hm.open')}`)}
-              <p className="dsh-fc-big num" data-fl="">+$0.00</p>
-              <small className="dsh-fc-sub">{t('msc2.pub.hm.float')}</small>
-              <ul className="dsh-fc-st" data-stp="">
+              <p className="dsh-hf-big num" data-fl="">+$0.00</p>
+              <small className="dsh-hf-sub">{t('msc2.pub.hm.float')}</small>
+              <ul className="dsh-hf-st" data-stp="">
                 <li><i><Ic n="check" /></i>{t('msc2.pub.hm.be')}<b className="num">{P(9)}</b></li>
                 <li><i><Ic n="check" /></i>{t('msc2.pub.hm.trail')}<b className="num">{P(13.4)}</b></li>
                 <li><i><Ic n="check" /></i>{t('msc2.pub.hm.trail')}<b className="num">{P(17)}</b></li>
@@ -285,14 +285,14 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
             </>))}
             {panel(3, card(<>
               {head(`0.10 · ${t('msc2.pub.hm.closed')}`)}
-              <p className="dsh-fc-big num dsh-is-up">+$140.00</p>
-              <small className="dsh-fc-sub">{t('msc2.pub.hm.hit')}</small>
-              <dl className="dsh-fc-l">
+              <p className="dsh-hf-big num dsh-is-up">+$140.00</p>
+              <small className="dsh-hf-sub">{t('msc2.pub.hm.hit')}</small>
+              <dl className="dsh-hf-l">
                 <div><dt>{t('msc2.pub.hm.from')}</dt><dd className="num">{P(9)}</dd></div>
                 <div><dt>{t('msc2.pub.hm.to')}</dt><dd className="num">{P(23)}</dd></div>
                 <div><dt>{t('msc2.pub.hm.held')}</dt><dd>{t('msc2.pub.hm.heldv')}</dd></div>
               </dl>
-              <p className="dsh-fc-ck"><Ic n="check" />{t('msc2.pub.hm.deal')}</p>
+              <p className="dsh-hf-ck"><Ic n="check" />{t('msc2.pub.hm.deal')}</p>
             </>))}
             {panel(4, (
               <div className="dsh-fm-o">

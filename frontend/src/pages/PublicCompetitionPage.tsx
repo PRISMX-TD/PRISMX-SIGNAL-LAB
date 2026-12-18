@@ -117,12 +117,14 @@ function FeaturedRedirect({ authed }: { authed: boolean }) {
     return (
       <Notice text={t('competition.pub.loadError')}>
         <button type="button" className="dsh-tbtn dsh-pc-tb" onClick={() => setAttempt((n) => n + 1)}>{t('competition.pub.retry')}</button>
+        <Link to="/" className="dsh-tbtn dsh-pc-tb">{t('competition.pub.notFoundHome')}</Link>
       </Notice>
     )
   }
   if (!state.id) {
     return (
       <Notice text={t('competition.pub.noFeatured')}>
+        <Link to="/login?mode=register" className="dsh-pc-go">{t('competition.pub.joinPlatform')}</Link>
         <Link to="/" className="dsh-tbtn dsh-pc-tb">{t('competition.pub.notFoundHome')}</Link>
       </Notice>
     )
@@ -206,7 +208,7 @@ function CompetitionView({ compId }: { compId: string }) {
         <Link to="/" className="dsh-tbtn dsh-pc-tb">{t('competition.pub.notFoundHome')}</Link>
         {/* 未公开的比赛站内仍可看：给登录入口（登录后报名意图会送回这场）。
             A non-public competition is still visible in-app: offer login. */}
-        <Link to="/login" className="dsh-tbtn dsh-pc-tb">{t('competition.pub.ctaHaveAccount')}</Link>
+        <Link to="/login" className="dsh-pc-in">{t('msc2.pub.pb.login')}</Link>
       </Notice>
     )
   }
@@ -216,6 +218,7 @@ function CompetitionView({ compId }: { compId: string }) {
     ) : (
       <Notice text={t('competition.pub.loadError')}>
         <button type="button" className="dsh-tbtn dsh-pc-tb" onClick={() => setAttempt((n) => n + 1)}>{t('competition.pub.retry')}</button>
+        <Link to="/" className="dsh-tbtn dsh-pc-tb">{t('competition.pub.notFoundHome')}</Link>
       </Notice>
     )
   }

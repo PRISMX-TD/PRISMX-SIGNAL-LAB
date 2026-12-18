@@ -19,7 +19,8 @@ import { effectiveStatus } from '../signals/SignalView'
 
 const NO_STRATEGY_KEY = '__none__'
 export type SortKey = 'latest' | 'expiry'
-export interface Opt { value: string; label: string; symbol?: string }
+// sub：菜单里每一行下面那行小字（品种的中文名 / 这个策略现在在发信号的品种）/ the menu row's second line
+export interface Opt { value: string; label: string; symbol?: string; sub?: string }
 
 function asStringList(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
@@ -51,20 +52,31 @@ export function useSignalFilters(signals: Signal[], activeSymbols: string[], isF
       if (!isFree && effectiveStatus(sig, now) === 'EXPIRED') continue
       if (!seen.has(displaySymbol(sig.symbol))) seen.set(displaySymbol(sig.symbol), sig.symbol)
     }
-    return [...seen.keys()].sort().map((name) => ({ value: name, label: name, symbol: seen.get(name) }))
-  }, [signals, activeSymbols, isFree])
+    return [...seen.keys()].sort().map((name) => {
+      const sym = seen.get(name)!
+      return { value: name, label: name, symbol: sym, sub: String(t(`signals.symbolNames.${sym}`, { defaultValue: t(`signals.symbolNames.${name}`, { defaultValue: '' }) })) }
+    })
+  }, [signals, activeSymbols, isFree, t])
 
   const strategyOptions = useMemo<Opt[]>(() => {
     const now = Date.now()
     const keys = new Set<string>(publishedNames ?? strategiesF)
+    // 每个策略现在在哪些品种上有信号（菜单里那行小字）/ which symbols each strategy is signalling now
+    const symsOf = new Map<string, string[]>()
     for (const sig of signals) {
       if (!isFree && effectiveStatus(sig, now) === 'EXPIRED') continue
       const k = strategyKeyOf(sig)
       if (publishedNames == null || k === MY_STRATEGY_KEY) keys.add(k)
+      if (effectiveStatus(sig, now) !== 'EXPIRED') {
+        const l = symsOf.get(k) ?? []
+        if (!l.includes(displaySymbol(sig.symbol))) l.push(displaySymbol(sig.symbol))
+        symsOf.set(k, l)
+      }
     }
     if (strategiesF.includes(MY_STRATEGY_KEY)) keys.add(MY_STRATEGY_KEY)
     const label = (k: string) => (k === MY_STRATEGY_KEY ? String(t('strategy.myStrategyBadge')) : k === NO_STRATEGY_KEY ? String(t('signals.indicatorNone')) : k)
-    const rows = [...keys].map((k) => ({ value: k, label: label(k) }))
+    const sub = (k: string) => (k === MY_STRATEGY_KEY ? String(t('sig2.myStratSub')) : symsOf.get(k)?.join('、') || String(t('sig2.noSigNow')))
+    const rows = [...keys].map((k) => ({ value: k, label: label(k), sub: sub(k) }))
     rows.sort((a, b) => (a.value === MY_STRATEGY_KEY ? 1 : b.value === MY_STRATEGY_KEY ? -1 : a.label.localeCompare(b.label)))
     return rows
   }, [signals, strategiesF, publishedNames, isFree, t])
@@ -89,7 +101,7 @@ export function useSignalFilters(signals: Signal[], activeSymbols: string[], isF
     let q = isFree ? done.filter(passes) : live.filter(passes)
     if (!isFree && sortF === 'expiry') q = q.sort((a, b) => (parseTime(a.expireAt)?.getTime() ?? 0) - (parseTime(b.expireAt)?.getTime() ?? 0))
     else q = q.sort(byCreated)
-    return { queue: q, ended: isFree ? [] : done.filter(passes).sort(byCreated).slice(0, 12), liveCount: live.length }
+    return { queue: q, ended: isFree ? [] : done.filter(passes).sort(byCreated).slice(0, 6), liveCount: live.length }
   }, [signals, passes, sortF, isFree, tick])
 
   return {

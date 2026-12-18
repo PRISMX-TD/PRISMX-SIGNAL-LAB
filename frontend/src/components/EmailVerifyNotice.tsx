@@ -151,7 +151,7 @@ export function EmailVerifyBanner() {
   if (!unverified) return null
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6">
+    <div className="v2-wrap pt-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-warn/30 bg-warn/10 px-4 py-2.5 text-xs text-warn">
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn" />
         <span className="font-semibold">{t('emailVerify.bannerTitle')}</span>

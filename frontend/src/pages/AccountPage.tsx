@@ -244,6 +244,10 @@ export default function AccountPage() {
       }
       return
     }
+    if (!oldPw) {
+      setPwMsg({ kind: "err", text: t("acc2.pw.needOld") })
+      return
+    }
     if (!newPw || newPw.length < 8) {
       setPwMsg({ kind: "err", text: t("account.pwTooShort") })
       return
@@ -675,7 +679,8 @@ export default function AccountPage() {
   // 一句话说清楚会推哪些信号 / one sentence on which signals will push
   const catNames = notifCats.filter((c) => c !== ALL_SENTINEL)
   const symNames = notifSymbols.filter((s) => s !== ALL_SENTINEL).map(symName)
-  const list = (xs: string[]) => xs.join(/^(zh|ja)/.test(lang) ? "、" : ", ")
+  // 最后一个用「和」连起来，和样稿一样 / the last item joins with "and", as in the sample
+  const list = (xs: string[]) => xs.length > 1 ? xs.slice(0, -1).join(/^(zh|ja)/.test(lang) ? "、" : ", ") + t("acc2.n.and") + xs[xs.length - 1] : xs.join("")
   const rule = !notifCats.length ? t("acc2.n.ruleNoCats") : !notifSymbols.length ? t("acc2.n.ruleNoSyms")
     : catsAll && symsAll ? t("acc2.n.ruleAll")
     : <Trans i18nKey={symsAll ? "acc2.n.ruleCats" : catsAll ? "acc2.n.ruleSyms" : "acc2.n.ruleSome"} values={{ cats: list(catNames), syms: list(symNames) }} components={{ b: <b /> }} />
@@ -706,7 +711,8 @@ export default function AccountPage() {
             <Link to="/bind">
               <span>{t("acc2.ix.mt5")}</span>
               <em>{mt5Count > 0 ? t("acc2.ix.mt5N", { count: mt5Count }) : t("acc2.ix.mt5None")}</em>
-              <Ic n="right" />
+              {/* 去另一页：样稿用「跳出去」的箭头，不是段内的 > / goes to another page: the sample's out-arrow, not the in-page chevron */}
+              <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M9 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V15M13 5h6v6M19 5l-8.5 8.5" /></svg>
             </Link>
             {SECS.map((s) => (
               <a key={s} href={`#${s}`} aria-current={cur === s ? "true" : undefined} onClick={(e) => { e.preventDefault(); go(s) }}>
@@ -747,16 +753,16 @@ export default function AccountPage() {
                   </button>
                 </div>
                 <p id="profile-nickname-h" className={profileMsg?.kind === "err" ? "dsh-is-warn" : undefined} aria-live="polite">
-                  {profileMsg?.text ?? (gm ? t("account.profileDesc") : t("account.profileDescBasic"))}
+                  {profileMsg?.text ?? (gm ? t("acc2.prof.nickD") : t("acc2.prof.nickDBasic"))}
                 </p>
               </form>
               {gm && (
                 <>
                   {leaderboardOptOutDraft || !info.publicId
                     ? row(t("acc2.prof.pageT"), leaderboardOptOutDraft ? t("acc2.prof.pageOff") : t("acc2.prof.pageD"), undefined, "dsh-is-off")
-                    : <Link className="dsh-ac-r" to={`/u/${info.publicId}`}><div className="dsh-ac-t"><b>{t("publicProfile.viewMine")}</b><small>{t("acc2.prof.pageD")}</small></div><Ic n="right" /></Link>}
-                  {swRow("profile-leaderboard-opt-out", t("gamification.profile.leaderboardOptOut"), t("account.leaderboardOptOutDesc"), leaderboardOptOutDraft, (v) => void handleProfileToggle("leaderboardOptOut", v))}
-                  {swRow("profile-stats-public", t("account.statsPublic"), leaderboardOptOutDraft ? t("acc2.prof.statsOff") : t("account.statsPublicDesc"), statsPublicDraft, (v) => void handleProfileToggle("statsPublic", v))}
+                    : <Link className="dsh-ac-r" to={`/u/${info.publicId}`}><div className="dsh-ac-t"><b>{t("acc2.prof.pageT")}</b><small>{t("acc2.prof.pageD")}</small></div><Ic n="right" /></Link>}
+                  {swRow("profile-leaderboard-opt-out", t("gamification.profile.leaderboardOptOut"), leaderboardOptOutDraft ? t("acc2.prof.outOnD") : t("acc2.prof.outD"), leaderboardOptOutDraft, (v) => void handleProfileToggle("leaderboardOptOut", v))}
+                  {swRow("profile-stats-public", t("account.statsPublic"), leaderboardOptOutDraft ? t("acc2.prof.statsOff") : t("acc2.prof.statsD"), statsPublicDraft, (v) => void handleProfileToggle("statsPublic", v), { disabled: leaderboardOptOutDraft })}
                 </>
               )}
             </div>
@@ -770,7 +776,7 @@ export default function AccountPage() {
               {!info.emailVerified && <div className="dsh-ac-ev"><EmailVerifyInline reason="bind" /></div>}
               {row(t("acc2.sec.pw"), info.hasPassword ? t("acc2.sec.pwD") : t("acc2.sec.pwGoogle"),
                 <button type="button" className="dsh-tbtn" onClick={(e) => setDlg({ k: "pw", from: e.currentTarget })}>{info.hasPassword ? t("account.changePassword") : t("acc2.sec.setPw")}</button>)}
-              {row(t("account.logoutAll"), t("account.logoutAllDesc"),
+              {row(t("account.logoutAll"), t("acc2.sec.allD"),
                 <button type="button" className="dsh-tbtn" onClick={(e) => setDlg({ k: "all", from: e.currentTarget })}>{t("acc2.sec.allBtn")}</button>)}
             </div>
           </section>
@@ -804,7 +810,7 @@ export default function AccountPage() {
                       {t(deviceHint.action === "enable" ? "account.notifEnableHere" : "account.notifRetryHere")}
                     </button>
                   )}
-                  <button type="button" className="dsh-tbtn dsh-ac-line" onClick={(e) => setDlg({ k: "diag", from: e.currentTarget })}>{t("acc2.n.check")}</button>
+                  <button type="button" className="dsh-tbtn dsh-ac-line" onClick={(e) => setDlg({ k: "diag", from: e.currentTarget })}>{deviceHint ? t("acc2.n.check") : t("acc2.n.test")}</button>
                 </div>
               )}
               {notifMsg && <p className={"dsh-ac-msg" + (notifMsg.kind === "ok" ? "" : " dsh-is-warn")} role="status">{notifMsg.text}</p>}
@@ -822,11 +828,11 @@ export default function AccountPage() {
                     onDrag={(s, e) => { setNotifWinStart(s); setNotifWinEnd(e) }}
                     onCommit={(s, e, prev) => handleWinRange(s, e, prev)} />
                   <div className="dsh-ac-set">
-                    {swRow("account-notif-window", t("account.notifWindowEnable"), winDesc, notifWinOn, handleWinToggle)}
+                    {swRow("account-notif-window", t("acc2.n.win"), winDesc, notifWinOn, handleWinToggle)}
                     {notifWinOn && (
                       <div className="dsh-ac-r dsh-ac-tm">
                         <TimeBox id="ac-a" label={t("acc2.n.from")} value={notifWinStart} onSet={(v) => handleWinRange(v, notifWinEnd)} />
-                        <TimeBox id="ac-b" label={t("account.notifWindowTo")} value={notifWinEnd} onSet={(v) => handleWinRange(notifWinStart, v)} />
+                        <TimeBox id="ac-b" label={t("acc2.n.to")} value={notifWinEnd} onSet={(v) => handleWinRange(notifWinStart, v)} />
                         <span className="dsh-ac-tz">{t("acc2.n.tz", { tz: tz.replace(/_/g, " ") })}</span>
                       </div>
                     )}
@@ -836,7 +842,7 @@ export default function AccountPage() {
                 {/* 哪些信号：策略与品种两边都命中才推 / which signals: strategy AND symbol must both match */}
                 <div className="dsh-tile dsh-ac-pk">
                   <h3>{t("acc2.n.which")}</h3>
-                  <div className="dsh-ac-ph"><h4>{t("account.notifStrategyLabel")}</h4>{allCats.length > 0 && <span className="num">{catsCount} / {allCats.length}</span>}</div>
+                  <div className="dsh-ac-ph"><h4>{t("acc2.n.cats")}</h4>{allCats.length > 0 && <span className="num">{catsCount} / {allCats.length}</span>}</div>
                   {allCats.length === 0 ? <p className="dsh-ac-hint">{t("account.notifNoCategories")}</p> : (
                     <div className="dsh-ac-cs" role="group" aria-label={t("account.notifStrategyLabel")}>
                       <button type="button" aria-pressed={catsAll} onClick={() => handleNotifCatToggle(ALL_SENTINEL, !catsAll)}><b>{t("account.notifAll")}</b></button>
@@ -846,7 +852,7 @@ export default function AccountPage() {
                       })}
                     </div>
                   )}
-                  <div className="dsh-ac-ph"><h4>{t("account.notifSymbolLabel")}</h4>{allSymbols.length > 0 && <span className="num">{symsCount} / {allSymbols.length}</span>}</div>
+                  <div className="dsh-ac-ph"><h4>{t("acc2.n.syms")}</h4>{allSymbols.length > 0 && <span className="num">{symsCount} / {allSymbols.length}</span>}</div>
                   {allSymbols.length === 0 ? <p className="dsh-ac-hint">{t("account.notifNoSymbols")}</p> : (
                     <div className="dsh-ac-cs dsh-is-sy" role="group" aria-label={t("account.notifSymbolLabel")}>
                       <button type="button" data-v="*" aria-pressed={symsAll} onClick={() => handleNotifSymbolToggle(ALL_SENTINEL, !symsAll)}><b>{t("account.notifAll")}</b></button>
@@ -854,7 +860,7 @@ export default function AccountPage() {
                         const on = !symsAll && notifSymbols.includes(sym)
                         return (
                           <button key={sym} type="button" aria-pressed={on} className={symsAll ? "dsh-is-in" : undefined} onClick={() => handleNotifSymbolToggle(sym, !notifSymbols.includes(sym))}>
-                            <SymbolLogo symbol={sym} size={30} /><b>{symName(sym)}</b>
+                            <SymbolLogo symbol={sym} size={30} /><b>{sym}</b>
                           </button>
                         )
                       })}
@@ -917,8 +923,8 @@ export default function AccountPage() {
         {pwMsg?.kind === "ok" ? (
           <div className="dsh-ac-dl dsh-is-done">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-            <h2>{info.hasPassword ? t("acc2.pw.doneT") : t("acc2.pw.sentT")}</h2>
-            <p>{info.hasPassword ? t("acc2.pw.doneD") : pwMsg.text}</p>
+            <h2>{info.hasPassword ? t("acc2.pw.doneT") : t("acc2.pw.gSentT")}</h2>
+            <p>{info.hasPassword ? t("acc2.pw.doneD") : <Trans i18nKey="acc2.pw.gSentD" values={{ mail: maskMail(info.email) }} components={{ b: <b /> }} />}</p>
             <button type="button" className="dsh-tbtn" onClick={closeDlg}>{t("acc2.ok")}</button>
           </div>
         ) : info.hasPassword ? (
@@ -931,17 +937,17 @@ export default function AccountPage() {
             <div className="dsh-ac-af"><b>{t("acc2.pw.afterT")}</b><p>{t("account.securityDesc")}</p></div>
             <div className="dsh-ac-bt">
               <button type="button" className="dsh-tbtn" onClick={closeDlg} disabled={pwBusy}>{t("common.cancel")}</button>
-              <button type="submit" className="dsh-btn dsh-primary" disabled={pwBusy}>{pwBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{t("account.changePassword")}</button>
+              <button type="submit" className="dsh-btn dsh-primary" disabled={pwBusy}>{pwBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{pwBusy ? t("acc2.pw.busy") : t("account.changePassword")}</button>
             </div>
           </form>
         ) : (
           <div className="dsh-ac-dl">
             <h2>{t("acc2.sec.setPw")}</h2>
-            <p>{t("account.setPasswordHint")}</p>
+            <p><Trans i18nKey="acc2.pw.gD" values={{ mail: maskMail(info.email) }} components={{ b: <b /> }} /></p>
             {pwMsg?.kind === "err" && <p className="dsh-is-warn" role="alert">{pwMsg.text}</p>}
             <div className="dsh-ac-bt">
               <button type="button" className="dsh-tbtn" onClick={closeDlg} disabled={pwBusy}>{t("common.cancel")}</button>
-              <button type="button" className="dsh-btn dsh-primary" disabled={pwBusy} onClick={() => void handlePassword()}>{pwBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{t("account.setPasswordByEmail")}</button>
+              <button type="button" className="dsh-btn dsh-primary" disabled={pwBusy} onClick={() => void handlePassword()}>{pwBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{pwBusy ? t("acc2.pw.gSending") : t("acc2.pw.gSend")}</button>
             </div>
           </div>
         )}
@@ -955,7 +961,7 @@ export default function AccountPage() {
             <li><b>{t("acc2.all.l1")}</b>{t("acc2.all.l1d")}</li>
             <li><b>{t("acc2.all.l2")}</b>{t("acc2.all.l2d")}</li>
           </ul>
-          {info.hasPassword && <p>{t("acc2.all.pwHint")}</p>}
+          {info.hasPassword && <p>{t("acc2.all.pwHint")}<button type="button" className="dsh-ac-a" onClick={(e) => { setLogoutAllErr(null); setDlg({ k: "pw", from: e.currentTarget }) }}>{t("acc2.all.pwBtn")}</button></p>}
           {logoutAllErr && <p className="dsh-is-warn" role="alert">{logoutAllErr}</p>}
           <div className="dsh-ac-bt">
             <button type="button" className="dsh-tbtn" onClick={closeDlg} disabled={logoutAllBusy}>{t("common.cancel")}</button>
@@ -966,13 +972,16 @@ export default function AccountPage() {
 
       {/* 检查推送 / push check */}
       <Dlg open={dlg?.k === "diag"} from={dlg?.from} onClose={closeDlg} label={t("account.notifDiagTitle")}>
-        <PushCheck onClose={closeDlg} />
+        <PushCheck onClose={closeDlg} bad={!!deviceHint} dev={deviceName()} />
       </Dlg>
     </div>
   )
 }
 
 // ── 页内小部件 / page-local helpers ──
+
+// 弹窗里的邮箱打码：li***@example.com / masked email in dialogs, as in the sample
+function maskMail(m: string) { const i = m.indexOf("@"); return i > 0 ? m.slice(0, Math.min(2, i)) + "***" + m.slice(i) : m }
 
 function ymdToday() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
 
@@ -1050,9 +1059,12 @@ function pwStrength(pw: string): 0 | 1 | 2 | 3 | 4 {
 function PwMeter({ pw }: { pw: string }) {
   const { t } = useTranslation()
   const k = pwStrength(pw)
-  const txt = !pw ? t("acc2.pw.min") : pw.length < 8 ? t("acc2.pw.short", { n: 8 - pw.length }) : t(`account.pwStrength.${k}`)
+  // 不到 8 位一格不亮，只说还差几位；够了以后说强度，再给一句怎么更强（和样稿一样）
+  // Under 8 nothing lights and we say how many are missing; then the strength plus one tip, as in the sample.
+  const tip = k >= 4 ? "" : !(/[A-Za-z]/.test(pw) && /\d/.test(pw)) ? t("acc2.pw.tipMix") : !/[^A-Za-z0-9]/.test(pw) ? t("acc2.pw.tipSym") : t("acc2.pw.tipLen")
+  const txt = !pw ? t("acc2.pw.min") : pw.length < 8 ? t("acc2.pw.short", { n: 8 - pw.length }) : t(`account.pwStrength.${k}`) + (tip ? (/^(zh|ja)/.test(currentLang()) ? "，" : ", ") + tip : "")
   return (
-    <div className="dsh-ac-pw" data-p={pw.length < 8 ? (pw ? 1 : 0) : k} style={{} as CSSProperties}>
+    <div className="dsh-ac-pw" data-p={pw.length < 8 ? 0 : k} style={{} as CSSProperties}>
       <i /><i /><i /><i /><span>{txt}</span>
     </div>
   )

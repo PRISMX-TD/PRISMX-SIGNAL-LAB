@@ -11,7 +11,7 @@
 // and one glass card); the two stages are steps of one flow and read better together.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { useAuth } from '../store/auth'
 import { authApi } from '../api/client'
 import { localizeApiError } from '../api/utils'
@@ -34,6 +34,8 @@ const BOX: Record<string, [string, string, string]> = {
   '163.com': ['163 Mail', '网易邮箱', 'https://mail.163.com/'],
   '126.com': ['126 Mail', '网易邮箱', 'https://mail.126.com/'],
 }
+// 这几家常把境外来信直接拦下：「没收到」那句换成去拦截记录里找 / these often block mail from abroad
+const STRICT = ['qq.com', 'foxmail.com', '163.com', '126.com']
 const COOL = 60 // 再发一封要等的秒数 / seconds before another link can be requested
 
 export default function ResetPasswordPage() {
@@ -143,19 +145,19 @@ export default function ResetPasswordPage() {
         // 阶段三：改完了 / stage three: done
         <div>
           <OkMark />
-          <h1 tabIndex={-1}>{t('auth.resetDoneTitle')}</h1>
-          <p>{t('auth.resetDoneBody')}</p>
-          <Link to="/login" className="dsh-btn dsh-primary dsh-au-go">{t('auth.goToLogin')}</Link>
+          <h1 tabIndex={-1}>{t('msc2.auth.resetOkT')}</h1>
+          <p>{t('msc2.auth.resetOkB')}</p>
+          <Link to="/login" className="dsh-btn dsh-primary dsh-au-go">{t('msc2.auth.goLogin')}</Link>
         </div>
       ) : sent ? (
         // 阶段二：申请过了。这里的措辞必须和后端一样含糊——说成「已发送到你的邮箱」会变相确认这个邮箱是注册用户。
         // Stage two: requested. Wording stays as vague as the backend's, or it would confirm the address is registered.
         <div>
           <BackBtn to="/login">{t('auth.login')}</BackBtn>
-          <h1 tabIndex={-1}>{t('auth.resetSentTitle')}</h1>
-          <p>{t('auth.resetSentBody')}</p>
+          <h1 tabIndex={-1}>{t('msc2.auth.sentTitle2')}</h1>
+          <p><Trans i18nKey="msc2.auth.sentBody2" values={{ email: email.trim() }} components={{ b: <b /> }} /></p>
           {box && <a className="dsh-au-b2 dsh-au-box" href={box[2]} target="_blank" rel="noopener noreferrer">{t('msc2.auth.openBox', { box: zh ? box[1] : box[0] })}</a>}
-          <div className="dsh-au-why">{t('auth.resetSentHint')}</div>
+          <div className="dsh-au-why"><small>{t('msc2.auth.whyNo')}</small>{box && STRICT.includes(domain) ? t('msc2.auth.whyStrict', { box: zh ? box[1] : box[0] }) : t('msc2.auth.whyPlain')}</div>
           {msgs.em ? <p className="dsh-au-mini dsh-au-warn" role="alert">{msgs.em.text}</p> : resent && <p className="dsh-au-mini" role="status">{t('msc2.auth.resent')}</p>}
           <p className="dsh-au-mini">
             <button className="dsh-au-a" type="button" disabled={left > 0 || loading} onClick={() => void send()}>
@@ -167,8 +169,8 @@ export default function ResetPasswordPage() {
         // 阶段 1b：邮件链接落地，设新密码 / stage 1b: the mail link landed, set a new password
         <form onSubmit={submitNewPassword} noValidate>
           <h1 tabIndex={-1}>{t('auth.resetTitle')}</h1>
-          <p>{t('auth.resetSubtitle')}</p>
-          <div className="dsh-au-sp1" />
+          <p>{t('msc2.auth.resetSub2')}</p>
+          <div className="dsh-au-sp2" />
           <Field id="reset-password" label={t('auth.newPassword')} msg={msgs.p1 ?? (caps ? { text: t('msc2.auth.caps'), plain: true } : null)}>
             <InBox ref={(el) => { boxes.current.p1 = el }} bad={!!msgs.p1}>
               <input
@@ -189,7 +191,7 @@ export default function ResetPasswordPage() {
             </InBox>
             <PwMeter value={password} />
           </Field>
-          <Field id="reset-confirm" label={t('auth.confirmPassword')} msg={msgs.p2}>
+          <Field id="reset-confirm" label={t('msc2.auth.pwAgain')} msg={msgs.p2}>
             <InBox ref={(el) => { boxes.current.p2 = el }} bad={!!msgs.p2}>
               <input
                 ref={(el) => { inputs.current.p2 = el }}
@@ -207,7 +209,7 @@ export default function ResetPasswordPage() {
               />
             </InBox>
           </Field>
-          <GoBtn busy={loading} busyText={t('msc2.auth.saving')}>{t('auth.resetSubmit')}</GoBtn>
+          <GoBtn busy={loading} busyText={t('msc2.auth.saving')}>{t('msc2.auth.resetGo2')}</GoBtn>
           <p className="dsh-au-mini"><Link className="dsh-au-a" to="/login">{t('auth.backToLogin')}</Link></p>
         </form>
       ) : (
@@ -215,8 +217,8 @@ export default function ResetPasswordPage() {
         <form onSubmit={requestLink} noValidate>
           <BackBtn to="/login">{t('auth.login')}</BackBtn>
           <h1 tabIndex={-1}>{t('auth.forgotTitle')}</h1>
-          <p>{t('auth.forgotSubtitle')}</p>
-          <div className="dsh-au-sp1" />
+          <p>{t('msc2.auth.forgotSub2')}</p>
+          <div className="dsh-au-sp2" />
           <Field id="reset-email" label={t('auth.email')} msg={msgs.em}>
             <InBox ref={(el) => { boxes.current.em = el }} bad={!!msgs.em}>
               <input
@@ -237,7 +239,7 @@ export default function ResetPasswordPage() {
               />
             </InBox>
           </Field>
-          <GoBtn busy={loading} busyText={t('msc2.auth.sending')}>{t('auth.forgotSubmit')}</GoBtn>
+          <GoBtn busy={loading} busyText={t('msc2.auth.sending')}>{t('msc2.auth.forgotGo2')}</GoBtn>
         </form>
       )}
     </AuthShell>

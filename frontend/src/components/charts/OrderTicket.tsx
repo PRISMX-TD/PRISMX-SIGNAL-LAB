@@ -23,6 +23,7 @@ import { setTicketSizing } from '../order/ticketSizing'
 import { useMarketClosedText, useMarketStatus } from '../order/useMarketStatus'
 import { announce } from '../../utils/announce'
 import { EMPTY } from '../../utils/format'
+import { fmtCash, fmtPx, fmtSigned } from './v2/fmt'
 
 interface Props {
   symbol: string
@@ -53,6 +54,10 @@ interface Props {
   // WebSocket lost: read from useLive by ChartsPage (this memo'd component doesn't subscribe to the whole live context).
   quotesDown?: boolean
   className?: string
+  // 2.0 经典图表的排法（专业版不传，照旧）/ the 2.0 classic layout (pro leaves it off)
+  v2?: boolean
+  // 2.0 下单弹窗里：多一行下单账户 / inside the 2.0 order popup: adds the account row
+  popup?: boolean
   // 图上多空仓位工具点「下单」带过来的方向 / 入场 / 止损 / 止盈；nonce 变了才应用一次，应用完调 onPrefillUsed。
   // Side / entry / SL / TP from a long/short drawing's order button; applied once per nonce, then onPrefillUsed.
   prefill?: (DraftFill & { nonce: number }) | null
@@ -89,7 +94,7 @@ function PipPrice({ v, digits }: { v: number | null; digits: number }) {
 
 function OrderTicket({
   symbol, accounts, refPrice, digits, onPlace, selectedLogin, onSelectLogin, initialSide = 'BUY', quotesDown = false, className = '',
-  prefill = null, onPrefillUsed,
+  prefill = null, onPrefillUsed, v2 = false, popup = false,
 }: Props) {
   const { t } = useTranslation()
   // 按交易商账户区分的报价（下单参考价用选中账户的）由 useOrderForm 按选中账户、按品种
@@ -246,6 +251,188 @@ function OrderTicket({
   // Lot digits follow the symbol's step: WTI steps by 0.1, so a hard-coded 2
   // decimals renders "0.10".
   const lotD = lotDecimals(symbol)
+
+  if (v2) {
+    // ── 2.0（样稿 行情图表.html 的 .tkf）：卖出 | 点差 | 买入 · 入场方式 · 按手数 / 按风险 + 步进器 ·
+    // 常用手数 · 止损 / 止盈（步进器，下面一行写打到时盈亏和距入场点数）· 盈亏比 / 最多亏 / 保证金 ·
+    // 紫色下单键 · 一行说明。逻辑和旧票完全一样（同一个 useOrderForm），只换了排法。
+    // 2.0 layout (the sample's .tkf); same useOrderForm logic, only the arrangement changed.
+    const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
+    const eq = selected?.equity ?? null
+    const step = Math.pow(10, -digits) * 10
+    const bump = (cur: string, dir: 1 | -1, set: (v: string) => void) => {
+      const n = parseFloat(cur)
+      const base = Number.isFinite(n) && n > 0 ? n : (entry ?? marketRef)
+      if (base == null) return
+      set(Math.max(0, base + dir * step).toFixed(digits))
+    }
+    const lots = form.parsedVolume ?? 0
+    const goText = form.entryType === 'MARKET'
+      ? tt('chv2.tk.go', { side: sideLabel, lots: lots.toFixed(lotD) })
+      : tt('chv2.tk.goPending', { type: pendingLabel, lots: lots.toFixed(lotD) })
+    const lv = (f: 'sl' | 'tp') => {
+      const isSl = f === 'sl'
+      const val = isSl ? form.sl : form.tp
+      const num = isSl ? form.slNum : form.tpNum
+      const bad = isSl ? form.slInvalid : form.tpInvalid
+      const pts = isSl ? slPts : tpPts
+      const set = isSl ? form.setSl : form.setTp
+      const amt = isSl ? (rr?.riskUsd != null ? -rr.riskUsd : null) : (rr?.rewardUsd ?? null)
+      const name = tt(isSl ? 'charts.ticket.sl' : 'charts.ticket.tp')
+      const id = `tk-${f}-${popup ? 'p' : 'd'}`
+      return (
+        <div className="dsh-ot-lv">
+          <div className="dsh-ot-row tight">
+            <span className="dsh-ot-l">
+              <label htmlFor={id}>{name}</label>
+              {num != null && <button type="button" className="dsh-ot-clr" onClick={() => set('')} aria-label={tt('chv2.tk.clearX', { name })}>{tt('chv2.tk.clear')}</button>}
+            </span>
+            <div className={`dsh-ot-stp${bad ? ' bad' : ''}`}>
+              <button type="button" aria-label={tt('chv2.tk.dec', { name })} onClick={() => bump(val, -1, set)}>−</button>
+              <input id={id} className="num" value={val} inputMode="decimal" placeholder={tt('chv2.tk.none')} autoComplete="off" spellCheck={false} onChange={(e) => set(e.target.value.replace(/[^0-9.]/g, ''))} />
+              <button type="button" aria-label={tt('chv2.tk.inc', { name })} onClick={() => bump(val, 1, set)}>+</button>
+            </div>
+          </div>
+          <p className={`dsh-ot-sub${num == null && isSl ? ' is-warn' : ''}`}>
+            {num == null ? tt(isSl ? 'chv2.tk.noSl' : 'chv2.tk.noTp') : bad ? null : (
+              <>
+                {tt(isSl ? 'chv2.tk.hitSl' : 'chv2.tk.hitTp')}
+                {amt != null && <b className={`num ${amt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{fmtCash(amt, ccy, true)}</b>}
+                {pts != null && <span className="num">{tt('chv2.tk.away', { n: pts.toLocaleString('en-US') })}</span>}
+              </>
+            )}
+          </p>
+        </div>
+      )
+    }
+    return (
+      <div className={`dsh-ot no-sb ${quotesDown ? 'quotes-down' : ''} ${className}`}>
+        {quotesDown && <p className="dsh-ot-warn" role="status">{t('connStatus.reconnecting')}</p>}
+        {/* 下单账户：右栏下面有账户条，所以只在弹窗里出现；多个在线账户时可以换（样稿 .tk-acc）
+            The order account: shown in the popup only (the column has the account bar); switchable with several */}
+        {popup && selected && (
+          <div className="dsh-ot-acc">
+            <i className="dsh-lamp" aria-hidden="true" />
+            <b className="num">{selected.login}</b>
+            <small>{selected.server || selected.company || ''}</small>
+            <span className="num">{tt('chv2.tk.eq', { v: fmtPx(eq, 2) })}</span>
+          </div>
+        )}
+        {onlineAccounts.length > 1 && (
+          <Select
+            className="term-acct-select dsh-ot-accsel"
+            value={form.login}
+            onChange={form.chooseLogin}
+            options={onlineAccounts.map((a) => ({ value: a.login, label: `${a.login}${a.accountName ? ` · ${a.accountName}` : ''}` }))}
+          />
+        )}
+        <div className="dsh-ot-side" role="group" aria-label={tt('chv2.tk.dir')}>
+          <button type="button" className="dsh-ts dsh-ts-sell" aria-pressed={!isBuy} onClick={() => setSide('SELL')}>
+            <small>{t('charts.ticket.sell')}</small><b className="num">{fmtPx(form.bid, digits)}</b>
+          </button>
+          <span className="dsh-ts-spr"><b className="num">{spread ?? EMPTY}</b><small>{t('charts.ticket.spreadUnit')}</small></span>
+          <button type="button" className="dsh-ts dsh-ts-buy" aria-pressed={isBuy} onClick={() => setSide('BUY')}>
+            <small>{t('charts.ticket.buy')}</small><b className="num">{fmtPx(form.ask, digits)}</b>
+          </button>
+        </div>
+
+        <div className="dsh-ot-row">
+          <span className="dsh-ot-l">{t('charts.ticket.entryMode')}</span>
+          <div className="dsh-sgm dsh-sm" role="group" aria-label={tt('charts.ticket.entryMode')}>
+            {(['MARKET', 'LIMIT', 'STOP'] as OrderEntryType[]).map((m) => (
+              <button key={m} type="button" aria-pressed={form.entryType === m} onClick={() => form.setEntryType(m)}>{t(`charts.ticket.entry.${m}`)}</button>
+            ))}
+          </div>
+        </div>
+        {form.entryType !== 'MARKET' && (
+          <>
+            <div className="dsh-ot-row">
+              <label className="dsh-ot-l" htmlFor={`tk-trig-${popup ? 'p' : 'd'}`}>{t('charts.ticket.triggerPrice')}</label>
+              <div className={`dsh-ot-stp${form.priceError ? ' bad' : ''}`}>
+                <button type="button" aria-label={tt('chv2.tk.dec', { name: tt('charts.ticket.triggerPrice') })} onClick={() => bump(form.price, -1, form.setPrice)}>−</button>
+                <input id={`tk-trig-${popup ? 'p' : 'd'}`} className="num" value={form.price} inputMode="decimal" placeholder={EMPTY} autoComplete="off" onChange={(e) => form.setPrice(e.target.value.replace(/[^0-9.]/g, ''))} />
+                <button type="button" aria-label={tt('chv2.tk.inc', { name: tt('charts.ticket.triggerPrice') })} onClick={() => bump(form.price, 1, form.setPrice)}>+</button>
+              </div>
+            </div>
+            <p className="dsh-ot-sub">
+              {pendingLabel}
+              {gapPts != null && form.priceNum != null && marketRef != null && ` · ${tt('chv2.tk.trigAway', { d: fmtSigned(form.priceNum - marketRef, digits), n: gapPts.toLocaleString('en-US') })}`}
+            </p>
+          </>
+        )}
+        {form.priceError && <p className="dsh-ot-warn">{t(form.priceError, { price: marketRef != null ? marketRef.toFixed(digits) : EMPTY })}</p>}
+
+        <div className="dsh-ot-row">
+          <div className="dsh-sgm dsh-sm" role="group" aria-label={tt('chv2.tk.sizeBy')}>
+            <button type="button" aria-pressed={form.sizeMode === 'quick'} onClick={() => form.setSizeMode('quick')}>{t('chv2.tk.byLots')}</button>
+            <button type="button" aria-pressed={form.sizeMode === 'risk'} onClick={() => form.setSizeMode('risk')}>{t('chv2.tk.byRisk')}</button>
+          </div>
+          {form.sizeMode === 'quick' ? (
+            <div className="dsh-ot-stp dsh-ot-lots">
+              <button type="button" aria-label={tt('order.volumeDec')} onClick={() => form.stepLot(-1)}>−</button>
+              <input className="num" value={form.volume} inputMode="decimal" aria-label={tt('charts.ticket.volume')} onChange={(e) => form.typeVolume(e.target.value)} onBlur={form.blurVolume} />
+              <button type="button" aria-label={tt('order.volumeInc')} onClick={() => form.stepLot(1)}>+</button>
+            </div>
+          ) : (
+            <p className="dsh-ot-rl"><b className="num">{lots.toFixed(lotD)}</b>{t('chv2.tk.lotsUnit')}</p>
+          )}
+        </div>
+        {form.sizeMode === 'quick' ? (
+          <div className="dsh-ot-chips" role="group" aria-label={tt('chv2.tk.quickLots')}>
+            {quickLots(symbol).map((q) => (
+              <button key={q} type="button" className="dsh-ot-chip num" aria-pressed={form.parsedVolume != null && Math.abs(form.parsedVolume - q) < 1e-9} onClick={() => form.setVolume(q.toFixed(lotD))}>{q.toFixed(lotD)}</button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="dsh-ot-chips" role="group" aria-label={tt('chv2.tk.riskChips')}>
+              {QUICK_RISK_PCTS.map((p) => (
+                <button key={p} type="button" className="dsh-ot-chip num" aria-pressed={form.riskPct === String(p)} onClick={() => form.setRiskPct(String(p))}>{p}%</button>
+              ))}
+            </div>
+            <p className="dsh-ot-sub">
+              {form.riskNeedsSl ? t('chv2.tk.riskNeedsSl')
+                : tt('chv2.tk.riskSub', { pct: form.riskPct, amt: eq != null ? fmtCash(eq * (parseFloat(form.riskPct) || 0) / 100, ccy) : EMPTY })}
+            </p>
+          </>
+        )}
+        {form.riskUnsupported && <p className="dsh-ot-warn">{t('order.riskUnsupportedPair')}</p>}
+        {form.riskBelowMinLot && <p className="dsh-ot-warn">{t('order.riskBelowMinLot')}</p>}
+
+        {lv('sl')}
+        {lv('tp')}
+        {form.slTpInvalid && <p className="dsh-ot-warn">{t('charts.ticket.slTpWrong')}</p>}
+
+        <dl className="dsh-ot-sum">
+          <div><dt>{t('charts.ticket.rr')}</dt><dd className="num">{rr?.rr != null ? `1 : ${rr.rr.toFixed(2)}` : EMPTY}</dd></div>
+          <div><dt>{t('chv2.tk.maxLoss')}</dt><dd className="num">{form.slNum == null ? t('chv2.tk.noLimit') : rr?.riskUsd != null && eq ? `${(rr.riskUsd / eq * 100).toFixed(2)}%` : EMPTY}</dd></div>
+          <div><dt>{t('chv2.tk.margin')}</dt><dd className="num">{form.estMargin != null ? fmtCash(form.estMargin, ccy) : EMPTY}</dd></div>
+        </dl>
+
+        {!form.hasAccounts && (
+          <p className="dsh-ot-warn">{accounts.length === 0 ? t('charts.ticket.noBridge')
+            : accounts.every((a) => a.source === 'gateway') ? t('charts.ticket.offlineGateway') : t('charts.ticket.offline')}</p>
+        )}
+        {market.closed && <p className="dsh-ot-warn">{marketClosedText}</p>}
+        {form.symbolBlocked && <p className="dsh-ot-warn">{t('order.symbolNotOffered', { symbol })}</p>}
+
+        <button type="button" className={`dsh-btn dsh-primary dsh-ot-go${submitting ? ' is-wait' : ''}`} disabled={!canSubmit} onClick={submit}>
+          {submitting ? (
+            <span className="num">{t('chv2.tk.wait')}{sentAt != null && <Elapsed key={sentAt} since={sentAt} />}</span>
+          ) : goText}
+        </button>
+        {receipt ? (
+          <p className={`dsh-ot-foot is-${receipt.kind}`}>
+            {receipt.msg}
+            {receipt.detail && <span className="num"> · {receipt.detail}</span>}
+          </p>
+        ) : (
+          <p className="dsh-ot-foot">{t(form.entryType === 'MARKET' ? 'charts.ticket.footnote' : 'charts.ticket.footnotePending')}</p>
+        )}
+      </div>
+    )
+  }
+
 
   return (
     <div className={`term-tk no-sb ${quotesDown ? 'quotes-down' : ''} ${className}`}>

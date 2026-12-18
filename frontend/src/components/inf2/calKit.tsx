@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { EconGroup, EconOutcome, EconValue } from '../../api/econTypes'
 import { parseTime } from '../../api/utils'
-import { filled, ymd } from '../admin/econ/econShared'
+import { filled, fmtNum, ymd } from '../admin/econ/econShared'
 
 export const DAY = 86_400_000
 // 公布后这么久还没有数值，算「等待公布」；和自动刷新的「热」窗口一样长
@@ -77,6 +77,19 @@ export function Cd({ to, className }: { to: number; className?: string }) {
   }, [])
   const s = Math.max(0, Math.ceil((to - now) / 1000))
   const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60
-  const text = d ? t('econ.countdownDays', { d, h }) : h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`
+  const text = d ? t('inf2.cal.cdDays', { d, h }) : h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`
   return <span className={className}>{text}</span>
+}
+
+/** 数值：负号用真正的减号（−2800，和样稿一样）/ figures with a true minus sign, as in the sample */
+// 同一项的公布、预期、前值用同样的小数位（前值 3 → 3.0%，和预期 2.9% 对齐），这是样稿的写法
+// The actual, consensus and previous of one figure share their decimals (3 → 3.0% next to 2.9%), as in the sample
+const decimals = (x: unknown) => { const m = /\.(\d+)$/.exec(String(x ?? '').trim()); return m ? Math.min(4, m[1].length) : 0 }
+export const dpOf = (v?: Pick<EconValue, 'actual' | 'consensus' | 'previous'> | null) =>
+  v ? Math.max(decimals(v.actual), decimals(v.consensus), decimals(v.previous)) : 0
+export const fmtN = (raw: number | string | null | undefined, unit?: string | null, v?: Pick<EconValue, 'actual' | 'consensus' | 'previous'> | null) => {
+  const n = typeof raw === 'number' ? raw : raw === null || raw === undefined || raw === '' ? NaN : Number(raw)
+  const dp = dpOf(v)
+  const s = Number.isFinite(n) && dp > 0 ? `${n.toFixed(dp)}${unit === 'percent' || unit === '%' ? '%' : ''}` : fmtNum(raw, unit)
+  return s.replace(/^-/, '−')
 }

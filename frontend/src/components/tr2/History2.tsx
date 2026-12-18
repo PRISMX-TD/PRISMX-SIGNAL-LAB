@@ -8,16 +8,19 @@
 // stats, P/L by symbol (click to filter), and every trade grouped by close day with MT5 detail, legs and share.
 // Same data as before (utils/useClosedTrades, paged per account); older pages load until the range is covered.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import type { ClosedTrade } from '../../api/types'
-import { displaySymbol, fmtLots, parseTime } from '../../api/utils'
+import type { Candle, ClosedTrade } from '../../api/types'
+import { baseSymbol, displaySymbol, fmtLots, parseTime } from '../../api/utils'
 import { LOCALE_TAG, currentLang } from '../../i18n'
 import { EMPTY } from '../../utils/format'
 import { groupPositions, type PositionRow } from '../ClosedTradesList'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { fmtMoney, toneOf } from '../dash2/data'
 import Ic from '../dash2/Ic'
+import { focusFromRef } from '../charts/trade/focusTrade'
+import SigKChart, { tradeTf, type KTrade } from '../sig2/SigKChart'
 import { fmtDurationText } from '../winrate/shared'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
@@ -168,39 +171,94 @@ function TradeRow({ r, maxAbs, open, onToggle, onShare }: { r: PositionRow; maxA
         <span className="dsh-hx-pl num"><b className={toneOf(r.net)}>{fmtMoney(r.net, true)}</b>{rr != null && <small>{(rr > 0 ? '+' : rr < 0 ? '−' : '') + Math.abs(rr).toFixed(2)}R</small>}</span>
         <Ic n="chevd" />
       </button>
-      {open && (
-        <div className="dsh-hx-more">
-          <dl className="dsh-hx-dl num">
-            <div><dt>{t('orders.closed.position')}</dt><dd>#{r.positionTicket}</dd></div>
-            <div><dt>{t('orders.closed.openTime')}</dt><dd>{r.openTime ? new Date(o).toLocaleString(LOCALE_TAG[currentLang()]) : EMPTY}</dd></div>
-            <div><dt>{t('orders.closed.closeTime')}</dt><dd>{r.closeTime ? new Date(c).toLocaleString(LOCALE_TAG[currentLang()]) : EMPTY}</dd></div>
-            <div><dt>{t('orders.closed.sl')}</dt><dd>{px(r.sl, d)}</dd></div>
-            <div><dt>{t('orders.closed.tp')}</dt><dd>{px(r.tp, d)}</dd></div>
-            <div><dt>{t('orders.closed.gross')}</dt><dd className={toneOf(r.gross)}>{fmtMoney(r.gross, true)}</dd></div>
-            <div><dt>{t('orders.closed.commission')}</dt><dd>{fmtMoney(r.commission)}</dd></div>
-            <div><dt>{t('orders.closed.swap')}</dt><dd>{fmtMoney(r.swap)}</dd></div>
-            <div><dt>{t('orders.closed.reasonLabel')}</dt><dd>{reason ?? EMPTY}</dd></div>
-            <div><dt>{t('orders.closed.comment')}</dt><dd>{r.comment ?? EMPTY}</dd></div>
-          </dl>
-          {r.legs.length > 1 && (
-            <div className="dsh-hx-legs num">
-              <p>{t('orders.closed.legs', { n: r.legs.length })}</p>
-              {r.legs.map((l: ClosedTrade) => (
-                <span key={l.id}>
-                  <i>{t('orders.closed.deal')} #{l.dealTicket}</i>
-                  <span>{fmtLots(l.closeVolume)} {t('positions.lots')} @ {px(l.closePrice, d)}</span>
-                  <b className={toneOf(l.profit)}>{fmtMoney(l.profit, true)}</b>
-                </span>
-              ))}
-            </div>
-          )}
-          <div className="dsh-hx-act">
-            {!r.detailed && <small>{t('orders.closed.legacy')}</small>}
-            {onShare && <button className="dsh-tbtn dsh-sm" type="button" onClick={() => onShare(r)}>{t('share.button')}</button>}
-          </div>
-        </div>
-      )}
+      {open && <TradeMore r={r} d={d} o={o} c={c} rr={rr} reason={reason} onShare={onShare} />}
     </li>
+  )
+}
+
+/* 展开那一笔（样稿 .hx）：左边这笔单在 K 线上（开仓 / 平仓 / 止损 / 止盈，开仓到平仓按盈亏染色）和路上最多浮盈 / 浮亏，
+   右边 MT5 的明细、分批平仓、单号、分享、在图表中打开。
+   The expanded trade (sample .hx): the trade on candles with the best / worst excursion on the left, MT5 detail,
+   legs, ticket, share and "open in chart" on the right. */
+function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: number; o: number; c: number; rr: number | null; reason: string | null; onShare?: (r: PositionRow) => void }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const buy = r.side === 'BUY'
+  const when = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toLocaleString(LOCALE_TAG[currentLang()], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : EMPTY)
+  const trade = useMemo<KTrade | null>(() => (r.openPrice != null && Number.isFinite(o) && Number.isFinite(c)
+    ? { side: r.side, openMs: o, closeMs: c, open: r.openPrice, close: r.closePrice, sl: r.sl, tp: r.tp, win: r.net >= 0, exitsMs: r.legs.map((l) => msOf(l.closedAt)).filter((x) => Number.isFinite(x)) }
+    : null), [r, o, c])
+  const tf = trade ? tradeTf(trade) : 'M15'
+  const [bars, setBars] = useState<Candle[] | null>(null)
+  // 路上最多浮盈 / 浮亏：开仓到平仓之间的最高、最低价；有止损按 R 写，没有按价差写
+  // Best / worst excursion between entry and exit, in R when there's a stop, else in price
+  const ex = useMemo(() => {
+    if (!trade || !bars?.length) return null
+    const a = trade.openMs / 1000, b = trade.closeMs / 1000
+    const bs = bars.length > 1 ? bars[1].t - bars[0].t : 60
+    const win = bars.filter((x) => x.t <= b && x.t + bs > a)
+    if (!win.length) return null
+    const hi = Math.max(...win.map((x) => x.h)), lo = Math.min(...win.map((x) => x.l))
+    const fav = Math.max(0, buy ? hi - trade.open : trade.open - lo), adv = Math.max(0, buy ? trade.open - lo : hi - trade.open)
+    const risk = trade.sl != null && trade.sl !== trade.open ? Math.abs(trade.open - trade.sl) : null
+    return { fav, adv, risk }
+  }, [trade, bars, buy])
+  const fmtEx = (v: number, risk: number | null) => (risk ? `${(v / risk).toFixed(2)}R` : px(v, d))
+  const gaveBack = ex && ex.risk && rr != null && r.net > 0 ? ex.fav / ex.risk - rr : null
+  const focus = () => {
+    const f = focusFromRef({ symbol: r.symbol, side: r.side, openAt: r.openTime ?? '', closeAt: r.closeTime ?? '', openPrice: r.openPrice, closePrice: r.closePrice, profit: r.net })
+    navigate('/charts', f ? { state: { focusTrade: f } } : undefined)
+  }
+  const row = (k: string, v: ReactNode, cl?: string) => <div><dt>{k}</dt><dd className={cl}>{v}</dd></div>
+  return (
+    <div className="dsh-hx-more">
+      <div className="dsh-hx-l">
+        {trade ? (
+          <SigKChart className="dsh-hx-k" symbol={baseSymbol(r.symbol)} tf={tf} levels={null} trade={trade} digits={d} onLegend={() => {}} onBars={setBars} />
+        ) : <div className="dsh-hx-k dsh-hx-nok"><p className="dsh-tp-none">{t('orders.closed.legacy')}</p></div>}
+        {ex && (
+          <p className="dsh-hx-m num">
+            <span>{t('tr2.h2.mfe')} <b className="dsh-is-up">+{fmtEx(ex.fav, ex.risk)}</b></span>
+            <span>{t('tr2.h2.mae')} <b className="dsh-is-down">−{fmtEx(ex.adv, ex.risk)}</b></span>
+            {gaveBack != null && gaveBack > 0.5 && <span>{t('tr2.h2.gaveBack')} <b>{gaveBack.toFixed(2)}R</b></span>}
+          </p>
+        )}
+      </div>
+      <div className="dsh-hx-rr">
+        <dl className="dsh-hx-dl num">
+          {row(t('orders.closed.openTime'), r.openTime ? when(o) : EMPTY)}
+          {row(t('orders.closed.closeTime'), r.closeTime ? when(c) : EMPTY)}
+          {row(t('orders.closed.openPrice'), px(r.openPrice, d))}
+          {row(t('orders.closed.closePrice'), px(r.closePrice, d))}
+          {row(t('orders.closed.sl'), r.sl == null ? t('tr2.h2.noSl') : px(r.sl, d))}
+          {row(t('orders.closed.tp'), px(r.tp, d))}
+          {row(t('orders.closed.gross'), fmtMoney(r.gross, true), toneOf(r.gross))}
+          {row(t('orders.closed.commission'), fmtMoney(r.commission))}
+          {row(t('orders.closed.swap'), fmtMoney(r.swap, true))}
+          {row(t('orders.closed.net'), <b className={toneOf(r.net)}>{fmtMoney(r.net, true)}</b>)}
+          {reason && row(t('orders.closed.reasonLabel'), reason)}
+          {r.comment && row(t('orders.closed.comment'), r.comment)}
+        </dl>
+        {r.legs.length > 1 && (
+          <div className="dsh-hx-legs num">
+            <p>{t('orders.closed.legs', { n: r.legs.length })}</p>
+            {r.legs.map((l: ClosedTrade) => (
+              <span key={l.id}>
+                <i>{when(msOf(l.closedAt))}</i>
+                <span>{fmtLots(l.closeVolume)} {t('positions.lots')} @ {px(l.closePrice, d)}</span>
+                <b className={toneOf(l.profit)}>{fmtMoney(l.profit, true)}</b>
+              </span>
+            ))}
+          </div>
+        )}
+        {!r.detailed && <small className="dsh-hx-lg">{t('orders.closed.legacy')}</small>}
+        <div className="dsh-hx-act">
+          <span className="num">{t('tr2.h2.ticket', { n: r.positionTicket })}</span>
+          {onShare && <button className="dsh-tbtn dsh-sm" type="button" aria-haspopup="dialog" onClick={() => onShare(r)}>{t('share.button')}</button>}
+          <button className="dsh-tbtn dsh-sm" type="button" onClick={focus}>{t('tr2.h2.openChart')}</button>
+        </div>
+      </div>
+    </div>
   )
 }
 

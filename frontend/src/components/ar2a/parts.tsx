@@ -10,6 +10,10 @@ import { cls, dotDay, matWord, nextProg } from './shared'
 export const FLIP = (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3L19.5 9M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4.5 15M4.5 19.5V15H9" /></svg>
 )
+// 排行榜「看背面」用的小转向箭头（样稿 TURN，16 格、15 像素）/ the leaderboard's small turn arrows (sample TURN)
+export const TURN = (
+  <svg className="dsh-turn" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.6M13.5 8a5.5 5.5 0 0 1-9.6 3.6M12.6 1.8v2.9H9.7M3.4 14.2v-2.9h2.9" /></svg>
+)
 export const DRAG = (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9.5 4.5 12 8 14.5M16 9.5l3.5 2.5-3.5 2.5M5 12h14" /></svg>
 )
@@ -89,7 +93,7 @@ export function Acts({ b, worn, busy, onWear, onDefault, onShare }: {
         {w > 0 && <button className="dsh-xq-b" type="button" disabled={busy} onClick={onDefault}>{t('gamification.equipSlots.setDefault')}</button>}
         <button className="dsh-xq-b" type="button" aria-haspopup="dialog" onClick={onShare}>{SHARE}{t('share.button')}</button>
       </div>
-      <p className="dsh-xq-n">{w === 0 ? t('ar2a.act.noteDefault') : w > 0 ? t('ar2a.act.noteWorn', { n: w + 1 }) : t('gamification.detail.wearHint')}</p>
+      <p className="dsh-xq-n">{w === 0 ? t('ar2a.act.noteDefault') : w > 0 ? t('ar2a.act.noteWorn', { n: w + 1 }) : t('ar2a.act.wearHint')}</p>
     </>
   )
 }

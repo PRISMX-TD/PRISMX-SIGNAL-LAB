@@ -48,6 +48,7 @@ import type { PositionRow } from '../components/ClosedTradesList'
 import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
 import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard } from '../components/share/cardData'
 import Risk2 from '../components/tr2/Risk2'
+import LogTop2 from '../components/tr2/LogTop2'
 import OnboardingCard from '../components/OnboardingCard'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePartnerBroker } from '../components/PartnerBrokerCard'
@@ -138,8 +139,9 @@ function priceParts(n: number): { int: string; frac: string | null } {
 // tick re-renders they are the same React elements, so React skips them. Cards, summary and
 // equity still read the one live list (this is the only useLivePositions instance), so the
 // three numbers always agree. Close-all state lives here too, since it acts on this list only.
-function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, tabsNav, onboarding }: {
+function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, tabsNav, onboarding, onRisk }: {
   tab: OrdersTab
+  onRisk: () => void
   activeAccount: MT5Account | undefined
   selectedLogin: string | null
   accountLabel: string
@@ -286,6 +288,7 @@ function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, 
             closingAll={closingAll}
             onCloseAll={() => setConfirmCloseAll(true)}
             onToast={showToast}
+            onRisk={onRisk}
             empty={visiblePositions.length === 0 && !positionsLoaded ? (
               <div className="dsh-tile dsh-tp-empty" aria-busy="true"><span className="skeleton" style={{ display: 'block', width: '40%', height: 18 }} aria-hidden="true" /></div>
             ) : visiblePositions.length === 0 && positionsUnavailable ? (
@@ -326,6 +329,32 @@ function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, 
       )}
     </>
   )
+}
+
+/** 手机顶上的日期和页名（样稿 .m-head）；电脑上只留给读屏。样式借信号页同一套 .dsh-sg-mhead。
+ *  Phone-only date + page title (sample .m-head); screen-reader only on desktop. Reuses the signals page's .dsh-sg-mhead. */
+function OrdersMHead() {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language || 'zh'
+  const d = new Date()
+  let date = d.toDateString()
+  try {
+    const wk = new Intl.DateTimeFormat(lang, { weekday: 'long' }).format(d)
+    date = lang.startsWith('zh') ? `${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${wk}` : new Intl.DateTimeFormat(lang, { weekday: 'long', month: 'short', day: 'numeric' }).format(d)
+  } catch { /* 语言不认识 / unknown locale */ }
+  return (
+    <div className="dsh-sg-mhead dsh-tp-mh">
+      <p className="dsh-sg-mdate">{date}</p>
+      <h1>{t('nav.orders')}</h1>
+    </div>
+  )
+}
+
+/** 持仓页签上的笔数；单独一个小组件订阅持仓，页签条本身不跟着行情重渲染。
+ *  The open-position count on the tab; its own tiny subscriber so the tab bar doesn't re-render with the market. */
+function PosCount() {
+  const n = usePositions().length
+  return n > 0 ? <span className="dsh-tp-n num">{n}</span> : null
 }
 
 export default function OrdersPage() {
@@ -776,14 +805,19 @@ export default function OrdersPage() {
             aria-selected={tab === key}
             aria-pressed={tab === key}
             tabIndex={tab === key ? 0 : -1}
+            aria-label={key === 'risk' || key === 'persona' ? t(`orders.tab.${key}`) : undefined}
             onClick={() => setTab(key)}
           >
-            {t(`orders.tab.${key}`)}
+            {key === 'risk' || key === 'persona' ? (
+              // 手机上只留后半截（风控 / 报告），和样稿一样 / phones show the short label, as in the sample
+              <><span className="dsh-tl-full">{t(`orders.tab.${key}`)}</span><span className="dsh-tl-short" aria-hidden="true">{t(`tr2.tabShort.${key}`)}</span></>
+            ) : t(`orders.tab.${key}`)}
+            {key === 'positions' && <PosCount />}
           </button>
         ))}
       </div>
       {/* 当前页签自己的工具（历史：时间段、月度成绩单）从这里长出来 / the active tab's own tools render here */}
-      <div className="dsh-tp-tools" id="dsh-tp-tools" />
+      <div className={tab === 'persona' ? 'dsh-tp-tools dsh-is-up' : 'dsh-tp-tools'} id="dsh-tp-tools" />
       {/* 账号：两个以上才能切；手机上其余页签还有账户抬头可以切 / accounts: switchable with two or more */}
       {accounts.length > 1 && (
         <div className="dsh-tp-accts" role="tablist" onKeyDown={onRovingKeyDown}>
@@ -808,7 +842,7 @@ export default function OrdersPage() {
 
   return (
     <div className="dsh dsh-tp">
-      <h1 className="sr-only">{t('nav.orders')}</h1>
+      <OrdersMHead />
       {/* 页头：全站统一的 PageHead，右侧是全页统一的账号切换器。原来这页自带一套
           「等宽大写眉题 + 42px 标题 + 光谱线」，2026-09-08 统一掉。
           Page head: the site-wide PageHead with the page-wide account switcher on
@@ -825,6 +859,7 @@ export default function OrdersPage() {
         showToast={showToast}
         tabsNav={tabsNav}
         onboarding={<OnboardingCard />}
+        onRisk={() => setTab('risk')}
       />
 
       {/* 智能风控（原自动仓位管理）：每用户一条的全局配置（AutoManageSettings 的 user_id
@@ -869,6 +904,8 @@ export default function OrdersPage() {
 
       {tab === 'activity' && (
         <>
+          {/* 近 7 天的指令统计 + 每条一根回执柱（样稿 .lg-top）/ last-7-days stats and receipt bars */}
+          {!dateFilterActive && <LogTop2 orders={baseOrders} />}
           {/* 筛选条：状态芯片（带计数）+ 品种 + 日期区间 / filter bar */}
           <div className="ord-tb dsh-lg-tb">
             <div className="ord-chips" role="tablist" aria-label={t('orders.filterStatus')} onKeyDown={onRovingKeyDown}>

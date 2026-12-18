@@ -117,7 +117,7 @@ export default function LoginPage() {
   }
   // 邮箱写法：填完离开那一格才检查，边打边报错太吵 / email shape is checked on leaving the field, not per keystroke
   const typoMsg = (fix: string): Msg => ({
-    text: <>{t('auth.emailTypo', { suggestion: fix })}<button type="button" onClick={() => { setEmail(fix); say('em', null); inputs.current[password ? 'ph' : 'pw']?.focus() }}>{t('auth.emailTypoFix', { suggestion: fix })}</button></>,
+    text: <><Trans i18nKey="msc2.auth.typo2" values={{ x: fix }} components={{ b: <b /> }} /><button type="button" onClick={() => { setEmail(fix); say('em', null); inputs.current[password ? 'ph' : 'pw']?.focus() }}>{t('msc2.auth.fix2', { x: fix.slice(fix.lastIndexOf('@') + 1) })}</button></>,
   })
   const onEmailBlur = () => {
     const v = email.trim()
@@ -225,7 +225,7 @@ export default function LoginPage() {
 
         {/* 一行提醒：邀请链接送 PRO（只在注册）、从比赛来 / notes: invite trial (register only), coming from a competition */}
         {reg && inviteTrialDays !== null ? (
-          <AuthNote gift icon={<GiftIc />}>{t('auth.inviteTrialBanner', { days: inviteTrialDays })}</AuthNote>
+          <AuthNote gift icon={<GiftIc />}><Trans i18nKey="msc2.auth.invite2" values={{ days: inviteTrialDays }} components={{ b: <b />, br: <br /> }} /></AuthNote>
         ) : fromComp ? (
           <AuthNote icon={<TrophyIc />}><Trans i18nKey={reg ? 'msc2.auth.noteCompReg' : 'msc2.auth.noteComp'} components={{ b: <b /> }} /></AuthNote>
         ) : null}
@@ -292,7 +292,7 @@ export default function LoginPage() {
               <AuthPhone id="login-phone" value={phone} onChange={(v) => { setPhone(v); if (msgs.ph) say('ph', null) }} bad={!!msgs.ph} describedBy="e-login-phone login-phone-hint" />
             </div>
             <FieldMsg id="login-phone" msg={msgs.ph ?? null} />
-            <p className="dsh-au-hint" id="login-phone-hint">{t('auth.phoneHint')}</p>
+            <p className="dsh-au-hint" id="login-phone-hint">{t('msc2.auth.phoneHint2')}</p>
           </div>
         </Grow>
 
@@ -317,7 +317,7 @@ export default function LoginPage() {
           <>
             <div className="dsh-au-or"><span>{t('auth.or')}</span></div>
             <div role="note" className="dsh-au-no">
-              {t('auth.inAppBrowserHint')}
+              <Trans i18nKey="msc2.auth.inApp2" components={{ br: <br /> }} />
               <button className="dsh-au-b2" type="button" onClick={copyUrl}>{copied ? t('msc2.auth.copied') : t('msc2.auth.copyUrl')}</button>
             </div>
           </>

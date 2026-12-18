@@ -1,27 +1,24 @@
 // 信号页（2.0）：实时信号（队列 + 依据）、策略介绍、策略分析三个页签
 // Signals page (2.0): live queue with evidence, strategy guide, strategy analysis
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useOverflowHint } from '../utils/useOverflowHint'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
 import SignalsLive from '../components/sig2/SignalsLive'
 import Analysis2 from '../components/sig2/Analysis2'
-import { StrategyList, useGuides } from '../components/sig2/StrategyGuide2'
+import { StrategyList } from '../components/sig2/StrategyGuide2'
+import { SigMHead, SigTabBar, type SignalsTab } from '../components/sig2/SigTabs'
 import { signalApi } from '../api/client'
 import type { AdminStrategyWinRate } from '../api/types'
 import { SkeletonPage } from '../components/Skeleton'
 import Toast from '../components/Toast'
 import SlideOrderModal from '../components/SlideOrderModal'
 import { useOrderPlacement } from '../components/signals/hooks'
-import { effectiveStatus, strategySignalToDisplay, type DisplaySignal } from '../components/signals/SignalView'
+import { strategySignalToDisplay, type DisplaySignal } from '../components/signals/SignalView'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
 import { useDelayedFlag } from '../utils/useDelayedFlag'
-import { onRovingKeyDown } from '../utils/rovingTabs'
-
-type SignalsTab = 'signals' | 'strategies' | 'analysis'
 
 export default function SignalsPage() {
   const { t } = useTranslation()
@@ -67,7 +64,6 @@ export default function SignalsPage() {
   // would unmount it before the user ever sees that their order was accepted. A ref, not
   // state: the flag only travels between callbacks and would cost a render as state.
   const placedRef = useRef(false)
-  const tabsHintRef = useOverflowHint<HTMLDivElement>()
   // 下单弹窗是全屏的，手机上划返回应该先关掉弹窗、而不是直接退出信号面板页
   // （见 useBackToClose 的说明）。/ The order modal is full-screen; on
   // mobile, swiping back should close it first rather than exiting the
@@ -141,34 +137,12 @@ export default function SignalsPage() {
     signalApi.strategyAnalysis().then((r) => { if (alive) setWr(r) }).catch(() => {})
     return () => { alive = false }
   }, [])
-  const liveCount = useMemo(() => {
-    if (user?.plan === 'FREE') return 0
-    const now = Date.now()
-    return combinedSignals.filter((s) => effectiveStatus(s, now) !== 'EXPIRED').length
-  }, [combinedSignals, user?.plan])
-
-  const { items: guides } = useGuides()
-  const tabs: [SignalsTab, string, number | null][] = [
-    ['signals', t('signals.tabs.realtime'), liveCount || null],
-    ['strategies', t('signals.tabs.platformStrategies'), guides?.length || null],
-    ['analysis', t('signals.tabs.analysis'), null],
-  ]
   return (
     <div className="dsh dsh-sg">
-      <h1 className="sr-only">{t('nav.signals')}</h1>
+      <SigMHead />
       {/* 2.0：页签和筛选在同一行（样稿 03 页面样稿/信号.html）；加载态只换数据区，页签常驻。
           2.0: tabs and filters share one bar; only the data area swaps to a skeleton. */}
-      <div className="dsh-sg-bar">
-        <div ref={tabsHintRef} className="dsh-sgm dsh-lg" role="tablist" aria-label={t('sig2.tabsAria')} onKeyDown={onRovingKeyDown}>
-          {tabs.map(([k, label, n]) => (
-            <button key={k} type="button" role="tab" id={`signals-tab-${k}`} aria-selected={activeTab === k} aria-pressed={activeTab === k}
-              tabIndex={activeTab === k ? 0 : -1} aria-controls="signals-panel" onClick={() => setActiveTab(k)}>
-              {label}{n != null && <span className="dsh-n num">{n}</span>}
-            </button>
-          ))}
-        </div>
-        <div className="dsh-sg-tools" id="dsh-sg-tools" hidden={activeTab !== 'signals'} />
-      </div>
+      <SigTabBar active={activeTab} onPick={setActiveTab} tools={<div className="dsh-sg-tools" id="dsh-sg-tools" hidden={activeTab !== 'signals'} />} />
 
       <div role="tabpanel" id="signals-panel" aria-labelledby={`signals-tab-${activeTab}`}>
         {showSkel && activeTab === 'signals' ? (

@@ -34,12 +34,12 @@ export const GuestTop: FC<{ competition: CompetitionSummary | null; onRegister: 
     <>
       <div className="v2-edge" aria-hidden="true" />
       <div className="v2-brand-row dsh-gs-brand">
-        <div className="mx-auto flex w-full max-w-7xl items-center px-4 sm:px-6">
+        <div className="v2-wrap flex items-center">
           <div className="v2-brand"><Logo size={36} /><span className="hdr-wordmark">Signal Lab</span></div>
         </div>
       </div>
       <header className="v2-top dsh-gs-top">
-        <div className="v2-top-in mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="v2-top-in v2-wrap">
           <div className="v2-navcap gl">
             <nav className="v2-nav" aria-label={t('nav.primary')}>
               <a className="on" href="/" aria-current="page" data-guest-allow onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>{t('nav.dashboard')}</a>

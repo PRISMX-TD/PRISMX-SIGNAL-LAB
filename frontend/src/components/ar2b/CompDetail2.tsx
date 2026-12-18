@@ -30,14 +30,14 @@ import CashflowRules from '../CashflowRules'
 import CompetitionDesc from '../competition/CompetitionDesc'
 import PrepChecklist from '../competition/PrepChecklist'
 import { badgeOf } from '../competition/ScoreText'
-import { fmtRange, statusTagKey } from '../competition/compClock'
+import { statusTagKey } from '../competition/compClock'
 import Ic from '../dash2/Ic'
 import ProfileLink from '../ProfileLink'
 import ShareSheet, { type ShareSpec } from '../share/ShareSheet'
 import { compCard, compPublicLink } from '../share/cardData'
 import { SkeletonPage } from '../Skeleton'
 import Switch from '../Switch'
-import { CdCells, DAY_MS, Podium, StatusRow, cdAria, cls, fmtGap, fmtScorePct, goalOf, scoreTone, useSecond, type PodiumSeat } from './parts'
+import { CdCells, DAY_MS, Podium, StatusRow, cdAria, cls, fmtCompPct, fmtGap, goalOf, mdRange, scoreTone, useSecond, type PodiumSeat } from './parts'
 
 // 参赛账户选择弹窗（居中）。焦点进弹窗、Tab 在里面转、Esc 关、背景不滚——和旧弹窗一样。
 // Entry-account picker, centred. Focus moves in and is trapped, Esc closes, background scroll locks — as before.
@@ -136,7 +136,7 @@ function DetailClock({ detail, t }: { detail: CompetitionDetail; t: TFunction })
     return (
       <>
         <p className="dsh-ab-k">{days != null ? t('ar2b.c.settledDays', { n: days }) : t('competition.status.settled')}</p>
-        <p className="dsh-cz-range num">{fmtRange(detail)}</p>
+        <p className="dsh-cz-range num">{mdRange(detail)}</p>
       </>
     )
   }
@@ -382,7 +382,7 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
           <b className={cls('dsh-cz-yn num', rk != null ? 'dsh-ab-metal' : 'is-0')}>{rk != null ? rk : EMPTY}</b>
           <div className="dsh-cz-yt">
             <p className="dsh-cz-ys">{fin ? t('ar2b.c.finalRankN', { n: rk }) : rk != null ? t('leaderboard.rankLabel', { n: rk }) : t('competition.myPending')}</p>
-            {sc != null && rk != null && <p className={cls('dsh-cz-yv num', scoreTone(detail.metric, sc))}>{fmtScorePct(sc)}</p>}
+            {sc != null && rk != null && <p className={cls('dsh-cz-yv num', scoreTone(detail.metric, sc))}>{fmtCompPct(detail.metric, sc, true)}</p>}
           </div>
         </div>
         {above && sc != null && <p className="dsh-cz-yu num">{t('ar2b.c.toAbove', { n: rk! - 1, v: fmtGap(above.score - sc) })}</p>}
@@ -402,7 +402,7 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
                 <li key={e.login} className={e.disqualified ? 'is-dq' : ''}>
                   <span className="num">{e.login}</span>
                   <span className="num">{e.disqualified ? t('competition.disqualified') : r != null ? `#${r}` : t('ar2b.c.pendingShort')}</span>
-                  <span className={cls('num', s != null && scoreTone(detail.metric, s))}>{s != null && !e.disqualified ? fmtScorePct(s) : ''}</span>
+                  <span className={cls('num', s != null && scoreTone(detail.metric, s))}>{s != null && !e.disqualified ? fmtCompPct(detail.metric, s, true) : ''}</span>
                   {!isOver && !e.disqualified && <small className="num">{t('competition.closedCount', { x: e.sample ?? 0, n: gates.minTrades })}</small>}
                   {shareBtn(e)}
                 </li>
@@ -488,7 +488,7 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
       </span>
       <span className="dsh-cz-cla num">{r.login}</span>
       <span className="dsh-cz-clb" aria-hidden="true"><i style={{ width: `${Math.max(2, (Math.max(0, r.score) / maxAbs) * 100)}%` }} /></span>
-      <span className={cls('dsh-cz-cls num', scoreTone(detail.metric, r.score))}>{fmtScorePct(r.score)}</span>
+      <span className={cls('dsh-cz-cls num', scoreTone(detail.metric, r.score))}>{fmtCompPct(detail.metric, r.score, true)}</span>
     </li>
   )
   const emptyHint = isPre ? t('ar2b.c.emptyPre') : detail.status === 'settled' ? t('ar2b.c.noneHint') : t('competition.ticker.empty')
@@ -515,7 +515,7 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
         </aside>
 
         <section className="dsh-cz-desk" aria-label={boardHeading}>
-          <Podium seats={[seat(1), seat(2), seat(3)]} mode={isPre ? 'pre' : detail.status === 'settled' ? 'final' : 'live'} t={t} kicker={podKicker} />
+          <Podium seats={[seat(1), seat(2), seat(3)]} mode={isPre ? 'pre' : detail.status === 'settled' ? 'final' : 'live'} t={t} kicker={podKicker} metric={detail.metric} />
           {isPre && detail.prizeNote && <p className="dsh-cz-podz"><small>{t('competition.prizeLabel')}</small>{detail.prizeNote}</p>}
 
           <div className="dsh-cz-lad">

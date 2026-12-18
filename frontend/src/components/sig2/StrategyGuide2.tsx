@@ -164,7 +164,7 @@ export function StrategyList() {
 
 /* ───────── 正文：按后台的富文本排 / the article ───────── */
 
-type Part = { k: 'h2'; text: string } | { k: 'step'; no: string; title: string; html: string } | { k: 'html'; html: string }
+type Part = { k: 'h2'; text: string; html: string } | { k: 'step'; no: string; title: string; html: string } | { k: 'html'; html: string }
 
 // 把正文拆成几段：大标题（进目录）、编号小节、其余照原样。每段 HTML 仍交给 RichText 按白名单过一遍。
 // Split the body into headings (for the TOC), numbered steps and plain runs; every run still
@@ -187,7 +187,7 @@ function splitArticle(html: string): Part[] {
     const tag = el.tagName
     // 空段落去掉 / drop empty paragraphs
     if (tag === 'P' && !el.textContent?.trim() && !el.querySelector('img')) continue
-    if (tag === 'H2') { step = null; run = null; out.push({ k: 'h2', text: el.textContent?.trim() ?? '' }); continue }
+    if (tag === 'H2') { step = null; run = null; out.push({ k: 'h2', text: el.textContent?.trim() ?? '', html: el.innerHTML }); continue }
     const m = tag === 'H3' ? /^\s*(\d{1,2})\s*[|｜]\s*(.+)$/.exec(el.textContent ?? '') : null
     if (m) { run = null; step = { k: 'step', no: m[1], title: m[2].trim(), html: '' }; out.push(step); continue }
     if (tag === 'H3') step = null
@@ -211,7 +211,7 @@ function Article({ s, isZh, onToc }: { s: PlatformStrategy; isZh: boolean; onToc
   return (
     <article className="dsh-gd-text">
       {parts.map((p, i) => {
-        if (p.k === 'h2') { const id = `dsh-gs-${h++}`; return <h2 key={i} id={id}>{p.text}</h2> }
+        if (p.k === 'h2') { const id = `dsh-gs-${h++}`; return <h2 key={i} id={id}><RichText html={p.html} className="dsh-gd-run" /></h2> }
         if (p.k === 'step') {
           return (
             <section key={i} className="dsh-g-step">
@@ -301,7 +301,7 @@ export function StrategyDetail2({ id }: { id: string }) {
       <header className={`dsh-gd-hero${safeHttpUrl(s.imageUrl) ? '' : ' dsh-no-im'}`}>
         <Pic s={s} name={name} ext />
         <div className="dsh-gd-top">
-          <h1>{name}</h1>
+          <h2>{name}</h2>
           {sum.head && <p className="dsh-gc-tag">{sum.head}</p>}
           {sum.rest && <p className="dsh-gc-sum">{sum.rest}</p>}
         </div>

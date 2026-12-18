@@ -50,9 +50,14 @@ function paramShort(c: StrategyCondition, usage?: UsageSpec): string {
 }
 
 // 一个条件的人话：「价格上穿均线 · EMA 20」/ one condition in words
+// 样稿的说法是一句话：「价格上穿 EMA 20」「创 20 根新高」（msc2.strat.say.<用法>，用法自带指标前缀）；目录里有、文案里没有的新用法退回「名字 · 参数」。
+// The sample says it as one phrase (msc2.strat.say.<usage>, usage carries the indicator prefix); a usage without a phrase falls back to "label · params".
 export function sayCond(t: TFunction, c: StrategyCondition, usage?: UsageSpec): string {
   const p = paramShort(c, usage)
-  return `${t(usageLabelKey(c.usage), { defaultValue: c.usage })}${p ? ` · ${p}` : ''}`
+  const vals: Record<string, string | number> = {}
+  for (const n of usage ? Object.keys(usage.params) : Object.keys(c.params)) vals[n] = c.params[n] ?? usage?.params[n]?.default ?? ''
+  const fallback = `${t(usageLabelKey(c.usage), { defaultValue: c.usage })}${p ? ` · ${p}` : ''}`
+  return t(`msc2.strat.say.${c.usage}`, { ...vals, defaultValue: fallback })
 }
 
 // 参数逐个写出名字：「周期长度 20 · 阈值 35」/ every param with its name

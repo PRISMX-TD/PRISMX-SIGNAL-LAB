@@ -5,6 +5,13 @@
    ══════════════════════════════════════════════════════════════════════════ */
 .dsh-info { padding-bottom: 56px; }
 .dsh-info [hidden] { display: none !important; }
+/* 全局 .num 带 -0.01em 字距，样稿的数字是正常字距（仪表盘也是这样复位的）；自带字距的几处在下面抬高优先级 */
+/* The global .num tightens letters by 0.01em; the sample keeps normal spacing (the dashboard resets it too). Figures with their own spacing are re-ranked below */
+.dsh-info .num, .dsh-if-dlg .num, .dsh-fc-tip .num { letter-spacing: normal; }
+.dsh-info .num.dsh-fc-nc { letter-spacing: -0.04em; }
+.dsh-info .dsh-fu-v em.num, .dsh-info .dsh-fu-r1 em.num { letter-spacing: -0.03em; }
+.dsh-info .dsh-fu-w em.num { letter-spacing: -0.02em; }
+.dsh-info .dsh-nt-mo h2 b.num { letter-spacing: -0.01em; }
 @media (max-width: 760px) { .dsh-info { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); } }
 
 /* ───────── 居中弹窗：从按下去的那一行长出来 / centred dialog growing out of its trigger ───────── */
@@ -12,6 +19,8 @@
 .dsh-if-scrim:not(.dsh-on) { animation: dsh-if-fade-out 0.18s ease both; pointer-events: none; }
 .dsh-if-dlg { position: relative; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 30px; background: #1b1b20; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 24px 70px rgba(0, 0, 0, 0.6); outline: none; animation: dsh-if-in 0.34s cubic-bezier(0.3, 1.25, 0.5, 1) both; }
 .dsh-if-dlg::-webkit-scrollbar { display: none; }
+/* 弹窗本身只是接住焦点，不画全局的紫色焦点框（样稿没有）/ the dialog only holds focus: no global violet ring on it (none in the sample) */
+.dsh-if-scrim .dsh-if-dlg:focus-visible { outline: none; }
 .dsh-if-dlg:not(.dsh-on) { animation: dsh-if-out 0.18s ease-in both; }
 @keyframes dsh-if-fade { from { opacity: 0; } }
 @keyframes dsh-if-fade-out { to { opacity: 0; } }
@@ -67,11 +76,16 @@
 .dsh-fc-mow .dsh-out { color: var(--ink-3); }
 .dsh-fc-mow .dsh-today { color: #0b0b0e; font-weight: 600; }
 .dsh-fc-mow .dsh-today::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #f5f5f7; }
+.dsh-fc-mow .dsh-hi::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--fc-amber); }
+.dsh-fc-mow .dsh-today.dsh-hi::after { bottom: -2px; }
+.dsh-fc-mon { display: flex; align-items: center; gap: 7px; margin: 8px 0 0 10px; font-size: 12px; color: var(--ink-3); }
+.dsh-fc-mon i { width: 4px; height: 4px; border-radius: 50%; background: var(--fc-amber); }
 
 .dsh-fc-week { display: flex; flex-direction: column; min-width: 0; }
 .dsh-fc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
 .dsh-fc-nav { display: flex; align-items: center; gap: 2px; margin-left: -8px; }
 .dsh-fc-nav .dsh-tbtn { order: 1; margin-left: 12px; height: 34px; background: var(--tile-2); }
+.dsh-fc-nav .dsh-tbtn:hover:not(:disabled) { background: var(--tile-3); }
 .dsh-fc-lab { display: inline-flex; align-items: center; gap: 4px; height: 34px; margin-right: 6px; padding: 0 10px; border-radius: 999px; font-size: 17px; font-weight: 500; white-space: nowrap; pointer-events: none; }
 .dsh-fc-lab .dsh-i { display: none; width: 16px; height: 16px; color: var(--ink-3); }
 .dsh-fc-tz { margin-left: 2px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
@@ -110,11 +124,15 @@
 .dsh-fc-b.dsh-sel { opacity: 1; }
 .dsh-fc-b.dsh-sel::after { content: ''; position: absolute; left: 50%; top: -9px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #fff; }
 .dsh-fc-b.dsh-hov { opacity: 1; transform: scaleX(1.6) scaleY(1.04); }
+/* 刚公布：竖线白光一闪落下来 / just released: the bar lands with a white flash */
+.dsh-fc-b.dsh-fresh { animation: dsh-fc-land 1.2s var(--ease-out); }
+@keyframes dsh-fc-land { 0% { transform: scaleY(0.2); background: #fff; opacity: 1; } 40% { transform: scaleY(1.2); background: #fff; opacity: 1; } 100% { transform: none; } }
 .dsh-fc-nowl { position: absolute; top: 20px; bottom: 0; width: 1.5px; margin-left: -0.75px; border-radius: 1px; background: #fff; text-decoration: none; pointer-events: none; }
 .dsh-fc-nowl span { position: absolute; left: 50%; top: -19px; transform: translateX(-50%); padding: 0 6px; border-radius: 7px; background: #f5f5f7; color: #0b0b0e; font-size: 11px; line-height: 17px; font-weight: 600; white-space: nowrap; }
-.dsh-fc-tip { position: absolute; z-index: 5; bottom: calc(100% - 26px); transform: translateX(-50%); max-width: 320px; padding: 8px 12px; border-radius: 12px; background: #2b2b33; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 1.45; text-align: left; pointer-events: none; }
-.dsh-fc-tip b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; color: #fff; }
-.dsh-fc-tip span { display: block; white-space: nowrap; color: rgba(255, 255, 255, 0.7); }
+/* 时间带上的提示：和全站 .dsh-tip 同一片，贴在竖线顶上（样稿 .tip.fc-tip）/ the band tip: the shared .dsh-tip sitting on the bar top */
+.dsh.dsh-tip.dsh-fc-tip { border-radius: 12px; font-size: 12px; line-height: 1.3; text-align: left; }
+.dsh-fc-tip b { display: block; font-size: 13px; font-weight: 500; }
+.dsh-fc-tip span { color: rgba(255, 255, 255, 0.7); }
 
 /* ───────── 列表 + 详情 / list + detail ───────── */
 .dsh-fc-2 { display: grid; grid-template-columns: minmax(0, 1fr) 540px; align-items: start; gap: 12px; margin-top: 14px; }
@@ -137,7 +155,7 @@
 .dsh-fc-fo { white-space: nowrap; }
 .dsh-fc-fo i { font-style: normal; margin-left: 5px; color: var(--ink-3); }
 .dsh-fc-fold > .dsh-i { width: 16px; height: 16px; color: var(--ink-3); }
-.dsh-fc-rows.dsh-tile { padding: 6px; border-radius: 24px; overflow: hidden; }
+.dsh-fc-rows.dsh-tile { padding: 6px; overflow: hidden; }
 .dsh-fc-g { position: relative; display: block; width: 100%; padding: 7px 10px; border-radius: 16px; text-align: left; transition: background 0.15s; }
 .dsh-fc-g + .dsh-fc-g::before { content: ''; position: absolute; left: 86px; right: 10px; top: 0; height: 1px; background: rgba(255, 255, 255, 0.055); }
 @media (hover: hover) { .dsh-fc-g:hover { background: var(--tile-2); } }
@@ -174,6 +192,8 @@
 .dsh-fc-now::after { content: ''; flex: 1; height: 1.5px; border-radius: 1px; background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0.12)); }
 .dsh-fc-now .num { padding: 0 7px; border-radius: 7px; line-height: 18px; background: #f5f5f7; color: #0b0b0e; font-weight: 600; font-size: 11px; }
 .dsh-fc-now + .dsh-fc-g::before { opacity: 0; }
+.dsh-fc-g.dsh-fresh { animation: dsh-fc-gland 2.2s var(--ease-out); }
+@keyframes dsh-fc-gland { 0%, 12% { background: rgba(232, 161, 58, 0.34); } }
 .dsh-fc-none.dsh-tile { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 18px; border-radius: 18px; font-size: 14px; color: var(--ink-2); }
 .dsh-fc-empty.dsh-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 380px; padding: 24px; text-align: center; font-size: 14px; color: var(--ink-2); }
 .dsh-fc-empty > .dsh-i { width: 26px; height: 26px; margin-bottom: 10px; color: var(--ink-3); }
@@ -184,7 +204,13 @@
 .dsh-fc-skr + .dsh-fc-skr { border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .dsh-fc-skr i { height: 13px; border-radius: 7px; background: var(--tile-3); animation: dsh-fc-pulse 0.9s ease-in-out infinite alternate; }
 .dsh-fc-skr i:last-child { margin-left: auto; }
-.dsh-fc-foot { margin: 26px 4px 0; font-size: 12px; line-height: 1.6; color: var(--ink-3); }
+.dsh-fc-foot { margin-top: 28px; text-align: center; font-size: 12px; color: var(--ink-3); }
+@media (max-width: 760px) { .dsh-fc-foot { margin-top: 20px; } }
+/* 手机顶上的日期和页名（样稿 m-head）；电脑上只留给读屏 / phone page head; screen readers only on desktop */
+.dsh-fc-mh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dsh-fc-mh p { font-size: 13px; color: var(--ink-2); }
+.dsh-fc-mh h1 { font-size: 34px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
+@media (max-width: 760px) { .dsh-fc-mh { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; padding: 6px 0 14px; } }
 
 /* ── 详情 / detail ── */
 .dsh-fc-det.dsh-tile { position: sticky; top: 88px; max-height: calc(100vh - 108px); padding: 20px 22px; overflow-y: auto; scrollbar-width: none; }
@@ -199,17 +225,20 @@
 .dsh-fc-fdh h2 + .dsh-link { margin-top: 6px; }
 .dsh-fc-fdh h2 { margin-top: 4px; font-size: 24px; line-height: 1.25; font-weight: 500; letter-spacing: -0.01em; }
 .dsh-fc-n { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 12px; }
-.dsh-fc-big { min-width: 0; }
+/* 首页影片（v2-misc.css）也用了 .dsh-fc-big，这里提高优先级把它的字号、行高、上边距挡掉 */
+/* The home film (v2-misc.css) reuses .dsh-fc-big: out-rank its size, line height and top margin here */
+.dsh-fc-n > .dsh-fc-big { min-width: 0; margin-top: 0; font-size: inherit; font-weight: 400; line-height: inherit; letter-spacing: normal; }
 .dsh-fc-big > :first-child { display: block; font-size: 60px; line-height: 1; font-weight: 500; letter-spacing: -0.045em; white-space: nowrap; }
 .dsh-fc-big > .dsh-word:first-child { font-size: 34px; line-height: 1.2; letter-spacing: -0.02em; white-space: normal; }
-.dsh-fc-big small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 22px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.dsh-fc-big small { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 22px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
 .dsh-fc-n.dsh-soon .dsh-fc-big > :first-child { color: var(--warn); }
+.dsh-fc-big > .dsh-in { animation: dsh-fc-valin 0.7s cubic-bezier(0.22, 1.3, 0.4, 1); }
+@keyframes dsh-fc-valin { 0% { opacity: 0; transform: translateY(-18px) scale(1.12); filter: blur(6px); } 60% { opacity: 1; filter: none; } }
 .dsh-fc-n dl { display: flex; gap: 26px; padding-bottom: 2px; }
 .dsh-fc-n dt { font-size: 13px; color: var(--ink-2); }
 .dsh-fc-n dd { margin-top: 2px; font-size: 22px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
 .dsh-fc-why { margin-top: 16px; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
 .dsh-fc-no { margin-top: 18px; padding: 16px 18px; border-radius: 18px; background: var(--tile-2); font-size: 14px; line-height: 1.55; color: var(--ink-2); }
-.dsh-fc-ai { margin-top: 12px; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
 
 /* 三种结果的尺子：左边一条刻度，数值落在哪一格，哪一格亮 / the scale: a ruler on the left, the hit zone lit */
 .dsh-fc-sc { position: relative; display: grid; gap: 4px; margin-top: 14px; padding-left: 78px; }
@@ -235,6 +264,7 @@
 .dsh-fc-sc.dsh-out .dsh-fc-z[aria-expanded="true"] p { display: block; }
 @media (hover: hover) { .dsh-fc-sc.dsh-out .dsh-fc-z:not(.dsh-hit):hover { opacity: 0.8; } }
 .dsh-fc-sc.dsh-out .dsh-fc-z.dsh-hit { background: var(--tile-3); }
+.dsh-fc-sc.dsh-go .dsh-fc-z { opacity: 1 !important; background: var(--tile-2) !important; }
 .dsh-fc-sr { position: absolute; left: 0; top: 0; bottom: 0; width: 78px; }
 .dsh-fc-sr::before { content: ''; position: absolute; right: 15px; top: 14px; bottom: 14px; width: 2px; border-radius: 1px; background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.2) 14%, rgba(255, 255, 255, 0.2) 86%, rgba(255, 255, 255, 0)); }
 .dsh-fc-mk { position: absolute; right: 31px; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; text-align: right; transition: top 0.85s cubic-bezier(0.3, 1.45, 0.5, 1); }
@@ -254,7 +284,7 @@
 .dsh-fc-dd > div + div { border-top: 1px solid var(--hair); }
 .dsh-fc-dd dt { color: var(--ink-2); }
 .dsh-fc-dd dd { color: rgba(245, 245, 247, 0.86); }
-.dsh-fc-m { margin-top: 12px; padding: 12px 6px 6px; border-radius: 18px; background: var(--tile-2); }
+.dsh-fc-m { margin-top: 10px; padding: 12px 6px 6px; border-radius: 18px; background: var(--tile-2); }
 .dsh-fc-m h3 { padding: 0 10px 4px; font-size: 14px; font-weight: 500; }
 .dsh-fc-m a { display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 8px 0 10px; border-radius: 13px; font-size: 14px; transition: background 0.15s; }
 .dsh-fc-m a:hover { background: var(--tile-3); }
@@ -285,6 +315,7 @@
 .dsh-fc-mo.dsh-pop-in .dsh-fc-mow span { height: 42px; font-size: 16px; }
 .dsh-fc-mo.dsh-pop-in .dsh-fc-mow .dsh-today::before { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
 .dsh-fc-mo.dsh-pop-in .dsh-fc-mod span { height: 26px; font-size: 13px; }
+.dsh-fc-mo.dsh-pop-in .dsh-fc-mow .dsh-hi::after { bottom: 3px; width: 4px; height: 4px; margin-left: -2px; }
 
 /* 1100–1279：月历收进按钮 / the mini month folds into the week label */
 @media (max-width: 1279px) {
@@ -310,8 +341,9 @@
   .dsh-fc-next { padding: 14px 16px 16px; border-radius: 24px; }
   .dsh-fc-nt b { font-size: 19px; }
   .dsh-fc-nc { font-size: 42px; }
-  .dsh-fc-nc:not(.dsh-soon) { font-size: 26px; letter-spacing: -0.02em; }
-  .dsh-fc-band.dsh-tile { padding: 10px 10px 12px; gap: 0; border-radius: 24px; }
+  .dsh-fc-nc:not(.dsh-soon) { font-size: 26px; }
+  .dsh-info .num.dsh-fc-nc:not(.dsh-soon) { letter-spacing: -0.02em; }
+  .dsh-fc-band.dsh-tile { padding: 10px 10px 12px; gap: 0; border-radius: 26px; }
   .dsh-fc-week { display: grid; grid-template-columns: minmax(0, 1fr); }
   .dsh-fc-bar { display: contents; }
   .dsh-fc-tz { display: none; }
@@ -409,6 +441,14 @@
 .dsh-fu-ad .dsh-tbtn { background: rgba(255, 255, 255, 0.1); }
 .dsh-fu-ad.dsh-on { background: var(--tile); }
 .dsh-fu-ad.dsh-on b { color: var(--ink); }
+/* 公开 / 收回的确认框（样稿 fu-ask）/ the publish confirm */
+.dsh-fu-ask { padding: 28px; }
+.dsh-fu-ask h2 { font-size: 22px; font-weight: 500; line-height: 1.3; }
+.dsh-fu-ask p { margin-top: 8px; color: var(--ink-2); }
+.dsh-fu-ask div { display: flex; gap: 10px; margin-top: 26px; }
+.dsh-fu-ask .dsh-tbtn { flex: 1; height: 50px; padding: 0 20px; border-radius: 25px; font-size: 15px; background: rgba(255, 255, 255, 0.1); }
+.dsh-fu-ask .dsh-tbtn.dsh-p { background: var(--violet); color: #fff; }
+.dsh-fu-ask .dsh-tbtn.dsh-p:hover { background: #6a35f5; }
 
 /* 一条线 / the axis */
 .dsh-fu-x.dsh-tile { padding: 26px 34px 22px; border-radius: 34px; }
@@ -419,7 +459,7 @@
 .dsh-fu-pin { position: absolute; bottom: 36px; width: 0; height: calc(34px + var(--k, 0) * 54px); z-index: calc(9 - var(--k, 0)); }
 .dsh-fu-pin > i { position: absolute; left: -1px; bottom: 0; top: 0; width: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.34); transition: background 0.2s; }
 .dsh-fu-pin > i::after { content: ''; position: absolute; left: -6px; bottom: 0; width: 14px; height: 14px; border-radius: 50%; background: #f5f5f7; box-shadow: 0 0 0 4px var(--tile); transition: box-shadow 0.2s; }
-.dsh-fu-pb { position: absolute; left: 0; bottom: 100%; display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 15px 0 9px; border-radius: 23px; background: var(--tile-3); white-space: nowrap; transform: translateX(-50%); transition: background 0.2s, box-shadow 0.2s; }
+.dsh-fu-pb { position: absolute; left: 0; bottom: 100%; display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 15px 0 9px; border-radius: 23px; background: var(--tile-3); white-space: nowrap; transform: translateX(-50%); transition: background 0.2s, box-shadow 0.2s, transform 0.3s var(--ease-out); }
 .dsh-fu-pb > span:last-child { display: flex; align-items: baseline; gap: 8px; }
 .dsh-fu-pb b { font-size: 15px; font-weight: 500; }
 .dsh-fu-pb em { font-style: normal; font-size: 15px; font-weight: 500; color: var(--ink-2); }
@@ -489,7 +529,8 @@
 .dsh-fu-0 b { margin-top: 12px; font-size: 18px; font-weight: 500; }
 .dsh-fu-0 p { margin-top: 4px; color: var(--ink-2); }
 .dsh-fu-0 .dsh-tbtn { margin-top: 20px; }
-.dsh-fu-eic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--tile-3); color: var(--ink-2); }
+.dsh-fu-eic { display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink); }
+.dsh-fu-eic .dsh-i { width: 20px; height: 20px; stroke-width: 1.7; }
 .dsh-fu-sk { display: block; align-self: stretch; height: 330px; border-radius: 22px; background: var(--tile-2); animation: dsh-fc-pulse 1.2s ease-in-out infinite alternate; }
 
 /* 手机：一行一个品种，点开原地展开 / phones: one row per symbol, expands in place */
@@ -551,6 +592,7 @@
 .dsh-nt-h { display: flex; align-items: center; gap: 16px; min-height: 48px; margin: 14px 2px 20px; }
 .dsh-nt-h h1 { font-size: 34px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; }
 .dsh-nt-h p { padding-top: 8px; color: var(--ink-2); }
+.dsh-nt-h p b { font-weight: inherit; color: var(--ink); }
 .dsh-nt-h .dsh-tbtn { margin-left: auto; height: 44px; padding: 0 20px; font-size: 14px; background: var(--tile-2); }
 .dsh-nt-h .dsh-tbtn[disabled] { opacity: 0.5; }
 .dsh-nt-err { margin: -6px 2px 16px; padding: 12px 16px; border-radius: 16px; background: var(--down-wash); color: var(--down); font-size: 14px; }
@@ -558,8 +600,8 @@
 .dsh-nt-pin { display: inline-flex; align-items: center; flex: none; height: 24px; padding: 0 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.12); color: var(--ink); font-size: 12px; font-weight: 400; }
 .dsh-nt-m { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; color: var(--ink-2); }
 .dsh-nt-m .dsh-nt-dot { margin: 0 -5px 0 0; }
-.dsh-nt-eic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--tile-3); color: var(--ink-2); }
-.dsh-nt-eic svg { width: 28px; height: 28px; }
+.dsh-nt-eic { display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink); }
+.dsh-nt-eic svg { width: 20px; height: 20px; }
 
 /* 头条：封面按原比例，不裁 / the lead card: the cover keeps its own ratio */
 .dsh-nt-lead.dsh-tile { display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); align-items: center; gap: 44px; padding: 14px 52px 14px 14px; border-radius: 34px; }
@@ -567,8 +609,8 @@
 .dsh-nt-cv { display: block; overflow: hidden; border-radius: 24px; }
 .dsh-nt-cv img { display: block; width: 100%; height: auto; transition: transform 0.6s var(--ease-out); }
 .dsh-nt-lead:hover .dsh-nt-cv img { transform: scale(1.02); }
-.dsh-nt-lead h2 { margin-top: 18px; font-size: 36px; font-weight: 500; line-height: 1.25; letter-spacing: -0.02em; }
-.dsh-nt-lead h2 + p { margin-top: 14px; font-size: 16px; line-height: 1.7; color: var(--ink-2); }
+.dsh-nt-lead h2 { margin-top: 18px; font-size: 36px; font-weight: 500; line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
+.dsh-nt-lead h2 + p { margin-top: 14px; font-size: 16px; line-height: 1.7; color: var(--ink-2); text-wrap: pretty; }
 .dsh-nt-go { display: inline-flex; align-items: center; gap: 2px; margin-top: 26px; font-size: 15px; color: var(--violet-hi); }
 .dsh-nt-go .dsh-i { width: 17px; height: 17px; transition: transform 0.2s var(--ease-out); }
 .dsh-nt-lead:hover .dsh-nt-go .dsh-i { transform: translateX(3px); }
@@ -594,7 +636,7 @@
 .dsh-nt-t { min-width: 0; }
 .dsh-nt-t b { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 500; line-height: 1.4; }
 .dsh-nt-t b > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-.dsh-nt-t small { display: block; margin-top: 5px; font-size: 14px; line-height: 1.6; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.dsh-nt-t small { display: block; margin-top: 5px; font-size: 14px; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
 .dsh-nt-r:not(.dsh-new) .dsh-nt-t b { color: rgba(245, 245, 247, 0.86); }
 .dsh-nt-th { display: block; width: 128px; height: 72px; border-radius: 14px; overflow: hidden; background: #000; }
 .dsh-nt-th img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -609,16 +651,17 @@
 .dsh-nt-d.dsh-pub { grid-template-columns: 1fr minmax(0, 760px) 1fr; }
 .dsh-nt-rail, .dsh-nt-o { position: sticky; top: 104px; align-self: start; }
 .dsh-nt-rail .dsh-link { display: inline-flex; align-items: center; gap: 2px; height: 44px; font-size: 15px; }
-.dsh-nt-rail .dsh-i { width: 18px; height: 18px; }
 .dsh-nt-o { justify-self: end; width: 100%; max-width: 270px; padding-top: 8px; }
 .dsh-nt-a { min-width: 0; }
-.dsh-nt-a h1 { font-size: 44px; font-weight: 500; line-height: 1.22; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.dsh-nt-a h1 { font-size: 44px; font-weight: 500; line-height: 1.22; letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
+/* 以「开头的标题把引号挂到左边，字和正文对齐（样稿 .is-hang）/ titles opening with 「 hang the bracket so the text lines up (sample .is-hang) */
+.dsh-nt .dsh-hang { text-indent: -0.46em; }
 .dsh-nt-a > .dsh-nt-m { margin-top: 18px; min-height: 40px; }
 .dsh-nt-cp { display: inline-flex; align-items: center; gap: 7px; height: 40px; margin-left: auto; padding: 0 14px; border-radius: 20px; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
 .dsh-nt-cp:hover { background: var(--tile-2); color: var(--ink); }
 .dsh-nt-cp .dsh-i { width: 17px; height: 17px; }
 .dsh-nt-cp.dsh-ok { color: var(--ink); }
-.dsh-nt-s { margin-top: 18px; font-size: 20px; line-height: 1.65; color: var(--ink); }
+.dsh-nt-s { margin-top: 18px; font-size: 20px; line-height: 1.65; color: var(--ink); text-wrap: pretty; }
 .dsh-nt-f { position: relative; display: grid; place-items: center; width: 100%; margin-top: 30px; border-radius: 28px; overflow: hidden; cursor: zoom-in; }
 .dsh-nt-f .dsh-nt-i { display: block; width: 100%; max-width: 100%; height: auto; }
 .dsh-nt-f.dsh-tall { padding: 26px; background: #000; }
@@ -627,7 +670,7 @@
 /* 正文：沿用 ann-rich 的结构和颜色类，只把字号、行距、颜色换成 2.0 / body: ann-rich structure, 2.0 type */
 .dsh-nt-b { margin-top: 34px; }
 .dsh-nt-b .ann-rich { font-size: 17px; line-height: 1.8; color: rgba(245, 245, 247, 0.84); }
-.dsh-nt-b .ann-rich p { margin: 16px 0; }
+.dsh-nt-b .ann-rich p { margin: 16px 0; text-wrap: pretty; }
 .dsh-nt-b .ann-rich h2 { margin: 38px 0 10px; font-size: 23px; line-height: 1.4; color: var(--ink); }
 .dsh-nt-b .ann-rich h3 { margin: 30px 0 8px; font-size: 19px; color: var(--ink); }
 .dsh-nt-b .ann-rich > :first-child { margin-top: 0; }
@@ -635,7 +678,7 @@
 .dsh-nt-b .ann-rich a { color: #b3a8ff; text-decoration-color: rgba(179, 168, 255, 0.4); text-underline-offset: 4px; }
 .dsh-nt-b .ann-rich a:hover { text-decoration-color: currentColor; }
 .dsh-nt-b .ann-rich blockquote { margin: 26px 0; padding: 18px 22px; border: 0; border-radius: 20px; background: var(--tile); color: var(--ink); font-size: 16px; line-height: 1.7; }
-.dsh-nt-b .ann-rich li { padding-left: 28px; }
+.dsh-nt-b .ann-rich li { padding-left: 28px; line-height: inherit; }
 .dsh-nt-b .ann-rich ul > li::before { left: 6px; top: 0.82em; width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); }
 .dsh-nt-b .ann-rich ol > li { padding-left: 28px; }
 .dsh-nt-b .ann-rich ol > li::before { left: 3px; content: counter(ann-ol); font-weight: 400; color: var(--ink-2); }
@@ -658,7 +701,9 @@
 /* 看大图 / full-size view */
 .dsh-if-dlg.dsh-nt-z { border-radius: 24px; background: #000; }
 .dsh-nt-z img { display: block; width: 100%; height: auto; max-height: calc(100vh - 24px); object-fit: contain; }
-.dsh-nt-z .dsh-if-x { position: absolute; right: 14px; top: 14px; background: rgba(0, 0, 0, 0.5); color: #fff; }
+.dsh-nt-z .dsh-if-x { position: absolute; z-index: 1; right: 14px; top: 14px; }
+.dsh-if-dlg.dsh-nt-z { box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
+.dsh-nt-z::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); pointer-events: none; }
 
 @media (max-width: 1240px) {
   .dsh-nt { --col: 130px; }

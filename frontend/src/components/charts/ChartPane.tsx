@@ -800,7 +800,7 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
       {!hasData && <div className="term-chart-empty">{t('charts.empty')}</div>}
 
       {/* 主图状态行：品种 · 周期 · OHLC · 涨跌（多图时品种名就是这一格的标题）/ main status line (the cell's title in a multi-chart grid) */}
-      <ChartLegend store={engine.ohlcStore} symbol={symbol} interval={interval} chartType={chartType} decimals={decimals} legend={legend} colors={env.dirColors} />
+      <ChartLegend store={engine.ohlcStore} symbol={symbol} interval={interval} chartType={chartType} decimals={decimals} legend={legend} colors={env.dirColors} latin={!env.pro} />
       {/* 对比品种的图例行（主图状态行下面；pane 模式的在自己窗格顶上）/ compare legend rows */}
       <CompareLegend compare={compare} boxes={paneBoxes} onToggle={cmpToggle} onRemove={cmpRemove} onSettings={cmpSettings} />
       {/* 买卖按钮（桌面，或手机全屏横屏时）/ buy & sell buttons (desktop, or phone fullscreen) */}

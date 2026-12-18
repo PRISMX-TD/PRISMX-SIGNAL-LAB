@@ -15,6 +15,7 @@ import type { LuckyDraw, LuckyFulfillment } from '../api/luckyTypes'
 import { localizeApiError, parseTime } from '../api/utils'
 import { LOCALE_TAG, currentLang } from '../i18n'
 import PrizeSlip2 from '../components/ar2b/PrizeSlip2'
+import PrizeTile from '../components/ar2b/PrizeTile'
 import Ic from '../components/dash2/Ic'
 import { wonDraws } from '../utils/luckyView'
 import { onRovingKeyDown } from '../utils/rovingTabs'
@@ -88,10 +89,10 @@ export default function LuckyPrizesPage() {
   // its claim progress. Filtering, grouping and claiming are unchanged.
   return (
     <div className="dsh dsh-ab dsh-lz dsh-lz-mp">
-      <Link to="/lucky" className="dsh-cz-back"><Ic n="left" />{t('lucky.title')}</Link>
+      <Link to="/lucky" className="dsh-cz-back"><Ic n="left" />{t('ar2b.l.back')}</Link>
       <header className="dsh-lz-mp-h">
         <div>
-          <h2>{t('lucky.myPrizes')}{draws && <span className="dsh-lz-mp-n num">{won.length}</span>}</h2>
+          <h2>{t('lucky.myPrizes')}</h2>
           <p>{t('lucky.prizesSub')}</p>
         </div>
         {draws && (
@@ -120,6 +121,7 @@ export default function LuckyPrizesPage() {
 
           {shown.length === 0 ? (
             <div className="dsh-lz-empty">
+              <PrizeTile kind="none" proDays={null} imageUrl={null} color="" size={64} />
               <p>{t('lucky.noPrizes')}</p>
               <small>{t('lucky.noPrizesHint')}</small>
             </div>
@@ -127,7 +129,6 @@ export default function LuckyPrizesPage() {
             <section key={`${g.key}-${gi}`} className="dsh-lz-day">
               <header>
                 <b>{g.label}</b>
-                <span className="num">{g.sub}</span>
                 <span className="num">{t('lucky.dayCount', { n: g.items.length })}</span>
               </header>
               <ul className="dsh-lz-slips">

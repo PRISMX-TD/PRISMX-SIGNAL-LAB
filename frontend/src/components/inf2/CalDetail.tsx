@@ -6,17 +6,17 @@
 // big figure (a countdown before release, the actual after), consensus and previous beside it; with an
 // AI preview, why it matters, the three-outcome scale (consensus in the middle, previous and actual in
 // their zones), background and watch points; and the user's positions it touches.
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { EconGroup, EconOutcome, EconPreviewContent } from '../../api/econTypes'
 import type { Position } from '../../api/types'
 import { displaySymbol, fmtLots } from '../../api/utils'
-import { filled, fmtNum, type Row } from '../admin/econ/econShared'
+import { filled, type Row } from '../admin/econ/econShared'
 import SymbolLogo, { CurrencyFlag } from '../charts/pro/SymbolLogo'
 import { fmtMoney, toneOf } from '../dash2/data'
 import Ic from '../dash2/Ic'
-import { CCY_SYM, Cd, Imp, Tri, atMs, compare, type CalState } from './calKit'
+import { CCY_SYM, Cd, Imp, Tri, atMs, fmtN, compare, type CalState } from './calKit'
 
 const OUTCOMES: EconOutcome[] = ['above', 'inline', 'below']
 const CCY = new Set(['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'AUD', 'NZD', 'CAD', 'CNY', 'CNH', 'HKD', 'SGD', 'SEK', 'NOK', 'MXN', 'ZAR', 'TRY', 'KRW', 'INR'])
@@ -24,12 +24,16 @@ const CCY = new Set(['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'AUD', 'NZD', 'CAD', 'CN
 function AssetLogo({ a }: { a: string }) {
   const up = a.toUpperCase()
   if (CCY.has(up)) return <CurrencyFlag currency={up} size={18} />
-  return <SymbolLogo symbol={up === 'XAU' ? 'XAUUSD' : up === 'XAG' ? 'XAGUSD' : up} size={18} />
+  return <SymbolLogo symbol={ASSET_SYM[up] ?? up} size={18} />
 }
+// 预案里的指数、商品代码 → 我们图表里的品种（拿它的图标）/ preview asset codes → our chart symbols (for the logo)
+const ASSET_SYM: Record<string, string> = { XAU: 'XAUUSD', XAG: 'XAGUSD', OIL: 'USOIL', SPX: 'US500', NDX: 'NAS100', DJI: 'US30', DAX: 'GER40', N225: 'JP225', HSI: 'HK50', BTC: 'BTCUSD', ETH: 'ETHUSD' }
+// 上 / 下：竖直的箭头（样稿 .ad）/ vertical arrows as in the sample
+const ARROW = { up: 'M12 19V5.5M6.5 11 12 5.5 17.5 11', down: 'M12 5v13.5M6.5 13 12 18.5 17.5 13' }
 
 /* ───────── 三种结果的尺子 / the three-outcome scale ───────── */
 
-function Scale({ c, g, row, done, zh }: { c: EconPreviewContent; g: EconGroup; row: Row; done: boolean; zh: boolean }) {
+function Scale({ c, g, row, done, zh, fresh }: { c: EconPreviewContent; g: EconGroup; row: Row; done: boolean; zh: boolean; fresh?: boolean }) {
   const { t } = useTranslation()
   const basis = c.basis ?? 'consensus'
   const v = row.v
@@ -42,6 +46,11 @@ function Scale({ c, g, row, done, zh }: { c: EconPreviewContent; g: EconGroup; r
   const [tops, setTops] = useState<Record<string, number>>({})
   const prevZone = basis === 'consensus' && v ? compare(v.previous, v.consensus) : null
   const actual = hit && v && filled(v.actual) ? v.actual : null
+  // 刚公布的那一刻：公布值从「预期」那一点出发，落到命中的那一格 / just released: the actual drops from the consensus mark into its zone
+  const [go, setGo] = useState(false)
+  const landed = !!fresh && actual != null
+  useLayoutEffect(() => { if (landed) setGo(true) }, [landed])
+  useEffect(() => { if (!go) return; const id = window.setTimeout(() => setGo(false), 260); return () => window.clearTimeout(id) }, [go])
 
   const lay = useCallback(() => {
     const el = box.current
@@ -74,7 +83,7 @@ function Scale({ c, g, row, done, zh }: { c: EconPreviewContent; g: EconGroup; r
   const onKey = (o: EconOutcome) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(o) } }
 
   return (
-    <section ref={box} className={`dsh-fc-sc${hit ? ' dsh-out' : ''}${mid == null ? ' dsh-bare' : ''}`} aria-label={t('inf2.cal.threeWays')}>
+    <section ref={box} className={`dsh-fc-sc${hit ? ' dsh-out' : ''}${mid == null ? ' dsh-bare' : ''}${go ? ' dsh-go' : ''}`} aria-label={t('inf2.cal.threeWays')}>
       {OUTCOMES.map((o) => {
         const s = c.scenarios[o]
         const isHit = hit === o
@@ -88,7 +97,7 @@ function Scale({ c, g, row, done, zh }: { c: EconPreviewContent; g: EconGroup; r
           >
             <h3>
               {word(o)}
-              {mid != null && o !== 'inline' && <small className="num">{o === 'above' ? '> ' : '< '}{fmtNum(mid, v?.unit)}</small>}
+              {mid != null && o !== 'inline' && <small className="num">{o === 'above' ? '＞ ' : '＜ '}{fmtN(mid, v?.unit, v)}</small>}
               {isHit && <em>{t('inf2.cal.hit')}</em>}
             </h3>
             {s.impacts.length > 0 && (
@@ -96,11 +105,10 @@ function Scale({ c, g, row, done, zh }: { c: EconPreviewContent; g: EconGroup; r
                 {s.impacts.map((im) => (
                   <li key={im.asset} className="dsh-fc-as">
                     <span className="dsh-fc-al"><AssetLogo a={im.asset} /></span>
-                    {im.asset}
+                    {t(`inf2.cal.asset.${im.asset}`, { defaultValue: im.asset })}
                     <span className={`dsh-fc-ad ${im.direction === 'bullish' ? 'dsh-is-up' : im.direction === 'bearish' ? 'dsh-is-down' : ''}`}>
-                      {im.direction !== 'neutral' && <Ic n={im.direction === 'bullish' ? 'up' : 'down'} />}
-                      <span className="sr-only">{t(im.direction === 'bullish' ? 'inf2.cal.bull' : im.direction === 'bearish' ? 'inf2.cal.bear' : 'inf2.cal.flatDir')}</span>
-                      {t(`econ.strength.${im.strength}`)}
+                      {im.direction !== 'neutral' && <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ARROW[im.direction === 'bullish' ? 'up' : 'down']} /></svg>}
+                      {im.direction === 'neutral' ? t('inf2.cal.small') : <><span className="sr-only">{t(im.direction === 'bullish' ? 'inf2.cal.bull' : 'inf2.cal.bear')}</span>{t(`econ.strength.${im.strength}`)}</>}
                     </span>
                   </li>
                 ))}
@@ -113,16 +121,16 @@ function Scale({ c, g, row, done, zh }: { c: EconPreviewContent; g: EconGroup; r
       {mid != null && (
         <div className="dsh-fc-sr" aria-hidden="true">
           <span className="dsh-fc-mk dsh-c" style={{ top: tops.c } as CSSProperties} hidden={hit === 'inline' && actual != null}>
-            <b className="num">{fmtNum(mid, v?.unit)}</b><small>{midLabel}</small>
+            <b className="num">{fmtN(mid, v?.unit, v)}</b><small>{midLabel}</small>
           </span>
           {prevZone && prevZone !== 'inline' && v && (
             <span className="dsh-fc-mk dsh-p" style={{ top: tops.p } as CSSProperties} hidden={actual != null && prevZone === hit && Number(actual) === Number(v.previous)}>
-              <b className="num">{fmtNum(v.previous, v.unit)}</b><small>{t('econ.previous')}</small>
+              <b className="num">{fmtN(v.previous, v.unit, v)}</b><small>{t('econ.previous')}</small>
             </span>
           )}
           {actual != null && (
-            <span className="dsh-fc-mk dsh-a" style={{ top: tops.a } as CSSProperties}>
-              <b className="num">{fmtNum(actual, v?.unit)}</b><small>{t('econ.actual')}</small>
+            <span className="dsh-fc-mk dsh-a" style={{ top: go ? tops.c : tops.a, transition: go ? 'none' : undefined } as CSSProperties}>
+              <b className="num">{fmtN(actual, v?.unit, v)}</b><small>{t('econ.actual')}</small>
             </span>
           )}
         </div>
@@ -133,7 +141,7 @@ function Scale({ c, g, row, done, zh }: { c: EconPreviewContent; g: EconGroup; r
 
 /* ───────── 详情 / the detail ───────── */
 
-export default function CalDetail({ g, rows, state, now, zh, when, title, mine, inDlg, close }: {
+export default function CalDetail({ g, rows, state, now, zh, when, title, mine, inDlg, close, fresh }: {
   g: EconGroup
   rows: Row[]
   state: CalState
@@ -145,6 +153,8 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
   mine: Position[]
   inDlg: boolean
   close?: ReactNode
+  /** 刚公布：数字落下来、尺子上的点飞过去 / just released: the figure lands and the mark flies */
+  fresh?: boolean
 }) {
   const { t } = useTranslation()
   const c = g.preview?.status === 'ok' ? g.preview.content : null
@@ -167,7 +177,7 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
   else if (!v || !filled(v.actual)) big = <><b className="dsh-word">{t('dash2.cal.ended')}</b><small>{valued ? t('inf2.cal.noActual') : t('inf2.cal.noFigure')}</small></>
   else big = (
     <>
-      <b className="num">{fmtNum(v.actual, v.unit)}</b>
+      <b className={`num${fresh ? ' dsh-in' : ''}`}>{fmtN(v.actual, v.unit, v)}</b>
       <small>
         {row.label}
         {res && <span className="dsh-fc-tag dsh-hit"><Tri o={res} />{t(`econ.scenario.${g.outcome?.basis ?? 'consensus'}.${res}`)}</span>}
@@ -183,7 +193,7 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
         <div>
           <p className="dsh-fc-fk">
             {g.currency && <CurrencyFlag currency={g.currency} size={18} />}
-            <span>{ccy}</span>
+            <span>{t(`inf2.cal.geo.${g.country}`, { defaultValue: ccy })}</span>
             <Imp n={g.importance} label={t(`econ.level.${Math.max(1, Math.min(3, g.importance))}`)} />
             <span>{t(`econ.level.${Math.max(1, Math.min(3, g.importance))}`)}</span>
             <span className="num">{when}</span>
@@ -198,12 +208,20 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
         <div className="dsh-fc-big">{big}</div>
         {valued && v && (
           <dl className="num">
-            <div><dt>{t('econ.consensus')}</dt><dd>{fmtNum(v.consensus, v.unit) || '—'}</dd></div>
-            <div><dt>{t('econ.previous')}</dt><dd>{fmtNum(v.previous, v.unit) || '—'}</dd></div>
+            <div><dt>{t('econ.consensus')}</dt><dd>{fmtN(v.consensus, v.unit, v) || '—'}</dd></div>
+            <div><dt>{t('econ.previous')}</dt><dd>{fmtN(v.previous, v.unit, v) || '—'}</dd></div>
           </dl>
         )}
       </div>
 
+      {c ? (
+        <>
+          <p className="dsh-fc-why">{zh ? c.why_zh : c.why_en}</p>
+          {row && <Scale c={c} g={g} row={row} done={state === 'done'} zh={zh} fresh={fresh} />}
+        </>
+      ) : null}
+
+      {/* 弹窗里「同时公布」的那几项：排在尺子后面、背景前面（和样稿一样）/ the "also out" table sits after the scale */}
       {inDlg && others.length > 0 && (
         <table className="dsh-fc-ft num">
           <thead><tr><th>{t('inf2.cal.alsoOut')}</th><th>{t('econ.actual')}</th><th>{t('econ.consensus')}</th><th>{t('econ.previous')}</th></tr></thead>
@@ -213,9 +231,9 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
               return (
                 <tr key={r.v?.measure ?? r.label}>
                   <th>{r.label}</th>
-                  <td>{state === 'done' && filled(r.v?.actual) ? <>{fmtNum(r.v?.actual, r.v?.unit)}{o && <Tri o={o} label={t(`econ.scenario.consensus.${o}`)} />}</> : '—'}</td>
-                  <td>{fmtNum(r.v?.consensus, r.v?.unit) || '—'}</td>
-                  <td>{fmtNum(r.v?.previous, r.v?.unit) || '—'}</td>
+                  <td>{state === 'done' && filled(r.v?.actual) ? <>{fmtN(r.v?.actual, r.v?.unit, r.v)}{o && <Tri o={o} label={t(`econ.scenario.consensus.${o}`)} />}</> : '—'}</td>
+                  <td>{fmtN(r.v?.consensus, r.v?.unit, r.v) || '—'}</td>
+                  <td>{fmtN(r.v?.previous, r.v?.unit, r.v) || '—'}</td>
                 </tr>
               )
             })}
@@ -225,15 +243,12 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
 
       {c ? (
         <>
-          <p className="dsh-fc-why">{zh ? c.why_zh : c.why_en}</p>
-          {row && <Scale c={c} g={g} row={row} done={state === 'done'} zh={zh} />}
           {((zh ? c.background_zh : c.background_en) || (zh ? c.watch_zh : c.watch_en)) && (
             <dl className="dsh-fc-dd">
               {(zh ? c.background_zh : c.background_en) && <div><dt>{t('econ.background')}</dt><dd>{zh ? c.background_zh : c.background_en}</dd></div>}
               {(zh ? c.watch_zh : c.watch_en) && <div><dt>{t('econ.watch')}</dt><dd>{zh ? c.watch_zh : c.watch_en}</dd></div>}
             </dl>
           )}
-          <p className="dsh-fc-ai">{t('econ.aiNote')}</p>
         </>
       ) : (
         <p className="dsh-fc-no">
@@ -243,7 +258,7 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
 
       {mine.length > 0 && state !== 'off' && g.importance > 1 && (
         <section className="dsh-fc-m">
-          <h3>{t('inf2.cal.mineHead', { n: mine.length, ccy })}</h3>
+          <h3>{t('inf2.cal.mineHead', { n: mine.length, ccy: t(`inf2.cal.asset.${g.currency ?? ''}`, { defaultValue: ccy }) })}</h3>
           {mine.map((p, i) => (
             <Link key={`${p.ticket ?? i}`} to="/orders" state={{ tab: 'positions' }}>
               <SymbolLogo symbol={p.symbol} size={22} />

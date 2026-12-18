@@ -12,7 +12,9 @@ import Ic from '../dash2/Ic'
 
 type Probe = { label: string; value: string; ok: boolean | null }
 
-export default function PushCheck({ onClose }: { onClose: () => void }) {
+// bad：这台设备还收不到（标题换成「为什么收不到」）；dev：这台设备叫什么，写在标题下面
+// bad: this device can't receive yet (title becomes "why nothing arrives"); dev: the device name under the title
+export default function PushCheck({ onClose, bad = false, dev = '' }: { onClose: () => void; bad?: boolean; dev?: string }) {
   const { t } = useTranslation()
   const [probes, setProbes] = useState<Probe[] | null>(null)
   const [lastPush, setLastPush] = useState<string | null>(null)
@@ -89,11 +91,12 @@ export default function PushCheck({ onClose }: { onClose: () => void }) {
   return (
     <div className="dsh-ac-dl dsh-ac-dg">
       <header>
-        <h2>{t('account.notifDiagTitle')}</h2>
+        <h2>{bad ? t('acc2.n.whyT') : t('acc2.n.testT')}</h2>
         <button type="button" className="dsh-a2-x" onClick={onClose} aria-label={t('common.close')}><Ic n="x" /></button>
       </header>
+      {dev && <p className="dsh-ac-dn">{dev}</p>}
       {probes == null ? (
-        <p className="dsh-ac-dn">{t('common.loading')}</p>
+        <p className="dsh-ac-dn dsh-ac-ld">{t('common.loading')}</p>
       ) : (
         <ol>
           {rows.map((p, i) => (
@@ -105,10 +108,10 @@ export default function PushCheck({ onClose }: { onClose: () => void }) {
           ))}
         </ol>
       )}
-      <p className={'dsh-ac-rs' + (testMsg && !testMsg.ok ? ' dsh-is-warn' : '')} role="status">{testMsg?.text ?? ''}</p>
+      <p className={'dsh-ac-rs' + (testMsg && !testMsg.ok ? ' dsh-is-warn' : '')} role="status">{testMsg?.text ?? (bad ? '' : t('acc2.n.testHint'))}</p>
       <button type="button" className="dsh-btn dsh-primary" onClick={() => void sendTest()} disabled={testing}>
         {testing ? <i className="dsh-a2-spin" aria-hidden="true" /> : null}
-        {t('account.notifDiagSendTest')}
+        {testMsg ? t('acc2.n.sendAgain') : t('acc2.n.sendTest')}
       </button>
     </div>
   )

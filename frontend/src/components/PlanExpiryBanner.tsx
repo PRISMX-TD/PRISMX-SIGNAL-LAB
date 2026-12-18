@@ -173,7 +173,7 @@ export default function PlanExpiryBanner() {
   }
 
   return (
-    <div className={`mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6`}>
+    <div className="v2-wrap pt-4">
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border px-4 py-2.5 text-xs ${tone}`}>
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot} ${urgent ? 'animate-pulse' : ''}`} />
         <span className="font-semibold">{headline}</span>

@@ -19,7 +19,7 @@ export function fmtVol(v: number): string {
   return String(Math.round(v))
 }
 
-function ChartLegend({ store, symbol, interval, chartType, decimals, legend, colors }: {
+function ChartLegend({ store, symbol, interval, chartType, decimals, legend, colors, latin = false }: {
   store: OhlcStore
   symbol: string
   interval: string
@@ -27,6 +27,8 @@ function ChartLegend({ store, symbol, interval, chartType, decimals, legend, col
   decimals: number
   legend: ChartPrefs['legend']
   colors: { up: string; down: string }
+  // 2.0 经典版：读数用 O H L C 字母、价格带千分位（样稿 .ch-leg）/ 2.0 classic: O H L C letters, grouped prices
+  latin?: boolean
 }) {
   const { t } = useTranslation()
   const row = useOhlc(store)
@@ -44,7 +46,8 @@ function ChartLegend({ store, symbol, interval, chartType, decimals, legend, col
     return () => { ro.disconnect(); host.style.removeProperty('--status-h') }
   }, [shown])
   if (!shown) return null
-  const f = (v: number) => v.toFixed(decimals)
+  const f = (v: number) => (latin ? v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : v.toFixed(decimals))
+  const lab = (k: 'o' | 'h' | 'l' | 'c') => (latin ? k.toUpperCase() : t(`charts.legend.${k}`))
   const base = row ? (row.prev ?? row.o) : null
   const chg = row && base != null ? row.c - base : null
   const pct = chg != null && base ? (chg / base) * 100 : null
@@ -60,10 +63,10 @@ function ChartLegend({ store, symbol, interval, chartType, decimals, legend, col
       )}
       {row && legend.ohlc && (
         <span className="term-status-ohlc" style={{ color: col }}>
-          <em>{t('charts.legend.o')}</em>{f(row.o)}
-          <em>{t('charts.legend.h')}</em>{f(row.h)}
-          <em>{t('charts.legend.l')}</em>{f(row.l)}
-          <em>{t('charts.legend.c')}</em>{f(row.c)}
+          <em>{lab('o')}</em>{f(row.o)}
+          <em>{lab('h')}</em>{f(row.h)}
+          <em>{lab('l')}</em>{f(row.l)}
+          <em>{lab('c')}</em>{f(row.c)}
         </span>
       )}
       {row && legend.change && chg != null && (

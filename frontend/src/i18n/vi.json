@@ -160,7 +160,7 @@
     "prPerMonth": "tháng",
     "faqTitle": "Những câu hỏi bạn có thể có",
     "faq1q": "Tiền của tôi có an toàn không? Các bạn có đụng vào tiền của tôi không?",
-    "faq1a": "Không, và chúng tôi cũng không thể. Tiền của bạn nằm trong tài khoản đứng tên bạn tại sàn đối tác; PRISMX không bao giờ nắm giữ. Trình kết nối của chúng tôi chỉ làm đúng một việc: gửi các lệnh bạn đã xác nhận tới MT5 chạy trên máy của bạn. Bạn có thể ngắt kết nối hoặc đặt lại token bất cứ lúc nào.",
+    "faq1a": "Không, và cũng không thể. Tiền của bạn luôn nằm trong tài khoản môi giới đứng tên bạn. Signal Lab không giữ tiền và không có quyền rút tiền. Chúng tôi chỉ chuyển các lệnh bạn đã xác nhận tới sàn, và bạn có thể ngắt kết nối bất cứ lúc nào trong mục \"Kết nối MT5\".",
     "faq2q": "Đây có phải robot giao dịch tự động (EA) không? Nó có tự giao dịch sau lưng tôi không?",
     "faq2a": "Không. PRISMX không quyết định thay bạn: mọi lệnh đều cần bạn xác nhận rõ ràng trước khi gửi. Điều nó giải quyết là mọi thứ sau khi xác nhận: tính khối lượng, đặt SL/TP, tốc độ khớp lệnh và xác nhận kết quả.",
     "faq3q": "Dữ liệu thứ hạng và huy hiệu có thật không? Làm sao chống gian lận?",
@@ -168,11 +168,11 @@
     "faq4q": "Tôi hoàn toàn là người mới. Tôi có dùng được không?",
     "faq4a": "Được. Người mới có lẽ còn được lợi nhiều nhất. Bạn không cần biết đọc biểu đồ hay chỉ báo: mỗi tín hiệu đều có kế hoạch hoàn chỉnh, và bạn có thể tính khối lượng đơn giản theo \"bao nhiêu % tài khoản tôi chấp nhận rủi ro\". Chúng tôi khuyên bạn bắt đầu với tài khoản demo.",
     "faq5q": "Tôi cần gì để kết nối?",
-    "faq5a": "Ba thứ: 1) một tài khoản MT5 tại sàn đối tác MakeCapital (thực hoặc demo, mở trong vài phút); 2) một máy tính Windows chạy MT5, luôn bật và có mạng; 3) một tài khoản PRISMX. Điện thoại có thể theo dõi tín hiệu và gửi lệnh từ bất cứ đâu; lệnh được thực thi trên MT5 của máy tính đó.",
+    "faq5a": "Hai thứ: ① một tài khoản MT5 ở sàn đối tác Make Capital, thật hay demo đều được, mở trong vài phút; ② một tài khoản Signal Lab. Nhập số tài khoản và mật khẩu trong mục \"Kết nối MT5\" là kết nối xong. Không cần cài phần mềm, cũng không cần để máy tính luôn bật.",
     "faq6q": "Lệnh tôi tự đặt trong MT5 có được tính vào thứ hạng không?",
     "faq6a": "Không. Chỉ lệnh thực đặt qua nền tảng mới được tính vào thứ hạng, huy hiệu, bảng xếp hạng và cuộc thi. Nhờ vậy mọi thành tích đều có thể kiểm chứng: mỗi lệnh ứng với một lệnh thực trên nền tảng. Lệnh demo chỉ được tính cho duy nhất điều kiện dành cho người mới \"Bước đầu\".",
     "faq7q": "Hiện tại có mất phí gì không?",
-    "faq7a": "FREE miễn phí vĩnh viễn (tín hiệu trễ cùng lịch sử công khai, để bạn kiểm chứng chúng tôi). PRO là gói đăng ký: xem mục bảng giá trên trang này để biết giá hiện tại, gói năm tiết kiệm hơn, chấp nhận USDT. Mọi thay đổi giá đều được thông báo trước.",
+    "faq7a": "FREE miễn phí mãi mãi (tín hiệu trễ + hồ sơ công khai, để bạn kiểm chứng chúng tôi). PRO theo gói đăng ký, giá mới nhất xem ở phần hội viên trên trang chủ, trả theo năm lợi hơn, thanh toán bằng USDT, mọi điều chỉnh giá sẽ được báo trước.",
     "faq8q": "Theo tín hiệu có giúp tôi kiếm tiền không?",
     "faq8a": "Không ai có thể hứa điều đó, và ai hứa là đang nói dối bạn. Giao dịch luôn có rủi ro và tỷ lệ thắng trong quá khứ không bao giờ đảm bảo kết quả tương lai. Điều PRISMX mang lại là kỷ luật và minh bạch: kế hoạch hoàn chỉnh, SL cố định, lịch sử trung thực. Quyết định, và rủi ro, vẫn là của bạn.",
     "faq9q": "FREE và PRO khác nhau thực sự ở đâu? Thứ hạng có tốn tiền không?",
@@ -356,8 +356,8 @@
     "intro": "Mọi điều về an toàn vốn, yêu cầu, cách chấm tín hiệu và gói đăng ký. 9 câu đầu giống phần Hỏi đáp trên trang chủ; các câu sau đi sâu hơn.",
     "q10": "Chỉ hỗ trợ MT5 thôi sao? Tôi dùng MT4 được không?",
     "a10": "Hiện chỉ hỗ trợ MT5. Vào lệnh một chạm và quản lý rủi ro thông minh dựa vào khả năng tích hợp của MT5 mà MT4 không đáp ứng được, và tài khoản tại sàn đối tác mặc định là MT5.",
-    "q11": "Máy tính của tôi không bật cả ngày được. Tôi dùng VPS được không?",
-    "a11": "Được. Bất kỳ môi trường Windows nào chạy được MT5 đều có thể đảm nhận vai trò thực thi lệnh, kể cả VPS Windows trên cloud. Cách phổ biến chính là vậy: MT5 trên VPS luôn online, còn điện thoại dùng để theo dõi tín hiệu và gửi lệnh.",
+    "q11": "Máy tính ở nhà không bật suốt được, có cần thuê VPS không?",
+    "a11": "Không cần. Sau khi kết nối bằng số tài khoản và mật khẩu, máy chủ của chúng tôi gửi lệnh thẳng tới sàn. Máy tính và điện thoại của bạn tắt cũng không sao.",
     "q12": "Chuyện gì xảy ra khi PRO hết hạn hoặc tôi ngừng thanh toán?",
     "a12": "Bạn chỉ đơn giản quay về FREE. Tài khoản, lịch sử và tỷ lệ thắng cá nhân đều được giữ nguyên. Không có gì bị xóa, và bạn có thể nâng cấp lại bất cứ lúc nào. Thanh toán USDT không tự động gia hạn: bảng điều khiển sẽ nhắc bạn trước khi hết hạn, và không thanh toán nghĩa là không bị trừ tiền.",
     "q13": "Vì sao tôi phải dùng tài khoản MT5 của sàn đối tác?",
@@ -823,7 +823,12 @@
       "k40": "40–50%",
       "kLow": "Dưới 40%",
       "kNow": "Hiện tại"
-    }
+    },
+    "endedAgo": "kết thúc {{ago}}",
+    "fNote": "Có thể chọn nhiều mục, chọn là áp dụng ngay. Bộ lọc gắn với tài khoản, đổi thiết bị vẫn còn.",
+    "noSigNow": "Hiện chưa có tín hiệu",
+    "myStratSub": "Tín hiệu từ chiến lược bạn tự kết nối",
+    "closeFilter": "Đóng bộ lọc"
   },
   "tr2": {
     "equity": "Giá trị ròng tài khoản · {{cur}}",
@@ -961,11 +966,173 @@
       "trOn": "Đang bám, cách đỉnh {{d}}",
       "nextNone": "Không quy tắc nào sẽ dời nữa",
       "off": "Đang tắt — sẽ không động vào"
+    },
+    "ps": {
+      "aria": "Tính cách giao dịch",
+      "artAlt": "Minh họa tính cách “{{name}}”",
+      "bind": "Liên kết tài khoản thật",
+      "book": "16 tính cách",
+      "bookAll": "Xem cả 16 loại",
+      "bookTitle": "Tính cách giao dịch",
+      "demoActions": "Số lần vào lệnh demo",
+      "demoFirst": "Xem trước trên tài khoản demo",
+      "demoN": "Dựa trên {{n}} lệnh demo",
+      "demoNext": "Sau khi liên kết tài khoản thật, báo cáo hằng tháng có ngay từ lệnh đầu tiên; đủ 20 lần vào lệnh sẽ có tính cách chính thức.",
+      "dial": "Bật thử bốn mục phía trên để xem bạn sẽ thành ai.",
+      "diff": "Khác bạn {{n}} chữ: {{list}}.",
+      "early": "Kết quả sơ bộ",
+      "earlyN": "{{n}} lệnh, đủ {{need}} lệnh thành chính thức",
+      "faceAria": "{{k}}: {{name}}",
+      "flipTo": "Cứ thế này sẽ chuyển sang “{{pole}}”",
+      "formal": "Kết quả chính thức",
+      "formalN": "Dựa trên {{n}} lệnh thật",
+      "lockFam": "Chưa mở khóa tính cách giao dịch",
+      "nextOf": "{{m}} (dự kiến)",
+      "notePv": "Cùng cách tính với tài khoản thật, dùng lệnh demo trong 90 ngày gần nhất.",
+      "nowWord": "Hiện tại",
+      "or": "hay",
+      "progress": "90 ngày gần nhất",
+      "realNeed": "Tính cách chính thức cần lệnh thật",
+      "same": "Không đổi",
+      "sameAsStart": "Như đầu tháng",
+      "sep": ", ",
+      "sep2": "; ",
+      "sharePv": "Chia sẻ bản xem trước",
+      "swapTo": "{{a}} → {{b}}",
+      "tabAll": "16 loại",
+      "tabHow": "Cách tính",
+      "thisIsYou": "Đây là bạn lúc này.",
+      "unlockRule": "Điều kiện mở khóa: trong 90 ngày gần nhất vào lệnh đủ 20 lần và có ít nhất 3 ngày giao dịch. Các lệnh cùng mã, cùng chiều trong vòng 60 giây tính là một lần.",
+      "way": "Xu hướng"
+    },
+    "rp": {
+      "aiPrev": "Muốn xem trước thì chuyển sang tháng trước.",
+      "aiWait": "Tạo khi lưu trữ cuối tháng",
+      "aiWaitHint": "Khi đó sẽ xem từng lệnh của tháng này và viết cho bạn một đoạn nhận xét.",
+      "alDown": "Giảm",
+      "alUp": "Tăng",
+      "alFired": "Đã chạm ngưỡng, hôm nay đã nhắc một lần",
+      "alOff": "Đang tắt nhắc",
+      "alOn": "Đang bật: nhắc khi lỗ hôm nay chạm {{v}}",
+      "alNote": "Lãi lỗ đã đóng hôm nay cộng lãi lỗ thả nổi của vị thế đang giữ. Chạm ngưỡng chỉ gửi một thông báo, không chặn lệnh và không đóng lệnh thay bạn. Mỗi ngày một lần.",
+      "allFour": "Đủ cả bốn, cứ thế này ngày 1 sẽ thành tính cách này",
+      "annualNote": "Toàn bộ giao dịch năm {{y}}, tổng hợp theo tháng.",
+      "archived": "Đã lưu trữ. ",
+      "avg": "Lãi TB {{w}} · lỗ TB {{l}}",
+      "become": "Trở thành “{{name}}”",
+      "bestRun": "Dài nhất {{v}}",
+      "br": {
+        "symbol": "Mã",
+        "session": "Phiên",
+        "weekday": "Thứ",
+        "hold": "Thời gian giữ",
+        "source": "Nguồn",
+        "regime": "Thị trường"
+      },
+      "brFrom": "Tiền chủ yếu đến từ “{{a}}”.",
+      "brLeak": "Tiền chủ yếu đến từ “{{a}}”, còn “{{b}}” đang rò rỉ {{v}}.",
+      "calMeta": "Ngày theo UTC",
+      "change": "Đổi",
+      "curveAria": "Lãi lỗ ròng tích lũy {{m}}",
+      "dd": "Sụt giảm {{v}}",
+      "disc": "Kỷ luật",
+      "discMeta": "Giữ liên tục được bao lâu",
+      "discNone": "Chưa có gì để thống kê",
+      "emptyHint": "Sau khi đóng lệnh đầu tiên, lãi lỗ, tỷ lệ thắng và thói quen hằng tháng sẽ bắt đầu được tính ở đây.",
+      "emptyT": "Chưa có lệnh thật để thống kê",
+      "fewPts": "Quá ít lệnh, không vẽ được đường",
+      "full": "Không có tháng trước để so",
+      "goalOf": "Mục tiêu {{m}}",
+      "greenDays": "Lãi {{g}} / {{n}} ngày",
+      "justRef": "Chỉ để tham khảo, không phải xếp hạng",
+      "lots": "lot",
+      "months": "Tháng",
+      "netOf": "Lãi lỗ ròng {{m}} · USD",
+      "none": "Không có",
+      "note": "Chỉ tính lệnh đặt trên nền tảng từ các tài khoản thật của bạn, chỉ lệnh đã đóng; ngày theo UTC.",
+      "ofWin": "{{n}} lần lệnh lãi",
+      "pe": {
+        "medianHoldMin": "Thời gian giữ trung vị",
+        "perDay": "Lần vào lệnh mỗi ngày",
+        "payoff": "Tỷ lệ lãi/lỗ",
+        "holdRatio": "Giữ lệnh lỗ",
+        "signalShare": "Theo tín hiệu",
+        "manageShare": "Sửa sau khi đặt"
+      },
+      "peers": "So với người cùng loại",
+      "peersFew": "Chưa đủ người cùng loại",
+      "peersLock": "Có sau khi mở khóa tính cách",
+      "peersLockHint": "Khi đó bạn sẽ được so với người cùng tính cách: giữ lệnh bao lâu, mỗi ngày vào mấy lần, tỷ lệ lãi/lỗ, theo tín hiệu bao nhiêu.",
+      "peersN": "{{n}} người “{{name}}”",
+      "pickOne": "Chọn",
+      "recent": "Gần đây",
+      "recentNote": "Ba ô này cho thấy hiện tại, không theo tháng chọn ở trên.",
+      "regimeNote": "Chia theo xu hướng, ngược xu hướng hay đi ngang, xét lúc vào lệnh.",
+      "resultOf": "Kết quả {{m}}",
+      "scoreAria": "Điểm tổng hợp {{s}}",
+      "scoreDown": "Thấp hơn {{m}} {{n}} điểm",
+      "scoreUp": "Cao hơn {{m}} {{n}} điểm",
+      "scoreSame": "Bằng {{m}}",
+      "semi": "; ",
+      "share": "Chia sẻ tháng này",
+      "tagAll": "Mọi lệnh ({{n}})",
+      "tagBack": "Chỉ nhãn",
+      "tagMeta": "Gắn tự động theo quy tắc, không cần ghi nhật ký",
+      "tagMore": "Còn {{n}} lệnh",
+      "them": "Họ: {{v}}",
+      "times": "{{n}} lần",
+      "topSym": "Giao dịch nhiều nhất",
+      "unit": {
+        "trades": "lệnh",
+        "days": "ngày"
+      },
+      "wd": {
+        "0": "T2",
+        "1": "T3",
+        "2": "T4",
+        "3": "T5",
+        "4": "T6",
+        "5": "T7",
+        "6": "CN"
+      },
+      "wkAi": "Tóm tắt AI tuần trước",
+      "wkAria": "Lãi lỗ ròng mỗi ngày tuần này; vạch xám là cùng ngày tuần trước",
+      "x": "{{n}} lần",
+      "daysLeft": "Còn {{n}} ngày"
+    },
+    "tabShort": {
+      "risk": "Rủi ro",
+      "persona": "Báo cáo"
+    },
+    "lg2": {
+      "n7": "Lệnh 7 ngày qua",
+      "ok": "Khớp thành công",
+      "med": "Thời gian phản hồi trung vị",
+      "bad": "Không thực hiện được",
+      "unit": "lệnh",
+      "ms": "ms",
+      "stripAria": "Thời gian phản hồi của từng lệnh gần đây",
+      "taller": "Cột càng cao, phản hồi càng chậm",
+      "badKey": "Không thực hiện được"
+    },
+    "h2": {
+      "mfe": "Lãi thả nổi cao nhất",
+      "mae": "Lỗ thả nổi sâu nhất",
+      "gaveBack": "Trả lại thị trường khi đóng",
+      "noSl": "Không đặt",
+      "ticket": "Số lệnh MT5 {{n}}",
+      "openChart": "Mở trên biểu đồ"
+    },
+    "pd": {
+      "auto": "Quản lý rủi ro thông minh",
+      "adjust": "Điều chỉnh",
+      "turnOn": "Bật",
+      "off": "đang tắt — lệnh này bạn phải tự theo dõi"
     }
   },
   "msc2": {
     "strat": {
-      "sub": "Theo dõi thị trường bằng điều kiện bạn chọn, khi khớp sẽ gửi tín hiệu riêng cho bạn. Kiểm thử trước, ưng ý mới bật.",
+      "sub": "Giao quy tắc vào lệnh của bạn cho hệ thống canh thị trường, khớp là gửi tín hiệu cho bạn",
       "iv": {
         "1": "1 phút",
         "5": "5 phút",
@@ -1097,7 +1264,59 @@
       "liveOnly": "Các giới hạn này chỉ áp dụng cho tín hiệu thật; kiểm thử bỏ qua giới hạn ngày, thời gian nghỉ và khung giờ.",
       "toBacktest": "Kiểm thử",
       "recap": "Chiến lược này",
-      "signalOnly": "Khi bật chỉ gửi tín hiệu, không tự đặt lệnh."
+      "signalOnly": "Khi bật chỉ gửi tín hiệu, không tự đặt lệnh.",
+      "say": {
+        "ma": {
+          "price_cross_above": "giá cắt lên {{maType}} {{period}}",
+          "price_cross_below": "giá cắt xuống {{maType}} {{period}}",
+          "price_above": "giá nằm trên {{maType}} {{period}}",
+          "price_below": "giá nằm dưới {{maType}} {{period}}",
+          "rising": "{{maType}} {{period}} đi lên",
+          "falling": "{{maType}} {{period}} đi xuống"
+        },
+        "macd": {
+          "cross_above_signal": "MACD cắt lên đường tín hiệu",
+          "cross_below_signal": "MACD cắt xuống đường tín hiệu",
+          "cross_above_zero": "MACD cắt lên trên 0",
+          "cross_below_zero": "MACD cắt xuống dưới 0",
+          "above_zero": "MACD nằm trên 0",
+          "below_zero": "MACD nằm dưới 0",
+          "rising": "MACD đi lên",
+          "falling": "MACD đi xuống"
+        },
+        "rsi": {
+          "cross_above_level": "RSI {{period}} cắt lên {{level}}",
+          "cross_below_level": "RSI {{period}} cắt xuống {{level}}",
+          "below_level": "RSI {{period}} dưới {{level}}",
+          "above_level": "RSI {{period}} trên {{level}}",
+          "rising": "RSI {{period}} đi lên",
+          "falling": "RSI {{period}} đi xuống"
+        },
+        "bollinger": {
+          "break_upper": "giá phá lên dải Bollinger trên",
+          "break_lower": "giá phá xuống dải Bollinger dưới",
+          "back_above_middle": "giá quay lại trên dải Bollinger giữa",
+          "back_below_middle": "giá quay lại dưới dải Bollinger giữa",
+          "bounce_off_lower": "giá bật lên từ dải Bollinger dưới",
+          "reject_off_upper": "giá bị chặn ở dải Bollinger trên"
+        },
+        "donchian": {
+          "new_high": "giá lập đỉnh {{period}} nến",
+          "new_low": "giá lập đáy {{period}} nến",
+          "upper_half": "giá ở nửa trên kênh {{period}} nến",
+          "lower_half": "giá ở nửa dưới kênh {{period}} nến"
+        },
+        "atr": {
+          "volatility_above_average": "biến động cao hơn {{mult}} lần mức thường",
+          "volatility_below_average": "biến động thấp hơn {{mult}} lần mức thường"
+        }
+      },
+      "saveOnly2": "Chỉ lưu, không bật",
+      "nameLbl": "Tên",
+      "ivDaysHint2": "Số ngày dưới mỗi khung là lượng lịch sử hiện dùng được để kiểm thử. Khung càng nhỏ giữ càng ngắn.",
+      "pickTitle": "Bắt đầu từ đâu",
+      "pickSub": "Hình là giá vàng khung 1 giờ gần đây cùng các đường chỉ báo bộ đó dùng. Chọn xong vẫn đổi được mã, khung và điều kiện.",
+      "blankHint2": "Chọn điều kiện thẳng từ sáu chỉ báo"
     },
     "auth": {
       "home": "Signal Lab · Trang chủ",
@@ -1144,7 +1363,44 @@
       "yourNick": "Biệt danh của bạn",
       "signedInAs": "Đã đăng nhập bằng <b>{{email}}</b>.",
       "notYou": "Không phải tài khoản của bạn?",
-      "phonePh": "Không kèm mã quốc gia"
+      "phonePh": "Không kèm mã quốc gia",
+      "phoneHint2": "Dùng để bảo vệ tài khoản và gửi thông báo quan trọng. Không hiển thị công khai.",
+      "typo2": "Có phải bạn muốn nhập <b>{{x}}</b>?",
+      "fix2": "Dùng {{x}}",
+      "invite2": "Đăng ký bằng liên kết mời này và xác minh email<br/><b>để nhận {{days}} ngày PRO</b>",
+      "inApp2": "Trang đang mở trong một ứng dụng khác nên không dùng được đăng nhập Google.<br/>Hãy dùng email, hoặc mở trang trong trình duyệt.",
+      "forgotSub2": "Nhập email bạn đã dùng để đăng ký. Chúng tôi sẽ gửi một liên kết để bạn đặt mật khẩu mới.",
+      "forgotGo2": "Gửi liên kết",
+      "sentTitle2": "Kiểm tra hộp thư",
+      "sentBody2": "Nếu <b>{{email}}</b> đã đăng ký, liên kết đã được gửi. Có hiệu lực 30 phút và chỉ dùng được một lần.",
+      "whyNo": "Chưa nhận được?",
+      "whyPlain": "Hãy xem thư mục spam trước. Mỗi địa chỉ nhận tối đa 3 thư mỗi giờ, bấm thêm cũng không gửi nữa.",
+      "whyStrict": "Hãy xem thư mục spam trước. {{box}} còn hay chặn thư từ nước ngoài: xem nhật ký chặn trong \"Cài đặt\", hoặc thêm chúng tôi vào danh sách cho phép.",
+      "resetSub2": "Sau khi đặt, các thiết bị khác sẽ bị đăng xuất và bạn đăng nhập lại bằng mật khẩu mới.",
+      "pwAgain": "Nhập lại",
+      "resetGo2": "Lưu mật khẩu mới",
+      "resetOkT": "Đã đổi mật khẩu",
+      "resetOkB": "Các thiết bị khác đã đăng xuất. Hãy đăng nhập bằng mật khẩu mới.",
+      "goLogin": "Đăng nhập",
+      "vWait": "Đang xác minh email",
+      "vOkT": "Đã xác minh email",
+      "vOkB": "Bạn có thể kết nối MT5 rồi.",
+      "vOkOut": "Bạn có thể tiếp tục trên thiết bị đã đăng ký, hoặc đăng nhập tại đây.",
+      "vGoBind": "Kết nối MT5",
+      "vGoDash": "Xem bảng điều khiển trước",
+      "vBadT": "Liên kết này không dùng được nữa",
+      "vBadB": "Có thể đã hết hạn hoặc đã được dùng. Sau khi đăng nhập, bạn có thể gửi lại từ thông báo ở trên cùng.",
+      "profBoth": "Còn hai việc nữa",
+      "profPhone": "Còn một việc nữa",
+      "profNick": "Đặt biệt danh",
+      "profBothB": "Thêm số điện thoại và đặt biệt danh.",
+      "profPhoneB": "Thêm số điện thoại.",
+      "profNickB": "Tài khoản đã sẵn sàng. Đặt một cái tên là bắt đầu được.",
+      "nick": "Biệt danh",
+      "nickPh": "2 đến 20 ký tự",
+      "nickHint": "Hiển thị trên bảng xếp hạng và trang công khai. Có thể đổi sau trong trang Tài khoản.",
+      "goOn": "Tiếp tục",
+      "signOut": "Đăng xuất, đổi tài khoản"
     },
     "pub": {
       "hm": {
@@ -1344,7 +1600,37 @@
           "follow": "Theo dõi chúng tôi",
           "help": "Cần trợ giúp"
         },
-        "demo": "Giá và số liệu trong hình là dữ liệu minh họa"
+        "demo": "Giá và số liệu trong hình là dữ liệu minh họa",
+        "freeF1": "Tham gia đầy đủ hạng, huy hiệu, bảng xếp hạng và cuộc thi",
+        "freeF2": "Đặt lệnh thủ công từ biểu đồ, 1 tài khoản MT5",
+        "freeF3": "Xem tín hiệu sau khi hết hạn, kèm kết quả cuối cùng",
+        "freeF4": "Tỷ lệ thắng toàn nền tảng và mọi quy tắc chấm, công khai hết",
+        "proF1": "Tín hiệu theo thời gian thực (FREE thấy trễ khoảng 10 phút)",
+        "proF2": "Trượt để xác nhận, gửi lệnh vào MT5 một lần",
+        "proF3": "Tự tính số lot theo phần trăm bạn chấp nhận lỗ",
+        "proF4": "Dời cắt lỗ về hòa vốn, cắt lỗ theo giá, chốt lời từng phần",
+        "proF5": "Tỷ lệ thắng tài khoản và tổng hợp đặt cạnh nhau",
+        "proF6": "Không giới hạn số tài khoản MT5",
+        "proF7": "Tín hiệu mới đẩy ngay về điện thoại",
+        "qa1q": "Tiền của tôi có an toàn không?",
+        "qa1a": "Tiền luôn nằm trong tài khoản môi giới đứng tên bạn, chúng tôi không đụng tới. Signal Lab chỉ làm một việc: gửi các lệnh bạn đã xác nhận tới MT5 của bạn. Ngắt kết nối bất cứ lúc nào.",
+        "qa2q": "Có tự ý đặt lệnh thay tôi không?",
+        "qa2a": "Không. Mọi lệnh đều chờ bạn tự xác nhận mới gửi đi. Nó giúp phần sau khi xác nhận: tính lot, đặt cắt lỗ và chốt lời, dời cắt lỗ, ghi sổ.",
+        "qa3q": "Làm sao chống gian lận hạng và tỷ lệ thắng?",
+        "qa3a": "Mỗi lần đóng lệnh phải khớp với lệnh thật trên nền tảng mới được tính. Lệnh không khớp bạn vẫn xem được nhưng không vào hạng, huy hiệu, bảng xếp hạng và cuộc thi. Tài khoản thật hay demo do máy chủ xác định theo nhóm của sàn; không xác định được thì không tính.",
+        "qa4q": "Tôi là người mới, có dùng được không?",
+        "qa4a": "Được. Không cần biết kẻ đường hay đọc chỉ báo, mỗi tín hiệu đều có kế hoạch đầy đủ. Số lot có thể tính theo \"lệnh này tối đa chấp nhận lỗ bao nhiêu\". Nên kết nối tài khoản demo để làm quen trước.",
+        "qa5q": "Cần chuẩn bị gì?",
+        "qa5a": "Một tài khoản MT5 ở sàn đối tác Make Capital, thật hay demo đều được, và một tài khoản Signal Lab. Nhập số tài khoản và mật khẩu MT5 là kết nối được, không cần cài phần mềm, cũng không cần để máy tính luôn bật.",
+        "qa6q": "Lệnh tôi tự đặt trong MT5 có tính vào hạng không?",
+        "qa6a": "Không. Chỉ lệnh tài khoản thật đặt qua Signal Lab mới được tính, để lệnh nào cũng tra được. Lệnh demo chỉ tính cho nhiệm vụ người mới.",
+        "qa7q": "FREE và PRO khác nhau thế nào?",
+        "qa7a": "FREE thấy tín hiệu khi đã hết hạn khoảng 10 phút, đặt lệnh thủ công từ biểu đồ, 1 tài khoản. PRO có tín hiệu thời gian thực, đặt lệnh một lần trượt, tự dời cắt lỗ và không giới hạn tài khoản. Hạng, huy hiệu, bảng xếp hạng và cuộc thi như nhau ở cả hai, trả tiền cũng không lên nhanh hơn.",
+        "qa8q": "Chi phí thế nào?",
+        "qa8a": "FREE luôn miễn phí. PRO đăng ký theo tháng hoặc năm với giá ở trên, thanh toán bằng USDT. Điều chỉnh giá sẽ được báo trước.",
+        "qa9q": "Theo tín hiệu có kiếm được tiền không?",
+        "qa9a": "Không ai đảm bảo được. Tỷ lệ thắng trong quá khứ không nói chắc điều gì về tương lai, và lệnh nào cũng có thể lỗ. Chúng tôi đưa ra kế hoạch đầy đủ và ghi chép trung thực. Có giao dịch hay không, bao nhiêu, là quyết định và rủi ro của bạn.",
+        "riskT": "Cảnh báo rủi ro: giao dịch ngoại hối, kim loại quý và tài sản mã hóa có rủi ro cao, có thể mất vốn. Kết quả tín hiệu trong quá khứ không dự báo kết quả tương lai. Hạng, huy hiệu và bảng xếp hạng chỉ phản ánh lịch sử giao dịch đã đối chiếu trên nền tảng này, không đo năng lực hay hứa hẹn lợi nhuận. PRISMX chỉ cung cấp tín hiệu kỹ thuật và công cụ khớp lệnh, không phải lời khuyên đầu tư. Giao dịch hay không, và giao dịch thế nào, là quyết định của bạn."
       },
       "pb": {
         "login": "Đăng nhập",
@@ -1405,14 +1691,14 @@
     "retry": "Thử lại",
     "saved": "Đã lưu",
     "savedBack": "Chưa lưu được, đã đổi lại: {{why}}",
-    "ok": "OK",
+    "ok": "Đã hiểu",
     "logout": "Đăng xuất",
     "card": {
       "since": "Tham gia",
       "rate": "Tỷ lệ thắng",
-      "trades": "Số lệnh",
+      "trades": "Lệnh xét",
       "persona": "Hồ sơ giao dịch",
-      "notPublic": "Không công khai",
+      "notPublic": "Chưa công khai",
       "leftDays_one": "Hết hạn sau {{count}} ngày",
       "leftDays_other": "Hết hạn sau {{count}} ngày",
       "validThru": "Hiệu lực đến",
@@ -1422,14 +1708,14 @@
       "shutD": "Bạn cũng không có trên bảng xếp hạng nào. Muốn người khác thấy, hãy tắt \"Rời mọi bảng xếp hạng\".",
       "flipAria": "Lật thẻ",
       "sideAria": "Mặt thẻ",
-      "mine": "Tôi thấy",
+      "mine": "Bạn thấy",
       "others": "Người khác thấy"
     },
     "ix": {
       "aria": "Mục tài khoản",
       "mt5": "Tài khoản MT5",
-      "mt5N_one": "{{count}}",
-      "mt5N_other": "{{count}}",
+      "mt5N_one": "Đã nối {{count}}",
+      "mt5N_other": "Đã nối {{count}}",
       "mt5None": "Chưa kết nối",
       "proOnly": "Chỉ PRO",
       "off": "Tắt",
@@ -1444,23 +1730,29 @@
       "soonT_one": "PRO hết hạn sau {{count}} ngày",
       "soonT_other": "PRO hết hạn sau {{count}} ngày",
       "d": "Sau đó sẽ không nhận tín hiệu trực tiếp và thông báo, tài khoản MT5 vượt hạn mức miễn phí sẽ bị ngắt.",
-      "renew": "Gia hạn"
+      "renew": "Gia hạn ngay"
     },
     "prof": {
-      "pageT": "Trang công khai",
-      "pageD": "Người khác thấy trang này khi bấm tên bạn trên bảng xếp hạng",
-      "pageOff": "Đang ẩn vì bạn đã rời bảng xếp hạng",
-      "statsOff": "Trang đang ẩn; lựa chọn này được giữ lại"
+      "pageT": "Trang công khai của tôi",
+      "pageD": "Ai bấm tên bạn trên bảng xếp hạng sẽ thấy trang này",
+      "pageOff": "Đang tắt. Bạn đã rời bảng xếp hạng nên trang cũng đóng",
+      "statsOff": "Trang đang đóng, bật lên cũng không ai thấy",
+      "statsD": "Cho người khác xem tỷ lệ thắng và số lệnh xét trên trang của bạn",
+      "outD": "Bạn sẽ biến khỏi bảng xếp hạng và trang công khai cũng đóng. Cuộc thi đã đăng ký vẫn tiếp tục",
+      "outOnD": "Bạn không có trên bảng xếp hạng và trang công khai đang đóng. Cuộc thi đã đăng ký vẫn tiếp tục",
+      "nickD": "2–20 ký tự, không trùng trên toàn trang. Hiện trên bảng xếp hạng, bảng cuộc thi và trang công khai.",
+      "nickDBasic": "2–20 ký tự, không trùng trên toàn trang."
     },
     "sec": {
-      "mail": "Email",
-      "viaGoogle": " · đăng nhập bằng Google",
-      "verified": " · đã xác minh",
+      "mail": "Email đăng nhập",
+      "viaGoogle": ", đăng nhập bằng Google",
+      "verified": ", đã xác minh",
       "pw": "Mật khẩu",
       "pwD": "Sau khi đổi, các thiết bị khác phải đăng nhập lại",
       "pwGoogle": "Chưa đặt. Đặt một mật khẩu để có thể đăng nhập bằng email",
       "setPw": "Đặt mật khẩu",
-      "allBtn": "Đăng xuất tất cả"
+      "allBtn": "Đăng xuất tất cả",
+      "allD": "Nghi có người dùng tài khoản của bạn? Bấm vào đây. Thiết bị này cũng sẽ đăng xuất"
     },
     "pw": {
       "doneT": "Đã đổi mật khẩu",
@@ -1470,7 +1762,17 @@
       "new": "Mật khẩu mới",
       "afterT": "Sau khi đổi",
       "min": "Ít nhất 8 ký tự",
-      "short": "Còn thiếu {{n}} ký tự"
+      "short": "Còn thiếu {{n}} ký tự",
+      "busy": "Đang đổi",
+      "needOld": "Nhập mật khẩu hiện tại trước",
+      "tipMix": "dùng cả chữ và số sẽ mạnh hơn",
+      "tipSym": "thêm một ký hiệu sẽ mạnh hơn",
+      "tipLen": "dài 12 ký tự sẽ mạnh hơn",
+      "gD": "Bạn đăng nhập bằng Google. Để xác nhận là bạn, chúng tôi sẽ gửi liên kết đặt mật khẩu tới <b>{{mail}}</b>. Đặt xong vẫn đăng nhập Google được.",
+      "gSend": "Gửi email",
+      "gSending": "Đang gửi",
+      "gSentT": "Đã gửi đi",
+      "gSentD": "Mở liên kết trong <b>{{mail}}</b> để đặt mật khẩu. Không thấy thì xem thư mục spam."
     },
     "all": {
       "t": "Đăng xuất khỏi mọi thiết bị?",
@@ -1478,7 +1780,8 @@
       "l1d": "Kể cả thiết bị này",
       "l2": "Tài khoản MT5 và Quản lý rủi ro thông minh vẫn chạy",
       "l2d": "Lệnh đang mở, cắt lỗ và chốt lời không bị ảnh hưởng",
-      "pwHint": "Nghĩ rằng ai đó biết mật khẩu? Đăng xuất là chưa đủ, hãy đổi mật khẩu."
+      "pwHint": "Nghĩ ai đó biết mật khẩu? Chỉ đăng xuất là chưa đủ, họ vẫn đăng nhập lại được.",
+      "pwBtn": "Đổi mật khẩu"
     },
     "n": {
       "title": "Thông báo",
@@ -1508,7 +1811,18 @@
       "ruleCats": "Chỉ đẩy tín hiệu từ <b>{{cats}}</b>, mọi mã.",
       "ruleSyms": "Chỉ đẩy tín hiệu <b>{{syms}}</b>, mọi chiến lược.",
       "ownD": "Mọi chiến lược của bạn đang bật, không phụ thuộc mã đã chọn ở trên",
-      "always": "<b>Luôn được đẩy:</b> khớp và từ chối lệnh, hành động của Quản lý rủi ro, tài khoản mất kết nối hoặc cần xác minh lại, cảnh báo biểu đồ, cảnh báo lỗ trong ngày, huy hiệu, thông báo, báo cáo giao dịch và vòng quay may mắn."
+      "always": "<b>Luôn được đẩy:</b> khớp và từ chối lệnh, hành động của Quản lý rủi ro, tài khoản mất kết nối hoặc cần xác minh lại, cảnh báo biểu đồ, cảnh báo lỗ trong ngày, huy hiệu, thông báo, báo cáo giao dịch và vòng quay may mắn.",
+      "test": "Thử một tin",
+      "testT": "Thử một thông báo",
+      "whyT": "Vì sao không nhận được",
+      "testHint": "Nếu điện thoại và máy tính đều đã đăng ký, mỗi máy sẽ đổ chuông.",
+      "sendTest": "Gửi thử",
+      "sendAgain": "Gửi thêm một tin",
+      "win": "Chỉ đẩy trong một khung giờ",
+      "to": "đến",
+      "cats": "Chiến lược",
+      "syms": "Mã",
+      "and": " và "
     },
     "pref": {
       "title": "Tùy chọn",
@@ -1753,8 +2067,8 @@
       "foldN": "Đã công bố {{n}} mục",
       "fold": "Thu gọn",
       "errTitle": "Chưa tải được lịch kinh tế",
-      "emptyLater": "Lịch chính thức thường có trước khoảng hai tuần và sẽ tự động hiện ở đây.",
-      "emptyOther": "Hãy xem một tuần khác.",
+      "emptyLater": "Lịch chính thức thường có trước khoảng hai tuần và sẽ tự động hiện ở đây",
+      "emptyOther": "Hãy xem một tuần khác",
       "backThis": "Về tuần này",
       "noneDay": "Ngày này không có dữ liệu công bố",
       "showAll": "Hiện tất cả",
@@ -1770,7 +2084,49 @@
         "1": "Thấp",
         "2": "Vừa",
         "3": "Cao"
-      }
+      },
+      "hiDays": "Ngày có dữ liệu tác động cao",
+      "cdDays": "{{d}} ngày {{h}} giờ",
+      "emptyWeek": "Tuần này không có dữ liệu",
+      "emptyDay": "Ngày này không có dữ liệu khớp bộ lọc",
+      "geo": {
+        "USA": "Mỹ",
+        "EMU": "Khu vực đồng euro",
+        "DEU": "Đức",
+        "FRA": "Pháp",
+        "ITA": "Ý",
+        "ESP": "Tây Ban Nha",
+        "GBR": "Anh",
+        "JPN": "Nhật Bản",
+        "CAN": "Canada",
+        "AUS": "Úc",
+        "NZL": "New Zealand",
+        "CHE": "Thụy Sĩ",
+        "CHN": "Trung Quốc"
+      },
+      "asset": {
+        "USD": "USD",
+        "EUR": "EUR",
+        "JPY": "JPY",
+        "GBP": "GBP",
+        "AUD": "AUD",
+        "CAD": "CAD",
+        "CHF": "CHF",
+        "NZD": "NZD",
+        "CNY": "CNY",
+        "XAU": "Vàng",
+        "XAG": "Bạc",
+        "OIL": "Dầu",
+        "SPX": "S&P 500",
+        "NDX": "Nasdaq 100",
+        "DJI": "Dow",
+        "DAX": "DAX 40",
+        "N225": "Nikkei 225",
+        "HSI": "Hang Seng",
+        "BTC": "Bitcoin",
+        "ETH": "Ether"
+      },
+      "small": "ít ảnh hưởng"
     },
     "fu": {
       "notEnough": "Dữ liệu chỉ phủ {{n}}%, dưới 40%, nên chưa kết luận.",
@@ -1779,7 +2135,7 @@
       "share": "Tỷ trọng {{n}}%",
       "itemScore": ", mục này {{v}}",
       "neutralBand": "Trung tính ±15%",
-      "total": "Tổng",
+      "total": "Tổng điểm",
       "toCal": "Lịch kinh tế",
       "toChart": "Xem biểu đồ",
       "isPublic": "Đã công khai cho mọi người dùng đã đăng nhập",
@@ -1789,7 +2145,32 @@
       "firstTitle": "Đang tính lần đầu",
       "axisAria": "Xu hướng của từng mã, từ giảm đến tăng",
       "howHead": "Cách đọc",
-      "srcHead": "Nguồn dữ liệu"
+      "srcHead": "Nguồn dữ liệu",
+      "noScore": "chưa có điểm cơ bản",
+      "sub": "Chấm điểm từng mã bằng dữ liệu vĩ mô: tăng hay giảm, và chủ yếu vì sao. Xem xu hướng trung và dài hạn.",
+      "updated": "Cập nhật {{t}}, mỗi 15 phút",
+      "how": "Mỗi yếu tố được chấm từ −100% đến +100%, dương là tăng, âm là giảm; cộng theo tỷ trọng ra tổng điểm. Trên +15% là thiên tăng, trên +50% là tăng rõ; ngược lại là giảm; trong khoảng ±15% là trung tính. Yếu tố thiếu dữ liệu không được tính, dữ liệu dưới 40% thì chưa kết luận.",
+      "srcSep": ", ",
+      "srcEnd": ".",
+      "disc": "Chỉ để tham khảo, không phải lời khuyên đầu tư. Biến động ngắn hạn có thể đi ngược hoàn toàn với xu hướng cơ bản; hãy kết hợp phân tích kỹ thuật và quản lý rủi ro của riêng bạn.",
+      "askOpen": "Công khai cho mọi người dùng đã đăng nhập?",
+      "askClose": "Thu hồi trang này?",
+      "askOpenSub": "Sau khi công khai, ai đăng nhập cũng mở được từ mục Khác. Có thể thu hồi bất cứ lúc nào.",
+      "askCloseSub": "Sau khi thu hồi, chỉ quản trị viên xem được.",
+      "doOpen": "Công khai",
+      "doClose": "Thu hồi",
+      "firstSub": "Thường chỉ mất vài phút, xong sẽ tự hiện ở đây.",
+      "cr": {
+        "fred": "Cục Dự trữ Liên bang St. Louis (FRED) / Bộ Tài chính Mỹ",
+        "cftc": "Ủy ban Giao dịch Hàng hóa Tương lai Mỹ (CFTC) – báo cáo vị thế",
+        "gdelt": "GDELT",
+        "fxssi": "FXSSI",
+        "calendar": "Lịch kinh tế Signal Lab",
+        "quotes": "Dữ liệu giá Signal Lab"
+      },
+      "btnOpen": "Công khai",
+      "btnClose": "Thu hồi",
+      "fetching": "Đang lấy"
     },
     "nt": {
       "errTitle": "Không tải được thông báo",
@@ -1798,7 +2179,8 @@
       "copy": "Sao chép liên kết",
       "copied": "Đã sao chép",
       "zoom": "Xem ảnh lớn",
-      "others": "Thông báo khác"
+      "others": "Thông báo khác",
+      "unreadB": "<b>{{n}}</b> chưa đọc"
     }
   },
   "ar2a": {
@@ -1808,7 +2190,11 @@
       "k": "Cấp {{n}} / {{max}}",
       "gap": "Còn {{n}} mục nữa để lên {{title}}",
       "done": "Đã xong {{done}} / {{total}}",
-      "trackAria": "Sáu cấp độ"
+      "trackAria": "Sáu cấp độ",
+      "lockOk": "Hiện đã đạt; sẽ xét khi các mục khác hoàn thành",
+      "lockWait": "Sẽ xét khi các mục khác hoàn thành",
+      "start": "Điểm xuất phát · có ngay khi đăng ký",
+      "none": "{{title}} có ngay khi đăng ký nên cấp này không có ải nào."
     },
     "hero": {
       "aria": "Bục trưng bày huy hiệu",
@@ -1835,7 +2221,8 @@
     "act": {
       "auto": "Tự động trao khi đạt điều kiện",
       "noteDefault": "Đây là huy hiệu mặc định, hiện cạnh tên bạn trên bảng xếp hạng và bảng thi đấu",
-      "noteWorn": "Đang đeo ở vị trí {{n}}; đặt làm mặc định để hiện cạnh tên trên bảng"
+      "noteWorn": "Đang đeo ở vị trí {{n}}; đặt làm mặc định để hiện cạnh tên trên bảng",
+      "wearHint": "Khi đeo, huy hiệu hiện trên trang công khai và bảng xếp hạng"
     },
     "gal": {
       "k": "Tất cả huy hiệu",
@@ -1844,17 +2231,22 @@
       "counts": "{{a}} huy hiệu bậc · {{b}} đặc biệt và giới hạn",
       "kind": {
         "special": "Đặc biệt",
-        "limited": "Giới hạn"
+        "limited": "Giới hạn",
+        "tiered": "Bậc"
       },
       "markDefault": "Mặc định",
       "markWorn": "Đang đeo",
       "allTiers": "Đủ cả ba bậc",
       "nextTier": "Bậc sau: {{t}}",
       "notStarted": "Chưa bắt đầu",
-      "oneShot": "Đạt là nhận"
+      "oneShot": "Đạt là nhận",
+      "closes": "Ngừng trao {{date}}",
+      "left": "Còn {{n}} ngày nữa ngừng trao",
+      "got": "Nhận {{date}}"
     },
     "view": {
-      "owners": "{{n}} người sở hữu · {{pct}}"
+      "owners": "{{n}} người sở hữu · {{pct}}",
+      "drag": "Kéo để xoay"
     },
     "lb": {
       "pickBoard": "Chọn bảng",
@@ -1899,16 +2291,23 @@
       "nobody": "Kỳ này · chưa có ai lên bảng",
       "firstIn": "Người đầu tiên đạt điều kiện sẽ đứng hạng 1.",
       "lane": "Hạng {{a}}–{{b}} · còn {{n}} người",
-      "collapse": "Thu gọn"
-    }
+      "collapse": "Thu gọn",
+      "perWeek": "Tuần {{week}}",
+      "perMonth": "Tháng {{month}}"
+    },
+    "win": {
+      "met": "Đã đạt tỷ lệ thắng của cấp tiếp theo ({{pct}})",
+      "note": "Cách tính: {{rule}}"
+    },
+    "tierBadge": "{{t}}"
   },
   "ar2b": {
     "c": {
       "tl": {
-        "reg": "Mở đăng ký",
+        "reg": "Đăng ký",
         "start": "Khai mạc",
         "end": "Kết thúc",
-        "settle": "Công bố thứ hạng",
+        "settle": "Chốt kết quả",
         "settleAfter": "24 giờ sau khi kết thúc"
       },
       "toSettle": "Công bố thứ hạng sau",
@@ -1929,7 +2328,7 @@
       "period": "Thời gian",
       "joined": "Tham gia",
       "accounts": "{{n}} tài khoản",
-      "livePodium": "Top 3 trực tiếp",
+      "livePodium": "Bục trao giải trực tiếp",
       "upTitle": "Sắp diễn ra",
       "upCount": "{{n}} cuộc thi",
       "ym": "{{ym}} · {{n}} tài khoản tham gia",
@@ -1975,7 +2374,11 @@
       "trWon": "Trúng",
       "trInfo": "Thông tin nhận",
       "trTicket": "Gửi yêu cầu",
-      "trSent": "Đã gửi"
+      "trSent": "Đã gửi",
+      "ready": "Vận may đã sẵn sàng. Chạm mái vòm bên dưới để quay",
+      "notStarted": "Chưa bắt đầu",
+      "back": "Quay lại vòng quay may mắn",
+      "daysPro": "ngày PRO"
     },
     "p": {
       "toReg": "Mở đăng ký sau",
@@ -1984,6 +2387,73 @@
       "all": "Xem tất cả {{n}}",
       "less": "Thu gọn",
       "regEnds": "Hạn đăng ký"
+    }
+  },
+  "shell": {
+    "noAcct": "Chưa kết nối tài khoản nào",
+    "offline": "Ngoại tuyến",
+    "hideSub": "Hiển thị vốn và lãi/lỗ bằng dấu chấm",
+    "bindRow": "Kết nối hoặc hủy liên kết tài khoản",
+    "security": "Tài khoản và bảo mật",
+    "tabCharts": "Biểu đồ"
+  },
+  "chv2": {
+    "strip": "Công cụ biểu đồ",
+    "draw": "Vẽ",
+    "setTip": "Cài đặt biểu đồ: đường vị thế, dữ liệu kinh tế, giao diện",
+    "pickSymbol": "Đổi mã",
+    "tfMin": "{{n}} phút",
+    "tfHour": "{{n}} giờ",
+    "tfDay1": "Ngày",
+    "tfDay": "{{n}} ngày",
+    "tfWeek1": "Tuần",
+    "tfWeek": "{{n}} tuần",
+    "tfMonth1": "Tháng",
+    "tfMonth": "{{n}} tháng",
+    "cats": "Danh mục",
+    "catCrypto": "Crypto",
+    "more": {
+      "proSub": "Toàn màn hình: nhiều biểu đồ, cảnh báo, cửa sổ dữ liệu, bảng lệnh",
+      "setSub": "Đường vị thế, dữ liệu kinh tế và giao diện",
+      "drawOn": "Công cụ vẽ",
+      "drawOff": "Ẩn công cụ vẽ",
+      "drawSub": "Đường xu hướng, đường ngang, hình chữ nhật, đo",
+      "reset": "Về mới nhất, đặt lại thu phóng",
+      "resetSub": "Hoặc nhấp đúp vào biểu đồ",
+      "alertSub": "Cảnh báo giá gửi về điện thoại",
+      "pos": "Đường vị thế và lệnh chờ"
+    },
+    "dock": {
+      "sym": "Mã"
+    },
+    "tk": {
+      "dir": "Hướng",
+      "byLots": "Theo lot",
+      "byRisk": "Theo rủi ro",
+      "sizeBy": "Cách tính khối lượng",
+      "lotsUnit": " lot",
+      "quickLots": "Lot thường dùng",
+      "riskChips": "Lỗ tối đa mỗi lệnh (% vốn ròng)",
+      "riskSub": "Mỗi lệnh lỗ tối đa {{pct}}% vốn ròng ({{amt}}), lot tính theo khoảng cắt lỗ",
+      "riskNeedsSl": "Đặt cắt lỗ trước để tính theo rủi ro",
+      "clear": "Xóa",
+      "clearX": "Xóa {{name}}",
+      "dec": "Giảm {{name}} một nấc",
+      "inc": "Tăng {{name}} một nấc",
+      "none": "Không đặt",
+      "noSl": "Chưa đặt cắt lỗ: khoản lỗ không giới hạn",
+      "noTp": "Chưa đặt chốt lời: tự đóng khi muốn",
+      "hitSl": "Chạm cắt lỗ ",
+      "hitTp": "Chạm chốt lời ",
+      "away": " · cách giá vào {{n}} điểm",
+      "trigAway": "Cách giá thị trường {{d}} · {{n}} điểm",
+      "maxLoss": "Lỗ tối đa",
+      "noLimit": "Không giới hạn",
+      "margin": "Ký quỹ",
+      "go": "{{side}} {{lots}} lot",
+      "goPending": "Lệnh chờ · {{type}} {{lots}} lot",
+      "wait": "Đang chờ khớp ",
+      "eq": "Vốn ròng {{v}}"
     }
   }
 }

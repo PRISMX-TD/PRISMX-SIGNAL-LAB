@@ -57,17 +57,17 @@ export default function VerifyEmailPage() {
         {phase === 'verifying' ? (
           <div className="dsh-au-wait" role="status">
             <i className="dsh-au-sp" aria-hidden="true" />
-            {t('emailVerify.pageVerifying')}
+            {t('msc2.auth.vWait')}
           </div>
         ) : phase === 'done' ? (
           <>
             <OkMark />
-            <h1 tabIndex={-1}>{t('emailVerify.pageDoneTitle')}</h1>
-            <p>{t('emailVerify.pageDoneBody')}</p>
+            <h1 tabIndex={-1}>{t('msc2.auth.vOkT')}</h1>
+            <p>{isAuthed ? t('msc2.auth.vOkB') : t('msc2.auth.vOkOut')}</p>
             {isAuthed ? (
               <>
-                <Link to="/bind" className="dsh-btn dsh-primary dsh-au-go">{t('emailVerify.goBind')}</Link>
-                <Link to="/dashboard" className="dsh-au-b2">{t('emailVerify.backToApp')}</Link>
+                <Link to="/bind" className="dsh-btn dsh-primary dsh-au-go">{t('msc2.auth.vGoBind')}</Link>
+                <Link to="/dashboard" className="dsh-au-b2">{t('msc2.auth.vGoDash')}</Link>
               </>
             ) : (
               <Link to="/login" className="dsh-btn dsh-primary dsh-au-go">{t('auth.login')}</Link>
@@ -76,10 +76,10 @@ export default function VerifyEmailPage() {
         ) : (
           <>
             <OkMark bad />
-            <h1 tabIndex={-1}>{t('emailVerify.pageFailTitle')}</h1>
-            <p>{t('emailVerify.pageFailBody')}</p>
+            <h1 tabIndex={-1}>{t('msc2.auth.vBadT')}</h1>
+            <p>{t('msc2.auth.vBadB')}</p>
             <Link to={isAuthed ? '/dashboard' : '/login'} className="dsh-btn dsh-primary dsh-au-go">
-              {isAuthed ? t('emailVerify.backToApp') : t('auth.login')}
+              {isAuthed ? t('emailVerify.backToApp') : t('msc2.auth.goLogin')}
             </Link>
           </>
         )}

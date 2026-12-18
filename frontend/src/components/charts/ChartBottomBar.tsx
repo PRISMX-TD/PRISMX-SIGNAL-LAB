@@ -54,9 +54,11 @@ interface Props {
   onRange: (k: RangeKey) => void
   onGoToDate: () => void
   busy: boolean
+  // 2.0：时区前的小灯写行情状态（以前在报价条右端写 Live）/ 2.0: the lamp before the timezone shows the feed state
+  live?: 'live' | 'stale' | 'down'
 }
 
-function ChartBottomBar({ timezone, onTimezone, scaleMode, onScaleMode, onAutoScale, onRange, onGoToDate, busy }: Props) {
+function ChartBottomBar({ timezone, onTimezone, scaleMode, onScaleMode, onAutoScale, onRange, onGoToDate, busy, live }: Props) {
   const { t } = useTranslation()
   const tt = (k: string) => String(t(k))
   const [tzOpen, setTzOpen] = useState(false)
@@ -69,19 +71,30 @@ function ChartBottomBar({ timezone, onTimezone, scaleMode, onScaleMode, onAutoSc
       <div className="term-bb-l">
         {RANGES.map((k) => (
           <button key={k} type="button" className="term-bb-btn" disabled={busy} onClick={() => onRange(k)} title={tt(`charts.range.${k}`)}>
-            {k === 'ALL' ? tt('charts.range.all') : k}
+            {k === 'ALL' ? (live ? 'ALL' : tt('charts.range.all')) : k}
           </button>
         ))}
-        <span className="term-bb-sep" aria-hidden />
-        <button type="button" className="term-bb-btn icon" onClick={onGoToDate} title={tt('charts.goto.title')} aria-label={tt('charts.goto.title')}>
+        {!live && <span className="term-bb-sep" aria-hidden />}
+        {!live && <button type="button" className="term-bb-btn icon" onClick={onGoToDate} title={tt('charts.goto.title')} aria-label={tt('charts.goto.title')}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4M10 15h4M12.5 13l2 2-2 2" />
           </svg>
-        </button>
+        </button>}
       </div>
       <div className="term-bb-r">
+        {/* 2.0：「跳转日期」挪到右边那一组，和样稿一样 / 2.0: go-to-date joins the right-hand group, as in the sample */}
+        {live && <>
+          <button type="button" className="term-bb-btn icon dsh-bb-date" onClick={onGoToDate} title={tt('charts.goto.title')} aria-label={tt('charts.goto.title')}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" />
+            </svg>
+            <span>{tt('charts.goto.title')}</span>
+          </button>
+          <span className="term-bb-sep" aria-hidden />
+        </>}
         <button ref={tzRef} type="button" className={`term-bb-btn ${tzOpen ? 'on' : ''}`} onClick={() => setTzOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={tzOpen} title={tt('charts.tz.title')}>
-          {tzName(timezone, tt)} <small>{off}</small>
+          {live && <i className={`dsh-bb-lamp ${live}`} title={live === 'down' ? tt('charts.quotesDown') : live === 'stale' ? tt('charts.stale') : 'Live'} />}
+          {live ? <>{off}</> : <>{tzName(timezone, tt)} <small>{off}</small></>}
         </button>
         <ChartPopover open={tzOpen} onClose={() => setTzOpen(false)} anchorRef={tzRef} width={240} align="end" label={tt('charts.tz.title')}>
           <div className="chart-pop-body no-sb" role="listbox" aria-label={tt('charts.tz.title')}>
@@ -100,7 +113,7 @@ function ChartBottomBar({ timezone, onTimezone, scaleMode, onScaleMode, onAutoSc
             ))}
           </div>
         </ChartPopover>
-        <span className="term-bb-sep" aria-hidden />
+        {!live && <span className="term-bb-sep" aria-hidden />}
         <button type="button" className={`term-bb-btn ${scaleMode === 2 ? 'on' : ''}`} aria-pressed={scaleMode === 2} onClick={() => onScaleMode(scaleMode === 2 ? 0 : 2)} title={tt('charts.scale.percentHint')}>%</button>
         <button type="button" className={`term-bb-btn ${scaleMode === 1 ? 'on' : ''}`} aria-pressed={scaleMode === 1} onClick={() => onScaleMode(scaleMode === 1 ? 0 : 1)} title={tt('charts.scale.logHint')}>{tt('charts.scale.log')}</button>
         <button type="button" className="term-bb-btn" onClick={onAutoScale} title={tt('charts.scale.autoHint')}>{tt('charts.scale.auto')}</button>

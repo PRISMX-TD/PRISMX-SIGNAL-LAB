@@ -1,11 +1,11 @@
 // 2.0 首页影片后面的几屏（样稿 assets/home-rest.js）：功能总览、数据、竞技场、会员、常见问题、收尾、页脚。
 // 一屏讲一件事，黑底、实心色块。示意卡片里的行情和数字是演示（页脚写明）；价格、试用、邀请、比赛
-// 都读线上真实数据，读不到就不显示，不编。常见问题和会员权益沿用落地页原来的文案键（和 /faq 同一来源）。
+// 都读线上真实数据，读不到就不显示，不编。常见问题、会员权益和风险提示用样稿的写法（msc2.pub.hm.*）。
 //
 // 2.0 home sections after the film (sample home-rest.js): features, data, arena, plans, FAQ, closing
 // and footer. Illustrations carry demo figures (stated in the footer); price, trial, invite and the
-// contest come from live data and are left out when unavailable. FAQ and plan features keep the
-// landing page's existing keys (same source as /faq).
+// contest come from live data and are left out when unavailable. FAQ, plan features and the risk
+// note use the sample's wording (msc2.pub.hm.*).
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -155,7 +155,7 @@ function Data() {
         <div className="dsh-hdt">
           <article className="dsh-hdt-c dsh-a">
             <h3>{t('msc2.pub.hm.d1.t')}</h3>
-            <div className="dsh-hd1-h"><SymbolLogo symbol="XAUUSD" size={36} /><b>XAUUSD</b><span className="dsh-fc-s">{t('msc2.pub.hm.d1.v')}</span></div>
+            <div className="dsh-hd1-h"><SymbolLogo symbol="XAUUSD" size={36} /><b>XAUUSD</b><span className="dsh-hf-s">{t('msc2.pub.hm.d1.v')}</span></div>
             <ul className="dsh-hd1">
               {fac.map((f) => <li key={f}><span>{t(`msc2.pub.hm.fac.${f}`)}</span><i /><b>{t(`msc2.pub.hm.fac.${f}V`)}</b></li>)}
             </ul>
@@ -304,9 +304,9 @@ function Pro({ regTo }: { regTo: string }) {
   const [ref, seen] = useSeen<HTMLElement>()
   const { month, year, trial, invite } = usePlans()
   const tr = trial || invite
-  const free = ['prFreeF1', 'prFreeF2', 'prFreeF3', 'prFreeF4']
-  const pro = ['prProF1', 'prProF2', 'prProF3', 'prProF4', 'prProF5', 'prProF6', 'prProF7']
-  const li = (ks: string[]) => <ul>{ks.map((k) => <li key={k}><Ic n="check" />{t(`landing.${k}`)}</li>)}</ul>
+  const free = ['freeF1', 'freeF2', 'freeF3', 'freeF4']
+  const pro = ['proF1', 'proF2', 'proF3', 'proF4', 'proF5', 'proF6', 'proF7']
+  const li = (ks: string[]) => <ul>{ks.map((k) => <li key={k}><Ic n="check" />{t(`msc2.pub.hm.${k}`)}</li>)}</ul>
   const save = month && year ? Math.round((1 - year / (month * 12)) * 100) : null
   const sep = i18n.language === 'zh' || i18n.language === 'ja' ? '。' : '. '
   return (
@@ -365,12 +365,12 @@ function Faq() {
                 <div key={n} className={cls('dsh-hfq-i', on && 'dsh-on')}>
                   <h3>
                     <button type="button" id={`dsh-hfq-b${i}`} aria-expanded={on} aria-controls={`dsh-hfq-${i}`} onClick={() => setOpen(on ? -1 : i)}>
-                      {t(`landing.faq${n}q`)}
+                      {t(`msc2.pub.hm.qa${n}q`)}
                       <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /><path className="dsh-v" d="M12 5v14" /></svg>
                     </button>
                   </h3>
                   <div className="dsh-hfq-b" id={`dsh-hfq-${i}`} role="region" aria-labelledby={`dsh-hfq-b${i}`} aria-hidden={!on}>
-                    <div><p>{t(`landing.faq${n}a`)}</p></div>
+                    <div><p>{t(`msc2.pub.hm.qa${n}a`)}</p></div>
                   </div>
                 </div>
               )
@@ -426,7 +426,7 @@ export function HomeFooter() {
             {(['terms', 'privacy', 'risk'] as const).map((d) => <Link key={d} to={localePath(lang, `/${d}`)}>{t(`legal.${d}.title`)}</Link>)}
           </nav>
         </div>
-        <p className="dsh-hft-r">{t('landing.footerRisk')}</p>
+        <p className="dsh-hft-r">{t('msc2.pub.hm.riskT')}</p>
         <p className="dsh-hft-c"><span>© {year} PRISMX · {t('landing.footerRights')}</span><span>{t('msc2.pub.hm.demo')}</span></p>
       </div>
     </footer>

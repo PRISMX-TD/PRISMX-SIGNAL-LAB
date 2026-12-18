@@ -34,6 +34,7 @@ import Switch from "./Switch"
 import { FestivalEmptyMini, FestivalTopper } from "../festival/FestivalDecor"
 import { onRovingKeyDown } from "../utils/rovingTabs"
 import ConfirmModal from "./ConfirmModal"
+import { ShellIc } from "./dash2/Shell"
 
 type Status = "off" | "on" | "attention"
 // 面板分「消息 / 公告」两页，每页可见约 3 条，其余在列表里下滑（.nb-list 限高）。
@@ -356,12 +357,11 @@ export default function NotificationBell() {
         aria-haspopup="dialog"
         className={`nb-btn gl ${status}${open ? " open" : ""}`}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-        </svg>
+        {/* 2.0：样稿的铃铛；有未读时一颗紫色小圆点（数量在 aria-label 和面板标题里）。
+            2.0: the sample's bell; unread shows a violet dot (the count is in the label and the panel head). */}
+        <ShellIc n="bell" />
         {totalUnread > 0 ? (
-          <span className="nb-count num" aria-hidden="true">{totalUnread > 9 ? "9+" : totalUnread}</span>
+          <i className="v2-badge-dot" aria-hidden="true" />
         ) : (
           status !== "off" && <i className="nb-dot" aria-hidden="true" />
         )}
@@ -369,7 +369,7 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="nb-panel" role="dialog" aria-label={t("notifPanel.title")}>
+        <div className="nb-panel gl" role="dialog" aria-label={t("notifPanel.title")}>
           <div className="nb-head">
             <h3>{t("notifPanel.title")}</h3>
             {totalUnread > 0 && (
@@ -383,6 +383,9 @@ export default function NotificationBell() {
                 {t("notifPanel.markAllRead")}
               </button>
             )}
+            <button type="button" className="v2-pp-x nb-x" onClick={() => setOpen(false)} aria-label={t("common.close")}>
+              <ShellIc n="x" />
+            </button>
           </div>
           {actionErr && <p className="nb-act-err" role="alert">{actionErr}</p>}
 

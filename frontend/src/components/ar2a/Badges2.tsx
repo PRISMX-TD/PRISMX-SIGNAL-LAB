@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { GamificationBadge, GamificationMe, GamificationTask } from '../../api/types'
-import { fmtOwnerPct, fmtProgressNum } from '../../api/utils'
+import { fmtDay, fmtOwnerPct, parseTime } from '../../api/utils'
 import { EMPTY } from '../../utils/format'
 import { fmtPct } from '../winrate/shared'
 import BadgeIcon from '../badges/BadgeIcon'
@@ -21,9 +21,10 @@ import { FAMILY_OF } from '../badges/medal'
 import Ic from '../dash2/Ic'
 import Medal3D, { type Medal3DHandle } from './Medal3D'
 import BadgeView2 from './BadgeView2'
+import ArDlg from './ArDlg'
 import { medalSvg } from './art'
 import { Acts, DRAG, FLIP, Tiers, engrave } from './parts'
-import { bestBadge, cls, dotDay, matKey, matWord, nearBadge, nextProg, useMotion } from './shared'
+import { bestBadge, cls, countUp, dotDay, matKey, matWord, nearBadge, nextProg, useMotion } from './shared'
 import ShareSheet, { type ShareSpec } from '../share/ShareSheet'
 import { badgeCard } from '../share/cardData'
 
@@ -38,6 +39,14 @@ function splitTaskName(label: string): { title: string; cond: string } {
   const m = label.match(/^(.*?)\s*(?:——|—|–|\s-\s)\s*(.+)$/)
   return m ? { title: m[1], cond: m[2] } : { title: label, cond: '' }
 }
+// 样稿的数：大数字最多一位小数、千分位；目标取整 / the sample's numbers: one decimal at most, grouped; targets whole
+const nf = (v: number) => (v % 1 ? v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('en-US'))
+const n0 = (v: number) => Math.round(v).toLocaleString('en-US')
+// 「再完成 4 项」里的 4 加粗：把数字从译文里切出来 / bold the number inside a translated sentence
+function boldN(text: string, n: number) {
+  const k = text.indexOf(String(n))
+  return k < 0 ? text : <>{text.slice(0, k)}<b className="num">{n}</b>{text.slice(k + String(n).length)}</>
+}
 const fmtSignedUsd = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)} USD`
 
 function taskView(t: TFunction, task: GamificationTask) {
@@ -46,37 +55,41 @@ function taskView(t: TFunction, task: GamificationTask) {
   const lock = !done && task.state === 'locked'
   const now = task.progressNow ?? 0
   const target = task.progressTarget ?? 0
-  let big: string | null = null, unit = '', word: string | null = null, bar = 0, tick: number | null = null, sub = ''
+  let big: string | null = null, unit = '', word: string | null = null, bar = 0, tick: number | null = null, sub = '', ring = 0
   if (task.kind === 'winrate') {
-    big = task.currentWinRate != null ? (task.currentWinRate * 100).toFixed(1) : EMPTY
-    unit = task.currentWinRate != null ? `% / ${fmtPct(target)}` : `/ ${fmtPct(target)}`
-    bar = done ? 1 : Math.min(1, Math.max(0, now))
+    const cur = task.currentWinRate
+    big = cur != null ? (cur * 100).toFixed(1) : EMPTY
+    unit = cur != null ? '%' : ''
+    bar = done ? 1 : Math.min(1, Math.max(0, cur ?? now))
     tick = target * 100
+    ring = done ? 1 : cur != null && target > 0 ? Math.min(1, cur / target) : 0
   } else if (task.kind === 'profit') {
     word = done ? t('gamification.taskState.done') : t('gamification.taskState.pending')
     bar = done || now > 0 ? 1 : 0
+    ring = done ? 1 : 0
     sub = `${fmtSignedUsd(now)} · ${t('gamification.taskProgress.profitTarget')}`
   } else if (task.kind === 'boolean' || task.progressTarget == null) {
     word = done ? t('gamification.taskState.done') : t('gamification.taskProgress.pending')
     bar = done ? 1 : 0
+    ring = bar
   } else {
     const u = task.kind ? t(`gamification.taskUnits.${task.kind}`, { defaultValue: '' }) : ''
-    big = fmtProgressNum(now)
-    unit = done ? u : `/ ${fmtProgressNum(target)}${u ? ' ' + u : ''}`
+    big = nf(now)
+    unit = done ? u : `/ ${n0(target)}${u ? ' ' + u : ''}`
     bar = done ? 1 : target > 0 ? Math.min(1, now / target) : 0
+    ring = bar
   }
-  if (lock) sub = t('gamification.taskState.locked')
-  return { title, cond, done, lock, big, unit, word, bar, tick, sub }
+  // 锁着的胜率：现在够不够都说一句（样稿）/ a locked win-rate task says whether today's rate would pass
+  if (lock) sub = task.kind === 'winrate' && task.currentWinRate != null && task.currentWinRate >= target ? t('ar2a.lv.lockOk') : t('ar2a.lv.lockWait')
+  return { title, cond, done, lock, big, unit, word, bar, tick, sub, ring }
 }
 
 /* ───────── 第一屏：等级 + 这一关 / level and the stage ───────── */
 
-function Level({ me, viewLevel, setViewLevel, onWin, winOpen }: {
+function Level({ me, viewLevel, setViewLevel }: {
   me: GamificationMe
   viewLevel: number | null
   setViewLevel: (n: number | null) => void
-  onWin: () => void
-  winOpen: boolean
 }) {
   const { t } = useTranslation()
   const motion = useMotion()
@@ -92,22 +105,32 @@ function Level({ me, viewLevel, setViewLevel, onWin, winOpen }: {
   const canReturn = defaultLevel != null && viewLevel != null && viewLevel !== defaultLevel
   const nextGroup = defaultLevel != null ? me.groups[defaultLevel - 2] : undefined
   const remaining = nextGroup ? nextGroup.tasks.filter((x) => !x.done).length : 0
-  const nextFrac = nextGroup && nextGroup.tasks.length ? nextGroup.tasks.filter((x) => x.done).length / nextGroup.tasks.length : 0
+  // 正在挑战那一级的刻度：每项任务各自走了多少，取平均（样稿）/ the next level's fill: the average of each task's progress
+  const nextFrac = nextGroup && nextGroup.tasks.length ? nextGroup.tasks.reduce((a, x) => a + taskView(t, x).ring, 0) / nextGroup.tasks.length : 0
   const earned = me.badges.filter((b) => b.earned).length
   const tasks = group ? group.tasks.map((x) => taskView(t, x)) : []
   const doneN = tasks.filter((x) => x.done).length
   const pick = (n: number) => { if (n !== shown) { setViewLevel(n === defaultLevel ? null : n); if (motion) setAnim('sw') } }
   const hasWin = me.winRate.perLogin.length > 0
+  const [winFrom, setWinFrom] = useState<HTMLElement | null>(null)
+  // 进来时、换关卡时大数字从 0 数上去 / big numbers count up on entry and on a stage switch
+  const root = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!anim || !root.current) return
+    const els = Array.from(root.current.querySelectorAll('.dsh-xd-sv b:not(.dsh-is-w)'))
+    if (anim === 'in') els.push(...Array.from(root.current.querySelectorAll('.dsh-xd-ls b')))
+    els.forEach((el) => countUp(el, anim === 'in' ? 1300 : 900))
+  }, [anim, shown])
 
   return (
-    <section className={cls('dsh-xd-lv', anim && `dsh-is-${anim}`)} aria-labelledby="ar2a-lv-h">
+    <section ref={root} className={cls('dsh-xd-lv', anim && `dsh-is-${anim}`)} aria-labelledby="ar2a-lv-h">
       <div className="dsh-xd-lh">
         <p className="dsh-xd-num num" aria-hidden="true">{lv}</p>
         <div className="dsh-xd-lt">
           <p className="dsh-xd-k num">{t('ar2a.lv.k', { n: lv, max })}</p>
           <h2 id="ar2a-lv-h">{t(`gamification.titles.${me.title}`)}</h2>
           <p className="dsh-xd-gap">
-            {nextGroup ? t('ar2a.lv.gap', { n: remaining, title: t(`gamification.titles.${LEVEL_KEYS[lv]}`) }) : t('gamification.maxLevel')}
+            {nextGroup ? boldN(t('ar2a.lv.gap', { n: remaining, title: t(`gamification.titles.${LEVEL_KEYS[lv]}`) }), remaining) : t('gamification.maxLevel')}
           </p>
           {/* 可点的只有已到的几级和正在挑战的那一级；再往后的不是控件。aria-current 标你在哪，aria-pressed 标你在看哪。
               Only reached levels and the one being challenged are buttons; aria-current = where you are, aria-pressed = what you view. */}
@@ -135,7 +158,7 @@ function Level({ me, viewLevel, setViewLevel, onWin, winOpen }: {
         </div>
         <div className="dsh-xd-ls num">
           {hasWin ? (
-            <button className="dsh-xd-win" type="button" aria-expanded={winOpen} onClick={onWin}>
+            <button className="dsh-xd-win" type="button" aria-haspopup="dialog" aria-expanded={!!winFrom} onClick={(e) => setWinFrom(e.currentTarget)}>
               <span>{t('gamification.winRateCard.combinedShort')}<Ic n="right" /></span>
               <b>{me.winRate.value != null ? <>{(me.winRate.value * 100).toFixed(1)}<small>%</small></> : EMPTY}</b>
             </button>
@@ -149,17 +172,17 @@ function Level({ me, viewLevel, setViewLevel, onWin, winOpen }: {
         </div>
       </div>
 
-      {winOpen && hasWin && <Breakdown me={me} />}
+      {winFrom && hasWin && <WinDlg me={me} from={winFrom} onClose={() => setWinFrom(null)} />}
 
       <header className="dsh-xd-sh">
         <h3>
           {shown === 1 || shown == null
-            ? t(`gamification.titles.${LEVEL_KEYS[0]}`)
+            ? t('ar2a.lv.start')
             : `${t('gamification.stage.nth', { n: shown - 1 })} · ${group ? t(`gamification.groups.${group.group}`) : ''} · ${t('gamification.stage.toward', { title: t(`gamification.titles.${LEVEL_KEYS[shown - 1]}`) })}`}
         </h3>
         <div>
           {canReturn && <button className="dsh-link" type="button" onClick={() => setViewLevel(null)}>{t('gamification.stage.backToCurrent')}<Ic n="right" /></button>}
-          {tasks.length > 0 && <span className="num">{t('ar2a.lv.done', { done: doneN, total: tasks.length })}</span>}
+          {tasks.length > 0 && <span className="num">{boldN(t('ar2a.lv.done', { done: doneN, total: tasks.length }), doneN)}</span>}
         </div>
       </header>
       {tasks.length > 0 ? (
@@ -177,20 +200,31 @@ function Level({ me, viewLevel, setViewLevel, onWin, winOpen }: {
           ))}
         </ol>
       ) : (
-        <p className="dsh-xd-none">{t('gamification.stage.startPoint')}</p>
+        <p className="dsh-xd-none">{t('ar2a.lv.none', { title: t(`gamification.titles.${LEVEL_KEYS[0]}`) })}</p>
       )}
     </section>
   )
 }
 
-// 综合胜率构成：点「综合胜率」展开 / the win-rate breakdown, opened from the stat
-function Breakdown({ me }: { me: GamificationMe }) {
+// 综合胜率：点「综合胜率」从它那里飞出一个小窗（样稿 winView）：大数字、够不够下一级、各账户构成、口径。
+// The combined win rate: a small dialog flying out of the stat (sample winView): the number, whether it meets
+// the next level, the per-account breakdown and the rule.
+function WinDlg({ me, from, onClose }: { me: GamificationMe; from: HTMLElement; onClose: () => void }) {
   const { t } = useTranslation()
+  const v = me.winRate.value
+  // 下一级要的胜率：取正在挑战那一关的胜率任务 / the next level's win-rate bar, from the stage being challenged
+  const need = me.groups[me.level - 1]?.tasks.find((x) => x.kind === 'winrate')?.progressTarget ?? null
+  const title = t('gamification.winRateCard.combinedShort')
   return (
-    <div className="dsh-xd-wr">
-      <p className="dsh-xd-wrh"><b>{t('gamification.winRateCard.account')}</b>{t('winrate.windowHint', { days: me.winRate.windowDays })}{t('gamification.winRateCard.realOnly')}</p>
-      <div className="dsh-xd-wrt">
-        <table className="num">
+    <ArDlg from={from} label={title} onClose={onClose}>
+      <div className="dsh-ara-pp">
+        <header className="dsh-ara-pph"><h2>{title}</h2><button className="dsh-ara-xb" type="button" aria-label={t('gamification.detail.close')} onClick={onClose}><Ic n="x" /></button></header>
+        <p className="dsh-wv-big num">{v != null ? <>{(v * 100).toFixed(1)}<small>%</small></> : EMPTY}</p>
+        {v != null && need != null && (
+          <p className="dsh-wv-s">{v >= need ? t('ar2a.win.met', { pct: fmtPct(need) }) : t('gamification.winRateCard.toNext', { pct: ((need - v) * 100).toFixed(1) })}</p>
+        )}
+        <table className="dsh-wv-t num">
+          <caption>{t('gamification.winRateCard.breakdown')}</caption>
           <thead>
             <tr>
               <th>{t('gamification.winRateCard.colLogin')}</th>
@@ -209,8 +243,9 @@ function Breakdown({ me }: { me: GamificationMe }) {
             ))}
           </tbody>
         </table>
+        <p className="dsh-ara-ppn">{t('ar2a.win.note', { rule: t('gamification.winRateCard.realOnly') })}{t('winrate.windowHint', { days: me.winRate.windowDays })}</p>
       </div>
-    </div>
+    </ArDlg>
   )
 }
 
@@ -287,6 +322,7 @@ function Hero({ me, sel, setSel, mintIds, busy, msg, onWear, onDefault, onShare 
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return
       io.disconnect(); setStage('in'); tm = window.setTimeout(() => setStage(''), 2400)
+      countUp(el.querySelector('.dsh-xd-big'), 1100)
     }, { threshold: 0.3 })
     io.observe(el)
     return () => { io.disconnect(); clearTimeout(tm) }
@@ -342,7 +378,7 @@ function Hero({ me, sel, setSel, mintIds, busy, msg, onWear, onDefault, onShare 
         <h2 className="dsh-xd-n">{name}</h2>
         <p className="dsh-xd-t">
           <span className={cls('dsh-m-tag', `dsh-m-${matKey(sel)}`)}>{matWord(t, sel)}</span>
-          <span>{t(`gamification.shelf.${sel.shelf}`)} · {t(`gamification.family.${fam}`)} · {t(`gamification.shape.${fam}`)}</span>
+          <span>{t(`ar2a.gal.kind.${sel.shelf}`)} · {t(`gamification.family.${fam}`)} · {t(`gamification.shape.${fam}`)}</span>
         </p>
         <Tiers b={sel} />
       </div>
@@ -387,25 +423,27 @@ function Hero({ me, sel, setSel, mintIds, busy, msg, onWear, onDefault, onShare 
 
 /* ───────── 展墙 / the badge wall ───────── */
 
-function Cell({ b, mark, mint, onOpen }: { b: GamificationBadge; mark: string; mint: boolean; onOpen: () => void }) {
+function Cell({ b, mark, mint, onOpen }: { b: GamificationBadge; mark: string; mint: boolean; onOpen: (el: HTMLElement) => void }) {
   const { t } = useTranslation()
   const p = nextProg(b)
   const name = t(`gamification.badges.${b.id}.name`)
   const tiered = b.maxTier > 0
   const unit = p ? t(`gamification.progressUnit.${p.unit}`, { defaultValue: '' }) : ''
+  // 样稿 nextLine：绝版写停发日（没拿到写还剩几天），特殊写获得日，进阶写进度 / 下一档
+  const left = b.closesAt ? Math.ceil(((parseTime(b.closesAt)?.getTime() ?? 0) - Date.now()) / 86_400_000) : null
   const line = b.shelf === 'limited'
-    ? (b.closesAt ? t('gamification.limited.closes', { date: dotDay(b.closesAt).slice(5) }) : b.earned ? dotDay(b.awardedAt) : '')
-    : !tiered ? (b.earned ? t('gamification.stage.awardedOn', { date: dotDay(b.awardedAt) }) : t('ar2a.gal.oneShot'))
+    ? (b.closesAt ? (b.earned || left == null || left < 0 ? t('ar2a.gal.closes', { date: dotDay(b.closesAt).slice(5).replace('.', '/') }) : t('ar2a.gal.left', { n: left })) : b.earned ? dotDay(b.awardedAt) : '')
+    : !tiered ? (b.earned ? t('ar2a.gal.got', { date: fmtDay(b.awardedAt, '') }) : t('ar2a.gal.oneShot'))
     : b.tier >= b.maxTier ? t('ar2a.gal.allTiers')
-    : p ? `${fmtProgressNum(p.value)} / ${fmtProgressNum(p.target)} ${unit}`
-    : b.tier ? t('ar2a.gal.nextTier', { t: t(`gamification.tier.${b.tier + 1}`) })
+    : p ? `${n0(p.value)} / ${n0(p.target)} ${unit}`
+    : b.tier ? t('ar2a.gal.nextTier', { t: t('ar2a.tierBadge', { t: t(`gamification.tier.${b.tier + 1}`) }) })
     : t('ar2a.gal.notStarted')
   const word = matWord(t, b)
   const kind = b.shelf === 'tiered' ? '' : t(`ar2a.gal.kind.${b.shelf}`)
   return (
     <li>
       <button className={cls('dsh-xd-c', b.earned && 'dsh-is-e', mark && 'dsh-is-w')} type="button" aria-haspopup="dialog"
-        aria-label={[name, word, line, mark].filter(Boolean).join('，')} onClick={onOpen}>
+        aria-label={[name, word, line, mark].filter(Boolean).join('，')} onClick={(e) => onOpen(e.currentTarget)}>
         <span className="dsh-xd-cm">
           {b.earned
             ? <MedalTilt><BadgeIcon id={b.id} tier={b.tier} earned size={150} mint={mint} /></MedalTilt>
@@ -425,7 +463,7 @@ function Cell({ b, mark, mint, onOpen }: { b: GamificationBadge; mark: string; m
   )
 }
 
-function Gallery({ me, mintIds, onOpen }: { me: GamificationMe; mintIds: Set<string>; onOpen: (b: GamificationBadge) => void }) {
+function Gallery({ me, mintIds, onOpen }: { me: GamificationMe; mintIds: Set<string>; onOpen: (b: GamificationBadge, el: HTMLElement) => void }) {
   const { t } = useTranslation()
   const tiered = me.badges.filter((b) => b.shelf === 'tiered')
   const rest = me.badges.filter((b) => b.shelf !== 'tiered')
@@ -442,7 +480,7 @@ function Gallery({ me, mintIds, onOpen }: { me: GamificationMe; mintIds: Set<str
         <p>{t('ar2a.gal.hint')}<span>{t('ar2a.gal.counts', { a: tiered.length, b: rest.length })}</span></p>
       </header>
       <ul className="dsh-xd-grid">
-        {list.map((b) => <Cell key={b.id} b={b} mark={mark(b.id)} mint={mintIds.has(b.id)} onOpen={() => onOpen(b)} />)}
+        {list.map((b) => <Cell key={b.id} b={b} mark={mark(b.id)} mint={mintIds.has(b.id)} onOpen={(el) => onOpen(b, el)} />)}
       </ul>
     </section>
   )
@@ -460,8 +498,8 @@ export default function Badges2({ me, mintIds, equipping, equipMsg, onToggle, on
 }) {
   const { t } = useTranslation()
   const [viewLevel, setViewLevel] = useState<number | null>(null)
-  const [winOpen, setWinOpen] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
+  const openFrom = useRef<HTMLElement | null>(null)
   const [share, setShare] = useState<ShareSpec | null>(null)
   const worn = me.equippedBadges
   // 台上那枚：刚铸出来的新勋章优先；点过的那枚只要还戴着就留着；否则默认那枚，没戴就放最好的。
@@ -488,14 +526,14 @@ export default function Badges2({ me, mintIds, equipping, equipMsg, onToggle, on
 
   return (
     <div className="dsh-xd">
-      <Level me={me} viewLevel={viewLevel} setViewLevel={setViewLevel} winOpen={winOpen} onWin={() => setWinOpen((v) => !v)} />
+      <Level me={me} viewLevel={viewLevel} setViewLevel={setViewLevel} />
       {sel && (
         <Hero me={me} sel={sel} setSel={setPick} mintIds={mintIds} busy={busy} msg={open ? null : equipMsg}
           onWear={wear} onDefault={def} onShare={shareOf} />
       )}
-      <Gallery me={me} mintIds={mintIds} onOpen={(b) => setOpen(b.id)} />
+      <Gallery me={me} mintIds={mintIds} onOpen={(b, el) => { openFrom.current = el; setOpen(b.id) }} />
       {openBadge && (
-        <BadgeView2 badge={openBadge} all={me.badges} population={me.population} worn={worn} nickname={me.nickname}
+        <BadgeView2 badge={openBadge} from={openFrom.current} all={me.badges} population={me.population} worn={worn} nickname={me.nickname}
           busy={equipping === openBadge.id} msg={equipMsg} onWear={wear} onDefault={def} onClose={() => setOpen(null)} />
       )}
       <ShareSheet spec={share} onClose={() => setShare(null)} />

@@ -556,3 +556,14 @@
 /* 平板：持仓整行；手机：下半页四张卡各占一整行（样稿里这两条靠通用的 .tile 规则，搬过来时没带上） */
 @media (max-width: 1240px) { .dsh .dsh-grid .dsh-pos { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .dsh .dsh-grid > .dsh-tile { grid-column: 1 / -1; } }
+
+
+/* 分段钮的选中块：样稿是一颗停稳的玻璃透镜（liquid.css .lq-thumb）——12% 的白、一圈跟着光源的亮边、贴边一圈厚度，
+   不是平的色块。会滑动的那一版（.dsh-lq-track）自己画，不动。
+   Selected segment: the sample's resting glass lens (.lq-thumb) — 12% white, a light-following rim and an
+   inner thickness — not a flat fill. The sliding variant (.dsh-lq-track) draws its own. */
+.dsh .dsh-sgm:not(.dsh-lq-track) button[aria-pressed="true"],
+.dsh .dsh-seg button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.36), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.14), inset 0 0 0 0.6px rgba(255, 255, 255, 0.1), inset 0 0 12px rgba(255, 255, 255, 0.04);
+}

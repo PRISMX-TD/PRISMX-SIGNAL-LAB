@@ -7,22 +7,22 @@
 // read the engraving), and on the right its family, the three tiers with holders and progress, and
 // wear / take off / set default / share. Everything the old BadgeDetailModal showed is kept.
 import { useId, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { GamificationBadge } from '../../api/types'
 import { fmtOwnerPct } from '../../api/utils'
-import { useDialogA11y } from '../../utils/useDialogA11y'
 import { FAMILY_OF } from '../badges/medal'
 import LimitedClosesLine from '../badges/LimitedClosesLine'
 import ShareSheet, { type ShareSpec } from '../share/ShareSheet'
 import { badgeCard } from '../share/cardData'
 import Ic from '../dash2/Ic'
 import Medal3D, { type Medal3DHandle } from './Medal3D'
+import ArDlg from './ArDlg'
 import { medalSvg } from './art'
 import { cls, dotDay, matKey, matWord, nearBadge } from './shared'
 import { Acts, Tiers, FLIP, DRAG, engrave } from './parts'
 
-export default function BadgeView2({ badge, all, population, worn, nickname, busy, msg, onWear, onDefault, onClose }: {
+export default function BadgeView2({ badge, from, all, population, worn, nickname, busy, msg, onWear, onDefault, onClose }: {
+  from?: HTMLElement | null
   badge: GamificationBadge
   all: GamificationBadge[]
   population: number
@@ -35,25 +35,23 @@ export default function BadgeView2({ badge, all, population, worn, nickname, bus
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const box = useRef<HTMLDivElement>(null)
   const medal = useRef<Medal3DHandle>(null)
   const titleId = useId()
   const [share, setShare] = useState<ShareSpec | null>(null)
   const [back, setBack] = useState(false)
   const [gl, setGl] = useState(false)
-  useDialogA11y(box, onClose)
   const b = badge
   const name = t(`gamification.badges.${b.id}.name`)
   const svg = useMemo(() => medalSvg(b.id, b.tier, 300, b.earned), [b.id, b.tier, b.earned])
   const fam = FAMILY_OF(b.id)
   const near = !b.earned && nearBadge(all)?.id === b.id
   const meta = b.earned && b.awardedAt
-    ? t('gamification.stage.awardedOn', { date: dotDay(b.awardedAt) })
+    ? t('ar2a.gal.got', { date: dotDay(b.awardedAt) })
     : near ? t('ar2a.hero.kNear') : t('ar2a.hero.notYet')
 
-  return createPortal(
-    <div className="dsh dsh-ara-scrim" onClick={onClose}>
-      <div ref={box} className="dsh-ara-dlg dsh-xv3" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
+  return (
+    <>
+    <ArDlg from={from} labelledBy={titleId} width={900} onClose={onClose} className="dsh-xv3">
         <button className="dsh-ara-x" type="button" aria-label={t('gamification.detail.close')} onClick={onClose}><Ic n="x" /></button>
         <div className="dsh-xv3-st">
           <Medal3D
@@ -73,12 +71,12 @@ export default function BadgeView2({ badge, all, population, worn, nickname, bus
           {gl && (
             <div className="dsh-xv3-bt">
               <button className="dsh-xd-flip" type="button" onClick={() => setBack(medal.current?.flip() ?? false)}>{FLIP}<span>{back ? t('ar2a.hero.unflip') : t('ar2a.hero.flip')}</span></button>
-              <span className="dsh-xv3-h">{DRAG}{t('ar2a.hero.drag')}</span>
+              <span className="dsh-xv3-h">{DRAG}{t('ar2a.view.drag')}</span>
             </div>
           )}
         </div>
         <div className="dsh-xv3-i">
-          <p className="dsh-xd-k">{t(`gamification.shelf.${b.shelf}`)} · {t(`gamification.family.${fam}`)} · {t(`gamification.shape.${fam}`)}</p>
+          <p className="dsh-xv3-k">{t(`ar2a.gal.kind.${b.shelf}`)} · {t(`gamification.family.${fam}`)} · {t(`gamification.shape.${fam}`)}</p>
           <h2 id={titleId}>{name}<span className={cls('dsh-m-tag', `dsh-m-${matKey(b)}`)}>{matWord(t, b)}</span></h2>
           <p className="dsh-xv3-m num">
             <span className={near ? 'dsh-xv3-near' : undefined}>{meta}</span><i />
@@ -91,9 +89,8 @@ export default function BadgeView2({ badge, all, population, worn, nickname, bus
             onShare={() => setShare({ type: 'B', variants: [{ key: b.id, label: '', input: { badge: badgeCard(t, b, population) } }] })} />
           {msg && <p className="dsh-xq-err" role="alert">{msg}</p>}
         </div>
-      </div>
-      <ShareSheet spec={share} onClose={() => setShare(null)} />
-    </div>,
-    document.body,
+    </ArDlg>
+    <ShareSheet spec={share} onClose={() => setShare(null)} />
+    </>
   )
 }

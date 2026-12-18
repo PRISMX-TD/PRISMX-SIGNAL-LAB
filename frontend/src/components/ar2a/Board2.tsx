@@ -25,8 +25,8 @@ import RankCoin from '../badges/RankCoin'
 import Ic from '../dash2/Ic'
 import Medal3D, { type Medal3DHandle } from './Medal3D'
 import { podSvg } from './art'
-import { FLIP, SHARE } from './parts'
-import { cls, useMotion } from './shared'
+import { SHARE, TURN } from './parts'
+import { countUp, cls, useMotion } from './shared'
 
 export type Period = 'week' | 'month'
 export interface Gates { minTradesReturn: number; minTradesWinrate: number; minBaselineUsd: number; winrateRequireProfit: boolean }
@@ -40,7 +40,10 @@ const MAX_SEGMENTS = 20
 const BAR_BOTTOM = 'calc(var(--app-tabbar, calc(env(safe-area-inset-bottom, 0px) + 90px)) + 10px)'
 
 // score 是分数（0.124 = 12.4%）；收益榜带正负号，胜率榜不带 / signed on the return board only
-export const fmtScore = (board: LeaderboardBoard, v: number) => board === 'return_pct' ? `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%` : fmtScorePct(v)
+// 收益率两位小数、带正负号（负号用真减号），和样稿 sgn 一致 / return: two decimals, signed, true minus sign (sample sgn)
+export const fmtScore = (board: LeaderboardBoard, v: number) => board === 'return_pct' ? `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(v * 100).toFixed(2)}%` : fmtScorePct(v)
+// 两人之间的差距：收益榜两位小数（样稿「落后冠军 4.35%」）/ gap between two people, two decimals on the return board
+const fmtGap = (board: LeaderboardBoard, v: number) => board === 'return_pct' ? `${Math.abs(v * 100).toFixed(2)}%` : fmtScorePct(v)
 const tone = (board: LeaderboardBoard, v: number) => board !== 'return_pct' ? '' : v > 0 ? 'dsh-is-up' : v < 0 ? 'dsh-is-down' : ''
 // 后端时间不带时区，走 parseTime / backend times carry no zone
 const clockOf = (iso: string | null | undefined) => { const d = parseTime(iso); return d ? fmtStamp(d, { clock: 'hm' }) : '' }
@@ -88,7 +91,7 @@ function Seg<T extends string>({ label, options, value, onChange, text }: {
   label: string; options: readonly T[]; value: T; onChange: (v: T) => void; text: (v: T) => string
 }) {
   return (
-    <div className="dsh-sgm dsh-lg dsh-lf-sg" role="radiogroup" aria-label={label} onKeyDown={onRovingKeyDown}>
+    <div className="dsh-sgm dsh-lf-sg" role="radiogroup" aria-label={label} onKeyDown={onRovingKeyDown}>
       {options.map((o) => (
         <button key={o} type="button" role="radio" aria-checked={value === o} tabIndex={value === o ? 0 : -1} onClick={() => onChange(o)}>
           {text(o)}
@@ -105,6 +108,8 @@ export interface BoardCtx {
   board: LeaderboardBoard
   gates: Gates
   periodLabel: string
+  periodShort?: string
+  periodEye?: string
   range: string | null
   sealText: string
   sealed: boolean
@@ -139,6 +144,18 @@ function Podium({ c }: { c: BoardCtx }) {
   const svgs = useMemo(() => ([1, 2, 3] as const).map((k) => podSvg(k, 300, t(`ar2a.lb.${POD[k]}`))), [t])
   const [anim, setAnim] = useState(motion)
   useEffect(() => { if (!anim) return; const id = setTimeout(() => setAnim(false), 1800); return () => clearTimeout(id) }, [anim])
+  // 领奖台成绩从 0 数上来，冠军最慢（样稿 1500 / 1300 / 1100 毫秒）/ podium scores count up, champion slowest
+  const hero = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!motion) return
+    ;([1, 2, 3] as const).forEach((k, i) => {
+      const r = by.get(k)
+      const el = hero.current?.querySelector(`.dsh-k${k} .dsh-lf-cs`)
+      const to = parseFloat((el?.textContent ?? '').replace(/[^\d.]/g, ''))
+      if (r && el && to > 0) countUp(el, 1500 - i * 200, (x) => fmtScore(board, (r.score * x) / to))
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, board, motion])
   const first = by.get(1)
   const word = first ? first.displayName : c.periodLabel
   const boardName = t(`leaderboard.boards.${board}`)
@@ -157,7 +174,7 @@ function Podium({ c }: { c: BoardCtx }) {
   }
 
   return (
-    <section className={cls('dsh-lf-hero', anim && 'dsh-is-in')} aria-label={t('ar2a.lb.podAria')}>
+    <section ref={hero} className={cls('dsh-lf-hero', anim && 'dsh-is-in')} aria-label={t('ar2a.lb.podAria')}>
       <p className="dsh-lf-word" aria-hidden="true" style={{ '--len': Math.max(3, Array.from(word).length) } as CSSProperties}><span>{word}</span></p>
       <i className="dsh-lf-spot" aria-hidden="true" />
       <div className="dsh-lf-pod">
@@ -185,7 +202,7 @@ function Podium({ c }: { c: BoardCtx }) {
                 onGl={k === 1 ? setGl : undefined}
               />
               <div className="dsh-lf-pd">
-                <p className="dsh-lf-pk num">{k === 1 ? t('ar2a.lb.champK', { period: c.periodLabel }) : t('ar2a.lb.placeK', { name: label, n: k })}</p>
+                <p className="dsh-lf-pk num">{k === 1 ? t('ar2a.lb.champK', { period: c.periodShort ?? c.periodLabel }) : t('ar2a.lb.placeK', { name: label, n: k })}</p>
                 {!r ? (
                   <>
                     <p className="dsh-lf-cn">{t('leaderboard.openSeat')}</p>
@@ -209,14 +226,14 @@ function Podium({ c }: { c: BoardCtx }) {
                     <div className="dsh-lf-cn"><Who row={r} /></div>
                     <p className={cls('dsh-lf-cs', 'num')}>{fmtScore(board, r.score)}</p>
                     {k > 1 && prev && (
-                      <p className="dsh-lf-cg num">{withBold(t('ar2a.lb.behind', { name: t(`ar2a.lb.${POD[(k - 1) as 1 | 2]}`), gap: MARK }), MARK, fmtScorePct(prev.score - r.score))}</p>
+                      <p className="dsh-lf-cg num">{withBold(t('ar2a.lb.behind', { name: t(`ar2a.lb.${POD[(k - 1) as 1 | 2]}`), gap: MARK }), MARK, fmtGap(board, prev.score - r.score))}</p>
                     )}
                     {k === 1 && (
                       <>
                         <ul className="dsh-lf-cf num">
                           <li><span>{t('ar2a.lb.thisPeriod')}</span><b>{t('leaderboard.sampleCount', { n: r.sample })}</b></li>
                           <li><span>{t('leaderboard.colAccount')}</span><b>{r.login}</b></li>
-                          {nx && <li><span>{t('ar2a.lb.leadSecond')}</span><b>{fmtScorePct(r.score - nx.score)}</b></li>}
+                          {nx && <li><span>{t('ar2a.lb.leadSecond')}</span><b>{fmtGap(board, r.score - nx.score)}</b></li>}
                         </ul>
                         {r.profileId && (
                           <Link className="dsh-tbtn dsh-sm dsh-lf-go" to={`/u/${encodeURIComponent(r.profileId)}`}>{t('ar2a.lb.profile')}</Link>
@@ -232,7 +249,7 @@ function Podium({ c }: { c: BoardCtx }) {
       </div>
       {gl && (
         <div className="dsh-lf-bot">
-          <button className="dsh-lf-flip" type="button" aria-pressed={back} onClick={flipAll}>{FLIP}<span>{back ? t('ar2a.hero.unflip') : t('ar2a.hero.flip')}</span></button>
+          <button className="dsh-lf-flip" type="button" aria-pressed={back} onClick={flipAll}>{TURN}<span>{back ? t('ar2a.hero.unflip') : t('ar2a.hero.flip')}</span></button>
           <p>{data.rows.length ? t('ar2a.lb.flipHint') : t('ar2a.lb.flipHintEmpty')}</p>
         </div>
       )}
@@ -273,7 +290,21 @@ function Mine({ c }: { c: BoardCtx }) {
   const { rows, me, n, beat, up } = useNums(c)
   const { data, board, gates } = c
   const ret = board === 'return_pct'
-  const eye = `${t(`leaderboard.boards.${board}`)} · ${c.periodLabel}${me ? ` · ${me.rank} / ${n}` : ''}`
+  const eye = `${t(`leaderboard.boards.${board}`)} · ${c.periodEye ?? c.periodLabel}${me ? ` · ${me.rank} / ${n}` : ''}`
+  // 进场：子项依次上浮，名次从总人数数到自己（样稿 intro）/ entrance: children rise, the rank counts down from the field size
+  const motion = useMotion()
+  const box = useRef<HTMLElement>(null)
+  const [anim, setAnim] = useState(motion)
+  const key = `${board}|${c.periodLabel}`
+  useEffect(() => {
+    if (!motion) return
+    setAnim(true)
+    const el = box.current?.querySelector('.dsh-lf-num')
+    if (el && me) countUp(el, 1200, (x) => String(Math.round(x)), n)
+    const id = setTimeout(() => setAnim(false), 1400)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, motion, !!me])
   const side = (
     <div className="dsh-lf-side">
       <ul className="dsh-lf-stats num">
@@ -287,7 +318,7 @@ function Mine({ c }: { c: BoardCtx }) {
     const p = data.progress
     const need = p ? Math.max(0, p.minTrades - p.sample) : 0
     return (
-      <section className="dsh-lf-top dsh-is-ur" aria-label={t('leaderboard.myRank')}>
+      <section ref={box} className={cls('dsh-lf-top dsh-is-ur', anim && 'dsh-is-in')} aria-label={t('leaderboard.myRank')}>
         <p className="dsh-lbx-k num">{eye}</p>
         <p className="dsh-lbx-ut">{t('leaderboard.notRankedShort')}</p>
         {p ? (
@@ -310,7 +341,7 @@ function Mine({ c }: { c: BoardCtx }) {
   }
   const second = rows.find((r) => r.rank === 2)
   return (
-    <section className="dsh-lf-top" aria-label={t('leaderboard.myRank')}>
+    <section ref={box} className={cls('dsh-lf-top', anim && 'dsh-is-in')} aria-label={t('leaderboard.myRank')}>
       <p className="dsh-lbx-k num">{eye}</p>
       <div className="dsh-lf-lv">
         <b className="dsh-lf-num dsh-lbx-metal num" aria-label={t('leaderboard.rankLabel', { n: me.rank })}>{me.rank}</b>
@@ -321,7 +352,7 @@ function Mine({ c }: { c: BoardCtx }) {
       </div>
       <p className="dsh-lf-g">
         {up
-          ? <>{withBold(t(ret ? 'ar2a.lb.gapRet' : 'ar2a.lb.gapWin', { gap: MARK, rank: up.rank }), MARK, fmtScorePct(up.score - me.score))}<Who row={up} /></>
+          ? <>{withBold(t(ret ? 'ar2a.lb.gapRet' : 'ar2a.lb.gapWin', { gap: MARK, rank: up.rank }), MARK, fmtGap(board, up.score - me.score))}<Who row={up} /></>
           : <>{t('leaderboard.atTop')}{second && !second.isSelf && <>{t('ar2a.lb.behindYou')}<Who row={second} /></>}</>}
       </p>
       <Track n={n} rank={me.rank} />
@@ -458,7 +489,7 @@ function MeBar({ c }: { c: BoardCtx }) {
             <RankCoin rank={me.rank} size={36} />
             <span className="dsh-lf-bar-t">
               <b className="num">{t('leaderboard.rankLabel', { n: me.rank })}</b>
-              <small className="num">{up ? t('ar2a.lb.gapShort', { rank: up.rank, gap: fmtScorePct(up.score - me.score) }) : t('leaderboard.atTop')}</small>
+              <small className="num">{up ? t('ar2a.lb.gapShort', { rank: up.rank, gap: fmtGap(board, up.score - me.score) }) : t('leaderboard.atTop')}</small>
             </span>
             <b className={cls('dsh-lf-bar-v num', tone(board, me.score))}>{fmtScore(board, me.score)}</b>
           </>

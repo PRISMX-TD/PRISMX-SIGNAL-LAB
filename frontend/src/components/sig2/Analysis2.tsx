@@ -15,7 +15,7 @@ import type { AdminStrategyWinRate, HourOutcome, StrategyWinRate, SymbolWinRate 
 import { displaySymbol } from '../../api/utils'
 import Ic from '../dash2/Ic'
 import { useNow } from '../dash2/FocusHero'
-import { bestWorstHours, fmtDurationText, fmtHourRange, type HourStat } from '../winrate/shared'
+import { bestWorstHours, fmtDuration, fmtDurationText, fmtHourRange, type HourStat } from '../winrate/shared'
 import { useWinratePick } from '../winrate/useWinratePick'
 
 const TOP = 0.8
@@ -101,6 +101,15 @@ function HoursPanel({ data }: { data: AdminStrategyWinRate }) {
 
 /* ───────── 右边：每个策略 / per-strategy cards ───────── */
 
+// 「平均 <b>14</b> 分钟出结果」：数字加粗（样稿）/ the number in bold, as in the sample
+function AvgText({ seconds }: { seconds: number }) {
+  const { t } = useTranslation()
+  const { value } = fmtDuration(seconds)
+  const [pre, post = ''] = t('sig2.an.avg', { time: '\u0000' }).split('\u0000')
+  const dur = fmtDurationText(t, seconds), at = dur.indexOf(value)
+  return <>{pre}{at < 0 ? dur : <>{dur.slice(0, at)}<b className="num">{value}</b>{dur.slice(at + value.length)}</>}{post}</>
+}
+
 function StrategyCard({ row, open, onToggle }: { row: StrategyWinRate; open: boolean; onToggle: (v: boolean) => void }) {
   const { t } = useTranslation()
   const now = useNow(60_000)
@@ -119,7 +128,7 @@ function StrategyCard({ row, open, onToggle }: { row: StrategyWinRate; open: boo
         <div>
           <h3>{name}</h3>
           <p className="dsh-sub">
-            {avg != null && <>{t('sig2.an.avg', { time: fmtDurationText(t, avg) })}</>}
+            {avg != null && <AvgText seconds={avg} />}
             {avg != null && row.symbols.length > 0 && ' · '}
             {row.symbols.map((s) => displaySymbol(s.symbol)).join('、')}
           </p>

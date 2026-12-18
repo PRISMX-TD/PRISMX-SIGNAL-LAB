@@ -327,7 +327,7 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
               New drafts only save on the last step (backtest before enabling); existing ones save from any step */}
           {(editing || step === 3) && (
             <>
-              <button className="dsh-tbtn" type="button" onClick={() => save(false)} disabled={saving || !canSave}>{t('strategy.saveOnly')}</button>
+              <button className="dsh-tbtn" type="button" onClick={() => save(false)} disabled={saving || !canSave}>{t('msc2.strat.saveOnly2')}</button>
               <button className="dsh-tbtn dsh-go" type="button" onClick={() => save(true)} disabled={saving || !canSave}>{t('strategy.saveAndEnable')}</button>
             </>
           )}
@@ -351,7 +351,7 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
             {step === 0 && (
               <>
                 <label className="dsh-cs-fld">
-                  <span>{t('strategy.name')}</span>
+                  <span>{t('msc2.strat.nameLbl')}</span>
                   <input type="text" maxLength={60} autoComplete="off" value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })}
                     placeholder={tplLabel ?? t('strategy.nameplaceholderCustom')} />
                 </label>
@@ -366,7 +366,8 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
                         <button key={sym} type="button" role="radio" aria-checked={draft.symbol === sym} aria-pressed={draft.symbol === sym} disabled={!fed}
                           title={fed ? undefined : t('strategy.symbolNotFed')} onClick={() => pickSymbol(sym)}>
                           <SymbolLogo symbol={sym} size={30} />
-                          <span><b>{displaySymbol(sym)}</b>{!fed && <small>{t('strategy.symbolNotFedShort')}</small>}</span>
+                          {/* 代码下面一行写中文名（样稿如此），没推行情的写原因 / the plain name under the code (as in the sample); unfed ones give the reason */}
+                          <span><b>{displaySymbol(sym)}</b>{fed ? (t(`signals.symbolNames.${sym}`, { defaultValue: '' }) && <small>{t(`signals.symbolNames.${sym}`)}</small>) : <small>{t('strategy.symbolNotFedShort')}</small>}</span>
                         </button>
                       )
                     })}
@@ -387,7 +388,8 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
                       )
                     })}
                   </div>
-                  <p className="dsh-cs-hint">{Object.keys(ivCover).length ? `${t('msc2.strat.ivDaysHint')} ` : ''}{t('strategy.singlePairHint')}</p>
+                  {/* 有历史天数时照样稿说天数的意思，没有时说一条策略只盯一个组合 / explain the day counts as the sample does; without them, the one-pair note */}
+                  <p className="dsh-cs-hint">{Object.keys(ivCover).length ? t('msc2.strat.ivDaysHint2') : t('strategy.singlePairHint')}</p>
                 </div>
                 {foot(t('strategy.stepConditions'))}
               </>

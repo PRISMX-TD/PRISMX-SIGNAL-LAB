@@ -116,7 +116,7 @@ export default function GuestPreview({ onUnavailable }: { onUnavailable?: () => 
         <AuroraBackground />
         <GuestTop competition={competition} onRegister={goRegister} onLogin={goLogin} />
 
-        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 sm:px-6">
+        <main id="main-content" tabIndex={-1} className="v2-wrap v2-main flex-1">
           <div className="dsh dsh-gs">
             {marquee.length > 0 && <div className="dsh-hints"><CompetitionMarquee items={marquee} /></div>}
             {/* 抬头：告诉访客「这是真的面板、只是价位藏起来了」，免得以为页面坏了。数字都是快照里的真数。

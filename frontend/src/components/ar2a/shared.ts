@@ -28,7 +28,7 @@ export const dotDay = (iso: string | null | undefined) => fmtDay(iso, '').replac
 // The material word: the tier for tiered badges, the fixed material for the others.
 export function matWord(t: TFunction, b: GamificationBadge): string {
   if (!b.earned) return t('gamification.notEarned')
-  return b.maxTier > 0 ? t(`gamification.tier.${b.tier}`) : t(`gamification.material.${materialOf(b.id, b.tier)}`)
+  return b.maxTier > 0 ? t('ar2a.tierBadge', { t: t(`gamification.tier.${b.tier}`) }) : t(`gamification.material.${materialOf(b.id, b.tier)}`)
 }
 export function matKey(b: GamificationBadge): string {
   return b.earned ? materialOf(b.id, b.tier) : 'none'
@@ -60,4 +60,30 @@ export function nearBadge(list: GamificationBadge[]): GamificationBadge | null {
     if (!b.earned && v > bv) { bv = v; best = b }
   }
   return best ?? list[0] ?? null
+}
+
+// 大数字从 0 数上去（样稿的 count）：只改元素第一个文本节点，数完写回原值；React 中途改了值就停手。
+// Count a big number up from 0 (the sample's count): only the element's first text node is touched and the
+// original value is written back at the end; stops if React changes the value mid-way.
+export function countUp(el: Element | null, ms: number, fmt?: (v: number) => string, from = 0): void {
+  const node = el?.firstChild
+  if (!node || node.nodeType !== 3) return
+  const raw = node.nodeValue ?? ''
+  const plain = raw.replace(/,/g, '')
+  if (!fmt && !/^\d+(\.\d+)?$/.test(plain)) return
+  const to = parseFloat(plain.replace(/[^\d.]/g, ''))
+  if (!isFinite(to)) return
+  const dec = (plain.split('.')[1] || '').replace(/\D.*$/, '').length
+  const show = fmt ?? ((v: number) => v.toFixed(dec))
+  let t0 = 0, last = show(from)
+  node.nodeValue = last
+  const step = (ts: number) => {
+    if (node.nodeValue !== last) return
+    if (!t0) t0 = ts
+    const k = Math.min(1, (ts - t0) / ms), e = 1 - Math.pow(1 - k, 3)
+    last = k < 1 ? show(from + (to - from) * e) : raw
+    node.nodeValue = last
+    if (k < 1 && document.contains(node)) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
 }

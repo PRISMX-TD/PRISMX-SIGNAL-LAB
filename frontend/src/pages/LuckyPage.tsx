@@ -308,7 +308,7 @@ export default function LuckyPage() {
                   onClick={() => select(r.round.id)}>
                   <span>{r.round.name}</span>
                   {r.round.phase === 'upcoming'
-                    ? <span className="dsh-lz-rn">{t('lucky.notStarted')}</span>
+                    ? <span className="dsh-lz-rn">{t('ar2b.l.notStarted')}</span>
                     : r.tickets.unused > 0 && <span className="dsh-lz-rn num">{t('lucky.ticketsBadge', { n: r.tickets.unused })}</span>}
                 </button>
               )
@@ -329,7 +329,7 @@ export default function LuckyPage() {
                 </p>
               )}
               <h1 className="dsh-lz-nm">{round.name}</h1>
-              <p className="dsh-lz-win num">{fmtWindow(round.startsAt, round.endsAt)}</p>
+              <p className="dsh-lz-win num">{fmtWindow(round.startsAt, round.endsAt).replace(' ～ ', ' – ')}</p>
             </div>
             {cd && !cd.done && (
               <div className="dsh-lz-clk" role="timer" aria-label={`${cdLabel} ${cd.d} ${t('lucky.unitD')} ${pad(cd.h)}:${pad(cd.m)}:${pad(cd.s)}`}>
@@ -341,7 +341,7 @@ export default function LuckyPage() {
         )}
         dock={(
           <>
-            <p className="dsh-lz-ch" key={cheer} aria-live="polite">{t(cheer)}</p>
+            <p className="dsh-lz-ch" key={cheer} aria-live="polite">{t(cheer === 'lucky.cheer.ready' ? 'ar2b.l.ready' : cheer)}</p>
             {err && <p className="dsh-lz-err" role="alert">{err}</p>}
           </>
         )}

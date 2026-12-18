@@ -180,7 +180,7 @@ function GoalRow({ g, live }: { g: PersonaGoalRow; live: boolean }) {
 
 interface Draft { key: PersonaGoalKey; raw: string }
 
-function GoalEditor({ goal, features, onDone, onCancel }: {
+export function GoalEditor({ goal, features, onDone, onCancel }: {
   goal: PersonaGoal | null; features: PersonaFeatures; onDone: () => void; onCancel: () => void
 }) {
   const { t } = useTranslation()

@@ -135,8 +135,8 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 /* 新来的一条：亮 6 秒 */
 @keyframes dsh-tk-new { 0% { background: #251e50; } 60% { background: #1a1736; } 100% { background: var(--tile); } }
 @keyframes dsh-tk-in { from { transform: translateY(-14px) scale(0.98); } }
-.dsh-tk.dsh-is-new { animation: dsh-tk-in 0.5s var(--ease-out), tk-new 6s linear; }
-.dsh-tk.dsh-is-new.is-sel { animation: dsh-tk-in 0.5s var(--ease-out); }
+.dsh-tk.dsh-is-new { animation: dsh-tk-in 0.5s var(--ease-out), dsh-tk-new 6s linear; }
+.dsh-tk.dsh-is-new.dsh-is-sel { animation: dsh-tk-in 0.5s var(--ease-out); }
 .dsh-tk-fresh { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 400; color: #c8c0ff; background: rgba(146, 132, 255, 0.2); }
 /* 到期：收起来，落进「刚结束」 */
 .dsh-tk.dsh-is-out { opacity: 0; margin-top: 0; pointer-events: none; }
@@ -158,7 +158,7 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 .dsh-en-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 10px 8px 12px; border-radius: 18px; text-align: left; transition: background 0.15s; }
 @media (hover: hover) { .dsh-en-row:hover { background: var(--tile-2); } }
 .dsh-en.dsh-is-sel .dsh-en-row { background: var(--tile-2); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
-.dsh-en.dsh-is-new .dsh-en-row { animation: dsh-fresh 1.6s var(--ease-out); }
+.dsh-en.dsh-is-new .dsh-en-row { animation: fresh 1.6s var(--ease-out); }
 .dsh-en-more:empty { display: none; }
 
 /* FREE 套餐：只能看到已过期的信号 */
@@ -308,7 +308,7 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 /* 详情：上面是长大了的那张牌子，下面左栏规格和目录（吸顶），右栏正文，和标题对齐在同一条线上 */
 .dsh-gd-hero { --gw: 420px; position: relative; isolation: isolate; display: grid; grid-template-columns: var(--gw) minmax(0, 1fr); align-items: center; min-height: var(--gw); border-radius: 34px; background: var(--tile); overflow: hidden; overflow: clip; }
 .dsh-gd-top { grid-column: 2; padding: 36px 48px 40px 32px; }
-.dsh-gd-top h1 { font-size: 46px; line-height: 1.12; font-weight: 500; letter-spacing: -0.022em; text-wrap: balance; }
+.dsh-gd-top h2 { font-size: 46px; line-height: 1.12; font-weight: 500; letter-spacing: -0.022em; text-wrap: balance; }
 .dsh-gd-top .dsh-gc-tag { margin-top: 18px; max-width: 28em; font-size: 20px; line-height: 1.5; }
 .dsh-gd-top .dsh-gc-sum { margin-top: 12px; max-width: 38em; font-size: 15px; line-height: 1.75; }
 .dsh-gd-body { display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 80px; align-items: start; margin-top: 32px; }
@@ -335,8 +335,10 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 .dsh-gd-text h2 { margin-top: 56px; scroll-margin-top: 104px; font-size: 26px; line-height: 1.35; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }
 .dsh-gd-text h2 + p, .dsh-gd-text h2 + ul { margin-top: 16px; }
 .dsh-gd-text h3 { margin-top: 32px; font-size: 18px; line-height: 1.5; font-weight: 500; color: var(--ink); }
-.dsh-gd-text .dsh-c-violet { color: #b3a8ff; }
-.dsh-gd-text .dsh-c-hi { color: var(--ink); }
+.dsh-gd-text .c-violet { color: #b3a8ff; }
+.dsh-gd-text .c-hi { color: var(--ink); }
+/* 后台编辑器的另外几种颜色（样稿里没出现，按语义色给）/ the editor's other colours, mapped to tokens */
+.dsh-gd-text .c-up { color: var(--up); } .dsh-gd-text .c-down { color: var(--down); } .dsh-gd-text .c-amber { color: var(--warn); } .dsh-gd-text .c-dim { color: var(--ink-2); }
 .dsh-gd-text ul { display: grid; gap: 10px; margin-top: 16px; }
 .dsh-gd-text li { position: relative; padding-left: 18px; line-height: 1.65; }
 .dsh-gd-text li::before { content: ''; position: absolute; left: 0; top: 0.42em; width: 2px; height: 0.9em; border-radius: 1px; background: var(--violet-hi); }
@@ -455,7 +457,7 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
   .dsh-gc.dsh-no-im { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "spec" "go"; } .dsh-gc.dsh-no-im .dsh-gc-spec { margin: 18px 28px 0 32px; }
   .dsh-gd-hero { --gw: 340px; }
   .dsh-gd-top { padding: 28px 28px 32px 28px; }
-  .dsh-gd-top h1 { font-size: 36px; }
+  .dsh-gd-top h2 { font-size: 36px; }
   .dsh-gd-top .dsh-gc-tag { font-size: 17px; }
   .dsh-gd-body { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 16px; }
   .dsh-gd-rail { position: static; max-height: none; }
@@ -474,8 +476,8 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 @media (max-width: 760px) {
   .dsh .dsh-page.dsh-sg { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
   .dsh-sg-bar { flex-direction: column; align-items: stretch; gap: 10px; padding: 0 0 14px; }
-  #tabs { display: grid; grid-template-columns: 1.25fr 1fr 1fr; }
-  #tabs button { min-width: 0; }
+  .dsh-sg-tabs { display: grid; grid-template-columns: 1.25fr 1fr 1fr; }
+  .dsh-sg-tabs button { min-width: 0; }
   .dsh-sg-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }
   .dsh-sg-tools .dsh-fbtn { min-width: 0; justify-content: space-between; gap: 6px; padding: 0 10px 0 13px; }
   .dsh-sg-tools .dsh-fbtn > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -518,7 +520,7 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
   .dsh-gc .dsh-gc-go .dsh-link::after { border-radius: 28px; }
   .dsh-gd-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "t"; min-height: 0; border-radius: 28px; }
   .dsh-gd-top { grid-area: t; grid-column: auto; margin-top: -10px; padding: 0 20px 24px; }
-  .dsh-gd-top h1 { font-size: 32px; }
+  .dsh-gd-top h2 { font-size: 32px; }
   .dsh-gd-top .dsh-gc-tag { margin-top: 12px; }
   .dsh-gd-rail { padding: 20px; border-radius: 28px; }
   .dsh-gd-rail dl { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -556,8 +558,8 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 .dsh-pop-row[aria-pressed="true"] { background: rgba(146, 132, 255, 0.16); }
 .dsh-pop-row > .dsh-i:last-child { margin-left: auto; color: var(--violet-hi); }
 .dsh-kl-zone { position: absolute; display: none; z-index: 2; pointer-events: none; }
-.dsh-kl-zone.dsh-up { background: rgba(var(--up-rgb), 0.075); }
-.dsh-kl-zone.dsh-down { background: rgba(var(--down-rgb), 0.075); }
+.dsh-kl-zone.dsh-up { background: rgb(var(--up-rgb) / 0.075); }
+.dsh-kl-zone.dsh-down { background: rgb(var(--down-rgb) / 0.075); }
 /* 正文按段交给 RichText，每段的外壳不占版面 / RichText wrappers take no box */
 .dsh-gd-run { display: contents; }
 .dsh-gd-text > .dsh-gd-run:first-child > :first-child { margin-top: 0; }
@@ -578,4 +580,50 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 .dsh-an-err { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 16px; border-radius: 18px; background: var(--down-wash); color: var(--down); font-size: 14px; }
 @media (max-width: 760px) {
   .dsh-an-syms button { flex: 1 1 calc(25% - 6px); }
+}
+
+/* ───────── 审校补丁（对照样稿 信号.html 逐项改的）/ audit pass against the sample ───────── */
+/* 手机上的日期 + 大标题（样稿 .m-head）；桌面上只留给读屏 / phone-only date + title, screen-reader only on desktop */
+.dsh-sg-mhead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dsh-sg-mdate { font-size: 13px; color: var(--ink-2); }
+.dsh-sg-mhead h1 { font-size: 34px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
+@media (max-width: 760px) {
+  .dsh-sg-mhead { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; padding: 6px 0 14px; }
+}
+
+/* K 线上三条线左端的名字（kline.js 的 kl-name），位置由 SigKChart 算 / line names, positioned by SigKChart */
+.dsh-kl-name.dsh-kl-ln { display: none; z-index: 2; pointer-events: none; }
+
+/* 正文按段交给 RichText，外壳 display: contents 打断了 h2 + p 这类相邻选择器，这里补回来 */
+/* RichText runs are display: contents, which breaks the h2 + p style adjacency rules; restore them */
+.dsh-gd-text h2 + .dsh-gd-run > :first-child, .dsh-gd-text h2 + .dsh-gd-run > ul:first-child { margin-top: 16px; }
+.dsh-g-step h3 + .dsh-gd-run > :first-child { margin-top: 8px; }
+.dsh-gd-text h2 > .dsh-gd-run > * { margin: 0; }
+
+/* 筛选菜单：样稿 v4.css 的 .pp（332 宽、页头带关闭钮、58 高的行、底下一句说明）*/
+/* Filter menu as the sample's .pp: 332 wide, header with close, 58px rows, a note underneath */
+.dsh-pop.dsh-fmenu { width: 332px; min-width: 0; max-width: calc(100vw - 24px); max-height: min(560px, 76vh); padding: 6px; border-radius: 28px; }
+.dsh-pp-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }
+.dsh-pp-head h2 { font-size: 17px; font-weight: 500; }
+.dsh-xbtn { width: 36px; height: 36px; margin: 4px -2px 4px 4px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
+.dsh-xbtn .dsh-i { width: 18px; height: 18px; }
+@media (hover: hover) { .dsh-xbtn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; } }
+.dsh-pp-list { margin-top: 2px; list-style: none; }
+.dsh-pp-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border-radius: 20px; text-align: left; color: var(--ink); transition: background 0.15s; }
+@media (hover: hover) { .dsh-pp-row:hover { background: rgba(255, 255, 255, 0.08); } }
+.dsh-pp-row[aria-pressed="true"] { background: rgba(255, 255, 255, 0.08); }
+.dsh-pp-ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.84); }
+.dsh-pp-ic .dsh-i { width: 18px; height: 18px; }
+.dsh-pp-row > .dsh-glyph, .dsh-pp-row > img, .dsh-pp-row > span:first-child:not(.dsh-pp-ic):not(.dsh-pp-t) { flex: none; }
+.dsh-pp-t { flex: 1; min-width: 0; }
+.dsh-pp-t b { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-pp-t small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, 0.62); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-pp-check { display: grid; flex: none; color: var(--violet-hi); visibility: hidden; }
+.dsh-pp-check .dsh-i { width: 18px; height: 18px; stroke-width: 2.2; }
+.dsh-pp-row[aria-pressed="true"] .dsh-pp-check { visibility: visible; }
+@media (max-width: 760px) {
+  /* 手机上菜单铺满筛选那一行（样稿：屏宽减 24）/ on phones the menu spans the filter row */
+  .dsh-sg-tools { position: relative; }
+  .dsh-sg-tools .dsh-pop-anchor { position: static; }
+  .dsh-sg-tools .dsh-pop-anchor .dsh-pop.dsh-fmenu { top: calc(100% + 8px); left: -4px !important; right: -4px !important; width: auto; max-width: none; }
 }
