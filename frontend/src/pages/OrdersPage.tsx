@@ -47,7 +47,7 @@ import { PositionsStaleBanner, hasStalePositions } from '../components/Positions
 import type { PositionRow } from '../components/ClosedTradesList'
 import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
 import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard } from '../components/share/cardData'
-import AutoManageCard from '../components/AutoManageCard'
+import Risk2 from '../components/tr2/Risk2'
 import OnboardingCard from '../components/OnboardingCard'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePartnerBroker } from '../components/PartnerBrokerCard'
@@ -832,7 +832,7 @@ export default function OrdersPage() {
           Smart risk (formerly auto position management): one per-user config (unique on
           AutoManageSettings.user_id) that does not follow the account selector, so the
           scope note stays. */}
-      {tab === 'risk' && <AutoManageCard isPro={isPro} scopeHint={t('orders.autoManageScopeHint')} />}
+      {tab === 'risk' && <Risk2 isPro={isPro} scopeHint={t('orders.autoManageScopeHint')} />}
 
       {/* 交易人格：按用户算（全部实盘账号），不跟随页头的账号选择。
           Trading persona: per user (all real accounts), independent of the account selector. */}
