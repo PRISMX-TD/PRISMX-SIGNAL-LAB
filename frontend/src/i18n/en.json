@@ -1026,6 +1026,34 @@
     },
     "selected": "Selected signal",
     "trackAria": "Where the price sits between stop loss and take profit",
-    "watching": "Strategy engine watching"
+    "watching": "Strategy engine watching",
+    "g": {
+      "sl1": "SL 1",
+      "tpK": "TP {{k}}",
+      "symsAria": "Symbols: {{list}}",
+      "readAria": "Read the full write-up of {{name}}",
+      "spec": "Strategy spec",
+      "toc": "Contents",
+      "seeLive": "See its live signals",
+      "seeHours": "See its win rate by hour",
+      "more": "Other strategies"
+    },
+    "an": {
+      "perStrategy": "Each strategy",
+      "bySamples": "Sorted by number of signals",
+      "note": "Sorted by number of signals, not ranked by win rate — a higher win rate does not mean more profit.",
+      "avg": "Result in {{time}} on average",
+      "top": "Best",
+      "low": "Worst",
+      "more": "Details",
+      "less": "Hide",
+      "long": "Buy win rate",
+      "short": "Sell win rate",
+      "cellsAria": "{{st}} win rate for each of the 24 hours",
+      "k51": "51% and up",
+      "k40": "40–50%",
+      "kLow": "Below 40%",
+      "kNow": "Now"
+    }
   }
 }

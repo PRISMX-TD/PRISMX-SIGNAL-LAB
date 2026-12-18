@@ -795,6 +795,34 @@
     },
     "selected": "Tín hiệu đã chọn",
     "trackAria": "Vị trí giá giữa cắt lỗ và chốt lời",
-    "watching": "Bộ máy chiến lược đang theo dõi"
+    "watching": "Bộ máy chiến lược đang theo dõi",
+    "g": {
+      "sl1": "SL 1",
+      "tpK": "TP {{k}}",
+      "symsAria": "Mã: {{list}}",
+      "readAria": "Xem chi tiết {{name}}",
+      "spec": "Thông số chiến lược",
+      "toc": "Mục lục",
+      "seeLive": "Xem tín hiệu đang chạy",
+      "seeHours": "Xem tỷ lệ thắng theo giờ",
+      "more": "Chiến lược khác"
+    },
+    "an": {
+      "perStrategy": "Từng chiến lược",
+      "bySamples": "Sắp theo số tín hiệu",
+      "note": "Sắp theo số tín hiệu, không xếp hạng theo tỷ lệ thắng — tỷ lệ thắng cao không có nghĩa là lãi nhiều hơn.",
+      "avg": "Có kết quả trung bình sau {{time}}",
+      "top": "Cao nhất",
+      "low": "Thấp nhất",
+      "more": "Chi tiết",
+      "less": "Thu gọn",
+      "long": "Tỷ lệ thắng lệnh mua",
+      "short": "Tỷ lệ thắng lệnh bán",
+      "cellsAria": "Tỷ lệ thắng 24 giờ của {{st}}",
+      "k51": "Từ 51%",
+      "k40": "40–50%",
+      "kLow": "Dưới 40%",
+      "kNow": "Hiện tại"
+    }
   }
 }

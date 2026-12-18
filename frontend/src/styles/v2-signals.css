@@ -308,7 +308,7 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 /* 详情：上面是长大了的那张牌子，下面左栏规格和目录（吸顶），右栏正文，和标题对齐在同一条线上 */
 .dsh-gd-hero { --gw: 420px; position: relative; isolation: isolate; display: grid; grid-template-columns: var(--gw) minmax(0, 1fr); align-items: center; min-height: var(--gw); border-radius: 34px; background: var(--tile); overflow: hidden; overflow: clip; }
 .dsh-gd-top { grid-column: 2; padding: 36px 48px 40px 32px; }
-.dsh-gd-top h2 { font-size: 46px; line-height: 1.12; font-weight: 500; letter-spacing: -0.022em; text-wrap: balance; }
+.dsh-gd-top h1 { font-size: 46px; line-height: 1.12; font-weight: 500; letter-spacing: -0.022em; text-wrap: balance; }
 .dsh-gd-top .dsh-gc-tag { margin-top: 18px; max-width: 28em; font-size: 20px; line-height: 1.5; }
 .dsh-gd-top .dsh-gc-sum { margin-top: 12px; max-width: 38em; font-size: 15px; line-height: 1.75; }
 .dsh-gd-body { display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 80px; align-items: start; margin-top: 32px; }
@@ -455,7 +455,7 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
   .dsh-gc.dsh-no-im { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "spec" "go"; } .dsh-gc.dsh-no-im .dsh-gc-spec { margin: 18px 28px 0 32px; }
   .dsh-gd-hero { --gw: 340px; }
   .dsh-gd-top { padding: 28px 28px 32px 28px; }
-  .dsh-gd-top h2 { font-size: 36px; }
+  .dsh-gd-top h1 { font-size: 36px; }
   .dsh-gd-top .dsh-gc-tag { font-size: 17px; }
   .dsh-gd-body { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 16px; }
   .dsh-gd-rail { position: static; max-height: none; }
@@ -518,7 +518,7 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
   .dsh-gc .dsh-gc-go .dsh-link::after { border-radius: 28px; }
   .dsh-gd-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "t"; min-height: 0; border-radius: 28px; }
   .dsh-gd-top { grid-area: t; grid-column: auto; margin-top: -10px; padding: 0 20px 24px; }
-  .dsh-gd-top h2 { font-size: 32px; }
+  .dsh-gd-top h1 { font-size: 32px; }
   .dsh-gd-top .dsh-gc-tag { margin-top: 12px; }
   .dsh-gd-rail { padding: 20px; border-radius: 28px; }
   .dsh-gd-rail dl { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -558,3 +558,24 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 .dsh-kl-zone { position: absolute; display: none; z-index: 2; pointer-events: none; }
 .dsh-kl-zone.dsh-up { background: rgba(var(--up-rgb), 0.075); }
 .dsh-kl-zone.dsh-down { background: rgba(var(--down-rgb), 0.075); }
+/* 正文按段交给 RichText，每段的外壳不占版面 / RichText wrappers take no box */
+.dsh-gd-run { display: contents; }
+.dsh-gd-text > .dsh-gd-run:first-child > :first-child { margin-top: 0; }
+.dsh-sk { min-height: 220px; background: var(--tile); animation: dsh-sk-pulse 1.6s ease-in-out infinite; }
+@keyframes dsh-sk-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .dsh-sk { animation: none; } }
+.dsh-st-empty, .dsh-st-miss { padding: 56px 16px; text-align: center; font-size: 14px; color: var(--ink-2); }
+.dsh-st-miss .dsh-btn { margin-top: 18px; }
+/* 「看细节 / 收起」改成跟着语言走的文字，不再写死在样式里 */
+.dsh-an-card .dsh-more::before, .dsh-an-card[open] .dsh-more::before { content: none; }
+/* 一个策略可能覆盖七八个品种：品种钮换行，不顶出卡片 */
+.dsh-an-syms { flex-wrap: wrap; }
+.dsh-an-tabs { margin-bottom: 14px; }
+.dsh-an-pick .dsh-sgm { flex-wrap: wrap; height: auto; }
+.dsh-an-none { margin-top: 22px; font-size: 14px; color: var(--ink-2); }
+.dsh-an-empty { display: grid; justify-items: center; gap: 8px; padding: 48px 20px; text-align: center; }
+.dsh-an-empty small { max-width: 32em; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.dsh-an-err { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 16px; border-radius: 18px; background: var(--down-wash); color: var(--down); font-size: 14px; }
+@media (max-width: 760px) {
+  .dsh-an-syms button { flex: 1 1 calc(25% - 6px); }
+}

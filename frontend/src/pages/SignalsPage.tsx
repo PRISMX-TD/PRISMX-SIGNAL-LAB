@@ -7,6 +7,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
 import SignalsLive from '../components/sig2/SignalsLive'
+import Analysis2 from '../components/sig2/Analysis2'
+import { StrategyList, useGuides } from '../components/sig2/StrategyGuide2'
 import { signalApi } from '../api/client'
 import type { AdminStrategyWinRate } from '../api/types'
 import { SkeletonPage } from '../components/Skeleton'
@@ -17,8 +19,6 @@ import { effectiveStatus, strategySignalToDisplay, type DisplaySignal } from '..
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
 import { useDelayedFlag } from '../utils/useDelayedFlag'
-import PlatformStrategiesGuide from '../components/PlatformStrategiesGuide'
-import StrategyAnalysis from '../components/winrate/StrategyAnalysis'
 import { onRovingKeyDown } from '../utils/rovingTabs'
 
 type SignalsTab = 'signals' | 'strategies' | 'analysis'
@@ -147,9 +147,10 @@ export default function SignalsPage() {
     return combinedSignals.filter((s) => effectiveStatus(s, now) !== 'EXPIRED').length
   }, [combinedSignals, user?.plan])
 
+  const { items: guides } = useGuides()
   const tabs: [SignalsTab, string, number | null][] = [
     ['signals', t('signals.tabs.realtime'), liveCount || null],
-    ['strategies', t('signals.tabs.platformStrategies'), null],
+    ['strategies', t('signals.tabs.platformStrategies'), guides?.length || null],
     ['analysis', t('signals.tabs.analysis'), null],
   ]
   return (
@@ -175,9 +176,9 @@ export default function SignalsPage() {
         ) : !loaded && activeTab === 'signals' ? null : activeTab === 'signals' ? (
           <SignalsLive signals={combinedSignals} userPlan={user?.plan} activeSymbols={activeSymbols} wr={wr} onTrade={openTrade} />
         ) : activeTab === 'strategies' ? (
-          <PlatformStrategiesGuide />
+          <div className="dsh-sg-strats"><StrategyList /></div>
         ) : (
-          <StrategyAnalysis />
+          <Analysis2 />
         )}
       </div>
       {orderPresence.shown && <SlideOrderModal key={`${orderPresence.shown.id}:${orderPresence.openSeq}`} signal={orderPresence.shown} accounts={accounts} onCancel={closeTrade} onConfirm={handleConfirm} closing={orderPresence.closing} />}
