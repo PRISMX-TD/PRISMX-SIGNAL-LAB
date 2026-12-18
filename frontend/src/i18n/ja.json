@@ -2453,7 +2453,9 @@
       "go": "{{side}} {{lots}} ロット",
       "goPending": "指値 · {{type}} {{lots}} ロット",
       "wait": "約定待ち ",
-      "eq": "純資産 {{v}}"
+      "eq": "純資産 {{v}}",
+      "swipe": "スライドで確定 · {{label}}",
+      "swipeAria": "注文を確定：{{symbol}} {{label}}。最後までスライドするか、Enter を押してください"
     }
   }
 }

@@ -2453,7 +2453,9 @@
       "go": "{{side}} {{lots}} lot",
       "goPending": "Lệnh chờ · {{type}} {{lots}} lot",
       "wait": "Đang chờ khớp ",
-      "eq": "Vốn ròng {{v}}"
+      "eq": "Vốn ròng {{v}}",
+      "swipe": "Trượt để xác nhận · {{label}}",
+      "swipeAria": "Xác nhận lệnh: {{symbol}} {{label}}. Trượt đến cuối hoặc nhấn Enter"
     }
   }
 }

@@ -24,6 +24,7 @@ import { useMarketClosedText, useMarketStatus } from '../order/useMarketStatus'
 import { announce } from '../../utils/announce'
 import { EMPTY } from '../../utils/format'
 import { fmtCash, fmtPx, fmtSigned } from './v2/fmt'
+import SlideToConfirm from '../order/SlideToConfirm'
 
 interface Props {
   symbol: string
@@ -416,11 +417,26 @@ function OrderTicket({
         {market.closed && <p className="dsh-ot-warn">{marketClosedText}</p>}
         {form.symbolBlocked && <p className="dsh-ot-warn">{t('order.symbolNotOffered', { symbol })}</p>}
 
+        {/* 弹窗里（手机 / 平板）照样稿用滑动确认，防手滑误下单；提交中换回跑秒的按钮。桌面侧栏仍是一按即下。
+            In the popup (phone / tablet) confirm by swiping, as the sample does; while waiting the ticking button returns. The desktop side ticket stays one press. */}
+        {popup && !submitting ? (
+          <div className="dsh-ot-slide">
+            <SlideToConfirm
+              key={`${side}|${form.entryType}|${lots}|${sentAt ?? ''}`}
+              text={tt('chv2.tk.swipe', { label: goText })}
+              label={tt('chv2.tk.swipeAria', { label: goText, symbol })}
+              disabled={!canSubmit}
+              onConfirm={() => void submit()}
+              knobSpace={58}
+            />
+          </div>
+        ) : (
         <button type="button" className={`dsh-btn dsh-primary dsh-ot-go${submitting ? ' is-wait' : ''}`} disabled={!canSubmit} onClick={submit}>
           {submitting ? (
             <span className="num">{t('chv2.tk.wait')}{sentAt != null && <Elapsed key={sentAt} since={sentAt} />}</span>
           ) : goText}
         </button>
+        )}
         {receipt ? (
           <p className={`dsh-ot-foot is-${receipt.kind}`}>
             {receipt.msg}

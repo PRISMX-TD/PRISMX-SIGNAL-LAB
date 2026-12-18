@@ -2684,7 +2684,9 @@
       "go": "{{side}} {{lots}} lots",
       "goPending": "Pending · {{type}} {{lots}} lots",
       "wait": "Waiting for fill ",
-      "eq": "Equity {{v}}"
+      "eq": "Equity {{v}}",
+      "swipe": "Slide to confirm · {{label}}",
+      "swipeAria": "Confirm order: {{symbol}} {{label}}. Slide to the end, or press Enter"
     }
   }
 }

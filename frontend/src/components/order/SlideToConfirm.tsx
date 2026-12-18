@@ -38,7 +38,9 @@ function currentTx(el: HTMLElement): number {
   return m ? parseFloat(m[1].split(',')[4]) || 0 : 0
 }
 
-export default function SlideToConfirm({ disabled, onConfirm, label }: { disabled: boolean; onConfirm: () => void; label?: string }) {
+// text：轨道上的字（默认「滑动确认下单」）；knobSpace：滑块加两侧内缩占的宽度，2.0 下单弹窗的滑块更大（50 + 4 + 4）。
+// text: the track label (defaults to the generic one); knobSpace: knob width plus both insets — the 2.0 popup uses a bigger knob (50 + 4 + 4).
+export default function SlideToConfirm({ disabled, onConfirm, label, text, knobSpace = KNOB }: { disabled: boolean; onConfirm: () => void; label?: string; text?: string; knobSpace?: number }) {
   const { t } = useTranslation()
   const trackRef = useRef<HTMLDivElement>(null)
   const knobRef = useRef<HTMLButtonElement>(null)
@@ -64,11 +66,11 @@ export default function SlideToConfirm({ disabled, onConfirm, label }: { disable
   }
   const getPct = (clientX: number) => {
     const { left, width } = rectRef.current
-    const travel = width - KNOB
+    const travel = width - knobSpace
     if (travel <= 0) return 0
     // 减掉按下时的偏移：滑块停在手指按住它的那个位置上，不会跳到手指正下方。
     // Subtract the grab offset so the knob stays where the finger took hold of it.
-    const x = clientX - grabRef.current - left - KNOB / 2
+    const x = clientX - grabRef.current - left - knobSpace / 2
     return Math.max(0, Math.min(100, (x / travel) * 100))
   }
   const finish = () => {
@@ -80,7 +82,7 @@ export default function SlideToConfirm({ disabled, onConfirm, label }: { disable
     el?.classList.add('done')
     // 键盘路径从没拖过，行程还是 0：先量一次，滑块才会走到头。
     // The keyboard path never dragged, so travel is still 0: measure it once.
-    if (travelRef.current <= 0 && el) travelRef.current = el.getBoundingClientRect().width - KNOB
+    if (travelRef.current <= 0 && el) travelRef.current = el.getBoundingClientRect().width - knobSpace
     paint(100)
     try { navigator.vibrate?.(10) } catch { /* 不支持就算了 / unsupported is fine */ }
     onConfirm()
@@ -91,12 +93,12 @@ export default function SlideToConfirm({ disabled, onConfirm, label }: { disable
     if (!el || !knob) return
     const r = el.getBoundingClientRect()
     rectRef.current = { left: r.left, width: r.width }
-    travelRef.current = r.width - KNOB
+    travelRef.current = r.width - knobSpace
     // 先读位置、再关过渡：正在回弹时按住，滑块就停在此刻的位置接着跟手。
     // Read the position before killing the transition, so a knob caught mid
     // snap-back stays exactly where it is.
     const tx = currentTx(knob)
-    grabRef.current = clientX - (r.left + KNOB / 2 + tx)
+    grabRef.current = clientX - (r.left + knobSpace / 2 + tx)
     sliding.current = true
     el.classList.add('dragging')
     paint(travelRef.current > 0 ? Math.max(0, Math.min(100, (tx / travelRef.current) * 100)) : 0)
@@ -138,7 +140,7 @@ export default function SlideToConfirm({ disabled, onConfirm, label }: { disable
   return (
     <div ref={trackRef} className="slide-track">
       <div ref={fillRef} className="slide-track-fill" />
-      <div ref={labelRef} className="slide-track-label" aria-hidden="true">{t('order.slideToConfirm', '滑动确认下单')}</div>
+      <div ref={labelRef} className="slide-track-label" aria-hidden="true">{text ?? t('order.slideToConfirm', '滑动确认下单')}</div>
       <button
         ref={knobRef}
         type="button"

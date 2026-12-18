@@ -438,3 +438,14 @@
 .dsh-ch-tkpop .num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .dsh-ch-tkpop .dsh-is-up { color: var(--up); }
 .dsh-ch-tkpop .dsh-is-down { color: var(--down); }
+
+/* ════════ 滑动确认（下单弹窗）：沿用产品的 SlideToConfirm，外观照样稿 liquid.css 的 .lq-confirm
+   Swipe to confirm in the order popup: the product's SlideToConfirm, dressed as the sample's .lq-confirm ════════ */
+.dsh-ot-slide .slide-track { height: 58px; margin-top: 12px; border: 0; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.26); }
+.dsh-ot-slide .slide-track-fill { background: linear-gradient(90deg, rgba(106, 61, 245, 0.16), rgba(106, 61, 245, 0.62)); }
+.dsh-ot-slide .slide-track-label { padding-left: 46px; font-size: 15px; font-weight: 400; color: rgba(255, 255, 255, 0.74); white-space: nowrap; }
+.dsh-ot-slide .slide-knob { left: 4px; width: 50px; height: 50px; color: #fff; }
+.dsh-ot-slide .slide-knob-face { background: rgb(92, 40, 240); box-shadow: 0 6px 18px rgba(92, 40, 240, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.dsh-ot-slide .slide-track.dragging .slide-knob-face { background: rgba(92, 40, 240, 0.72); }   /* 按住时颜色变淡，像样稿那颗透镜 / lighter while held, like the sample's lens */
+.dsh-ot-slide .slide-knob:disabled .slide-knob-face { background: #3a3a44; box-shadow: none; }
+.dsh-ot-slide .slide-knob:disabled { cursor: not-allowed; }

@@ -2684,7 +2684,9 @@
       "go": "{{side}} {{lots}} 手",
       "goPending": "挂单 · {{type}} {{lots}} 手",
       "wait": "等待成交 ",
-      "eq": "净值 {{v}}"
+      "eq": "净值 {{v}}",
+      "swipe": "滑动确认 · {{label}}",
+      "swipeAria": "确认下单：{{symbol}} {{label}}。滑到底，或按回车"
     }
   }
 }
