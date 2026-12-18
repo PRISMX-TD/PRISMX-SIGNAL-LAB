@@ -7,6 +7,7 @@
 // (free margin, today's closed P/L, the current-hour win rate) is derived here.
 import { useEffect, useMemo, useState } from 'react'
 import { chartApi } from '../../api/client'
+import { parseTime } from '../../api/utils'
 import type { AdminStrategyWinRate, Candle, ClosedTrade, MT5Account, Quote } from '../../api/types'
 import { useAccountAdj, useAccountFunds, useLive, usePositions } from '../../store/live'
 import { liveEquity } from '../../store/accountsStatus'
@@ -108,7 +109,7 @@ export function useClosedSummary(login: string | null): ClosedSummary {
   const monthStart = startOfMonth(now)
   const dayStart = startOfDay(now)
   const trades = st.trades
-  const oldest = trades && trades.length ? Math.min(...trades.map((t) => (t.closedAt ? Date.parse(t.closedAt) : Infinity))) : Infinity
+  const oldest = trades && trades.length ? Math.min(...trades.map((t) => (parseTime(t.closedAt)?.getTime() ?? Infinity))) : Infinity
   const covered = !!trades && (!st.hasMore || oldest < monthStart)
 
   // 本月还没拿全就往前翻一页 / fetch an older page until the month is covered
@@ -121,7 +122,7 @@ export function useClosedSummary(login: string | null): ClosedSummary {
 
   return useMemo(() => {
     if (!trades) return { today: null, month: null, curve: [] }
-    const at = (t: ClosedTrade) => (t.closedAt ? Date.parse(t.closedAt) : NaN)
+    const at = (t: ClosedTrade) => (parseTime(t.closedAt)?.getTime() ?? NaN)
     const inMonth = trades.filter((t) => at(t) >= monthStart).sort((a, b) => at(a) - at(b))
     let run = 0
     const curve = [0, ...inMonth.map((t) => (run += t.profit))]

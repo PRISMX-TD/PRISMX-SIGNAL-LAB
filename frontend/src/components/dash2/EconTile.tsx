@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { econApi } from '../../api/client'
 import type { EconGroup } from '../../api/econTypes'
+import { parseTime } from '../../api/utils'
 import { Countdown, addDays, dayKey, filled, fmtNum, isPast, rowsOf, useEconAutoRefresh, ymd, type Row } from '../admin/econ/econShared'
 import Ic from './Ic'
 
@@ -90,7 +91,7 @@ export default function EconTile({ focusSym }: { focusSym: string | null }) {
               )}
             </p>
           </div>
-          <Countdown to={Date.parse(nx.g.at!)} className="dsh-cal-count num" />
+          <Countdown to={(parseTime(nx.g.at)?.getTime() ?? NaN)} className="dsh-cal-count num" />
         </Link>
       ) : (
         <p className="dsh-cal-none">{t('dash2.cal.allDone')}</p>
@@ -110,7 +111,7 @@ export default function EconTile({ focusSym }: { focusSym: string | null }) {
                     ? <span className="dsh-v num">{fmtNum(rv.actual, rv.unit)}{filled(rv.consensus) && <small>{t('dash2.cal.fcst', { v: fmtNum(rv.consensus, rv.unit) })}</small>}</span>
                     : <span className="dsh-v dsh-is-end">{t('dash2.cal.ended')}</span>
                 ) : g.at ? (
-                  <Countdown to={Date.parse(g.at)} className="dsh-v num" />
+                  <Countdown to={(parseTime(g.at)?.getTime() ?? NaN)} className="dsh-v num" />
                 ) : <span className="dsh-v" />}
               </li>
             )

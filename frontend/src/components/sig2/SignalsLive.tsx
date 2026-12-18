@@ -1,0 +1,422 @@
+// 2.0 信号页「实时信号」：左边是队列，右边是选中那一条的依据（样稿 03 页面样稿/信号.html）。
+// 队列：每条一张票据（品种、方向、剩余时间、入场 / 止损 / 止盈 / 盈亏比、现价在止损和止盈之间的位置）；
+//       已经结束的落进「刚结束」，写明命中止盈、命中止损还是追踪中断。
+// 依据：K 线上画着这条信号；按 0.10 手打到止损、止盈各是多少钱；方向共振；此刻胜率；下一条财经数据。
+// 下单和「在图表中打开」都在这里。窄屏（≤1099px）右边那一半收进票据里：点哪一条就在原地展开。
+// FREE 套餐只看得到已过期的信号，上面一块升级提示（和原来一样）。
+//
+// Live tab of the 2.0 signals page: the queue on the left, the selected signal's evidence on the
+// right; on narrow screens the evidence opens inside the tapped ticket.
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router-dom'
+import { econApi } from '../../api/client'
+import type { EconGroup } from '../../api/econTypes'
+import type { AdminStrategyWinRate, FundBias, Signal, SignalResult, UserPlan } from '../../api/types'
+import { calcRiskReward, displaySymbol, parseTime } from '../../api/utils'
+import { useSentiment } from '../../api/useSentiment'
+import { useGlobalQuote, useLive } from '../../store/live'
+import { usePrefs } from '../../store/prefs'
+import { addDays, dayKey, isPast, rowsOf, ymd } from '../admin/econ/econShared'
+import { useChartSpec } from '../charts/pro/symbolMeta'
+import SymbolLogo from '../charts/pro/SymbolLogo'
+import { useTechSummaries } from '../charts/tech/useTech'
+import { previewRisk } from '../order/orderMath'
+import { useNewSignalIds } from '../signals/hooks'
+import type { DisplaySignal } from '../signals/SignalView'
+import { useSteadyList } from '../signals/useSteadyList'
+import { bestWorstHours, fmtHourRange } from '../winrate/shared'
+import { digitsOf, fmtPrice } from '../dash2/data'
+import { TfStrip, Ttl, WhyList, WhyRing, cls, useFactors, useNow } from '../dash2/FocusHero'
+import Ic, { DirIc } from '../dash2/Ic'
+import FilterMenu from './FilterMenu'
+import SigKChart, { K_TFS, type KTf } from './SigKChart'
+import { useSignalFilters, type SortKey } from './useSignalFilters'
+
+const STACK_MQ = '(max-width: 1099px)'
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const clockOf = (iso: string | null | undefined) => { const d = parseTime(iso); return d ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}` : '--:--' }
+
+function useStack() {
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(STACK_MQ).matches)
+  useEffect(() => {
+    const q = window.matchMedia(STACK_MQ)
+    const on = () => setM(q.matches)
+    q.addEventListener ? q.addEventListener('change', on) : q.addListener(on)
+    return () => { q.removeEventListener ? q.removeEventListener('change', on) : q.removeListener(on) }
+  }, [])
+  return m
+}
+
+function sideTag(side: 'BUY' | 'SELL', t: (k: string) => string, short = false) {
+  const buy = side === 'BUY'
+  return <span className={`dsh-side ${buy ? 'dsh-up' : 'dsh-down'}`}>{short ? (buy ? t('sig2.buyShort') : t('sig2.sellShort')) : buy ? t('common.buy') : t('common.sell')}</span>
+}
+
+const RES: Record<SignalResult, [string, string, string]> = {
+  HIT_TP: ['dsh-tp', 'check', 'sig2.res.tp'],
+  HIT_SL: ['dsh-sl', 'x', 'sig2.res.sl'],
+  STALE: ['dsh-lost', 'flat', 'sig2.res.lost'],
+  PENDING: ['dsh-pend', 'clock', 'sig2.res.pend'],
+}
+function ResChip({ r }: { r: SignalResult }) {
+  const { t } = useTranslation()
+  const [c, ic, k] = RES[r] ?? RES.PENDING
+  return <span className={`dsh-res ${c}`}><Ic n={ic} /><span>{t(k)}</span></span>
+}
+
+function Ago({ iso }: { iso: string }) {
+  const { t } = useTranslation()
+  const now = useNow(15_000)
+  const ms = now - (parseTime(iso)?.getTime() ?? now)
+  const m = Math.max(0, Math.floor(ms / 60_000))
+  return <>{m < 1 ? t('sig2.justNow') : m < 60 ? t('sig2.minAgo', { n: m }) : t('sig2.hrAgo', { n: Math.floor(m / 60) })}</>
+}
+
+function rrOf(s: Signal): string {
+  if (s.locked?.rr != null) return `1 : ${s.locked.rr.toFixed(2)}`
+  const r = s.entry != null && s.stopLoss != null && s.takeProfit != null ? calcRiskReward(s.symbol, s.entry, s.stopLoss, s.takeProfit) : null
+  return r?.rr != null ? `1 : ${r.rr.toFixed(2)}` : '—'
+}
+const between = (e: number, sl: number, tp: number) => (tp === sl ? 0.5 : Math.min(1, Math.max(0, (e - sl) / (tp - sl))))
+
+/* ───────── 队列 / queue ───────── */
+
+const Ticket = memo(function Ticket({ s, sel, live, fresh, onSel, onTrade, children }: {
+  s: Signal; sel: boolean; live: boolean; fresh: boolean
+  onSel: (id: string) => void; onTrade: (s: Signal) => void; children?: ReactNode
+}) {
+  const { t } = useTranslation()
+  const q = useGlobalQuote(s.symbol)
+  const d = digitsOf(q, 2)
+  const has = s.entry != null && s.stopLoss != null && s.takeProfit != null
+  const e = has ? between(s.entry!, s.stopLoss!, s.takeProfit!) : 0.5
+  const p = has && q?.bid != null ? between(q.bid, s.stopLoss!, s.takeProfit!) : e
+  const cell = (k: string, v: string) => <span className="num"><small>{k}</small>{v}</span>
+  return (
+    <li className={`dsh-tk${sel ? ' dsh-is-sel' : ''}${fresh ? ' dsh-is-new' : ''}${live ? '' : ' dsh-is-done'}`} data-id={s.id}>
+      <button className="dsh-tk-main" type="button" aria-pressed={sel} onClick={() => onSel(s.id)}>
+        <SymbolLogo symbol={s.symbol} size={38} />
+        <span className="dsh-tk-id">
+          <b>{displaySymbol(s.symbol)}{sideTag(s.side, t)}{fresh && <span className="dsh-tk-fresh">{t('sig2.fresh')}</span>}</b>
+          <small>{s.indicator || t('signals.indicatorNone')} · {live ? <Ago iso={s.createdAt} /> : t('sig2.issuedAt', { t: clockOf(s.createdAt) })}</small>
+        </span>
+        <span className="dsh-tk-ttl">{live ? <Ttl expireAt={s.expireAt} label={t('dash2.sig.ttl')} /> : <ResChip r={s.result} />}</span>
+        <span className="dsh-tk-lv">
+          {cell(t('dash2.sig.entry'), fmtPrice(s.entry, d))}
+          {cell(t('dash2.sig.sl'), fmtPrice(s.stopLoss, d))}
+          {cell(t('dash2.sig.tp'), fmtPrice(s.takeProfit, d))}
+          {cell(t('dash2.sig.rr'), rrOf(s))}
+        </span>
+        {live ? (
+          <span className="dsh-track-box dsh-tk-tr" style={{ '--e': e.toFixed(4), '--p': p.toFixed(4) } as CSSProperties} role="img" aria-label={t('sig2.trackAria')}>
+            <span className="dsh-track"><span className="dsh-track-risk" /><span className="dsh-track-rew" /><i className="dsh-track-entry" /><i className="dsh-track-dot" /></span>
+          </span>
+        ) : <span className="dsh-tk-late">{t('signals.proSawFirst')}</span>}
+      </button>
+      {live && (
+        <button className="dsh-tk-go" type="button" aria-haspopup="dialog" data-signal-id={s.id}
+          aria-label={t('dash2.sig.order', { side: s.side === 'BUY' ? t('common.buy') : t('common.sell'), sym: displaySymbol(s.symbol) })}
+          onClick={() => onTrade(s)}>{t('signals.trade')}</button>
+      )}
+      <div className="dsh-tk-more">{children}</div>
+    </li>
+  )
+})
+
+function EndedRow({ s, sel, onSel, children }: { s: Signal; sel: boolean; onSel: (id: string) => void; children?: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <li className={`dsh-en${sel ? ' dsh-is-sel' : ''}`} data-id={s.id}>
+      <button className="dsh-en-row" type="button" aria-pressed={sel} onClick={() => onSel(s.id)}>
+        {sideTag(s.side, t, true)}
+        <span className="dsh-sr-id"><b>{displaySymbol(s.symbol)}</b><small>{s.indicator || t('signals.indicatorNone')} · {t('sig2.endedAt', { t: clockOf(s.resolvedAt ?? s.expireAt) })}</small></span>
+        <ResChip r={s.result} />
+      </button>
+      <div className="dsh-en-more">{children}</div>
+    </li>
+  )
+}
+
+/* ───────── 依据 / evidence ───────── */
+
+function useNextEvent(symbol: string) {
+  const { i18n } = useTranslation()
+  const zh = i18n.language.startsWith('zh')
+  const [items, setItems] = useState<EconGroup[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    econApi.calendar(ymd(addDays(new Date(), -1)), 3, 2).then((r) => { if (alive) setItems(r.public ? r.items : null) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  const now = useNow(30_000)
+  return useMemo(() => {
+    if (!items) return null
+    const today = ymd(new Date(now))
+    const up = items.filter((g) => g.status !== 'cancelled' && g.at && !isPast(g, now) && dayKey(g) <= ymd(addDays(new Date(now), 1)) && dayKey(g) >= today)
+      .sort((a, b) => (a.at ?? '').localeCompare(b.at ?? ''))
+    const hit = up.find((g) => { const c = (g.currency ?? g.country ?? '').toUpperCase(); return !!c && symbol.toUpperCase().includes(c) })
+    const g = hit ?? up[0]
+    if (!g) return null
+    const row = rowsOf(g, zh).sort((a, b) => b.importance - a.importance)[0]
+    return { g, affects: !!hit, title: row?.label ?? g.releases[0]?.name ?? g.key, ccy: g.currency ?? g.country ?? '' }
+  }, [items, now, symbol, zh])
+}
+
+function Countdown({ to }: { to: number }) {
+  const now = useNow(1000)
+  const s = Math.max(0, Math.round((to - now) / 1000))
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60
+  return <b className="num">{h > 0 ? `${h}:${pad2(m)}:${pad2(ss)}` : `${pad2(m)}:${pad2(ss)}`}</b>
+}
+
+function Detail({ s, live, wr, onTrade, tf, setTf }: {
+  s: Signal; live: boolean; wr: AdminStrategyWinRate | null; onTrade: (s: Signal) => void; tf: KTf; setTf: (v: KTf) => void
+}) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { trends } = useLive()
+  const { sentiment } = useSentiment()
+  const q = useGlobalQuote(s.symbol)
+  const spec = useChartSpec(s.symbol).data
+  const d = digitsOf(q, spec?.digits ?? 2)
+  const tech = useTechSummaries(s.symbol, ['60'] as const, true)['60'] ?? null
+  const c = useFactors({ trend: trends[s.symbol], tech, senti: sentiment[s.symbol] ?? null, fund: null as FundBias | null, showFund: false })
+  const ev = useNextEvent(s.symbol)
+  const [leg, setLeg] = useState<{ o: number; h: number; l: number; c: number; ema: number | null } | null>(null)
+  const locked = !!s.locked || s.entry == null || s.stopLoss == null || s.takeProfit == null
+  const risk = !locked ? previewRisk(s.symbol, '0.10', s.entry, s.stopLoss, s.takeProfit, spec ? { contractSize: spec.contractSize ?? undefined, tickSize: spec.tickSize ?? undefined, tickValue: spec.tickValue ?? undefined } : null) : null
+  const want = s.side === 'BUY' ? 1 : -1
+  const ag = c.dir === 0 ? ['dsh-na', 'flat', 'sig2.agreeNa'] : c.dir === want ? ['dsh-yes', 'check', 'sig2.agreeYes'] : ['dsh-no', 'bolt', 'sig2.agreeNo']
+  const levels = useMemo(() => (locked ? null : { entry: s.entry!, sl: s.stopLoss!, tp: s.takeProfit!, bornMs: parseTime(s.createdAt)?.getTime() ?? 0, endMs: live ? null : parseTime(s.resolvedAt ?? s.expireAt)?.getTime() ?? null, side: s.side }), [locked, s, live])
+
+  // 此刻胜率：这个策略在这个品种上、此刻这个钟点的历史胜率 / this hour's historical rate
+  const now = useNow(60_000)
+  const symRow = wr?.strategies.find((x) => x.strategy === s.indicator)?.symbols.find((x) => x.symbol === s.symbol)
+  const hourly = symRow?.total.hourly ?? null
+  const off = -new Date(now).getTimezoneOffset()
+  const bars = useMemo(() => Array.from({ length: 24 }, (_, lh) => {
+    const c2 = hourly?.[Math.floor((((lh * 60 - off) / 60) % 24 + 24) % 24)]
+    const n = c2 ? c2.tp + c2.sl : 0
+    return n > 0 ? c2!.tp / n : null
+  }), [hourly, off])
+  const nowH = new Date(now).getHours()
+  const cur = bars[nowH]
+  const grade = cur == null ? 'none' : cur * 100 >= 51 ? 'good' : cur * 100 >= 40 ? 'mid' : 'bad'
+  const { best } = bestWorstHours(hourly, new Date(now))
+
+  const dist = q?.bid != null && s.entry != null ? (q.bid - s.entry) * want : null
+  const diff = (v: number) => `${v >= 0 ? '+' : '−'}${fmtPrice(Math.abs(v), d)}`
+  const cellRow = (k: string, note: ReactNode, v: ReactNode) => <div><dt>{k}{note}</dt><dd className="num">{v}</dd></div>
+
+  return (
+    <article className="dsh-sd" aria-label={t('sig2.selected')}>
+      <header className="dsh-sd-head">
+        <div className="dsh-sd-id">
+          <SymbolLogo symbol={s.symbol} size={38} />
+          <div>
+            <h2>{displaySymbol(s.symbol)}{sideTag(s.side, t)}</h2>
+            <p>{t(`signals.symbolNames.${s.symbol}`, { defaultValue: '' }) && <>{t(`signals.symbolNames.${s.symbol}`)} · </>}{s.indicator || t('signals.indicatorNone')} · {live ? <><Ago iso={s.createdAt} />{t('sig2.issued')}</> : t('sig2.issuedAt', { t: clockOf(s.createdAt) })}</p>
+          </div>
+        </div>
+        {live
+          ? <div className="dsh-sd-ttl"><small aria-hidden="true">{t('dash2.sig.ttl')}</small><Ttl expireAt={s.expireAt} label={t('dash2.sig.ttl')} /></div>
+          : <div className="dsh-sd-ttl"><small>{t('sig2.endedAt', { t: clockOf(s.resolvedAt ?? s.expireAt) })}</small><ResChip r={s.result} /></div>}
+      </header>
+      <div className="dsh-sd-act">
+        {live ? (
+          risk && risk.riskUsd != null && risk.rewardUsd != null ? (
+            <p className="dsh-sd-risk">
+              {t('sig2.at010')}<b className="num">0.10</b>{t('sig2.lots')}{t('sig2.hitSl')}<b className="num dsh-is-down">−${Math.abs(risk.riskUsd).toFixed(2)}</b><i />{t('sig2.hitTp')}<b className="num dsh-is-up">+${Math.abs(risk.rewardUsd).toFixed(2)}</b>
+            </p>
+          ) : <p className="dsh-sd-risk" />
+        ) : <p className="dsh-sd-risk">{t('sig2.endedNote')}</p>}
+        <Link className="dsh-btn dsh-ghost dsh-sd-open" to={`/charts?symbol=${encodeURIComponent(s.symbol)}`}>{t('sig2.openChart')}<Ic n="right" /></Link>
+        {live
+          ? <button className="dsh-btn dsh-primary dsh-sd-go" type="button" aria-haspopup="dialog" data-signal-id={s.id} onClick={() => onTrade(s)}>
+              {t('dash2.sig.order', { side: s.side === 'BUY' ? t('common.buy') : t('common.sell'), sym: displaySymbol(s.symbol) })}
+            </button>
+          : <button className="dsh-btn dsh-sd-off" type="button" disabled>{t('signals.expired')}</button>}
+      </div>
+      <div className="dsh-sd-kbar">
+        <div className="dsh-sgm dsh-sm" role="group" aria-label={t('sig2.ktf')}>
+          {K_TFS.map((x) => <button key={x} type="button" aria-pressed={tf === x} onClick={() => setTf(x)}>{x}</button>)}
+        </div>
+        <p className="dsh-sd-leg num" aria-hidden="true">
+          {leg && <>
+            <span>{t('sig2.o')}<b>{fmtPrice(leg.o, d)}</b></span><span>{t('sig2.h')}<b>{fmtPrice(leg.h, d)}</b></span>
+            <span>{t('sig2.l')}<b>{fmtPrice(leg.l, d)}</b></span><span>{t('sig2.c')}<b>{fmtPrice(leg.c, d)}</b></span>
+            <span className="dsh-ma">EMA20<b>{leg.ema == null ? '–' : fmtPrice(leg.ema, d)}</b></span>
+          </>}
+        </p>
+      </div>
+      <SigKChart symbol={s.symbol} tf={tf} levels={levels} digits={d} onLegend={setLeg} />
+      <dl className="dsh-sd-lv">
+        {cellRow(t('dash2.sig.entry'), null, fmtPrice(s.entry, d))}
+        {cellRow(t('dash2.sig.sl'), !locked && <small className="num dsh-is-down">{diff(-Math.abs(s.entry! - s.stopLoss!))}</small>, fmtPrice(s.stopLoss, d))}
+        {cellRow(t('dash2.sig.tp'), !locked && <small className="num dsh-is-up">{diff(Math.abs(s.takeProfit! - s.entry!))}</small>, fmtPrice(s.takeProfit, d))}
+        {cellRow(t('dash2.sig.rr'), null, rrOf(s))}
+        {cellRow(t('sig2.now'), dist != null && <small className={`num ${dist >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{t('sig2.fromEntry', { v: diff(dist) })}</small>, fmtPrice(q?.bid, d))}
+      </dl>
+      <div className="dsh-sd-info">
+        {!live && <p className="dsh-sd-now">{t('sig2.nowNote')}</p>}
+        <section className="dsh-sd-box">
+          <h3>{t('dash2.why.title')}<span className={`dsh-agree ${ag[0]}`}><Ic n={ag[1]} />{t(ag[2])}</span></h3>
+          <div className="dsh-sd-why">
+            <WhyRing c={c} />
+            <div className="dsh-why-verdict">
+              <p className={`dsh-verdict ${cls(c.dir)}`}>{c.label}<DirIc d={c.dir} /></p>
+              {c.summary && <p className="dsh-why-sum">{c.summary}</p>}
+            </div>
+            <WhyList c={c} />
+          </div>
+          <TfStrip trend={trends[s.symbol]} />
+        </section>
+        <section className="dsh-sd-box">
+          <h3>{t('dash2.sig.now')}<span>{s.indicator} × {displaySymbol(s.symbol)}</span></h3>
+          {hourly ? (
+            <>
+              <div className="dsh-sd-wr">
+                <p className="dsh-big num">{cur == null ? '—' : (cur * 100).toFixed(1)}{cur != null && <small>%</small>}</p>
+                <p className="dsh-wr-cap"><b>{t('dash2.wr.nowRange', { r: fmtHourRange(nowH * 60) })}</b><span className={`dsh-${grade}`}>{t(`dash2.wr.grade_${grade}`)}</span></p>
+              </div>
+              <div className="dsh-bars" role="img" aria-label={t('dash2.wr.barsAria', { st: s.indicator, sym: s.symbol, r: cur == null ? '—' : (cur * 100).toFixed(1) + '%' })}>
+                <i className="dsh-bars-ref" style={{ bottom: `${(0.5 / 0.8) * 100}%` }}><em className="num">50%</em></i>
+                {bars.map((v, h) => <span key={h} className={`dsh-bar${h === nowH ? ' dsh-now' : ''}`} style={{ '--v': v == null ? 0 : Math.min(1, v / 0.8).toFixed(3) } as CSSProperties} title={`${pad2(h)}:00 · ${v == null ? t('dash2.wr.noData') : (v * 100).toFixed(1) + '%'}`} />)}
+              </div>
+              {best.length > 0 && (
+                <p className="dsh-sd-best"><span>{t('sig2.bestHours')}</span>
+                  {best.map((h) => <span key={h.localMinutes} className={`dsh-hr dsh-${h.rate * 100 >= 51 ? 'good' : h.rate * 100 >= 40 ? 'mid' : 'bad'}`}><span className="num">{fmtHourRange(h.localMinutes)}</span><b className="num">{(h.rate * 100).toFixed(1)}%</b></span>)}
+                </p>
+              )}
+            </>
+          ) : <p className="dsh-sd-nowr">{t('sig2.noWr')}</p>}
+          {ev && (
+            <button type="button" className={ev.affects ? 'dsh-cal-warn' : 'dsh-sd-ev'}
+              onClick={() => navigate(`/calendar?${new URLSearchParams({ day: dayKey(ev.g), focus: ev.g.key })}`)}>
+              <Ic n={ev.affects ? 'bolt' : 'cal'} />
+              <span>{ev.affects ? t('sig2.evAffects', { title: ev.title, sym: displaySymbol(s.symbol) }) : t('sig2.evNext', { title: ev.title, ccy: ev.ccy })}</span>
+              {ev.g.at && <Countdown to={(parseTime(ev.g.at)?.getTime() ?? NaN)} />}
+            </button>
+          )}
+        </section>
+      </div>
+    </article>
+  )
+}
+
+/* ───────── 整个页签 / the tab ───────── */
+
+export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTrade }: {
+  signals: DisplaySignal[]
+  userPlan: UserPlan | undefined
+  activeSymbols: string[]
+  wr: AdminStrategyWinRate | null
+  onTrade: (s: DisplaySignal) => void
+}) {
+  const { t } = useTranslation()
+  const isFree = userPlan === 'FREE'
+  const f = useSignalFilters(signals, activeSymbols, isFree)
+  const { items, recentlyShifted } = useSteadyList(f.queue, f.resetKey)
+  const newIds = useNewSignalIds(signals)
+  const stack = useStack()
+  const { getPref, setPref } = usePrefs()
+  const tf = (K_TFS as string[]).includes(getPref<string>('signals', 'ktf', 'M15')) ? getPref<KTf>('signals', 'ktf', 'M15') : 'M15'
+  const setTf = (v: KTf) => setPref('signals', 'ktf', v)
+  const [selId, setSelId] = useState<string | null>(null)
+  const all = useMemo(() => [...items, ...f.ended], [items, f.ended])
+  const sel = (selId && all.find((s) => s.id === selId)) || (stack ? null : items[0] ?? f.ended[0] ?? null)
+  const liveIds = useMemo(() => new Set(isFree ? [] : items.map((s) => s.id)), [items, isFree])
+  const pick = (id: string) => setSelId((cur) => (stack && cur === id ? null : id))
+  const trade = (s: Signal) => { if (!recentlyShifted()) onTrade(s as DisplaySignal) }
+  const listRef = useRef<HTMLDivElement>(null)
+
+  // 窄屏展开时，把展开的那条滚到眼前 / on narrow screens, bring the opened ticket into view
+  useEffect(() => {
+    if (!stack || !selId) return
+    const li = listRef.current?.querySelector(`li[data-id="${CSS.escape(selId)}"]`)
+    if (li) window.requestAnimationFrame(() => li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  }, [stack, selId])
+
+  const detail = (s: Signal) => <Detail key={s.id} s={s} live={liveIds.has(s.id)} wr={wr} onTrade={trade} tf={tf} setTf={setTf} />
+  const empty = (
+    <li className="dsh-tk-empty">
+      <span className="dsh-empty-ic"><Ic n={f.filtered ? 'layers' : 'signal'} /></span>
+      <p>{f.filtered ? t('signals.noneForFilter') : t('sig2.noneTitle')}</p>
+      <small>{f.filtered ? t('sig2.noneFilterSub') : t('sig2.noneSub')}</small>
+      {f.filtered && <button className="dsh-btn dsh-ghost" type="button" onClick={f.clear}>{t('signals.clearFilters')}</button>}
+    </li>
+  )
+
+  return (
+    <>
+      <Tools f={f} />
+      <section className="dsh-sg-live" aria-label={t('signals.tabs.realtime')}>
+        <div className="dsh-sg-q" ref={listRef}>
+          {isFree && (
+            <div className="dsh-sg-lock">
+              <span className="dsh-lock-ic"><Ic n="lock" /></span>
+              <div><b>{t('sig2.freeTitle')}</b><small>{t('sig2.freeSub')}</small></div>
+              <Link className="dsh-btn dsh-primary" to="/upgrade">{t('sig2.upgrade')}</Link>
+            </div>
+          )}
+          <header className="dsh-q-h"><h2>{isFree ? t('sig2.expiredTitle') : t('dash2.sig.title')}</h2><span className="dsh-meta"><i className="dsh-lamp" />{t('sig2.watching')}</span></header>
+          {f.filtered && !isFree && (
+            <p className="dsh-f-note"><span>{t('signals.filterActive')}</span><button type="button" onClick={f.clear}>{t('signals.clearFilters')}</button></p>
+          )}
+          <ul className="dsh-tk-list">
+            {items.length ? items.map((s) => (
+              <Ticket key={s.id} s={s} sel={sel?.id === s.id} live={!isFree} fresh={newIds.has(s.id)} onSel={pick} onTrade={trade}>
+                {stack && sel?.id === s.id ? detail(s) : null}
+              </Ticket>
+            )) : empty}
+          </ul>
+          {!isFree && f.ended.length > 0 && (
+            <>
+              <header className="dsh-q-h"><h2>{t('sig2.endedTitle')}</h2><span className="dsh-meta">{t('sig2.endedMeta')}</span></header>
+              <ul className="dsh-ended">
+                {f.ended.map((s) => (
+                  <EndedRow key={s.id} s={s} sel={sel?.id === s.id} onSel={pick}>
+                    {stack && sel?.id === s.id ? detail(s) : null}
+                  </EndedRow>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+        {!stack && (
+          <div className="dsh-sg-side">
+            {sel ? detail(sel) : (
+              <div className="dsh-sd-none dsh-tile">
+                <span className="dsh-empty-ic"><Ic n="signal" /></span>
+                <p>{f.filtered ? t('signals.noneForFilter') : t('sig2.noneTitle')}</p>
+                <small>{t('sig2.noneSideSub')}</small>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    </>
+  )
+}
+
+// 页签右边的筛选和排序；放进页面的页签条里 / filters and sort, rendered into the tab bar
+function Tools({ f }: { f: ReturnType<typeof useSignalFilters> }) {
+  const { t } = useTranslation()
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  useEffect(() => { setHost(document.getElementById('dsh-sg-tools')) }, [])
+  const body = (
+    <>
+      <FilterMenu kind="sym" options={f.symbolOptions} value={f.syms} onChange={f.setSyms} />
+      <FilterMenu kind="strat" options={f.strategyOptions} value={f.strats} onChange={f.setStrats} />
+      <div className="dsh-sgm" role="group" aria-label={t('signals.sortBy')}>
+        {(['latest', 'expiry'] as SortKey[]).map((k) => (
+          <button key={k} type="button" aria-pressed={f.sort === k} onClick={() => f.setSort(k)}>{t(`signals.sort.${k}`)}</button>
+        ))}
+      </div>
+    </>
+  )
+  return host ? createPortal(body, host) : null
+}
+

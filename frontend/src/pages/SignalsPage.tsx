@@ -1,17 +1,19 @@
-// 信号面板页：信号网格 + 返回仪表盘 + 平台策略介绍
-// Signals page: signal grid + back to dashboard + platform strategies guide
-import { useCallback, useMemo, useRef, useState } from 'react'
+// 信号页（2.0）：实时信号（队列 + 依据）、策略介绍、策略分析三个页签
+// Signals page (2.0): live queue with evidence, strategy guide, strategy analysis
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOverflowHint } from '../utils/useOverflowHint'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
-import SignalGrid from '../components/signals/SignalGrid'
+import SignalsLive from '../components/sig2/SignalsLive'
+import { signalApi } from '../api/client'
+import type { AdminStrategyWinRate } from '../api/types'
 import { SkeletonPage } from '../components/Skeleton'
 import Toast from '../components/Toast'
 import SlideOrderModal from '../components/SlideOrderModal'
 import { useOrderPlacement } from '../components/signals/hooks'
-import { strategySignalToDisplay, type DisplaySignal } from '../components/signals/SignalView'
+import { effectiveStatus, strategySignalToDisplay, type DisplaySignal } from '../components/signals/SignalView'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
 import { useDelayedFlag } from '../utils/useDelayedFlag'
@@ -132,79 +134,51 @@ export default function SignalsPage() {
     placedRef.current = true
   }
 
+  // 策略分析的数据：详情里的「此刻胜率」要用，取一次 / strategy analysis, for the detail's hour rate
+  const [wr, setWr] = useState<AdminStrategyWinRate | null>(null)
+  useEffect(() => {
+    let alive = true
+    signalApi.strategyAnalysis().then((r) => { if (alive) setWr(r) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  const liveCount = useMemo(() => {
+    if (user?.plan === 'FREE') return 0
+    const now = Date.now()
+    return combinedSignals.filter((s) => effectiveStatus(s, now) !== 'EXPIRED').length
+  }, [combinedSignals, user?.plan])
+
+  const tabs: [SignalsTab, string, number | null][] = [
+    ['signals', t('signals.tabs.realtime'), liveCount || null],
+    ['strategies', t('signals.tabs.platformStrategies'), null],
+    ['analysis', t('signals.tabs.analysis'), null],
+  ]
   return (
-    <div className="max-w-[1520px] mx-auto">
+    <div className="dsh dsh-sg">
       <h1 className="sr-only">{t('nav.signals')}</h1>
-      {/* 加载态只换数据区：返回链接与三个页签不依赖任何数据，跟着骨架一起闪掉是
-          "加载态把已经能渲染的壳也拿掉"——全站约定是页头 / 控件常驻。StrategiesPage
-          的分区加载（各请求各自落地、各自结束加载态）就是这个写法。
-          Only the data area swaps to a skeleton: the back link and the three tabs
-          depend on no data, and blanking them too violates the site rule that the
-          head and controls stay put while data loads. */}
-      <div>
-        <button onClick={() => navigate('/dashboard')} className="mb-4 hidden sm:flex items-center gap-1.5 text-sm text-neutral-400 hover:text-white transition-colors">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-          {t('signals.focus.backToDashboard')}
-        </button>
-
-        {/* 标签页切换 / Tab switcher
-            tablist + tab + tabpanel 成套：切的是整块内容，与订单页的页签同一写法。
-            A full tablist/tab/tabpanel set: these switch the whole content area. */}
-        <div ref={tabsHintRef} className="seg-tabs mb-5" role="tablist" onKeyDown={onRovingKeyDown}>
-          <button
-            type="button"
-            role="tab"
-            id="signals-tab-signals"
-            aria-selected={activeTab === 'signals'}
-            tabIndex={activeTab === 'signals' ? 0 : -1}
-            aria-controls="signals-panel"
-            onClick={() => setActiveTab('signals')}
-            className={activeTab === 'signals' ? 'on' : ''}
-          >
-            {t('signals.tabs.realtime')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="signals-tab-strategies"
-            aria-selected={activeTab === 'strategies'}
-            tabIndex={activeTab === 'strategies' ? 0 : -1}
-            aria-controls="signals-panel"
-            onClick={() => setActiveTab('strategies')}
-            className={activeTab === 'strategies' ? 'on' : ''}
-          >
-            {t('signals.tabs.platformStrategies')}
-          </button>
-          {/* 策略分析：FREE 与 PRO 同样可见、不延迟。只显示管理员公开名单里的
-              策略（后端过滤，见 GET /signals/strategy-analysis）。
-              Strategy analysis: FREE and PRO alike, no delay; only whitelisted
-              strategies, filtered server-side. */}
-          <button
-            type="button"
-            role="tab"
-            id="signals-tab-analysis"
-            aria-selected={activeTab === 'analysis'}
-            tabIndex={activeTab === 'analysis' ? 0 : -1}
-            aria-controls="signals-panel"
-            onClick={() => setActiveTab('analysis')}
-            className={activeTab === 'analysis' ? 'on' : ''}
-          >
-            {t('signals.tabs.analysis')}
-          </button>
+      {/* 2.0：页签和筛选在同一行（样稿 03 页面样稿/信号.html）；加载态只换数据区，页签常驻。
+          2.0: tabs and filters share one bar; only the data area swaps to a skeleton. */}
+      <div className="dsh-sg-bar">
+        <div ref={tabsHintRef} className="dsh-sgm dsh-lg" role="tablist" aria-label={t('sig2.tabsAria')} onKeyDown={onRovingKeyDown}>
+          {tabs.map(([k, label, n]) => (
+            <button key={k} type="button" role="tab" id={`signals-tab-${k}`} aria-selected={activeTab === k} aria-pressed={activeTab === k}
+              tabIndex={activeTab === k ? 0 : -1} aria-controls="signals-panel" onClick={() => setActiveTab(k)}>
+              {label}{n != null && <span className="dsh-n num">{n}</span>}
+            </button>
+          ))}
         </div>
+        <div className="dsh-sg-tools" id="dsh-sg-tools" hidden={activeTab !== 'signals'} />
+      </div>
 
-        <div role="tabpanel" id="signals-panel" aria-labelledby={`signals-tab-${activeTab}`}>
-          {showSkel && activeTab === 'signals' ? (
-            <SkeletonPage cards={3} />
-          ) : !loaded && activeTab === 'signals' ? null : activeTab === 'signals' ? (
-            <SignalGrid signals={combinedSignals} onTrade={openTrade} userPlan={user?.plan}
-                        activeSymbols={activeSymbols} />
-          ) : activeTab === 'strategies' ? (
-            <PlatformStrategiesGuide />
-          ) : (
-            <StrategyAnalysis />
-          )}
-        </div>
+      <div role="tabpanel" id="signals-panel" aria-labelledby={`signals-tab-${activeTab}`}>
+        {showSkel && activeTab === 'signals' ? (
+          <SkeletonPage cards={3} />
+        ) : !loaded && activeTab === 'signals' ? null : activeTab === 'signals' ? (
+          <SignalsLive signals={combinedSignals} userPlan={user?.plan} activeSymbols={activeSymbols} wr={wr} onTrade={openTrade} />
+        ) : activeTab === 'strategies' ? (
+          <PlatformStrategiesGuide />
+        ) : (
+          <StrategyAnalysis />
+        )}
       </div>
       {orderPresence.shown && <SlideOrderModal key={`${orderPresence.shown.id}:${orderPresence.openSeq}`} signal={orderPresence.shown} accounts={accounts} onCancel={closeTrade} onConfirm={handleConfirm} closing={orderPresence.closing} />}
       {toast && <Toast key={toast.id} toast={toast} />}

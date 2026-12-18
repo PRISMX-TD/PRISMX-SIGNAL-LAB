@@ -15,6 +15,11 @@ const P: Record<string, JSX.Element> = {
   bolt: <path d="M13 3 5 13.5h6L10 21l9-11h-6.5L13 3Z" />,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   swap: <path d="M16 4l4 4-4 4M20 8H8M8 20l-4-4 4-4M4 16h12" />,
+  cal: <><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  target: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".6" /></>,
+  layers: <path d="m12 4 8.5 4.5L12 13 3.5 8.5 12 4ZM3.5 12.5 12 17l8.5-4.5M3.5 16.5 12 21l8.5-4.5" />,
+  lock: <><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></>,
 }
 export type IcName = keyof typeof P
 

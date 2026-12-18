@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FundBias, Quote, Trend } from '../../api/types'
 import type { SentimentRatio } from '../../api/types'
-import { calcRiskReward, displaySymbol } from '../../api/utils'
+import { calcRiskReward, displaySymbol, parseTime } from '../../api/utils'
 import { useGlobalQuote } from '../../store/live'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { calcDayChange, fmtPct, type useDayRefs } from '../charts/useDayChange'
@@ -18,7 +18,7 @@ import FocusChart from './FocusChart'
 import Ic, { DirIc } from './Ic'
 import { RANGES, digitsOf, fmtPrice, type HourRate, type RangeKey } from './data'
 
-const cls = (d: number) => (d > 0 ? 'dsh-up' : d < 0 ? 'dsh-down' : 'dsh-flat')
+export const cls = (d: number) => (d > 0 ? 'dsh-up' : d < 0 ? 'dsh-down' : 'dsh-flat')
 
 /* ───────── 走势 / chart ───────── */
 
@@ -94,11 +94,11 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
 
 const FUND_V: Record<FundBias, number | null> = { strong_bull: 1, bull: 0.5, neutral: 0, bear: -0.5, strong_bear: -1, insufficient: null }
 
-interface Factor { k: string; label: string; v: number | null; dir: number; text: string; note?: string }
+export interface Factor { k: string; label: string; v: number | null; dir: number; text: string; note?: string }
 
 // 四项依据各给一个 −1…1 的分数，平均以后定结论；和样稿 demo.js 的 factors / confluence 是同一套算法。
 // Each factor scores −1…1; their mean decides the verdict (same maths as the sample).
-function useFactors({ trend, tech, senti, fund, showFund }: {
+export function useFactors({ trend, tech, senti, fund, showFund }: {
   trend: Trend | undefined
   tech: TechSummary | null
   senti: SentimentRatio | null
@@ -142,7 +142,7 @@ function useFactors({ trend, tech, senti, fund, showFund }: {
 }
 
 // 圆弧：从正上方顺时针为正 / arc from 12 o'clock, clockwise positive (degrees)
-function arc(cx: number, cy: number, r: number, a0: number, a1: number): string {
+export function arc(cx: number, cy: number, r: number, a0: number, a1: number): string {
   const p = (a: number) => { const rad = (a - 90) * Math.PI / 180; return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)] }
   const [x0, y0] = p(a0), [x1, y1] = p(a1)
   const large = Math.abs(a1 - a0) > 180 ? 1 : 0
@@ -153,11 +153,34 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number): string 
 function WhyTile(props: Parameters<typeof useFactors>[0] & { trend: Trend | undefined }) {
   const { t } = useTranslation()
   const c = useFactors(props)
-  const R = [66, 52.5, 39, 25.5], SW = 10
-  const aria = `${t('dash2.why.title')}：${c.label}，${c.summary}。` + c.list.map((f) => `${f.label} ${f.text}`).join('；')
   return (
     <div className="dsh-tile dsh-hero-why">
       <div className="dsh-why-head">
+        <WhyRing c={c} />
+        <div className="dsh-why-verdict">
+          <p className="dsh-eyebrow">{t('dash2.why.title')}</p>
+          <p className={`dsh-verdict ${cls(c.dir)}`}>{c.label}<DirIc d={c.dir} /></p>
+          {c.summary && <p className="dsh-why-sum">{c.summary}</p>}
+          <p className="dsh-why-key" aria-hidden="true">
+            <span><i className="dsh-k dsh-down" />{t('dash2.why.keyLeft')}</span>
+            <span><i className="dsh-k dsh-up" />{t('dash2.why.keyRight')}</span>
+          </p>
+        </div>
+      </div>
+      <WhyList c={c} />
+      <TfStrip trend={props.trend} />
+    </div>
+  )
+}
+
+export type Confluence = ReturnType<typeof useFactors>
+
+// 方向共振的四圈环：每圈一项依据，往右看多、往左看空 / the four-ring confluence gauge
+export function WhyRing({ c }: { c: Confluence }) {
+  const { t } = useTranslation()
+  const R = [66, 52.5, 39, 25.5], SW = 10
+  const aria = `${t('dash2.why.title')}：${c.label}，${c.summary}。` + c.list.map((f) => `${f.label} ${f.text}`).join('；')
+  return (
         <div className="dsh-ring-box">
           <svg className="dsh-ring" viewBox="0 0 160 160" role="img" aria-label={aria}>
             {c.list.map((f, i) => {
@@ -180,16 +203,11 @@ function WhyTile(props: Parameters<typeof useFactors>[0] & { trend: Trend | unde
           </svg>
           <span className="dsh-ring-mid num" aria-hidden="true">{c.dir ? `${c.agree}/${c.total}` : '–'}</span>
         </div>
-        <div className="dsh-why-verdict">
-          <p className="dsh-eyebrow">{t('dash2.why.title')}</p>
-          <p className={`dsh-verdict ${cls(c.dir)}`}>{c.label}<DirIc d={c.dir} /></p>
-          {c.summary && <p className="dsh-why-sum">{c.summary}</p>}
-          <p className="dsh-why-key" aria-hidden="true">
-            <span><i className="dsh-k dsh-down" />{t('dash2.why.keyLeft')}</span>
-            <span><i className="dsh-k dsh-up" />{t('dash2.why.keyRight')}</span>
-          </p>
-        </div>
-      </div>
+  )
+}
+
+export function WhyList({ c }: { c: Confluence }) {
+  return (
       <ul className="dsh-why-list">
         {c.list.map((f) => (
           <li key={f.k}>
@@ -199,9 +217,15 @@ function WhyTile(props: Parameters<typeof useFactors>[0] & { trend: Trend | unde
           </li>
         ))}
       </ul>
+  )
+}
+
+export function TfStrip({ trend }: { trend: Trend | undefined }) {
+  const { t } = useTranslation()
+  return (
       <div className="dsh-tf" role="list" aria-label={t('dash2.why.tfs')}>
         {TREND_TFS.map((tf) => {
-          const v = props.trend?.timeframes?.[tf]
+          const v = trend?.timeframes?.[tf]
           const d = v === 'UP' ? 1 : v === 'DOWN' ? -1 : 0
           return (
             <span key={tf} role="listitem" className={`dsh-tf-c ${cls(d)}`} aria-label={`${tf} ${t(d > 0 ? 'dash2.why.tfUp' : d < 0 ? 'dash2.why.tfDown' : 'dash2.why.tfFlat')}`}>
@@ -210,21 +234,20 @@ function WhyTile(props: Parameters<typeof useFactors>[0] & { trend: Trend | unde
           )
         })}
       </div>
-    </div>
   )
 }
 
 /* ───────── 可执行信号 / executable signal ───────── */
 
-function useNow(ms: number) {
+export function useNow(ms: number) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), ms); return () => window.clearInterval(id) }, [ms])
   return now
 }
 
-function Ttl({ expireAt, label }: { expireAt: string | null; label: string }) {
+export function Ttl({ expireAt, label }: { expireAt: string | null; label: string }) {
   const now = useNow(1000)
-  const end = expireAt ? Date.parse(expireAt) : NaN
+  const end = parseTime(expireAt)?.getTime() ?? NaN
   const left = Number.isFinite(end) ? Math.max(0, end - now) : null
   const p = left == null ? 1 : Math.min(1, left / SIGNAL_LIFESPAN_MS)
   const warn = left != null && left <= EXPIRING_THRESHOLD_MS
