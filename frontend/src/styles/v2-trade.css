@@ -485,3 +485,58 @@
   .dsh-rk-save p { flex-basis: 100%; padding: 0 4px 4px; }
   .dsh-rk-save button { flex: 1; }
 }
+
+/* ════════ 交易报告：给旧报告换 2.0 皮（结构不动，components/persona/persona.css 之上覆盖）
+   Trading report: a 2.0 skin over the existing report (structure untouched; overrides persona.css) ════════ */
+.dsh-tp .pr { --line: var(--hair); --line-hi: rgba(255, 255, 255, 0.14); --surface: var(--tile); --surface-2: var(--tile-2); --pr-ink: var(--tile); --pr-cell: var(--tile); gap: 16px; }
+.dsh-tp .pr .num, .dsh-tp .pr-curve-x, .dsh-tp .pr-ring-num span { font-family: inherit; font-variant-numeric: tabular-nums; }
+.dsh-tp .pr-slab { border: 0; border-radius: 28px; box-shadow: none; }
+.dsh-tp .pr-headline.pr-slab { box-shadow: none; }
+.dsh-tp .pr-sec { gap: 12px; margin-top: 12px; }
+.dsh-tp .pr-st-month { font-family: inherit; font-stretch: normal; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.dsh-tp .pr-chip { min-height: 34px; border: 0; background: var(--tile); color: var(--ink-2); }
+.dsh-tp .pr-chip.on { background: var(--tile-3); color: var(--ink); }
+.dsh-tp .pr-chip.is-year { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 45%, transparent); }
+.dsh-tp .pr-pnl { padding: 26px 28px 0; background: none; }
+.dsh-tp .pr-pnl-num { font-family: inherit; font-stretch: normal; font-size: clamp(38px, 4.2vw, 52px); font-weight: 500; letter-spacing: -0.03em; }
+.dsh-tp .pr-facts dd, .dsh-tp .pr-rail dd, .dsh-tp .pr-wk dd, .dsh-tp .pr-cal-peaks b, .dsh-tp .pr-streak-top b, .dsh-tp .pr-peer b { font-weight: 500; }
+.dsh-tp .pr-curve { margin: 4px -28px 0; }
+.dsh-tp .pr-curve figcaption, .dsh-tp .pr-curve-x { padding-left: 28px; padding-right: 28px; }
+.dsh-tp .pr-score { border-left-color: var(--hair); }
+.dsh-tp .pr-ring-num b { font-family: inherit; font-stretch: normal; font-size: 44px; font-weight: 500; }
+.dsh-tp .pr-rail { gap: 0; background: none; border-top-color: var(--hair); }
+.dsh-tp .pr-rail > div { padding: 16px 22px; background: none; }
+.dsh-tp .pr-rail > div + div { box-shadow: inset 1px 0 0 var(--hair); }
+.dsh-tp .pr-panel { gap: 14px; padding: 22px 24px; border: 0; border-radius: 28px; background: var(--tile); box-shadow: none; }
+.dsh-tp .pr-h3 { font-weight: 500; }
+.dsh-tp .pr-grid2 { gap: 16px; }
+.dsh-tp .pr-cal { gap: 6px; }
+.dsh-tp .pr-cal-c { border-radius: 10px; background: var(--tile-2); }
+.dsh-tp .pr-cal-c.is-blank { background: none; }
+.dsh-tp .pr-cal-peaks, .dsh-tp .pr-wk { gap: 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
+.dsh-tp .pr-cal-peaks > div, .dsh-tp .pr-wk > div { border-radius: 14px; background: var(--tile-2); }
+.dsh-tp .pr-tabs { display: inline-flex; gap: 0; max-width: 100%; width: max-content; padding: 3px; border: 0; border-radius: 999px; background: var(--tile-2); }
+.dsh-tp .pr-tabs button { min-height: 32px; padding: 0 14px; border-radius: 999px; font-weight: 400; color: var(--ink-2); }
+.dsh-tp .pr-tabs button.on { background: var(--tile-3); color: var(--ink); }
+.dsh-tp .pr-tabs button.on::after { display: none; }
+.dsh-tp .pr-row { border-top-color: var(--hair); }
+.dsh-tp .pr-row-k, .dsh-tp .pr-row-p b, .dsh-tp .pr-tag-p { font-weight: 500; }
+.dsh-tp .pr-div { background: var(--tile-2); }
+.dsh-tp .pr-tags { gap: 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
+.dsh-tp .pr-tag { border-radius: 18px; background: var(--tile-2); }
+.dsh-tp .pr-tag-n { font-family: inherit; font-stretch: normal; font-size: 32px; font-weight: 500; }
+.dsh-tp .pr-trades li { border-top-color: var(--hair); }
+.dsh-tp .pr-mini { background: var(--tile-3); }
+.dsh-tp .pr-badges li { border-radius: 18px; background: var(--tile-2); box-shadow: none; }
+.dsh-tp .pr-comment::before { font-family: inherit; }
+.dsh-tp .pr-wk-ai, .dsh-tp .pr-goal, .dsh-tp .pr-goal-persona { border: 0; border-radius: 18px; background: var(--tile-2); box-shadow: none; }
+.dsh-tp .pr-goal-axes li { background: var(--tile-3); }
+.dsh-tp .pr-wk-facts li, .dsh-tp .pr-peer { border-top-color: var(--hair); }
+@media (max-width: 760px) {
+  .dsh-tp .pr-pnl { padding: 22px 20px 0; }
+  .dsh-tp .pr-curve { margin: 4px -20px 0; }
+  .dsh-tp .pr-curve figcaption, .dsh-tp .pr-curve-x { padding-left: 20px; padding-right: 20px; }
+  .dsh-tp .pr-panel { padding: 20px; border-radius: 24px; }
+  .dsh-tp .pr-tags { grid-template-columns: minmax(0, 1fr); }
+  .dsh-tp .pr-rail > div + div { box-shadow: none; }
+}
