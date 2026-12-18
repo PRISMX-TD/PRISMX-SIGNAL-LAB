@@ -89,12 +89,18 @@
   padding-top: env(safe-area-inset-top, 0px);
   pointer-events: none;
 }
+/* 三栏：左栏空着给品牌（品牌在另一层、会滚走），胶囊在中栏，右边一排在右栏。地方够时胶囊正好居中；
+   右边一排变宽（英文、比赛徽标、多账户）时胶囊往左让，但不会压到品牌。
+   Three columns: the left one stays empty for the brand (on its own layer), the capsule in the
+   middle, the right cluster on the right. With room the capsule is dead centre; when the right
+   cluster grows the capsule yields leftwards but never under the brand. */
 .v2-top-in {
   position: relative;
   height: 76px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
-  gap: 12px;
+  column-gap: 12px;
 }
 .v2-top-in > * { pointer-events: auto; }
 .v2-brand-row {
@@ -122,10 +128,7 @@
 
 /* 导航胶囊 / nav capsule */
 .v2-navcap {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  grid-column: 2;
   display: flex;
   align-items: center;
   height: 52px;
@@ -157,7 +160,7 @@
 @media (max-width: 1180px) { .v2-nav a { padding: 0 11px; } }
 
 /* 右边一排 / right cluster */
-.v2-top-r { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.v2-top-r { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; }
 .v2-gbtn {
   position: relative;
   width: 44px;
@@ -186,6 +189,8 @@
 @media (max-width: 1023.98px) {
   .v2-edge { height: calc(86px + env(safe-area-inset-top, 0px)); }
   .v2-top-in, .v2-brand-row { height: 64px; }
+  .v2-top-in { grid-template-columns: minmax(0, 1fr) auto; }
+  .v2-top-r { grid-column: 2; }
   .v2-brand { font-size: 16px; }
   .v2-gbtn { width: 40px; height: 40px; }
   .v2-pill { height: 40px; padding: 0 14px; border-radius: 20px; }
