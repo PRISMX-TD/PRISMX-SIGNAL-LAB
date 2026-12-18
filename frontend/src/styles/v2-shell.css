@@ -1,0 +1,248 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   Signal Lab 2.0 · 外壳（顶栏、手机底栏）与玻璃材质
+   设计稿：桌面「Signal Lab 全新UI设计」版本四「浮层」。
+
+   玻璃（.gl）先做「平替」那一档：模糊 + 提饱和 + 压暗 + 一圈跟着光源的亮边。
+   真折射（SVG 位移贴图）只有 Chromium 认，之后作为加强件叠上去；这一档在
+   Safari、Firefox、旧安卓 WebView 上都是同一个样子。连 backdrop-filter 都不认的
+   内核（Chrome 76 以前）退成实色面。
+   Signal Lab 2.0 shell (header, phone tab bar) and the glass material. The glass
+   here is the portable tier: blur + saturate + dim + a light-following rim. True
+   refraction (SVG displacement) is Chromium-only and will be layered on later.
+   Engines without backdrop-filter fall back to a solid face.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --gl-tint: rgba(255, 255, 255, 0.07);
+  --gl-solid: #17171c;
+  --gl-blur: 14px;
+  --gl-sat: 1.7;
+  --gl-dim: 0.78;
+  --gl-rim: 0.5;
+  --gl-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+/* ── 材质 / material ── */
+.gl {
+  position: relative;
+  isolation: isolate;
+  background: var(--gl-solid);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--gl-shadow);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .gl {
+    background: var(--gl-tint);
+    -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-dim));
+    backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-dim));
+  }
+}
+/* 亮边：上沿偏左一团亮、下沿偏右一团回声，其余一圈很淡。用遮罩挖空中间，只留 1.2px 的边。
+   Rim: a bright patch on the top edge, a dimmer echo on the bottom, a faint ring elsewhere. */
+.gl::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1.2px;
+  pointer-events: none;
+  background:
+    radial-gradient(62% 150% at 24% 0%, rgba(255, 255, 255, var(--gl-rim)) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(54% 150% at 76% 100%, rgba(255, 255, 255, calc(var(--gl-rim) * 0.62)) 0%, rgba(255, 255, 255, 0) 70%),
+    rgba(255, 255, 255, calc(var(--gl-rim) * 0.16));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* 厚度：贴边一圈内光，上亮下暗 / thickness: inner light along the edge */
+.gl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.18), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.07), inset 0 0 12px rgba(255, 255, 255, 0.04);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .gl { background: var(--gl-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ── 顶栏 / header ──
+   顶栏本身透明、不挡点击；能点的只有中间那颗导航胶囊和右边几颗圆钮。品牌在左上角，
+   跟着页面滚走。后面衬一层从黑到透明的渐变（.v2-edge），滚过去的内容在顶上渐隐。
+   The header itself is transparent and click-through; only the nav capsule and the
+   round buttons take pointer events. The brand sits top-left and scrolls away. */
+.v2-edge {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(104px + env(safe-area-inset-top, 0px));
+  z-index: calc(var(--z-nav) - 1);
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.46) 46%, rgba(0, 0, 0, 0) 100%);
+}
+.v2-top {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-nav);
+  padding-top: env(safe-area-inset-top, 0px);
+  pointer-events: none;
+}
+.v2-top-in {
+  position: relative;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.v2-top-in > * { pointer-events: auto; }
+.v2-brand-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: env(safe-area-inset-top, 0px);
+  z-index: calc(var(--z-nav) + 1);
+  height: 76px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.v2-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  pointer-events: auto;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+
+/* 导航胶囊 / nav capsule */
+.v2-navcap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 5px;
+  border-radius: 26px;
+}
+.v2-nav { display: flex; align-items: center; height: 42px; }
+.v2-nav a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 21px;
+  font-size: 15px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.7);
+  transition: color var(--dur-fast) var(--ease-out), background-color 0.25s var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .v2-nav a:hover { color: #fff; }
+}
+/* 选中：一颗浅色的玻璃块（透镜那一档之后再加）/ current: a light glass thumb */
+.v2-nav a.on {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.3), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 1180px) { .v2-nav a { padding: 0 11px; } }
+
+/* 右边一排 / right cluster */
+.v2-top-r { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.v2-gbtn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.88);
+  transition: transform 0.2s var(--ease-out);
+}
+.v2-gbtn:active { transform: scale(0.94); }
+.v2-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+/* ── 手机 / phone ── */
+@media (max-width: 1023.98px) {
+  .v2-edge { height: calc(86px + env(safe-area-inset-top, 0px)); }
+  .v2-top-in, .v2-brand-row { height: 64px; }
+  .v2-brand { font-size: 16px; }
+  .v2-gbtn { width: 40px; height: 40px; }
+  .v2-pill { height: 40px; padding: 0 14px; border-radius: 20px; }
+  .v2-top-r { gap: 6px; }
+  /* 底下也衬一层渐变：内容在底栏后面渐隐 / fade under the tab bar too */
+  .v2-edge-b {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(110px + env(safe-area-inset-bottom, 0px));
+    z-index: calc(var(--z-sticky) - 1);
+    pointer-events: none;
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.34) 48%, rgba(0, 0, 0, 0) 100%);
+  }
+
+  /* 底栏：一条玻璃胶囊 / tab bar: one glass capsule */
+  .lg-tabbar { left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 14px); }
+  .lg-tabbar-inner,
+  .lg-tabbar-inner.gl {
+    gap: 0;
+    height: 62px;
+    padding: 0 6px;
+    align-items: center;
+    border: 0;
+    border-radius: 31px;
+  }
+  .lg-tab {
+    height: 50px;
+    padding: 0;
+    gap: 3px;
+    border: 0;
+    border-radius: 25px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.62);
+  }
+  .lg-tab .lg-ico { height: 24px; }
+  .lg-tab.on {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.3), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.08);
+  }
+  .lg-tab.on .lg-ico { color: var(--purple-hi); }
+}
+@media (min-width: 1024px) { .v2-edge-b { display: none; } }
+
+/* 顶栏右边沿用旧组件，只换外形：铃铛是 .nb-btn，在这里变成玻璃圆钮。
+   The bell keeps its own component (.nb-btn); here it becomes a glass round button. */
+.v2-top-r .nb-btn {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.88);
+}
+.v2-top-r .nb-btn.open { background: rgba(255, 255, 255, 0.16); }
+@media (max-width: 1023.98px) {
+  .v2-navcap { display: none; }
+  .v2-top-r .nb-btn { width: 40px; height: 40px; }
+}

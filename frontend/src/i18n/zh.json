@@ -38,7 +38,7 @@
   },
   "nav": {
     "dashboard": "仪表盘",
-    "signals": "信号面板",
+    "signals": "信号",
     "charts": "行情图表",
     "bind": "连接 MT5",
     "orders": "交易",

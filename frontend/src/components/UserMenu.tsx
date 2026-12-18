@@ -89,7 +89,7 @@ export default function UserMenu({
         aria-label={t("nav.account")}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-prism-600/20 text-sm font-semibold text-prism-200 transition hover:bg-prism-600/30"
+        className="v2-gbtn gl text-sm font-medium text-prism-200"
       >
         {initial}
         <FestivalTopper kind="avatar" />

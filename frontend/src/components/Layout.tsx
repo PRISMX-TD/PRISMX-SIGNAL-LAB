@@ -58,31 +58,11 @@ function NavItem({ to, label, match }: { to: string; label: string; match?: stri
     <NavLink
       to={to}
       end={to === '/app'}
-      className={({ isActive }) =>
-        `relative whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors ${
-          isActive || matched ? 'text-white' : 'text-neutral-400 hover:text-neutral-100'
-        }`
-      }
+      // 2.0：选中项是导航胶囊里一颗浅色玻璃块（.v2-nav a.on，见 v2-shell.css），不再画下划线。
+      // 2.0: the current item is a light glass thumb inside the nav capsule (.v2-nav a.on).
+      className={({ isActive }) => (isActive || matched ? 'on' : '')}
     >
-      {({ isActive: routeActive }) => {
-        const isActive = routeActive || matched
-        return (
-        <>
-          {label}
-          {/* 指示线的偏移：-9px 让文字底到线顶足足 14px，那不像下划线、像一条
-              独立的横杠。链接 padding 8px、线高 3px，所以「间距 = 5 − bottom」
-              ——取 -1px 得到 6px：贴住文字，又给英文 locale 的 g/y/p 留出下伸
-              空间。
-              At -9px the gap under the text was 14px, which reads as a detached
-              bar rather than an underline; -1px gives 6px. */}
-          {isActive && (
-            <span className="rule-spectral absolute -bottom-px left-3 right-3">
-              <i />
-            </span>
-          )}
-        </>
-        )
-      }}
+      {label}
     </NavLink>
   )
 }
@@ -881,80 +861,29 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
         </a>
         <AuroraBackground />
         {!isTerminal && <FestivalAmbient />}
-        {/* pt-[env(safe-area-inset-top)]：iOS 的 apple-mobile-web-app-status-bar-style
-            是 black-translucent（见 index.html），意味着状态栏是透明的，页面内容
-            天然延伸到刘海/灵动岛下面——不加这段内边距，logo/导航就会被系统状态栏
-            盖住甚至挡住点击（灵动岛区域系统会截获触摸）。header 背景本身贴着物理
-            顶部（sticky top-0），所以撑开的这段高度用同一层实色背景盖住状态栏，
-            视觉上是连续的一整条，而不是露出一段黑边。
-            pt-[env(safe-area-inset-top)]: iOS's apple-mobile-web-app-status-bar-style
-            is black-translucent (see index.html), meaning the status bar is
-            transparent and page content naturally extends under the notch/Dynamic
-            Island — without this padding the logo/nav sit under the system status
-            bar and can even have taps swallowed by the Dynamic Island's touch
-            capture. The header background itself still hugs the physical top
-            (sticky top-0), so the added height is covered by the same solid
-            background, reading as one continuous bar rather than a bare strip. */}
-        {/* 顶栏是不透明实色（bg-ink-950），不再用背景模糊。原先是 90% 不透明 +
-            backdrop-blur-lg：底下只透出一成，肉眼几乎分不出和实色的差别，代价却是
-            每一帧滚动都要把顶栏下面那条内容重新模糊一遍，安卓低端机上这是滚动掉帧
-            的常见来源。改成 95% 不模糊也不行：剩下那 5% 是清晰的，报价数字会在导航
-            文字后面隐约穿过。全站常驻的模糊现在只剩底栏 .lg-tabbar-inner（按要求保留
-            的唯一例外）。去掉 backdrop-filter 后顶栏不再是 fixed 后代的包含块：
-            <640px 时 .nb-panel 是 position: fixed，改为相对视口定位；顶栏本来就贴着
-            视口顶边、全宽，位置不变。
-            The header is an opaque solid fill (bg-ink-950) with no backdrop blur. It was
-            90% opaque plus backdrop-blur-lg: only a tenth showed through, visually almost
-            indistinguishable from solid, yet every scroll frame re-blurred the strip of
-            content beneath it, a common cause of scroll jank on low-end Android. 95%
-            without blur doesn't work either: the remaining 5% is sharp and the quotes
-            ghost through behind the nav labels. The only persistent blur left is the tab
-            bar's .lg-tabbar-inner (the one exception kept on request). Without
-            backdrop-filter the header is no longer the containing block for fixed
-            descendants: below 640px .nb-panel is position: fixed and now resolves
-            against the viewport; the header already sits flush with the viewport top at
-            full width, so nothing moves. */}
-        <header ref={setHdrRef} className="sticky top-0 z-nav border-b border-white/[0.07] bg-ink-950 pt-[env(safe-area-inset-top)]">
-          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
-            <div className="flex items-center gap-2.5">
-              <Logo size={40} />
-              {/* hdr-wordmark：极窄屏（< 375px）有比赛迷你徽标时由 competitions.css 隐藏，见那里。
-                  hdr-wordmark: hidden by competitions.css on very narrow screens (< 375px)
-                  while the mini competition badge shows; see there. */}
-              <div className="hdr-wordmark leading-tight">
-                {/* 字距从 +0.06em 改为负值：Archivo 在 17px 加粗时字面已经足够开，
-                    正字距会把「Signal Lab」两个词拆散成一串独立字母，读起来像
-                    logotype 而不是产品名。
-                    Tracking flipped from +0.06em to negative: Archivo at 17px bold is
-                    already open enough, and positive tracking scattered "Signal Lab"
-                    into loose individual letters that read as a logotype rather than
-                    a product name. */}
-                <div className="font-display text-lg leading-tight font-bold tracking-[-0.015em] text-white">
-                  Signal Lab
-                </div>
-                <div className="text-xs font-medium text-neutral-500">
-                  by PRISMX
-                </div>
-              </div>
+        {/* iOS 状态栏是透明的（black-translucent，见 index.html）：顶栏和品牌行都让出 env(safe-area-inset-top)，
+            见 v2-shell.css。/ The iOS status bar is translucent; the header and brand row clear the safe area. */}
+        {/* 2.0 顶栏（版本四「浮层」）：顶栏本身透明、不挡点击，中间一颗玻璃导航胶囊，右边几颗
+            玻璃圆钮；品牌在左上角、跟着页面滚走；后面衬一层黑到透明的渐变。顶栏量出来的高度照旧
+            写进 --app-hdr 给行情终端用。
+            2.0 header: transparent and click-through, a glass nav capsule in the middle and
+            glass buttons on the right; the brand sits top-left and scrolls away; a black-to-
+            clear gradient sits behind. Its measured height still feeds --app-hdr. */}
+        <div className="v2-edge" aria-hidden="true" />
+        <div className="v2-brand-row">
+          <div className="mx-auto flex w-full max-w-7xl items-center px-4 sm:px-6">
+            <div className="v2-brand">
+              <Logo size={36} />
+              {/* hdr-wordmark：极窄屏有比赛迷你徽标时由 competitions.css 隐藏。
+                  hdr-wordmark: hidden by competitions.css on very narrow screens with the mini badge. */}
+              <span className="hdr-wordmark">Signal Lab</span>
             </div>
-
-            {/* 主导航只留高频项；账户/升级/管理页这些低频项收进右侧用户
-                菜单——英文标签普遍比中文长，9 项塞不下会在英文下直接溢出屏幕。
-                桌面导航在 sm~lg 之间（约 640–1000px）实测仍然挤不下 5 项 + 右侧
-                一排图标，所以把"桌面/移动布局"的切换点从 sm 整体挪到 lg：这段
-                过渡宽度改用手机的底部 Tab 栏（本来就是为窄屏设计的固定网格，
-                天然不会溢出），比硬挤横向导航更稳妥。
-                Primary nav keeps only the high-frequency items; account/
-                bridge/upgrade/admin (low-frequency) collapse into the user menu
-                on the right — English labels run longer than Chinese, and 9
-                items don't fit without overflowing in English. Measured that
-                even 5 items plus the right-hand icon row still doesn't fit
-                between sm and lg (~640–1000px), so the desktop/mobile layout
-                switch moved from sm to lg entirely: that in-between band now
-                gets the mobile bottom tab bar (a fixed grid built for narrow
-                screens, which just doesn't overflow) instead of a cramped
-                horizontal nav. */}
-            <nav className="hidden flex-1 items-center justify-center gap-1 lg:flex lg:gap-2" aria-label={t('nav.primary')}>
+          </div>
+        </div>
+        <header ref={setHdrRef} className="v2-top">
+          <div className="v2-top-in mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="v2-navcap gl">
+              <nav className="v2-nav" aria-label={t('nav.primary')}>
               <NavItem to="/dashboard" label={t('nav.dashboard')} />
               <NavItem to="/app" label={t('nav.signals')} />
               <NavItem to="/charts" label={t('nav.charts')} />
@@ -972,17 +901,9 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
                   match={ARENA_PATHS}
                 />
               )}
-            </nav>
-
-            {/* 手机上图标间距 6px（原 8px）：有比赛时最前面多一枚迷你徽标，360px 宽的屏
-                按 8px 排会把左边「Signal Lab」挤到换行。
-                6px gaps on phones (was 8px): with the mini competition badge in front,
-                8px gaps wrap the "Signal Lab" wordmark on a 360px screen. */}
-            <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
-              {/* 比赛进行中「LIVE」/ 报名中「JOIN」徽标：电脑 xl+ 两行大版、手机迷你版
-                  （自带显隐判断）。
-                  "LIVE" / "JOIN" competition badge: full two-line on desktop xl+, mini
-                  on phones (self-gating). */}
+              </nav>
+            </div>
+            <div className="v2-top-r">
               <CompetitionNavBadge />
               <SignalIndicator />
               <EAStatusBadge />
@@ -1162,8 +1083,9 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
         )}
 
         {/* 移动端底部导航栏 / mobile bottom nav */}
+        <div className="v2-edge-b" aria-hidden="true" />
         <nav ref={setTabbarRef} className="lg-tabbar lg:hidden" aria-label={t('nav.primary')}>
-          <div className="lg-tabbar-inner">
+          <div className="lg-tabbar-inner gl">
             {mobileTabs.map((tab) => (
               <TabItem key={tab.to} to={tab.to} icon={tab.icon} label={tab.label} />
             ))}
