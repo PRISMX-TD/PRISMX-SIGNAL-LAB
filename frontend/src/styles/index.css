@@ -82,3 +82,4 @@
 @import './v2-shell.css';   /* 2.0 外壳：顶栏、手机底栏、玻璃材质（排在最后，盖过旧外壳） */
 @import './v2-dash.css';    /* 2.0 仪表盘内容层（类名带 dsh- 前缀） */
 @import './v2-signals.css';
+@import './v2-charts.css';

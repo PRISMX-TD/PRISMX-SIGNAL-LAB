@@ -1,0 +1,145 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   2.0 经典行情图表（样稿 03 页面样稿/行情图表.html）
+   只换皮，不动结构：原来的 term-* 组件和全部功能照旧，套上 .dsh-ch 之后——
+   三栏变成三块分开的色块（左行情、中报价 + K 线 / 持仓、右快速下单），之间留 12px；
+   周期和工具那一行做成胶囊，画线栏做成竖着的胶囊；报价的数字放大、不用等宽字。
+   专业版终端（.term-shell.pt）不套这层，照旧。
+   Classic chart page, 2.0 skin: same term-* components and functions, restyled as separate tiles
+   with pill toolbars. The pro terminal (.pt) is not affected.
+   ══════════════════════════════════════════════════════════════════════════ */
+.dsh-ch {
+  --tile: var(--surface); --tile-2: #19191e; --tile-3: #25252c;
+  --ink: rgb(var(--text-rgb)); --ink-2: rgba(235, 235, 245, 0.64); --ink-3: rgba(235, 235, 245, 0.46); --hair: rgba(255, 255, 255, 0.08);
+  --up-wash: rgba(33, 181, 144, 0.15); --down-wash: rgba(244, 101, 79, 0.15); --violet-hi: #9284ff;
+  --ch-r: 24px;
+}
+
+@media (min-width: 1024px) {
+  .term-shell.dsh-ch {
+    grid-template-columns: 272px minmax(0, 1fr) 316px;
+    column-gap: 12px;
+    padding: 6px 20px 16px;
+    background: transparent;
+  }
+  .dsh-ch .term-col-left, .dsh-ch .term-col-right { border: 0; border-radius: var(--ch-r); background: var(--tile); overflow: hidden; }
+
+  /* 中间：报价 + K 线是一块，持仓是另一块 / middle: quote + chart one tile, the dock another */
+  .dsh-ch .term-qs { height: 66px; border: 0; border-radius: var(--ch-r) var(--ch-r) 0 0; background: var(--tile); }
+  .dsh-ch .term-cv { border-radius: 0 0 var(--ch-r) var(--ch-r); background: var(--tile); overflow: hidden; }
+  .dsh-ch .term-dock { height: 214px; margin-top: 12px; border: 0; border-radius: var(--ch-r); background: var(--tile); overflow: hidden; }
+}
+
+/* ── 栏目标题 / pane heads ── */
+.dsh-ch .term-ph { height: 56px; padding: 0 18px; border-bottom: 0; }
+.dsh-ch .term-ph h3 { font-size: 16px; font-weight: 500; color: var(--ink); }
+
+/* ── 报价 / quote header ── */
+.dsh-ch .term-qs-id { gap: 10px; margin: 8px 0 8px 8px; padding: 0 12px 0 6px; border: 0; border-radius: 25px; transition: background 0.15s; }
+@media (hover: hover) and (pointer: fine) { .dsh-ch .term-qs-id:hover { background: var(--tile-2); } }
+.dsh-ch .term-qs-id h2 { font-size: 17px; letter-spacing: -0.005em; }
+.dsh-ch .term-qs-id p { margin-top: 2px; color: var(--ink-2); }
+.dsh-ch .term-qs-px { gap: 10px; padding: 0 18px 0 10px; border: 0; }
+.dsh-ch .term-big { font: 500 26px/1 var(--font-sans); letter-spacing: -0.01em; }
+.dsh-ch .term-big .pip { font-size: 26px; font-weight: 500; }
+.dsh-ch .term-big sup { font-size: 14px; transform: translateY(-4px); }
+.dsh-ch .term-chg { font-family: var(--font-sans); font-size: 14px; }
+.dsh-ch .term-qs-st, .dsh-ch .term-qs-live { border: 0; }
+
+@media (min-width: 1024px) {
+/* ── 周期 / 工具：一条胶囊 / the toolbar as a pill ── */
+.dsh-ch .term-cv { grid-template-rows: 56px minmax(0, 1fr); }
+.dsh-ch .term-tb {
+  align-self: center;
+  height: 44px;
+  margin: 0 8px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--tile-2);
+}
+.dsh-ch .term-tf { padding: 0; background: none; }
+.dsh-ch .term-tf button { height: 34px; min-width: 34px; padding: 0 8px; border-radius: 17px; font-size: 13px; color: var(--ink-2); }
+.dsh-ch .term-tf button:hover { color: var(--ink); }
+.dsh-ch .term-tf button.on, .dsh-ch .term-tf button[aria-pressed="true"] { background: var(--tile-3); color: var(--ink); }
+
+/* ── 画线栏：竖着的胶囊 / the draw rail as a vertical pill ── */
+.dsh-ch .term-rail {
+  margin: 8px 0 8px 8px;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 23px;
+  background: var(--tile-2);
+}
+.dsh-ch .term-rail hr { border-top-color: var(--hair); }
+.dsh-ch .term-tool-btn { width: 36px; height: 36px; border-radius: 50%; }
+
+/* ── 持仓 / dock ── */
+.dsh-ch .term-dk-tabs { height: 50px; padding: 0 12px 0 10px; border-bottom: 0; }
+.dsh-ch .term-bb { border-top: 0; }
+}
+
+/* ── 快速下单：卖 / 买两块 / ticket sides ── */
+.dsh-ch .term-side { gap: 4px; }
+.dsh-ch .term-side button { height: 60px; border: 0; border-radius: 18px !important; background: var(--tile-2); transition: background 0.15s, box-shadow 0.15s; }
+.dsh-ch .term-side button.sell .px { color: #ff907d; }
+.dsh-ch .term-side button.buy .px { color: #5addbb; }
+.dsh-ch .term-side button.sell.on { background: var(--down-wash); box-shadow: inset 0 0 0 1.5px var(--down); }
+.dsh-ch .term-side button.buy.on { background: var(--up-wash); box-shadow: inset 0 0 0 1.5px var(--up); }
+
+/* ── 数字：和全站 2.0 一样用正文字体的等宽数字，不用 JetBrains Mono ── */
+.dsh-ch { --font-mono: var(--font-sans); }
+.dsh-ch .num, .dsh-ch .font-mono { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+
+/* 卖价 / 买价 / 点差右边的快速下单里已经有（桌面上那一栏常驻），报价条只留日内高低，和样稿一样
+   Sell / buy / spread already sit in the always-on ticket column on desktop; the header keeps the day range */
+@media (min-width: 1024px) {
+  .dsh-ch .term-st--desk { display: none; }
+  .dsh-ch .term-qs-st { gap: 22px; margin-left: auto; padding: 0 14px; }
+  .dsh-ch .term-st .k { font-size: 11px; color: var(--ink-3); }
+  .dsh-ch .term-st .v { margin-top: 5px; font-size: 13px; }
+  .dsh-ch .term-qs-live { margin-left: 0; padding: 0 18px 0 6px; font-size: 12px; color: var(--ink-2); }
+}
+
+/* ── 行情列表 / watchlist ── */
+.dsh-ch .term-wls { padding: 0 14px 10px; }
+.dsh-ch .term-wls input { height: 40px; border: 0; border-radius: 20px; background: var(--tile-2); }
+/* 产品有六个分类（样稿五个），一行放不下：拆成单颗胶囊、换行，不把「加密货币」藏到外面 */
+.dsh-ch .term-wl-tabs { gap: 6px; margin: 0 14px 8px; padding: 0; border: 0; flex-wrap: wrap; overflow: visible; }
+.dsh-ch .term-wl-tabs button { height: 30px; padding: 0 11px; border-radius: 15px; background: var(--tile-2); font-size: 13px; color: var(--ink-2); box-shadow: none; }
+.dsh-ch .term-wl-tabs button.on { background: var(--tile-3); color: var(--ink); box-shadow: none; }
+.dsh-ch .term-wr { margin: 0 6px; padding-left: 10px; padding-right: 10px; border-radius: 16px; }
+.dsh-ch .term-wr.on { background: var(--tile-2); }
+.dsh-ch .term-wr.on::before { display: none; }
+.dsh-ch .term-wr-sym { font: 500 14px/1.15 var(--font-sans); color: var(--ink); }
+.dsh-ch .term-wr-nm { color: var(--ink-2); }
+.dsh-ch .term-wr-px { font-size: 13px; font-weight: 500; }
+.dsh-ch .term-wr-chg { font-size: 12px; }
+
+/* ── 快速下单的控件 / ticket controls ── */
+.dsh-ch .term-mode { padding: 3px; border-radius: 17px; background: var(--tile-2); }
+.dsh-ch .term-mode button { border-radius: 14px; }
+.dsh-ch .term-mode button.on { background: var(--tile-3); color: var(--ink); }
+.dsh-ch .term-step { height: 38px; border-radius: 19px; background: var(--tile-2); }
+.dsh-ch .term-step button { border-radius: 50%; }
+.dsh-ch .term-step input { font-size: 15px; font-weight: 500; }
+.dsh-ch .term-pre button { height: 30px; border-radius: 10px; background: var(--tile-2); color: var(--ink-2); box-shadow: none; }
+.dsh-ch .term-pre button.on { background: var(--tile-3); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.dsh-ch .term-inp { height: 38px; border: 0; border-radius: 19px; background: var(--tile-2); }
+.dsh-ch .term-led { margin-top: 12px; padding: 4px 12px; border-top: 0; border-radius: 16px; background: var(--tile-2); }
+/* 紫色只给下单这一颗 / violet is reserved for the one order button */
+.dsh-ch .term-cta, .dsh-ch .term-cta.sell { height: 52px; border-radius: 26px; background: linear-gradient(180deg, #6d3cf5, #5a22ee); color: #fff; font-size: 15px; box-shadow: 0 8px 24px rgba(90, 34, 238, 0.28); }
+.dsh-ch .term-cta .px { color: rgba(255, 255, 255, 0.78); }
+@media (hover: hover) and (pointer: fine) { .dsh-ch .term-cta:hover:not(:disabled) { filter: brightness(1.08); } }
+/* 账户：底下一块嵌着的色块 / account: a nested tile at the bottom */
+.dsh-ch .term-ac { margin: 0 8px 8px; padding: 10px 14px 12px; border-top: 0; border-radius: 18px; background: var(--tile-2); }
+
+/* ── 窄桌面（1024–1239）：两边收窄、缝收小，报价条只留价格 ──
+   Narrow desktops: slimmer side columns and gaps; the header keeps just the price */
+.dsh-ch .term-qs-id p { white-space: nowrap; }
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .term-shell.dsh-ch { grid-template-columns: 228px minmax(0, 1fr) 280px; column-gap: 8px; padding: 4px 12px 12px; }
+  .dsh-ch .term-dock { margin-top: 8px; height: 180px; }
+  .dsh-ch .term-qs-st { display: none; }
+  .dsh-ch .term-qs-live { margin-left: auto; }
+  .dsh-ch .term-big, .dsh-ch .term-big .pip { font-size: 22px; }
+}
