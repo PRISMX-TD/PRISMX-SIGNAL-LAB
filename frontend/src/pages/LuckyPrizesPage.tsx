@@ -9,13 +9,13 @@
 // entry card, and delivery / cancellation notifications and pushes land here.
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { luckyApi } from '../api/client'
 import type { LuckyDraw, LuckyFulfillment } from '../api/luckyTypes'
 import { localizeApiError, parseTime } from '../api/utils'
 import { LOCALE_TAG, currentLang } from '../i18n'
-import PageHead from '../components/PageHead'
-import PrizeSlip from '../components/lucky/PrizeSlip'
+import PrizeSlip2 from '../components/ar2b/PrizeSlip2'
+import Ic from '../components/dash2/Ic'
 import { wonDraws } from '../utils/luckyView'
 import { onRovingKeyDown } from '../utils/rovingTabs'
 import '../components/lucky/luckyPrizes.css'
@@ -82,49 +82,58 @@ export default function LuckyPrizesPage() {
 
   const change = (nd: LuckyDraw) => setDraws((xs) => xs && xs.map((x) => (x.id === nd.id ? nd : x)))
 
+  // 2.0（2026-12-18，样稿 竞技场.html → 幸运轮盘 → 我的奖品）：大标题 + 三个大数字（待领取 / 处理中 / 已完成），
+  // 筛选，按天分组，一行一个奖品带领奖进度。筛选、分组、领奖都和原来一样。
+  // 2.0: title with three big counts (to claim / in progress / done), filter, day groups, one row per prize with
+  // its claim progress. Filtering, grouping and claiming are unchanged.
   return (
-    <div className="lkp">
-      <PageHead
-        title={t('lucky.myPrizes')}
-        count={draws ? won.length : null}
-        subtitle={t('lucky.prizesSub')}
-        back={{ to: '/lucky', label: t('lucky.title') }}
-      />
-
-      {err ? <p className="lkp-err" role="alert">{err}</p> : !draws ? (
-        <div className="lkp-slips mt-5" aria-busy="true">
-          {[0, 1, 2].map((i) => <div key={i} className="lkp-slip is-skel" aria-hidden><div className="lkp-stub" /><div className="lkp-body" /></div>)}
+    <div className="dsh dsh-ab dsh-lz dsh-lz-mp">
+      <Link to="/lucky" className="dsh-cz-back"><Ic n="left" />{t('lucky.title')}</Link>
+      <header className="dsh-lz-mp-h">
+        <div>
+          <h2>{t('lucky.myPrizes')}{draws && <span className="dsh-lz-mp-n num">{won.length}</span>}</h2>
+          <p>{t('lucky.prizesSub')}</p>
         </div>
+        {draws && (
+          <dl className="dsh-lz-mp-k num">
+            <div><dt>{t('lucky.status.pending')}</dt><dd className={counts.pending ? 'is-due' : ''}>{counts.pending}</dd></div>
+            <div><dt>{t('lucky.status.submitted')}</dt><dd>{counts.submitted}</dd></div>
+            <div><dt>{t('lucky.filterDone')}</dt><dd>{counts.done}</dd></div>
+          </dl>
+        )}
+      </header>
+
+      {err ? <p className="dsh-lz-err" role="alert">{err}</p> : !draws ? (
+        <div className="dsh-lz-mp-skel" aria-busy="true">{[0, 1, 2].map((i) => <i key={i} />)}</div>
       ) : (
         <>
-          <div className="lkp-chips" role="tablist" aria-label={t('lucky.myPrizes')} onKeyDown={onRovingKeyDown}>
-            {FILTERS.map((f) => (
-              <button key={f} type="button" role="tab" aria-selected={filter === f} tabIndex={filter === f ? 0 : -1} onClick={() => setFilter(f)}
-                className={`lkp-chip ${filter === f ? 'on' : ''}`}>
-                {f === 'all' ? t('signals.all') : f === 'done' ? t('lucky.filterDone') : t(`lucky.status.${f}`)}
-                <b>{counts[f]}</b>
-              </button>
-            ))}
+          <div className="dsh-lz-mp-f">
+            <div className="dsh-sgm" role="tablist" aria-label={t('lucky.myPrizes')} onKeyDown={onRovingKeyDown}>
+              {FILTERS.map((f) => (
+                <button key={f} type="button" role="tab" aria-selected={filter === f} tabIndex={filter === f ? 0 : -1} onClick={() => setFilter(f)}>
+                  {f === 'all' ? t('signals.all') : f === 'done' ? t('lucky.filterDone') : t(`lucky.status.${f}`)}
+                  <span className="dsh-n num">{counts[f]}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {shown.length === 0 ? (
-            <div className="lkp-ghost">
-              <div className="lkp-ghost-t">--:--:--</div>
-              <div className="lkp-ghost-b">
-                <b>{t('lucky.noPrizes')}</b>
-                <p>{t('lucky.noPrizesHint')}</p>
-              </div>
+            <div className="dsh-lz-empty">
+              <p>{t('lucky.noPrizes')}</p>
+              <small>{t('lucky.noPrizesHint')}</small>
             </div>
           ) : groups.map((g, gi) => (
-            <div key={`${g.key}-${gi}`}>
-              <div className="lkp-day">
-                <div className="lkp-day-d">{g.label}<span>{g.sub}</span></div>
-                <div className="lkp-day-n">{t('lucky.dayCount', { n: g.items.length })}</div>
-              </div>
-              <div className="lkp-slips">
-                {g.items.map((d, i) => <PrizeSlip key={d.id} draw={d} index={i} onChange={change} navigate={navigate} />)}
-              </div>
-            </div>
+            <section key={`${g.key}-${gi}`} className="dsh-lz-day">
+              <header>
+                <b>{g.label}</b>
+                <span className="num">{g.sub}</span>
+                <span className="num">{t('lucky.dayCount', { n: g.items.length })}</span>
+              </header>
+              <ul className="dsh-lz-slips">
+                {g.items.map((d) => <PrizeSlip2 key={d.id} draw={d} onChange={change} navigate={navigate} />)}
+              </ul>
+            </section>
           ))}
         </>
       )}
