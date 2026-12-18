@@ -28,31 +28,16 @@
 // lets this path through without Layout; the page then uses the public endpoint (bare fetch,
 // no token, no read mark) inside a light public frame, without the list-based back link and
 // prev/next (the list needs a login).
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { announcementApi } from '../api/client'
-import { PublicHttpError, publicGetJson } from '../api/publicCompetition'
 import { useAuth } from '../store/auth'
 import { currentLang, syncLanguage } from '../i18n'
 import { localePath } from '../seo/meta'
 import { legalLang } from '../utils/publicLang'
 import Logo from '../components/Logo'
 import LanguageMenu from '../components/LanguageMenu'
-import { fmtStamp as fmtSiteStamp, localizeApiError, parseTime } from '../api/utils'
-import { safeHttpUrl } from '../utils/safeUrl'
-import { useDocumentTitle } from '../utils/useDocumentTitle'
-import { appTitle } from '../utils/routeTitle'
-import RichText from '../components/RichText'
-import { announcementRichBody, imageSizeProps } from '../utils/richText'
-import { SkeletonPage } from '../components/Skeleton'
-import { useDelayedFlag } from '../utils/useDelayedFlag'
-import type { Announcement } from '../api/types'
-
-function fmtStamp(iso: string | null): string {
-  const d = iso ? parseTime(iso) : null
-  return d ? fmtSiteStamp(d, { clock: 'hm' }) : ''
-}
+import Notice2 from '../components/inf2/Notice2'
 
 // 未登录时的外壳：与公开比赛页同款的轻页头 + 法务页脚。语言切换只 syncLanguage，不写偏好。
 // Logged-out frame: the public competition page's light header + legal footer. Switching
@@ -100,119 +85,8 @@ function PublicFrame({ children }: { children: ReactNode }) {
 
 export default function AnnouncementPage() {
   const { isAuthed } = useAuth()
-  const body = <AnnouncementView isAuthed={isAuthed} />
+  // 2026-12-18 起正文换成 2.0（components/inf2/Notice2）；没登录时的外壳不变
+  // Switched to the 2.0 view on 2026-12-18; the logged-out frame is unchanged
+  const body = <div className="dsh dsh-info dsh-nt"><Notice2 isAuthed={isAuthed} /></div>
   return isAuthed ? body : <PublicFrame>{body}</PublicFrame>
-}
-
-function AnnouncementView({ isAuthed }: { isAuthed: boolean }) {
-  const { t, i18n } = useTranslation()
-  // 后台内容只存中英两份：只有中文界面取中文，其余语言（含 ja / th / vi）取英文。
-  // Admin content is stored in zh + en only: the zh UI reads zh, every other UI reads en.
-  const isZh = !!i18n.language?.startsWith('zh')
-  const pick = (zh: string, en: string) => (isZh ? zh || en : en || zh)
-  const { id } = useParams<{ id: string }>()
-  const [item, setItem] = useState<Announcement | null>(null)
-  const [list, setList] = useState<Announcement[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!id) return
-    let alive = true
-    setLoading(true)
-    setError(null)
-    const load = isAuthed
-      ? Promise.all([announcementApi.get(id), announcementApi.list().catch(() => null)])
-      : publicGetJson<Announcement>(`/public/announcements/${encodeURIComponent(id)}`).then((a) => [a, null] as const)
-    load
-      .then(([a, l]) => {
-        if (!alive) return
-        setItem(a)
-        setList(l ? l.items : [])
-      })
-      .catch((err: unknown) => {
-        if (!alive) return
-        // 公开接口 404 → 走下面的「公告不存在」文案；其余（429/5xx/断网）给通用提示。
-        // Public 404 → the "not found" copy below; anything else gets the generic message.
-        if (err instanceof PublicHttpError) setError(err.status === 404 ? null : t('common.loadFailed'))
-        else if (!isAuthed) setError(t('common.networkError'))
-        else setError(localizeApiError(err instanceof Error ? err.message : String(err)))
-        setItem(null)
-      })
-      .finally(() => { if (alive) setLoading(false) })
-    window.scrollTo({ top: 0 })
-    return () => { alive = false }
-  }, [id, isAuthed])
-
-  const title = item ? pick(item.titleZh, item.titleEn) : ''
-  useDocumentTitle(appTitle(title || t('announcements.title')))
-  const showSkel = useDelayedFlag(loading)
-
-  if (loading || showSkel) {
-    return (
-      <div className="ann-detail">
-        {showSkel && <SkeletonPage cards={2} />}
-      </div>
-    )
-  }
-  if (error || !item) {
-    return (
-      <div className="ann-notfound">
-        <p>{error || t('announcements.notFound')}</p>
-        {isAuthed
-          ? <Link to="/announcements" className="btn btn-ghost mt-5 inline-flex">{t('announcements.back')}</Link>
-          : <Link to="/login" className="btn btn-ghost mt-5 inline-flex">{t('landing.signIn')}</Link>}
-      </div>
-    )
-  }
-
-  const summary = pick(item.summaryZh, item.summaryEn)
-  const cover = safeHttpUrl(item.coverImageUrl)
-  const index = list.findIndex((a) => a.id === item.id)
-  const prev = index > 0 ? list[index - 1] : null
-  const next = index >= 0 && index < list.length - 1 ? list[index + 1] : null
-
-  return (
-    <div className="ann-detail">
-      {isAuthed && (
-        <Link to="/announcements" className="guide-back">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-          {t('announcements.back')}
-        </Link>
-      )}
-
-      <header className="guide-detail-head">
-        <h1 className="font-display-xl">{title}</h1>
-        <div className="ann-meta">
-          {item.pinned && <span className="ann-pin">{t('announcements.pinned')}</span>}
-          <span>
-            {t('announcements.publishedAt')} <time className="num" dateTime={item.publishedAt ?? undefined}>{fmtStamp(item.publishedAt ?? item.createdAt)}</time>
-          </span>
-        </div>
-        {summary && <p className="lede">{summary}</p>}
-      </header>
-
-      <article className="ann-body">
-        {cover && <img src={cover} alt={title} className="ann-cover" {...imageSizeProps(cover)} />}
-        <RichText html={announcementRichBody(item.blocks, isZh ? 'zh' : 'en')} />
-      </article>
-
-      {(prev || next) && (
-        <nav className="guide-pager" aria-label={`${t('announcements.prev')} / ${t('announcements.next')}`}>
-          {prev ? (
-            <Link to={`/announcements/${prev.id}`} className="card glass prev">
-              <span className="cap">{t('announcements.prev')}</span>
-              <b className="font-display">{pick(prev.titleZh, prev.titleEn)}</b>
-            </Link>
-          ) : <span />}
-          {next ? (
-            <Link to={`/announcements/${next.id}`} className="card glass next">
-              <span className="cap">{t('announcements.next')}</span>
-              <b className="font-display">{pick(next.titleZh, next.titleEn)}</b>
-            </Link>
-          ) : <span />}
-        </nav>
-      )}
-    </div>
-  )
 }
