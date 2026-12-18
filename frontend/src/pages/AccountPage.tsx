@@ -2,25 +2,31 @@
 // MT5 账户资金概览不在这里展示——连接与账户信息统一放在 /bind 页维护。
 // MT5 account balances are deliberately not shown here — connection and
 // account info live on the /bind page.
-import { useEffect, useRef, useState } from "react"
-import type { ReactNode } from "react"
+//
+// 2.0（样稿 03 页面样稿/账户.html）：左边一张「雕版」身份卡（正面自己看，翻过来是别人在公开主页看到的）
+// 和一列目录，右边四段：个人资料、安全、通知、偏好。开关改了就存，昵称和密码要点保存。
+// 数据与保存逻辑沿用原来那一套（下面的 load / handle* 只动了「开关当场存」这一处），样式在 styles/v2-account2.css。
+// 2.0: an engraved identity card (front = you, back = what others see) plus an index on the left; profile,
+// security, notifications and preferences on the right. Switches save on change; nickname and password on
+// submit. Data and save logic are the existing ones (only "switches save at once" changed).
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { useTranslation } from "react-i18next"
-import { userApi, notificationApi, setToken } from "../api/client"
-import type { ProfilePatch } from "../api/types"
-import { fmtDay, localizeApiError } from "../api/utils"
+import { Trans, useTranslation } from "react-i18next"
+import { userApi, notificationApi, gamificationApi, setToken } from "../api/client"
+import type { ProfilePatch, PublicProfile } from "../api/types"
+import { localizeApiError, parseTime } from "../api/utils"
 import { getSWReg } from "../utils/push"
 import { detectPushEnv, deviceNotifHint } from "../utils/pushEnv"
 import { useDeviceSubState } from "../utils/pushDeviceState"
-import PushDiagnostics from "../components/PushDiagnostics"
-import { SkeletonBlock, SkeletonLine } from "../components/Skeleton"
 import BadgeIcon from "../components/badges/BadgeIcon"
 import Switch from "../components/Switch"
-import PageHead from "../components/PageHead"
-import FestivalSetting from "../festival/FestivalSetting"
-import ConfirmModal from "../components/ConfirmModal"
+import Logo from "../components/Logo"
+import { EmailVerifyInline } from "../components/EmailVerifyNotice"
 import { useAuth } from "../store/auth"
-import { useBackToClose } from "../utils/useBackToClose"
+import { usePrefs } from "../store/prefs"
+import { APP_LANGS, currentLang, setLanguage, type AppLang } from "../i18n"
+import { useFestival } from "../festival/FestivalProvider"
+import { detect as detectFestival, nextWindow } from "../festival/calendar"
 import {
   ALL_SENTINEL,
   EVENT_ECON_ALERT,
@@ -31,8 +37,21 @@ import {
   NotifEnableError,
 } from "../utils/notifications"
 import { EMPTY } from "../utils/format"
+import IdCard, { type CardFace } from "../components/acc2/IdCard"
+import Dlg from "../components/acc2/Dlg"
+import PushCheck from "../components/acc2/PushCheck"
+import WinTrack, { hhmm, toMin } from "../components/acc2/WinTrack"
+import Ic from "../components/dash2/Ic"
+import SymbolLogo from "../components/charts/pro/SymbolLogo"
 
 type AccountInfo = Awaited<ReturnType<typeof userApi.me>>
+type Say = { text: string; warn?: boolean } | null
+const DAY = 86400000
+const SECS = ["profile", "security", "notifications", "festival"] as const
+type Sec = (typeof SECS)[number]
+const pad = (n: number) => (n < 10 ? "0" : "") + n
+// 卡上的日期：2026/09/20 / card dates
+const dayOf = (iso: string | null | undefined) => { const d = parseTime(iso ?? null); return d ? `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}` : EMPTY }
 
 export default function AccountPage() {
   const { t } = useTranslation()
@@ -48,10 +67,13 @@ export default function AccountPage() {
   // 退出所有设备 / log out of all devices
   const { logout } = useAuth()
   const navigate = useNavigate()
-  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false)
   const [logoutAllBusy, setLogoutAllBusy] = useState(false)
   const [logoutAllErr, setLogoutAllErr] = useState<string | null>(null)
-  useBackToClose(confirmLogoutAll, () => setConfirmLogoutAll(false))
+
+  // 弹窗：改密码 / 退出所有设备 / 检查推送，记下是哪颗按钮打开的（弹窗从它里面飞出来）
+  // Dialogs: password / log out everywhere / push check, plus the button that opened them (they fly out of it).
+  const [dlg, setDlg] = useState<{ k: "pw" | "all" | "diag"; from: HTMLElement } | null>(null)
+  const closeDlg = () => { setDlg(null); setPwMsg(null); setOldPw(""); setNewPw(""); setLogoutAllErr(null) }
 
   // 游戏化个人资料：昵称 + 退榜开关（设计 §6/§11）。草稿值只在
   // load() 成功、以及保存成功后从服务端回填，不在本地做长度等预校验——后端
@@ -63,20 +85,26 @@ export default function AccountPage() {
   const [nicknameDraft, setNicknameDraft] = useState("")
   // 「榜单完整展示昵称」开关已下线（2026-09-19）：昵称现在一律原样展示，藏的
   // 换成了同一行的交易账户号（后端 identity.mask_account 打码），这个开关没有
-  // 任何作用了，留着只会让人以为它还管用。users.nickname_public 字段与 PATCH
-  // 入参都保留不动，纯为不动存量数据与接口形状（后端已不读它）。
-  // The "show full nickname on boards" switch is gone (2026-09-19): nicknames
-  // are always shown as typed now and what's hidden is the trading account
-  // number on the same row (masked by identity.mask_account), so the switch
-  // does nothing and keeping it would only imply otherwise.
-  // users.nickname_public and the PATCH field both stay, purely to leave stored
-  // data and the API shape untouched — no backend path reads it any more.
+  // 任何作用了。users.nickname_public 字段与 PATCH 入参都保留不动。
+  // The "show full nickname on boards" switch is gone (2026-09-19); the field and
+  // the PATCH parameter stay untouched, no backend path reads it any more.
   const [leaderboardOptOutDraft, setLeaderboardOptOutDraft] = useState(false)
-  // 公开主页的交易画像开关（2026-09-07），与上面的开关同一条保存路径。
-  // The public-profile trading-stats switch (2026-09-07), saved on the same path as the one above.
+  // 公开主页的交易画像开关（2026-09-07）/ the public-profile trading-stats switch (2026-09-07)
   const [statsPublicDraft, setStatsPublicDraft] = useState(false)
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileMsg, setProfileMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null)
+  // 卡的背面：公开主页那份数据（佩戴的三枚勋章、交易画像）。拿不到就只画能画的。
+  // The card's back: the public-profile payload (three worn medals, stats). Draw what we have if it fails.
+  const [pub, setPub] = useState<PublicProfile | null>(null)
+  const [flip, setFlip] = useState(false)
+  // 每段抬头右边那一句「已保存 / 没存上」/ the "saved / not saved" note beside each section title
+  const [say, setSay] = useState<Partial<Record<Sec, Say>>>({})
+  const sayTimer = useRef<Partial<Record<Sec, number>>>({})
+  const sayIn = (sec: Sec, text: string, warn = false) => {
+    window.clearTimeout(sayTimer.current[sec])
+    setSay((s) => ({ ...s, [sec]: { text, warn } }))
+    if (!warn) sayTimer.current[sec] = window.setTimeout(() => setSay((s) => ({ ...s, [sec]: null })), 1800)
+  }
 
   // 通知 / notifications
   const location = useLocation()
@@ -90,19 +118,13 @@ export default function AccountPage() {
   // engine has actually pushed, not a hardcoded set.
   const [notifSymbols, setNotifSymbols] = useState<string[]>([])
   const [allSymbols, setAllSymbols] = useState<string[]>([])
-  // 账户/交易事件白名单：订单成交/拒绝、自动仓管触发、Bridge 掉线。此前推送
-  // 只有"新信号"一种，这些账户层面的事都是静默的。与 notifCats/notifSymbols
-  // （信号策略·品种白名单）是独立设置，分开落库、分开渲染。
-  // Account/trading event whitelist: order fill/reject, auto-manage trigger,
-  // bridge offline. Push used to only ever cover "new signal" — these
-  // account-level events were all silent. Independent from notifCats/notifSymbols
-  // (the signal strategy/symbol whitelists), saved and rendered independently.
+  // 账户/交易事件白名单（我的策略信号、财经提醒），与上面两份分开落库。
+  // Account/trading event whitelist (own-strategy signals, econ alerts), saved apart from the two above.
   const [notifEvents, setNotifEvents] = useState<string[]>([])
   // 推送时段：开关独立于起止时间保存，取消勾选后重新勾选能回到上次填的时段。
   // 起止默认 08:00–22:00，是"白天推、夜里别吵"的直觉预设。
   // Push window: the on/off flag is tracked apart from the two times so
-  // unticking and re-ticking restores the last-entered range. Defaults to
-  // 08:00–22:00 — the intuitive "push by day, quiet at night" preset.
+  // unticking and re-ticking restores the last-entered range. Defaults to 08:00–22:00.
   const [notifWinOn, setNotifWinOn] = useState(false)
   const [notifWinStart, setNotifWinStart] = useState("08:00")
   const [notifWinEnd, setNotifWinEnd] = useState("22:00")
@@ -116,25 +138,11 @@ export default function AccountPage() {
   const symbolSaveTimer = useRef<number | undefined>(undefined)
   const eventSaveTimer = useRef<number | undefined>(undefined)
   const winSaveTimer = useRef<number | undefined>(undefined)
-  const notifSectionRef = useRef<HTMLElement | null>(null)
 
-  // 三个防抖计时器各自的回调都要把"当前完整偏好"整份 PUT 给后端（后端是
-  // 整份覆盖，不是按维度合并）。若各自直接读取闭包里捕获的 notifCats/
-  // notifSymbols/notifEvents，当用户在同一个 400ms 窗口内连续切换两个不同
-  // 维度时，先触发的那个计时器会用它触发那一刻捕获的、尚未包含后一次改动
-  // 的旧值去覆盖后一次改动，把刚保存成功的那一项改动悄悄覆盖回去。这几个
-  // ref 随每次渲染同步到最新 state，计时器触发时读它们而不是闭包变量，就
-  // 总能拿到"这一刻"真正最新的值。
-  // All three debounce timers' callbacks PUT the full preference set (the
-  // backend fully overwrites, not merges, per dimension). If each read the
-  // notifCats/notifSymbols/notifEvents captured in its own handler's
-  // closure, then toggling two different dimensions within the same 400ms
-  // window would let the earlier-scheduled timer fire with the value it
-  // captured at handler-call time — before the later toggle — silently
-  // clobbering that just-saved change back to the old value. These refs
-  // stay in sync with the latest state on every render; reading them instead
-  // of the closure variables at fire time always gets what's actually
-  // current "right now".
+  // 防抖计时器都要把"当前完整偏好"整份 PUT 给后端（整份覆盖，不是按维度合并），
+  // 所以触发时读这几个随渲染同步的 ref，而不是闭包里捕获的旧值。
+  // Every debounced save PUTs the full preference set (full overwrite), so the timers read
+  // these render-synced refs at fire time instead of the values their closure captured.
   const catsRef = useRef(notifCats)
   const symbolsRef = useRef(notifSymbols)
   const eventsRef = useRef(notifEvents)
@@ -151,34 +159,38 @@ export default function AccountPage() {
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
       void getSWReg()
     }
+    const timers = sayTimer.current
     // 卸载时清理未触发的防抖定时器 / clear pending debounce on unmount
     return () => {
       if (catSaveTimer.current) window.clearTimeout(catSaveTimer.current)
       if (symbolSaveTimer.current) window.clearTimeout(symbolSaveTimer.current)
       if (eventSaveTimer.current) window.clearTimeout(eventSaveTimer.current)
       if (winSaveTimer.current) window.clearTimeout(winSaveTimer.current)
+      Object.values(timers).forEach((x) => window.clearTimeout(x))
     }
   }, [])
 
-  // 从铃铛弹层等处深链跳转过来（/account#notifications）时，定位到通知设置区块。
-  // Deep-linked here from e.g. the bell popover (/account#notifications): scroll to the notifications section.
+  // 从铃铛弹层、节日问候等处深链跳转过来（/account#notifications、#festival）时，定位到那一段。
+  // Deep-linked here (/account#notifications, #festival): scroll to that section.
   useEffect(() => {
-    if (location.hash === "#notifications" && !loading) {
-      notifSectionRef.current?.scrollIntoView({ block: "start" })
-    }
+    const id = location.hash.slice(1)
+    if (!loading && (SECS as readonly string[]).includes(id)) go(id as Sec, false)
   }, [location.hash, loading])
+
+  // 公开主页数据只为画卡的背面，失败不报错 / public profile only feeds the card's back; failures stay quiet
+  useEffect(() => {
+    if (!info?.gamificationVisible || !info.publicId) return
+    let alive = true
+    gamificationApi.profile(info.publicId).then((p) => { if (alive) setPub(p) }).catch(() => {})
+    return () => { alive = false }
+  }, [info?.gamificationVisible, info?.publicId])
 
   async function load() {
     setLoading(true)
     // 账户信息是这个页面能否渲染的前提，单独取、失败就整页报错。通知相关的
-    // 三个接口分开取——任何一个失败（如后端刚上线新端点还没部署到位）只让
-    // 通知区块退化为空列表，不该把密码等其余板块也一起拖挂掉。
-    // Account info is the precondition for rendering this page at all — fetch
-    // it alone; on failure, show the page-level error. The three
-    // notification-related calls are fetched separately: if any one fails
-    // (e.g. a new endpoint the backend hasn't finished deploying yet), only
-    // the notifications section degrades to empty lists — it shouldn't take
-    // down the password section too.
+    // 三个接口分开取——任何一个失败只让通知区块退化为空列表。
+    // Account info gates the page; the three notification calls are separate so one
+    // failing only degrades the notifications section.
     try {
       const acct = await userApi.me()
       setInfo(acct)
@@ -201,8 +213,7 @@ export default function AccountPage() {
       setNotifSymbols(prefsRes.selected_symbols ?? [])
       setNotifEvents(prefsRes.event_types ?? [])
       // 时段两头都有值才算开启；`?? null` 兜底旧后端响应里没有这些键的情况。
-      // The window counts as on only with both bounds present; `?? null`
-      // guards against responses from a backend without these keys yet.
+      // The window counts as on only with both bounds present.
       const winStart = prefsRes.push_window_start ?? null
       const winEnd = prefsRes.push_window_end ?? null
       setNotifWinOn(!!(winStart && winEnd))
@@ -220,18 +231,14 @@ export default function AccountPage() {
   async function handlePassword() {
     // 没有密码的 Google 账号：不在这里设密码，后端往账号邮箱发「设置密码」链接
     // （证明能收这个邮箱才算本人，见 account.py 的 change_password）。
-    // Google-only account: no password is set here; the backend emails a
-    // set-password link (owning the mailbox is the proof — see change_password).
+    // Google-only account: the backend emails a set-password link instead.
     if (info && !info.hasPassword) {
       setPwBusy(true)
       try {
         await userApi.changePassword(null, null)
         setPwMsg({ kind: "ok", text: t("account.pwEmailSent") })
       } catch (err: unknown) {
-        setPwMsg({
-          kind: "err",
-          text: err instanceof Error ? localizeApiError(err.message) : t("account.pwError"),
-        })
+        setPwMsg({ kind: "err", text: err instanceof Error ? localizeApiError(err.message) : t("account.pwError") })
       } finally {
         setPwBusy(false)
       }
@@ -241,104 +248,90 @@ export default function AccountPage() {
       setPwMsg({ kind: "err", text: t("account.pwTooShort") })
       return
     }
+    setPwBusy(true)
     try {
       const res = await userApi.changePassword(oldPw || null, newPw)
-      // 改密后端会让旧 token 失效，响应带回新 token——必须立即替换本地存的
-      // 那份，否则接下来的任何请求都会因为带着已失效的旧 token 被 401 踢出。
-      // The backend invalidates the old token on a password change and
-      // returns a new one — swap it in immediately, or the very next request
-      // 401s on the now-invalidated old token.
+      // 改密后端会让旧 token 失效，响应带回新 token——必须立即替换本地存的那份。
+      // The backend invalidates the old token and returns a new one — swap it in immediately.
       if (res.token) setToken(res.token)
       setPwMsg({ kind: "ok", text: t("account.pwChanged") })
       setOldPw("")
       setNewPw("")
     } catch (err: unknown) {
-      setPwMsg({
-        kind: "err",
-        text: err instanceof Error ? localizeApiError(err.message) : t("account.pwError"),
-      })
+      setPwMsg({ kind: "err", text: err instanceof Error ? localizeApiError(err.message) : t("account.pwError") })
+    } finally {
+      setPwBusy(false)
     }
   }
 
-  // 退出所有设备：后端让所有已签发的 token 失效（含本机），随后本地登出回首页，
-  // 与顶栏「退出登录」走同一条清理路径。
-  // Log out everywhere: the backend kills every issued token (this one too), then
-  // we log out locally and go home — the same cleanup as the header's logout.
+  // 退出所有设备：后端让所有已签发的 token 失效（含本机），随后本地登出回首页。
+  // Log out everywhere: the backend kills every issued token, then we log out locally and go home.
   async function handleLogoutAll() {
     setLogoutAllBusy(true)
     setLogoutAllErr(null)
     try {
       await userApi.logoutAll()
-      setConfirmLogoutAll(false)
+      setDlg(null)
       logout()
       navigate("/", { replace: true })
     } catch (err: unknown) {
       setLogoutAllErr(err instanceof Error ? localizeApiError(err.message) : t("account.logoutAllError"))
-      setConfirmLogoutAll(false)
     } finally {
       setLogoutAllBusy(false)
     }
   }
 
-  // 只把实际改过的字段塞进 PATCH body——后端是按传了哪个字段局部更新，不是
-  // 整份覆盖，多传等于多改一个用户没碰过的字段。昵称按 trim 后与服务端当前值
-  // （null 记作空串）比较，避免"没碰过昵称输入框"也被当成一次改动提交。
-  // Only the fields actually touched go into the PATCH body — the backend
-  // updates per-field-present, not a full overwrite, so sending an untouched
-  // field would still change it. Nickname compares the trimmed draft against
-  // the server's current value (null treated as ""), so leaving the input
-  // untouched never counts as a change.
+  // 昵称：只把改过的昵称塞进 PATCH（后端按传了哪个字段局部更新）。
+  // Nickname: only a changed nickname goes into the PATCH (the backend updates per field present).
   async function handleProfileSave() {
     if (!info) return
     setProfileMsg(null)
     const patch: ProfilePatch = {}
     const trimmedNick = nicknameDraft.trim()
     if (trimmedNick !== (info.nickname ?? "")) patch.nickname = trimmedNick
-    if (leaderboardOptOutDraft !== info.leaderboardOptOut) patch.leaderboardOptOut = leaderboardOptOutDraft
-    if (statsPublicDraft !== info.statsPublic) patch.statsPublic = statsPublicDraft
     if (Object.keys(patch).length === 0) return
     setProfileSaving(true)
     try {
       const res = await userApi.updateProfile(patch)
-      setInfo((prev) =>
-        prev
-          ? {
-              ...prev,
-              nickname: res.nickname,
-              nicknamePublic: res.nicknamePublic,
-              leaderboardOptOut: res.leaderboardOptOut,
-              equippedBadge: res.equippedBadge,
-              statsPublic: res.statsPublic,
-            }
-          : prev,
-      )
+      applyProfile(res)
       setNicknameDraft(res.nickname ?? "")
-      setLeaderboardOptOutDraft(res.leaderboardOptOut)
-      setStatsPublicDraft(res.statsPublic)
-      setProfileMsg({ kind: "ok", text: t("gamification.profile.saved") })
+      if (info.gamificationVisible) setFlip(true)
+      sayIn("profile", t("gamification.profile.saved"))
     } catch (err: unknown) {
-      setProfileMsg({
-        kind: "err",
-        text: err instanceof Error ? localizeApiError(err.message) : t("admin.saveError"),
-      })
+      setProfileMsg({ kind: "err", text: err instanceof Error ? localizeApiError(err.message) : t("admin.saveError") })
     } finally {
       setProfileSaving(false)
     }
   }
+  function applyProfile(res: Awaited<ReturnType<typeof userApi.updateProfile>>) {
+    setInfo((prev) => prev ? { ...prev, nickname: res.nickname, nicknamePublic: res.nicknamePublic, leaderboardOptOut: res.leaderboardOptOut, equippedBadge: res.equippedBadge, statsPublic: res.statsPublic } : prev)
+    setLeaderboardOptOutDraft(res.leaderboardOptOut)
+    setStatsPublicDraft(res.statsPublic)
+  }
+  // 两个隐私开关改了就存（以前要再点一次「保存」）；卡翻到背面让人看结果，没存上就拨回去并说清楚。
+  // The two privacy switches save on change (they used to wait for "Save"); the card flips to show the
+  // result, and a failure flips the switch back and says so.
+  async function handleProfileToggle(k: "leaderboardOptOut" | "statsPublic", v: boolean) {
+    const set = k === "leaderboardOptOut" ? setLeaderboardOptOutDraft : setStatsPublicDraft
+    const prev = k === "leaderboardOptOut" ? leaderboardOptOutDraft : statsPublicDraft
+    set(v)
+    setFlip(true)
+    try {
+      applyProfile(await userApi.updateProfile({ [k]: v }))
+      sayIn("profile", t("gamification.profile.saved"))
+    } catch (err: unknown) {
+      set(prev)
+      sayIn("profile", t("acc2.savedBack", { why: err instanceof Error ? localizeApiError(err.message) : t("admin.saveError") }), true)
+    }
+  }
 
-  // 「在本机开启 / 重试」：账号开关本来就开着，只补这台设备的权限与订阅；失败不动开关
-  // （服务端仍是开，别的设备照常收）。enableNotifications 必须是点击里的第一个调用：iOS
-  // 只认手势里同步发起的权限申请（见它的注释）。
-  // "Enable on this device / retry": the account toggle is already on, so only this
-  // device's permission and subscription are fixed and a failure leaves the switch alone.
+  // 「在本机开启 / 重试」：账号开关本来就开着，只补这台设备的权限与订阅；失败不动开关。
+  // enableNotifications 必须是点击里的第一个调用：iOS 只认手势里同步发起的权限申请。
+  // "Enable on this device / retry": only this device's permission and subscription are fixed;
   // enableNotifications must be the first call in the tap (iOS gesture rule).
   async function handleEnableHere() {
     const pending = enableNotifications(() =>
-      Promise.resolve({
-        selected_categories: notifCats,
-        selected_symbols: notifSymbols,
-        event_types: notifEvents,
-      }),
+      Promise.resolve({ selected_categories: notifCats, selected_symbols: notifSymbols, event_types: notifEvents }),
     )
     setNotifMsg(null)
     setNotifLoading(true)
@@ -347,16 +340,9 @@ export default function AccountPage() {
       setNotifCats(cats)
       setNotifSymbols(syms)
       setNotifEvents(events)
-      // 订阅失败时（网页）deviceHint 已经换成「连不上推送服务器 + 重试」，这里不再重复一句；
-      // App 里订阅失败时壳已转长连接兜底，不算失败（见 utils/push.ts 的 subscribeFresh）。
-      // On a failed subscribe (web) the device hint already reads "can't reach the push server +
-      // retry"; in the app the shell has switched to its socket fallback (see utils/push.ts).
       if (deviceSubscribed) setNotifMsg({ kind: "ok", text: t("account.notifDeviceEnabled") })
     } catch (err: unknown) {
-      setNotifMsg({
-        kind: "err",
-        text: err instanceof NotifEnableError ? t(ENABLE_ERROR_KEYS[err.reason]) : t("account.notifError"),
-      })
+      setNotifMsg({ kind: "err", text: err instanceof NotifEnableError ? t(ENABLE_ERROR_KEYS[err.reason]) : t("account.notifError") })
     } finally {
       setNotifLoading(false)
     }
@@ -364,29 +350,16 @@ export default function AccountPage() {
 
   async function handleNotifToggle(on: boolean) {
     setNotifMsg(null)
-
     // FREE 等级不支持推送：不碰浏览器权限弹窗，直接提示升级。
-    // FREE tier doesn't get push: skip the browser permission prompt entirely and prompt to upgrade.
+    // FREE tier doesn't get push: skip the permission prompt and prompt to upgrade.
     if (on && info?.plan === "FREE") {
       setNotifMsg({ kind: "err", text: t("account.notifUpgradeRequired") })
       return
     }
-
-    // 关闭：乐观更新——立即关掉开关，后台并行清理订阅与落库。
-    // Turn off: optimistic—flip the switch now, clean up subscription & prefs in background.
+    // 关闭：乐观更新；三份白名单先存一份，失败时连它们一起回滚（否则界面会停在
+    // 「开着但一条都不推」，随手点一个 chip 还会把清空的白名单当真写进后端）。
+    // Turn off optimistically; snapshot the three whitelists so a failure rolls them back too.
     if (!on) {
-      // 三份白名单在乐观清空之前先存一份：失败时必须**连它们一起**回滚。
-      // 以前只回滚开关，于是界面停在"开关是开的、策略/品种/事件三组却空了"这个
-      // 状态——看起来像"通知开着但一条都不推"。更糟的是用户这时随手点一个 chip，
-      // 下面那三个防抖保存会把这份被清空的白名单当成真实意图写进后端，本来只是
-      // 一次失败的关闭，变成真的把用户的筛选全删了。
-      // Snapshot the three whitelists before optimistically clearing them: a
-      // failure has to roll *those* back too. Rolling back only the switch left
-      // the UI showing "notifications on, every category/symbol/event list
-      // empty" — reading as "on but nothing is ever pushed". Worse, one tap on
-      // any chip from there makes the debounced saves below persist the emptied
-      // lists as if they were intended, turning a failed disable into genuinely
-      // wiping the user's filters.
       const prevCats = notifCats
       const prevSymbols = notifSymbols
       const prevEvents = notifEvents
@@ -395,7 +368,6 @@ export default function AccountPage() {
       setNotifSymbols([])
       setNotifEvents([])
       void disableNotifications().catch(() => {
-        // 清理失败则把开关与三份白名单一并回滚 / roll back the switch and all three lists
         setNotifEnabled(true)
         setNotifCats(prevCats)
         setNotifSymbols(prevSymbols)
@@ -404,76 +376,40 @@ export default function AccountPage() {
       })
       return
     }
-
     // 开启：权限校验后立即乐观翻转开关，落库与订阅链路并行后台执行。
-    // Turn on: after permission, flip optimistically; run prefs save + push subscription in parallel.
+    // Turn on: after permission, flip optimistically; prefs save + subscription run in parallel.
     setNotifLoading(true)
     try {
       const { cats, syms, events, deviceSubscribed } = await enableNotifications(() =>
-        Promise.resolve({
-          selected_categories: notifCats,
-          selected_symbols: notifSymbols,
-          event_types: notifEvents,
-        }),
+        Promise.resolve({ selected_categories: notifCats, selected_symbols: notifSymbols, event_types: notifEvents }),
       )
       setNotifEnabled(true)
       setNotifCats(cats)
       setNotifSymbols(syms)
       setNotifEvents(events)
-      // 偏好落库成功 = 账号层面确实开了，开关就该留在「开」。这台设备没能建起推送订阅
-      // 是另一件事：如实说一句，但不回滚开关——回滚会和服务端状态对不上（刷新一次又变
-      // 回「开」），而在拿不到 Google 推送通道的网络里通知其实是通的（App 走后台长连接
-      // 兜底），一句"开启失败"会白白把人劝退。
+      // 账号开了、这台设备没建起订阅：如实说一句，但不回滚开关（服务端已是「开」）。
+      // Account on but this device didn't subscribe: say so honestly without rolling back.
       if (!deviceSubscribed) setNotifMsg({ kind: "warn", text: t("account.notifDeviceFailed") })
     } catch (err: unknown) {
-      // 失败回滚开关 / roll back the switch on failure
       setNotifEnabled(false)
-      if (err instanceof NotifEnableError) {
-        setNotifMsg({ kind: "err", text: t(ENABLE_ERROR_KEYS[err.reason]) })
-      } else {
-        setNotifMsg({
-          kind: "err",
-          text: err instanceof Error ? localizeApiError(err.message) : t("account.notifError"),
-        })
-      }
+      if (err instanceof NotifEnableError) setNotifMsg({ kind: "err", text: t(ENABLE_ERROR_KEYS[err.reason]) })
+      else setNotifMsg({ kind: "err", text: err instanceof Error ? localizeApiError(err.message) : t("account.notifError") })
     } finally {
       setNotifLoading(false)
     }
   }
 
-  // 通用的"策略/品种白名单"切换：两个维度都支持 ALL_SENTINEL（全部）——
-  // 勾选"全部"清空其余具体项，勾选任意具体项则自动取消"全部"。
-  // Shared toggle for the strategy/symbol whitelists: both dimensions support
-  // the ALL_SENTINEL ("全部") — ticking it clears specific picks, ticking any
-  // specific item automatically clears "全部".
+  // 策略/品种白名单都支持 ALL_SENTINEL（全部）：勾「全部」清空其余具体项，勾任意具体项则自动取消「全部」。
+  // Both whitelists support ALL_SENTINEL: ticking it clears specific picks; ticking any item clears "all".
   function toggleWhitelistValue(prev: string[], value: string, on: boolean): string[] {
     if (value === ALL_SENTINEL) return on ? [ALL_SENTINEL] : []
     const withoutAll = prev.filter((v) => v !== ALL_SENTINEL)
     return on ? [...withoutAll, value] : withoutAll.filter((v) => v !== value)
   }
 
-  // 三个 chip 处理函数都遵循同一条规矩：**setState 的 updater 必须是纯函数**。
-  //
-  // 它们原来把"起一个防抖定时器发网络请求"写在 updater 里面。React 要求 updater
-  // 只根据 prev 算出 next、不做别的：StrictMode 下它被调用两次（第二次的
-  // clearTimeout 恰好把第一次的定时器清掉了，所以行为侥幸正确），而在 React 19 /
-  // 并发渲染下 updater 可能被丢弃后重放，届时会留下没人清理的定时器，把一份过期
-  // 的偏好发上去。
-  // 改法：从 ref 读"此刻的值"算出 next（那三个 ref 本来就为这件事存在，见它们
-  // 声明处的说明），setState 只收一个算好的值，定时器留在事件处理器这一层。
-  //
-  // All three chip handlers follow one rule: a setState updater must be pure.
-  // They used to start the debounced network save inside the updater. React
-  // requires an updater to derive next from prev and do nothing else: StrictMode
-  // calls it twice (the second call's clearTimeout happened to cancel the
-  // first's, so the behaviour was accidentally correct), and under React 19 /
-  // concurrent rendering an updater can be discarded and replayed, leaving an
-  // orphaned timer that PUTs a stale preference set. Now the next value is
-  // derived from the refs — which exist for exactly this purpose, see their
-  // declaration — setState receives a finished value, and the timer stays at the
-  // event-handler level.
+  // chip 处理函数：setState 只收算好的值（updater 必须是纯函数），定时器留在事件处理器这一层。
+  // Chip handlers: setState receives a finished value (updaters must be pure); timers stay here.
   function handleNotifCatToggle(cat: string, on: boolean) {
-    // 乐观更新：先即时更新 UI，再防抖落库 / optimistic UI then debounced save
     setNotifMsg(null)
     const prev = catsRef.current
     const next = toggleWhitelistValue(prev, cat, on)
@@ -481,22 +417,17 @@ export default function AccountPage() {
     setNotifCats(next)
     if (catSaveTimer.current) window.clearTimeout(catSaveTimer.current)
     catSaveTimer.current = window.setTimeout(() => {
-      // 其它两个维度从 ref 取"此刻最新值"，而不是本次调用时闭包捕获的
-      // notifEvents/notifSymbols——见 refs 声明处的说明。
-      // The other two dimensions come from the refs ("right now"), not the
-      // notifEvents/notifSymbols this call's closure captured — see the
-      // refs' declaration comment.
-      notificationApi.putPrefs(enabledRef.current, next, eventsRef.current, symbolsRef.current).catch(() => {
-        // 落库失败则回滚该项 / roll back this toggle on failure
-        catsRef.current = prev
-        setNotifCats(prev)
-        setNotifMsg({ kind: "err", text: t("account.notifError") })
-      })
+      notificationApi.putPrefs(enabledRef.current, next, eventsRef.current, symbolsRef.current)
+        .then(() => sayIn("notifications", t("acc2.saved")))
+        .catch(() => {
+          catsRef.current = prev
+          setNotifCats(prev)
+          setNotifMsg({ kind: "err", text: t("account.notifError") })
+        })
     }, 400)
   }
 
   function handleNotifSymbolToggle(symbol: string, on: boolean) {
-    // 乐观更新：先即时更新 UI，再防抖落库 / optimistic UI then debounced save
     setNotifMsg(null)
     const prev = symbolsRef.current
     const next = toggleWhitelistValue(prev, symbol, on)
@@ -504,17 +435,17 @@ export default function AccountPage() {
     setNotifSymbols(next)
     if (symbolSaveTimer.current) window.clearTimeout(symbolSaveTimer.current)
     symbolSaveTimer.current = window.setTimeout(() => {
-      notificationApi.putPrefs(enabledRef.current, catsRef.current, eventsRef.current, next).catch(() => {
-        // 落库失败则回滚该项 / roll back this toggle on failure
-        symbolsRef.current = prev
-        setNotifSymbols(prev)
-        setNotifMsg({ kind: "err", text: t("account.notifError") })
-      })
+      notificationApi.putPrefs(enabledRef.current, catsRef.current, eventsRef.current, next)
+        .then(() => sayIn("notifications", t("acc2.saved")))
+        .catch(() => {
+          symbolsRef.current = prev
+          setNotifSymbols(prev)
+          setNotifMsg({ kind: "err", text: t("account.notifError") })
+        })
     }, 400)
   }
 
   function handleNotifEventToggle(eventType: string, on: boolean) {
-    // 乐观更新：先即时更新 UI，再防抖落库 / optimistic UI then debounced save
     setNotifMsg(null)
     const prev = eventsRef.current
     const next = on ? [...prev, eventType] : prev.filter((e) => e !== eventType)
@@ -522,30 +453,27 @@ export default function AccountPage() {
     setNotifEvents(next)
     if (eventSaveTimer.current) window.clearTimeout(eventSaveTimer.current)
     eventSaveTimer.current = window.setTimeout(() => {
-      notificationApi.putPrefs(enabledRef.current, catsRef.current, next, symbolsRef.current).catch(() => {
-        // 落库失败则回滚该项 / roll back this toggle on failure
-        eventsRef.current = prev
-        setNotifEvents(prev)
-        setNotifMsg({ kind: "err", text: t("account.notifError") })
-      })
+      notificationApi.putPrefs(enabledRef.current, catsRef.current, next, symbolsRef.current)
+        .then(() => sayIn("notifications", t("acc2.saved")))
+        .catch(() => {
+          eventsRef.current = prev
+          setNotifEvents(prev)
+          setNotifMsg({ kind: "err", text: t("account.notifError") })
+        })
     }, 400)
   }
 
-  // 推送时段落库：其余维度的防抖保存不携带时段（后端对未出现的时段字段保持
-  // 原值），所以时段只由这里写；三项其余偏好照旧从 ref 取"此刻最新值"。
-  // Persist the push window. The other dimensions' debounced saves don't carry
-  // the window (the backend keeps absent window fields untouched), so it's only
-  // ever written here; the other three prefs still come from the refs.
+  // 推送时段落库：其余维度的防抖保存不携带时段（后端对未出现的时段字段保持原值），所以时段只由这里写。
+  // Persist the push window; the other debounced saves don't carry it, so only this writes it.
   function scheduleWindowSave(on: boolean, start: string, end: string, rollback: () => void) {
     if (winSaveTimer.current) window.clearTimeout(winSaveTimer.current)
-    // 起止没填完整就先不落库（time 输入编辑中可能短暂为空）
-    // Don't persist a half-filled range (a time input can be briefly empty mid-edit)
     if (on && (!start || !end)) return
     winSaveTimer.current = window.setTimeout(() => {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null
       const win = on ? { start, end, tz } : { start: null, end: null, tz: null }
       notificationApi
         .putPrefs(enabledRef.current, catsRef.current, eventsRef.current, symbolsRef.current, win)
+        .then(() => sayIn("notifications", t("acc2.saved")))
         .catch(() => {
           rollback()
           setNotifMsg({ kind: "err", text: t("account.notifError") })
@@ -560,59 +488,80 @@ export default function AccountPage() {
     scheduleWindowSave(on, notifWinStart, notifWinEnd, () => setNotifWinOn(prev))
   }
 
-  function handleWinTime(field: "start" | "end", value: string) {
+  // 起止一起改（拖把手、键盘、输入框都走这里）；prev 是改之前的值，没存上就退回去。
+  // Set both bounds (drag, keys and the inputs all land here); prev is what to roll back to.
+  function handleWinRange(start: string, end: string, prev = { start: notifWinStart, end: notifWinEnd }) {
     setNotifMsg(null)
-    const prevStart = notifWinStart
-    const prevEnd = notifWinEnd
-    const start = field === "start" ? value : notifWinStart
-    const end = field === "end" ? value : notifWinEnd
     setNotifWinStart(start)
     setNotifWinEnd(end)
     scheduleWindowSave(notifWinOn, start, end, () => {
-      setNotifWinStart(prevStart)
-      setNotifWinEnd(prevEnd)
+      setNotifWinStart(prev.start)
+      setNotifWinEnd(prev.end)
     })
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 以下是渲染层。2026-09-07 重做：三张同款卡片 → 顶部「身份牌」+ 下方发丝线
-  // 分区的「账本」。上面的数据与保存逻辑一行没动，只换了皮。样式见
-  // styles/account.css 顶部说明。
-  // Rendering below. Redesigned 2026-09-07: three identical cards → an identity
-  // plate on top and a hairline-divided ledger underneath. Nothing above this
-  // line (data + save logic) changed; only the skin did. See the header of
-  // styles/account.css.
-  // ─────────────────────────────────────────────────────────────────────────
+  // ── 目录：滚到哪一段就点亮哪一段 / index: highlight the section in view ──
+  const [cur, setCur] = useState<Sec>("profile")
+  useEffect(() => {
+    if (loading || !info) return
+    let raf = 0
+    const mark = () => {
+      raf = 0
+      const y = window.innerHeight * 0.36
+      let c: Sec = "profile"
+      for (const s of SECS) { const el = document.getElementById(s); if (el && el.getBoundingClientRect().top < y) c = s }
+      if (window.innerHeight + window.pageYOffset > document.documentElement.scrollHeight - 80) c = SECS[SECS.length - 1]
+      setCur(c)
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(mark) }
+    mark()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => { window.removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf) }
+  }, [loading, info])
+  function go(id: Sec, smooth = true) {
+    const el = document.getElementById(id)
+    if (!el) return
+    const top = el.getBoundingClientRect().top + window.pageYOffset - (window.matchMedia("(max-width: 760px)").matches ? 74 : 92)
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    window.scrollTo({ top, behavior: smooth && !calm ? "smooth" : "auto" })
+  }
+
+  // ── 偏好：语言（和顶栏同一条路：本机 + 云端偏好）、节日装饰 / preferences: language, festival ──
+  const { setPref } = usePrefs()
+  const lang = currentLang()
+  const [langOpen, setLangOpen] = useState(false)
+  const langRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!langOpen) return
+    const off = (e: MouseEvent | TouchEvent) => { if (!langRef.current?.contains(e.target as Node)) setLangOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setLangOpen(false) }
+    document.addEventListener("mousedown", off)
+    document.addEventListener("touchstart", off)
+    document.addEventListener("keydown", esc)
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("touchstart", off); document.removeEventListener("keydown", esc) }
+  }, [langOpen])
+  const chooseLang = (next: AppLang) => {
+    setLangOpen(false)
+    if (next === lang) return
+    const at = Date.now()
+    setLanguage(next, at)
+    setPref("lang", "lang", next)
+    setPref("lang", "at", at)
+    sayIn("festival", t("acc2.saved"))
+  }
+  const fest = useFestival()
+  const festWin = useMemo(() => detectFestival(new Date()) ?? nextWindow(new Date()), [])
 
   if (loading) {
-    // 骨架与真实布局同形：左大字、右一张牌、下面三条分区。页眉常驻。
-    // Skeleton shaped like the real layout: headline left, plate right, three
-    // ledger rows below. The eyebrow stays put.
+    // 骨架与真实布局同形：左边一张卡和目录，右边三段 / skeleton shaped like the page
     return (
-      <div>
-        <p className="eyebrow">{t("account.title")}</p>
-        <div className="acct-hero mt-3">
-          <div>
-            <SkeletonLine width="42%" height={40} />
-            <SkeletonLine width="60%" height={14} className="mt-4" />
+      <div className="dsh dsh-ac">
+        <header className="dsh-ac-head"><h1>{t("acc2.title")}</h1></header>
+        <div className="dsh-ac-g">
+          <aside className="dsh-ac-l"><div className="dsh-ac-pass dsh-is-load" aria-hidden="true" /></aside>
+          <div className="dsh-ac-sk" role="status" aria-label={t("common.loading")}>
+            {[3, 3, 5].map((n, i) => <div key={i} className="dsh-tile">{Array.from({ length: n }, (_, j) => <i key={j} />)}</div>)}
           </div>
-          <div className="acct-plate-wrap">
-            <SkeletonBlock className="acct-skel-plate" radius={24} />
-          </div>
-        </div>
-        <div className="acct-ledger">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="acct-row" style={{ ["--i" as string]: i }}>
-              <div>
-                <SkeletonLine width="38%" height={16} />
-                <SkeletonLine width="80%" height={12} className="mt-3" />
-              </div>
-              <div className="acct-row-body">
-                <SkeletonBlock height={40} radius={999} />
-                <SkeletonBlock height={40} radius={999} className="mt-3" />
-              </div>
-            </div>
-          ))}
         </div>
       </div>
     )
@@ -620,505 +569,475 @@ export default function AccountPage() {
 
   if (!info) {
     return (
-      <div>
-        <PageHead as="h1" title={t("account.title")} />
-        <div className="acct-empty">{t("account.loadError")}</div>
+      <div className="dsh dsh-ac">
+        <header className="dsh-ac-head"><h1>{t("acc2.title")}</h1></header>
+        <div className="dsh-tile dsh-ac-err" role="alert">
+          <b>{t("acc2.errT")}</b>
+          <p>{t("account.loadError")}</p>
+          <button type="button" className="dsh-tbtn" onClick={() => void load()}>{t("acc2.retry")}</button>
+        </div>
       </div>
     )
   }
 
-  const displayName = info.nickname?.trim() || info.email.split("@")[0]
+  const gm = info.gamificationVisible
   const isPro = info.plan === "PRO"
+  const isFree = info.plan === "FREE"
   const mt5Count = info.mt5Accounts?.length ?? 0
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
-  const strength = pwStrength(newPw)
+  const expMs = parseTime(info.planExpiresAt ?? null)?.getTime() ?? null
+  const daysLeft = isPro && expMs != null ? Math.ceil((expMs - Date.now()) / DAY) : null
+  const soon = daysLeft != null && daysLeft > 0 && daysLeft <= 7
+  const displayName = info.nickname?.trim() || info.email.split("@")[0]
   const catsAll = notifCats.includes(ALL_SENTINEL)
   const symsAll = notifSymbols.includes(ALL_SENTINEL)
   const catsCount = catsAll ? allCats.length : notifCats.filter((c) => c !== ALL_SENTINEL).length
   const symsCount = symsAll ? allSymbols.length : notifSymbols.filter((s) => s !== ALL_SENTINEL).length
-  const hourCells = notifWinOn ? windowHours(notifWinStart, notifWinEnd) : null
-  let rowIndex = 0
+  const symName = (s: string) => t(`signals.symbolNames.${s}`, { defaultValue: "" }) || s
+  const nickDirty = nicknameDraft.trim() !== (info.nickname ?? "")
+
+  // ── 卡面 / card face ──
+  const worn = pub?.equippedBadges ?? []
+  const medal = (i: number, size: number) => {
+    const b = worn[i] ?? (i === 0 && info.equippedBadge ? { id: info.equippedBadge, tier: 0 } : null)
+    return gm && b ? <BadgeIcon id={b.id} tier={b.tier || null} earned size={size} /> : null
+  }
+  const stats = pub?.stats ?? null
+  const face: CardFace = {
+    gray: !isPro,
+    gm: gm && info.gamificationLevel != null,
+    tag: isPro ? (info.planIsTrial ? t("acc2.card.trial") : "PRO") : info.plan,
+    nick: displayName,
+    lv: info.gamificationLevel,
+    title: info.gamificationTitle ? t(`gamification.titles.${info.gamificationTitle}`) : "",
+    since: dayOf(info.createdAt),
+    sinceM: dayOf(info.createdAt).slice(0, 7),
+    untilK: t("acc2.card.validThru"),
+    until: isPro ? (info.planExpiresAt ? dayOf(info.planExpiresAt) : t("account.neverExpires")) : t("acc2.card.noLimit"),
+    left: soon ? (daysLeft as number) : 0,
+    out: leaderboardOptOutDraft,
+    pub: statsPublicDraft,
+    rate: stats?.winRate == null ? EMPTY : (stats.winRate * 100).toFixed(1) + "%",
+    n: stats ? String(stats.trades) : EMPTY,
+    seal: medal(0, 64),
+    medals: [medal(0, 64), medal(1, 48), medal(2, 48)],
+  }
+  const canFlip = face.gm
+
+  // ── 目录每一行现在的状态 / each index row's current state ──
+  const notifState = isFree ? t("acc2.ix.proOnly") : !notifEnabled ? t("acc2.ix.off") : deviceHint ? t("acc2.ix.devBad") : t("acc2.ix.on")
+  const ixVal: Record<Sec, ReactNode> = {
+    profile: displayName,
+    security: info.hasPassword ? t("acc2.ix.pw") : t("acc2.ix.google"),
+    notifications: notifState,
+    festival: APP_LANGS.find((l) => l.code === lang)?.label ?? lang,
+  }
+  const secTitle: Record<Sec, string> = {
+    profile: t("gamification.profile.sectionTitle"),
+    security: t("account.securityTitle"),
+    notifications: t("acc2.n.title"),
+    festival: t("acc2.pref.title"),
+  }
+
+  const head = (id: Sec) => (
+    <header>
+      <h2 id={`h-${id}`}>{secTitle[id]}</h2>
+      <span className={"dsh-ac-sv" + (say[id] ? " dsh-is-on" : "") + (say[id]?.warn ? " dsh-is-warn" : "")} role="status">
+        {say[id] && !say[id]?.warn && <Ic n="check" />}{say[id]?.text}
+      </span>
+    </header>
+  )
+  const row = (title: ReactNode, desc: ReactNode, end?: ReactNode, cls = "") => (
+    <div className={"dsh-ac-r" + (cls ? " " + cls : "")}>
+      <div className="dsh-ac-t"><b>{title}</b>{desc && <small>{desc}</small>}</div>
+      {end}
+    </div>
+  )
+  const swRow = (id: string, title: string, desc: ReactNode, checked: boolean, onChange: (v: boolean) => void, opts: { disabled?: boolean; busy?: boolean; off?: boolean } = {}) => (
+    <div className={"dsh-ac-r" + (opts.off ? " dsh-is-off" : "")}>
+      <label className="dsh-ac-t" htmlFor={id}><b>{title}</b>{desc && <small>{desc}</small>}</label>
+      <Switch id={id} checked={checked} onChange={onChange} disabled={opts.disabled} busy={opts.busy} />
+    </div>
+  )
+
+  // 会员提醒：试用或 PRO 快到期 / plan note: trial or PRO ending soon
+  const note = soon ? (
+    <div className={"dsh-tile dsh-ac-note" + (info.planIsTrial ? "" : " dsh-is-warn")} role="status">
+      <p><b>{info.planIsTrial ? t("acc2.note.trialT", { count: daysLeft as number }) : t("acc2.note.soonT", { count: daysLeft as number })}</b>{t("acc2.note.d")}</p>
+      <Link className="dsh-tbtn" to="/upgrade">{info.planIsTrial ? t("nav.upgrade") : t("acc2.note.renew")}</Link>
+    </div>
+  ) : null
+
+  // 推送时段的说明 / push-window caption
+  const a = toMin(notifWinStart), b = toMin(notifWinEnd)
+  const winDesc = !notifWinOn ? t("acc2.n.winAllDay") : a === b ? t("acc2.n.winSame") : a > b ? t("acc2.n.winOvernight") : t("acc2.n.winNoBackfill")
+
+  // 一句话说清楚会推哪些信号 / one sentence on which signals will push
+  const catNames = notifCats.filter((c) => c !== ALL_SENTINEL)
+  const symNames = notifSymbols.filter((s) => s !== ALL_SENTINEL).map(symName)
+  const list = (xs: string[]) => xs.join(/^(zh|ja)/.test(lang) ? "、" : ", ")
+  const rule = !notifCats.length ? t("acc2.n.ruleNoCats") : !notifSymbols.length ? t("acc2.n.ruleNoSyms")
+    : catsAll && symsAll ? t("acc2.n.ruleAll")
+    : <Trans i18nKey={symsAll ? "acc2.n.ruleCats" : catsAll ? "acc2.n.ruleSyms" : "acc2.n.ruleSome"} values={{ cats: list(catNames), syms: list(symNames) }} components={{ b: <b /> }} />
+  const ruleWarn = !notifCats.length || !notifSymbols.length
 
   return (
-    <div>
-      {/* 页头用全站统一的 PageHead；下面才是姓名 + 身份牌那块 hero。
-          The site-wide PageHead; the name + plate hero follows. */}
-      <PageHead as="h1" title={t("account.title")} />
-      {/* ── 顶部：姓名 + 身份牌 / hero ── */}
-      <header className="acct-hero">
-        <div className="min-w-0">
-          {/* 昵称是内容不是标题：上面的 PageHead 已经是本页唯一的 <h1>。两个一级
-              标题会让文档大纲把「账户」和用户昵称并列成两个页面主题，屏幕阅读器
-              的「按标题跳转」读出来就是两个平级的页面名。改成 <p> 不动任何样式
-              （.acct-name 是类选择器，字号字重都在它身上）。
-              The nickname is content, not a heading: the PageHead above is this
-              page's only <h1>. Two level-one headings make the document outline
-              present "Account" and the user's nickname as two co-equal page
-              topics, which is what a screen reader's heading navigation then
-              announces. Switching to <p> changes nothing visually — .acct-name is
-              a class selector and carries the size and weight. */}
-          <p className="font-display-xl acct-name">{displayName}</p>
-          <div className="acct-meta">
-            <span className="acct-meta-email">{info.email}</span>
+    <div className="dsh dsh-ac">
+      <header className="dsh-ac-head">
+        <h1>{t("acc2.title")}</h1>
+        <p>{info.email}</p>
+      </header>
+      {note}
+
+      <div className="dsh-ac-g">
+        {/* 左：身份卡和目录 / left: card and index */}
+        <aside className="dsh-ac-l">
+          <div>
+            <IdCard face={face} flip={canFlip && flip} onFlip={() => setFlip((v) => !v)} />
+            {canFlip && (
+              <div className="dsh-sgm dsh-ac-seg" role="group" aria-label={t("acc2.card.sideAria")}>
+                <button type="button" aria-pressed={!flip} onClick={() => setFlip(false)}>{t("acc2.card.mine")}</button>
+                <button type="button" aria-pressed={flip} onClick={() => setFlip(true)}>{t("acc2.card.others")}</button>
+              </div>
+            )}
+            {isFree && <Link className="dsh-btn dsh-primary dsh-ac-up" to="/upgrade">{t("nav.upgrade")}</Link>}
           </div>
-          <div className="acct-meta" style={{ marginTop: 10 }}>
-            <span>
-              {mt5Count > 0
-                ? t("account.mt5Linked", { count: mt5Count })
-                : t("account.mt5None")}
-            </span>
-            <i className="acct-meta-dot" aria-hidden />
-            <Link to="/bind" className="text-uv hover:underline">
-              {t("account.goBind")}
+          <nav className="dsh-tile dsh-ac-ix" aria-label={t("acc2.ix.aria")}>
+            <Link to="/bind">
+              <span>{t("acc2.ix.mt5")}</span>
+              <em>{mt5Count > 0 ? t("acc2.ix.mt5N", { count: mt5Count }) : t("acc2.ix.mt5None")}</em>
+              <Ic n="right" />
             </Link>
+            {SECS.map((s) => (
+              <a key={s} href={`#${s}`} aria-current={cur === s ? "true" : undefined} onClick={(e) => { e.preventDefault(); go(s) }}>
+                <span>{secTitle[s]}</span>
+                <em className={s === "notifications" && notifEnabled && deviceHint ? "dsh-is-warn" : undefined}>{ixVal[s]}</em>
+                <Ic n="right" />
+              </a>
+            ))}
+          </nav>
+        </aside>
+
+        {/* 右：一段一段的设置 / right: the settings, section by section */}
+        <div className="dsh-ac-b">
+          {/* 个人资料。昵称不受内测门控（全员必填，填完总得能改）；三个开关只在游戏化开放后出现。
+              Profile. The nickname sits outside the beta wall; the switches only appear once gamification is visible. */}
+          <section className="dsh-ac-s" id="profile" aria-labelledby="h-profile">
+            {head("profile")}
+            <div className="dsh-tile dsh-ac-tl">
+              <form className="dsh-ac-nk" noValidate onSubmit={(e) => { e.preventDefault(); if (nickDirty && !profileSaving) void handleProfileSave() }}>
+                <label htmlFor="profile-nickname">{t("gamification.profile.nickname")}</label>
+                <div className={"dsh-ac-i" + (nickDirty ? " dsh-is-ed" : "") + (profileMsg?.kind === "err" ? " dsh-is-bad" : "")}>
+                  <input
+                    id="profile-nickname"
+                    type="text"
+                    value={nicknameDraft}
+                    onChange={(e) => { setNicknameDraft(e.target.value); setProfileMsg(null) }}
+                    onKeyDown={(e) => { if (e.key === "Escape") { setNicknameDraft(info.nickname ?? ""); setProfileMsg(null) } }}
+                    placeholder={t("gamification.profile.nickname")}
+                    maxLength={20}
+                    autoComplete="nickname"
+                    spellCheck={false}
+                    aria-invalid={profileMsg?.kind === "err" || undefined}
+                    aria-describedby="profile-nickname-h"
+                  />
+                  <span className="dsh-ac-cnt num">{Array.from(nicknameDraft.trim()).length}/20</span>
+                  <button type="submit" className="dsh-ac-nkb" tabIndex={nickDirty ? 0 : -1} disabled={profileSaving}>
+                    {profileSaving ? <i className="dsh-a2-spin" aria-hidden="true" /> : t("gamification.profile.save")}
+                  </button>
+                </div>
+                <p id="profile-nickname-h" className={profileMsg?.kind === "err" ? "dsh-is-warn" : undefined} aria-live="polite">
+                  {profileMsg?.text ?? (gm ? t("account.profileDesc") : t("account.profileDescBasic"))}
+                </p>
+              </form>
+              {gm && (
+                <>
+                  {leaderboardOptOutDraft || !info.publicId
+                    ? row(t("acc2.prof.pageT"), leaderboardOptOutDraft ? t("acc2.prof.pageOff") : t("acc2.prof.pageD"), undefined, "dsh-is-off")
+                    : <Link className="dsh-ac-r" to={`/u/${info.publicId}`}><div className="dsh-ac-t"><b>{t("publicProfile.viewMine")}</b><small>{t("acc2.prof.pageD")}</small></div><Ic n="right" /></Link>}
+                  {swRow("profile-leaderboard-opt-out", t("gamification.profile.leaderboardOptOut"), t("account.leaderboardOptOutDesc"), leaderboardOptOutDraft, (v) => void handleProfileToggle("leaderboardOptOut", v))}
+                  {swRow("profile-stats-public", t("account.statsPublic"), leaderboardOptOutDraft ? t("acc2.prof.statsOff") : t("account.statsPublicDesc"), statsPublicDraft, (v) => void handleProfileToggle("statsPublic", v))}
+                </>
+              )}
+            </div>
+          </section>
+
+          {/* 安全 / security */}
+          <section className="dsh-ac-s" id="security" aria-labelledby="h-security">
+            {head("security")}
+            <div className="dsh-tile dsh-ac-tl">
+              {row(t("acc2.sec.mail"), <>{info.email}{info.hasPassword ? "" : t("acc2.sec.viaGoogle")}{info.emailVerified ? t("acc2.sec.verified") : ""}</>)}
+              {!info.emailVerified && <div className="dsh-ac-ev"><EmailVerifyInline reason="bind" /></div>}
+              {row(t("acc2.sec.pw"), info.hasPassword ? t("acc2.sec.pwD") : t("acc2.sec.pwGoogle"),
+                <button type="button" className="dsh-tbtn" onClick={(e) => setDlg({ k: "pw", from: e.currentTarget })}>{info.hasPassword ? t("account.changePassword") : t("acc2.sec.setPw")}</button>)}
+              {row(t("account.logoutAll"), t("account.logoutAllDesc"),
+                <button type="button" className="dsh-tbtn" onClick={(e) => setDlg({ k: "all", from: e.currentTarget })}>{t("acc2.sec.allBtn")}</button>)}
+            </div>
+          </section>
+
+          {/* 通知 / notifications */}
+          <section className="dsh-ac-s" id="notifications" aria-labelledby="h-notifications">
+            {head("notifications")}
+            <div className="dsh-tile dsh-ac-tl">
+              {isFree ? (
+                row(t("acc2.n.push"), t("acc2.n.freeD"), <Link className="dsh-tbtn" to="/upgrade">{t("nav.upgrade")}</Link>)
+              ) : (
+                swRow("account-notif-enable", t("acc2.n.push"), notifLoading ? t("account.notifProcessing") : notifEnabled ? t("acc2.n.onD") : t("acc2.n.offD"), notifEnabled, (v) => void handleNotifToggle(v), { busy: notifLoading })
+              )}
+              {/* 账号开关关着时也能检查这台设备（旧页面的推送诊断一直都在）/ the push check stays reachable while off, as before */}
+              {!notifEnabled && (
+                <div className="dsh-ac-r dsh-ac-dv" data-dev="idle">
+                  <i className="dsh-lamp dsh-off" aria-hidden="true" />
+                  <div className="dsh-ac-t"><b>{t("acc2.n.devIdle")}</b><small>{deviceName()}</small></div>
+                  <button type="button" className="dsh-tbtn dsh-ac-line" onClick={(e) => setDlg({ k: "diag", from: e.currentTarget })}>{t("acc2.n.check")}</button>
+                </div>
+              )}
+              {notifEnabled && (
+                <div className="dsh-ac-r dsh-ac-dv" data-dev={deviceHint ? "bad" : "ok"}>
+                  <i className={"dsh-lamp" + (deviceHint ? " dsh-is-re" : "")} aria-hidden="true" />
+                  <div className="dsh-ac-t">
+                    <b>{deviceHint ? t("acc2.n.devBad") : t("acc2.n.devOk")}</b>
+                    <small>{deviceName()}{deviceHint && <><br />{t(deviceHint.key)}</>}</small>
+                  </div>
+                  {deviceHint?.action && (
+                    <button type="button" className="dsh-tbtn" disabled={notifLoading} onClick={() => void handleEnableHere()}>
+                      {t(deviceHint.action === "enable" ? "account.notifEnableHere" : "account.notifRetryHere")}
+                    </button>
+                  )}
+                  <button type="button" className="dsh-tbtn dsh-ac-line" onClick={(e) => setDlg({ k: "diag", from: e.currentTarget })}>{t("acc2.n.check")}</button>
+                </div>
+              )}
+              {notifMsg && <p className={"dsh-ac-msg" + (notifMsg.kind === "ok" ? "" : " dsh-is-warn")} role="status">{notifMsg.text}</p>}
+            </div>
+
+            {notifEnabled && (
+              <>
+                {/* 推送时段：一条 24 小时的轨道，两个把手拖起止，也可以直接填 / push window: a 24h track with two handles */}
+                <div className="dsh-tile dsh-ac-day">
+                  <header>
+                    <h3>{t("acc2.n.whenT")}</h3>
+                    <p className="dsh-ac-by num">{notifWinOn && toMin(notifWinStart) !== toMin(notifWinEnd) ? `${notifWinStart} – ${notifWinEnd}` : t("acc2.n.allDay")}</p>
+                  </header>
+                  <WinTrack on={notifWinOn} start={notifWinStart} end={notifWinEnd}
+                    onDrag={(s, e) => { setNotifWinStart(s); setNotifWinEnd(e) }}
+                    onCommit={(s, e, prev) => handleWinRange(s, e, prev)} />
+                  <div className="dsh-ac-set">
+                    {swRow("account-notif-window", t("account.notifWindowEnable"), winDesc, notifWinOn, handleWinToggle)}
+                    {notifWinOn && (
+                      <div className="dsh-ac-r dsh-ac-tm">
+                        <TimeBox id="ac-a" label={t("acc2.n.from")} value={notifWinStart} onSet={(v) => handleWinRange(v, notifWinEnd)} />
+                        <TimeBox id="ac-b" label={t("account.notifWindowTo")} value={notifWinEnd} onSet={(v) => handleWinRange(notifWinStart, v)} />
+                        <span className="dsh-ac-tz">{t("acc2.n.tz", { tz: tz.replace(/_/g, " ") })}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 哪些信号：策略与品种两边都命中才推 / which signals: strategy AND symbol must both match */}
+                <div className="dsh-tile dsh-ac-pk">
+                  <h3>{t("acc2.n.which")}</h3>
+                  <div className="dsh-ac-ph"><h4>{t("account.notifStrategyLabel")}</h4>{allCats.length > 0 && <span className="num">{catsCount} / {allCats.length}</span>}</div>
+                  {allCats.length === 0 ? <p className="dsh-ac-hint">{t("account.notifNoCategories")}</p> : (
+                    <div className="dsh-ac-cs" role="group" aria-label={t("account.notifStrategyLabel")}>
+                      <button type="button" aria-pressed={catsAll} onClick={() => handleNotifCatToggle(ALL_SENTINEL, !catsAll)}><b>{t("account.notifAll")}</b></button>
+                      {allCats.map((cat) => {
+                        const on = !catsAll && notifCats.includes(cat)
+                        return <button key={cat} type="button" aria-pressed={on} className={catsAll ? "dsh-is-in" : undefined} onClick={() => handleNotifCatToggle(cat, !notifCats.includes(cat))}><b>{cat}</b></button>
+                      })}
+                    </div>
+                  )}
+                  <div className="dsh-ac-ph"><h4>{t("account.notifSymbolLabel")}</h4>{allSymbols.length > 0 && <span className="num">{symsCount} / {allSymbols.length}</span>}</div>
+                  {allSymbols.length === 0 ? <p className="dsh-ac-hint">{t("account.notifNoSymbols")}</p> : (
+                    <div className="dsh-ac-cs dsh-is-sy" role="group" aria-label={t("account.notifSymbolLabel")}>
+                      <button type="button" data-v="*" aria-pressed={symsAll} onClick={() => handleNotifSymbolToggle(ALL_SENTINEL, !symsAll)}><b>{t("account.notifAll")}</b></button>
+                      {allSymbols.map((sym) => {
+                        const on = !symsAll && notifSymbols.includes(sym)
+                        return (
+                          <button key={sym} type="button" aria-pressed={on} className={symsAll ? "dsh-is-in" : undefined} onClick={() => handleNotifSymbolToggle(sym, !notifSymbols.includes(sym))}>
+                            <SymbolLogo symbol={sym} size={30} /><b>{symName(sym)}</b>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <p className={"dsh-ac-ru" + (ruleWarn ? " dsh-is-warn" : "")} aria-live="polite">{rule}</p>
+                  <div className="dsh-ac-tl dsh-ac-in-tl">
+                    {swRow("notif-own", t("account.notifEvent.strategy_signal"), t("acc2.n.ownD"), notifEvents.includes(EVENT_STRATEGY_SIGNAL), (v) => handleNotifEventToggle(EVENT_STRATEGY_SIGNAL, v))}
+                    {swRow("notif-econ", t("account.notifEconLabel"), t("account.notifEvent.econ_alert"), notifEvents.includes(EVENT_ECON_ALERT), (v) => handleNotifEventToggle(EVENT_ECON_ALERT, v))}
+                  </div>
+                  <p className="dsh-ac-al"><Trans i18nKey="acc2.n.always" components={{ b: <b /> }} /></p>
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* 偏好：语言、节日装饰 / preferences */}
+          <section className="dsh-ac-s" id="festival" aria-labelledby="h-festival">
+            {head("festival")}
+            <div className="dsh-tile dsh-ac-tl">
+              {row(t("acc2.pref.lang"), t("acc2.pref.langD"), (
+                <div className="dsh-pop-anchor" ref={langRef}>
+                  <button type="button" className="dsh-tbtn" aria-haspopup="listbox" aria-expanded={langOpen} onClick={() => setLangOpen((v) => !v)}>
+                    {APP_LANGS.find((l) => l.code === lang)?.label}<Ic n="chevd" />
+                  </button>
+                  {langOpen && (
+                    <ul className="dsh-pop dsh-pop-right dsh-on" role="listbox" aria-label={t("acc2.pref.lang")}>
+                      {APP_LANGS.map((l) => (
+                        <li key={l.code} role="option" aria-selected={l.code === lang}>
+                          <button type="button" className="dsh-pop-row" lang={l.code} aria-checked={l.code === lang} onClick={() => chooseLang(l.code)}>
+                            <span>{l.label}</span>{l.code === lang && <Ic n="check" />}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+              <div className={"dsh-ac-r dsh-ac-ft" + (fest.enabled ? " dsh-is-on" : "")}>
+                <span className="dsh-ac-lg"><Logo size={52} /></span>
+                <label className="dsh-ac-t" htmlFor="festival-enabled">
+                  <b>{t("festival.settings.title")}</b>
+                  <small>
+                    {festWin
+                      ? t(festWin.start <= ymdToday() ? "acc2.pref.festNow" : "acc2.pref.festNext", { name: t(`acc2.fest.${festWin.key}`), a: festWin.start.slice(5).replace("-", "/"), b: festWin.end.slice(5).replace("-", "/") })
+                      : t("festival.settings.desc")}
+                  </small>
+                </label>
+                <Switch id="festival-enabled" checked={fest.enabled} onChange={(v) => { fest.setEnabled(v); sayIn("festival", t("acc2.saved")) }} />
+              </div>
+            </div>
+          </section>
+
+          <button type="button" className="dsh-tile dsh-ac-bye" onClick={() => { logout(); navigate("/", { replace: true }) }}>{t("acc2.logout")}</button>
+        </div>
+      </div>
+
+      {/* 改密码 / 设密码 / change or set password */}
+      <Dlg open={dlg?.k === "pw"} from={dlg?.from} onClose={closeDlg} busy={pwBusy} label={info.hasPassword ? t("account.changePassword") : t("acc2.sec.setPw")}>
+        {pwMsg?.kind === "ok" ? (
+          <div className="dsh-ac-dl dsh-is-done">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            <h2>{info.hasPassword ? t("acc2.pw.doneT") : t("acc2.pw.sentT")}</h2>
+            <p>{info.hasPassword ? t("acc2.pw.doneD") : pwMsg.text}</p>
+            <button type="button" className="dsh-tbtn" onClick={closeDlg}>{t("acc2.ok")}</button>
+          </div>
+        ) : info.hasPassword ? (
+          <form className="dsh-ac-dl" noValidate onSubmit={(e) => { e.preventDefault(); if (!pwBusy) void handlePassword() }}>
+            <h2>{t("account.changePassword")}</h2>
+            <PwField id="pw-old" label={t("acc2.pw.old")} value={oldPw} onChange={(v) => { setOldPw(v); setPwMsg(null) }} ac="current-password" />
+            <PwField id="pw-new" label={t("acc2.pw.new")} value={newPw} onChange={(v) => { setNewPw(v); setPwMsg(null) }} ac="new-password" bad={pwMsg?.kind === "err"} />
+            <PwMeter pw={newPw} />
+            {pwMsg?.kind === "err" && <p className="dsh-is-warn" role="alert">{pwMsg.text}</p>}
+            <div className="dsh-ac-af"><b>{t("acc2.pw.afterT")}</b><p>{t("account.securityDesc")}</p></div>
+            <div className="dsh-ac-bt">
+              <button type="button" className="dsh-tbtn" onClick={closeDlg} disabled={pwBusy}>{t("common.cancel")}</button>
+              <button type="submit" className="dsh-btn dsh-primary" disabled={pwBusy}>{pwBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{t("account.changePassword")}</button>
+            </div>
+          </form>
+        ) : (
+          <div className="dsh-ac-dl">
+            <h2>{t("acc2.sec.setPw")}</h2>
+            <p>{t("account.setPasswordHint")}</p>
+            {pwMsg?.kind === "err" && <p className="dsh-is-warn" role="alert">{pwMsg.text}</p>}
+            <div className="dsh-ac-bt">
+              <button type="button" className="dsh-tbtn" onClick={closeDlg} disabled={pwBusy}>{t("common.cancel")}</button>
+              <button type="button" className="dsh-btn dsh-primary" disabled={pwBusy} onClick={() => void handlePassword()}>{pwBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{t("account.setPasswordByEmail")}</button>
+            </div>
+          </div>
+        )}
+      </Dlg>
+
+      {/* 退出所有设备 / log out everywhere */}
+      <Dlg open={dlg?.k === "all"} from={dlg?.from} onClose={closeDlg} busy={logoutAllBusy} label={t("account.logoutAll")}>
+        <div className="dsh-ac-dl">
+          <h2>{t("acc2.all.t")}</h2>
+          <ul>
+            <li><b>{t("acc2.all.l1")}</b>{t("acc2.all.l1d")}</li>
+            <li><b>{t("acc2.all.l2")}</b>{t("acc2.all.l2d")}</li>
+          </ul>
+          {info.hasPassword && <p>{t("acc2.all.pwHint")}</p>}
+          {logoutAllErr && <p className="dsh-is-warn" role="alert">{logoutAllErr}</p>}
+          <div className="dsh-ac-bt">
+            <button type="button" className="dsh-tbtn" onClick={closeDlg} disabled={logoutAllBusy}>{t("common.cancel")}</button>
+            <button type="button" className="dsh-tbtn dsh-ac-danger" onClick={() => void handleLogoutAll()} disabled={logoutAllBusy}>{logoutAllBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{t("acc2.sec.allBtn")}</button>
           </div>
         </div>
+      </Dlg>
 
-        <PlateTilt>
-          <div className="acct-plate-top">
-            <span className="acct-plate-brand">
-              <img src="/logo-128.png" srcSet="/logo-128.png 128w, /logo-256.png 256w" sizes="26px" alt="" draggable={false} />
-              Signal Lab
-            </span>
-            <span className={`acct-plan ${isPro ? "pro" : "free"}`}>
-              {isPro && info.planIsTrial ? t("account.planTrialTag") : info.plan}
-            </span>
-          </div>
-          {/* 佩戴中的勋章压在光谱线右端，像盖在卡上的封印；不占底行的三列。
-              The equipped badge sits on the right end of the spectral rule like a
-              seal on the card, leaving the bottom row to its three columns. */}
-          {info.gamificationVisible && info.equippedBadge && (
-            <span className="acct-plate-badge">
-              <BadgeIcon id={info.equippedBadge} tier={null} earned size={48} />
-            </span>
-          )}
-          <div className="acct-plate-rule" aria-hidden />
-          <div className="acct-plate-bottom">
-            <div className="acct-plate-cols">
-              <div className="min-w-0">
-                <div className="acct-plate-k">{t("account.plateMemberSince")}</div>
-                <div className="acct-plate-v">{fmtDay(info.createdAt, EMPTY)}</div>
-              </div>
-              <div className="min-w-0">
-                <div className="acct-plate-k">{t("account.plateValidThru")}</div>
-                <div className="acct-plate-v">
-                  {isPro
-                    ? info.planExpiresAt
-                      ? fmtDay(info.planExpiresAt, EMPTY)
-                      : t("account.neverExpires")
-                    : EMPTY}
-                </div>
-              </div>
-              {/* 等级称号只在游戏化对该用户可见且后端算出了等级时才印；否则这一列
-                  不出现，牌上只剩两列。
-                  The level column prints only when gamification is visible to
-                  this user and the backend computed a level; otherwise the
-                  plate has two columns. */}
-              {info.gamificationVisible && info.gamificationLevel != null && (
-                <div className="min-w-0">
-                  <div className="acct-plate-k">{t("account.plateLevel")}</div>
-                  <div className="acct-plate-v acct-plate-v-wrap">
-                    <b className="acct-plate-lv">L{info.gamificationLevel}</b>
-                    {info.gamificationTitle ? ` ${t(`gamification.titles.${info.gamificationTitle}`)}` : null}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </PlateTilt>
-      </header>
-
-      {/* ── 账本 / ledger ── */}
-      <div className="acct-ledger">
-        {/* 个人资料 / Profile */}
-        {/* 昵称这一栏不受内测门控：它是全员必填的（进站时被守卫拦着填过），
-            填完总得有个地方能改——门控住就等于逼人设一个再也改不了的名字。
-            三个开关仍然只在游戏化开放后才出现：榜单展示 / 退出排行榜 / 公开
-            主页，都是在描述当下并不存在的东西。管理员恒为 true，自测不受影响。
-            The nickname field is outside the beta wall: it's required of everyone
-            (the guard collects it on the way in), so there must be somewhere to
-            change it — walling it off would force a name nobody can ever edit.
-            The three switches stay behind the wall: leaderboard display, board
-            opt-out and public profile all describe things that don't exist yet.
-            Admins are always visible=true, so self-testing is unaffected. */}
-        <section className="acct-row" style={{ ["--i" as string]: rowIndex++ }}>
-            <div>
-              <h2 className="font-display acct-row-h">{t("gamification.profile.sectionTitle")}</h2>
-              <p className="acct-row-p">
-                {info.gamificationVisible ? t("account.profileDesc") : t("account.profileDescBasic")}
-              </p>
-              {info.gamificationVisible && info.publicId && (
-                <Link to={`/u/${info.publicId}`} className="acct-row-link">
-                  {t("publicProfile.viewMine")} →
-                </Link>
-              )}
-            </div>
-            <div className="acct-row-body">
-              <div className="acct-field">
-                <label htmlFor="profile-nickname" className="acct-field-l">
-                  {t("gamification.profile.nickname")}
-                </label>
-                <input
-                  id="profile-nickname"
-                  type="text"
-                  value={nicknameDraft}
-                  onChange={(e) => setNicknameDraft(e.target.value)}
-                  placeholder={t("gamification.profile.nickname")}
-                  maxLength={20}
-                  className="input"
-                />
-                <span className="acct-field-help">{t("account.nicknameHelp")}</span>
-              </div>
-              {info.gamificationVisible && (
-              <div className="acct-settings mt-5">
-                <div className="acct-setting">
-                  <label htmlFor="profile-leaderboard-opt-out" className="acct-setting-l">
-                    <div className="acct-setting-t">{t("gamification.profile.leaderboardOptOut")}</div>
-                    <div className="acct-setting-d">{t("account.leaderboardOptOutDesc")}</div>
-                  </label>
-                  <Switch id="profile-leaderboard-opt-out" checked={leaderboardOptOutDraft} onChange={setLeaderboardOptOutDraft} />
-                </div>
-                <div className="acct-setting">
-                  <label htmlFor="profile-stats-public" className="acct-setting-l">
-                    <div className="acct-setting-t">{t("account.statsPublic")}</div>
-                    <div className="acct-setting-d">{t("account.statsPublicDesc")}</div>
-                  </label>
-                  <Switch id="profile-stats-public" checked={statsPublicDraft} onChange={setStatsPublicDraft} />
-                </div>
-              </div>
-              )}
-              <div className="acct-actions">
-                <button onClick={handleProfileSave} className="btn btn-primary" disabled={profileSaving}>
-                  {profileSaving ? t("common.loading") : t("gamification.profile.save")}
-                </button>
-                {profileMsg && <p className={`acct-msg ${profileMsg.kind}`}>{profileMsg.text}</p>}
-              </div>
-            </div>
-        </section>
-
-        {/* 安全 / Security */}
-        <section className="acct-row" style={{ ["--i" as string]: rowIndex++ }}>
-          <div>
-            <h2 className="font-display acct-row-h">{t("account.securityTitle")}</h2>
-            <p className="acct-row-p">{t("account.securityDesc")}</p>
-          </div>
-          <div className="acct-row-body">
-            {info.hasPassword && (
-              <div className="acct-field">
-                <label htmlFor="pw-old" className="acct-field-l">{t("account.oldPassword")}</label>
-                <input
-                  id="pw-old"
-                  type="password"
-                  value={oldPw}
-                  onChange={(e) => setOldPw(e.target.value)}
-                  placeholder={t("account.oldPassword")}
-                  className="input"
-                  autoComplete="current-password"
-                />
-              </div>
-            )}
-            {!info.hasPassword && <p className="acct-row-p">{t("account.setPasswordHint")}</p>}
-            {info.hasPassword && (
-            <div className="acct-field">
-              <label htmlFor="pw-new" className="acct-field-l">{t("account.newPassword")}</label>
-              <input
-                id="pw-new"
-                type="password"
-                value={newPw}
-                onChange={(e) => setNewPw(e.target.value)}
-                placeholder={t("account.newPassword")}
-                className="input"
-                autoComplete="new-password"
-              />
-              <div className="acct-strength" data-level={strength} aria-hidden>
-                <i /><i /><i /><i />
-              </div>
-              <div className="acct-strength-l">
-                <span>{t("account.pwStrengthLabel")}</span>
-                <b>{strength === 0 ? EMPTY : t(`account.pwStrength.${strength}`)}</b>
-              </div>
-            </div>
-            )}
-            <div className="acct-actions">
-              <button onClick={handlePassword} className="btn btn-primary" disabled={pwBusy}>
-                {info.hasPassword ? t("account.changePassword") : t("account.setPasswordByEmail")}
-              </button>
-              {pwMsg && <p className={`acct-msg ${pwMsg.kind}`}>{pwMsg.text}</p>}
-            </div>
-            <div className="acct-field">
-              <p className="acct-row-p">{t("account.logoutAllDesc")}</p>
-              <div className="acct-actions">
-                <button
-                  type="button"
-                  onClick={() => setConfirmLogoutAll(true)}
-                  className="btn btn-ghost text-down"
-                  disabled={logoutAllBusy}
-                >
-                  {t("account.logoutAll")}
-                </button>
-                {logoutAllErr && <p className="acct-msg err">{logoutAllErr}</p>}
-              </div>
-            </div>
-          </div>
-        </section>
-        {confirmLogoutAll && (
-          <ConfirmModal
-            title={t("account.logoutAll")}
-            message={t("account.logoutAllConfirm")}
-            confirmLabel={t("account.logoutAll")}
-            danger
-            busy={logoutAllBusy}
-            onConfirm={handleLogoutAll}
-            onCancel={() => setConfirmLogoutAll(false)}
-          />
-        )}
-
-        {/* 通知设置 / Notifications */}
-        <section
-          id="notifications"
-          ref={notifSectionRef}
-          className="acct-row scroll-mt-20"
-          style={{ ["--i" as string]: rowIndex++ }}
-        >
-          <div>
-            <h2 className="font-display acct-row-h">{t("account.notifications")}</h2>
-            <p className="acct-row-p">{t("account.notifDesc")}</p>
-          </div>
-          <div className="acct-row-body">
-            <div className="acct-master">
-              <label htmlFor="account-notif-enable" className="acct-setting-l">
-                <div className="acct-master-t">{t("account.notifEnable")}</div>
-                <div className={`acct-master-s ${notifEnabled ? "on" : ""}`}>
-                  <i aria-hidden />
-                  {notifLoading
-                    ? t("account.notifProcessing")
-                    : info.plan === "FREE"
-                      ? t("account.notifStateLocked")
-                      : notifEnabled
-                        ? t("account.notifStateOn")
-                        : t("account.notifStateOff")}
-                </div>
-              </label>
-              <Switch
-                id="account-notif-enable"
-                checked={notifEnabled}
-                disabled={info.plan === "FREE"}
-                busy={notifLoading}
-                onChange={(next) => handleNotifToggle(next)}
-              />
-            </div>
-            {info.plan === "FREE" && (
-              <p className="acct-hint">
-                {t("account.notifUpgradeRequired")}{" "}
-                <Link to="/upgrade" className="text-uv hover:underline">
-                  {t("nav.upgrade")}
-                </Link>
-              </p>
-            )}
-            {notifEnabled && deviceHint && (
-              <p className="acct-hint warn">
-                {t(deviceHint.key)}
-                {deviceHint.action && (
-                  <button type="button" className="notif-fix-btn" disabled={notifLoading} onClick={() => void handleEnableHere()}>
-                    {t(deviceHint.action === "enable" ? "account.notifEnableHere" : "account.notifRetryHere")}
-                  </button>
-                )}
-              </p>
-            )}
-            {notifEnabled && <p className="acct-hint">{t("account.notifFilterHint")}</p>}
-
-            {notifEnabled && (
-              <div className="acct-group">
-                <div className="acct-group-h">
-                  <span className="sec-h-title">{t("account.notifStrategyLabel")}</span>
-                  {allCats.length > 0 && (
-                    <span className="acct-group-n">{catsCount}/{allCats.length}</span>
-                  )}
-                </div>
-                {allCats.length === 0 ? (
-                  <p className="acct-field-help">{t("account.notifNoCategories")}</p>
-                ) : (
-                  <div className="acct-chips">
-                    <button
-                      type="button"
-                      className="acct-chip acct-chip-all"
-                      aria-pressed={catsAll}
-                      onClick={() => handleNotifCatToggle(ALL_SENTINEL, !catsAll)}
-                    >
-                      {t("account.notifAll")}
-                    </button>
-                    {allCats.map((cat) => {
-                      const on = notifCats.includes(cat)
-                      return (
-                        <button
-                          key={cat}
-                          type="button"
-                          className="acct-chip"
-                          aria-pressed={on}
-                          data-included={catsAll || undefined}
-                          disabled={catsAll}
-                          onClick={() => handleNotifCatToggle(cat, !on)}
-                        >
-                          {cat}
-                        </button>
-                      )
-                    })}
-                    {/* 我的策略信号：数据上是事件白名单（单用户推送路径），UI 上归入
-                        按策略——对用户而言它就是"我自己策略发出的信号"。不受上面
-                        「全部」哨兵影响（那是平台策略类别的维度）。
-                        My strategy signals: event-whitelist data (the single-user
-                        push path) presented under "by strategy" — to the user it's
-                        simply "signals from my own strategies". Unaffected by the
-                        "全部" sentinel above (that's the platform-category
-                        dimension). */}
-                    <i className="acct-chip-sep" aria-hidden />
-                    <button
-                      type="button"
-                      className="acct-chip"
-                      aria-pressed={notifEvents.includes(EVENT_STRATEGY_SIGNAL)}
-                      onClick={() =>
-                        handleNotifEventToggle(EVENT_STRATEGY_SIGNAL, !notifEvents.includes(EVENT_STRATEGY_SIGNAL))
-                      }
-                    >
-                      {t("account.notifEvent.strategy_signal")}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {notifEnabled && (
-              <div className="acct-group">
-                <div className="acct-group-h">
-                  <span className="sec-h-title">{t("account.notifSymbolLabel")}</span>
-                  {allSymbols.length > 0 && (
-                    <span className="acct-group-n">{symsCount}/{allSymbols.length}</span>
-                  )}
-                </div>
-                {allSymbols.length === 0 ? (
-                  <p className="acct-field-help">{t("account.notifNoSymbols")}</p>
-                ) : (
-                  <div className="acct-chips">
-                    <button
-                      type="button"
-                      className="acct-chip acct-chip-all"
-                      aria-pressed={symsAll}
-                      onClick={() => handleNotifSymbolToggle(ALL_SENTINEL, !symsAll)}
-                    >
-                      {t("account.notifAll")}
-                    </button>
-                    {allSymbols.map((sym) => {
-                      const on = notifSymbols.includes(sym)
-                      return (
-                        <button
-                          key={sym}
-                          type="button"
-                          className="acct-chip"
-                          aria-pressed={on}
-                          data-included={symsAll || undefined}
-                          disabled={symsAll}
-                          onClick={() => handleNotifSymbolToggle(sym, !on)}
-                        >
-                          {t(`signals.symbolNames.${sym}`, { defaultValue: "" }) || sym}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* 财经提醒：红色（高影响）数据公布前 30 分钟推一条；同一时刻的合成一条。默认开。
-                Economic alerts: one push 30 minutes before a red (high-impact) release, merged per moment. On by default. */}
-            {notifEnabled && (
-              <div className="acct-group">
-                <div className="acct-group-h">
-                  <span className="sec-h-title">{t("account.notifEconLabel")}</span>
-                </div>
-                <div className="acct-chips">
-                  <button
-                    type="button"
-                    className="acct-chip"
-                    aria-pressed={notifEvents.includes(EVENT_ECON_ALERT)}
-                    onClick={() => handleNotifEventToggle(EVENT_ECON_ALERT, !notifEvents.includes(EVENT_ECON_ALERT))}
-                  >
-                    {t("account.notifEvent.econ_alert")}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* 「交易与账户提醒」「成就提醒」两组开关 2026-09-07 撤掉：这些事件在总开关
-                打开后一律推送（后端 push_dispatch.ALWAYS_ON_EVENTS），不再让用户逐项勾选。
-                The "trading & account" / "achievement" toggle groups were removed
-                (2026-09-07): those events push whenever notifications are on
-                (backend push_dispatch.ALWAYS_ON_EVENTS), no per-event opt-out. */}
-            {/* 推送时段 / push window */}
-            {notifEnabled && (
-              <div className="acct-group">
-                <div className="acct-group-h">
-                  <span className="sec-h-title">{t("account.notifWindowHeading")}</span>
-                  <span className="acct-group-n">
-                    {notifWinOn ? `${notifWinStart} – ${notifWinEnd}` : t("account.notifWindowAllDay")}
-                  </span>
-                </div>
-                <div className="acct-setting" style={{ padding: 0, borderTop: 0 }}>
-                  <label htmlFor="account-notif-window" className="acct-setting-l">
-                    <div className="acct-setting-t">{t("account.notifWindowEnable")}</div>
-                  </label>
-                  <Switch id="account-notif-window" checked={notifWinOn} onChange={handleWinToggle} />
-                </div>
-                {notifWinOn && hourCells && (
-                  <>
-                    <div className="acct-window">
-                      <input
-                        type="time"
-                        value={notifWinStart}
-                        onChange={(e) => handleWinTime("start", e.target.value)}
-                        className="input"
-                        aria-label={t("account.notifWindowHeading")}
-                      />
-                      <span className="acct-window-to">{t("account.notifWindowTo")}</span>
-                      <input
-                        type="time"
-                        value={notifWinEnd}
-                        onChange={(e) => handleWinTime("end", e.target.value)}
-                        className="input"
-                        aria-label={t("account.notifWindowHeading")}
-                      />
-                    </div>
-                    <div className="acct-hours" aria-hidden>
-                      {hourCells.map((on, h) => (
-                        <i key={h} className={on ? "on" : undefined} />
-                      ))}
-                    </div>
-                    <div className="acct-hours-ticks" aria-hidden>
-                      <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
-                    </div>
-                    <p className="acct-hint">{t("account.notifWindowHint", { tz })}</p>
-                  </>
-                )}
-              </div>
-            )}
-            {notifMsg && <p className={`acct-msg ${notifMsg.kind} mt-4`}>{notifMsg.text}</p>}
-            <PushDiagnostics />
-          </div>
-        </section>
-
-        {/* 节日装饰 / festival decorations */}
-        <FestivalSetting index={rowIndex++} />
-      </div>
+      {/* 检查推送 / push check */}
+      <Dlg open={dlg?.k === "diag"} from={dlg?.from} onClose={closeDlg} label={t("account.notifDiagTitle")}>
+        <PushCheck onClose={closeDlg} />
+      </Dlg>
     </div>
   )
 }
 
 // ── 页内小部件 / page-local helpers ──
 
+function ymdToday() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+
+// 这台设备叫什么：系统 · 浏览器 / this device: OS · browser
+function deviceName() {
+  const u = navigator.userAgent
+  const os = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : ""
+  const br = /Edg\//.test(u) ? "Edge" : /Firefox/.test(u) ? "Firefox" : /Chrome/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : ""
+  return [os, br].filter(Boolean).join(" · ")
+}
+
+// 时间输入：08:00、8、0800、8.30 都认；读不懂就退回原值 / lenient HH:MM input, reverts when unreadable
+function readT(v: string): number | null {
+  const m = /^\s*(\d{1,2})\s*[:：.]?\s*(\d{2})?\s*$/.exec(v)
+  if (!m) return null
+  const h = +m[1], n = +(m[2] || 0)
+  return h > 24 || n > 59 || (h === 24 && n) ? null : (h % 24) * 60 + n
+}
+function TimeBox({ id, label, value, onSet }: { id: string; label: string; value: string; onSet: (v: string) => void }) {
+  const [txt, setTxt] = useState(value)
+  const [focus, setFocus] = useState(false)
+  useEffect(() => { if (!focus) setTxt(value) }, [value, focus])
+  const done = () => {
+    const m = readT(txt)
+    if (m == null) { setTxt(value); return }
+    const v = hhmm(m)
+    setTxt(v)
+    if (v !== value) onSet(v)
+  }
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <input id={id} className="num" type="text" inputMode="numeric" maxLength={5} autoComplete="off" value={txt}
+        onChange={(e) => setTxt(e.target.value)}
+        onFocus={(e) => { setFocus(true); e.currentTarget.select() }}
+        onBlur={() => { setFocus(false); done() }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); done() }
+          else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const v = hhmm((toMin(value) + (e.key === "ArrowUp" ? 15 : -15) + 1440) % 1440); setTxt(v); onSet(v) }
+        }} />
+    </>
+  )
+}
+
+// 密码框：右边一颗眼睛切换显示 / password field with a show/hide eye
+function PwField({ id, label, value, onChange, ac, bad }: { id: string; label: string; value: string; onChange: (v: string) => void; ac: string; bad?: boolean }) {
+  const { t } = useTranslation()
+  const [show, setShow] = useState(false)
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <div className={"dsh-ac-i" + (bad ? " dsh-is-bad" : "")}>
+        <input id={id} type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={ac} spellCheck={false} />
+        <button type="button" className="dsh-ac-eye" aria-label={show ? t("auth.hidePassword") : t("auth.showPassword")} aria-pressed={show} onClick={() => setShow((v) => !v)}>
+          <Ic n={show ? "eyeoff" : "eye"} />
+        </button>
+      </div>
+    </>
+  )
+}
+
 // 密码强度：纯视觉反馈，不是校验——校验仍是 handlePassword 的「至少 8 位」和后端。
 // 不足 8 位一律记「弱」，之后按长度 ≥12、字母+数字、含符号各加一档。
-// Password strength: visual feedback only, not validation — that stays with
-// handlePassword's 8-char floor and the backend. Under 8 is always "weak";
-// then ≥12 chars, letters+digits, and a symbol each add a step.
+// Password strength: visual feedback only, not validation. Under 8 is "weak"; then ≥12 chars,
+// letters+digits and a symbol each add a step.
 function pwStrength(pw: string): 0 | 1 | 2 | 3 | 4 {
   if (!pw) return 0
   if (pw.length < 8) return 1
@@ -1128,83 +1047,13 @@ function pwStrength(pw: string): 0 | 1 | 2 | 3 | 4 {
   if (/[^A-Za-z0-9]/.test(pw)) s++
   return Math.min(4, s) as 1 | 2 | 3 | 4
 }
-
-// 24 格小时条：每格取该小时的中点判断是否落在时段内；起点 ≥ 终点按跨零点处理，
-// 与后端的隔夜语义一致（见 notifWindowHint 文案）。
-// The 24-cell hour strip: each cell tests its hour's midpoint against the
-// window; start ≥ end wraps overnight, matching the backend's semantics.
-function windowHours(start: string, end: string): boolean[] {
-  const toMin = (s: string) => {
-    const [h, m] = s.split(":").map(Number)
-    return (h || 0) * 60 + (m || 0)
-  }
-  const s = toMin(start)
-  const e = toMin(end)
-  return Array.from({ length: 24 }, (_, h) => {
-    const mid = h * 60 + 30
-    return s < e ? mid >= s && mid < e : mid >= s || mid < e
-  })
-}
-
-// 身份牌的指针倾斜：与 badges/MedalTilt 同一套 ref + rAF 手法（不进 React
-// 渲染循环），只是角度从勋章的 ±22° 收到卡片的 ±5° / ±7°——一张 400px 的牌
-// 转 22° 会像在甩它。prefers-reduced-motion 下完全不动，与 CSS 那侧双保险。
-// Pointer tilt for the plate: the same ref + rAF technique as badges/MedalTilt
-// (outside React's render loop), with the angle pulled from the medal's ±22°
-// down to ±5° / ±7° — a 400px plate at 22° looks flung. prefers-reduced-motion
-// disables it entirely, doubling up with the CSS side.
-function PlateTilt({ children }: { children: ReactNode }) {
-  const elRef = useRef<HTMLDivElement | null>(null)
-  const rafRef = useRef<number | null>(null)
-  const pendingRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
-  const reducedRef = useRef(false)
-
-  useEffect(() => {
-    reducedRef.current =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    return () => {
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current)
-    }
-  }, [])
-
-  function apply() {
-    rafRef.current = null
-    const el = elRef.current
-    const p = pendingRef.current
-    if (!el || !p) return
-    pendingRef.current = null
-    const dx = p.x / p.w - 0.5
-    const dy = p.y / p.h - 0.5
-    el.style.transform = `rotateX(${(-dy * 5).toFixed(2)}deg) rotateY(${(dx * 7).toFixed(2)}deg)`
-    el.style.setProperty("--lx", `${((p.x / p.w) * 100).toFixed(1)}%`)
-    el.style.setProperty("--ly", `${((p.y / p.h) * 100).toFixed(1)}%`)
-  }
-
-  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (reducedRef.current) return
-    const el = elRef.current
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    pendingRef.current = { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }
-    el.classList.add("no-transition")
-    if (rafRef.current == null) rafRef.current = requestAnimationFrame(apply)
-  }
-
-  function onPointerLeave() {
-    const el = elRef.current
-    if (!el) return
-    el.classList.remove("no-transition")
-    el.style.transform = ""
-  }
-
+function PwMeter({ pw }: { pw: string }) {
+  const { t } = useTranslation()
+  const k = pwStrength(pw)
+  const txt = !pw ? t("acc2.pw.min") : pw.length < 8 ? t("acc2.pw.short", { n: 8 - pw.length }) : t(`account.pwStrength.${k}`)
   return (
-    <div className="acct-plate-wrap">
-      <div ref={elRef} className="acct-plate" onPointerMove={onPointerMove} onPointerLeave={onPointerLeave}>
-        {children}
-        <div className="acct-plate-light" aria-hidden />
-      </div>
+    <div className="dsh-ac-pw" data-p={pw.length < 8 ? (pw ? 1 : 0) : k} style={{} as CSSProperties}>
+      <i /><i /><i /><i /><span>{txt}</span>
     </div>
   )
 }
