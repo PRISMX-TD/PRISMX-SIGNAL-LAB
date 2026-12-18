@@ -29,18 +29,18 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 import Pager from '../components/Pager'
 import { useAuth } from '../store/auth'
-import { useLive, usePositions, useAccountFunds, useAccountAdj } from '../store/live'
+import { useLive, usePositions, usePendingOrders, useAccountFunds, useAccountAdj } from '../store/live'
 import { liveEquity } from '../store/accountsStatus'
 import { useLivePositions } from '../store/livePositions'
 import { orderApi } from '../api/client'
 import { useFirstReveal } from '../utils/useFirstReveal'
 import { baseSymbol, clientOrderId, displaySymbol, fmtLots, localizeApiError, parseTime } from '../api/utils'
 import { LOCALE_TAG, currentLang } from '../i18n'
-import type { MT5Account, Order, OrderStatus, Position } from '../api/types'
+import type { MT5Account, Order, OrderStatus } from '../api/types'
 import Toast from '../components/Toast'
 import { useToastState } from '../utils/useToastState'
 import ConfirmModal from '../components/ConfirmModal'
-import PositionCard from '../components/PositionCard'
+import Positions2 from '../components/tr2/Positions2'
 import { PositionsStaleBanner, hasStalePositions } from '../components/PositionsLinkNotice'
 import PerformanceSummary from '../components/PerformanceSummary'
 import ClosedTradesList from '../components/ClosedTradesList'
@@ -49,13 +49,11 @@ import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
 import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard } from '../components/share/cardData'
 import AutoManageCard from '../components/AutoManageCard'
 import OnboardingCard from '../components/OnboardingCard'
-import PageHead from '../components/PageHead'
 import AccountMast from '../components/AccountMast'
 import { useIsPhone } from '../utils/useMediaQuery'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePartnerBroker } from '../components/PartnerBrokerCard'
 import { symbolMeta } from '../utils/symbolMeta'
-import { formatMarginLevel } from '../components/order/orderMath'
 import { readStorage, writeStorage } from '../utils/safeStorage'
 import { useClosedTrades } from '../utils/useClosedTrades'
 import { onRovingKeyDown } from '../utils/rovingTabs'
@@ -125,18 +123,6 @@ function priceParts(n: number): { int: string; frac: string | null } {
   const i = s.indexOf('.')
   return i < 0 ? { int: s, frac: null } : { int: s.slice(0, i), frac: s.slice(i + 1) }
 }
-// 仓位卡的 key：优先 ticket；缺 ticket（极少，旧记录）时用内容拼一个，绝不落到
-// 数组下标上——PositionCard 内部持有编辑态（平仓手数 / 止损 / 止盈 / 当前模式），
-// key 一旦是下标，持仓推送重排就会把 A 仓位的编辑态显示到 B 仓位的卡上。
-// Position card key: ticket first, then a content-derived key, never the array
-// index — PositionCard holds edit state (close volume, SL, TP, mode), and an
-// index key would move A's half-typed form onto B's card when the feed reorders.
-const positionKey = (p: Position, i: number): string =>
-  p.ticket != null ? `t${p.ticket}` : `${p.login ?? ''}-${p.symbol}-${p.side}-${p.entryPrice ?? ''}-${i}`
-
-const money2 = (n: number | null | undefined): string =>
-  n == null ? EMPTY : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-
 // 订单页里随行情跳动的那一块：手机账户抬头、页签条（原样透传）、「持仓」页签。
 // 实时持仓（useLivePositions，0.3 秒一拍）、浮盈与净值的订阅全在这里，跳价只重渲染
 // 这个组件；订单页本身（页头、操作记录的筛选条与分页、已平仓明细、绩效区）不再跟着
@@ -207,6 +193,12 @@ function LiveBook({ tab, isPhone, accounts, activeAccount, selectedLogin, choose
     () => (selectedLogin ? positions.filter((p) => String(p.login ?? '') === String(selectedLogin)) : positions),
     [positions, selectedLogin],
   )
+  // 挂单同样跟着页头的账号走 / pending orders follow the selected account too
+  const pendingAll = usePendingOrders()
+  const visiblePending = useMemo(
+    () => (selectedLogin ? pendingAll.filter((o) => String(o.login ?? '') === String(selectedLogin)) : pendingAll),
+    [pendingAll, selectedLogin],
+  )
 
   // 持仓汇总 / positions summary
   const posSummary = useMemo(() => {
@@ -273,7 +265,7 @@ function LiveBook({ tab, isPhone, accounts, activeAccount, selectedLogin, choose
     <>
       {/* 手机版账户抬头：替代页头药丸 + 账本条，三个页签共用 /
           phone masthead: replaces the head pills and the ledger strip; shared by all tabs */}
-      {isPhone && activeAccount && (
+      {isPhone && activeAccount && tab !== 'positions' && (
         <AccountMast
           accounts={accounts}
           active={activeAccount}
@@ -297,167 +289,41 @@ function LiveBook({ tab, isPhone, accounts, activeAccount, selectedLogin, choose
               onboarding card supplies the next step. */}
           {onboarding}
 
-          {/* 账户账本条（桌面）：详细的账号管理在 /account 页，这里只回答"这个账号现在
-              什么状态"。两种连接方式展示同一组信息：登录号、状态、账户名、券商、余额、
-              净值、杠杆、保证金比例；bridge 账号原来多带的 "@server" 后缀去掉，券商列
-              已经回答了"这是哪家"。手机上这些都在页头下的账户抬头里，不再重复。
-              Account ledger strip (desktop): detailed account management lives on
-              /account; this only answers "how is this account doing". Both connection
-              types show one identical info set; the bridge-only "@server" suffix is
-              gone because the broker column already answers "which broker". On phones
-              the same facts live in the masthead under the head, so nothing repeats. */}
-          {!isPhone && activeAccount && (
-            <div className="ord-strip">
-              <div className="ord-cell">
-                <div className="ord-k">{t('orders.acct.login')}</div>
-                <div className="ord-v">
-                  {activeAccount.login}
-                  <span className={activeAccount.online ? 'ord-pill-on' : 'ord-pill-off'}>
-                    {activeAccount.online ? t('common.online') : t('common.offline')}
-                  </span>
-                </div>
-              </div>
-              <div className="ord-cell">
-                <div className="ord-k">{t('bind.accountName')}</div>
-                <div className="ord-v sans">{activeAccount.accountName || EMPTY}</div>
-              </div>
-              <div className="ord-cell">
-                <div className="ord-k">{t('bind.company')}</div>
-                <div className="ord-v sans">{activeAccount.company || (activeAccount.source === 'gateway' ? brokerName : EMPTY)}</div>
-              </div>
-              <div className="ord-cell">
-                <div className="ord-k">{t('account.balance')}</div>
-                <div className="ord-v">
-                  {money2(activeAccount.balance)}
-                  {activeAccount.accountCurrency && <small>{activeAccount.accountCurrency}</small>}
-                </div>
-              </div>
-              <div className="ord-cell">
-                <div className="ord-k">{t('account.equity')}</div>
-                <div className="ord-v">
-                  {money2(equityOf(activeAccount))}
-                  {activeAccount.accountCurrency && <small>{activeAccount.accountCurrency}</small>}
-                </div>
-              </div>
-              <div className="ord-cell">
-                <div className="ord-k">{t('account.leverage')}</div>
-                <div className="ord-v">{activeAccount.leverage ? `1:${activeAccount.leverage}` : EMPTY}</div>
-              </div>
-              {/* 保证金比例 = 净值 / 已用保证金，就是 MT5 终端状态栏里的「预付款比例」。
-                  这一格算的是**整个 MT5 账号**（含用户在终端手开的仓），不是上面
-                  「当前持仓」那份只统计本平台开仓的口径——保证金是券商按全账号收的，
-                  只算一部分等于报一个券商根本不认的数。空仓或还没刷到值时显示「—」。
-                  Margin level (equity / margin) as shown in the MT5 status bar. Unlike
-                  the positions list above, this covers the whole MT5 account including
-                  manually opened trades — margin is charged account-wide, so a partial
-                  figure would be one the broker doesn't recognise. Em dash when flat or
-                  not yet refreshed. */}
-              <div className="ord-cell">
-                <div className="ord-k">{t('account.marginLevel')}</div>
-                <div className="ord-v">{formatMarginLevel(equityOf(activeAccount), activeAccount.margin)}</div>
-              </div>
-            </div>
-          )}
-
-          {/* 持仓概览 / positions overview。手机上总浮动盈亏已在抬头里，这里只留
-              持仓数与买卖各几笔；作用范围小字压到列表之后——先看到单子再读解释。
-              On phones the floating total already sits in the masthead, so the
-              section head keeps only the count and the buy/sell split, and the
-              scope note follows the list — positions before explanation. */}
-          <div className="ord-sec">
-            <h3>
-              {t('orders.positions')}
-              {isPhone && visiblePositions.length > 0 && <span className="ord-sec-n">{posSummary.total}</span>}
-            </h3>
-            {visiblePositions.length > 0 && (
-              <div className="ord-sec-sum">
-                {!isPhone && <span>{t('orders.summary.positions')} <b>{posSummary.total}</b></span>}
-                <span>
-                  {t('common.buy')} <b className="text-up">{posSummary.buy}</b>
-                  {' '}/{' '}
-                  {t('common.sell')} <b className="text-down">{posSummary.sell}</b>
-                </span>
-                {!isPhone && (
-                  <span>
-                    {t('orders.summary.totalPnl')}{' '}
-                    <b className={posSummary.pnl >= 0 ? 'text-up' : 'text-down'}>
-                      {posSummary.pnl >= 0 ? '+' : ''}
-                      {posSummary.pnl.toFixed(2)}
-                    </b>
-                  </span>
-                )}
-              </div>
-            )}
-            {/* 全部平仓：与它作用的那些仓位同一个标题行，有仓才出现。不做成主按钮：
-                这是个不可撤销且一次动很多张仓的动作，应该好找、但不应该比单张卡上的平仓更显眼。
-                Close-all sits on the same heading row as the positions it acts on and
-                only exists when there are any. Deliberately not a primary button: it
-                is irreversible and touches many positions, so it should be easy to
-                find but never louder than the per-card close. */}
-            {visiblePositions.length > 0 && (
-              <button
-                type="button"
-                className="ord-closeall"
-                disabled={closingAll}
-                aria-busy={closingAll || undefined}
-                onClick={() => setConfirmCloseAll(true)}
-              >
-                {closingAll ? `${t('charts.dock.closing')}…` : t('orders.closeAll.btn')}
-              </button>
-            )}
-          </div>
-          {/* 首帧持仓还没到时是骨架，不是「暂无持仓」：见 live.tsx 的 positionsLoaded。
-              Skeleton, not "no positions", until the first frame; see positionsLoaded. */}
-          {/* 数据连接中断、手上是旧数据（或兜底副本）：列表上方说清楚不是最新。
-              Link down with old (or fallback) rows on screen: say they aren't current. */}
+          {/* 2.0：账户卡（净值 · 风险尺 · 保证金）+ 左边一笔一张卡、右边选中那一笔（components/tr2/Positions2）。
+              加载中 / 连接中断 / 真的没有持仓的三种空状态照旧。
+              2.0: account card plus a card per trade and the selected one beside it; the three empty states are unchanged. */}
           {visiblePositions.length > 0 && (positionsUnavailable || hasStalePositions(visiblePositions)) && (
-            <PositionsStaleBanner className="mt-3" />
+            <PositionsStaleBanner className="mb-3" />
           )}
-          {visiblePositions.length === 0 && !positionsLoaded ? (
-            <div className={isPhone ? 'pos-mlist' : 'mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'} aria-busy="true">
-              {[0, 1].map((i) => (
-                <div key={i} className="skeleton" style={{ height: isPhone ? 168 : 190, borderRadius: 'var(--r-lg)' }} aria-hidden="true" />
-              ))}
-            </div>
-          ) : visiblePositions.length === 0 && positionsUnavailable ? (
-            // 读不到 ≠ 没有持仓：不说「暂无持仓」，说清楚是连接中断、单子还在。
-            // Can't read is not "no positions": say the link is down and the trades are still there.
-            <div className="ord-ghost" role="status">
-              <div className="ord-ghost-t">—</div>
-              <div className="ord-ghost-b">
-                <b>{t('orders.linkDown')}</b>
-                <p>{t('orders.linkDownHint')}</p>
+          <Positions2
+            account={activeAccount}
+            equity={activeAccount ? equityOf(activeAccount) : null}
+            positions={visiblePositions}
+            pending={visiblePending}
+            bulkClosing={bulkClosing}
+            closingAll={closingAll}
+            onCloseAll={() => setConfirmCloseAll(true)}
+            onToast={showToast}
+            empty={visiblePositions.length === 0 && !positionsLoaded ? (
+              <div className="dsh-tile dsh-tp-empty" aria-busy="true"><span className="skeleton" style={{ display: 'block', width: '40%', height: 18 }} aria-hidden="true" /></div>
+            ) : visiblePositions.length === 0 && positionsUnavailable ? (
+              <div className="dsh-tile dsh-tp-empty" role="status">
+                <span className="dsh-tp-eic" aria-hidden="true">—</span>
+                <p>{t('orders.linkDown')}</p>
+                <small>{t('orders.linkDownHint')}</small>
               </div>
-            </div>
-          ) : visiblePositions.length === 0 ? (
-            // 与订单页签的空状态同形（.ord-ghost），并给两个入口：空列表要告诉人下一步去哪。
-            // Same shape as the orders tab's empty state (.ord-ghost), plus two ways forward.
-            <div className="ord-ghost">
-              <div className="ord-ghost-t">0.00</div>
-              <div className="ord-ghost-b">
-                <b>{t('orders.noPositions')}</b>
-                <p>{t('orders.noPositionsHint')}</p>
-                <p className="ord-ghost-links">
-                  <Link to="/app">{t('orders.goSignals')} →</Link>
-                  <Link to="/charts">{t('orders.goCharts')} →</Link>
-                </p>
+            ) : (
+              <div className="dsh-tile dsh-tp-empty">
+                <span className="dsh-tp-eic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3" /></svg></span>
+                <p>{t('orders.noPositions')}</p>
+                <small>{t('orders.noPositionsHint')}</small>
+                <div className="dsh-tp-eb">
+                  <Link className="dsh-tbtn" to="/app">{t('orders.goSignals')}</Link>
+                  <Link className="dsh-tbtn" to="/charts">{t('orders.goCharts')}</Link>
+                </div>
               </div>
-            </div>
-          ) : isPhone ? (
-            <div className="pos-mlist">
-              {visiblePositions.map((p, i) => (
-                <PositionCard key={positionKey(p, i)} position={p} onActionDone={showToast} mobile
-                              externalClosing={p.ticket != null && bulkClosing.has(p.ticket)} />
-              ))}
-            </div>
-          ) : (
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {visiblePositions.map((p, i) => (
-                <PositionCard key={positionKey(p, i)} position={p} onActionDone={showToast}
-                              externalClosing={p.ticket != null && bulkClosing.has(p.ticket)} />
-              ))}
-            </div>
-          )}
+            )}
+          />
 
           {confirmCloseAll && (
             <ConfirmModal
@@ -943,24 +809,46 @@ export default function OrdersPage() {
   // buttons every 0.3s.
   // Tab 导航 / tab navigation
   const tabsNav = (
-    <div ref={tabsHintRef} className="seg-tabs mb-4 md:mb-6" role="tablist" onKeyDown={onRovingKeyDown}>
-      {tabs.map((key) => (
-        <button
-          key={key}
-          role="tab"
-          aria-selected={tab === key}
-          tabIndex={tab === key ? 0 : -1}
-          onClick={() => setTab(key)}
-          className={tab === key ? 'on' : ''}
-        >
-          {t(`orders.tab.${key}`)}
-        </button>
-      ))}
+    <div className="dsh-tp-bar">
+      <div ref={tabsHintRef} className="dsh-sgm dsh-lg" role="tablist" onKeyDown={onRovingKeyDown}>
+        {tabs.map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            aria-pressed={tab === key}
+            tabIndex={tab === key ? 0 : -1}
+            onClick={() => setTab(key)}
+          >
+            {t(`orders.tab.${key}`)}
+          </button>
+        ))}
+      </div>
+      {/* 账号：两个以上才能切；手机上其余页签还有账户抬头可以切 / accounts: switchable with two or more */}
+      {accounts.length > 1 && (
+        <div className="dsh-tp-accts" role="tablist" onKeyDown={onRovingKeyDown}>
+          {accounts.map((a) => (
+            <button
+              key={a.login}
+              type="button"
+              role="tab"
+              aria-selected={a.login === selectedLogin}
+              tabIndex={a.login === selectedLogin ? 0 : -1}
+              onClick={() => chooseLogin(a.login)}
+              className={a.login === selectedLogin ? 'dsh-on' : ''}
+            >
+              <i className={a.online ? 'dsh-lamp' : 'dsh-lamp dsh-off'} />
+              <span className="num">{a.login}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 
   return (
-    <div>
+    <div className="dsh dsh-tp">
       <h1 className="sr-only">{t('nav.orders')}</h1>
       {/* 页头：全站统一的 PageHead，右侧是全页统一的账号切换器。原来这页自带一套
           「等宽大写眉题 + 42px 标题 + 光谱线」，2026-09-08 统一掉。
@@ -969,28 +857,6 @@ export default function OrdersPage() {
           and spectral rule; unified 2026-09-08. */}
       {/* 2026-11-02 起去掉标题与副题（界面精简），页头只剩桌面账号切换器。
           Since 2026-11-02 the title and subtitle are gone (UI trim); only the desktop account switcher remains. */}
-      {!isPhone && accounts.length > 1 && <PageHead
-        className="ord-head"
-        actions={(
-          <div className="ord-accts" role="tablist" onKeyDown={onRovingKeyDown}>
-            {accounts.map((a) => (
-              <button
-                key={a.login}
-                type="button"
-                role="tab"
-                aria-selected={a.login === selectedLogin}
-                tabIndex={a.login === selectedLogin ? 0 : -1}
-                onClick={() => chooseLogin(a.login)}
-                className={`ord-acct ${a.login === selectedLogin ? 'on' : ''} ${a.online ? 'online' : ''}`}
-              >
-                <span className="ord-acct-dot" />
-                {a.login}
-                {a.balance != null && <span className="ord-acct-bal">{money2(a.balance)}</span>}
-              </button>
-            ))}
-          </div>
-        )}
-      />}
 
       <LiveBook
         tab={tab}

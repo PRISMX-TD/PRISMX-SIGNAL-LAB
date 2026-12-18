@@ -20,8 +20,7 @@ import {
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type Time,
-  type UTCTimestamp,
-} from 'lightweight-charts'
+  type UTCTimestamp, type AutoscaleInfo } from 'lightweight-charts'
 import { chartApi } from '../../api/client'
 import type { Candle } from '../../api/types'
 import { useGlobalQuote } from '../../store/live'
@@ -35,7 +34,9 @@ const INTERVAL: Record<KTf, { iv: string; sec: number }> = { M5: { iv: '5', sec:
 const UP = '#21b590', DOWN = '#f4654f', VIOLET = '#9284ff', EMA_C = '#e7c36a'
 
 // endMs：已结束的信号画到结束那一刻，进行中的为 null（画到右边）/ ended signals stop their zones at endMs
-export interface KLevels { entry: number; sl: number; tp: number; bornMs: number; endMs: number | null; side: 'BUY' | 'SELL' }
+// 止损 / 止盈 / 开仓时刻可以缺：持仓常常没设止盈，也不带开仓时刻（区间就从图的左边画起）。
+// SL / TP / open time may be missing: positions often lack a TP and carry no open time (zones then start at the left edge).
+export interface KLevels { entry: number; sl: number | null; tp: number | null; bornMs: number | null; endMs: number | null; side: 'BUY' | 'SELL' }
 
 function useCandles(symbol: string, tf: KTf): Candle[] | null {
   const [bars, setBars] = useState<Candle[] | null>(null)
@@ -91,16 +92,18 @@ export default function SigKChart({ symbol, tf, levels, digits, onLegend }: {
       return ts.logicalToCoordinate(i as never)
     }
     const w = ts.width()
-    const x0 = Math.max(0, xOf(lv.bornMs) ?? w)
+    const x0 = lv.bornMs == null ? 0 : Math.max(0, xOf(lv.bornMs) ?? w)
     const x1 = Math.min(w, lv.endMs == null ? w : xOf(lv.endMs) ?? w)
-    const ye = s.priceToCoordinate(lv.entry), yt = s.priceToCoordinate(lv.tp), ys = s.priceToCoordinate(lv.sl)
-    if (ye == null || yt == null || ys == null || x1 <= x0) return hide()
+    const ye = s.priceToCoordinate(lv.entry)
+    const yt = lv.tp == null ? null : s.priceToCoordinate(lv.tp), ys = lv.sl == null ? null : s.priceToCoordinate(lv.sl)
+    if (ye == null || x1 <= x0) return hide()
     const put = (el: HTMLSpanElement, a: number, b: number) => {
       el.style.display = 'block'
       el.style.left = x0 + 'px'; el.style.width = (x1 - x0) + 'px'
       el.style.top = Math.min(a, b) + 'px'; el.style.height = Math.abs(a - b) + 'px'
     }
-    put(up, ye, yt); put(dn, ye, ys)
+    if (yt != null) put(up, ye, yt); else up.style.display = 'none'
+    if (ys != null) put(dn, ye, ys); else dn.style.display = 'none'
   }
   legendRef.current = onLegend
   const bars = useCandles(symbol, tf)
@@ -121,7 +124,15 @@ export default function SigKChart({ symbol, tf, levels, digits, onLegend }: {
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
       localization: { priceFormatter: (v: number) => fmtPrice(v, digitsRef.current) },
     })
-    const candles = chart.addSeries(CandlestickSeries, { upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceLineColor: VIOLET, priceLineStyle: LineStyle.Dotted })
+    const candles = chart.addSeries(CandlestickSeries, { upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceLineColor: VIOLET, priceLineStyle: LineStyle.Dotted,
+      // 纵轴把开仓 / 止损 / 止盈也算进去，线和区间不会画到图外面去 / keep entry, SL and TP inside the price range
+      autoscaleInfoProvider: (orig: () => AutoscaleInfo | null) => {
+        const r = orig(), lv = levelsRef.current
+        if (!r || !r.priceRange || !lv) return r
+        const ps = [lv.entry, lv.sl, lv.tp].filter((x): x is number => x != null && Number.isFinite(x))
+        return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) } }
+      },
+    })
     const emaS = chart.addSeries(LineSeries, { color: EMA_C, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
     chartRef.current = chart; candleRef.current = candles; emaRef.current = emaS
     markRef.current = createSeriesMarkers(candles, [])
@@ -193,14 +204,14 @@ export default function SigKChart({ symbol, tf, levels, digits, onLegend }: {
     const mk = (price: number, color: string, title: string, width: 1 | 2, style: LineStyle) =>
       c.createPriceLine({ price, color, lineWidth: width, lineStyle: style, axisLabelVisible: true, title })
     linesRef.current = [
-      mk(levels.tp, UP, t('dash2.sig.tp'), 1, LineStyle.Dashed),
+      levels.tp != null ? mk(levels.tp, UP, t('dash2.sig.tp'), 1, LineStyle.Dashed) : null,
       mk(levels.entry, 'rgba(245,245,247,0.8)', t('dash2.sig.entry'), 1, LineStyle.Solid),
-      mk(levels.sl, DOWN, t('dash2.sig.sl'), 1, LineStyle.Dashed),
-    ]
+      levels.sl != null ? mk(levels.sl, DOWN, t('dash2.sig.sl'), 1, LineStyle.Dashed) : null,
+    ].filter((l): l is IPriceLine => l != null)
     const bs = dataRef.current.bars
     const sec = INTERVAL[tf].sec
-    const bt = Math.floor(levels.bornMs / 1000 / sec) * sec
-    const has = bs.some((b) => b.t === bt)
+    const bt = levels.bornMs == null ? NaN : Math.floor(levels.bornMs / 1000 / sec) * sec
+    const has = levels.bornMs != null && bs.some((b) => b.t === bt)
     m.setMarkers(has ? [{
       time: bt as UTCTimestamp,
       position: levels.side === 'BUY' ? 'belowBar' : 'aboveBar',
@@ -208,6 +219,7 @@ export default function SigKChart({ symbol, tf, levels, digits, onLegend }: {
       color: VIOLET,
       size: 1.2,
     }] : [])
+    chartRef.current?.priceScale('right').applyOptions({ autoScale: true })
     window.requestAnimationFrame(() => drawZones.current())
   }, [levels, bars, tf, t])
 
