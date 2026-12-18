@@ -1,0 +1,558 @@
+/* 2.0 仪表盘内容层（版本四「浮层」，样稿 02 仪表盘样稿/v4-float.html）
+   从样稿的 v1.css / base.css / v4.css 搬过来，类名统一加 dsh- 前缀，免得和产品里已有的 .chip / .btn / .grid 撞名。
+   颜色全部读产品的令牌（tokens.css），这里只是把样稿用的几个名字接上。
+   Dashboard content layer for 2.0, ported from the v4 sample; every class carries a dsh- prefix. */
+.dsh {
+  --tile: var(--surface); --tile-2: #19191e; --tile-3: #25252c;
+  --ink: rgb(var(--text-rgb)); --ink-2: rgba(235, 235, 245, 0.64); --ink-3: rgba(235, 235, 245, 0.46); --hair: rgba(255, 255, 255, 0.08);
+  --up: rgb(var(--up-rgb)); --down: rgb(var(--down-rgb)); --warn: rgb(var(--warn-rgb));
+  --violet: #5a22ee; --violet-hi: #9284ff; --violet-wash: rgba(146, 132, 255, 0.15);
+  --up-wash: rgba(33, 181, 144, 0.15); --down-wash: rgba(244, 101, 79, 0.15); --warn-wash: rgba(232, 161, 58, 0.15);
+  --c-line: #9284ff; --c-area: 0.26; --c-surface: #101013; --c-grid: rgba(255, 255, 255, 0.05); --c-axis: rgba(235, 235, 245, 0.46);
+  --c-tag-bg: #1e1e24; --c-tip-bg: #2b2b33; --c-zone: 0.06; --c-last-ink: #0a0a0c;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--ink); font-size: 15px; line-height: 1.45;
+}
+.dsh button { cursor: pointer; }
+/* 样稿的数字用 Archivo 的等宽数字，不换成产品 .num 的 JetBrains Mono / the sample keeps Archivo with tabular figures */
+.dsh .num { font-family: inherit; font-variant-numeric: tabular-nums; }
+.dsh .dsh-i { width: 20px; height: 20px; flex: none; }
+
+/* ───────── 提示位 ───────── */
+.dsh-hint { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 6px 0 8px; border-radius: 999px; background: var(--tile); font-size: 14px; }
+.dsh-hint-tag { padding: 4px 11px; border-radius: 999px; font-size: 12px; color: var(--violet-hi); background: var(--violet-wash); flex: none; }
+.dsh-hint-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-hint-cta { display: inline-flex; align-items: center; height: 32px; padding: 0 6px 0 12px; border-radius: 999px; color: var(--violet-hi); white-space: nowrap; transition: background 0.15s; }
+.dsh-hint-cta .dsh-i { width: 16px; height: 16px; }
+.dsh-hint-cta:hover { background: var(--violet-wash); }
+.dsh-hint-btn { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center; color: var(--ink-3); font-size: 12px; transition: background 0.15s, color 0.15s; }
+.dsh-hint-btn .dsh-i { width: 16px; height: 16px; }
+.dsh-hint-btn:hover { background: var(--tile-2); color: var(--ink); }
+
+/* ───────── 账户：直接排在黑底上，不放进卡片 ───────── */
+.dsh-acct { display: flex; justify-content: space-between; align-items: stretch; gap: 40px; padding: 22px 0 24px; }
+.dsh-acct-label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.dsh-eye { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-3); transition: background 0.15s, color 0.15s; }
+.dsh-eye .dsh-i { width: 18px; height: 18px; }
+.dsh-eye:hover { background: var(--tile); color: var(--ink); }
+.dsh-acct-eq { margin-top: 2px; font-size: 68px; line-height: 1; font-weight: 500; letter-spacing: -0.035em; }
+.dsh-acct-eq small { font-size: 0.5em; color: var(--ink-2); letter-spacing: -0.02em; }
+.dsh-acct-float { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; font-size: 15px; }
+.dsh-acct-float b { font-size: 18px; }
+.dsh-acct-r { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.dsh-acct-chip { display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px 0 14px; border-radius: 999px; background: var(--tile); font-size: 13px; transition: background 0.15s, transform 0.15s var(--ease-out); }
+.dsh-acct-chip .dsh-chip-more { color: var(--ink-2); }
+.dsh-acct-chip .dsh-i { width: 16px; height: 16px; color: var(--ink-3); }
+.dsh-acct-chip:hover { background: var(--tile-2); }
+.dsh-acct-chip:active { transform: scale(0.97); }
+.dsh-acct-stats { display: flex; gap: 44px; }
+.dsh-acct-stats dt { font-size: 13px; color: var(--ink-2); margin-bottom: 4px; white-space: nowrap; }
+.dsh-acct-stats dd { font-size: 22px; font-weight: 500; letter-spacing: -0.015em; white-space: nowrap; }
+.dsh-acct-stats dd small { font-size: 13px; font-weight: 400; color: var(--ink-2); letter-spacing: 0; }
+
+/* ───────── 自选行情：也是切换焦点品种的地方 ───────── */
+.dsh-rail { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.dsh-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id spark" "px chg"; align-items: center; column-gap: 8px; row-gap: 10px; padding: 14px 16px 13px; border-radius: 22px; background: var(--tile); text-align: left; transition: background 0.2s, transform 0.25s var(--ease-out), box-shadow 0.2s; }
+.dsh-chip:hover { background: var(--tile-2); transform: translateY(-2px); }
+.dsh-chip:active { transform: scale(0.98); }
+.dsh-chip[aria-pressed="true"] { background: var(--tile-2); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
+.dsh-chip-id { grid-area: id; min-width: 0; }
+.dsh-chip-id b { display: block; font-size: 15px; font-weight: 500; letter-spacing: -0.005em; }
+.dsh-chip-id small { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-chip-spark { grid-area: spark; width: 72px; height: 30px; }
+.dsh-chip-spark path { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.dsh-chip-spark.dsh-up path { stroke: var(--up); }
+.dsh-chip-spark.dsh-down path { stroke: var(--down); }
+.dsh-chip-px { grid-area: px; font-size: 15px; font-weight: 500; }
+.dsh-chip-chg { grid-area: chg; justify-self: end; font-size: 13px; }
+
+/* ───────── 小组件通用 ───────── */
+.dsh-tile { background: var(--tile); border-radius: 28px; padding: 22px 24px; min-width: 0; }
+.dsh-tile-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; margin-bottom: 14px; }
+.dsh-tile-h h2 { font-size: 16px; font-weight: 500; }
+.dsh-tile-h .dsh-meta { display: inline-flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.dsh-tile-h .dsh-meta b { font-size: 15px; }
+.dsh-empty { padding: 28px 0; text-align: center; color: var(--ink-2); font-size: 14px; }
+.dsh-big { font-size: 44px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
+.dsh-big small { font-size: 0.48em; color: var(--ink-2); margin-left: 2px; letter-spacing: 0; }
+.dsh-cap { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+
+/* ───────── 主区：走势 → 依据 → 执行，三段连成一块 ───────── */
+.dsh-hero { display: grid; grid-template-columns: minmax(0, 1fr) 344px 328px; margin-top: 16px; border-radius: 30px; background: var(--tile); }
+.dsh-hero > .dsh-tile { background: none; border-radius: 0; }
+.dsh-hero-chart { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "id seg step" "price quote quote" "chart chart chart"; grid-template-rows: auto auto minmax(284px, 1fr); align-items: center; column-gap: 10px; row-gap: 14px; padding: 24px 12px 18px 28px; }
+.dsh-fx-id { grid-area: id; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dsh-fx-id h2 { font-size: 19px; font-weight: 500; line-height: 1.2; letter-spacing: -0.01em; }
+.dsh-fx-id p { font-size: 13px; color: var(--ink-2); }
+.dsh-seg { grid-area: seg; display: inline-flex; padding: 3px; border-radius: 999px; background: var(--tile-2); }
+.dsh-seg button { min-width: 46px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: var(--ink-2); transition: color 0.15s, background 0.2s; }
+.dsh-seg button:hover { color: var(--ink); }
+.dsh-seg button[aria-pressed="true"] { background: var(--tile-3); color: var(--ink); }
+.dsh-fx-step { grid-area: step; display: flex; gap: 6px; }
+.dsh-round { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--tile-2); color: var(--ink-2); transition: background 0.15s, color 0.15s, transform 0.15s var(--ease-out); }
+.dsh-round:hover { background: var(--tile-3); color: var(--ink); }
+.dsh-round:active { transform: scale(0.92); }
+.dsh-fx-price { grid-area: price; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; align-self: end; }
+.dsh-fx-px { font-size: 46px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
+.dsh-fx-chg { display: inline-flex; gap: 10px; font-size: 16px; }
+.dsh-fx-chg .dsh-dim { font-size: 14px; }
+.dsh-fx-quote { grid-area: quote; justify-self: end; align-self: end; display: flex; align-items: center; gap: 6px; padding-bottom: 4px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.dsh-fx-quote b { color: var(--ink); font-weight: 400; }
+.dsh-fx-quote i { width: 1px; height: 11px; margin: 0 6px; background: var(--hair); }
+.dsh-hero-chart .dsh-chart { grid-area: chart; align-self: stretch; }
+
+.dsh-hero-why { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 24px; box-shadow: inset 1px 0 0 var(--hair); }
+.dsh-why-head { display: flex; align-items: center; gap: 18px; }
+.dsh-ring-box { position: relative; width: 148px; height: 148px; flex: none; }
+.dsh-ring { width: 100%; height: 100%; }
+.dsh-ring-track { fill: none; stroke: rgba(255, 255, 255, 0.06); stroke-width: 10; }
+.dsh-ring-arc { fill: none; stroke-width: 10; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ring-in 0.8s var(--ease-out) forwards; animation-delay: calc(var(--i) * 70ms); }
+.dsh-ring-arc.dsh-up { stroke: var(--up); }
+.dsh-ring-arc.dsh-down { stroke: var(--down); }
+.dsh-ring-arc.dsh-flat { stroke: var(--ink-3); }
+@keyframes ring-in { to { stroke-dashoffset: 0; } }
+.dsh-ring-mid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: grid; place-items: center; font-size: 15px; font-weight: 500; color: var(--ink-2); }
+.dsh-why-verdict { min-width: 0; }
+.dsh-verdict { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 30px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+.dsh-verdict .dsh-i { width: 24px; height: 24px; stroke-width: 2.2; }
+.dsh-verdict.dsh-up .dsh-i { color: var(--up); }
+.dsh-verdict.dsh-down .dsh-i { color: var(--down); }
+.dsh-verdict.dsh-flat .dsh-i { color: var(--ink-3); }
+.dsh-why-sum { margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.dsh-why-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 10px; font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+.dsh-why-key .dsh-k { width: 6px; height: 6px; margin-right: 5px; vertical-align: 1px; }
+.dsh-why-list li { display: flex; align-items: center; gap: 10px; height: 34px; font-size: 14px; }
+.dsh-why-list li + li { border-top: 1px solid var(--hair); }
+.dsh-f-ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.07); color: var(--ink-2); }
+.dsh-f-ic .dsh-i { width: 13px; height: 13px; stroke-width: 2.4; }
+.dsh-f-ic.dsh-up { background: var(--up-wash); color: var(--up); }
+.dsh-f-ic.dsh-down { background: var(--down-wash); color: var(--down); }
+.dsh-f-ic.dsh-na { opacity: 0.5; }
+.dsh-f-v { margin-left: auto; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.dsh-tf { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.dsh-tf-c { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0 6px; border-radius: 12px; background: var(--tile-2); color: var(--ink-3); }
+.dsh-tf-c small { font-size: 11px; color: var(--ink-2); }
+.dsh-tf-c .dsh-i { width: 16px; height: 16px; stroke-width: 2.2; }
+.dsh-tf-c.dsh-up .dsh-i { color: var(--up); }
+.dsh-tf-c.dsh-down .dsh-i { color: var(--down); }
+
+.dsh-hero-sig.dsh-tile { --surface: var(--tile-2); display: flex; flex-direction: column; margin: 10px; padding: 18px 20px 20px; border-radius: 22px; background: var(--tile-2); }
+.dsh-sig-head { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.dsh-ttl { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; }
+.dsh-ttl:has(.dsh-is-warn) { color: var(--warn); }
+.dsh-ttl svg { width: 18px; height: 18px; transform: rotate(-90deg); }
+.dsh-ttl-t { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.5; }
+.dsh-ttl-p { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: calc(var(--p, 1) * 50.27px) 50.27px; transition: stroke-dasharray 1s linear; }
+.dsh-sig-title { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.015em; }
+.dsh-sig-sub { margin-top: 3px; font-size: 13px; color: var(--ink-2); }
+.dsh-lv { margin-top: 12px; }
+.dsh-lv div { display: flex; align-items: baseline; justify-content: space-between; height: 34px; padding-top: 7px; }
+.dsh-lv div + div { border-top: 1px solid var(--hair); }
+.dsh-lv dt { font-size: 14px; color: var(--ink-2); }
+.dsh-lv dd { font-size: 16px; font-weight: 500; }
+.dsh-lv dd small { margin-right: 10px; font-size: 12px; font-weight: 400; }
+.dsh-track-box { display: block; --p: 0.5; --e: 0.33; }
+.dsh-hero-sig .dsh-track-box { margin-top: 16px; }
+.dsh-track { position: relative; display: block; height: 6px; }
+.dsh-track-risk, .dsh-track-rew { position: absolute; top: 0; bottom: 0; border-radius: 3px; opacity: 0.46; }
+.dsh-track-risk { left: 0; width: calc(var(--e) * 100% - 1.5px); background: var(--down); }
+.dsh-track-rew { left: calc(var(--e) * 100% + 1.5px); right: 0; background: var(--up); }
+.dsh-track-entry { position: absolute; left: calc(var(--e) * 100%); top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-2); }
+.dsh-track-dot { position: absolute; left: calc(var(--p) * 100%); top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2.5px var(--surface); transition: left 0.8s var(--ease-out); }
+.dsh-track-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.dsh-sig-when { display: flex; align-items: center; gap: 8px; height: 36px; margin-top: 14px; padding: 0 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.045); font-size: 13px; color: var(--ink-2); }
+.dsh-sig-when .dsh-i { width: 16px; height: 16px; }
+.dsh-sig-when b { color: var(--ink); }
+.dsh-sig-when .dsh-grade { margin-left: auto; }
+.dsh-sig-when.dsh-good .dsh-grade { color: var(--up); }
+.dsh-sig-when.dsh-bad .dsh-grade { color: var(--warn); }
+.dsh-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding: 0 22px; border-radius: 999px; font-size: 15px; font-weight: 500; white-space: nowrap; transition: transform 0.18s var(--ease-out), background 0.15s; }
+.dsh-btn:active { transform: scale(0.975); }
+.dsh-btn.dsh-primary { width: 100%; margin-top: auto; background: var(--violet); color: #fff; }
+.dsh-btn.dsh-primary:hover { background: #6b38f6; }
+.dsh-hero-sig .dsh-btn.dsh-primary { margin-top: 16px; }
+.dsh-btn.dsh-ghost { height: 44px; background: var(--tile-3); }
+.dsh-btn.dsh-ghost:hover { background: #2e2e36; }
+.dsh-btn .dsh-i { width: 18px; height: 18px; transition: transform 0.2s var(--ease-out); }
+.dsh-btn:hover .dsh-i { transform: translateX(3px); }
+.dsh-sig-empty { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; padding: 18px 0 6px; }
+.dsh-sig-empty .dsh-empty-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 6px; background: var(--tile-3); color: var(--ink-2); }
+.dsh-sig-empty p { font-size: 18px; font-weight: 500; line-height: 1.3; }
+.dsh-sig-empty small { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.dsh-sig-empty .dsh-btn { margin-top: 10px; }
+
+/* ───────── 下方小组件 ───────── */
+.dsh-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.dsh-pos { grid-column: span 7; }
+.dsh-wr, .dsh-cal, .dsh-perf { grid-column: span 4; }
+
+.dsh-pos-row { display: grid; grid-template-columns: minmax(168px, 1.1fr) minmax(112px, 0.8fr) minmax(150px, 1.5fr) minmax(96px, 0.7fr); align-items: center; gap: 20px; padding: 11px 0; }
+.dsh-pos-row + .dsh-pos-row { border-top: 1px solid var(--hair); }
+.dsh-pos-row.dsh-fresh { animation: fresh 1.6s var(--ease-out); }
+@keyframes fresh { 0% { background: var(--violet-wash); box-shadow: 0 0 0 10px var(--violet-wash); border-radius: 12px; } 100% { background: transparent; box-shadow: 0 0 0 10px transparent; border-radius: 12px; } }
+.dsh-pos-sym { display: flex; align-items: center; gap: 12px; min-width: 0; margin-left: -6px; padding: 5px 10px 5px 6px; border-radius: 999px; text-align: left; transition: background 0.15s; }
+.dsh-pos-sym:hover { background: var(--tile-2); }
+.dsh-pos-sym b { display: block; font-size: 15px; font-weight: 500; }
+.dsh-pos-sym small { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.dsh-pos-px { display: flex; flex-direction: column; font-size: 15px; }
+.dsh-pos-px small { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.dsh-pos-pl { text-align: right; font-size: 17px; }
+
+
+.dsh-wr-top { display: flex; align-items: flex-end; gap: 14px; }
+.dsh-wr-cap { display: flex; flex-direction: column; padding-bottom: 2px; font-size: 13px; line-height: 1.4; }
+.dsh-wr-cap b { font-weight: 400; color: var(--ink-2); }
+.dsh-wr-cap .dsh-good { color: var(--up); }
+.dsh-wr-cap .dsh-mid { color: var(--ink); }
+.dsh-wr-cap .dsh-bad { color: var(--warn); }
+.dsh-bars { position: relative; display: flex; align-items: stretch; gap: 3px; height: 92px; margin-top: 18px; }
+.dsh-bar { position: relative; flex: 1; }
+.dsh-bar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--v) * 100%); border-radius: 4px 4px 0 0; background: rgba(255, 255, 255, 0.17); transition: background 0.12s; }
+.dsh-bar:hover::after { background: rgba(255, 255, 255, 0.4); }
+.dsh-bar.dsh-now::after { background: var(--violet-hi); }
+.dsh-bars-ref { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed rgba(255, 255, 255, 0.3); pointer-events: none; z-index: 1; }
+.dsh-bars-ref em { position: absolute; right: 0; bottom: 4px; padding: 1px 0 1px 5px; font-size: 11px; font-style: normal; line-height: 1; color: var(--ink-2); background: var(--tile); border-radius: 4px; }
+.dsh-bars-x { position: relative; height: 16px; margin-top: 6px; font-size: 11px; color: var(--ink-3); }
+.dsh-bars-x span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.dsh-bars-x .dsh-now { color: var(--violet-hi); }
+.dsh-wr-rank { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.dsh-wr-rank dt { margin-bottom: 4px; font-size: 12px; color: var(--ink-3); }
+.dsh-wr-rank dd { display: flex; justify-content: space-between; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
+.dsh-wr-rank dd b { color: var(--ink); }
+/* 「策略分析」的入口画了两份：卡片宽的时候用大数字那一行右边的，窄了（手机、平板半宽）用最下面一行的 */
+.dsh-wr { container: dshwr / inline-size; }
+.dsh-wr-more { white-space: nowrap; }
+.dsh-wr-top .dsh-wr-more { margin-left: auto; padding-bottom: 2px; }
+.dsh-wr-foot .dsh-wr-more { display: none; }
+@container dshwr (max-width: 400px) {   /* 量的是卡片里面的宽度（不含内边距） */
+  .dsh-wr-top .dsh-wr-more { display: none; }
+  .dsh-wr-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hair); }
+  .dsh-wr-foot .dsh-wr-more { display: inline-flex; }
+  /* 最好 / 最差压成两行：每行一个小标题，后面跟两个钟点 */
+  .dsh-wr-foot .dsh-wr-rank { display: block; margin: 0; padding: 0; border: 0; }
+  .dsh-wr-foot .dsh-wr-rank > div { display: flex; align-items: baseline; gap: 10px; }
+  .dsh-wr-foot .dsh-wr-rank dt { margin: 0; }
+  .dsh-wr-foot .dsh-wr-rank dd { display: inline-flex; justify-content: flex-start; gap: 5px; line-height: 1.7; }
+  .dsh-wr-foot .dsh-wr-rank dd:nth-of-type(3) { display: none; }
+}
+@container dshwr (max-width: 280px) { .dsh-wr-foot .dsh-wr-rank dd:nth-of-type(2) { display: none; } }
+
+.dsh-cal-next { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--tile-2); }
+.dsh-cal-title { margin-top: 2px; font-size: 17px; font-weight: 500; line-height: 1.3; }
+.dsh-cal-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+.dsh-cal-count { font-size: 26px; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
+.dsh-ccy { display: inline-block; padding: 2px 6px; border-radius: 6px; background: var(--tile-3); font-size: 11px; line-height: 1.3; color: var(--ink-2); }
+.dsh-imp { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.dsh-imp i { width: 3px; border-radius: 1px; background: rgba(255, 255, 255, 0.2); }
+.dsh-imp i:nth-child(1) { height: 5px; }
+.dsh-imp i:nth-child(2) { height: 8px; }
+.dsh-imp i:nth-child(3) { height: 11px; }
+.dsh-imp i.dsh-on { background: var(--warn); }
+.dsh-cal-warn { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 12px; border-radius: 12px; background: var(--warn-wash); color: #f0b65e; font-size: 13px; line-height: 1.35; }
+.dsh-cal-warn .dsh-i { width: 16px; height: 16px; flex: none; }
+.dsh-cal-list { margin-top: 8px; }
+.dsh-cal-list .dsh-v.dsh-is-end { font-size: 12.5px; font-weight: 400; color: var(--ink-3); }   /* 没有数字的事件（讲话）结束以后 */
+.dsh-cal-none { margin: 2px 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--tile-2); font-size: 13px; color: var(--ink-2); }   /* 今天没有还没公布的数据了 */
+.dsh-cal-list li { display: grid; grid-template-columns: 42px 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 42px; font-size: 14px; }
+.dsh-cal-list li + li { border-top: 1px solid var(--hair); }
+.dsh-cal-list .dsh-t { color: var(--ink-2); font-size: 13px; }
+.dsh-cal-list .dsh-ccy { justify-self: start; }
+.dsh-cal-list .dsh-ti { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-cal-list .dsh-v { text-align: right; font-size: 14px; }
+.dsh-cal-list .dsh-v small { display: block; font-size: 11px; line-height: 1.2; color: var(--ink-3); }
+.dsh-cal-list .dsh-done .dsh-ti { color: var(--ink-2); }
+
+.dsh-perf-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.dsh-perf-r { text-align: right; }
+.dsh-perf-pl { font-size: 24px; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em; }
+.dsh-wl { display: flex; gap: 3px; height: 8px; margin-top: 18px; }
+.dsh-wl span { border-radius: 4px; }
+.dsh-wl .dsh-w { background: var(--up); }
+.dsh-wl .dsh-l { background: var(--down); }
+.dsh-wl-legend { display: flex; justify-content: space-between; margin-top: 9px; font-size: 13px; color: var(--ink-2); }
+.dsh-wl-legend b { color: var(--ink); }
+.dsh-perf { display: flex; flex-direction: column; }
+.dsh-perf-curve { flex: 1; display: flex; flex-direction: column; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.dsh-perf-curve svg { flex: 1; width: 100%; min-height: 52px; overflow: visible; }
+.dsh-perf-curve .dsh-l { fill: none; stroke: var(--violet-hi); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dsh-perf-curve .dsh-a { fill: var(--violet-hi); opacity: 0.1; }
+.dsh-perf-score { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
+.dsh-perf-score span { color: var(--ink-2); }
+.dsh-perf-score b { font-size: 14px; color: var(--ink); }
+
+
+/* ══════════ 走势图骨架（Demo.dsh-chart 渲染，颜色读各版本的变量） ══════════ */
+.dsh-chart { position: relative; width: 100%; touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
+.dsh-chart > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.dsh-chart .dsh-c-grid { stroke: var(--c-grid, rgba(255, 255, 255, 0.06)); stroke-width: 1; shape-rendering: crispEdges; }
+.dsh-chart .dsh-c-axis { fill: var(--c-axis, rgba(255, 255, 255, 0.42)); font-family: var(--c-axis-font, var(--font-sans)); font-size: 11px; font-variant-numeric: tabular-nums; }
+.dsh-chart .dsh-c-line { fill: none; stroke: var(--c-line, #9284ff); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dsh-chart .dsh-c-dot { fill: var(--c-line, #9284ff); stroke: var(--c-surface, #000); stroke-width: 2; }
+.dsh-chart .dsh-c-pulse { fill: var(--c-line, #9284ff); opacity: 0.28; transform-box: fill-box; transform-origin: center; animation: c-pulse 2.4s ease-out infinite; }
+@keyframes c-pulse { 0% { transform: scale(0.6); opacity: 0.4; } 100% { transform: scale(2.6); opacity: 0; } }
+.dsh-chart .dsh-c-ref { stroke: var(--c-ref, rgba(255, 255, 255, 0.38)); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
+.dsh-chart .dsh-c-zone-tp { fill: var(--up); opacity: var(--c-zone, 0.07); }
+.dsh-chart .dsh-c-zone-sl { fill: var(--down); opacity: var(--c-zone, 0.07); }
+.dsh-chart .dsh-c-up { fill: var(--up); stroke: var(--up); }
+.dsh-chart .dsh-c-down { fill: var(--down); stroke: var(--down); }
+.dsh-chart .dsh-c-wick { stroke-width: 1; shape-rendering: crispEdges; }
+.dsh-chart .dsh-c-cross { stroke: var(--c-cross, rgba(255, 255, 255, 0.32)); stroke-width: 1; shape-rendering: crispEdges; }
+.dsh-chart .dsh-c-tags { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+.dsh-chart .dsh-c-lastline { stroke: var(--c-line, #9284ff); stroke-width: 1; opacity: 0.55; shape-rendering: crispEdges; }
+/* 参考线：名字贴左端，数值贴右侧刻度栏；现价标签最醒目 */
+.dsh-chart .dsh-c-name { position: absolute; transform: translateY(-50%); white-space: nowrap; font-size: 11px; line-height: 1; padding: 4px 7px; border-radius: 6px; background: var(--c-name-bg, var(--c-surface, #000)); color: var(--c-tag-ink, rgba(255, 255, 255, 0.78)); }
+.dsh-chart .dsh-c-name::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; background: var(--c-ref, rgba(255, 255, 255, 0.4)); }
+.dsh-chart .dsh-c-name.dsh-tp::before { background: var(--up); }
+.dsh-chart .dsh-c-name.dsh-sl::before { background: var(--down); }
+.dsh-chart .dsh-c-tag { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; font-family: var(--c-axis-font, var(--font-sans)); font-size: 11px; line-height: 1; padding: 4px 6px; border-radius: 6px; font-variant-numeric: tabular-nums; background: var(--c-tag-bg, #1d1d22); color: var(--c-tag-ink, rgba(255, 255, 255, 0.78)); }
+.dsh-chart .dsh-c-tag.dsh-last { background: var(--c-last-bg, var(--c-line, #9284ff)); color: var(--c-last-ink, #fff); font-weight: 500; z-index: 1; }
+.dsh-chart .dsh-c-tip { position: absolute; top: 0; left: 0; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.12s linear; z-index: 2; font-size: 12px; line-height: 1.35; padding: 8px 10px; border-radius: 10px; background: var(--c-tip-bg, #26262d); color: var(--c-tip-ink, #ededf0); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); }
+.dsh-chart .dsh-c-tip.dsh-on { opacity: 1; }
+.dsh-chart .dsh-c-tip b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+.dsh-chart .dsh-c-tip span { color: var(--c-tip-dim, rgba(255, 255, 255, 0.55)); font-variant-numeric: tabular-nums; }
+
+/* ══════════ 通用悬浮提示（柱状图等带 data-tip 的元素） ══════════ */
+.dsh-tip { position: fixed; z-index: 90; pointer-events: none; white-space: nowrap; font-size: 12px; line-height: 1.3; padding: 7px 10px; border-radius: 9px; background: var(--c-tip-bg, #26262d); color: var(--c-tip-ink, #ededf0); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); opacity: 0; transform: translate(-50%, -100%) translateY(-4px); transition: opacity 0.12s linear; font-variant-numeric: tabular-nums; }
+.dsh-tip.dsh-on { opacity: 1; }
+.dsh-tip[data-side="b"] { transform: translate(-50%, 8px); }
+.dsh-tip[data-side="r"] { transform: translate(8px, -50%); }
+.dsh-tip[data-side="l"] { transform: translate(-100%, -50%) translateX(-8px); }
+
+@media (max-width: 1240px) {
+  .dsh-wrap { padding: 0 24px; }
+  .dsh-acct { flex-direction: column; gap: 22px; }
+  .dsh-acct-r { align-items: flex-start; flex-direction: column-reverse; }
+  .dsh-acct-stats { flex-wrap: wrap; gap: 16px 40px; }
+  .dsh-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dsh-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .dsh-hero-chart { grid-column: 1 / -1; padding-right: 20px; }
+  .dsh-hero-why { box-shadow: inset 0 1px 0 var(--hair); }
+  .dsh-wr, .dsh-cal { grid-column: span 6; }
+  .dsh-perf { grid-column: span 12; }
+  .dsh-perf-curve svg { flex: none; height: 112px; }
+}
+@media (max-width: 760px) {
+  .dsh-wrap { padding: 0 16px; }
+  .dsh-page { padding-top: 4px; padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+  .dsh-hint { gap: 8px; }
+  .dsh-hint-btn.dsh-count { display: none; }
+
+  .dsh-acct { position: relative; flex-direction: column; gap: 18px; margin-top: 12px; padding: 18px 20px 20px; border-radius: 28px; background: var(--tile); }
+  .dsh-eye:hover { background: var(--tile-2); }
+  .dsh-acct-eq { font-size: 46px; }
+  .dsh-acct-float { margin-top: 10px; }
+  .dsh-acct-r { display: block; }
+  .dsh-acct-chip { position: absolute; top: 14px; right: 14px; height: 32px; padding: 0 10px 0 12px; background: var(--tile-2); }
+  .dsh-acct-chip .dsh-chip-more { display: none; }
+  .dsh-acct-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
+  .dsh-acct-stats dt { font-size: 12px; margin-bottom: 2px; }
+  .dsh-acct-stats dd { font-size: 18px; }
+
+  .dsh-rail { display: flex; gap: 10px; margin: 12px -16px 0; padding: 0 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .dsh-rail::-webkit-scrollbar { display: none; }
+  .dsh-chip { flex: 0 0 158px; scroll-snap-align: start; scroll-margin-left: 16px; }
+  .dsh-chip:hover { transform: none; }
+  .dsh-chip-spark { width: 56px; }
+
+  .dsh-tile { border-radius: 26px; padding: 18px 18px 20px; }
+  .dsh-hero { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; background: none; border-radius: 0; }
+  .dsh-hero > .dsh-tile { background: var(--tile); border-radius: 26px; }
+  .dsh-hero-chart { grid-column: auto; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id step" "price price" "chart chart" "seg seg" "quote quote"; grid-template-rows: auto auto 224px auto auto; row-gap: 12px; padding: 18px 12px 16px 18px; }
+  .dsh-fx-id, .dsh-fx-step, .dsh-fx-price, .dsh-seg, .dsh-fx-quote { margin-right: 6px; }
+  .dsh-fx-px { font-size: 40px; }
+  .dsh-seg { display: grid; grid-template-columns: repeat(4, 1fr); justify-self: stretch; }
+  .dsh-seg button { height: 38px; }
+  .dsh-fx-quote { justify-self: start; padding: 2px 0 0; }
+  .dsh-round { width: 40px; height: 40px; }
+  .dsh-hero-sig.dsh-tile { order: 2; margin: 0; padding: 18px 18px 20px; border-radius: 26px; background: var(--tile); --surface: var(--tile); }
+  .dsh-hero-why { order: 3; box-shadow: none; padding: 18px 18px 20px; }
+  .dsh-ring-box { width: 132px; height: 132px; }
+  .dsh-verdict { font-size: 28px; }
+  .dsh-btn.dsh-primary { height: 54px; font-size: 16px; }
+  .dsh-lv div { height: 38px; padding-top: 9px; }
+  .dsh-sig-when { height: 40px; }
+
+  .dsh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .dsh-wr, .dsh-perf { grid-column: span 2; padding: 16px 14px 16px; }   /* 第三十一轮起各占一整行，原来是并排的两个半宽小组件 */
+  .dsh-cal { order: 5; }
+  .dsh-perf { order: 4; }
+  .dsh-pos-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 12px 0 14px; }
+  .dsh-pos-row .dsh-track-box { grid-column: 1 / -1; grid-row: 2; }
+  .dsh-pos-px { display: none; }
+
+  /* 时段胜率、我的交易表现：一张一行，内容和电脑上一样，只是收紧一点。
+     （.wr-cap、.bars 这几条不带 .dsh-wr 的是给「信号」页里同样的小图用的，别动；仪表盘这两张卡的在下面单独写） */
+  .dsh-wr .dsh-tile-h, .dsh-perf .dsh-tile-h { margin-bottom: 10px; }
+  .dsh-wr .dsh-tile-h .dsh-meta, .dsh-perf .dsh-tile-h .dsh-meta { font-size: 12px; }
+  .dsh-wr .dsh-big, .dsh-perf .dsh-big { font-size: 36px; }
+  .dsh-wr-top { gap: 12px; }
+  .dsh-wr-cap b { display: none; }
+  .dsh-wr-cap { font-size: 12px; }
+  .dsh-wr .dsh-wr-cap b { display: inline; }
+  .dsh-bars { height: 54px; gap: 1.5px; margin-top: 12px; }
+  .dsh-wr .dsh-bars { height: 60px; gap: 2px; }
+  .dsh-bar::after { border-radius: 2px 2px 0 0; }
+  .dsh-bars-ref em { display: none; }
+  .dsh-wr .dsh-bars-ref em { display: inline; }
+  .dsh-perf-pl { font-size: 22px; }
+  .dsh-perf .dsh-cap { font-size: 12px; margin-top: 3px; }
+  .dsh-wl { margin-top: 12px; }
+  .dsh-wl-legend { font-size: 12px; }
+  .dsh-perf-curve { margin-top: 12px; padding-top: 10px; }
+  .dsh-perf-curve svg { flex: none; height: 44px; min-height: 0; }
+
+}
+/* ───────── 仪表盘下半页（第二十八轮）─────────
+   活跃信号从仪表盘拿掉了：别的品种的信号在「信号」页，这一页只跟当前选中的品种。
+   中间一行：时段胜率、今日财经，各占一半（1440 宽起，中缝正好接着上面主卡里走势图右边那道线）。
+   最下一行：当前持仓在左，我的交易表现在右（表现的位置和大小没动）。
+   */
+@media (min-width: 1241px) {
+  .dsh-grid .dsh-wr, .dsh-grid .dsh-cal { grid-column: span 6; }
+  .dsh-grid .dsh-pos { grid-column: span 8; }
+  .dsh-grid .dsh-perf { grid-column: span 4; }
+}
+/* 持仓这一行的高度由旁边的交易表现定：持仓少的时候每一行均匀放高一点（最高 96px），多了就回到原来的行高 */
+@media (min-width: 761px) {
+  .dsh-grid .dsh-pos { display: flex; flex-direction: column; }
+  .dsh-grid .dsh-pos > .dsh-pos-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .dsh-grid .dsh-pos-list { flex: 1; display: flex; flex-direction: column; }
+  .dsh-grid .dsh-pos-row { flex: 1 1 auto; max-height: 96px; }
+  .dsh-grid .dsh-pos .dsh-empty { flex: 1; display: grid; place-content: center; padding: 0 0 12px; }   /* 没有持仓：那句话放在卡片正中，不贴着标题 */
+}
+/* 时段胜率和今日财经并排，财经通常高一点：多出来的高度给柱子，「最好 / 最差」贴底，不在卡片底下留一截空白 */
+@media (min-width: 761px) {
+  .dsh-grid .dsh-wr { display: flex; flex-direction: column; }
+  .dsh-grid .dsh-wr .dsh-bars { flex: 1 1 auto; height: auto; min-height: 92px; }
+}
+/* 手机上：持仓排在时段胜率和交易表现前面；今日财经再往前，见最下面第二十九轮那一段 */
+@media (max-width: 760px) { .dsh-grid .dsh-pos { order: -1; } }
+/* ───────── 时段胜率：选策略、选品种（第三十一轮）─────────
+   标题右边原来是一行字「响尾蛇 × XAUUSD」，现在是两颗能点的钮，各带一个小菜单（v4.dsh-js）。
+   钮比标题高 6px，用负外边距收回去，这张卡的标题才和旁边今日财经的标题在一条线上。 */
+.dsh-wr .dsh-tile-h h2 { flex: none; white-space: nowrap; }   /* 地方不够的时候让钮里的字收，标题不折行 */
+.dsh-wr-pick { display: flex; align-items: center; gap: 6px; min-width: 0; margin: -3px 0; }
+.dsh-wr-chip { position: relative; display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 30px; padding: 0 8px 0 12px; border-radius: 999px; background: var(--tile-2); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; color: var(--ink); white-space: nowrap; cursor: pointer; transition: background 0.15s; }
+.dsh-wr-chip::before { content: ''; position: absolute; inset: -7px -1px; }   /* 点得到的范围上下各多 7px，手指够得着 */
+@media (hover: hover) { .dsh-wr-chip:hover { background: var(--tile-3); } }
+.dsh-wr-chip > .dsh-i { flex: none; width: 14px; height: 14px; color: var(--ink-3); }
+.dsh-wr-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dsh-wr-chip[data-wr="sym"] { flex: none; }   /* 真排不下（320 宽的手机配上最长的策略名）：品种保持完整，策略名收成省略号 */
+.dsh-wr-lg { flex: none; width: 16px; height: 16px; margin-left: -4px; }
+.dsh-wr-lg:empty { display: none; }
+.dsh-wr-lg svg { display: block; width: 100%; height: 100%; }
+/* 菜单从钮里长出来的那一下，钮的样子画在菜单里（和上面一样的排法） */
+@media (max-width: 760px) {
+  .dsh-wr-chip { height: 32px; }
+  .dsh-wr-pick { margin: -4px 0; }
+}
+/* 卡片里面不到 303px 宽（360 及以下的手机、768 的平板半宽）：品种图标先让出来、钮的内边距收一点，最长的「EDGE Sniper」才排得下 */
+@container dshwr (max-width: 303px) { .dsh-wr-lg { display: none; } .dsh-wr-chip { gap: 4px; padding: 0 7px 0 10px; } }
+
+/* ───────── 手机版仪表盘（第二十九轮）─────────
+   大标题和日期拿掉了；账户卡压成三行；主卡下面先是方向共振、再是可执行信号，今日财经紧跟在信号后面。
+   只管仪表盘和照着它排的首页预览（body 上的 data-page="dash"），电脑和平板不变 */
+@media (max-width: 760px) {
+  .dsh .dsh-acct { gap: 0; margin-top: 8px; padding: 10px 18px 14px; border-radius: 24px; }
+  .dsh .dsh-acct-l { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 12px; }
+  .dsh .dsh-acct-label { grid-column: 1 / -1; min-height: 36px; font-size: 13px; }
+  .dsh .dsh-acct-eq { margin-top: 0; font-size: clamp(26px, 8.2vw, 32px); line-height: 1.1; }   /* 很窄的手机上字小一号，七位数的净值也不会碰到右边的浮动盈亏 */
+  /* 浮动盈亏挪到净值右边，两行：金额在上，百分比在下 */
+  .dsh .dsh-acct-float { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: baseline; gap: 0 6px; margin: 0 0 2px; font-size: 12px; line-height: 1.3; }
+  .dsh .dsh-acct-float b { grid-column: 1 / -1; justify-self: end; font-size: 16px; }
+  .dsh .dsh-acct-chip { top: 10px; right: 12px; height: 30px; }
+  /* 四个小数排成一行，列宽跟着内容走 */
+  .dsh .dsh-acct-stats { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0 6px; margin-top: 12px; padding-top: 10px; }
+  .dsh .dsh-acct-stats dt { margin-bottom: 1px; font-size: clamp(11px, 3.1vw, 12px); }
+  .dsh .dsh-acct-stats dd { font-size: 14px; }
+  .dsh .dsh-acct-stats dd small { font-size: clamp(11px, 3.1vw, 12px); }
+
+  .dsh .dsh-hero-why { order: 2; }
+  .dsh .dsh-hero-sig.dsh-tile { order: 3; }
+  .dsh .dsh-grid .dsh-cal { order: -2; }
+}
+
+/* ───────── 接到产品上补的几处（样稿里由 demo.js 或别的文件提供的）─────────
+   Pieces the sample got from its demo scripts, added for the product. */
+.dsh-is-up { color: var(--up); }
+.dsh-is-down { color: var(--down); }
+.dsh-dim { color: var(--ink-2); }
+.dsh-lamp.dsh-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.dsh-hints:not(:empty) { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
+.dsh-hints > :empty { display: none; }
+.dsh-acct-sw { position: relative; }
+.dsh-ttl.dsh-warn { color: var(--warn); }
+.dsh-pos-nolv { font-size: 12px; color: var(--ink-3); }
+.dsh-perf-none { margin-top: 18px; font-size: 13px; color: var(--ink-2); }
+.dsh-tile-h .dsh-meta .dsh-link { margin-left: 8px; }
+.dsh-perf-g { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--tile-2); font-size: 13px; color: var(--ink); transition: background 0.15s; }
+.dsh-perf-g:hover { background: var(--tile-3); }
+.dsh-perf-g .dsh-dim { margin-left: auto; font-size: 12px; }
+.dsh-perf-g .dsh-i { width: 16px; height: 16px; color: var(--ink-3); }
+.dsh-wr-lg { display: inline-flex; }
+.dsh-wr-lg > * { width: 16px !important; height: 16px !important; }
+
+/* 自选超过 6 个：一行 6 张，多的往右滑 / more than six favourites: six per row, the rest scroll */
+.dsh-rail { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 60px) / 6); overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+.dsh-rail::-webkit-scrollbar { display: none; }
+@media (max-width: 1240px) { .dsh-rail { grid-auto-columns: calc((100% - 24px) / 3); } }
+
+/* 从按钮里长出来的小菜单 / menus that grow out of their button */
+.dsh-pop-anchor { position: relative; min-width: 0; display: flex; }
+.dsh-pop { position: absolute; top: calc(100% + 8px); z-index: 60; min-width: 248px; max-width: min(348px, calc(100vw - 24px)); max-height: min(420px, 70vh); overflow: auto; padding: 6px; border-radius: 22px;
+  background: #1e1e24; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transform-origin: top right; animation: dsh-pop-in 0.26s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+.dsh-pop-right { right: 0; }
+.dsh-pop-left { left: 0; transform-origin: top left; }
+.dsh-pop:not(.dsh-on) { animation: dsh-pop-out 0.16s ease-in both; pointer-events: none; }
+@keyframes dsh-pop-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes dsh-pop-out { to { opacity: 0; transform: scale(0.7); } }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .dsh-pop { background: rgba(38, 38, 46, 0.78); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); }
+}
+@media (prefers-reduced-motion: reduce) { .dsh-pop, .dsh-pop:not(.dsh-on) { animation-duration: 0.01s; } }
+.dsh-pop-h { padding: 8px 12px 6px; font-size: 12px; color: var(--ink-3); }
+.dsh-pop-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 16px; text-align: left; color: var(--ink); transition: background 0.15s; }
+.dsh-pop-row:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+.dsh-pop-row[aria-checked="true"] { background: rgba(146, 132, 255, 0.16); }
+.dsh-pop-row:disabled { opacity: 0.42; cursor: default; }
+.dsh-pop-id { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.dsh-pop-id b { font-size: 14px; font-weight: 500; }
+.dsh-pop-id small { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-pop-v { font-size: 14px; color: var(--ink-2); }
+.dsh-pop-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); color: var(--violet-hi); flex: none; }
+.dsh-pop-ic .dsh-i { width: 16px; height: 16px; }
+.dsh-wr-menu { min-width: 240px; }
+
+/* 手机：账户切换钮贴在账户卡右上角；下半页的顺序是 财经 → 持仓 → 时段胜率 → 交易表现 */
+@media (max-width: 760px) {
+  .dsh .dsh-acct-sw { position: absolute; top: 10px; right: 12px; }
+  .dsh .dsh-acct-sw .dsh-acct-chip { position: static; }
+  .dsh .dsh-grid .dsh-pos { order: -1; }
+  .dsh .dsh-grid .dsh-cal { order: -2; }
+  .dsh .dsh-grid .dsh-wr { order: 0; }
+  .dsh .dsh-grid .dsh-perf { order: 1; }
+  .dsh-pop { position: fixed; left: 12px !important; right: 12px !important; top: auto; max-width: none; transform-origin: top center; }
+  .dsh-pop-anchor .dsh-pop, .dsh-acct-sw .dsh-pop { position: absolute; left: auto !important; right: 0 !important; width: calc(100vw - 24px); }
+}
+
+/* 样稿 v1.css 开头的小件（第一次搬时漏了）/ small utilities from the top of the sample's v1.css */
+.dsh { font-size: 15px; line-height: 1.45; color: var(--ink); }
+.dsh-eyebrow { font-size: 13px; color: var(--ink-2); }
+.dsh-glyph { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--tile-3); font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
+.dsh-side { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 8px; font-size: 13px; font-weight: 500; flex: none; }
+.dsh-side.dsh-up { color: var(--up); background: var(--up-wash); }
+.dsh-side.dsh-down { color: var(--down); background: var(--down-wash); }
+.dsh-lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--up); flex: none; }
+.dsh-k { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.dsh-k.dsh-up { background: var(--up); }
+.dsh-k.dsh-down { background: var(--down); }
+.dsh-link { position: relative; display: inline-flex; align-items: center; gap: 1px; font-size: 13px; color: var(--violet-hi); border-radius: 8px; white-space: nowrap; transition: color 0.15s; }
+.dsh-link .dsh-i { width: 16px; height: 16px; transition: transform 0.2s var(--ease-out); }
+.dsh-link:hover { color: #b3a8ff; }
+.dsh-link:hover .dsh-i { transform: translateX(2px); }
+.dsh-link::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; transform: translate(-50%, -50%); }
+
+/* 平板：持仓整行；手机：下半页四张卡各占一整行（样稿里这两条靠通用的 .tile 规则，搬过来时没带上） */
+@media (max-width: 1240px) { .dsh .dsh-grid .dsh-pos { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .dsh .dsh-grid > .dsh-tile { grid-column: 1 / -1; } }
