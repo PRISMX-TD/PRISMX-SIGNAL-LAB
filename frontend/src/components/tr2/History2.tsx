@@ -1,0 +1,391 @@
+// 2.0 交易页「历史」（样稿 03 页面样稿/交易.html 的历史页签）：
+//   左上：这段时间（7 / 30 / 90 天）的净盈亏、累计曲线（最大回撤那一段标红）和六个统计；
+//   右上：各品种盈亏，左亏右赚，点一个只看它；
+//   下面：每一笔，按平仓那天分组，点开看 MT5 的完整字段、分批平仓的每一腿和分享。
+// 数据还是页面原来那份（utils/useClosedTrades，按账号分页），不够覆盖这段时间就自动往前翻。
+//
+// 2.0 trade page "History": net P/L for 7 / 30 / 90 days with a running curve (max drawdown shaded) and six
+// stats, P/L by symbol (click to filter), and every trade grouped by close day with MT5 detail, legs and share.
+// Same data as before (utils/useClosedTrades, paged per account); older pages load until the range is covered.
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
+import type { ClosedTrade } from '../../api/types'
+import { displaySymbol, fmtLots, parseTime } from '../../api/utils'
+import { LOCALE_TAG, currentLang } from '../../i18n'
+import { EMPTY } from '../../utils/format'
+import { groupPositions, type PositionRow } from '../ClosedTradesList'
+import SymbolLogo from '../charts/pro/SymbolLogo'
+import { fmtMoney, toneOf } from '../dash2/data'
+import Ic from '../dash2/Ic'
+import { fmtDurationText } from '../winrate/shared'
+
+const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
+const DAY = 86400000
+const RANGES = [7, 30, 90] as const
+type Range = (typeof RANGES)[number]
+type Result = 'all' | 'win' | 'loss'
+const MAX_PAGES = 12
+const PAGE_ROWS = 40
+
+const msOf = (s: string | null | undefined) => parseTime(s ?? null)?.getTime() ?? NaN
+const startOfDay = (ms: number) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
+function median(xs: number[]): number | null {
+  if (!xs.length) return null
+  const s = [...xs].sort((a, b) => a - b)
+  const m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
+const decimals = (v: number | null) => { if (v == null) return 2; const s = String(v); const i = s.indexOf('.'); return i < 0 ? 0 : Math.min(5, s.length - i - 1) }
+const px = (v: number | null, d: number) => (v == null ? EMPTY : v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }))
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [w, setW] = useState(0)
+  const [h, setH] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const read = () => { setW(el.clientWidth); setH(el.clientHeight) }
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    read()
+    return () => ro.disconnect()
+  }, [])
+  return [ref, w, h] as const
+}
+function niceTicks(lo: number, hi: number, n = 5): number[] {
+  const span = hi - lo || 1
+  const raw = span / n
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw
+  const out: number[] = []
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6)
+  return out
+}
+const short = (v: number) => (Math.abs(v) >= 10000 ? `${(v / 1000).toFixed(0)}k` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0))
+
+/* ───────── 累计曲线 / running curve ───────── */
+
+function Curve({ rows, from, to }: { rows: PositionRow[]; from: number; to: number }) {
+  const { t } = useTranslation()
+  const [box, w, bh] = useWidth<HTMLDivElement>()
+  const h = Math.max(150, bh || 230)
+  const [hover, setHover] = useState<number | null>(null)
+  const pts = useMemo(() => {
+    let run = 0
+    return [{ x: from, y: 0, row: null as PositionRow | null }, ...rows.map((r) => ({ x: msOf(r.closeTime), y: (run += r.net), row: r }))]
+  }, [rows, from])
+  const ys = pts.map((p) => p.y)
+  const lo0 = Math.min(0, ...ys), hi0 = Math.max(0, ...ys)
+  const ticks = niceTicks(lo0, hi0, 4)
+  const lo = Math.min(lo0, ticks[0] ?? lo0), hi = Math.max(hi0, ticks[ticks.length - 1] ?? hi0)
+  const padL = 8, padR = 44, padT = 10, padB = 24
+  const iw = Math.max(1, w - padL - padR), ih = h - padT - padB
+  const X = (ms: number) => padL + ((ms - from) / Math.max(1, to - from)) * iw
+  const Y = (v: number) => padT + (1 - (v - lo) / Math.max(1e-9, hi - lo)) * ih
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('')
+  const area = `${line}L${X(pts[pts.length - 1].x).toFixed(1)},${Y(lo).toFixed(1)}L${X(pts[0].x).toFixed(1)},${Y(lo).toFixed(1)}Z`
+  // 最大回撤：从一个高点到之后最低点跌得最多的那一段 / max drawdown: the biggest fall from a peak to a later low
+  const dd = useMemo(() => {
+    let peak = 0, pi = 0, best = { v: 0, a: 0, b: 0 }
+    pts.forEach((p, i) => {
+      if (p.y > peak) { peak = p.y; pi = i }
+      if (peak - p.y > best.v) best = { v: peak - p.y, a: pi, b: i }
+    })
+    return best.v > 0 ? best : null
+  }, [pts])
+  const days = Math.round((to - from) / DAY)
+  const nx = Math.max(2, Math.min(days + 1, Math.floor((w - 52) / 64) + 1, 8))
+  const xt = Array.from({ length: nx }, (_, i) => from + ((to - from) * i) / Math.max(1, nx - 1))
+  const md = (ms: number) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}` }
+  const fmtDay = new Intl.DateTimeFormat(LOCALE_TAG[currentLang()], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+  const onMove = (e: React.PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const x = e.clientX - r.left
+    let bi = 0, bd = Infinity
+    pts.forEach((p, i) => { const d = Math.abs(X(p.x) - x); if (d < bd) { bd = d; bi = i } })
+    setHover(bi)
+  }
+  const hp = hover != null ? pts[hover] : null
+  return (
+    <div className="dsh-hs-cv" ref={box} role="img" aria-label={t('tr2.h.curveAria')} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      {w > 0 && (
+        <svg width={w} height={h} aria-hidden="true">
+          {dd && <rect className="dsh-cv-dd" x={X(pts[dd.a].x)} y={padT} width={Math.max(2, X(pts[dd.b].x) - X(pts[dd.a].x))} height={ih}><title>{t('tr2.h.dd', { v: fmtMoney(-dd.v, true) })}</title></rect>}
+          {ticks.map((v) => (
+            <g key={v}>
+              <line className={cls('dsh-cv-g', v === 0 && 'dsh-z')} x1={padL} x2={padL + iw} y1={Y(v)} y2={Y(v)} />
+              <text className="dsh-cv-a" x={w - 4} y={Y(v) + 4} textAnchor="end">{short(v)}</text>
+            </g>
+          ))}
+          {xt.map((ms, i) => <text key={i} className="dsh-cv-a" x={X(ms)} y={h - 6} textAnchor={i === 0 ? 'start' : i === xt.length - 1 ? 'end' : 'middle'}>{md(ms)}</text>)}
+          <path className="dsh-cv-f" d={area} />
+          <path className="dsh-cv-l" d={line} />
+          {hp && <line className="dsh-cv-x" x1={X(hp.x)} x2={X(hp.x)} y1={padT} y2={padT + ih} />}
+          {hp && <circle className="dsh-cv-d" cx={X(hp.x)} cy={Y(hp.y)} r={4.5} />}
+          {!hp && <circle className="dsh-cv-d" cx={X(pts[pts.length - 1].x)} cy={Y(pts[pts.length - 1].y)} r={4} />}
+        </svg>
+      )}
+      {hp && hp.row && (
+        <div className="dsh-cv-tip num" style={{ left: Math.min(Math.max(8, X(hp.x) - 80), Math.max(8, w - 176)) } as CSSProperties}>
+          <i>{fmtDay.format(new Date(hp.x))}</i>
+          <b className={toneOf(hp.y)}>{fmtMoney(hp.y, true)}</b>
+          <i>{displaySymbol(hp.row.symbol)} <span className={toneOf(hp.row.net)}>{fmtMoney(hp.row.net, true)}</span></i>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ───────── 每一笔 / one trade ───────── */
+
+function TradeRow({ r, maxAbs, open, onToggle, onShare }: { r: PositionRow; maxAbs: number; open: boolean; onToggle: () => void; onShare?: (r: PositionRow) => void }) {
+  const { t } = useTranslation()
+  const d = Math.max(decimals(r.openPrice), decimals(r.closePrice))
+  const buy = r.side === 'BUY'
+  const o = msOf(r.openTime), c = msOf(r.closeTime)
+  const hm = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toTimeString().slice(0, 5) : EMPTY)
+  const held = Number.isFinite(o) && Number.isFinite(c) && c > o ? fmtDurationText(t, (c - o) / 1000) : null
+  const risk = r.openPrice != null && r.sl != null && r.sl !== r.openPrice ? Math.abs(r.openPrice - r.sl) : null
+  const rr = risk && r.openPrice != null && r.closePrice != null ? ((r.closePrice - r.openPrice) * (buy ? 1 : -1)) / risk : null
+  const reason = r.reason ? t(`orders.closed.reason.${r.reason}`, { defaultValue: r.reason }) : null
+  const wPct = maxAbs > 0 ? Math.min(100, (Math.abs(r.net) / maxAbs) * 100) : 0
+  return (
+    <li className={cls('dsh-hx', open && 'dsh-is-open')}>
+      <button className="dsh-hx-b" type="button" aria-expanded={open} aria-label={t('tr2.h.rowAria', { sym: displaySymbol(r.symbol) })} onClick={onToggle}>
+        <SymbolLogo symbol={r.symbol} size={32} />
+        <span className="dsh-hx-id">
+          <b>{displaySymbol(r.symbol)}<span className={cls('dsh-hx-sd', buy ? 'dsh-up' : 'dsh-down')}>{buy ? t('common.buy') : t('common.sell')}</span><span className="num">{fmtLots(r.volume)}</span></b>
+          <small>{r.comment || `#${r.positionTicket}`}</small>
+        </span>
+        <span className="dsh-hx-px num">
+          <b>{px(r.openPrice, d)}<Ic n="right" />{px(r.closePrice, d)}</b>
+          <small>{hm(o)} – {hm(c)}{held ? ` · ${held}` : ''}</small>
+        </span>
+        <span className="dsh-hx-r">{reason && <span className="dsh-hx-tag">{reason}</span>}</span>
+        <span className="dsh-hx-bar" aria-hidden="true"><i className={r.net >= 0 ? 'dsh-w' : 'dsh-l'} style={{ width: `${wPct.toFixed(1)}%` }} /></span>
+        <span className="dsh-hx-pl num"><b className={toneOf(r.net)}>{fmtMoney(r.net, true)}</b>{rr != null && <small>{(rr > 0 ? '+' : rr < 0 ? '−' : '') + Math.abs(rr).toFixed(2)}R</small>}</span>
+        <Ic n="chevd" />
+      </button>
+      {open && (
+        <div className="dsh-hx-more">
+          <dl className="dsh-hx-dl num">
+            <div><dt>{t('orders.closed.position')}</dt><dd>#{r.positionTicket}</dd></div>
+            <div><dt>{t('orders.closed.openTime')}</dt><dd>{r.openTime ? new Date(o).toLocaleString(LOCALE_TAG[currentLang()]) : EMPTY}</dd></div>
+            <div><dt>{t('orders.closed.closeTime')}</dt><dd>{r.closeTime ? new Date(c).toLocaleString(LOCALE_TAG[currentLang()]) : EMPTY}</dd></div>
+            <div><dt>{t('orders.closed.sl')}</dt><dd>{px(r.sl, d)}</dd></div>
+            <div><dt>{t('orders.closed.tp')}</dt><dd>{px(r.tp, d)}</dd></div>
+            <div><dt>{t('orders.closed.gross')}</dt><dd className={toneOf(r.gross)}>{fmtMoney(r.gross, true)}</dd></div>
+            <div><dt>{t('orders.closed.commission')}</dt><dd>{fmtMoney(r.commission)}</dd></div>
+            <div><dt>{t('orders.closed.swap')}</dt><dd>{fmtMoney(r.swap)}</dd></div>
+            <div><dt>{t('orders.closed.reasonLabel')}</dt><dd>{reason ?? EMPTY}</dd></div>
+            <div><dt>{t('orders.closed.comment')}</dt><dd>{r.comment ?? EMPTY}</dd></div>
+          </dl>
+          {r.legs.length > 1 && (
+            <div className="dsh-hx-legs num">
+              <p>{t('orders.closed.legs', { n: r.legs.length })}</p>
+              {r.legs.map((l: ClosedTrade) => (
+                <span key={l.id}>
+                  <i>{t('orders.closed.deal')} #{l.dealTicket}</i>
+                  <span>{fmtLots(l.closeVolume)} {t('positions.lots')} @ {px(l.closePrice, d)}</span>
+                  <b className={toneOf(l.profit)}>{fmtMoney(l.profit, true)}</b>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="dsh-hx-act">
+            {!r.detailed && <small>{t('orders.closed.legacy')}</small>}
+            {onShare && <button className="dsh-tbtn dsh-sm" type="button" onClick={() => onShare(r)}>{t('share.button')}</button>}
+          </div>
+        </div>
+      )}
+    </li>
+  )
+}
+
+/* ───────── 整个历史页签 ───────── */
+
+export default function History2({ trades, hasMore, loadingMore, onLoadMore, onShare, monthButton, resetKey }: {
+  trades: ClosedTrade[] | null
+  hasMore: boolean
+  loadingMore: boolean
+  onLoadMore: () => void
+  onShare?: (row: PositionRow) => void
+  monthButton: ReactNode
+  resetKey: string | null
+}) {
+  const { t } = useTranslation()
+  const [range, setRange] = useState<Range>(30)
+  const [sym, setSym] = useState<string | null>(null)
+  const [res, setRes] = useState<Result>('all')
+  const [open, setOpen] = useState<string | null>(null)
+  const [limit, setLimit] = useState(PAGE_ROWS)
+  const [pages, setPages] = useState(0)
+  useEffect(() => { setSym(null); setOpen(null); setPages(0) }, [resetKey])
+  useEffect(() => { setLimit(PAGE_ROWS) }, [range, sym, res, resetKey])
+
+  const to = Date.now()
+  const from = startOfDay(to - (range - 1) * DAY)
+  const oldest = trades && trades.length ? Math.min(...trades.map((x) => msOf(x.closedAt)).filter(Number.isFinite)) : Infinity
+  const covered = !!trades && (!hasMore || oldest < from)
+  // 这段时间还没拿全就往前翻一页 / fetch an older page until the range is covered
+  useEffect(() => {
+    if (!trades || covered || loadingMore || pages >= MAX_PAGES) return
+    setPages((n) => n + 1)
+    onLoadMore()
+  }, [trades, covered, loadingMore, pages, onLoadMore])
+
+  const rows = useMemo(() => (trades ? groupPositions(trades) : [])
+    .filter((r) => msOf(r.closeTime) >= from)
+    .sort((a, b) => msOf(a.closeTime) - msOf(b.closeTime)), [trades, from])
+
+  const stats = useMemo(() => {
+    const wins = rows.filter((r) => r.net > 0), losses = rows.filter((r) => r.net < 0)
+    const sum = (xs: PositionRow[]) => xs.reduce((s, r) => s + r.net, 0)
+    const avgW = wins.length ? sum(wins) / wins.length : null
+    const avgL = losses.length ? sum(losses) / losses.length : null
+    const holds = rows.map((r) => (msOf(r.closeTime) - msOf(r.openTime)) / 1000).filter((s) => Number.isFinite(s) && s > 0)
+    return {
+      net: sum(rows), n: rows.length, w: wins.length, l: losses.length,
+      wr: rows.length ? (wins.length / rows.length) * 100 : null,
+      pf: avgW != null && avgL != null && avgL !== 0 ? avgW / Math.abs(avgL) : null,
+      avgW, avgL, med: median(holds),
+      fees: rows.reduce((s, r) => s + (r.commission ?? 0) + (r.swap ?? 0), 0),
+    }
+  }, [rows])
+
+  const bySym = useMemo(() => {
+    const m = new Map<string, { sym: string; net: number; n: number; w: number }>()
+    for (const r of rows) {
+      const k = displaySymbol(r.symbol)
+      const e = m.get(k) ?? { sym: r.symbol, net: 0, n: 0, w: 0 }
+      e.net += r.net; e.n += 1; if (r.net > 0) e.w += 1
+      m.set(k, e)
+    }
+    return [...m.values()].sort((a, b) => b.net - a.net)
+  }, [rows])
+  const maxW = Math.max(0, ...bySym.map((s) => s.net)), maxL = Math.max(0, ...bySym.map((s) => -s.net))
+  const z = maxW + maxL > 0 ? maxL / (maxW + maxL) : 0.5
+
+  const list = rows.filter((r) => (!sym || displaySymbol(r.symbol) === sym) && (res === 'all' || (res === 'win' ? r.net > 0 : r.net < 0))).reverse()
+  const shown = list.slice(0, limit)
+  const maxAbs = Math.max(0, ...list.map((r) => Math.abs(r.net)))
+  const groups = useMemo(() => {
+    const g: { day: number; rows: PositionRow[] }[] = []
+    for (const r of shown) {
+      const d = startOfDay(msOf(r.closeTime))
+      if (g.length && g[g.length - 1].day === d) g[g.length - 1].rows.push(r)
+      else g.push({ day: d, rows: [r] })
+    }
+    return g
+  }, [shown])
+  const today = startOfDay(to)
+  const fmtDayHead = new Intl.DateTimeFormat(LOCALE_TAG[currentLang()], { month: 'short', day: 'numeric', weekday: 'short' })
+  const dayName = (d: number) => (d === today ? t('tr2.h.today') : d === today - DAY ? t('tr2.h.yesterday') : fmtDayHead.format(new Date(d)))
+
+  const toolsEl = typeof document !== 'undefined' ? document.getElementById('dsh-tp-tools') : null
+  const tools = (
+    <>
+      <div className="dsh-sgm" role="group" aria-label={t('tr2.h.rangeAria')}>
+        {RANGES.map((n) => <button key={n} type="button" aria-pressed={range === n} onClick={() => setRange(n)}>{t('tr2.h.days', { n })}</button>)}
+      </div>
+      {monthButton}
+    </>
+  )
+
+  if (!trades) {
+    return (
+      <>
+        {toolsEl && createPortal(tools, toolsEl)}
+        <div className="dsh-hs-top" aria-busy="true">
+          <div className="dsh-tile dsh-hs-sum"><span className="skeleton" style={{ display: 'block', width: '30%', height: 28 }} /></div>
+          <div className="dsh-tile dsh-hs-sym"><span className="skeleton" style={{ display: 'block', width: '50%', height: 18 }} /></div>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <section className="dsh-tp-hist">
+      {toolsEl && createPortal(tools, toolsEl)}
+      {rows.length === 0 ? (
+        <div className="dsh-tile dsh-tp-empty">
+          <span className="dsh-tp-eic" aria-hidden="true"><Ic n="cal" /></span>
+          <p>{covered ? t('tr2.h.empty') : t('tr2.h.loadingOlder')}</p>
+          {covered && <small>{t('tr2.h.emptyHint')}</small>}
+        </div>
+      ) : (
+        <>
+          <div className="dsh-hs-top">
+            <article className="dsh-tile dsh-hs-sum">
+              <div className="dsh-hs-h">
+                <div>
+                  <p className="dsh-eyebrow">{t('tr2.h.net', { n: range })}</p>
+                  <p className={cls('dsh-hs-big num', toneOf(stats.net))}>{fmtMoney(stats.net, true)}</p>
+                </div>
+                <p className="dsh-hs-wl num">
+                  <span><i className="dsh-k dsh-up" />{t('tr2.h.wins')} <b>{stats.w}</b></span>
+                  <span><i className="dsh-k dsh-down" />{t('tr2.h.losses')} <b>{stats.l}</b></span>
+                  <span>{t('tr2.h.total', { n: stats.n })}</span>
+                </p>
+              </div>
+              <Curve rows={rows} from={from} to={to} />
+              <dl className="dsh-hs-st num">
+                <div><dt>{t('tr2.h.winRate')}</dt><dd>{stats.wr == null ? EMPTY : `${Math.round(stats.wr)}%`}</dd></div>
+                <div><dt>{t('tr2.h.pf')}</dt><dd>{stats.pf == null ? EMPTY : stats.pf.toFixed(2)}</dd></div>
+                <div><dt>{t('tr2.h.avgWin')}</dt><dd>{fmtMoney(stats.avgW)}</dd></div>
+                <div><dt>{t('tr2.h.avgLoss')}</dt><dd>{fmtMoney(stats.avgL == null ? null : Math.abs(stats.avgL))}</dd></div>
+                <div><dt>{t('tr2.h.medHold')}</dt><dd>{stats.med == null ? EMPTY : fmtDurationText(t, stats.med)}</dd></div>
+                <div><dt>{t('tr2.h.fees')}</dt><dd>{fmtMoney(stats.fees, true)}</dd></div>
+              </dl>
+              {!covered && <p className="dsh-hs-note">{t('tr2.h.loadingOlder')}</p>}
+            </article>
+            <article className="dsh-tile dsh-hs-sym">
+              <header className="dsh-tile-h"><h2>{t('tr2.h.bySym')}</h2><span className="dsh-meta">{sym ? <button className="dsh-link" type="button" onClick={() => setSym(null)}>{t('tr2.h.clear')}</button> : t('tr2.h.symHint')}</span></header>
+              <div className="dsh-dv" style={{ '--z': `${(z * 100).toFixed(2)}%` } as CSSProperties}>
+                {bySym.map((s) => {
+                  const k = displaySymbol(s.sym)
+                  return (
+                    <button key={k} type="button" className={cls('dsh-dv-r', sym && sym !== k && 'dsh-off')} aria-pressed={sym === k} onClick={() => setSym((x) => (x === k ? null : k))}>
+                      <span className="dsh-dv-n"><SymbolLogo symbol={s.sym} size={26} /><b>{k}</b></span>
+                      <span className="dsh-dv-b">
+                        {s.net >= 0
+                          ? <i className="dsh-w" style={{ width: `${maxW > 0 ? ((s.net / maxW) * (1 - z) * 100).toFixed(2) : 0}%` }} />
+                          : <i className="dsh-l" style={{ width: `${maxL > 0 ? ((-s.net / maxL) * z * 100).toFixed(2) : 0}%` }} />}
+                      </span>
+                      <span className="dsh-dv-v num"><b className={toneOf(s.net)}>{fmtMoney(s.net, true)}</b><small>{t('tr2.h.symCount', { n: s.n, w: Math.round((s.w / s.n) * 100) })}</small></span>
+                    </button>
+                  )
+                })}
+              </div>
+            </article>
+          </div>
+
+          <header className="dsh-tp-qh dsh-hs-lh">
+            <h2>{t('tr2.h.each')}{sym && <span className="dsh-hs-only"> · {t('tr2.h.onlySym', { sym })}</span>}</h2>
+            <div className="dsh-sgm dsh-sm" role="group" aria-label={t('tr2.h.each')}>
+              {(['all', 'win', 'loss'] as Result[]).map((k) => (
+                <button key={k} type="button" aria-pressed={res === k} onClick={() => setRes(k)}>{k === 'all' ? t('tr2.all') : k === 'win' ? t('tr2.h.wins') : t('tr2.h.losses')}</button>
+              ))}
+            </div>
+          </header>
+          {groups.map((g) => {
+            const sum = g.rows.reduce((s, r) => s + r.net, 0)
+            return (
+              <section key={g.day} className="dsh-hs-day">
+                <header className="dsh-hs-dh"><b>{dayName(g.day)}</b><span>{t('tr2.h.dayCount', { n: g.rows.length })}</span><b className={cls('num', toneOf(sum))}>{fmtMoney(sum, true)}</b></header>
+                <ul>
+                  {g.rows.map((r) => <TradeRow key={r.key} r={r} maxAbs={maxAbs} open={open === r.key} onToggle={() => setOpen((x) => (x === r.key ? null : r.key))} onShare={onShare} />)}
+                </ul>
+              </section>
+            )
+          })}
+          {list.length > limit && (
+            <button className="dsh-tbtn dsh-hs-more" type="button" onClick={() => setLimit((n) => n + PAGE_ROWS)}>{t('tr2.h.more', { n: Math.min(PAGE_ROWS, list.length - limit) })}</button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

@@ -41,16 +41,13 @@ import Toast from '../components/Toast'
 import { useToastState } from '../utils/useToastState'
 import ConfirmModal from '../components/ConfirmModal'
 import Positions2 from '../components/tr2/Positions2'
+import History2 from '../components/tr2/History2'
 import { PositionsStaleBanner, hasStalePositions } from '../components/PositionsLinkNotice'
-import PerformanceSummary from '../components/PerformanceSummary'
-import ClosedTradesList from '../components/ClosedTradesList'
 import type { PositionRow } from '../components/ClosedTradesList'
 import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
 import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard } from '../components/share/cardData'
 import AutoManageCard from '../components/AutoManageCard'
 import OnboardingCard from '../components/OnboardingCard'
-import AccountMast from '../components/AccountMast'
-import { useIsPhone } from '../utils/useMediaQuery'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePartnerBroker } from '../components/PartnerBrokerCard'
 import { symbolMeta } from '../utils/symbolMeta'
@@ -141,14 +138,10 @@ function priceParts(n: number): { int: string; frac: string | null } {
 // tick re-renders they are the same React elements, so React skips them. Cards, summary and
 // equity still read the one live list (this is the only useLivePositions instance), so the
 // three numbers always agree. Close-all state lives here too, since it acts on this list only.
-function LiveBook({ tab, isPhone, accounts, activeAccount, selectedLogin, chooseLogin, brokerName, accountLabel, showToast, tabsNav, onboarding }: {
+function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, tabsNav, onboarding }: {
   tab: OrdersTab
-  isPhone: boolean
-  accounts: MT5Account[]
   activeAccount: MT5Account | undefined
   selectedLogin: string | null
-  chooseLogin: (login: string) => void
-  brokerName: string
   accountLabel: string
   showToast: (msg: string, kind?: 'success' | 'error' | 'info') => void
   tabsNav: ReactNode
@@ -263,19 +256,8 @@ function LiveBook({ tab, isPhone, accounts, activeAccount, selectedLogin, choose
 
   return (
     <>
-      {/* 手机版账户抬头：替代页头药丸 + 账本条，三个页签共用 /
-          phone masthead: replaces the head pills and the ledger strip; shared by all tabs */}
-      {isPhone && activeAccount && tab !== 'positions' && (
-        <AccountMast
-          accounts={accounts}
-          active={activeAccount}
-          onChoose={chooseLogin}
-          floating={posSummary.pnl}
-          equityOf={equityOf}
-          brokerName={brokerName}
-        />
-      )}
-
+      {/* 2.0：账号切换在页签条右边（两个以上才出现），手机也一样；旧的手机账户抬头不再用 /
+          2.0: the account switcher sits in the tab bar on every width; the old phone masthead is gone */}
       {tabsNav}
 
       {tab === 'positions' && (
@@ -416,10 +398,6 @@ export default function OrdersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rememberedLogin])
   const activeAccount = accounts.find((a) => a.login === selectedLogin) ?? accounts[0]
-
-  // 手机 / 桌面渲染不同的账号区与持仓形态（见文件头注释）
-  // Phone and desktop render different account blocks and position shapes (see header comment)
-  const isPhone = useIsPhone()
 
   // 读写都走 safeStorage：裸 localStorage 的属性访问在隐私模式 / 站点数据被禁用
   // 时会抛 SecurityError，而这里的读发生在 useState 的初始化器里（渲染路径上），
@@ -825,6 +803,8 @@ export default function OrdersPage() {
           </button>
         ))}
       </div>
+      {/* 当前页签自己的工具（历史：时间段、月度成绩单）从这里长出来 / the active tab's own tools render here */}
+      <div className="dsh-tp-tools" id="dsh-tp-tools" />
       {/* 账号：两个以上才能切；手机上其余页签还有账户抬头可以切 / accounts: switchable with two or more */}
       {accounts.length > 1 && (
         <div className="dsh-tp-accts" role="tablist" onKeyDown={onRovingKeyDown}>
@@ -860,12 +840,8 @@ export default function OrdersPage() {
 
       <LiveBook
         tab={tab}
-        isPhone={isPhone}
-        accounts={accounts}
         activeAccount={activeAccount}
         selectedLogin={selectedLogin}
-        chooseLogin={chooseLogin}
-        brokerName={brokerName}
         accountLabel={accountLabel}
         showToast={showToast}
         tabsNav={tabsNav}
@@ -893,31 +869,25 @@ export default function OrdersPage() {
           the page head (the discipline score was withdrawn on 2026-09-07) */}
       {tab === 'performance' && (
         <>
-          <PerformanceSummary login={selectedLogin ?? undefined} accountLabel={accountLabel} />
-          {monthVariants.length > 0 && (
-            <div className="mt-3 flex justify-end">
-              <button type="button" onClick={() => setShare({ type: 'C', variants: monthVariants, enhance: monthEnhance })}
-                className="inline-flex items-center gap-1.5 rounded-control bg-prism-600/20 px-3 py-1.5 text-xs font-semibold text-prism-300 transition hover:bg-prism-600/30">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" /><path d="M16 6l-4-4-4 4" /><path d="M12 2v13" /></svg>
-                {t('share.monthButton')}
-              </button>
-            </div>
-          )}
-          <ClosedTradesList
+          {/* 2.0：这段时间（7 / 30 / 90 天）的净盈亏和曲线、品种盈亏、按天分组的每一笔（components/tr2/History2）。
+              2.0: net P/L and curve for the range, P/L by symbol, every trade grouped by day. */}
+          <History2
             trades={visibleTrades}
-            onShare={shareTrade}
-            resetKey={selectedLogin}
-            total={closed.totalPositions}
             hasMore={closed.hasMore}
             loadingMore={closed.loadingMore}
             onLoadMore={closed.loadMore}
+            onShare={shareTrade}
+            resetKey={selectedLogin}
+            monthButton={monthVariants.length > 0 ? (
+              <button type="button" className="dsh-tbtn dsh-sm" onClick={() => setShare({ type: 'C', variants: monthVariants, enhance: monthEnhance })}>
+                {t('share.monthButton')}
+              </button>
+            ) : null}
           />
           <ShareSheet spec={share} onClose={() => setShare(null)} />
         </>
       )}
 
-      {/* 操作记录：只列选中账号的指令，一行一张回执单 /
-          Activity log: scoped to the selected account, one receipt slip per order */}
       {tab === 'activity' && (
         <>
           {/* 筛选条：状态芯片（带计数）+ 品种 + 日期区间 / filter bar */}

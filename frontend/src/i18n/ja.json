@@ -873,6 +873,36 @@
     "confirmLots": "もう一度押して {{n}} ロット決済",
     "volAria": "決済ロット数",
     "detailAria": "選択中の取引",
-    "acctAria": "口座リスク"
+    "acctAria": "口座リスク",
+    "h": {
+      "days": "{{n}}日",
+      "rangeAria": "期間",
+      "net": "直近 {{n}} 日の純損益",
+      "wins": "利益",
+      "losses": "損失",
+      "total": "計 {{n}} 件",
+      "winRate": "勝率",
+      "pf": "損益比",
+      "avgWin": "平均利益",
+      "avgLoss": "平均損失",
+      "medHold": "保有時間の中央値",
+      "fees": "手数料とスワップ",
+      "curveAria": "この期間の累計損益の推移",
+      "dd": "最大ドローダウン {{v}}",
+      "bySym": "銘柄別損益",
+      "symHint": "タップで絞り込み",
+      "symCount": "{{n}} 件 · {{w}}%",
+      "each": "すべての取引",
+      "onlySym": "{{sym}} のみ",
+      "clear": "解除",
+      "today": "今日",
+      "yesterday": "昨日",
+      "dayCount": "{{n}} 件",
+      "empty": "この期間の決済はありません",
+      "emptyHint": "より長い期間を選んでください。決済すると自動で表示されます。",
+      "more": "さらに {{n}} 件",
+      "loadingOlder": "過去の記録を読み込み中…",
+      "rowAria": "{{sym}} の詳細"
+    }
   }
 }

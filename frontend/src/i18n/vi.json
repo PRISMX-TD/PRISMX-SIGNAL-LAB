@@ -873,6 +873,36 @@
     "confirmLots": "Nhấn lần nữa để đóng {{n}} lot",
     "volAria": "Số lot đóng",
     "detailAria": "Giao dịch đã chọn",
-    "acctAria": "Rủi ro tài khoản"
+    "acctAria": "Rủi ro tài khoản",
+    "h": {
+      "days": "{{n}} ngày",
+      "rangeAria": "Khoảng thời gian",
+      "net": "Lãi/lỗ ròng {{n}} ngày qua",
+      "wins": "Lãi",
+      "losses": "Lỗ",
+      "total": "Tổng {{n}} lệnh",
+      "winRate": "Tỷ lệ thắng",
+      "pf": "Tỷ lệ lãi/lỗ",
+      "avgWin": "Lãi trung bình",
+      "avgLoss": "Lỗ trung bình",
+      "medHold": "Thời gian giữ trung vị",
+      "fees": "Phí và swap",
+      "curveAria": "Lãi/lỗ lũy kế trong giai đoạn này",
+      "dd": "Sụt giảm tối đa {{v}}",
+      "bySym": "Lãi/lỗ theo mã",
+      "symHint": "Chạm để lọc",
+      "symCount": "{{n}} lệnh · {{w}}%",
+      "each": "Từng lệnh",
+      "onlySym": "Chỉ {{sym}}",
+      "clear": "Bỏ lọc",
+      "today": "Hôm nay",
+      "yesterday": "Hôm qua",
+      "dayCount": "{{n}} lệnh",
+      "empty": "Không có lệnh đóng trong giai đoạn này",
+      "emptyHint": "Thử khoảng dài hơn; lệnh đã đóng sẽ tự hiện ở đây.",
+      "more": "Hiện thêm {{n}} lệnh",
+      "loadingOlder": "Đang tải các lệnh cũ hơn…",
+      "rowAria": "Chi tiết {{sym}}"
+    }
   }
 }

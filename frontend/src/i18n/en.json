@@ -1104,6 +1104,36 @@
     "confirmLots": "Tap again to close {{n}} lots",
     "volAria": "Lots to close",
     "detailAria": "The selected trade",
-    "acctAria": "Account risk"
+    "acctAria": "Account risk",
+    "h": {
+      "days": "{{n}}D",
+      "rangeAria": "Time range",
+      "net": "Net P/L, last {{n}} days",
+      "wins": "Wins",
+      "losses": "Losses",
+      "total": "{{n}} trades",
+      "winRate": "Win rate",
+      "pf": "Win/loss ratio",
+      "avgWin": "Average win",
+      "avgLoss": "Average loss",
+      "medHold": "Median hold",
+      "fees": "Fees and swap",
+      "curveAria": "Running P/L over this period",
+      "dd": "Max drawdown {{v}}",
+      "bySym": "P/L by symbol",
+      "symHint": "Tap one to filter",
+      "symCount": "{{n}} trades · {{w}}%",
+      "each": "Every trade",
+      "onlySym": "Only {{sym}}",
+      "clear": "Clear",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "dayCount": "{{n}} trades",
+      "empty": "No closed trades in this period",
+      "emptyHint": "Try a longer period; closed trades show up here on their own.",
+      "more": "Show {{n}} more",
+      "loadingOlder": "Loading older trades…",
+      "rowAria": "Details for {{sym}}"
+    }
   }
 }
