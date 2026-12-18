@@ -4,23 +4,37 @@
 //   /forgot-password            → 填邮箱，申请链接
 //   /reset-password?token=...   → 设新密码（邮件里的链接落在这里）
 //
-// 不拆成两个页面，是因为两者共用登录页那套品牌外壳（Aurora 背景 + 左对齐 logo
-// + glass 卡片）。拆开就要么复制一遍外壳、要么再抽一层布局组件，而这两个阶段
-// 是同一条流程的前后两步，放在一起读反而更清楚。
+// 不拆成两个页面，是因为两者共用登录页那套外壳（2.0：立体 K 线背景 + 一块玻璃，见 components/msc2/AuthParts）。
+// 这两个阶段是同一条流程的前后两步，放在一起读反而更清楚。
 //
-// One component on two routes, switching on ?token=. They share the login page's
-// branded shell, and splitting them would mean either duplicating that shell or
-// extracting another layout component for what is really two steps of one flow.
-import { useState, type FormEvent } from 'react'
+// One component on two routes, switching on ?token=. They share the login page's shell (2.0: the 3D-candle backdrop
+// and one glass card); the two stages are steps of one flow and read better together.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../store/auth'
 import { authApi } from '../api/client'
 import { localizeApiError } from '../api/utils'
-import Logo from '../components/Logo'
-import LanguageToggle from '../components/LanguageToggle'
-import AuroraBackground from '../components/AuroraBackground'
+import { currentLang } from '../i18n'
 import { useUrlToken } from '../utils/urlToken'
+import { AuthShell, BackBtn, EyeBtn, Field, GoBtn, InBox, OkMark, PwMeter, mailOk, shake, useCaps, type Msg } from '../components/msc2/AuthParts'
+import type { AuthStageHandle } from '../components/msc2/AuthStage'
+
+// 常见邮箱的网页版：「去邮箱看看」那一步给一颗直接打开的按钮 / webmail for common domains, for the "check your inbox" step
+const BOX: Record<string, [string, string, string]> = {
+  'gmail.com': ['Gmail', 'Gmail', 'https://mail.google.com/'],
+  'googlemail.com': ['Gmail', 'Gmail', 'https://mail.google.com/'],
+  'outlook.com': ['Outlook', 'Outlook', 'https://outlook.live.com/mail/'],
+  'hotmail.com': ['Outlook', 'Outlook', 'https://outlook.live.com/mail/'],
+  'live.com': ['Outlook', 'Outlook', 'https://outlook.live.com/mail/'],
+  'yahoo.com': ['Yahoo Mail', 'Yahoo 邮箱', 'https://mail.yahoo.com/'],
+  'icloud.com': ['iCloud Mail', 'iCloud 邮箱', 'https://www.icloud.com/mail/'],
+  'qq.com': ['QQ Mail', 'QQ 邮箱', 'https://mail.qq.com/'],
+  'foxmail.com': ['QQ Mail', 'QQ 邮箱', 'https://mail.qq.com/'],
+  '163.com': ['163 Mail', '网易邮箱', 'https://mail.163.com/'],
+  '126.com': ['126 Mail', '网易邮箱', 'https://mail.126.com/'],
+}
+const COOL = 60 // 再发一封要等的秒数 / seconds before another link can be requested
 
 export default function ResetPasswordPage() {
   const { t } = useTranslation()
@@ -35,188 +49,198 @@ export default function ResetPasswordPage() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
+  const [msgs, setMsgs] = useState<{ em?: Msg; p1?: Msg; p2?: Msg }>({})
   const [sent, setSent] = useState(false)
+  const [sentAt, setSentAt] = useState(0)
+  const [resent, setResent] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
   const [done, setDone] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [caps, onCaps] = useCaps()
+  const stage = useRef<AuthStageHandle>(null)
+  const boxes = useRef<Record<string, HTMLDivElement | null>>({})
+  const inputs = useRef<Record<string, HTMLInputElement | null>>({})
+
+  // 「再发一封」的倒计时 / countdown for "send another"
+  const left = sent ? Math.max(0, COOL - Math.floor((now - sentAt) / 1000)) : 0
+  useEffect(() => {
+    if (!left) return
+    const id = window.setTimeout(() => setNow(Date.now()), 500)
+    return () => window.clearTimeout(id)
+  }, [left, now])
 
   // 已登录的人不该停在这里——要改密码去账户页，那条路要验旧密码，更合适。
   // Already signed in? Changing a password belongs in the account page, which
   // verifies the old one.
   if (isAuthed) return <Navigate to="/account" replace />
 
-  const requestLink = async (e: FormEvent) => {
-    e.preventDefault()
-    setError('')
+  const bad = (k: 'em' | 'p1' | 'p2', text: ReactNode) => {
+    setMsgs((x) => ({ ...x, [k]: { text } }))
+    shake(boxes.current[k])
+    stage.current?.jolt()
+    inputs.current[k]?.focus()
+  }
+
+  const send = async () => {
     setLoading(true)
     try {
       await authApi.forgotPassword(email.trim())
       // 成功与否都进同一个画面：后端刻意不告诉我们这个邮箱在不在库里，前端
       // 也就没有"这个邮箱没注册"这种话可说。
+      if (sent) setResent(true)
       setSent(true)
+      setSentAt(Date.now())
+      setNow(Date.now())
     } catch (err) {
-      setError(err instanceof Error ? localizeApiError(err.message) : t('auth.resetRequestError'))
+      const text = err instanceof Error ? localizeApiError(err.message) : t('auth.resetRequestError')
+      if (sent) setMsgs({ em: { text } }); else bad('em', text)
     } finally {
       setLoading(false)
     }
   }
+  const requestLink = async (e: FormEvent) => {
+    e.preventDefault()
+    if (loading) return
+    const em = email.trim()
+    if (!em) return bad('em', t('msc2.auth.mailEmpty'))
+    if (!mailOk(em)) return bad('em', t('msc2.auth.mailBad'))
+    setMsgs({})
+    await send()
+  }
 
   const submitNewPassword = async (e: FormEvent) => {
     e.preventDefault()
-    setError('')
+    if (loading) return
+    if (!password) return bad('p1', t('msc2.auth.newPwEmpty'))
+    if (password.length < 8) return bad('p1', t('msc2.auth.pwShort'))
     // 两次不一致在本地就挡下来。这一步后端没有、也不该有——它只收一个密码；
     // "再输一遍"是纯粹的输入防错，属于界面的事。
-    if (password !== confirm) {
-      setError(t('auth.resetMismatch'))
-      return
-    }
+    if (password !== confirm) return bad('p2', t('auth.resetMismatch'))
+    setMsgs({})
     setLoading(true)
     try {
       await authApi.resetPassword(token, password)
       clearToken()
       setDone(true)
     } catch (err) {
-      setError(err instanceof Error ? localizeApiError(err.message) : t('auth.resetError'))
+      // 多半是链接过期或用过了：写在新密码下面，并给一颗「重新申请」/ usually an expired or used link: say so and offer a new one
+      setMsgs({ p1: { text: <>{err instanceof Error ? localizeApiError(err.message) : t('auth.resetError')}<Link to="/forgot-password">{t('msc2.auth.newLink')}</Link></> } })
+      shake(boxes.current.p1)
+      stage.current?.jolt()
     } finally {
       setLoading(false)
     }
   }
 
-  return (
-    <div className="relative min-h-screen bg-base">
-      <AuroraBackground />
-      <div className="absolute right-4 top-4 z-20">
-        <LanguageToggle />
-      </div>
-      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md">
-          <div className="mb-8">
-            <Logo size={44} />
-            <h1 className="mt-5 font-display-xl text-[2rem] text-white">Signal Lab</h1>
-            <p className="mt-1.5 text-xs font-medium text-neutral-500">by PRISMX</p>
-          </div>
+  const domain = (email.split('@')[1] || '').trim().toLowerCase()
+  const box = BOX[domain]
+  const zh = currentLang() === 'zh'
+  const view = done ? 'done' : sent ? 'sent' : token ? 'reset' : 'forgot'
 
-          <div className="glass animate-fade-in-up p-6">
-            {/* 阶段三：改完了 */}
-            {done ? (
-              <>
-                <h2 className="font-display text-lg font-semibold text-neutral-100">{t('auth.resetDoneTitle')}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-400">{t('auth.resetDoneBody')}</p>
-                <Link to="/login" className="btn btn-primary mt-5 w-full">{t('auth.login')}</Link>
-              </>
-            ) : sent ? (
-              /* 阶段二：申请过了。这里的措辞必须和后端一样含糊——说成「已发送到
-                 你的邮箱」会变相确认这个邮箱是注册用户。 */
-              <>
-                <h2 className="font-display text-lg font-semibold text-neutral-100">{t('auth.resetSentTitle')}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-400">{t('auth.resetSentBody')}</p>
-                <p className="mt-3 text-xs leading-relaxed text-neutral-500">{t('auth.resetSentHint')}</p>
-                <Link to="/login" className="btn btn-ghost mt-5 w-full">{t('auth.backToLogin')}</Link>
-              </>
-            ) : token ? (
-              /* 阶段 1b：邮件链接落地，设新密码 */
-              <>
-                <h2 className="font-display text-lg font-semibold text-neutral-100">{t('auth.resetTitle')}</h2>
-                <p className="mt-2 mb-5 text-sm leading-relaxed text-neutral-400">{t('auth.resetSubtitle')}</p>
-                <form onSubmit={submitNewPassword} className="space-y-4">
-                  <div>
-                    <label className="label" htmlFor="reset-password">{t('auth.newPassword')}</label>
-                    <div className="relative">
-                      <input
-                        id="reset-password"
-                        className="input pr-11"
-                        type={showPassword ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        minLength={8}
-                        maxLength={128}
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={t('auth.passwordPlaceholder')}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300"
-                        aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                      >
-                        {showPassword ? (
-                          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-4.803m5.596-3.856a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
-                          </svg>
-                        ) : (
-                          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                          </svg>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="reset-confirm">{t('auth.confirmPassword')}</label>
-                    <input
-                      id="reset-confirm"
-                      className="input"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      minLength={8}
-                      maxLength={128}
-                      required
-                      value={confirm}
-                      onChange={(e) => setConfirm(e.target.value)}
-                      placeholder={t('auth.passwordPlaceholder')}
-                    />
-                  </div>
-                  {error && (
-                    <div className="rounded-lg border border-down/40 bg-down/10 px-3 py-2 text-sm text-down" role="alert">
-                      {error}
-                    </div>
-                  )}
-                  <button type="submit" disabled={loading} className="btn btn-primary w-full">
-                    {loading ? t('common.loading') : t('auth.resetSubmit')}
-                  </button>
-                </form>
-                <Link to="/login" className="mt-4 block text-center text-xs text-neutral-500 hover:text-neutral-300">
-                  {t('auth.backToLogin')}
-                </Link>
-              </>
-            ) : (
-              /* 阶段 1a：申请链接 */
-              <>
-                <h2 className="font-display text-lg font-semibold text-neutral-100">{t('auth.forgotTitle')}</h2>
-                <p className="mt-2 mb-5 text-sm leading-relaxed text-neutral-400">{t('auth.forgotSubtitle')}</p>
-                <form onSubmit={requestLink} className="space-y-4">
-                  <div>
-                    <label className="label" htmlFor="reset-email">{t('auth.email')}</label>
-                    <input
-                      id="reset-email"
-                      className="input"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder={t('auth.emailPlaceholder')}
-                    />
-                  </div>
-                  {error && (
-                    <div className="rounded-lg border border-down/40 bg-down/10 px-3 py-2 text-sm text-down" role="alert">
-                      {error}
-                    </div>
-                  )}
-                  <button type="submit" disabled={loading} className="btn btn-primary w-full">
-                    {loading ? t('common.loading') : t('auth.forgotSubmit')}
-                  </button>
-                </form>
-                <Link to="/login" className="mt-4 block text-center text-xs text-neutral-500 hover:text-neutral-300">
-                  {t('auth.backToLogin')}
-                </Link>
-              </>
-            )}
-          </div>
+  return (
+    <AuthShell viewKey={view} stageRef={stage}>
+      {done ? (
+        // 阶段三：改完了 / stage three: done
+        <div>
+          <OkMark />
+          <h1 tabIndex={-1}>{t('auth.resetDoneTitle')}</h1>
+          <p>{t('auth.resetDoneBody')}</p>
+          <Link to="/login" className="dsh-btn dsh-primary dsh-au-go">{t('auth.goToLogin')}</Link>
         </div>
-      </div>
-    </div>
+      ) : sent ? (
+        // 阶段二：申请过了。这里的措辞必须和后端一样含糊——说成「已发送到你的邮箱」会变相确认这个邮箱是注册用户。
+        // Stage two: requested. Wording stays as vague as the backend's, or it would confirm the address is registered.
+        <div>
+          <BackBtn to="/login">{t('auth.login')}</BackBtn>
+          <h1 tabIndex={-1}>{t('auth.resetSentTitle')}</h1>
+          <p>{t('auth.resetSentBody')}</p>
+          {box && <a className="dsh-au-b2 dsh-au-box" href={box[2]} target="_blank" rel="noopener noreferrer">{t('msc2.auth.openBox', { box: zh ? box[1] : box[0] })}</a>}
+          <div className="dsh-au-why">{t('auth.resetSentHint')}</div>
+          {msgs.em ? <p className="dsh-au-mini dsh-au-warn" role="alert">{msgs.em.text}</p> : resent && <p className="dsh-au-mini" role="status">{t('msc2.auth.resent')}</p>}
+          <p className="dsh-au-mini">
+            <button className="dsh-au-a" type="button" disabled={left > 0 || loading} onClick={() => void send()}>
+              {loading ? t('msc2.auth.sending') : left > 0 ? t('emailVerify.resendIn', { s: left }) : t('msc2.auth.resend')}
+            </button>
+          </p>
+        </div>
+      ) : token ? (
+        // 阶段 1b：邮件链接落地，设新密码 / stage 1b: the mail link landed, set a new password
+        <form onSubmit={submitNewPassword} noValidate>
+          <h1 tabIndex={-1}>{t('auth.resetTitle')}</h1>
+          <p>{t('auth.resetSubtitle')}</p>
+          <div className="dsh-au-sp1" />
+          <Field id="reset-password" label={t('auth.newPassword')} msg={msgs.p1 ?? (caps ? { text: t('msc2.auth.caps'), plain: true } : null)}>
+            <InBox ref={(el) => { boxes.current.p1 = el }} bad={!!msgs.p1}>
+              <input
+                ref={(el) => { inputs.current.p1 = el }}
+                id="reset-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                maxLength={128}
+                placeholder=" "
+                value={password}
+                readOnly={loading}
+                aria-invalid={!!msgs.p1 || undefined}
+                aria-describedby="e-reset-password"
+                onChange={(e) => { setPassword(e.target.value); if (msgs.p1) setMsgs((x) => ({ ...x, p1: null })) }}
+                onKeyUp={onCaps}
+              />
+              <EyeBtn shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />
+            </InBox>
+            <PwMeter value={password} />
+          </Field>
+          <Field id="reset-confirm" label={t('auth.confirmPassword')} msg={msgs.p2}>
+            <InBox ref={(el) => { boxes.current.p2 = el }} bad={!!msgs.p2}>
+              <input
+                ref={(el) => { inputs.current.p2 = el }}
+                id="reset-confirm"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                maxLength={128}
+                placeholder=" "
+                value={confirm}
+                readOnly={loading}
+                aria-invalid={!!msgs.p2 || undefined}
+                aria-describedby="e-reset-confirm"
+                onChange={(e) => { setConfirm(e.target.value); if (msgs.p2) setMsgs((x) => ({ ...x, p2: null })) }}
+                onKeyUp={onCaps}
+              />
+            </InBox>
+          </Field>
+          <GoBtn busy={loading} busyText={t('msc2.auth.saving')}>{t('auth.resetSubmit')}</GoBtn>
+          <p className="dsh-au-mini"><Link className="dsh-au-a" to="/login">{t('auth.backToLogin')}</Link></p>
+        </form>
+      ) : (
+        // 阶段 1a：申请链接 / stage 1a: request a link
+        <form onSubmit={requestLink} noValidate>
+          <BackBtn to="/login">{t('auth.login')}</BackBtn>
+          <h1 tabIndex={-1}>{t('auth.forgotTitle')}</h1>
+          <p>{t('auth.forgotSubtitle')}</p>
+          <div className="dsh-au-sp1" />
+          <Field id="reset-email" label={t('auth.email')} msg={msgs.em}>
+            <InBox ref={(el) => { boxes.current.em = el }} bad={!!msgs.em}>
+              <input
+                ref={(el) => { inputs.current.em = el }}
+                id="reset-email"
+                type="email"
+                name="email"
+                autoComplete="username"
+                inputMode="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder={t('auth.emailPlaceholder')}
+                value={email}
+                readOnly={loading}
+                aria-invalid={!!msgs.em || undefined}
+                aria-describedby="e-reset-email"
+                onChange={(e) => { setEmail(e.target.value); if (msgs.em) setMsgs({}) }}
+              />
+            </InBox>
+          </Field>
+          <GoBtn busy={loading} busyText={t('msc2.auth.sending')}>{t('auth.forgotSubmit')}</GoBtn>
+        </form>
+      )}
+    </AuthShell>
   )
 }
+

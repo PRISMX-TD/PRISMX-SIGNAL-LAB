@@ -101,21 +101,20 @@ export function useGuestPreviewData(onUnavailable: () => void): GuestPreviewPayl
   return data
 }
 
-// 时段胜率卡的策略分析：只取一次（它比实时快照大得多）。未取到前是 undefined——
-// SessionWinrateCard 收到 undefined 会自己去请求需要登录的接口，所以这里先给 null（空态）。
-// The session card's analysis, fetched once (far larger than the live snapshot). Starts as null
-// rather than undefined: SessionWinrateCard treats undefined as "fetch it yourself", and that
-// endpoint needs a session.
-export function useGuestAnalysis(): AdminStrategyWinRate | null {
-  const [data, setData] = useState<AdminStrategyWinRate | null>(null)
+// 时段胜率卡的策略分析：只取一次（它比实时快照大得多）。loading 在请求结束（成功或失败）后变 false，
+// 卡片据此在「加载中」和空态之间切换；失败就是空态，不去碰要登录的接口。
+// The session card's analysis, fetched once (far larger than the live snapshot). loading turns false once the
+// request settles, so the tile shows either the data or its empty state; never the signed-in endpoint.
+export function useGuestAnalysis(): { data: AdminStrategyWinRate | null; loading: boolean } {
+  const [st, setSt] = useState<{ data: AdminStrategyWinRate | null; loading: boolean }>({ data: null, loading: true })
   useEffect(() => {
     let alive = true
     publicGetJson<AdminStrategyWinRate>('/public/preview/analysis')
-      .then((r) => { if (alive) setData(r) })
-      .catch(() => {})
+      .then((r) => { if (alive) setSt({ data: r, loading: false }) })
+      .catch(() => { if (alive) setSt({ data: null, loading: false }) })
     return () => { alive = false }
   }, [])
-  return data
+  return st
 }
 
 // 公开比赛 → 走马灯 / 顶栏徽标要的形状。匿名选手的名字由调用方给。

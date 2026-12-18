@@ -1,21 +1,31 @@
 // 登录/注册页 / Login & register page
-import { useEffect, useState, type FormEvent } from 'react'
+//
+// 2.0（样稿 03 页面样稿/登录注册.html）：登录和注册是同一张表，切过去时邮箱、密码留在原位，只有注册多出来的
+// 那几行（密码强度、手机号、条款）长出来。背景是一条走到止盈的立体 K 线；注册时左边写着免费能用什么。
+// 出错写在那一格下面、用人话，并且给一个能按的（改正邮箱、去登录、复制网址）。
+// 2.0: login and register share one form — switching keeps email and password, only the register rows grow in.
+// Errors sit under the field they belong to, in plain words, with something to press.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Navigate, useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { useAuth } from '../store/auth'
 import { localizeApiError } from '../api/utils'
 import { inviteApi, readRef } from '../api/client'
-import { postAuthDestination, resumeCompIntent } from '../utils/compIntent'
+import { postAuthDestination, readCompIntent, resumeCompIntent } from '../utils/compIntent'
 import { isInAppBrowser } from '../utils/inAppBrowser'
 import { suggestEmailFix } from '../utils/emailTypo'
-import Logo from '../components/Logo'
-import LanguageToggle from '../components/LanguageToggle'
-import AuroraBackground from '../components/AuroraBackground'
 import GoogleLoginButton from '../components/GoogleLoginButton'
-import PhoneField, { dialCodeOf, type PhoneValue } from '../components/PhoneField'
+import Ic from '../components/dash2/Ic'
+import { dialCodeOf } from '../components/PhoneField'
 import { DEFAULT_DIAL_ISO } from '../data/dialCodes'
 import { trackSignupFromHome } from '../guest/homeMode'
-import { BackChevron } from '../components/PageHead'
+import {
+  AuthNote, AuthPhone, AuthShell, EyeBtn, Field, FieldMsg, GiftIc, GoBtn, Grow, InBox, PwMeter, TrophyIc,
+  legalPath, mailOk, shake, useCaps, type Msg, type PhoneVal,
+} from '../components/msc2/AuthParts'
+import type { AuthStageHandle } from '../components/msc2/AuthStage'
+
+type Key = 'em' | 'pw' | 'ph' | 'gg'
 
 export default function LoginPage() {
   const { t } = useTranslation()
@@ -26,16 +36,19 @@ export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'register'>(
     params.get('mode') === 'register' ? 'register' : 'login',
   )
+  const reg = mode === 'register'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [phone, setPhone] = useState<PhoneValue>({ iso: DEFAULT_DIAL_ISO, national: '' })
-  const [error, setError] = useState('')
-  // 注册邮箱域名拼错时改正后的写法（gamil.com → gmail.com），错误框里给一键改正。
-  // The corrected address for a misspelled sign-up domain; the error box offers a one-tap fix.
-  const [emailFix, setEmailFix] = useState<string | null>(null)
-  const [maybeExists, setMaybeExists] = useState(false)
+  const [phone, setPhone] = useState<PhoneVal>({ iso: DEFAULT_DIAL_ISO, national: '' })
+  // 每一格下面那句话 / the line under each field
+  const [msgs, setMsgs] = useState<Partial<Record<Key, Msg>>>({})
   const [loading, setLoading] = useState(false)
+  const [caps, onCaps] = useCaps()
+  const [copied, setCopied] = useState(false)
+  const stage = useRef<AuthStageHandle>(null)
+  const boxes = useRef<Partial<Record<Key, HTMLDivElement | null>>>({})
+  const inputs = useRef<Partial<Record<Key, HTMLInputElement | null>>>({})
 
   // 邀请链接送的试用天数；null = 没有或查不到，一律不显示横幅。
   // 只在注册页签查：登录页签展示"注册送礼"是噪音，且多打一个请求。
@@ -67,6 +80,14 @@ export default function LoginPage() {
   // Google refuses sign-in inside social in-app browsers: hide the button and point to a real
   // browser. Decided once per mount.
   const [inAppBrowser] = useState(isInAppBrowser)
+  // 从比赛页来的（存着报名意图）：登录 / 注册后直接回比赛 / arriving from a competition: we go back there afterwards
+  const [fromComp] = useState(() => !!readCompIntent())
+  // 有鼠标的设备：进来光标就在邮箱里（手机上不自动弹键盘）/ pointer devices start in the email box; phones don't pop the keyboard
+  useEffect(() => {
+    if (!window.matchMedia('(hover: hover)').matches) return
+    const id = window.setTimeout(() => { const i = inputs.current.em; if (i && !i.value && document.activeElement === document.body) i.focus({ preventScroll: true }) }, 500)
+    return () => window.clearTimeout(id)
+  }, [])
 
   // 已登录直接重定向；渲染期间调用 navigate 是反模式 / declarative redirect
   // 目的地必须与下面提交成功后的 navigate() 完全一致（postAuthDestination）：登录成功时
@@ -80,29 +101,57 @@ export default function LoginPage() {
   // this is exactly /dashboard.
   if (isAuthed) return <Navigate to={postAuthDestination(user)} replace />
 
+  const say = (k: Key, m: Msg) => setMsgs((x) => ({ ...x, [k]: m }))
+  // 出错：写在那一格下面、那一格抖一下、背景跟着顿一下、光标回到那一格
+  // an error: write it under the field, shake the box, jolt the backdrop, focus the field
+  const bad = (k: Key, text: ReactNode) => {
+    say(k, { text })
+    shake(boxes.current[k])
+    stage.current?.jolt()
+    inputs.current[k]?.focus()
+  }
+  const switchTo = (m: 'login' | 'register') => {
+    if (m === mode || loading) return
+    setMode(m)
+    setMsgs({})
+  }
+  // 邮箱写法：填完离开那一格才检查，边打边报错太吵 / email shape is checked on leaving the field, not per keystroke
+  const typoMsg = (fix: string): Msg => ({
+    text: <>{t('auth.emailTypo', { suggestion: fix })}<button type="button" onClick={() => { setEmail(fix); say('em', null); inputs.current[password ? 'ph' : 'pw']?.focus() }}>{t('auth.emailTypoFix', { suggestion: fix })}</button></>,
+  })
+  const onEmailBlur = () => {
+    const v = email.trim()
+    if (!v || loading) return
+    if (!mailOk(v)) { say('em', { text: t('msc2.auth.mailBad') }); return }
+    const fix = reg ? suggestEmailFix(v) : null
+    if (fix) say('em', typoMsg(fix))
+  }
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    setError('')
-    setEmailFix(null)
-    setMaybeExists(false)
+    if (loading) return
+    const em = email.trim()
+    if (!em) return bad('em', t('msc2.auth.mailEmpty'))
+    if (!mailOk(em)) return bad('em', t('msc2.auth.mailBad'))
     // 域名拼错直接拦下，不发请求：拼错的地址收不到验证信，注册了也是死号。后端同一套
     // 规则兜底（老 App 包），这里只是能用界面语言说清楚、并给一键改正。
     // A misspelled domain is stopped here without a request: it can never receive
     // the verification mail. The backend enforces the same rule (old app bundles);
     // this just says it in the UI language and offers a one-tap fix.
-    if (mode === 'register') {
-      const fix = suggestEmailFix(email)
-      if (fix) {
-        setEmailFix(fix)
-        setError(t('auth.emailTypo', { suggestion: fix }))
-        return
-      }
+    if (reg) {
+      const fix = suggestEmailFix(em)
+      if (fix) { say('em', typoMsg(fix)); shake(boxes.current.em); stage.current?.jolt(); return }
     }
+    if (!password) return bad('pw', t('msc2.auth.pwEmpty'))
+    // 注册要求密码至少 8 位（与后端一致）/ registration requires ≥8 chars (matches the backend)
+    if (reg && password.length < 8) return bad('pw', t('msc2.auth.pwShort'))
+    if (reg && !phone.national.replace(/\D/g, '')) return bad('ph', t('msc2.auth.phoneEmpty'))
+    setMsgs({})
     setLoading(true)
     try {
       const u = mode === 'login'
-        ? await login(email, password)
-        : await register(email, password, dialCodeOf(phone.iso), phone.national)
+        ? await login(em, password)
+        : await register(em, password, dialCodeOf(phone.iso), phone.national)
       // 首页漏斗：注册成功记到「最近一次从首页进来时的模式」上（见 guest/homeMode.ts）。
       // Home funnel: a sign-up counts toward the mode of the latest home visit.
       if (mode === 'register') trackSignupFromHome()
@@ -117,10 +166,14 @@ export default function LoginPage() {
       // previous attempt actually succeeded but the response was lost (a user got stuck this way
       // on 2026-12-01), so say it may already exist and offer a one-tap switch to sign-in.
       if (mode === 'register' && err instanceof Error && err.message.startsWith('无法完成注册')) {
-        setMaybeExists(true)
-        setError(t('auth.registerMaybeExists'))
+        bad('em', <>{t('auth.registerMaybeExists')}<button type="button" onClick={() => switchTo('login')}>{t('auth.goToLogin')}</button></>)
       } else {
-        setError(err instanceof Error ? localizeApiError(err.message) : t('auth.errorFailed'))
+        // 其余（密码不对、试太多次、断网……）写在最后一格下面 / anything else goes under the last field
+        const k: Key = reg ? 'ph' : 'pw'
+        say(k, { text: err instanceof Error ? localizeApiError(err.message) : t('auth.errorFailed') })
+        shake(boxes.current[k])
+        stage.current?.jolt()
+        if (!reg) inputs.current.pw?.select()
       }
     } finally {
       setLoading(false)
@@ -128,7 +181,7 @@ export default function LoginPage() {
   }
 
   const onGoogleCredential = async (credential: string) => {
-    setError('')
+    say('gg', null)
     setLoading(true)
     try {
       const u = await loginWithGoogle(credential)
@@ -137,238 +190,148 @@ export default function LoginPage() {
       if (u.needsPhone) trackSignupFromHome()
       if (!resumeCompIntent(navigate, u)) navigate('/dashboard', { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? localizeApiError(err.message) : t('auth.googleError'))
+      say('gg', { text: err instanceof Error ? localizeApiError(err.message) : t('auth.googleError') })
     } finally {
       setLoading(false)
     }
   }
 
+  const copyUrl = () => {
+    const done = () => setCopied(true)
+    try { void navigator.clipboard?.writeText(window.location.href).then(done, done) } catch { done() }
+  }
+
+  // 密码格下面：出错优先，其次大写锁定 / under the password: an error first, else the Caps Lock note
+  const pwMsg = msgs.pw ?? (caps ? { text: t('msc2.auth.caps'), plain: true } : null)
+
+  const perks = (
+    <>
+      <h2>{t('msc2.auth.free')}</h2>
+      <ul className="dsh-au-fr">
+        {(['f1', 'f2', 'f3'] as const).map((k) => <li key={k}><Ic n="check" /><span>{t(`msc2.auth.${k}`)}</span></li>)}
+      </ul>
+    </>
+  )
+
   return (
-    <div className="relative min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] overflow-hidden">
-      <AuroraBackground />
-
-      {/* top-[calc(1rem+env(safe-area-inset-top))]：这个容器是 min-h-[100dvh] 从物理
-          屏幕顶部起算，固定 top-4 会被 iOS 刘海/灵动岛盖住、点击被系统截获
-          （用户反馈的"顶部按键按不了"就是这个）。
-          top-[calc(1rem+env(safe-area-inset-top))]: this container spans from the
-          physical screen top, so a bare top-4 sits under the iOS notch/Dynamic
-          Island and taps get swallowed by the system — this is the "top buttons
-          don't respond" report. */}
-      <div className="absolute left-4 top-[calc(1rem+env(safe-area-inset-top))] z-20">
-        <Link to="/" className="chip transition hover:border-prism-500/50 hover:text-neutral-100">
-          <BackChevron /> Signal Lab
-        </Link>
-      </div>
-      <div className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] z-20">
-        <LanguageToggle />
-      </div>
-
-      <div className="relative z-10 flex min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] items-center justify-center px-4">
-        <div className="w-full max-w-md">
-          {/* 品牌区改为左对齐。登录页此前是「居中 logo + 居中渐变标题 + 居中副标 +
-              居中卡片」的四层同轴堆叠——这正是被反复点名的居中英雄模板。左对齐之后
-              标题与下方表单的 label 共用同一条左基线，眼睛从品牌读到第一个输入框
-              是一条直线，而不是先回到中轴再折返。
-              Logo 上原本挂着一层 16px 紫色 drop-shadow 光晕，与全站去发光的方向直接
-              冲突，已移除。
-              The brand block is now left-aligned. This page used to stack a centred
-              logo, a centred gradient headline, a centred subtitle and a centred card
-              on one axis — the centred-hero template. Left-aligned, the headline
-              shares a left baseline with the form labels below it, so the eye travels
-              from brand to first input in a straight line instead of returning to the
-              centre axis and back out.
-              The 16px violet drop-shadow halo on the logo contradicted the system-wide
-              removal of glow and is gone. */}
-          <div className="mb-8">
-            <Logo size={44} />
-            <h1 className="mt-5 font-display-xl text-[2rem] text-white">Signal Lab</h1>
-            <p className="mt-1.5 text-xs font-medium text-neutral-500">by PRISMX</p>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-neutral-400">{t('auth.tagline')}</p>
-          </div>
-
-          <div className="glass animate-fade-in-up p-6">
-            {/* 登录/注册切换沿用全站分段控制器的形状与尺寸（.seg），不再是这一页
-                独有的一套写法。选中态是实色紫、无外发光阴影。
-                The login/register switch now uses the app-wide segmented control's
-                shape and metrics (.seg) instead of a one-off implementation on this
-                page. The selected state is flat violet with no glow shadow. */}
-            <div className="seg mb-5 w-full">
-              <button
-                onClick={() => setMode('login')}
-                className={`flex-1 ${mode === 'login' ? 'on' : ''}`}
-              >
-                {t('auth.loginTitle')}
-              </button>
-              <button
-                onClick={() => setMode('register')}
-                className={`flex-1 ${mode === 'register' ? 'on' : ''}`}
-              >
-                {t('auth.registerTitle')}
-              </button>
-            </div>
-
-            {/* 邀请试用横幅的三处硬编码 #E0A83C 换成 tailwind 的 gold 键（读
-                tokens.css 的 --gold-rgb，见 tailwind.config.js）。同一个金色在站内
-                还有别的出处，写死十六进制意味着改主题时这一块会被落下。
-                The invite-trial banner's three hard-coded #E0A83C values become
-                tailwind's gold key (reading --gold-rgb from tokens.css, see
-                tailwind.config.js). The same gold appears elsewhere on the site,
-                and a literal hex here is the block left behind when the theme
-                moves. */}
-            {mode === 'register' && inviteTrialDays !== null && (
-              <div className="mb-4 flex items-center gap-2 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2.5 text-sm font-semibold text-gold">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
-                </svg>
-                {t('auth.inviteTrialBanner', { days: inviteTrialDays })}
-              </div>
-            )}
-
-            <form onSubmit={onSubmit} className="space-y-4">
-              <div>
-                <label className="label" htmlFor="login-email">{t('auth.email')}</label>
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  className="input"
-                  placeholder={t('auth.emailPlaceholder')}
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value)
-                    if (emailFix) {
-                      setEmailFix(null)
-                      setError('')
-                    }
-                  }}
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="login-password">{t('auth.password')}</label>
-                <div className="relative">
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    // 登录填已存的密码、注册生成新密码：密码管理器靠这个区分「填」还是「建议新密码」。
-                    // Sign-in fills a saved password, sign-up suggests a new one: password managers
-                    // tell the two apart by this token.
-                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                    // 注册要求密码至少 8 位（与后端一致）；不加限制时短密码会被
-                    // 后端 422 拒绝，错误信息还会显示得很难懂。
-                    // Registration requires ≥8 chars (matches the backend);
-                    // without this a short password is rejected by the backend
-                    // 422 with a hard-to-read message.
-                    minLength={mode === 'register' ? 8 : undefined}
-                    className="input pr-10"
-                    placeholder={t('auth.passwordPlaceholder')}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-200 transition"
-                    title={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                    aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                  >
-                    {showPassword ? (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-4.803m5.596-3.856a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
-                      </svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* 手机号：仅注册时出现且必填。放在密码之后——注册表单的字段顺序
-                  应该跟用户的心理预期一致（先账号密码，再联系方式）。
-                  Phone: register-only and required, placed after the password so
-                  the field order matches what a signup form is expected to ask. */}
-              {mode === 'register' && (
-                <PhoneField value={phone} onChange={setPhone} />
-              )}
-
-              {error && (
-                <div className="rounded-lg border border-down/40 bg-down/10 px-3 py-2 text-sm text-down" role="alert">
-                  {error}
-                  {emailFix && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail(emailFix)
-                        setEmailFix(null)
-                        setError('')
-                      }}
-                      className="mt-1.5 block break-all text-left font-semibold underline underline-offset-2 hover:opacity-80"
-                    >
-                      {t('auth.emailTypoFix', { suggestion: emailFix })}
-                    </button>
-                  )}
-                  {maybeExists && mode === 'register' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('login')
-                        setMaybeExists(false)
-                        setError('')
-                      }}
-                      className="mt-1.5 block text-left font-semibold underline underline-offset-2 hover:opacity-80"
-                    >
-                      {t('auth.goToLogin')}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <button type="submit" disabled={loading} className="btn btn-primary w-full">
-                {loading ? t('common.loading') : mode === 'login' ? t('auth.login') : t('auth.register')}
-              </button>
-
-              {/* 只在登录模式下出现：注册表单里放「忘记密码」没有意义，还会让
-                  刚要注册的人以为自己曾经注册过。
-                  Login mode only — a "forgot password" link on a signup form is
-                  meaningless and makes a new user wonder if they already have an
-                  account. */}
-              {mode === 'login' && (
-                <Link
-                  to="/forgot-password"
-                  className="block text-center text-xs text-neutral-500 transition-colors hover:text-neutral-300"
-                >
-                  {t('auth.forgotLink')}
-                </Link>
-              )}
-            </form>
-
-            {inAppBrowser ? (
-              // 内置浏览器：不渲染 GoogleLoginButton（连 GIS 脚本都不加载），只给一句去浏览器打开的提示。
-              // In-app browser: no GoogleLoginButton (the GIS script never loads), just the hint.
-              <p
-                role="note"
-                className="mt-5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm leading-relaxed text-neutral-300"
-              >
-                {t('auth.inAppBrowserHint')}
-              </p>
-            ) : (
-              <>
-                <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-white/10" />
-                  <span className="text-xs text-neutral-500">{t('auth.or')}</span>
-                  <span className="h-px flex-1 bg-white/10" />
-                </div>
-
-                <GoogleLoginButton onCredential={onGoogleCredential} onError={setError} />
-              </>
-            )}
-          </div>
+    <AuthShell hero={reg ? 'free' : 'none'} heroContent={perks} heroKey="free" viewKey="form" stageRef={stage}>
+      <form onSubmit={onSubmit} noValidate>
+        <h1 className="sr-only">{reg ? t('auth.registerTitle') : t('auth.loginTitle')}</h1>
+        {/* 登录 / 注册切换：全站分段控制器（.dsh-sgm），这里撑满一行 / the app-wide segmented control, full width here */}
+        <div className="dsh-sgm dsh-au-sg" role="group" aria-label={`${t('auth.login')} / ${t('auth.register')}`}>
+          <button type="button" aria-pressed={!reg} onClick={() => switchTo('login')}>{t('auth.login')}</button>
+          <button type="button" aria-pressed={reg} onClick={() => switchTo('register')}>{t('auth.register')}</button>
         </div>
-      </div>
-    </div>
+
+        {/* 一行提醒：邀请链接送 PRO（只在注册）、从比赛来 / notes: invite trial (register only), coming from a competition */}
+        {reg && inviteTrialDays !== null ? (
+          <AuthNote gift icon={<GiftIc />}>{t('auth.inviteTrialBanner', { days: inviteTrialDays })}</AuthNote>
+        ) : fromComp ? (
+          <AuthNote icon={<TrophyIc />}><Trans i18nKey={reg ? 'msc2.auth.noteCompReg' : 'msc2.auth.noteComp'} components={{ b: <b /> }} /></AuthNote>
+        ) : null}
+
+        <Field id="login-email" label={t('auth.email')} msg={msgs.em}>
+          <InBox ref={(el) => { boxes.current.em = el }} bad={!!msgs.em}>
+            <input
+              ref={(el) => { inputs.current.em = el }}
+              id="login-email"
+              type="email"
+              name="email"
+              autoComplete="username"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={t('auth.emailPlaceholder')}
+              value={email}
+              readOnly={loading}
+              aria-invalid={!!msgs.em || undefined}
+              aria-describedby="e-login-email"
+              onChange={(e) => { setEmail(e.target.value); if (msgs.em) say('em', null) }}
+              onBlur={onEmailBlur}
+            />
+          </InBox>
+        </Field>
+
+        <Field
+          id="login-password"
+          label={t('auth.password')}
+          msg={pwMsg}
+          // 只在登录时出现：注册表单里放「忘记密码」没有意义，还会让刚要注册的人以为自己曾经注册过。
+          // Login only: on a sign-up form it is meaningless and makes a new user wonder if they already have an account.
+          extra={!reg && <Link className="dsh-au-a" to="/forgot-password">{t('auth.forgotLink')}</Link>}
+        >
+          <InBox ref={(el) => { boxes.current.pw = el }} bad={!!msgs.pw}>
+            <input
+              ref={(el) => { inputs.current.pw = el }}
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              // 登录填已存的密码、注册生成新密码：密码管理器靠这个区分「填」还是「建议新密码」。
+              // Sign-in fills a saved password, sign-up suggests a new one: password managers
+              // tell the two apart by this token.
+              autoComplete={reg ? 'new-password' : 'current-password'}
+              placeholder=" "
+              value={password}
+              readOnly={loading}
+              aria-invalid={!!msgs.pw || undefined}
+              aria-describedby="e-login-password"
+              onChange={(e) => { setPassword(e.target.value); if (msgs.pw) say('pw', null) }}
+              onKeyUp={onCaps}
+            />
+            <EyeBtn shown={showPassword} onToggle={() => { setShowPassword((v) => !v); inputs.current.pw?.focus() }} />
+          </InBox>
+          <Grow on={reg}><PwMeter value={password} /></Grow>
+        </Field>
+
+        {/* 手机号：仅注册时出现且必填。放在密码之后——先账号密码，再联系方式。
+            Phone: register-only and required, after the password (account first, then contact). */}
+        <Grow on={reg}>
+          <div className="dsh-au-f1">
+            <div className="dsh-au-l"><label htmlFor="login-phone">{t('auth.phone')}</label></div>
+            <div ref={(el) => { boxes.current.ph = el?.firstElementChild as HTMLDivElement | null }}>
+              <AuthPhone id="login-phone" value={phone} onChange={(v) => { setPhone(v); if (msgs.ph) say('ph', null) }} bad={!!msgs.ph} describedBy="e-login-phone login-phone-hint" />
+            </div>
+            <FieldMsg id="login-phone" msg={msgs.ph ?? null} />
+            <p className="dsh-au-hint" id="login-phone-hint">{t('auth.phoneHint')}</p>
+          </div>
+        </Grow>
+
+        <GoBtn busy={loading} busyText={reg ? t('msc2.auth.ing2') : t('msc2.auth.ing')}>{reg ? t('msc2.auth.goReg') : t('auth.login')}</GoBtn>
+
+        {/* 注册即同意条款（在新标签页打开，填了一半的表不会丢）/ consent line; opens in a new tab so the form survives */}
+        <Grow on={reg}>
+          <p className="dsh-au-tc">
+            <Trans
+              i18nKey="msc2.auth.agree"
+              components={{
+                a: <a href={legalPath('terms')} target="_blank" rel="noopener noreferrer" />,
+                b: <a href={legalPath('privacy')} target="_blank" rel="noopener noreferrer" />,
+              }}
+            />
+          </p>
+        </Grow>
+
+        {inAppBrowser ? (
+          // 内置浏览器：不渲染 GoogleLoginButton（连 GIS 脚本都不加载），只给一句去浏览器打开的提示。
+          // In-app browser: no GoogleLoginButton (the GIS script never loads), just the hint.
+          <>
+            <div className="dsh-au-or"><span>{t('auth.or')}</span></div>
+            <div role="note" className="dsh-au-no">
+              {t('auth.inAppBrowserHint')}
+              <button className="dsh-au-b2" type="button" onClick={copyUrl}>{copied ? t('msc2.auth.copied') : t('msc2.auth.copyUrl')}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="dsh-au-or"><span>{t('auth.or')}</span></div>
+            <div className="dsh-au-gg">
+              <GoogleLoginButton onCredential={onGoogleCredential} onError={(m) => say('gg', { text: m })} />
+            </div>
+            <FieldMsg id="login-gg" msg={msgs.gg ?? null} />
+          </>
+        )}
+      </form>
+    </AuthShell>
   )
 }
+

@@ -87,6 +87,10 @@ interface BacktestChartProps {
   // Overlay id → color, keyed off its index in the full list so a line keeps its
   // color as other checkboxes toggle.
   colorOf: (id: string) => string
+  // 2.0 自定义策略页（components/msc2/StratEditor、StratBacktest）用：中性网格线、主图高度可调。
+  // Used by the 2.0 strategy page (components/msc2): neutral grid lines and an adjustable main height.
+  v2?: boolean
+  baseHeight?: number
 }
 
 // 回测 K 线图：真实蜡烛 + 条件推导出的指标线 + 每笔交易的入场/出场标记与连线。
@@ -100,7 +104,7 @@ interface BacktestChartProps {
 // charted range. It used to use chartApi.history (the newest 500 cached bars), a
 // different slice than the backtest's `days` window — which is why the markers
 // didn't line up.
-function BacktestChart({ bars, trades, openPositions, overlays, colorOf }: BacktestChartProps) {
+export function BacktestChart({ bars, trades, openPositions, overlays, colorOf, v2 = false, baseHeight = 320 }: BacktestChartProps) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -108,11 +112,13 @@ function BacktestChart({ bars, trades, openPositions, overlays, colorOf }: Backt
     if (!el || bars.length === 0) return
 
     const chart = createChart(el, {
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#94a3b8', attributionLogo: false },
-      grid: { vertLines: { color: 'rgba(139, 70, 255, 0.08)' }, horzLines: { color: 'rgba(139, 70, 255, 0.08)' } },
-      rightPriceScale: { borderColor: 'rgba(139, 70, 255, 0.15)' },
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: v2 ? 'rgba(235, 235, 245, 0.46)' : '#94a3b8', attributionLogo: false },
+      grid: v2
+        ? { vertLines: { visible: false }, horzLines: { color: 'rgba(255, 255, 255, 0.05)' } }
+        : { vertLines: { color: 'rgba(139, 70, 255, 0.08)' }, horzLines: { color: 'rgba(139, 70, 255, 0.08)' } },
+      rightPriceScale: { borderColor: v2 ? 'rgba(255, 255, 255, 0)' : 'rgba(139, 70, 255, 0.15)' },
       timeScale: {
-        borderColor: 'rgba(139, 70, 255, 0.15)', timeVisible: true, secondsVisible: false,
+        borderColor: v2 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(139, 70, 255, 0.15)', timeVisible: true, secondsVisible: false,
         tickMarkFormatter: fmtChartTime,
       },
       localization: { timeFormatter: fmtChartTime },
@@ -302,7 +308,7 @@ function BacktestChart({ bars, trades, openPositions, overlays, colorOf }: Backt
     // 第二条路径兜底。/ Belt-and-braces: the ResizeObserver occasionally misses a
     // transition here; a window-level resize listener is an independent fallback.
     const onWindowResize = () => {
-      if (el.clientWidth > 0) forceResize(el.clientWidth, el.clientHeight || 320)
+      if (el.clientWidth > 0) forceResize(el.clientWidth, el.clientHeight || baseHeight)
     }
     window.addEventListener('resize', onWindowResize)
     return () => {
@@ -312,7 +318,7 @@ function BacktestChart({ bars, trades, openPositions, overlays, colorOf }: Backt
       extraSeries.forEach((s) => chart.removeSeries(s))
       chart.remove()
     }
-  }, [bars, trades, openPositions, overlays, colorOf])
+  }, [bars, trades, openPositions, overlays, colorOf, v2])
 
   // 副图每多一个就加高一截：RSI 与 MACD 各占一格，固定 320px 会把三格挤到每格
   // 一百来像素，指标线糊成一团反而不如不画。
@@ -320,7 +326,7 @@ function BacktestChart({ bars, trades, openPositions, overlays, colorOf }: Backt
   // would squeeze three panes into ~100px each, where the lines blur into
   // uselessness.
   const subPanes = overlays.filter((o) => o.kind === 'rsi' || o.kind === 'macd').length
-  return <div ref={containerRef} style={{ height: 320 + subPanes * 110 }} className="w-full" />
+  return <div ref={containerRef} style={{ height: baseHeight + subPanes * 110 }} className="w-full" />
 }
 
 interface SummaryGridProps {

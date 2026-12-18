@@ -108,6 +108,9 @@ function lazyPage<P extends object>(
 // in parallel rather than one after the other.
 const Layout = lazyPage(() => import('./components/Layout'), 'Layout', { core: true })
 const LandingPage = lazyPage(() => import('./pages/LandingPage'), 'LandingPage', { core: true })
+// 2.0 首页（游客预览关着时的 / 与 /en）；/intro 仍是 LandingPage。
+// 2.0 home for / and /en while the guest preview is off; /intro keeps LandingPage.
+const HomePage = lazyPage(() => import('./pages/HomePage'), 'HomePage', { core: true })
 // 游客预览：不是 core——它复用仪表盘卡片，要连同 more 半边的文案一起加载。
 // Guest preview: not core — it reuses dashboard cards, so the "more" locale half loads with it.
 const GuestPreview = lazyPage(() => import('./guest/GuestPreview'), 'GuestPreview')
@@ -163,7 +166,7 @@ type HasPreload = { preload: () => Promise<void> }
 // Prerendered public pages → their components; main.tsx awaits the matching
 // preload before the first render (see lazyPage) so Suspense can't blank them.
 const PUBLIC_PAGE_COMPONENTS: Record<PageId, HasPreload> = {
-  home: LandingPage,
+  home: HomePage,
   terms: LegalPage,
   privacy: LegalPage,
   risk: LegalPage,
@@ -264,14 +267,17 @@ export function bootPreload(pathname: string): Promise<void> {
     return resolveHomeMode()
       .then((m) => {
         if (m === 'landing') releaseHomeHold()
-        return m === 'preview' ? GuestPreview.preload() : LandingPage.preload()
+        return m === 'preview' ? GuestPreview.preload() : HomePage.preload()
       })
       .catch(() => {})
   }
   // 已登录用户打开首页只是个跳板（Home 立刻重定向 /dashboard），不必等落地页。
   // For a signed-in user the home page is only a redirect to /dashboard.
   if (pub && !(pub.page.id === 'home' && authed)) {
-    return PUBLIC_PAGE_COMPONENTS[pub.page.id].preload().catch(() => {})
+    // /intro 也算 home，但那里还是旧落地页 LandingPage
+    // /intro also counts as home but still shows LandingPage
+    const comp = pub.page.id === 'home' && !isHomeRoot(pathname) ? LandingPage : PUBLIC_PAGE_COMPONENTS[pub.page.id]
+    return comp.preload().catch(() => {})
   }
   if (authed) {
     const target = pub ? '/dashboard' : pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
@@ -431,7 +437,7 @@ function Home() {
   const fallBack = useCallback(() => { demoteToLanding(); setMode('landing') }, [])
   if (isAuthed) return <Navigate to="/dashboard" replace />
   if (!mode) return null
-  return mode === 'preview' ? <GuestPreview onUnavailable={fallBack} /> : <LandingPage />
+  return mode === 'preview' ? <GuestPreview onUnavailable={fallBack} /> : <HomePage />
 }
 
 // 懒加载页面切换时的占位（样式与页面 loading 一致）/ suspense fallback

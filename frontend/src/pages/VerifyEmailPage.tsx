@@ -17,10 +17,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../store/auth'
 import { authApi } from '../api/client'
-import Logo from '../components/Logo'
-import LanguageToggle from '../components/LanguageToggle'
-import AuroraBackground from '../components/AuroraBackground'
 import { useUrlToken } from '../utils/urlToken'
+import { AuthShell, OkMark } from '../components/msc2/AuthParts'
 
 type Phase = 'verifying' | 'done' | 'failed'
 
@@ -51,48 +49,41 @@ export default function VerifyEmailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只按令牌提交 / keyed on the token only
   }, [token])
 
+  // 2.0：和登录页同一个外壳（立体 K 线 + 一块玻璃），验证中、验证好了、链接用不了三种内容
+  // 2.0: same shell as the login page; three contents — verifying, verified, link unusable
   return (
-    <div className="relative min-h-screen bg-base">
-      <AuroraBackground />
-      <div className="absolute right-4 top-4 z-20">
-        <LanguageToggle />
-      </div>
-      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md">
-          <div className="mb-8">
-            <Logo size={44} />
-            <h1 className="mt-5 font-display-xl text-[2rem] text-white">Signal Lab</h1>
-            <p className="mt-1.5 text-xs font-medium text-neutral-500">by PRISMX</p>
+    <AuthShell viewKey={phase} grey={phase === 'failed'}>
+      <div aria-live="polite">
+        {phase === 'verifying' ? (
+          <div className="dsh-au-wait" role="status">
+            <i className="dsh-au-sp" aria-hidden="true" />
+            {t('emailVerify.pageVerifying')}
           </div>
-
-          <div className="glass animate-fade-in-up p-6" aria-live="polite">
-            {phase === 'verifying' ? (
-              <div className="flex items-center gap-3 text-sm text-neutral-300">
-                <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-                {t('emailVerify.pageVerifying')}
-              </div>
-            ) : phase === 'done' ? (
+        ) : phase === 'done' ? (
+          <>
+            <OkMark />
+            <h1 tabIndex={-1}>{t('emailVerify.pageDoneTitle')}</h1>
+            <p>{t('emailVerify.pageDoneBody')}</p>
+            {isAuthed ? (
               <>
-                <h2 className="font-display text-lg font-semibold text-neutral-100">{t('emailVerify.pageDoneTitle')}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-400">{t('emailVerify.pageDoneBody')}</p>
-                {isAuthed ? (
-                  <Link to="/bind" className="btn btn-primary mt-5 w-full">{t('emailVerify.goBind')}</Link>
-                ) : (
-                  <Link to="/login" className="btn btn-primary mt-5 w-full">{t('auth.login')}</Link>
-                )}
+                <Link to="/bind" className="dsh-btn dsh-primary dsh-au-go">{t('emailVerify.goBind')}</Link>
+                <Link to="/dashboard" className="dsh-au-b2">{t('emailVerify.backToApp')}</Link>
               </>
             ) : (
-              <>
-                <h2 className="font-display text-lg font-semibold text-neutral-100">{t('emailVerify.pageFailTitle')}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-400">{t('emailVerify.pageFailBody')}</p>
-                <Link to={isAuthed ? '/dashboard' : '/login'} className="btn btn-ghost mt-5 w-full">
-                  {isAuthed ? t('emailVerify.backToApp') : t('auth.login')}
-                </Link>
-              </>
+              <Link to="/login" className="dsh-btn dsh-primary dsh-au-go">{t('auth.login')}</Link>
             )}
-          </div>
-        </div>
+          </>
+        ) : (
+          <>
+            <OkMark bad />
+            <h1 tabIndex={-1}>{t('emailVerify.pageFailTitle')}</h1>
+            <p>{t('emailVerify.pageFailBody')}</p>
+            <Link to={isAuthed ? '/dashboard' : '/login'} className="dsh-btn dsh-primary dsh-au-go">
+              {isAuthed ? t('emailVerify.backToApp') : t('auth.login')}
+            </Link>
+          </>
+        )}
       </div>
-    </div>
+    </AuthShell>
   )
 }
