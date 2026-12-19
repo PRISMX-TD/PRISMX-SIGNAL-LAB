@@ -2,18 +2,18 @@
 //
 // 放在登录后的外壳（Layout）里。今天在节日窗口里、用户没在账户里关掉节日装饰时，按需加载
 // fx/core 和当天节日的文件；换页时重新挂饰，开场只在本次打开网页 / 启动 App 后第一次进外壳时播。
-// 工作台类页面（管理后台、客服后台、代理后台）和升级 PRO 页不装饰。
+// 工作台类页面（管理后台、客服后台）和升级 PRO 页不装饰。
 // Lives in the signed-in shell. Inside a festival window (and unless the user switched festival
 // decoration off) it lazy-loads fx/core and that festival's file; ornaments are re-hung on every route
 // change, and the intro plays only the first time the shell mounts after a fresh load / app launch.
-// Workspaces (admin, support desk, agent) and the PRO upgrade page stay undecorated.
+// Workspaces (admin, support desk) and the PRO upgrade page stay undecorated.
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useFestivalOptional } from './FestivalProvider'
 import type { FestivalKey } from './calendar'
 
-const SKIP = /^\/(admin|support-desk|agent|upgrade|simulator)(\/|$)/
+const SKIP = /^\/(admin|support-desk|upgrade|simulator)(\/|$)/
 
 type Core = typeof import('./fx/core')
 let corePromise: Promise<Core> | null = null

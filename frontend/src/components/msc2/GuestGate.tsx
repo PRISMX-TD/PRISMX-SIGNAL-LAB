@@ -139,7 +139,7 @@ const GuestGate: FC<Props> = ({
         art = (
           <div className="dsh-gs-tk dsh-gs-tk-exit">
             <p className="dsh-eyebrow">{t('msc2.guest.gate.nextLabel')}</p>
-            <p className="dsh-gs-tk-ttl"><Ttl expireAt={nextExpiry} label={t('guest.gate.exit.next')} /><span>{t('guest.gate.exit.next')}</span></p>
+            <p className="dsh-gs-tk-ttl"><Ttl expireAt={nextExpiry} label={t('msc2.guest.gate.trade.expires')} /><span>{t('guest.gate.exit.next')}</span></p>
           </div>
         )
       }
