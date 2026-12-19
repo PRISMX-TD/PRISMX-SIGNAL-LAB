@@ -136,7 +136,14 @@ const DEFAULT_HERO_CATEGORIES = new Set<SymbolCategory>(['forex', 'commodity'])
 export function useHeroSymbols(activeSymbols: string[]): string[] {
   const { enabled, favSet } = useFavoriteSymbols()
   return useMemo(() => {
-    const favs = enabled ? activeSymbols.filter((s) => favSet.has(s)) : []
+    // 按用户加自选的先后排（不是行情推过来的顺序）；自选里写的是别名（BTCUSD）也认到推过来的品种（BTCUSDT）上
+    // In the order the user starred them, not the feed's order; an alias (BTCUSD) maps to the fed symbol (BTCUSDT)
+    const canon = (x: string) => x.toUpperCase().replace(/USDT$/, 'USD')
+    const favs: string[] = []
+    if (enabled) for (const f of favSet) {
+      const hit = activeSymbols.includes(f) ? f : activeSymbols.find((a) => canon(a) === canon(f))
+      if (hit && !favs.includes(hit)) favs.push(hit)
+    }
     return favs.length > 0 ? favs : activeSymbols.filter((s) => DEFAULT_HERO_CATEGORIES.has(symbolCategory(s)))
   }, [activeSymbols, enabled, favSet])
 }

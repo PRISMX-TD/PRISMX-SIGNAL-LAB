@@ -511,3 +511,20 @@ html.v2-has-dock footer.clears-tabbar { padding-bottom: calc(var(--app-tabbar, c
 /* 哪个品种都没有信号时没有钮：右边留出和左边一样的空 / no button when nothing has a signal: pad the right like the left */
 .v2-dock-in.is-bare { padding-right: 20px; }
 @media (max-width: 1023.98px) { .v2-dock-in.is-bare { padding-right: 14px; } }
+
+/* 节日小挂饰的定位放在常驻样式里：festival.css 跟着节日那一块晚一步载入，
+   在那之前挂饰占着位置，会把铃铛、账户按钮里的图标挤偏（看着像跑位）。
+   The festival topper's placement lives in always-loaded CSS: festival.css arrives later
+   with the festival chunk, and until then the topper took up room and pushed the icon off centre. */
+.fd-topper { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+
+/* 信号条的关闭：电脑上一颗小 ×；手机上左右划掉（Dock.tsx），所以不放 ×。
+   Dock dismissal: a small × on desktop; phones swipe it away (Dock.tsx), so no × there. */
+.v2-dock { touch-action: pan-y; }
+.v2-dock-x-btn { flex: none; width: 30px; height: 30px; margin-left: -4px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.5); background: transparent; transition: color 0.15s, background-color 0.15s; }
+.v2-dock-x-btn svg { width: 14px; height: 14px; }
+@media (hover: hover) { .v2-dock-x-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.1); } }
+.v2-dock-x-btn:focus-visible { outline: 2px solid #9284ff; outline-offset: 1px; }
+.v2-dock-in.is-bare .v2-dock-x-btn { margin-right: -10px; }
+@media (max-width: 1023.98px) { .v2-dock-x-btn { display: none; } }
+.lq-pop-ghost .v2-dock-x-btn { display: none; }

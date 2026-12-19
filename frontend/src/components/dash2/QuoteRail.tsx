@@ -4,7 +4,7 @@
 //
 // Watchlist rail: one tile per symbol with a sparkline, price and today's change; clicking one
 // makes it the focus symbol. Symbols come from the user's favourites, as on the old dashboard.
-import { memo } from 'react'
+import { memo, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGlobalQuote } from '../../store/live'
 import { displaySymbol } from '../../api/utils'
@@ -54,7 +54,13 @@ export default function QuoteRail({ symbols, focus, sparks, refs, onPick }: {
   const { t } = useTranslation()
   if (!symbols.length) return null
   return (
-    <nav className="dsh-rail" aria-label={t('dash2.rail.label')}>
+    <nav
+      className="dsh-rail"
+      aria-label={t('dash2.rail.label')}
+      style={{ '--rail-n': Math.min(symbols.length, 7) } as CSSProperties}
+      data-dense={symbols.length >= 7 ? '' : undefined}
+      data-more={symbols.length > 7 ? '' : undefined}
+    >
       {symbols.map((s) => <Tile key={s} sym={s} spark={sparks[s]} refs={refs} on={s === focus} onPick={onPick} />)}
     </nav>
   )

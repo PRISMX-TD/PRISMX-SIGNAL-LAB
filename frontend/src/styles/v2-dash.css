@@ -502,10 +502,20 @@
 .dsh-wr-lg { display: inline-flex; }
 .dsh-wr-lg > * { width: 16px !important; height: 16px !important; }
 
-/* 自选超过 6 个：一行 6 张，多的往右滑 / more than six favourites: six per row, the rest scroll */
-.dsh-rail { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 60px) / 6); overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
-.dsh-rail::-webkit-scrollbar { display: none; }
-@media (max-width: 1240px) { .dsh-rail { grid-auto-columns: calc((100% - 24px) / 3); } }
+/* 自选有几个排几张（--rail-n，QuoteRail 给，最多 7），7 张时小牌收紧一点；超过 7 个往右滑，右边渐隐提示还有。
+   只管 761px 以上：手机上品种条是横滑的一排（上面 max-width: 760px 那段），这里的 margin 不能盖过它。
+   As many tiles as favourites (--rail-n from QuoteRail, at most 7); seven get tighter tiles; more scroll with a fade.
+   761px and up only: on phones the rail is the swipe row above, and this margin must not override it. */
+@media (min-width: 761px) {
+  .dsh-rail { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--rail-n, 6) - 1) * 12px) / var(--rail-n, 6)); overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+  .dsh-rail::-webkit-scrollbar { display: none; }
+  .dsh-rail[data-dense] .dsh-chip { padding: 13px 13px 12px; column-gap: 6px; }
+  .dsh-rail[data-dense] .dsh-chip-spark { width: 46px; }
+  .dsh-rail[data-dense] .dsh-chip-px { font-size: 14px; }
+  .dsh-rail[data-dense] .dsh-chip-chg { font-size: 12px; }
+  .dsh-rail[data-more] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+}
+@media (min-width: 761px) and (max-width: 1240px) { .dsh-rail { grid-auto-columns: calc((100% - 24px) / 3); } .dsh-rail[data-dense] .dsh-chip { padding: 14px 16px 13px; } .dsh-rail[data-dense] .dsh-chip-spark { width: 72px; } }
 
 /* 从按钮里长出来的小菜单 / menus that grow out of their button */
 .dsh-pop-anchor { position: relative; min-width: 0; display: flex; }

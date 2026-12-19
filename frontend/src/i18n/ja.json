@@ -2613,7 +2613,8 @@
     "searchClose": "検索を閉じる",
     "searchNone": "「{{q}}」は見つかりません",
     "current": "表示中",
-    "noSig": "{{sym}} には今、実行可能なシグナルがありません"
+    "noSig": "{{sym}} には今、実行可能なシグナルがありません",
+    "close": "シグナルバーを閉じる"
   },
   "signals": {
     "symbolNames": {

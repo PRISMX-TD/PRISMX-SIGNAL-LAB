@@ -2844,7 +2844,8 @@
     "searchClose": "关闭搜索",
     "searchNone": "没有找到「{{q}}」",
     "current": "当前",
-    "noSig": "{{sym}} 现在没有可执行信号"
+    "noSig": "{{sym}} 现在没有可执行信号",
+    "close": "关闭信号条"
   },
   "signals": {
     "symbolNames": {

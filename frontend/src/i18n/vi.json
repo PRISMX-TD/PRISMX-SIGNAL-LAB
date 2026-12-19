@@ -2613,7 +2613,8 @@
     "searchClose": "Đóng tìm kiếm",
     "searchNone": "Không tìm thấy “{{q}}”",
     "current": "Hiện tại",
-    "noSig": "{{sym}} hiện chưa có tín hiệu có thể vào lệnh"
+    "noSig": "{{sym}} hiện chưa có tín hiệu có thể vào lệnh",
+    "close": "Đóng thanh tín hiệu"
   },
   "signals": {
     "symbolNames": {

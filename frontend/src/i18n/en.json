@@ -2844,7 +2844,8 @@
     "searchClose": "Close search",
     "searchNone": "Nothing found for “{{q}}”",
     "current": "Current",
-    "noSig": "{{sym}} has no executable signal right now"
+    "noSig": "{{sym}} has no executable signal right now",
+    "close": "Dismiss signal bar"
   },
   "signals": {
     "symbolNames": {
