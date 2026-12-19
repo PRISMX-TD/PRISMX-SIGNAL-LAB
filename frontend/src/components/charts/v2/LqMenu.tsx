@@ -30,6 +30,12 @@ export interface LqMenuOpts {
   /** 打开后先聚焦哪个元素 / what to focus once open */
   focus?: string
   onClose?: () => void
+  /** 触发它的不是 btn 这颗钮时给出（例如报价头的品种钮）/ when the trigger isn't `btn` (e.g. the quote header's symbol button) */
+  trigger?: () => HTMLElement | null
+  /** 固定从左上角展开（样稿 wlPop 的 'tl'）；不给就看按钮在屏幕哪边 / force 'tl' (the sample's wlPop); default picks by side */
+  anchor?: 'tl' | 'tr'
+  /** 面板圆角，默认 26 / panel radius, default 26 */
+  radius?: number
 }
 
 export interface LqMenu {
@@ -54,18 +60,20 @@ export function useLqMenu(opts: LqMenuOpts): LqMenu {
   useEffect(() => {
     if (!host) return
     host.className = 'dsh-chm-host'
+    const trig = () => (o.current.trigger ? o.current.trigger() : btn.current)
     const p = makePop({
       cls: 'menu dsh-chm' + (o.current.cls ? ' ' + o.current.cls : ''),
       label: o.current.label,
-      radius: 26,
+      radius: () => o.current.radius ?? 26,
       margin: 12,
       // 按钮在屏幕右边四成里就靠右对齐，否则靠左（样稿）/ right-aligned when the button sits in the right 40%
       anchor: (vw: number) => {
-        const b = btn.current?.getBoundingClientRect()
+        if (o.current.anchor) return o.current.anchor
+        const b = trig()?.getBoundingClientRect()
         return b && b.left + b.width / 2 > vw * 0.6 ? 'tr' : 'tl'
       },
       width: (vw: number) => (isPhone() ? vw - 24 : o.current.width),
-      trigger: () => btn.current,
+      trigger: trig,
       focus: () => o.current.focus ?? null,
       render: (inner: HTMLElement) => { if (host.parentNode !== inner) inner.appendChild(host) },
       onOpen: () => setOpen(true),
@@ -75,7 +83,8 @@ export function useLqMenu(opts: LqMenuOpts): LqMenu {
     return () => {
       if (p.state === 1) p.close()
       // 按钮被藏起来的那一下要还原 / un-hide the trigger the engine hid while open
-      if (btn.current) btn.current.style.visibility = ''
+      const tb = trig()
+      if (tb) tb.style.visibility = ''
       p.panel.remove()
       pop.current = null
     }

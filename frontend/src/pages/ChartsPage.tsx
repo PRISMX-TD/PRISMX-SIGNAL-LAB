@@ -99,6 +99,8 @@ import ChTips from '../components/charts/v2/ChTips'
 import RailGlass from '../components/charts/v2/RailGlass'
 import { ClassicCtx } from '../components/charts/v2/classic'
 import Ic from '../components/dash2/Ic'
+import { LqMenuBody, useLqMenu } from '../components/charts/v2/LqMenu'
+import GlassPop from '../components/pops/GlassPop'
 import { fmtPx } from '../components/charts/v2/fmt'
 // 本页专属样式：跟着本页 chunk 按需加载，不进首屏的全站 CSS（见 styles/index.css 文件头）。
 import '../styles/terminal.css'
@@ -349,7 +351,7 @@ export default function ChartsPage() {
   // （见 useBackToClose 的说明）。/ All overlays: swiping back on mobile should
   // close them first rather than leaving the page (see useBackToClose).
   useBackToClose(settingsOpen, () => setSettingsOpen(false))
-  useBackToClose(sheet != null, () => setSheet(null))
+  // 抽屉的返回手势在下面 chMid 之后挂（中等宽度的下单弹窗由 GlassPop 自己接）/ the sheets' back hook is below, after chMid (GlassPop owns it for the mid-width popup)
   // 2.0：画线工具条默认收起，由工具条上的「画线」开合（样稿 .ch-rail），记在本机。
   // 2.0: the draw rail starts hidden and is toggled by the strip's Draw button (the sample's
   // .ch-rail); remembered on this device.
@@ -384,6 +386,17 @@ export default function ChartsPage() {
   const [proPrefs, updatePro] = useProPrefs()
   const [layout, setLayoutState] = useState<ProLayout>('classic')
   const pro = layout === 'pro'
+  // 2.0 经典版中等宽度（1024–1239，样稿 charts.css @media (max-width: 1239px)）：两侧栏收起来，图和持仓铺满；
+  // 行情列表从报价头的品种钮里长出来，快速下单从底部浮着的买卖条里飞到屏幕正中。专业版不受影响。
+  // Classic 2.0 at mid widths (1024–1239, the sample's max-width 1239 block): the side columns fold away;
+  // the watchlist grows out of the quote header's symbol button and the ticket flies out of a floating
+  // buy / sell bar to the centre. The pro terminal is unaffected.
+  const isWide = useMediaQuery('(min-width: 1240px)')
+  const coarse = useMediaQuery('(pointer: coarse)')
+  const chMid = isDesktop && !isWide && !pro
+  const chMidRef = useRef(chMid)
+  chMidRef.current = chMid
+  useBackToClose(sheet != null && !(chMid && sheet === 'trade'), () => setSheet(null))
   const setLayout = useCallback((l: ProLayout) => setLayoutState(l), [])
   const [cmd, setCmd] = useState<ProCommandMode | null>(null)
   const [proDraw, setProDraw] = useState(false)
@@ -413,9 +426,11 @@ export default function ChartsPage() {
   }, [])
   // 视口从手机宽度变到桌面宽度（平板转屏、拖宽窗口）时收起开着的抽屉。
   // Crossing to desktop width (tablet rotation, widening the window) closes an open sheet.
+  // 经典版中等宽度开着的下单弹窗，跨过 1024 / 1240 时也收起（样稿跨到宽屏时关弹窗）。
+  // The mid-width order popup also closes when crossing 1024 / 1240 (the sample closes it on going wide).
   useEffect(() => {
-    if (isDesktop) setSheet(null)
-  }, [isDesktop])
+    if (isDesktop || sheetRef.current === 'trade') setSheet(null)
+  }, [isDesktop, isWide])
 
   // ── 阶段 6：多图布局 / phase 6: multi-chart layout ──
   // cg.panes[0] 只是占位（第 0 格的品种 / 周期 / 指标来自全站偏好，见上），1–3 号格的状态在这里。
@@ -473,7 +488,7 @@ export default function ChartsPage() {
   // exists below and holds the sheet state value.
   const termSheetRef = useRef<HTMLDivElement>(null)
   const termSheetTitleId = 'term-sheet-title'
-  useDialogA11y(termSheetRef, () => setSheet(null), { open: sheet != null && !isFullscreen })
+  useDialogA11y(termSheetRef, () => setSheet(null), { open: sheet != null && !isFullscreen && !isDesktop })
   // 手机抽屉：关闭后多留 240ms 播退场（usePresence，内容按留下来的值渲染，退场途中不会变空）；
   // 打开期间锁页面滚动；把手与抽屉头可下拉关闭，正文不起拖。指标库同样有退场。
   // Phone sheets: kept 240ms after closing for the exit (usePresence; the content renders
@@ -1161,6 +1176,26 @@ export default function ChartsPage() {
   }, [])
   const openWatchlistSheet = useCallback(() => setSheet('watchlist'), [])
   const pickFromSheet = useCallback((s: string) => { setActiveSymbol(s); setSheet(null) }, [setActiveSymbol])
+  // 中等宽度：行情列表是一块从品种钮里长出来的玻璃（样稿 wlPop：左上角对齐、380 宽、圆角 28、先聚焦搜索框），
+  // 点一个品种 0.14 秒后收回去。下单弹窗从整条买卖条里飞出来（样稿 tkPop 的 trigger 是 .ch-tbar）。
+  // Mid widths: the watchlist is glass grown from the symbol button (sample wlPop: top-left, 380 wide, radius 28,
+  // search focused), closing 0.14s after a pick. The order popup flies out of the whole trade bar (sample tkPop).
+  const wlMenu = useLqMenu({
+    label: String(t('charts.watchlist.title')), width: 380, radius: 28, anchor: 'tl', cls: 'dsh-chm-wl',
+    trigger: () => document.querySelector<HTMLElement>('.dsh-ch .dsh-ch-qh-sym'),
+    focus: '.dsh-chwl-q input',
+  })
+  const closeWl = wlMenu.close
+  const pickFromWl = useCallback((s: string) => { setActiveSymbol(s); window.setTimeout(closeWl, 140) }, [setActiveSymbol, closeWl])
+  useEffect(() => { if (!chMid) closeWl() }, [chMid, closeWl])
+  // 品种钮在中等宽度上会弹出行情列表：读屏要知道 / tell screen readers the symbol button opens a dialog at mid widths
+  useEffect(() => {
+    const b = document.querySelector<HTMLElement>('.dsh-ch .dsh-ch-qh-sym')
+    if (!b) return
+    if (chMid) { b.setAttribute('aria-haspopup', 'dialog'); if (!b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', 'false') }
+    else { b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-expanded') }
+  }, [chMid, isFullscreen])
+  const tbarRef = useRef<HTMLDivElement>(null)
   // 持仓 / 挂单行点品种 → 图表切过去。仓位上的品种名可能与活跃列表大小写或券商后缀不同
   // （XAUUSD.m），先精确、再忽略大小写、再按去后缀的基础名对；都对不上就不切——否则
   // 「当前品种不在活跃列表」的校正会把图表扔到第一个品种。手机抽屉里点完顺手收起抽屉。
@@ -1199,6 +1234,15 @@ export default function ChartsPage() {
         // inline receipt under the ticket, which says why. Switching hides the reason
         // and shows a positions list that gained nothing.
         const settled = placed && (placed.status === 'REJECTED' || placed.status === 'FAILED')
+        // 中等宽度的下单弹窗：持仓就在图下面，不开抽屉；照样稿报一声、0.9 秒后弹窗缩回买卖条
+        // The mid-width popup: the dock is right under the chart, so no sheet; toast and shrink back after 0.9s (sample)
+        if (chMidRef.current) {
+          if (placed && !settled && sheetRef.current === 'trade') {
+            reportPlaced(placed)
+            window.setTimeout(() => { if (sheetRef.current === 'trade' && chMidRef.current) setSheet(null) }, 900)
+          }
+          return placed
+        }
         if (afterPlaceOpen && !settled && sheetRef.current === 'trade') {
           setSheetDockTab(placed?.action === 'PENDING' ? 'orders' : 'positions')
           setSheet('positions')
@@ -1260,7 +1304,7 @@ export default function ChartsPage() {
     const r = (v: number) => (f != null ? Math.round(v * f) / f : v)
     if (!tradeLogin) {
       setTicketPrefill({ nonce: Date.now(), side: o.side, price: r(o.price), sl: r(o.sl), tp: r(o.tp) })
-      if (isDesktop) { if (pro) updatePro({ widget: 'trade', focus: false }) } else { setTradeSide(o.side); setSheet('trade') }
+      if (isDesktop && !chMid) { if (pro) updatePro({ widget: 'trade', focus: false }) } else { setTradeSide(o.side); setSheet('trade') }
       return
     }
     const q = quoteOf(c.symbol)
@@ -1273,7 +1317,7 @@ export default function ChartsPage() {
     const job = { req, symbol: c.symbol, decimals: c.decimals }
     if (cprefs.trading.oneClick) void placeDrawOrder(job)
     else setDrawOrder(job)
-  }, [isFullscreen, tradeLogin, isDesktop, pro, updatePro, quoteOf, lastVolume, cprefs.trading.oneClick, placeDrawOrder])
+  }, [isFullscreen, tradeLogin, isDesktop, chMid, pro, updatePro, quoteOf, lastVolume, cprefs.trading.oneClick, placeDrawOrder])
   const drawOrderMsg = (() => {
     if (!drawOrder) return ''
     const { req, symbol: dSym, decimals: dDec } = drawOrder
@@ -1307,10 +1351,11 @@ export default function ChartsPage() {
 
   // 下单票自己订阅报价（按账户 + 当前品种的全站报价），这里不再传。
   // The ticket subscribes to its own quotes (per account + the symbol's site-wide one).
-  const ticket = (initialSide?: Side, popup = false) => (
+  const ticket = (initialSide?: Side, popup = false, slide = popup) => (
     <OrderTicket
       v2={!pro || isDesktop || popup}
       popup={popup}
+      slide={slide}
       key={initialSide ?? 'desk'}
       symbol={activeSymbol}
       accounts={accounts}
@@ -1464,7 +1509,7 @@ export default function ChartsPage() {
       )}
       {/* 左栏：自选（桌面常驻；手机从报价条的品种名点开抽屉）
           Left column: watchlist (desktop; on mobile it opens as a sheet from the quote strip) */}
-      {isDesktop && !pro && (
+      {isDesktop && isWide && !pro && (
         <aside className="term-col term-col-left">
           <WatchlistPanel
             className="flex min-h-0 flex-1 flex-col"
@@ -1488,7 +1533,7 @@ export default function ChartsPage() {
             fallbackPrice={lastPrice}
             stale={stale}
             quotesDown={wsDisconnected}
-            onSymbolClick={isDesktop ? undefined : openWatchlistSheet}
+            onSymbolClick={chMid ? wlMenu.toggle : isDesktop ? undefined : openWatchlistSheet}
             onPro={() => setLayout('pro')}
           />
         )}
@@ -1701,8 +1746,8 @@ export default function ChartsPage() {
 
         {/* 手机端底部交易条：卖 | 点差 | 买，点开下单票抽屉
             Mobile trade bar: sell | spread | buy, opens the ticket sheet */}
-        {!isDesktop && !isFullscreen && !pro && (
-          <MobileTradeBar symbol={activeSymbol} decimals={decimals} lastPrice={lastPrice} onTrade={openTradeFrom} quotesDown={wsDisconnected} />
+        {(!isDesktop || chMid) && !isFullscreen && !pro && (
+          <MobileTradeBar barRef={tbarRef} symbol={activeSymbol} decimals={decimals} lastPrice={lastPrice} onTrade={openTradeFrom} quotesDown={wsDisconnected} />
         )}
         {pro && !isDesktop && !isFullscreen && (
           <ProTabBar active={proTab} onTab={onProTab} posBadge={<PositionsBadge scopeLogin={scopeLogin} className="pt-tab-badge" />} />
@@ -1743,7 +1788,7 @@ export default function ChartsPage() {
       {/* 右栏：下单票 + 账户条（桌面常驻）。票占剩余高度并可内部滚动，账户条钉底。
           Right column: ticket + account strip (desktop). The ticket takes the
           remaining height and scrolls internally; the strip stays pinned at the bottom. */}
-      {isDesktop && !pro && (
+      {isDesktop && isWide && !pro && (
         <aside className="term-col term-col-right">
           <div className="dsh-ch-tk-h"><h2>{t('charts.ticket.title')}</h2>{activeSymbol && <span className="dsh-ch-chip num">{activeSymbol}</span>}</div>
           {ticket()}
@@ -1822,6 +1867,42 @@ export default function ChartsPage() {
         document.body,
       )}
 
+      {/* 中等宽度（1024–1239）的经典版：行情列表从品种钮里长出来，下单弹窗从买卖条里飞到正中（样稿 wlPop / tkPop）
+          Classic at mid widths: the watchlist grows from the symbol button, the ticket flies from the trade bar (sample wlPop / tkPop) */}
+      {!pro && (chMid || wlMenu.open) && (
+        <LqMenuBody menu={wlMenu}>
+          <div className="dsh-ch dsh-chwl-pop">
+            <WatchlistPanel
+              className="flex min-h-0 flex-1 flex-col"
+              symbols={activeSymbols}
+              active={activeSymbol}
+              onSelect={pickFromWl}
+              digitsFor={digitsFor}
+              quotesDown={wsDisconnected}
+            />
+            <button type="button" className="dsh-chm-x dsh-chwl-x" data-lq-live="" aria-label={t('common.close')} onClick={wlMenu.close}><Ic n="x" /></button>
+          </div>
+        </LqMenuBody>
+      )}
+      {!pro && isDesktop && (
+        <GlassPop
+          open={chMid && sheet === 'trade' && !isFullscreen}
+          onClose={() => setSheet(null)}
+          from={tbarRef.current}
+          width={420}
+          radius={30}
+          labelledBy="dsh-ch-tkp-t"
+          className="dsh-ch-tkpop dsh-ch-tkp"
+        >
+          <div className="dsh-ch-tkpop-h">
+            <h2 id="dsh-ch-tkp-t">{t('charts.ticket.title')}</h2>
+            <span className="dsh-ch-chip num">{activeSymbol}</span>
+            <button type="button" className="dsh-ch-x" data-lq-live="" onClick={() => setSheet(null)} aria-label={t('common.close')}><Ic n="x" /></button>
+          </div>
+          {ticket(tradeSide, true, coarse)}
+        </GlassPop>
+      )}
+
       {indDialog.shown && (
         <Suspense fallback={null}>
           <IndicatorDialog
@@ -1896,7 +1977,8 @@ export default function ChartsPage() {
 // 手机端底部交易条：卖 | 点差 | 买。自己订阅当前品种的报价，跳价只重画这一条。
 // Mobile trade bar: sell | spread | buy. Subscribes to the active symbol's quote itself,
 // so a tick repaints just this bar.
-function MobileTradeBar({ symbol, decimals, lastPrice, onTrade, quotesDown }: {
+function MobileTradeBar({ barRef, symbol, decimals, lastPrice, onTrade, quotesDown }: {
+  barRef?: RefObject<HTMLDivElement>
   symbol: string
   decimals: number
   lastPrice: number
@@ -1910,18 +1992,22 @@ function MobileTradeBar({ symbol, decimals, lastPrice, onTrade, quotesDown }: {
   // 2.0：玻璃买卖条（样稿 .ch-tbar）：卖出 | 点差 | 买入，「卖出 / 买入」和价格在各自的按钮里居中
   // 2.0: the glass trade bar (the sample's .ch-tbar): sell | spread | buy, centred in each button
   return (
-    <div className={`term-mbar dsh-ch-tbar dsh-lq-bar ${quotesDown ? 'quotes-down' : ''}`}>
+    <div ref={barRef} className={`term-mbar dsh-ch-tbar dsh-lq-bar ${quotesDown ? 'quotes-down' : ''}`}>
       {/* 断线只能写在这里（手机报价头不写状态）/ the disconnect is stated here on phones */}
       {quotesDown && <p className="term-mbar-down">{t('charts.quotesDown')}</p>}
-      <button type="button" className="sell" data-lq="pill" data-lq-live="" data-lq-refract="0" aria-haspopup="dialog" onClick={(e) => onTrade('SELL', e.currentTarget)}>
-        <small>{t('charts.ticket.sell')}</small>
-        <b className="num">{px(q?.bid)}</b>
-      </button>
-      <div className="sp"><b className="num">{spreadPts ?? EMPTY}</b><small>{t('charts.ticket.spreadUnit')}</small></div>
-      <button type="button" className="buy" data-lq="pill" data-lq-live="" data-lq-refract="0" aria-haspopup="dialog" onClick={(e) => onTrade('BUY', e.currentTarget)}>
-        <small>{t('charts.ticket.buy')}</small>
-        <b className="num">{px(q?.ask)}</b>
-      </button>
+      {/* 包一层：中等宽度上整条长成下单弹窗时，引擎把它的内容抄进变形用的影子里，靠这层排版
+          A wrapper: at mid widths the engine copies the bar into the morph ghost, and this layer lays it out there */}
+      <div className="dsh-tb-in">
+        <button type="button" className="sell" data-lq="pill" data-lq-live="" data-lq-refract="0" aria-haspopup="dialog" onClick={(e) => onTrade('SELL', e.currentTarget)}>
+          <small>{t('charts.ticket.sell')}</small>
+          <b className="num">{px(q?.bid)}</b>
+        </button>
+        <div className="sp"><b className="num">{spreadPts ?? EMPTY}</b><small>{t('charts.ticket.spreadUnit')}</small></div>
+        <button type="button" className="buy" data-lq="pill" data-lq-live="" data-lq-refract="0" aria-haspopup="dialog" onClick={(e) => onTrade('BUY', e.currentTarget)}>
+          <small>{t('charts.ticket.buy')}</small>
+          <b className="num">{px(q?.ask)}</b>
+        </button>
+      </div>
     </div>
   )
 }

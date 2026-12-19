@@ -1136,7 +1136,10 @@
       "adjust": "ปรับ",
       "turnOn": "เปิดใช้",
       "off": "ปิดอยู่ ต้องดูออเดอร์นี้เอง"
-    }
+    },
+    "armClose": "แตะอีกครั้งเพื่อปิดทั้งหมด",
+    "armCancel": "แตะอีกครั้งเพื่อยกเลิก",
+    "armCloseAll": "แตะอีกครั้งเพื่อปิด {{n}} รายการ"
   },
   "msc2": {
     "strat": {
@@ -2588,6 +2591,41 @@
       "needSl": "ต้องตั้งตัดขาดทุนก่อนจึงคำนวณตามความเสี่ยงได้",
       "belowMin": "ล็อตที่คำนวณได้ต่ำกว่าล็อตขั้นต่ำ",
       "needLots": "ใส่จำนวนล็อตก่อน"
+    }
+  },
+  "dock": {
+    "label": "สัญญาณปัจจุบัน ส่งคำสั่งด่วน",
+    "buy": "ซื้อ",
+    "sell": "ขาย",
+    "buyW": "ซื้อ",
+    "sellW": "ขาย",
+    "rr": "R:R {{rr}}",
+    "left": "เหลือ",
+    "order": "ส่งคำสั่ง",
+    "noneLong": "{{sym}} ยังไม่มีสัญญาณ",
+    "noneShort": "{{sym}} ไม่มี",
+    "urgentPre": "ด่วนที่สุด:",
+    "noneAll": "ทุกสินค้ากำลังรอสัญญาณใหม่",
+    "go": "ดู",
+    "goAria": "ดูสัญญาณ {{sym}}",
+    "search": "ค้นหาสินค้า",
+    "searchPh": "ค้นหาด้วยรหัสหรือชื่อ",
+    "searchClose": "ปิดการค้นหา",
+    "searchNone": "ไม่พบ “{{q}}”",
+    "current": "ปัจจุบัน",
+    "noSig": "{{sym}} ยังไม่มีสัญญาณที่ใช้ได้ตอนนี้"
+  },
+  "signals": {
+    "symbolNames": {
+      "XAUUSD": "Gold",
+      "EURUSD": "EUR/USD",
+      "GBPUSD": "GBP/USD",
+      "XAGUSD": "Silver",
+      "WTI": "Crude Oil",
+      "BTCUSD": "Bitcoin",
+      "USDJPY": "USD/JPY",
+      "ETHUSD": "Ethereum",
+      "EURGBP": "EUR/GBP"
     }
   }
 }

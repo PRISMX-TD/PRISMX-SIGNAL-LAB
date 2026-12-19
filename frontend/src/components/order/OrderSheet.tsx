@@ -75,7 +75,9 @@ if (typeof document !== 'undefined') {
   const note = (e: Event) => {
     const t = e.target as Element | null
     const b = t && t.closest ? t.closest<HTMLElement>('button, a, [role="button"]') : null
-    if (b) lastPress = { el: b, at: Date.now() }
+    // 钮嵌在标了 data-pop-from 的一整块里（仪表盘底部的信号条）：从整块里长出来（样稿 order.trig = dock）
+    // a button inside a [data-pop-from] block (the dashboard dock): grow out of the whole block (sample order.trig = dock)
+    if (b) lastPress = { el: b.closest<HTMLElement>('[data-pop-from]') ?? b, at: Date.now() }
   }
   document.addEventListener('pointerdown', note, true)
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') note(e) }, true)

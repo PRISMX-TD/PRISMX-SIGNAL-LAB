@@ -60,19 +60,16 @@
 .dsh-ch-qh-pro { display: inline-flex; align-items: center; gap: 2px; flex: none; height: 36px; padding: 0 8px 0 14px; border-radius: 18px; background: var(--tile-2); font-size: 13px; color: var(--ink-2); white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .dsh-ch-qh-pro:hover { background: var(--tile-3); color: var(--ink); }
 .dsh-ch-qh-pro .dsh-i { width: 15px; height: 15px; }
-@media (min-width: 1024px) { .dsh-ch-qh-sym { cursor: default; } }
-@media (min-width: 1024px) and (max-width: 1499px) {
+/* 宽屏：品种钮只把焦点送到左边的搜索框；1024–1239 它会长出行情列表 / wide: no popup; mid widths grow the watchlist */
+@media (min-width: 1240px) { .dsh-ch-qh-sym { cursor: default; } }
+@media (min-width: 1240px) and (max-width: 1499px) {
   .dsh-ch-qh-dl { gap: 16px; }
   .dsh-ch-qh-spr { display: none; }   /* 点差：右栏的买卖钮之间已经写着 / the ticket already shows it */
 }
-@media (min-width: 1024px) and (max-width: 1379px) {   /* 中栏只剩六百来宽：日内高低让给「专业版终端」 */
+@media (min-width: 1240px) and (max-width: 1379px) {   /* 中栏只剩六百来宽：日内高低让给「专业版终端」 */
   .dsh-ch-qh { gap: 12px; }
   .dsh-ch-qh-dl { display: none; }
   .dsh-ch-qh-pro { margin-left: auto; }
-}
-@media (min-width: 1024px) and (max-width: 1239px) {
-  .dsh-ch-qh-abs { display: none; }
-  .dsh-ch-qh-px b { font-size: 22px; }
 }
 
 /* ───────── K 线区域 / plot ───────── */
@@ -263,7 +260,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-bb-lamp { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--up); }
 .dsh-bb-lamp.stale { background: var(--warn); }
 .dsh-bb-lamp.down { background: var(--ink-3); }
-@media (max-width: 1499px) { .dsh-ch .dsh-bb-date span { display: none; } }
+@media (min-width: 1240px) and (max-width: 1499px), (max-width: 1023px) { .dsh-ch .dsh-bb-date span { display: none; } }   /* 1024–1239 中栏铺满，写得下（样稿）*/
 
 /* ───────── 持仓 / 挂单 / 历史 / dock (.ch-dock) ───────── */
 .dsh-dk.term-dock { display: flex; flex-direction: column; border: 0; border-radius: 24px; background: var(--tile); overflow: hidden; }
@@ -412,29 +409,92 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-ch .term-wr-chg { font: 400 11px/1.45 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 .dsh-ch .term-wl-empty { padding: 26px 16px; font-size: 13px; color: var(--ink-2); }
 
-/* ───────── 窄桌面 1024–1239：两侧收窄 / narrow desktops ───────── */
-@media (min-width: 1024px) and (max-width: 1499px) {
+/* ───────── 宽屏 1240–1499：两侧收窄 / wide but not huge: narrower side columns ───────── */
+@media (min-width: 1240px) and (max-width: 1499px) {
   .term-shell.dsh-ch { grid-template-columns: 252px minmax(0, 1fr) 300px; }
   .dsh-ch-strip { max-width: calc(100% - 28px); }
   .dsh-ch-tl > span { display: none; }   /* 工具条只留图标，不然「更多」会被挤出去 */
 }
+
+/* ───────── 中等宽度 1024–1239：两侧栏收起来（样稿 charts.css @media (max-width: 1239px)）─────────
+   图和持仓铺满整个宽度、页面往下滚；行情列表从报价头的品种钮里长出来（.dsh-chm-wl），快速下单收进底部浮着的
+   玻璃买卖条，点了飞到屏幕正中（GlassPop .dsh-ch-tkp）。≥1240 与 <1024 都不变。
+   Mid widths: the side columns fold away (the sample's max-width 1239 block). Chart and dock span the width and
+   the page scrolls; the watchlist grows from the symbol button, the ticket lives behind a floating glass buy /
+   sell bar and flies to the centre. ≥1240 and <1024 are untouched. */
 @media (min-width: 1024px) and (max-width: 1239px) {
-  .term-shell.dsh-ch { grid-template-columns: 228px minmax(0, 1fr) 280px; column-gap: 8px; padding: 4px 12px 12px; }
-  .dsh-ch .term-center { grid-template-rows: auto minmax(0, 1fr) 180px; }
-  .dsh-ch .dsh-ch-dockw { margin-top: 8px; }
-  .dsh-ch-strip .term-tf button { min-width: 30px; padding: 0 6px; }
-  /* 产品多了「布局」和「更多周期」两颗钮，448 宽放不下：30m 和第八个周期收进周期菜单（同手机）
-     Two extra buttons here, so 30m and the 8th interval move into the interval menu (as on phones) */
-  .dsh-ch-strip .term-tf button:nth-of-type(4), .dsh-ch-strip .term-tf button:nth-of-type(8) { display: none; }
-  /* 中栏只剩不到五百宽：画线、设置收进「更多」（菜单里都有），时间范围那行能横向滑
-     The middle column is under 500px: draw and settings live in More; the range row scrolls */
-  .dsh-ch-tl-draw, .dsh-ch-tl-set { display: none; }
-  .dsh-ch .term-bb-l { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .dsh-ch .term-bb-l::-webkit-scrollbar { display: none; }
-  .dsh-ch .dsh-bb-date, .dsh-ch .dsh-bb-date + .term-bb-sep { display: none; }
-  .dsh-chwl-cat button { padding: 0 2px; font-size: 12px; }
+  .term-shell.dsh-ch { grid-template-columns: minmax(0, 1fr); height: auto; padding: 6px 24px 104px; }   /* 104 = 买卖条 62 + 离底 22 + 20，持仓最后一行不被它压住 */
+  /* 报价头 66 + K 线 / 时间范围：合起来就是样稿 .ch-stage 的 clamp(520px, 100vh − 210px, 780px) */
+  .dsh-ch .term-center { grid-template-rows: auto calc(clamp(520px, calc(100vh - 210px), 780px) - 66px) auto; }
+  .dsh-ch .dsh-ch-dockw { display: block; }
+  .dsh-ch .dsh-ch-dockw > .term-dock.dsh-dk { height: auto; min-height: 200px; }
+  .dsh-dk .term-dk-body { overflow: visible; }
 }
-@media (min-width: 1024px) and (max-height: 880px) {   /* 矮屏：画线条缩一圈 */
+
+/* ───────── 浮着的玻璃买卖条：卖出 | 点差 | 买入（样稿 .dock.ch-tbar，761–1239 居中、按内容宽）─────────
+   进场从屏幕下面弹上来（样稿 v4.css .dock 的 translate 0.78s 弹簧曲线）。点哪颗都让整条长成下单弹窗。
+   The floating glass trade bar, centred and content-wide; it springs up from below on entry (the sample's .dock)
+   and the whole bar grows into the order popup. */
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .term-mbar.dsh-ch-tbar { position: fixed; left: 0; right: 0; bottom: 22px; z-index: 45; display: flex; align-items: center; gap: 4px; width: -webkit-max-content; width: max-content; height: 62px; margin: 0 auto; padding: 0 7px; border: 0; border-radius: 31px;
+    background: none; --lq-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3);
+    animation: dsh-ch-tbar-in 0.78s cubic-bezier(0.3, 1.36, 0.5, 1) both; }
+  .term-mbar.dsh-ch-tbar button { flex: none; min-width: 132px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 48px; padding: 0 16px; border: 0; border-radius: 24px; background: none; font: inherit; color: #fff; text-align: center; cursor: pointer; }
+  .term-mbar.dsh-ch-tbar small { font-size: 11px; color: rgba(255, 255, 255, 0.66); }
+  .term-mbar.dsh-ch-tbar b { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+  .term-mbar.dsh-ch-tbar .sell b { color: #ff907d; }
+  .term-mbar.dsh-ch-tbar .buy b { color: #5addbb; }
+  .term-mbar.dsh-ch-tbar.quotes-down b { color: rgba(255, 255, 255, 0.5); }
+  .term-mbar.dsh-ch-tbar .sp { display: flex; flex-direction: column; align-items: center; min-width: 36px; font: 400 12px var(--font-sans); color: rgba(255, 255, 255, 0.8); }
+  .term-mbar.dsh-ch-tbar .sp b { font-size: 12px; font-weight: 400; color: inherit; }
+  .term-mbar.dsh-ch-tbar .sp small { font-size: 10px; color: rgba(255, 255, 255, 0.5); }
+  .term-mbar.dsh-ch-tbar .num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+  .term-mbar.dsh-ch-tbar .term-mbar-down { position: absolute; left: 50%; bottom: calc(100% + 6px); width: max-content; margin: 0; transform: translateX(-50%); }
+}
+/* 买卖条里的那一层：手机上撑满整条，中等宽度上按内容宽 / the bar's inner row: full width on phones, content-wide at mid widths */
+.term-mbar.dsh-ch-tbar .dsh-tb-in { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; height: 100%; }
+/* 钮多包了一层，v2-liquid.css 的 .dsh-ch-tbar > button.lq 够不着：底色同样交给玻璃画 / the wrapper hides the buttons from v2-liquid.css's child selector, so repeat it */
+.dsh-ch-tbar .dsh-tb-in > button.lq { background: transparent !important; }
+/* 整条长成下单弹窗时的影子（引擎把买卖条的内容抄进 .lq-pop-ghost）：照买卖条排，变形途中看得出是它（样稿 tkPop 的 ghost）
+   The morph ghost of the bar (the engine copies its content into .lq-pop-ghost): laid out like the bar (sample tkPop) */
+.lq-pop-ghost .dsh-tb-in { display: flex; align-items: center; justify-content: center; gap: 4px; height: 100%; padding: 0 7px; font-family: var(--font-sans); color: #fff; }
+.lq-pop-ghost .dsh-tb-in > button { flex: none; min-width: 132px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 48px; padding: 0 16px; border-radius: 24px; text-align: center; }
+.lq-pop-ghost .dsh-tb-in small { font-size: 11px; color: rgba(255, 255, 255, 0.66); }
+.lq-pop-ghost .dsh-tb-in b { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lq-pop-ghost .dsh-tb-in .sell b { color: #ff907d; }
+.lq-pop-ghost .dsh-tb-in .buy b { color: #5addbb; }
+.lq-pop-ghost .dsh-tb-in .sp { display: flex; flex-direction: column; align-items: center; min-width: 36px; font-size: 12px; color: rgba(255, 255, 255, 0.8); }
+.lq-pop-ghost .dsh-tb-in .sp b { font-size: 12px; font-weight: 400; color: inherit; }
+.lq-pop-ghost .dsh-tb-in .sp small { font-size: 10px; color: rgba(255, 255, 255, 0.5); }
+.lq-pop-ghost .term-mbar-down { display: none; }
+@keyframes dsh-ch-tbar-in { from { transform: translateY(130px); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .term-mbar.dsh-ch-tbar { animation: none; } }
+
+/* ───────── 中等宽度的行情列表：从品种钮里长出来的玻璃（样稿 wlPop + .lq-pop .wl*）─────────
+   380 宽、圆角 28，面板高度照样稿（最多 727，矮屏贴着上下各留 12）；标题行下来 24，关闭钮离上 22、离右 16。
+   The mid-width watchlist pop: 380 wide, radius 28, the sample's height; title 24 down, close 22 from top / 16 from right. */
+.dsh-chm-wl .dsh-chm-host { height: 727px; height: min(727px, calc(100vh - 24px)); }
+.dsh-chwl-pop { position: relative; display: flex; flex-direction: column; height: 100%; color: var(--ink); }
+.dsh-chwl-pop .dsh-chwl { flex: 1; min-height: 0; }
+.dsh-chwl-pop .dsh-chwl-h { margin: 24px 12px 8px; }
+.dsh-chwl-pop .dsh-chwl-x { position: absolute; top: 22px; right: 16px; margin: 0; }
+.dsh-chwl-pop .dsh-chwl-q { background: rgba(255, 255, 255, 0.08); }
+@media (hover: hover) { .dsh-chwl-pop .term-wr:hover { background: rgba(255, 255, 255, 0.06); } }
+.dsh-chwl-pop .term-wr.on, .dsh-chwl-pop .term-wr:active { background: rgba(255, 255, 255, 0.1); }
+
+/* ───────── 中等宽度的下单弹窗：GlassPop 的面板（样稿 tkPop：420 宽、圆角 30、内距 16 / 14）─────────
+   The mid-width order popup inside GlassPop (sample tkPop: 420 wide, radius 30, padding 16 / 14) */
+.dsh-gpop-host.dsh-ch-tkp {
+  --tile: var(--surface); --tile-2: #19191e; --tile-3: #25252c;
+  --ink: rgb(var(--text-rgb)); --ink-2: rgba(235, 235, 245, 0.64); --ink-3: rgba(235, 235, 245, 0.46);
+  --up: rgb(var(--up-rgb)); --down: rgb(var(--down-rgb)); --warn: rgb(var(--warn-rgb));
+  --up-wash: rgba(33, 181, 144, 0.2); --down-wash: rgba(244, 101, 79, 0.2); --warn-wash: rgba(232, 161, 58, 0.15);
+  --violet: #5a22ee; --violet-hi: #9284ff; --violet-wash: rgba(146, 132, 255, 0.15); --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --font-mono: var(--font-sans);
+  position: relative; padding: 16px 14px; color: var(--ink); font-family: var(--font-sans);
+}
+.dsh-gpop-host.dsh-ch-tkp button { cursor: pointer; }
+
+@media (min-width: 1240px) and (max-height: 880px) {   /* 矮屏：画线条缩一圈（样稿只在宽屏）*/
   .dsh-ch .term-cv > .term-rail.ptr { width: 40px; padding: 4px 0; gap: 1px; border-radius: 20px; }
   .dsh-ch-railglass { border-radius: 20px; }
   .dsh-ch .term-cv > .term-rail.ptr .ptr-btn { width: 30px; height: 30px; }

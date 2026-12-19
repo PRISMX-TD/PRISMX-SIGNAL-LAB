@@ -1136,7 +1136,10 @@
       "adjust": "調整",
       "turnOn": "オンにする",
       "off": "はオフです。この取引はご自身で見てください"
-    }
+    },
+    "armClose": "もう一度押して全部決済",
+    "armCancel": "もう一度押して取り消し",
+    "armCloseAll": "もう一度押して {{n}} 件を決済"
   },
   "msc2": {
     "strat": {
@@ -2588,6 +2591,41 @@
       "needSl": "リスク指定には損切りが必要です",
       "belowMin": "計算されたロットが最小ロット未満です",
       "needLots": "先にロット数を入力してください"
+    }
+  },
+  "dock": {
+    "label": "現在のシグナル・クイック注文",
+    "buy": "買",
+    "sell": "売",
+    "buyW": "買い",
+    "sellW": "売り",
+    "rr": "損益比 {{rr}}",
+    "left": "残り",
+    "order": "注文",
+    "noneLong": "{{sym}} はまだシグナルなし",
+    "noneShort": "{{sym}} なし",
+    "urgentPre": "最も急ぎ：",
+    "noneAll": "すべての銘柄が新しいシグナル待ちです",
+    "go": "見る",
+    "goAria": "{{sym}} のシグナルを見る",
+    "search": "銘柄を検索",
+    "searchPh": "銘柄コードまたは名称で検索",
+    "searchClose": "検索を閉じる",
+    "searchNone": "「{{q}}」は見つかりません",
+    "current": "表示中",
+    "noSig": "{{sym}} には今、実行可能なシグナルがありません"
+  },
+  "signals": {
+    "symbolNames": {
+      "XAUUSD": "Gold",
+      "EURUSD": "EUR/USD",
+      "GBPUSD": "GBP/USD",
+      "XAGUSD": "Silver",
+      "WTI": "Crude Oil",
+      "BTCUSD": "Bitcoin",
+      "USDJPY": "USD/JPY",
+      "ETHUSD": "Ethereum",
+      "EURGBP": "EUR/GBP"
     }
   }
 }

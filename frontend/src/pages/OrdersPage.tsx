@@ -50,7 +50,6 @@ import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard
 import Risk2 from '../components/tr2/Risk2'
 import LogTop2 from '../components/tr2/LogTop2'
 import OnboardingCard from '../components/OnboardingCard'
-import { useBackToClose } from '../utils/useBackToClose'
 import { usePartnerBroker } from '../components/PartnerBrokerCard'
 import { readStorage, writeStorage } from '../utils/safeStorage'
 import { useClosedTrades } from '../utils/useClosedTrades'
@@ -139,7 +138,7 @@ function priceParts(n: number): { int: string; frac: string | null } {
 // tick re-renders they are the same React elements, so React skips them. Cards, summary and
 // equity still read the one live list (this is the only useLivePositions instance), so the
 // three numbers always agree. Close-all state lives here too, since it acts on this list only.
-function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, tabsNav, onboarding, onRisk }: {
+function LiveBook({ tab, activeAccount, selectedLogin, showToast, tabsNav, onboarding, onRisk }: {
   tab: OrdersTab
   onRisk: () => void
   activeAccount: MT5Account | undefined
@@ -195,26 +194,12 @@ function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, 
     [pendingAll, selectedLogin],
   )
 
-  // 持仓汇总 / positions summary
-  const posSummary = useMemo(() => {
-    let pnl = 0
-    let buy = 0
-    let sell = 0
-    for (const p of visiblePositions) {
-      pnl += p.profit
-      if (p.side === 'BUY') buy += 1
-      else sell += 1
-    }
-    return { pnl, buy, sell, total: visiblePositions.length }
-  }, [visiblePositions])
-
   // 一键平仓。一个请求就干完，不在这里循环调 /orders/close：循环会在页面被切走
   // 时半途而废，还共用下单那个按 IP 的限流桶，仓位多时可能只平掉一半。
   // 接口回的是“已受理”而不是“已成交”：成交随持仓推送把卡拿掉，与单张平仓同一套体感。
   // One request instead of a loop over /orders/close, which a page switch would
   // abandon and which shares the per-IP order rate-limit bucket. The response
   // acknowledges acceptance; fills arrive over the positions feed as usual.
-  const [confirmCloseAll, setConfirmCloseAll] = useState(false)
   const [closingAll, setClosingAll] = useState(false)
   // 一键平仓涉及的那些仓位：卡片进入「平仓中」，直到持仓推送把它们拿掉。兜底计时从
   // 请求**返回**起算（与 PositionCard 自己的平仓同一规则），到点仍在的卡放开。
@@ -224,17 +209,8 @@ function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, 
   const [bulkClosing, setBulkClosing] = useState<ReadonlySet<number>>(() => new Set())
   const bulkTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => { if (bulkTimer.current) window.clearTimeout(bulkTimer.current) }, [])
-  useBackToClose(confirmCloseAll, () => setConfirmCloseAll(false))
-  // 确认框开着时最后一笔仓位没了（止损止盈触发、自动仓管、另一台设备平掉）：
-  // 把框收掉，别让用户对着一个“平掉 0 笔持仓”的问题按确认。
-  // Dismiss the dialog if the last position goes while it's open (a stop firing,
-  // auto-management, another device) rather than asking to close nothing.
-  useEffect(() => {
-    if (visiblePositions.length === 0) setConfirmCloseAll(false)
-  }, [visiblePositions.length])
 
   const doCloseAll = async () => {
-    setConfirmCloseAll(false)
     setClosingAll(true)
     if (bulkTimer.current) window.clearTimeout(bulkTimer.current)
     setBulkClosing(new Set(visiblePositions.map((p) => p.ticket).filter((tk): tk is number => !!tk)))
@@ -286,7 +262,7 @@ function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, 
             pending={visiblePending}
             bulkClosing={bulkClosing}
             closingAll={closingAll}
-            onCloseAll={() => setConfirmCloseAll(true)}
+            onCloseAll={() => void doCloseAll()}
             onToast={showToast}
             onRisk={onRisk}
             empty={visiblePositions.length === 0 && !positionsLoaded ? (
@@ -310,21 +286,6 @@ function LiveBook({ tab, activeAccount, selectedLogin, accountLabel, showToast, 
             )}
           />
 
-          {confirmCloseAll && (
-            <ConfirmModal
-              title={t('orders.closeAll.title')}
-              message={t('orders.closeAll.msg', {
-                account: accountLabel || (selectedLogin ?? ''),
-                count: visiblePositions.length,
-                pnl: `${posSummary.pnl >= 0 ? '+' : ''}${posSummary.pnl.toFixed(2)}`,
-              })}
-              confirmLabel={t('orders.closeAll.confirm')}
-              danger
-              busy={closingAll}
-              onConfirm={doCloseAll}
-              onCancel={() => setConfirmCloseAll(false)}
-            />
-          )}
         </>
       )}
     </>

@@ -19,6 +19,9 @@ import { strategySignalToDisplay, type DisplaySignal } from '../components/signa
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
 import { useDelayedFlag } from '../utils/useDelayedFlag'
+import { useToastState } from '../utils/useToastState'
+import { useSearchTarget } from '../lib/searchBus'
+import { displaySymbol } from '../api/utils'
 
 export default function SignalsPage() {
   const { t } = useTranslation()
@@ -137,6 +140,12 @@ export default function SignalsPage() {
     signalApi.strategyAnalysis().then((r) => { if (alive) setWr(r) }).catch(() => {})
     return () => { alive = false }
   }, [])
+  // 外壳上的「搜索品种」选了一个品种：回到实时页签，它有可执行信号就选中那一条，没有就提示一句（样稿 signals.js）
+  // The shell's symbol search: back to the live tab and select that symbol's signal, or say it has none
+  const [want, setWant] = useState<{ sym: string; n: number } | null>(null)
+  const pickToast = useToastState()
+  useSearchTarget((sym) => { setActiveTab('signals'); setWant({ sym, n: Date.now() }) }, null)
+  const onMiss = useCallback((sym: string) => pickToast.showToast(String(t('dock.noSig', { sym: displaySymbol(sym) })), 'info'), [pickToast.showToast, t])
   return (
     <div className="dsh dsh-sg">
       <SigMHead />
@@ -148,7 +157,7 @@ export default function SignalsPage() {
         {showSkel && activeTab === 'signals' ? (
           <SkeletonPage cards={3} />
         ) : !loaded && activeTab === 'signals' ? null : activeTab === 'signals' ? (
-          <SignalsLive signals={combinedSignals} userPlan={user?.plan} activeSymbols={activeSymbols} wr={wr} onTrade={openTrade} />
+          <SignalsLive signals={combinedSignals} userPlan={user?.plan} activeSymbols={activeSymbols} wr={wr} onTrade={openTrade} want={want} onMiss={onMiss} />
         ) : activeTab === 'strategies' ? (
           <div className="dsh-sg-strats"><StrategyList /></div>
         ) : (
@@ -157,6 +166,7 @@ export default function SignalsPage() {
       </div>
       {orderPresence.shown && <SlideOrderModal key={`${orderPresence.shown.id}:${orderPresence.openSeq}`} signal={orderPresence.shown} accounts={accounts} onCancel={closeTrade} onConfirm={handleConfirm} closing={orderPresence.closing} />}
       {toast && <Toast key={toast.id} toast={toast} />}
+      {pickToast.toast && <Toast key={pickToast.toast.id} toast={pickToast.toast} />}
     </div>
   )
 }

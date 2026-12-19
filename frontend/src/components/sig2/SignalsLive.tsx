@@ -357,12 +357,15 @@ function Detail({ s, live, wr, fund, onTrade, tf, setTf }: {
 
 /* ───────── 整个页签 / the tab ───────── */
 
-export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTrade }: {
+export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTrade, want, onMiss }: {
   signals: DisplaySignal[]
   userPlan: UserPlan | undefined
   activeSymbols: string[]
   wr: AdminStrategyWinRate | null
   onTrade: (s: DisplaySignal) => void
+  /** 搜索品种选中的（n 每次都不同）/ a symbol picked in the shell search (n differs every time) */
+  want?: { sym: string; n: number } | null
+  onMiss?: (sym: string) => void
 }) {
   const { t } = useTranslation()
   const isFree = userPlan === 'FREE'
@@ -383,6 +386,15 @@ export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTr
   const pick = (id: string) => setSelId(stack && sel?.id === id ? null : id)
   const trade = (s: Signal) => { if (!recentlyShifted()) onTrade(s as DisplaySignal) }
   const listRef = useRef<HTMLDivElement>(null)
+  // 搜索选了一个品种：队列里有它（且筛选放得过）就选中，没有就告诉页面 / select the picked symbol's live signal, or report a miss
+  useEffect(() => {
+    // 只认刚选的那一下：换页签回来重新挂载时不再选一遍 / only a fresh pick; a remount after a tab switch doesn't replay it
+    if (!want || Date.now() - want.n > 3000) return
+    const hit = isFree ? null : items.find((s) => s.symbol === want.sym)
+    if (hit) setSelId(hit.id)
+    else onMiss?.(want.sym)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want?.n])
 
   // 基本面：开放给这个账号才去取；没开放的照样有这一行，写「暂无数据」
   // Fundamentals are fetched only when this account may see them; otherwise the row still shows, as "no data"

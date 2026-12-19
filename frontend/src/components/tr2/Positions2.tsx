@@ -16,10 +16,18 @@ import type { AutoManageSettings, MT5Account, PendingOrder, Position } from '../
 import { baseSymbol, displaySymbol, fmtLots, isLotOnStep, localizeApiError, lotStep, minLot, roundLots, snapLot } from '../../api/utils'
 import { useGlobalQuote, useLive } from '../../store/live'
 import { createIdempotencyKeys } from '../../utils/idempotencyKeys'
-import { useBackToClose } from '../../utils/useBackToClose'
 import { useMediaQuery } from '../../utils/useMediaQuery'
 import { EMPTY } from '../../utils/format'
-import ConfirmModal from '../ConfirmModal'
+/** 样稿 trade.js armed()：第一下变成「再点一下…」，三秒不点就还原 / sample armed(): the first tap arms, 3 s later it resets */
+function useArm(): [boolean, (v: boolean) => void] {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!on) return
+    const id = window.setTimeout(() => setOn(false), 3000)
+    return () => window.clearTimeout(id)
+  }, [on])
+  return [on, setOn]
+}
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { fmtMoney, fmtPrice, fmtSignedPct, toneOf, useAcctFigures, useClosedSummary } from '../dash2/data'
 import Ic from '../dash2/Ic'
@@ -463,10 +471,9 @@ function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; 
   const [draft, setDraft] = useState<Partial<Record<Field, string>>>({})
   const [part, setPart] = useState<string>('')
   const [armed, setArmed] = useState(false)
-  const [ask, setAsk] = useState(false)
-  useBackToClose(ask, () => setAsk(false))
+  const [ask, setAsk] = useArm()
   // 换了一笔：草稿、部分平仓手数、确认态都清掉 / a different trade: reset the draft, partial lots and armed state
-  useEffect(() => { setDraft({}); setPart(''); setArmed(false) }, [key])
+  useEffect(() => { setDraft({}); setPart(''); setArmed(false); setAsk(false) }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!armed) return
     const id = window.setTimeout(() => setArmed(false), 3500)
@@ -587,8 +594,9 @@ function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; 
         ) : (
           <div className="dsh-pd-pl num"><small>{t('tr2.gap')}</small><b>{cur == null ? EMPTY : t('tr2.pts', { n: Math.round(Math.abs(cur - o!.price) / tick).toLocaleString('en-US') })}</b><i>{t('tr2.nowPx', { p: fmtPrice(cur, d) })}</i></div>
         )}
-        <button className="dsh-tbtn dsh-pd-x" type="button" disabled={actions.busy || closing || !(pos ? p!.ticket : o!.ticket)} onClick={() => setAsk(true)}>
-          {closing ? `${t('charts.dock.closing')}…` : pos ? t('tr2.close') : t('tr2.cancel')}
+        <button className={cls('dsh-tbtn dsh-pd-x', ask && 'dsh-is-arm')} type="button" disabled={actions.busy || closing || !(pos ? p!.ticket : o!.ticket)}
+          onClick={() => { if (!ask) { setArmed(false); setAsk(true); return } setAsk(false); if (pos) void actions.close(p!, null); else void actions.cancelPending(o!) }}>
+          {closing ? `${t('charts.dock.closing')}…` : ask ? (pos ? t('tr2.armClose') : t('tr2.armCancel')) : pos ? t('tr2.close') : t('tr2.cancel')}
         </button>
       </header>
 
@@ -673,19 +681,6 @@ function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; 
         </p>
       )}
 
-      {ask && (
-        <ConfirmModal
-          title={pos ? t('positions.closeAllConfirmTitle') : t('charts.dock.cancelPendingTitle')}
-          message={pos
-            ? t('positions.closeAllConfirm', { symbol: displaySymbol(sym), volume: fmtLots(p!.volume) })
-            : t('charts.dock.cancelPendingMsg', { symbol: displaySymbol(sym), type: t(`order.pending.type.${o!.type}`), volume: o!.volume, price: fmtPrice(o!.price, d) })}
-          confirmLabel={pos ? t('positions.closeAll') : t('orders.cancelConfirm.confirm')}
-          danger
-          busy={actions.busy}
-          onConfirm={() => { setAsk(false); if (pos) void actions.close(p!, null); else void actions.cancelPending(o!) }}
-          onCancel={() => setAsk(false)}
-        />
-      )}
     </article>
   )
 }
@@ -712,6 +707,7 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   // 智能风控的规则：只读一次，详情底下写这一笔下一步会被哪条规则动到（样稿 pd-auto）
   // Smart-risk rules, read once, so the detail can say which rule moves this trade next (sample pd-auto)
   const [auto, setAuto] = useState<AutoManageSettings | null>(null)
+  const [allArm, setAllArm] = useArm()
   const hasPos = positions.length > 0
   useEffect(() => { if (hasPos && !auto) automationApi.getSettings().then(setAuto).catch(() => {}) }, [hasPos, auto])
   const items: Item[] = useMemo(() => [
@@ -743,8 +739,9 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
             <header className="dsh-tp-qh">
               <h2>{t('tr2.positions')}</h2>
               {positions.length > 1 && (
-                <button className="dsh-tbtn dsh-sm" type="button" disabled={closingAll} aria-busy={closingAll || undefined} onClick={onCloseAll}>
-                  {closingAll ? `${t('charts.dock.closing')}…` : t('orders.closeAll.btn')}
+                <button className={cls('dsh-tbtn dsh-sm', allArm && 'dsh-is-arm')} type="button" disabled={closingAll} aria-busy={closingAll || undefined}
+                  onClick={() => { if (!allArm) { setAllArm(true); return } setAllArm(false); onCloseAll() }}>
+                  {closingAll ? `${t('charts.dock.closing')}…` : allArm ? t('tr2.armCloseAll', { n: positions.length }) : t('orders.closeAll.btn')}
                 </button>
               )}
             </header>

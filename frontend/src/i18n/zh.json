@@ -1367,7 +1367,10 @@
       "adjust": "调整",
       "turnOn": "去打开",
       "off": "关着，这一笔要自己看着"
-    }
+    },
+    "armClose": "再点一下，全部平掉",
+    "armCancel": "再点一下，撤掉",
+    "armCloseAll": "再点一下，平掉 {{n}} 笔"
   },
   "msc2": {
     "strat": {
@@ -2819,6 +2822,41 @@
       "needSl": "先填止损，才能按风险算",
       "belowMin": "算出的手数低于最小手数",
       "needLots": "先填手数"
+    }
+  },
+  "dock": {
+    "label": "当前信号，快捷下单",
+    "buy": "买",
+    "sell": "卖",
+    "buyW": "买入",
+    "sellW": "卖出",
+    "rr": "盈亏比 {{rr}}",
+    "left": "剩余",
+    "order": "下单",
+    "noneLong": "{{sym}} 暂无信号",
+    "noneShort": "{{sym}} 无信号",
+    "urgentPre": "最紧急的是",
+    "noneAll": "所有品种都在等新信号",
+    "go": "去看",
+    "goAria": "去看 {{sym}} 的信号",
+    "search": "搜索品种",
+    "searchPh": "搜索品种代码或名称",
+    "searchClose": "关闭搜索",
+    "searchNone": "没有找到「{{q}}」",
+    "current": "当前",
+    "noSig": "{{sym}} 现在没有可执行信号"
+  },
+  "signals": {
+    "symbolNames": {
+      "XAUUSD": "黄金",
+      "EURUSD": "欧元美元",
+      "GBPUSD": "英镑美元",
+      "XAGUSD": "白银",
+      "WTI": "原油",
+      "BTCUSD": "比特币",
+      "USDJPY": "美元日元",
+      "ETHUSD": "以太坊",
+      "EURGBP": "欧元英镑"
     }
   }
 }

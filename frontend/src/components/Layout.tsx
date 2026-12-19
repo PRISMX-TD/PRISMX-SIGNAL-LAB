@@ -27,6 +27,7 @@ import { onForeground } from '../utils/appVisibility'
 import CompetitionNavBadge from './CompetitionNavBadge'
 import { MoreGrid, MoreMenu, PpHead, PpPop, ShellIc, StatusPill, usePpMenu, type MoreItem } from './dash2/Shell'
 import { PAGE_OWNED, appTitle, routeTitleKey } from '../utils/routeTitle'
+import SymbolSearch from './dash2/SymbolSearch'
 
 // 桌面主导航项。选中态此前是一条「紫 → 青」的渐变下划线：那条青色是全站唯一
 // 出现青的地方，一个孤立的第二品牌色，而两点渐变在 2px 高、几十像素宽的横条上
@@ -377,6 +378,37 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
   const isOn = (m: { to: string; match?: string[] }) =>
     (m.match ?? [m.to]).some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))
   const moreActive = moreItems.some(isOn)
+  // 底栏收起时只留「当前那一项」；站在不属于任何一项的页面上（升级、人格报告…）就留「其他」
+  // Collapsed, the bar keeps only the current item; on a page that belongs to none, it keeps More
+  const tabOn = moreActive || mobileTabs.some((m) => location.pathname === m.to || location.pathname.startsWith(`${m.to}/`))
+
+  // 手机：往下滚，底栏收成一颗圆钮，仪表盘的信号条落到两颗圆钮中间；往上滚、回到顶上或点一下圆钮再展开
+  // （样稿 v4.js setMin）。状态挂在 html 上（v2-tb-min），信号条、透镜都读它。
+  // Phones: scrolling down collapses the tab bar to one round button and the dashboard dock drops between the two
+  // round buttons; scrolling up, reaching the top or tapping the button expands it (the sample's setMin). The state
+  // lives on <html> (v2-tb-min) so the dock and the lens can read it.
+  const tbMinRef = useRef(false)
+  const setMin = useCallback((v: boolean) => {
+    if (v === tbMinRef.current) return
+    tbMinRef.current = v
+    document.documentElement.classList.toggle('v2-tb-min', v)
+  }, [])
+  useEffect(() => {
+    let lastY = window.pageYOffset || 0, run = 0
+    const onScroll = () => {
+      const y = window.pageYOffset || 0, d = y - lastY
+      lastY = y
+      if (window.innerWidth >= 1024) { setMin(false); return }
+      if ((d > 0) !== (run > 0)) run = 0
+      run += d
+      if (!tbMinRef.current && run > 30 && y > 140) setMin(true)
+      else if (tbMinRef.current && (run < -20 || y < 60)) setMin(false)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { window.removeEventListener('scroll', onScroll); setMin(false) }
+  }, [setMin])
+  // 换页就展开 / expand on navigation
+  useEffect(() => { setMin(false) }, [location.pathname, setMin])
 
   // 手机上的「其他」（样稿 v4.js morePop）：一块玻璃从底栏「其他」那颗钮里长出来，右下角对着钮、左右各留 16，
   // 不压遮罩；点外面、Esc、划返回、换页都收起（useBackToClose 和「换页就关」在 usePpMenu / useGrow 里）。
@@ -709,6 +741,8 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
               {/* 连接状态一颗胶囊（原来的信号格 + MT5 徽标合成一颗，见 dash2/Shell.tsx）；语言挪进头像菜单。
                   One status pill (the old signal bars + MT5 badge merged); language moved into the avatar menu. */}
               <StatusPill />
+              {/* 搜索品种（电脑上在这里，手机上是底栏旁边那颗）/ symbol search (desktop here; phones get the round one by the tab bar) */}
+              <SymbolSearch />
               <NotificationBell />
               {/* 头像：账户菜单（账户、隐藏金额、语言、连接 MT5、账户与安全、退出），手机上也在顶栏。
                   Avatar: the account menu, on phones too. */}
@@ -872,7 +906,13 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
 
         {/* 移动端底部导航栏 / mobile bottom nav */}
         <div className="v2-edge-b" aria-hidden="true" />
-        <nav ref={setTabbarRef} className="lg-tabbar lg:hidden" aria-label={t('nav.primary')}>
+        <nav
+          ref={setTabbarRef}
+          className="lg-tabbar lg:hidden"
+          aria-label={t('nav.primary')}
+          // 收起时点哪儿都是展开，不跳页 / collapsed, any tap just expands
+          onClickCapture={(e) => { if (tbMinRef.current) { e.preventDefault(); e.stopPropagation(); setMin(false) } }}
+        >
           <div className="lg-tabbar-inner gl">
             {mobileTabs.map((tab) => (
               <TabItem key={tab.to} to={tab.to} icon={tab.icon} label={tab.label} />
@@ -880,7 +920,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
             <button
               ref={moreM.btnRef}
               type="button"
-              className={`lg-tab ${moreActive ? 'on' : ''}`}
+              className={`lg-tab ${moreActive ? 'on' : ''}${tabOn ? '' : ' v2-tb-keep'}`}
               onClick={() => {
                 if (!moreM.open) onMoreOpen?.(moreItems.map((it) => it.to))
                 moreM.toggle()
@@ -896,6 +936,9 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
             </button>
           </div>
         </nav>
+
+        {/* 手机底栏右边单独一颗搜索钮（样稿 .searchfab）/ the phone's separate search button (sample .searchfab) */}
+        <SymbolSearch fab />
 
         <PpPop m={moreM} className="v2-more-sheet">
           <div data-pop-grab="">

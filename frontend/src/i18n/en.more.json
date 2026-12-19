@@ -97,17 +97,6 @@
     "quotes": {
       "spread": "Spread"
     },
-    "symbolNames": {
-      "XAUUSD": "Gold",
-      "EURUSD": "EUR/USD",
-      "GBPUSD": "GBP/USD",
-      "XAGUSD": "Silver",
-      "WTI": "Crude Oil",
-      "BTCUSD": "Bitcoin",
-      "USDJPY": "USD/JPY",
-      "ETHUSD": "Ethereum",
-      "EURGBP": "EUR/GBP"
-    },
     "sort": {
       "latest": "Latest",
       "expiry": "Expiry"
@@ -3048,7 +3037,14 @@
       "llmToday": "Model calls today",
       "lastError": "Last error",
       "fallbackUnfilled": "Fallback could not fill ({{count}})",
-      "fallbackReason": {"no_event": "no matching event in sources", "no_candidate": "no similar title", "prev_mismatch": "previous does not match", "ambiguous": "several candidates", "conflict": "sources disagree", "no_previous": "no previous to verify"},
+      "fallbackReason": {
+        "no_event": "no matching event in sources",
+        "no_candidate": "no similar title",
+        "prev_mismatch": "previous does not match",
+        "ambiguous": "several candidates",
+        "conflict": "sources disagree",
+        "no_previous": "no previous to verify"
+      },
       "enabled": "Auto sync & previews (master switch)",
       "previews": "Write previews",
       "minImportance": "Preview min importance",

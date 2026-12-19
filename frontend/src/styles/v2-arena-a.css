@@ -606,3 +606,15 @@
 .dsh-lf-mv-x .dsh-ara-xb { margin: 0; }
 .dsh-lf-mv .dsh-lf-top { position: static; padding: 20px 16px 14px; background: none; box-shadow: none; animation: none; }
 .dsh-lf-mv .dsh-lbx-k { padding-right: 44px; }
+
+/* 底栏收起时（html.v2-tb-min），名次条落到两颗圆钮中间，字收小（样稿 .v4.is-min .me-bar）
+   When the tab bar collapses the rank bar drops between the two round buttons (sample .v4.is-min .me-bar) */
+@media (max-width: 1023px) {
+  .dsh-lf-bar { transition: left 0.62s cubic-bezier(0.3, 1.25, 0.5, 1), right 0.62s cubic-bezier(0.3, 1.25, 0.5, 1), bottom 0.62s cubic-bezier(0.3, 1.25, 0.5, 1); }
+  html.v2-tb-min .dsh-lf-bar { left: 86px; right: 86px; bottom: calc(17px + env(safe-area-inset-bottom, 0px)) !important; }
+  html.v2-tb-min .dsh-lf-bar-in { gap: 8px; padding: 0 14px 0 8px; }
+  html.v2-tb-min .dsh-lf-bar-in > svg { width: 32px; height: 32px; }
+  html.v2-tb-min .dsh-lf-bar-v { font-size: 15px; }
+  html.v2-tb-min .dsh-lf-bar-t small, html.v2-tb-min .dsh-lf-bar .dsh-lbx-seg { display: none; }
+}
+html.lq-calm .dsh-lf-bar { transition: none; }

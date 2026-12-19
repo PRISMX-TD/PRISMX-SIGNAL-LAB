@@ -1367,7 +1367,10 @@
       "adjust": "Adjust",
       "turnOn": "Turn on",
       "off": "is off — keep an eye on this one yourself"
-    }
+    },
+    "armClose": "Tap again to close it all",
+    "armCancel": "Tap again to cancel",
+    "armCloseAll": "Tap again to close {{n}} trades"
   },
   "msc2": {
     "strat": {
@@ -2819,6 +2822,41 @@
       "needSl": "Set a stop loss to size by risk",
       "belowMin": "Sized below the minimum lot",
       "needLots": "Enter a lot size first"
+    }
+  },
+  "dock": {
+    "label": "Current signal, quick order",
+    "buy": "Buy",
+    "sell": "Sell",
+    "buyW": "Buy",
+    "sellW": "Sell",
+    "rr": "R:R {{rr}}",
+    "left": "Left",
+    "order": "Trade",
+    "noneLong": "No signal for {{sym}} yet",
+    "noneShort": "{{sym}}: none",
+    "urgentPre": "Most urgent:",
+    "noneAll": "Every symbol is waiting for a new signal",
+    "go": "View",
+    "goAria": "View the {{sym}} signal",
+    "search": "Search symbols",
+    "searchPh": "Search by symbol or name",
+    "searchClose": "Close search",
+    "searchNone": "Nothing found for “{{q}}”",
+    "current": "Current",
+    "noSig": "{{sym}} has no executable signal right now"
+  },
+  "signals": {
+    "symbolNames": {
+      "XAUUSD": "Gold",
+      "EURUSD": "EUR/USD",
+      "GBPUSD": "GBP/USD",
+      "XAGUSD": "Silver",
+      "WTI": "Crude Oil",
+      "BTCUSD": "Bitcoin",
+      "USDJPY": "USD/JPY",
+      "ETHUSD": "Ethereum",
+      "EURGBP": "EUR/GBP"
     }
   }
 }

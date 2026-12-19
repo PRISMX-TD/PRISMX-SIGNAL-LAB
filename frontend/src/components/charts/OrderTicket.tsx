@@ -59,6 +59,9 @@ interface Props {
   v2?: boolean
   // 2.0 下单弹窗里：多一行下单账户 / inside the 2.0 order popup: adds the account row
   popup?: boolean
+  // 弹窗里用滑动确认（默认跟 popup 走）。中等宽度（1024–1239）的桌面用鼠标时是一颗按钮，照样稿 @media (pointer: coarse)
+  // Swipe to confirm in the popup (defaults to popup). Mid-width desktops with a mouse get one press, as the sample does
+  slide?: boolean
   // 图上多空仓位工具点「下单」带过来的方向 / 入场 / 止损 / 止盈；nonce 变了才应用一次，应用完调 onPrefillUsed。
   // Side / entry / SL / TP from a long/short drawing's order button; applied once per nonce, then onPrefillUsed.
   prefill?: (DraftFill & { nonce: number }) | null
@@ -95,7 +98,7 @@ function PipPrice({ v, digits }: { v: number | null; digits: number }) {
 
 function OrderTicket({
   symbol, accounts, refPrice, digits, onPlace, selectedLogin, onSelectLogin, initialSide = 'BUY', quotesDown = false, className = '',
-  prefill = null, onPrefillUsed, v2 = false, popup = false,
+  prefill = null, onPrefillUsed, v2 = false, popup = false, slide = popup,
 }: Props) {
   const { t } = useTranslation()
   // 按交易商账户区分的报价（下单参考价用选中账户的）由 useOrderForm 按选中账户、按品种
@@ -419,7 +422,7 @@ function OrderTicket({
 
         {/* 弹窗里（手机 / 平板）照样稿用滑动确认，防手滑误下单；提交中换回跑秒的按钮。桌面侧栏仍是一按即下。
             In the popup (phone / tablet) confirm by swiping, as the sample does; while waiting the ticking button returns. The desktop side ticket stays one press. */}
-        {popup && !submitting ? (
+        {slide && !submitting ? (
           <div className="dsh-ot-slide">
             <SlideToConfirm
               key={`${side}|${form.entryType}|${lots}|${sentAt ?? ''}`}

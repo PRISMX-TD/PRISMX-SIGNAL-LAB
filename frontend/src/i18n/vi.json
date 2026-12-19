@@ -1136,7 +1136,10 @@
       "adjust": "Điều chỉnh",
       "turnOn": "Bật",
       "off": "đang tắt — lệnh này bạn phải tự theo dõi"
-    }
+    },
+    "armClose": "Chạm lần nữa để đóng toàn bộ",
+    "armCancel": "Chạm lần nữa để hủy",
+    "armCloseAll": "Chạm lần nữa để đóng {{n}} lệnh"
   },
   "msc2": {
     "strat": {
@@ -2588,6 +2591,41 @@
       "needSl": "Cần đặt cắt lỗ để tính theo rủi ro",
       "belowMin": "Số lot tính ra nhỏ hơn lot tối thiểu",
       "needLots": "Hãy nhập số lot trước"
+    }
+  },
+  "dock": {
+    "label": "Tín hiệu hiện tại, đặt lệnh nhanh",
+    "buy": "Mua",
+    "sell": "Bán",
+    "buyW": "Mua",
+    "sellW": "Bán",
+    "rr": "R:R {{rr}}",
+    "left": "Còn",
+    "order": "Đặt lệnh",
+    "noneLong": "{{sym}} chưa có tín hiệu",
+    "noneShort": "{{sym}}: không có",
+    "urgentPre": "Gấp nhất:",
+    "noneAll": "Mọi mã đang chờ tín hiệu mới",
+    "go": "Xem",
+    "goAria": "Xem tín hiệu {{sym}}",
+    "search": "Tìm mã",
+    "searchPh": "Tìm theo mã hoặc tên",
+    "searchClose": "Đóng tìm kiếm",
+    "searchNone": "Không tìm thấy “{{q}}”",
+    "current": "Hiện tại",
+    "noSig": "{{sym}} hiện chưa có tín hiệu có thể vào lệnh"
+  },
+  "signals": {
+    "symbolNames": {
+      "XAUUSD": "Gold",
+      "EURUSD": "EUR/USD",
+      "GBPUSD": "GBP/USD",
+      "XAGUSD": "Silver",
+      "WTI": "Crude Oil",
+      "BTCUSD": "Bitcoin",
+      "USDJPY": "USD/JPY",
+      "ETHUSD": "Ethereum",
+      "EURGBP": "EUR/GBP"
     }
   }
 }

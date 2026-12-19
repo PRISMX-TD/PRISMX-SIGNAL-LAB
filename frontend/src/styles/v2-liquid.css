@@ -156,7 +156,7 @@ html.lq-refract body { overflow-x: clip; }
 .lq-track > [aria-pressed="true"]::before, .lq-track > [aria-pressed="true"]::after,
 .lq-track > [aria-selected="true"]::before, .lq-track > [aria-selected="true"]::after { content: none !important; }
 /* 手机买卖条的两颗钮做成玻璃后，原来的半透明底交给玻璃画 / the trade bar buttons' own fill is drawn by the glass */
-.dsh-ch-tbar > button.lq { background: transparent !important; }
+.dsh-ch-tbar button.lq { background: transparent !important; }
 
 /* ───────── 产品的开关、滑杆（src/components/lq/LqSwitch、LqSlider）─────────
    Product switch / slider wrappers. */

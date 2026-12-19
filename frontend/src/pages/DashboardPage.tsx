@@ -11,7 +11,7 @@
 // The order flow is unchanged from the previous dashboard.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useGlobalQuote, useLive } from '../store/live'
 import { useAuth } from '../store/auth'
 import { useSentiment } from '../api/useSentiment'
@@ -36,6 +36,9 @@ import WinrateTile from '../components/dash2/WinrateTile'
 import EconTile from '../components/dash2/EconTile'
 import PositionsTile from '../components/dash2/PositionsTile'
 import PerfTile from '../components/dash2/PerfTile'
+import Dock from '../components/dash2/Dock'
+import { useSearchTarget } from '../lib/searchBus'
+import { parseTime } from '../api/utils'
 import { hourRateOf, useAcctFigures, useClosedSummary, useCurrentAccount, useFocusSeries, useSparks, type RangeKey } from '../components/dash2/data'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
@@ -64,7 +67,9 @@ export default function DashboardPage() {
   const focusEntries = useFocusEntries(combinedSignals, now, railSymbols)
 
   /* 焦点品种 / the focus symbol */
-  const [picked, setPicked] = useState<string | null>(null)
+  // 从别的页面的「搜索品种」过来：路由 state 里带着选中的品种 / arriving from another page's symbol search
+  const location = useLocation()
+  const [picked, setPicked] = useState<string | null>(() => (location.state as { focusSym?: string } | null)?.focusSym ?? null)
   const focus = picked && (railSymbols.includes(picked) || activeSymbols.includes(picked))
     ? picked
     : (focusEntries.find((e) => e.signal)?.symbol ?? railSymbols[0] ?? activeSymbols[0] ?? null)
@@ -78,11 +83,13 @@ export default function DashboardPage() {
   }, [railSymbols, activeSymbols, focus])
   // 最紧急的那条信号：焦点品种没有信号时，主卡里给一个「去看 XX 的信号」
   // The most urgent signal, offered when the focus symbol has none
-  const urgent = useMemo(() => {
-    const live = focusEntries.filter((e) => e.signal?.expireAt)
-    live.sort((a, b) => Date.parse(a.signal!.expireAt!) - Date.parse(b.signal!.expireAt!))
-    return live[0]?.symbol ?? null
+  const urgentSig = useMemo(() => {
+    const at = (e: (typeof focusEntries)[number]) => parseTime(e.signal!.expireAt)?.getTime() ?? Infinity
+    const live = focusEntries.filter((e) => e.signal?.expireAt && at(e) > Date.now())
+    live.sort((a, b) => at(a) - at(b))
+    return (live[0]?.signal ?? null) as DisplaySignal | null
   }, [focusEntries])
+  const urgent = urgentSig?.symbol ?? null
 
   /* 走势 / series */
   const range = getPref<RangeKey>('dash', 'range', '1D')
@@ -147,6 +154,8 @@ export default function DashboardPage() {
     placedRef.current = true
   }
   const onFocus = useCallback((s: string) => setPicked(s), [])
+  // 外壳上的「搜索品种」选了一个品种：设成焦点（样稿 D.setFocus）/ the shell's symbol search sets the focus
+  useSearchTarget(onFocus, focus)
 
   return (
     <div className="dsh">
@@ -195,6 +204,8 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+      {/* 底部信号条（样稿 .dock）/ the bottom signal dock */}
+      {loaded && focus && <Dock symbol={focus} signal={signal} urgent={urgentSig} onTrade={openTrade} onFocus={onFocus} />}
       {orderPresence.shown && <SlideOrderModal key={`${orderPresence.shown.id}:${orderPresence.openSeq}`} signal={orderPresence.shown} accounts={accounts} onCancel={closeTrade} onConfirm={handleConfirm} closing={orderPresence.closing} />}
       {toast && <Toast key={toast.id} toast={toast} />}
     </div>

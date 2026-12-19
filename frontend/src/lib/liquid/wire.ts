@@ -29,13 +29,15 @@ export function wireLiquid(): void {
   // the main action: violet glass with spring (sample .tk-go / .cf-ok / .sd-go / .au-go / .btn.primary)
   LQ.auto('.dsh-btn.dsh-primary:not(:disabled), .dsh-lq-go:not(:disabled), .dsh-gs-go', 'pill', { 'data-lq-live': '', 'data-lq-tone': 'violet', 'data-lq-refract': '0' })
   // 图表页手机买卖条里的两颗钮（样稿 LQ.auto('.tb-b', 'pill', 不折射)）/ the phone trade bar's two buttons (sample .tb-b)
-  LQ.auto('.dsh-ch-tbar > button', 'pill', flatLive)
+  LQ.auto('.dsh-ch-tbar button', 'pill', flatLive)
   // 下单弹窗滑动确认的钮：紫色玻璃，按住才变透镜（样稿 .lq-cf-knob）/ the swipe-confirm knob: violet glass, lens while held
   LQ.auto('.dsh-ot-slide .slide-knob-face', 'knob', { 'data-lq-tone': 'violet' })
 
   // 透镜选中块：先登记专门的（参数照样稿），最后是通用的 / sliding lens thumbs: specific ones first, generic last
   LQ.autoLens('.v2-nav', (el) => ({ items: 'a, .v2-more-anchor > button', bar: el.closest('.v2-navcap') || el, growX: 8, growY: 7, barGrow: 6 }))
-  LQ.autoLens('.lg-tabbar-inner', { items: 'a, button', growX: 6, growY: 7, barGrow: 6 })
+  // 手机底栏收成一颗圆钮时（html.v2-tb-min，见 Layout）透镜不接手势，点一下是展开（样稿 tabLens enabled: !min）
+  // while the phone tab bar is collapsed to one round button the lens ignores gestures; a tap expands it
+  LQ.autoLens('.lg-tabbar-inner', { items: 'a, button', growX: 6, growY: 7, barGrow: 6, enabled: () => !document.documentElement.classList.contains('v2-tb-min') })
   // 公开首页：顶栏链接、全部功能页签（样稿 #nav / #altabs，dwell 1400）/ public home: header links and the all-features tabs
   LQ.autoLens('.dsh-hm-nav > nav', (el) => ({ items: 'a', bar: el.closest('.dsh-hm-nav') || el, dwell: 1400 }))
   LQ.autoLens('.dsh-hal-bar', { items: 'button', dwell: 1400 })
@@ -58,6 +60,6 @@ export function wireLiquid(): void {
   LQ.autoLens('.dsh-sgm.dsh-sm', SEG_SM)
   LQ.autoLens('.dsh-sgm, .dsh-seg, .dsh-lq-seg', SEG)
 
-  // 有弹性但不是玻璃的按钮：轻按钮、圆钮 / springy non-glass buttons
-  LQ.mark('.dsh-tbtn, .dsh-btn:not(.dsh-primary), .dsh-lq-live', live)
+  // 有弹性但不是玻璃的按钮：只给样稿里标了 data-lq-live 的那几颗（照样稿，普通按钮和 .t-btn 按下不回弹）/ springy non-glass buttons: only the ones the sample marks live (plain buttons don't spring)
+  LQ.mark('.dsh-lq-live', live)
 }

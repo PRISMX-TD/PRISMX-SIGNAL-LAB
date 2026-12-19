@@ -323,8 +323,8 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
           : <button className="dsh-tbtn" type="button" onClick={onCancel} disabled={saving}>{t('common.cancel')}</button>}
         {step < 3 ? (
           <>
-            {/* 「保存」保持原来的启用状态 / "Save" keeps the strategy's current on/off state */}
-            {editing && <button className="dsh-tbtn" type="button" onClick={() => save(src ? src.enabled : true)} disabled={saving || !canSave}>{t('common.save')}</button>}
+            {/* 「保存」照样稿 save1：存好并启用 / "Save" as the sample's save1: save and turn it on */}
+            {editing && <button className="dsh-tbtn" type="button" onClick={() => save(true)} disabled={saving || !canSave}>{t('common.save')}</button>}
             <button className="dsh-tbtn dsh-go" type="button" onClick={() => go(step + 1)}>{t('strategy.stepNext')}</button>
           </>
         ) : (

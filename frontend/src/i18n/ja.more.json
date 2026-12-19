@@ -97,17 +97,6 @@
     "quotes": {
       "spread": "スプレッド"
     },
-    "symbolNames": {
-      "XAUUSD": "Gold",
-      "EURUSD": "EUR/USD",
-      "GBPUSD": "GBP/USD",
-      "XAGUSD": "Silver",
-      "WTI": "Crude Oil",
-      "BTCUSD": "Bitcoin",
-      "USDJPY": "USD/JPY",
-      "ETHUSD": "Ethereum",
-      "EURGBP": "EUR/GBP"
-    },
     "sort": {
       "latest": "新着順",
       "expiry": "期限順"
