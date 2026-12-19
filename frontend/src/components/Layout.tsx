@@ -10,8 +10,7 @@ import { getSharedNotifPrefs } from '../utils/notifPrefsShared'
 import { ensurePushSubscription, pushSupported, reportSubscription } from '../utils/push'
 import { recordDiag } from '../utils/pushDiag'
 import Logo from './Logo'
-import FestivalGreeting from '../festival/FestivalGreeting'
-import { FestivalAmbient, FestivalGarland, FestivalGround, FestivalTopper } from '../festival/FestivalDecor'
+import FestivalFx from '../festival/FestivalFx'
 import SocialLinks from './SocialLinks'
 import PlanExpiryBanner from './PlanExpiryBanner'
 import { EmailVerifyBanner } from './EmailVerifyNotice'
@@ -83,8 +82,6 @@ function TabItem({ to, icon, label }: { to: string; icon: string; label: string 
         <ShellIc n={icon} />
       </span>
       <span className="lg-tab-label leading-none">{label}</span>
-      {/* 只在选中的那个 Tab 上显示（见 festival.css）。/ shown on the active tab only */}
-      <FestivalTopper kind="mini" />
     </NavLink>
   )
 }
@@ -689,7 +686,8 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
           {t('nav.skipToMain')}
         </a>
         <AuroraBackground />
-        {!isTerminal && <FestivalAmbient />}
+        {/* 节日特效 2.0：开场、常驻场景、挂饰（festival/fx）。/ festival effects 2.0 */}
+        <FestivalFx />
         {/* iOS 状态栏是透明的（black-translucent，见 index.html）：顶栏和品牌行都让出 env(safe-area-inset-top)，
             见 v2-shell.css。/ The iOS status bar is translucent; the header and brand row clear the safe area. */}
         {/* 2.0 顶栏（版本四「浮层」）：顶栏本身透明、不挡点击，中间一颗玻璃导航胶囊，右边几颗
@@ -702,7 +700,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
         <div className="v2-brand-row">
           <div className="v2-wrap flex items-center">
             <div className="v2-brand">
-              <Logo size={36} />
+              <Logo size={36} ornament={false} />
               {/* hdr-wordmark：极窄屏有比赛迷你徽标时由 competitions.css 隐藏。
                   hdr-wordmark: hidden by competitions.css on very narrow screens with the mini badge. */}
               <span className="hdr-wordmark">Signal Lab</span>
@@ -755,7 +753,6 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
               />
             </div>
           </div>
-          <FestivalGarland />
         </header>
         <ConnectionBanner />
         {/* 到期提醒放在这里而不是某个页面里：到期影响的是整个产品（实时信号、
@@ -810,7 +807,6 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
           {/* 节日问候卡：放在路由切换容器之外，换页不重播。行情终端全屏，不放。
               Festival greeting: outside the per-route wrapper so it does not
               replay on navigation; skipped on the full-bleed terminal. */}
-          {!isTerminal && <FestivalGreeting />}
           {/* 懒加载页面切换时导航保持可见 / keep the nav visible while a lazy page loads */}
           <Suspense
             fallback={
@@ -881,7 +877,6 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
               this system's neutral zinc greys, and the two read as mismatched
               temperatures side by side. Unified on neutral throughout. */}
           <div className="relative flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-white/[0.06] pt-5 text-xs text-neutral-500">
-            <FestivalGround sit />
             <span>© {new Date().getFullYear()} PRISMX</span>
             {(['terms', 'privacy', 'risk'] as const).map((d) => (
               <NavLink key={d} to={`/${d}`} className="transition-colors hover:text-neutral-300">

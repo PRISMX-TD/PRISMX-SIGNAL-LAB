@@ -9,7 +9,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
-import { FestivalTopper } from "../festival/FestivalDecor"
 import { useAccountAdj, useAccountFunds, useLive } from "../store/live"
 import { liveEquity } from "../store/accountsStatus"
 import { pickDefaultAccount, useLastAccount } from "../utils/useLastAccount"
@@ -78,9 +77,9 @@ export default function UserMenu({
         aria-haspopup="dialog"
         aria-expanded={m.open}
         className="v2-gbtn gl"
+        data-fx-a="acct"
       >
         <ShellIc n="user" />
-        <FestivalTopper kind="avatar" />
       </button>
 
       <PpPop m={m}>

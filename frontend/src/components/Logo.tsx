@@ -18,12 +18,14 @@ export const LOGO_SRC = '/logo-128.png'
 export const LOGO_SRCSET = '/logo-128.png 128w, /logo-256.png 256w'
 import LogoOrnament from '../festival/LogoOrnament'
 
-export default function Logo({ size = 40 }: { size?: number }) {
+// ornament=false：2.0 外壳里节日饰品由 festival/fx 挂，这里不再叠旧的。/ the 2.0 shell's ornaments come from festival/fx
+export default function Logo({ size = 40, ornament = true }: { size?: number; ornament?: boolean }) {
   return (
     <span
       className="relative inline-flex items-center justify-center"
       style={{ width: size, height: size }}
       aria-hidden
+      data-fx-a={ornament ? undefined : 'logo'}
     >
       <img
         src={LOGO_SRC}
@@ -35,7 +37,7 @@ export default function Logo({ size = 40 }: { size?: number }) {
         className="h-full w-full object-contain"
         draggable={false}
       />
-      <LogoOrnament />
+      {ornament && <LogoOrnament />}
     </span>
   )
 }

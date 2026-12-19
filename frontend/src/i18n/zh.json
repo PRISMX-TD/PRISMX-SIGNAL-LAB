@@ -2859,5 +2859,41 @@
       "ETHUSD": "以太坊",
       "EURGBP": "欧元英镑"
     }
+  },
+  "fx": {
+    "spring": {
+      "title": "新春快乐",
+      "sub": "{{animal}}年 · {{yearLabel}}"
+    },
+    "midautumn": {
+      "title": "月圆人团圆",
+      "sub": "中秋快乐"
+    },
+    "halloween": {
+      "title": "万圣节快乐",
+      "sub": "Happy Halloween"
+    },
+    "christmas": {
+      "title": "圣诞快乐",
+      "sub": "Merry Christmas"
+    },
+    "newyear": {
+      "title": "新年快乐",
+      "sub": "愿新的一年 · 行稳致远"
+    },
+    "zodiac": {
+      "0": "鼠",
+      "1": "牛",
+      "2": "虎",
+      "3": "兔",
+      "4": "龙",
+      "5": "蛇",
+      "6": "马",
+      "7": "羊",
+      "8": "猴",
+      "9": "鸡",
+      "10": "狗",
+      "11": "猪"
+    }
   }
 }

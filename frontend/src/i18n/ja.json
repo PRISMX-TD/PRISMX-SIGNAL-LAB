@@ -2628,5 +2628,41 @@
       "ETHUSD": "Ethereum",
       "EURGBP": "EUR/GBP"
     }
+  },
+  "fx": {
+    "spring": {
+      "title": "新春おめでとう",
+      "sub": "{{animal}}年 · {{yearLabel}}"
+    },
+    "midautumn": {
+      "title": "満月の夜に",
+      "sub": "中秋節おめでとう"
+    },
+    "halloween": {
+      "title": "ハッピーハロウィン",
+      "sub": "Happy Halloween"
+    },
+    "christmas": {
+      "title": "メリークリスマス",
+      "sub": "Merry Christmas"
+    },
+    "newyear": {
+      "title": "新年おめでとう",
+      "sub": "新しい一年も、着実に"
+    },
+    "zodiac": {
+      "0": "子",
+      "1": "丑",
+      "2": "寅",
+      "3": "卯",
+      "4": "辰",
+      "5": "巳",
+      "6": "午",
+      "7": "未",
+      "8": "申",
+      "9": "酉",
+      "10": "戌",
+      "11": "亥"
+    }
   }
 }

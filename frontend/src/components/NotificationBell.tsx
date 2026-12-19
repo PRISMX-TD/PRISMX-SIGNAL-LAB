@@ -30,7 +30,7 @@ import { disableNotifications, enableNotifications, ENABLE_ERROR_KEYS, NotifEnab
 import { useBackToClose } from "../utils/useBackToClose"
 import { getSharedNotifPrefs, invalidateSharedNotifPrefs, updateSharedNotifPrefs } from "../utils/notifPrefsShared"
 import Switch from "./lq/LqSwitch"
-import { FestivalEmptyMini, FestivalTopper } from "../festival/FestivalDecor"
+import { FestivalEmptyMini } from "../festival/FestivalDecor"
 import { onRovingKeyDown } from "../utils/rovingTabs"
 import ConfirmModal from "./ConfirmModal"
 import { ShellIc } from "./dash2/Shell"
@@ -343,6 +343,7 @@ export default function NotificationBell() {
         aria-expanded={open}
         aria-haspopup="dialog"
         className={`nb-btn gl ${status}${open ? " open" : ""}`}
+        data-fx-a="bell"
       >
         {/* 2.0：样稿的铃铛；有未读时一颗紫色小圆点（数量在 aria-label 和面板标题里）。
             2.0: the sample's bell; unread shows a violet dot (the count is in the label and the panel head). */}
@@ -352,7 +353,6 @@ export default function NotificationBell() {
         ) : (
           status !== "off" && <i className="nb-dot" aria-hidden="true" />
         )}
-        <FestivalTopper kind="mini" />
       </button>
 
       <GrowBody g={g}>
