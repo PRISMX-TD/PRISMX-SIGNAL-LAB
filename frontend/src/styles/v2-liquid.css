@@ -193,3 +193,7 @@ html.lq-calm .dsh-ot-slide .slide-knob-face.lq { transition: none; }
 /* 成交后轨道仍是紫色（样稿 .lq-confirm.is-done），不变绿 / the done track stays violet like the sample, not green */
 .dsh-ot-slide .slide-track.done { border: 0; }
 .dsh-ot-slide .slide-track.done .slide-track-fill { background: linear-gradient(90deg, rgba(106, 61, 245, 0.16), rgba(106, 61, 245, 0.62)); }
+
+/* 兜底：玻璃的两层不管外层还有没有 lq 类都不占位置（见 liquid.js keepClass）。
+   Fallback: the two glass layers never take up room, lq class or not (see keepClass in liquid.js). */
+[data-lq] > .lq-b, [data-lq] > .lq-s { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none; z-index: -1; }

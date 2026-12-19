@@ -336,12 +336,25 @@
     layout(st, w, h, r);
     if (!st.lock) { clearTimeout(st.timer); st.timer = setTimeout(function () { settle(st); }, 160); }
   }
+  // React 重写 className（比如铃铛开关时加减 open）会把这里加的 lq 一起冲掉，里面两层玻璃就变成普通元素占位置、
+  // 把图标挤偏。盯着 class，掉了就补回来。
+  // React rewriting className (e.g. the bell toggling "open") wipes the lq class added here, and the two glass
+  // layers then take up room and push the icon off centre. Watch the class and put it back.
+  var classMo = null;
+  function keepClass(el) {
+    if (!g.MutationObserver) return;
+    if (!classMo) classMo = new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) { var t = list[i].target; if (!t.classList.contains('lq') && byEl && byEl.get(t)) t.classList.add('lq'); }
+    });
+    classMo.observe(el, { attributes: true, attributeFilter: ['class'] });
+  }
   function apply(el, variant) {
     if (!el || el.nodeType !== 1) return null;
     var st = byEl && byEl.get(el);
     if (st) return st;
     if (variant && !el.hasAttribute('data-lq')) el.setAttribute('data-lq', variant);
     el.classList.add('lq');
+    keepClass(el);
     if (!WHERE) unstatic(el);
     var body = doc.createElement('i'), spec = doc.createElement('i');
     body.className = 'lq-b'; spec.className = 'lq-s';
