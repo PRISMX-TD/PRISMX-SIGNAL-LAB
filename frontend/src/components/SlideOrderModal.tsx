@@ -8,7 +8,7 @@
 // bits — a countdown that blocks the slide once the signal expires, and SL/TP
 // prefilled from the signal. Form logic is order/useOrderForm, shared with the
 // chart modal and the docked ticket.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGlobalQuote } from '../store/live'
 import type { MT5Account, Signal } from '../api/types'
@@ -43,23 +43,26 @@ interface Props {
 // Prefill: in reverse the signal's TP becomes the stop and its SL the target.
 const levelText = (v: number | null) => (v != null ? String(v) : '')
 
-// 每秒跳一次的倒计时行，单独成叶子组件：只有它每秒重渲染，整张下单表单不跟着动。
-// The once-a-second countdown row as its own leaf: only it re-renders each second,
-// not the whole order sheet.
-function SignalCountdown({ expireAt }: { expireAt: string | null }) {
+// 每秒跳一次的倒计时（样稿 .os-left：一圈时效 + mm:ss，底下一行「信号剩余」；过期了写「已过期」），单独成叶子组件：
+// 只有它每秒重渲染，整张下单表单不跟着动。
+// The once-a-second countdown (sample .os-left: a lifespan ring + mm:ss over "time left", or "expired"), as its
+// own leaf: only it re-renders each second, not the whole order sheet.
+function SignalCountdown({ expireAt, expired }: { expireAt: string | null; expired: boolean }) {
   const { t } = useTranslation()
   const now = useNow(1000)
   const cd = calcCountdown(expireAt, SIGNAL_LIFESPAN_MS, now)
   if (!cd) return null
-  const cdTone = cd.remainMs < 2 * 60 * 1000 ? 'text-down' : 'text-neutral-300'
+  const warn = cd.remainMs < 3 * 60 * 1000
   return (
-    <div className={`mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold ${cdTone}`}>
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
-      </svg>
-      <span>{t('order.signalExpiresIn')}</span>
-      <span className="num">{cd.text}</span>
-    </div>
+    <span className="dsh-os-left">
+      {expired ? <span className="dsh-os-ended">{t('os2.ended')}</span> : (
+        <span className={`dsh-os-cd${warn ? ' is-warn' : ''}`} style={{ '--p': cd.fraction } as CSSProperties}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle className="dsh-os-cd-t" cx="10" cy="10" r="8" /><circle className="dsh-os-cd-p" cx="10" cy="10" r="8" /></svg>
+          <span className="num">{cd.text}</span>
+        </span>
+      )}
+      <small>{t('order.signalExpiresIn')}</small>
+    </span>
   )
 }
 
@@ -165,26 +168,15 @@ export default function SlideOrderModal({ signal, accounts, onCancel, onConfirm,
       priceText={priceText}
       slPlaceholder={slFromSignal != null ? String(slFromSignal) : 'SL'}
       tpPlaceholder={tpFromSignal != null ? String(tpFromSignal) : 'TP'}
-      headExtra={(
-        <>
-          <SignalCountdown expireAt={signal.expireAt} />
-          {/* 正向 / 反向信号切换：左边正向（默认），右边反向。
-              Forward / reverse switch: forward on the left (default), reverse on the right. */}
-          <div className={`slide-dir ${reverse ? 'rev' : ''}`} role="radiogroup" aria-label={t('order.direction')}>
-            <button type="button" role="radio" aria-checked={!reverse} className={!reverse ? 'on' : ''} onClick={() => pickDirection(false)}>
-              {t('order.forwardSignal')}
-            </button>
-            <button type="button" role="radio" aria-checked={reverse} className={reverse ? 'on' : ''} onClick={() => pickDirection(true)}>
-              {t('order.reverseSignal')}
-            </button>
-          </div>
-          {reverse && (
-            <p className={`slide-dir-note ${form.slTpInvalid ? 'warn' : ''}`} role="note">
-              {form.slTpInvalid ? t('order.reverseLevelsStale') : t('order.reverseNote')}
-            </p>
-          )}
-        </>
-      )}
+      sub={String(t('os2.follow', { name: signal.indicator ?? t('signals.indicatorNone') }))}
+      ttl={<SignalCountdown expireAt={signal.expireAt} expired={expired} />}
+      refNote={signal.entry != null ? String(t('os2.sigPx', { px: signal.entry.toFixed(q?.digits ?? Math.max(0, (String(signal.entry).split('.')[1] ?? '').length)) })) : undefined}
+      dir={{
+        reverse,
+        pick: pickDirection,
+        note: form.slTpInvalid ? String(t('order.reverseLevelsStale')) : String(t('order.reverseNote')),
+        warn: form.slTpInvalid,
+      }}
       blocked={expired ? {
         banner: <div className="mb-3 rounded-lg border border-down/40 bg-down/10 px-3 py-2 text-sm text-down">{t('order.signalExpiredInModal')}</div>,
         error: t('order.signalExpiredInModal'),

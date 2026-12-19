@@ -24,6 +24,7 @@ import CompetitionMarquee from '../components/CompetitionMarquee'
 import GuestBoard from '../components/msc2/GuestBoard'
 import GuestGate, { rememberPointer } from '../components/msc2/GuestGate'
 import { GuestDock, GuestFoot, GuestNewTip, GuestNudge, GuestTop } from '../components/msc2/GuestChrome'
+import { DEMO_SIG_PREFIX, demoSignal } from '../components/msc2/GuestDemo'
 import { useExitIntent, useGateCapture, type GateReason } from './gate'
 import { markHomeView, releaseHomeHold, trackHome } from './homeMode'
 import { useGuestAnalysis, useGuestCompetition, useGuestOffer, useGuestPreviewData } from './previewData'
@@ -66,7 +67,8 @@ export default function GuestPreview({ onUnavailable }: { onUnavailable?: () => 
   const openGate = useCallback((r: GateReason) => {
     // 门里那张小票在打开的那一刻定格：信号在门开着时过期也不会突然变空。
     // The gate's ticket is frozen at open time, so a signal expiring meanwhile doesn't blank it.
-    if (r.kind === 'trade') setGateSignal(active.find((s) => s.id === r.signalId) ?? null)
+    // 演示信号（此刻没有活跃信号时信号卡上那条）也要有小票 / the demo signal gets its ticket too
+    if (r.kind === 'trade') setGateSignal(active.find((s) => s.id === r.signalId) ?? (r.signalId.startsWith(DEMO_SIG_PREFIX) ? demoSignal(r.signalId.slice(DEMO_SIG_PREFIX.length), Date.now()) : null))
     setGate(r)
     setNudge(false)
     setNewSig(null)
@@ -146,7 +148,7 @@ export default function GuestPreview({ onUnavailable }: { onUnavailable?: () => 
 
         <div className="dsh">
           {/* 底部玻璃条：取代原来手机上的吸底条，电脑上也在。/ the glass dock, on every screen size */}
-          {data && <GuestDock live={active.length} nextExpiry={nextExpiry} onRegister={goRegister} />}
+          {data && <GuestDock live={active.length} nextExpiry={nextExpiry} issued={{ n: data.recentStats.issued, h: data.recentStats.hours }} onRegister={goRegister} />}
           {newSig && !gate && <GuestNewTip signal={newSig} onClose={() => setNewSig(null)} />}
           {nudge && !newSig && !gate && <GuestNudge onClose={() => setNudge(false)} onRegister={goRegister} />}
         </div>

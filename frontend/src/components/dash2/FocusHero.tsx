@@ -3,7 +3,7 @@
 //
 // The focus block: chart -> direction confluence -> executable signal, one continuous surface on
 // desktop, three cards on phones. The whole page shares a single focus symbol.
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FundBias, Quote, Trend } from '../../api/types'
 import type { SentimentRatio } from '../../api/types'
@@ -21,6 +21,18 @@ import { RANGES, digitsOf, fmtPrice, type HourRate, type RangeKey } from './data
 export const cls = (d: number) => (d > 0 ? 'dsh-up' : d < 0 ? 'dsh-down' : 'dsh-flat')
 
 /* ───────── 走势 / chart ───────── */
+
+function FlashPx({ text, sym }: { text: string; sym: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const last = useRef({ text, sym })
+  useEffect(() => {
+    const el = ref.current, was = last.current
+    last.current = { text, sym }
+    if (!el || was.sym !== sym || was.text === text) return
+    el.classList.remove('dsh-flash'); void el.offsetWidth; el.classList.add('dsh-flash')
+  }, [text, sym])
+  return <span ref={ref} className="dsh-fx-px num">{text}</span>
+}
 
 function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext, signal }: {
   symbol: string
@@ -57,11 +69,12 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
         ))}
       </div>
       <div className="dsh-fx-step">
-        <button className="dsh-round" type="button" onClick={onPrev} aria-label={t('dash2.hero.prev')}><Ic n="left" /></button>
-        <button className="dsh-round" type="button" onClick={onNext} aria-label={t('dash2.hero.next')}><Ic n="right" /></button>
+        <button className="dsh-round dsh-lq-live" type="button" onClick={onPrev} aria-label={t('dash2.hero.prev')}><Ic n="left" /></button>
+        <button className="dsh-round dsh-lq-live" type="button" onClick={onNext} aria-label={t('dash2.hero.next')}><Ic n="right" /></button>
       </div>
       <div className="dsh-fx-price">
-        <span className="dsh-fx-px num">{fmtPrice(px, digits)}</span>
+        {/* 价格一变就闪一下（样稿 data-flash）；换品种不闪 / flashes when the price changes (sample data-flash), not on a symbol switch */}
+        <FlashPx text={fmtPrice(px, digits)} sym={symbol} />
         <span className="dsh-fx-chg num">
           {dc ? (
             <>
@@ -362,7 +375,7 @@ export default function FocusHero(props: {
   return (
     <section className="dsh-hero" aria-label={t('dash2.hero.label')}>
       <ChartTile {...props} />
-      <WhyTile trend={props.trend} tech={props.tech} senti={props.senti} fund={props.fund} showFund={props.showFund} />
+      <WhyTile key={props.symbol} trend={props.trend} tech={props.tech} senti={props.senti} fund={props.fund} showFund={props.showFund} />
       <SigTile symbol={props.symbol} signal={props.signal} hourRate={props.hourRate} onTrade={props.onTrade} urgent={props.urgent} onFocus={props.onFocus} />
     </section>
   )

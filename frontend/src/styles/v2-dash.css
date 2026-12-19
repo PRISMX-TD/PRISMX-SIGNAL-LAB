@@ -308,6 +308,16 @@
 .dsh-chart .dsh-c-tag.dsh-last { background: var(--c-last-bg, var(--c-line, #9284ff)); color: var(--c-last-ink, #fff); font-weight: 500; z-index: 1; }
 .dsh-chart .dsh-c-tip { position: absolute; top: 0; left: 0; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.12s linear; z-index: 2; font-size: 12px; line-height: 1.35; padding: 8px 10px; border-radius: 10px; background: var(--c-tip-bg, #26262d); color: var(--c-tip-ink, #ededf0); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); }
 .dsh-chart .dsh-c-tip.dsh-on { opacity: 1; }
+/* 2.0：读数是一片小玻璃（样稿 v4.css）——不画底、不渐隐，显示 / 隐藏用 visibility / the readout is glass: no fill, no fade, visibility toggles */
+.dsh-chart .dsh-c-tip.lq { background: none; box-shadow: none; opacity: 1; visibility: hidden; transition: none; padding: 8px 12px; border-radius: 14px; }
+.dsh-chart .dsh-c-tip[data-on] { opacity: 1; visibility: visible; }
+.dsh-tip.lq { background: none; box-shadow: none; opacity: 1; visibility: hidden; transition: none; border-radius: 12px; }
+.dsh-tip[data-on] { opacity: 1; }
+.dsh-tip.lq[data-on] { visibility: visible; }
+.dsh-tip > span { position: relative; }
+/* 价格一变闪一下（样稿 .flash）/ the price flash (sample .flash) */
+@keyframes dsh-flash { 0% { opacity: 0.45; } 100% { opacity: 1; } }
+.dsh-flash { animation: dsh-flash 0.5s var(--ease-out); }
 .dsh-chart .dsh-c-tip b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
 .dsh-chart .dsh-c-tip span { color: var(--c-tip-dim, rgba(255, 255, 255, 0.55)); font-variant-numeric: tabular-nums; }
 
@@ -567,3 +577,26 @@
   background: rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.36), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.14), inset 0 0 0 0.6px rgba(255, 255, 255, 0.1), inset 0 0 12px rgba(255, 255, 255, 0.04);
 }
+
+/* ══════════ 第二轮：动效和玻璃（样稿 v4.css「版本一内容层上的几处接线」）══════════
+   按下的反应交给弹簧，不再用缩小；选中底交给透镜。
+   Round 2: presses are the engine's springs (no CSS shrink); the selection fill is the lens. */
+.dsh-round.dsh-lq-live:active, .dsh-acct-chip.dsh-lq-live:active { transform: none; }
+.dsh-round.dsh-lq-live, .dsh-acct-chip.dsh-lq-live { transition: background 0.15s, color 0.15s; }
+.dsh-seg.lq-track button[aria-pressed="true"] { background: none; }
+/* 菜单从钮里长出来的那一下，钮的样子画在菜单里（样稿 .lq-pop-ghost.g-chip / .g-wr）
+   While a menu grows, the chip is echoed inside it (sample .lq-pop-ghost.g-chip / .g-wr) */
+.lq-pop-ghost.dsh-g-acct { display: flex; justify-content: flex-start; gap: 9px; padding: 0 12px 0 14px; font-size: 13px; font-weight: 400; color: #fff; }
+.lq-pop-ghost.dsh-g-acct .dsh-chip-more { color: rgba(255, 255, 255, 0.62); }
+.lq-pop-ghost.dsh-g-acct svg { width: 16px; height: 16px; color: rgba(255, 255, 255, 0.42); fill: none; stroke: currentColor; }
+.lq-pop-ghost.dsh-g-acct .dsh-lamp { width: 7px; height: 7px; border-radius: 50%; background: var(--up); }
+.lq-pop-ghost.dsh-g-wr { display: flex; justify-content: flex-start; align-items: center; gap: 5px; padding: 0 8px 0 12px; font-size: 13px; font-weight: 400; color: #fff; }
+.lq-pop-ghost.dsh-g-wr > svg, .lq-pop-ghost.dsh-g-wr .dsh-i { flex: none; width: 14px; height: 14px; color: rgba(255, 255, 255, 0.42); fill: none; stroke: currentColor; }
+.lq-pop-ghost.dsh-g-wr .dsh-wr-lg { display: inline-flex; width: 16px; height: 16px; margin-left: -4px; }
+.lq-pop-ghost.dsh-g-wr .dsh-wr-lg svg, .lq-pop-ghost.dsh-g-wr .dsh-wr-lg img { width: 16px; height: 16px; }
+/* 时段胜率的两个菜单（样稿 .pp-wr）/ the win-rate menus (sample .pp-wr) */
+.dsh-pp-wr .v2-pp-row { min-height: 54px; }
+.dsh-pp-wr .v2-pp-row:disabled { opacity: 0.42; cursor: default; background: none; }
+.dsh-pp-wr .v2-pp-ic { width: 32px; height: 32px; }
+.dsh-pp-wr .v2-pp-row > .v2-pp-t:first-child { padding-left: 2px; }
+.dsh-pp-wr .v2-pp-sec .v2-pp-row > :first-child { flex: none; }

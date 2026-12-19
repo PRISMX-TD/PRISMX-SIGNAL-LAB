@@ -1,6 +1,7 @@
 // 收藏工具栏：在工具弹出列表里点星标收藏的工具，浮在图表上，按住把手可拖到任意位置（位置存 chartv2）。
 // Favourites bar: tools starred in the rail flyouts float on the chart; drag the grip anywhere (position in chartv2).
-import { useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { useContext, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { ClassicCtx } from '../v2/classic'
 import { DrawToolIcon } from '../DrawToolsRow'
 import type { Tool } from './model'
 
@@ -18,6 +19,9 @@ export default function DrawFavoritesBar({ favorites, tool, onPick, pos, onPos, 
   const ref = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
   const start = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
+  // 2.0 经典版：一条玻璃（样稿 data-lq="bar"）；换外壳时 key 一变就重建，专业版照旧
+  // 2.0 classic wears glass; the key remounts it on a shell switch so pro stays as it was
+  const classic = useContext(ClassicCtx)
   const cur = drag ?? pos
   // 位置按宿主尺寸夹住，宿主变小时不会跑出去 / clamp to the host so a smaller chart can't lose the bar
   const clamp = (x: number, y: number) => {
@@ -46,7 +50,7 @@ export default function DrawFavoritesBar({ favorites, tool, onPick, pos, onPos, 
   }
 
   return (
-    <div ref={ref} className="draw-favs" style={style} role="toolbar" aria-label={String(t('charts.draw.favorites'))} onPointerDown={(e) => e.stopPropagation()}>
+    <div key={classic ? 'c' : 'p'} ref={ref} className={classic ? 'draw-favs dsh-lq-bar' : 'draw-favs'} style={style} role="toolbar" aria-label={String(t('charts.draw.favorites'))} onPointerDown={(e) => e.stopPropagation()}>
       <span className="draw-favs-grip" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} aria-hidden>
         <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor"><circle cx="2" cy="3" r="1.2" /><circle cx="6" cy="3" r="1.2" /><circle cx="2" cy="7" r="1.2" /><circle cx="6" cy="7" r="1.2" /><circle cx="2" cy="11" r="1.2" /><circle cx="6" cy="11" r="1.2" /></svg>
       </span>

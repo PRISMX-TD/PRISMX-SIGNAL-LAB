@@ -2,7 +2,8 @@
 // 多选时改的是全部选中项。
 // Quick bar floating over the chart while drawings are selected: colour, width, style, settings,
 // lock, clone, more (z-order / hide / object tree), delete. With a multi-selection it edits them all.
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
+import { ClassicCtx } from '../v2/classic'
 import ChartPopover from '../ChartPopover'
 import { AlphaColorPanel } from '../ind/ColorPicker'
 import { type Drawing, type LineStyle, PALETTE, LINE_WIDTHS, NO_LINE } from './model'
@@ -66,9 +67,11 @@ export default function DrawFloatingBar({ drawings, onPatch, onSettings, onToggl
   const style = first.lineStyle ?? 'solid'
   const close = () => setMenu(null)
   const tt = (k: string) => String(t(k))
+  // 2.0 经典版穿玻璃（专业版照旧）/ glass in the 2.0 classic chart only
+  const classic = useContext(ClassicCtx)
 
   return (
-    <div className="draw-fbar" role="toolbar" aria-label={tt('charts.draw.quickBar')} onPointerDown={(e) => e.stopPropagation()}>
+    <div key={classic ? 'c' : 'p'} className={classic ? 'draw-fbar dsh-lq-bar' : 'draw-fbar'} role="toolbar" aria-label={tt('charts.draw.quickBar')} onPointerDown={(e) => e.stopPropagation()}>
       {drawings.length > 1 && <span className="draw-fbar-count">{drawings.length}</span>}
       <button ref={colorRef} type="button" className="draw-fbar-btn" title={tt('charts.draw.color')} aria-label={tt('charts.draw.color')} onClick={() => setMenu(menu === 'color' ? null : 'color')}>
         <span className="draw-fbar-swatch" style={{ background: first.color }} />

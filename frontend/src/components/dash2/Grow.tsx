@@ -1,0 +1,146 @@
+// 从按下的那颗钮里长出来的玻璃菜单（样稿 v4.js 的 LQ.pop：通知、账户、其他、时段胜率的策略 / 品种、账户切换）。
+// 面板从钮的位置、大小、圆角出发，宽高各一根弹簧长到自己的尺寸，一边长一边从钮的材质（玻璃钮 = 清玻璃，
+// 实色的钮 = 它自己的底色）变成磨砂；关上时原路缩回钮里。内容照常用 React 写，渲染进引擎面板里的容器（portal）。
+// 点外面、Esc、安卓返回键都能关；同一时间只开一个（引擎自己会把别的收起来）。
+//
+// Glass menus that grow out of the pressed button (the sample's LQ.pop in v4.js). The panel starts at the
+// button's box, radius and material (glass buttons = clear glass, solid chips = their own fill) and springs
+// to its own size while thickening to frost; it shrinks back on close. Content is plain React, portalled
+// into a host inside the engine panel. Outside click, Escape and Android back close it; one open at a time.
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import LQ from '../../lib/liquid/liquid.js'
+import type { LqPop, LqPopAnchor } from '../../lib/liquid/liquid.js'
+import { useBackToClose } from '../../utils/useBackToClose'
+import { GLASS, matOf, type Mat } from '../pops/GlassPop'
+
+export const isPhone = () => typeof window !== 'undefined' && window.innerWidth <= 760
+
+export interface GrowOpts {
+  label: string
+  /** 桌面宽度；手机上默认屏宽 − 24（样稿 menuW）/ desktop width; phones get vw − 24 unless given */
+  width: number | ((vw: number) => number)
+  radius?: number
+  margin?: number | ((vw: number) => number)
+  /** 默认：钮在屏幕左半边就左上角对齐，否则右上角（样稿 acct / wr 菜单）/ default: tl when the button sits left of centre, else tr */
+  anchor?: (vw: number) => LqPopAnchor
+  /** 面板上的类 / classes on the panel */
+  cls?: string
+  /** 长出来那一下里钮的拷贝用的类（样稿 g-chip / g-wr）/ class for the ghost copy of the button */
+  ghostCls?: string
+  /** 起步材质：glass = 玻璃钮；不给就看钮自己 / starting material; read from the button by default */
+  from?: 'glass' | Mat
+  focus?: string
+  /** 返回 false 拦住关闭 / return false to keep it open */
+  guard?: () => boolean
+  /** 手机上按住 [data-pop-grab] 往下拖可关（引擎的 dismiss）/ drag [data-pop-grab] down to dismiss */
+  dismiss?: () => boolean
+  onOpen?: () => void
+  onClose?: () => void
+}
+
+export interface Grow {
+  btn: RefObject<HTMLButtonElement>
+  open: boolean
+  toggle: () => void
+  setOpen: (v: boolean) => void
+  close: () => void
+  /** 选完一项：等钮里的字换好，再缩回钮现在的样子（样稿 wrDone）/ after a pick: let the button re-render, then shrink into its new shape */
+  closeAfterPick: () => void
+  refit: () => void
+  host: HTMLDivElement | null
+}
+
+export function useGrow(opts: GrowOpts): Grow {
+  const btn = useRef<HTMLButtonElement>(null)
+  const [open, setOpenS] = useState(false)
+  const [host] = useState<HTMLDivElement | null>(() => (typeof document === 'undefined' ? null : document.createElement('div')))
+  const pop = useRef<LqPop | null>(null)
+  const o = useRef(opts)
+  o.current = opts
+
+  useEffect(() => {
+    if (!host) return
+    host.className = 'dsh-grow-host'
+    const p = LQ.pop({
+      cls: 'menu dsh-grow' + (o.current.cls ? ' ' + o.current.cls : ''),
+      label: o.current.label,
+      radius: () => o.current.radius ?? 28,
+      margin: (vw: number) => { const m = o.current.margin; return typeof m === 'function' ? m(vw) : m ?? 12 },
+      anchor: (vw: number) => {
+        if (o.current.anchor) return o.current.anchor(vw)
+        const b = btn.current?.getBoundingClientRect()
+        return b && b.left + b.width / 2 < document.documentElement.clientWidth / 2 ? 'tl' : 'tr'
+      },
+      width: (vw: number) => { const w = o.current.width; return typeof w === 'function' ? w(vw) : isPhone() ? vw - 24 : w },
+      trigger: () => btn.current,
+      focus: () => o.current.focus ?? null,
+      guard: () => (o.current.guard ? o.current.guard() : true),
+      dismiss: () => !!o.current.dismiss?.(),
+      render: (inner: HTMLElement) => { if (host.parentNode !== inner) inner.appendChild(host) },
+      onOpen: () => { setOpenS(true); o.current.onOpen?.() },
+      onClose: () => { setOpenS(false); o.current.onClose?.() },
+    })
+    pop.current = p
+    return () => {
+      if (p.state === 1) p.close()
+      if (btn.current) btn.current.style.visibility = ''
+      p.panel.remove()
+      pop.current = null
+    }
+  }, [host])
+
+  const close = useCallback(() => { pop.current?.close() }, [])
+  const doOpen = useCallback(() => {
+    const p = pop.current, b = btn.current
+    if (!p || !b || p.state !== 0) return
+    // 起步材质 + 钮的拷贝的样子 / starting material and the ghost's look
+    const f = o.current.from
+    ;(p as unknown as { from: Mat }).from = f === 'glass' ? GLASS : f ?? matOf(b)
+    p.ghost.className = 'lq-pop-ghost' + (o.current.ghostCls ? ' ' + o.current.ghostCls : '')
+    p.open()
+  }, [])
+  const toggle = useCallback(() => {
+    const p = pop.current
+    if (!p) return
+    if (p.state === 1) p.close()
+    else if (p.state === 0) doOpen()
+  }, [doOpen])
+  const setOpen = useCallback((v: boolean) => {
+    const p = pop.current
+    if (!p) return
+    if (v && p.state === 0) doOpen()
+    else if (!v && p.state === 1) p.close()
+  }, [doOpen])
+  const closeAfterPick = useCallback(() => {
+    requestAnimationFrame(() => {
+      const p = pop.current as (LqPop & { A?: { l: number; t: number; w: number; h: number } }) | null, b = btn.current
+      if (!p || p.state !== 1) return
+      if (b && b.isConnected) {
+        const r = b.getBoundingClientRect()
+        p.A = { l: r.left, t: r.top, w: r.width, h: r.height }
+        p.ghost.style.width = r.width + 'px'; p.ghost.style.height = r.height + 'px'
+        p.ghost.innerHTML = b.innerHTML
+        p.ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'))
+      }
+      p.close()
+    })
+  }, [])
+  const refit = useCallback(() => { pop.current?.refit() }, [])
+  useBackToClose(open, close)
+  return { btn, open, toggle, setOpen, close, closeAfterPick, refit, host }
+}
+
+/** 菜单的内容：渲染进引擎面板里的容器 / the menu content, portalled into the engine panel */
+export function GrowBody({ g, children }: { g: Grow; children: ReactNode }) {
+  // 内容变高变矮（展开语言、加载完列表）面板跟着变 / refit when the content changes height
+  useEffect(() => {
+    if (!g.open || !g.host || typeof ResizeObserver === 'undefined') return
+    let raf = 0
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(g.refit) })
+    ro.observe(g.host)
+    return () => { ro.disconnect(); cancelAnimationFrame(raf) }
+  }, [g.open, g.host, g.refit])
+  if (!g.host) return null
+  return createPortal(children, g.host)
+}

@@ -934,7 +934,12 @@
       "grade_none": "No resolved signals at this hour yet",
       "barsAria": "{{st}} on {{sym}}, win rate by hour, now {{r}}",
       "noData": "no resolved signals",
-      "hourMark": "{{h}}h"
+      "hourMark": "{{h}}h",
+      "stTitle": "Strategy",
+      "symTitle": "Symbol",
+      "followSub": "Shows whichever symbol the dashboard is on",
+      "symFoot": "Only symbols \"{{st}}\" has signalled are listed. Switch strategy to see others.",
+      "tip": "{{h}} · win rate {{r}}"
     },
     "cal": {
       "full": "Calendar",
@@ -1022,7 +1027,9 @@
       "tp": "Hit take profit",
       "sl": "Hit stop loss",
       "lost": "Tracking lost, not counted",
-      "pend": "Result pending"
+      "pend": "Result pending",
+      "lostHead": "Tracking lost",
+      "lostTail": ", not counted"
     },
     "selected": "Selected signal",
     "trackAria": "Where the price sits between stop loss and take profit",
@@ -1142,7 +1149,8 @@
     },
     "lg": {
       "ms": "{{n}} ms",
-      "sec": "{{n}} s"
+      "sec": "{{n}} s",
+      "dayCount": "{{n}} entries"
     },
     "rk": {
       "beLine": "Once profit reaches the set R, move the stop to entry",
@@ -1547,7 +1555,8 @@
       "ivDaysHint2": "The days under each timeframe are how much history it has for backtesting right now. Smaller timeframes keep less.",
       "pickTitle": "Where to start",
       "pickSub": "Each picture is recent gold 1-hour price with the lines that preset uses. After you pick, the symbol, timeframe and conditions can all still change.",
-      "blankHint2": "Pick conditions straight from the six indicators"
+      "blankHint2": "Pick conditions straight from the six indicators",
+      "saveShort": "Save only"
     },
     "auth": {
       "home": "Signal Lab · Home",
@@ -1885,7 +1894,7 @@
     },
     "guest": {
       "title": "Live board",
-      "lead": "Prices, direction and win rates are all live. Signal levels unlock when you sign up.",
+      "lead": "Prices, trends and win rates are live; anything tagged “Demo data” is a sample. Signal levels unlock when you sign up.",
       "statLive": "Live signals",
       "statIssued": "Issued in the last {{h}} h",
       "navLocked": " (sign up to use)",
@@ -1896,7 +1905,8 @@
         "closed": "Market closed · last quote",
         "since": "Live quotes since you opened this page",
         "wait": "Receiving live quotes…",
-        "aria": "{{sym}} quotes since you opened this page"
+        "aria": "{{sym}} quotes since you opened this page",
+        "demo": "Demo chart · sign up for live candles"
       },
       "perf": {
         "title": "Your trading performance",
@@ -1904,15 +1914,85 @@
         "sub": "Win rate, P/L and positions are tracked automatically from your first trade."
       },
       "dock": {
-        "next": "Next expires in"
+        "next": "Next expires in",
+        "issued": "{{n}} signals in the last {{h}} hours"
       },
       "gate": {
-        "nextLabel": "Next signal"
+        "nextLabel": "Next signal",
+        "trade": {
+          "title": "Unlock this {{symbol}} signal",
+          "subPro": "Entry, stop loss and take profit are ready. Sign up to unlock PRO instantly. See them now and trade in one tap via MT5.",
+          "subFree": "Live signals are a PRO feature. Sign up free to see full prices and outcomes once signals expire, and upgrade any time for live access.",
+          "expires": "left",
+          "fomo": "After it expires, only the result is left"
+        },
+        "nav": {
+          "signals": {
+            "title": "Sign up to unlock the signal board",
+            "sub": "Every live signal and past verdict on one screen, filtered by symbol and strategy."
+          },
+          "charts": {
+            "title": "Sign up to unlock the charts",
+            "sub": "Pro candlesticks and drawing tools. Trade straight from the chart."
+          },
+          "orders": {
+            "title": "Sign up to unlock order receipts",
+            "sub": "Connect your MT5 and see positions, pending orders and fills in real time."
+          },
+          "growth": {
+            "title": "Sign up to unlock the Arena",
+            "sub": "Ranks, badges, leaderboards and competitions. Every live trade counts."
+          },
+          "analysis": {
+            "title": "Sign up for the full strategy analysis",
+            "sub": "Real win rates for every strategy, session and symbol, all public."
+          }
+        },
+        "comp": {
+          "title": "Join “{{name}}”",
+          "sub": "{{n}} accounts are competing, with live rankings. Sign up to enter.",
+          "view": "See the leaderboard first"
+        },
+        "personal": {
+          "title": "Sign up and start tracking your trading",
+          "sub": "Connect MT5 and your win rate, P/L and positions are tracked automatically, side by side with platform signals."
+        },
+        "history": {
+          "title": "Sign up for the full signal history",
+          "sub": "Entry, stop loss, take profit and final verdict for every signal."
+        },
+        "exit": {
+          "title": "Before you go, {{n}} signals are live right now",
+          "sub": "Signing up takes 30 seconds. Don't let the next one slip by."
+        },
+        "generic": {
+          "title": "Sign up to unlock everything",
+          "sub": "This is the real live board. Sign up and every button here works."
+        },
+        "perkPro1": "Live signals: entry / SL / TP in full",
+        "perkPro2": "Connect MT5, swipe to place in one tap",
+        "perkPro3": "Instant alerts on new signals",
+        "perkFree1": "Delayed signals: full prices and results after expiry",
+        "perkFree2": "Charts, with manual trading on 1 MT5 account",
+        "perkFree3": "Ranks, badges, leaderboards and competitions",
+        "offerTrial": "Sign up to unlock PRO instantly",
+        "offerInvite": "Sign up via this link for {{days}} days of PRO",
+        "ctaPro": "Sign up free & unlock PRO",
+        "ctaNote": "No credit card · 30-second sign-up",
+        "login": "Have an account? Log in"
       },
       "foot": {
         "label": "Footer",
         "faq": "FAQ",
         "risk": "Trading forex, metals and crypto carries high risk and you may lose your capital. Past signal performance does not guarantee future results."
+      },
+      "demo": "Demo data",
+      "ev": {
+        "boj": "BoJ interest rate decision",
+        "ukJobless": "UK unemployment rate",
+        "euGdp": "Eurozone GDP q/q",
+        "usCpi": "US CPI y/y",
+        "fedSpeech": "Fed Chair speech"
       }
     }
   },
@@ -2003,7 +2083,8 @@
       "gSend": "Send email",
       "gSending": "Sending",
       "gSentT": "It's on its way",
-      "gSentD": "Open the link in <b>{{mail}}</b> and set a password. Can't find it? Check your spam folder."
+      "gSentD": "Open the link in <b>{{mail}}</b> and set a password. Can't find it? Check your spam folder.",
+      "afterD": "Your other devices will need to sign in again; this one won't. If you connect MT5 through the Bridge, its API Token changes too and needs to be generated again."
     },
     "all": {
       "t": "Log out of every device?",
@@ -2060,7 +2141,9 @@
       "lang": "Language",
       "langD": "Used for the app, push and email",
       "festNow": "It's {{name}} now, {{a}} to {{b}}. This device only",
-      "festNext": "Next up: {{name}}, {{a}} to {{b}}. This device only"
+      "festNext": "Next up: {{name}}, {{a}} to {{b}}. This device only",
+      "motion": "Reduce motion",
+      "motionD": "Turns off glass refraction, springs and most page animations. Applies to this device only; the page reloads."
     },
     "fest": {
       "spring": "Lunar New Year",
@@ -2146,7 +2229,8 @@
       "wh2d": "Open Settings; it is the first line.",
       "whName": "Your name",
       "wh3": "Master password",
-      "wh3d": "The account-opening email has two passwords: <m>Master</m> can trade, so use that one; <e>Investor</e> is read-only and will not connect. Forgot it? Reset it in the {{name}} client area."
+      "wh3d": "The account-opening email has two passwords: <m>Master</m> can trade, so use that one; <e>Investor</e> is read-only and will not connect. Forgot it? Reset it in the {{name}} client area.",
+      "only": "{{name}} accounts only."
     },
     "dl": {
       "title": "Put Signal Lab<br/>on your phone",
@@ -2257,7 +2341,10 @@
         "payment": "When you paid, how much, which chain; paste the transaction hash if you have it",
         "claim": "Which event and prize; for shipped prizes add the recipient and address",
         "feature": "Which page, what you'd like to do, and how you work around it now"
-      }
+      },
+      "md": "{{m}}/{{d}}",
+      "ymd": "{{m}}/{{d}}/{{y}}",
+      "replyPh": "Write a reply"
     }
   },
   "inf2": {
@@ -2411,7 +2498,8 @@
       "copied": "Copied",
       "zoom": "View full size",
       "others": "Other announcements",
-      "unreadB": "<b>{{n}}</b> unread"
+      "unreadB": "<b>{{n}}</b> unread",
+      "popX": "Close, not now"
     }
   },
   "ar2a": {
@@ -2609,7 +2697,14 @@
       "ready": "Your luck is loaded. Tap the dome below to spin",
       "notStarted": "Not started",
       "back": "Back to Lucky wheel",
-      "daysPro": "days PRO"
+      "daysPro": "days PRO",
+      "rvRetryK": "Your ticket is back",
+      "rvSoldK": "Just ran out",
+      "rvMissK": "This spin",
+      "rvDays": "days",
+      "rvSoldTag": "Sold out",
+      "rvLater": "Got it, I'll claim later",
+      "rvNote": "There's no claim deadline — you can claim it later under My prizes"
     },
     "p": {
       "toReg": "Registration opens in",
@@ -2687,6 +2782,43 @@
       "eq": "Equity {{v}}",
       "swipe": "Slide to confirm · {{label}}",
       "swipeAria": "Confirm order: {{symbol}} {{label}}. Slide to the end, or press Enter"
+    },
+    "layoutShort": "Layout"
+  },
+  "charts": {
+    "pro": {
+      "toolbar": "Chart tools"
+    }
+  },
+  "os2": {
+    "follow": "Following signal · {{name}}",
+    "ended": "Expired",
+    "sigPx": "Signal {{px}}",
+    "eqBal": "Equity / balance",
+    "noSl": "No stop loss",
+    "noTp": "No take profit",
+    "wrongSide": "Wrong side",
+    "points": "{{n}} pts",
+    "byLots": "By lots",
+    "byRisk": "By risk",
+    "quickLots": "Quick lot sizes",
+    "riskInfo": "Lose at most {{pct}}% of equity ({{amt}}); lots are sized from the stop distance",
+    "hitSl": "At stop loss",
+    "hitTp": "At take profit",
+    "rr": "Risk : reward",
+    "margin": "Est. margin",
+    "noCap": "Unlimited",
+    "swipe": "Slide to confirm · {{side}} {{lots}} lots",
+    "doneT": "Submitted",
+    "doneS": "{{side}} {{symbol}} {{lots}} lots · waiting for the fill",
+    "why": {
+      "noAcct": "Connect an MT5 account first",
+      "blocked": "Can't place this order right now",
+      "fixSl": "Fix the stop loss first",
+      "fixTp": "Fix the take profit first",
+      "needSl": "Set a stop loss to size by risk",
+      "belowMin": "Sized below the minimum lot",
+      "needLots": "Enter a lot size first"
     }
   }
 }

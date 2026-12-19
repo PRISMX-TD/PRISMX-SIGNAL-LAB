@@ -9,9 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useLive } from '../../store/live'
 import { FAIR_MS, GOOD_MS, jitter, latestRtt, netLevel, useNetQuality } from '../../store/netQuality'
-import { usePopoverEscape } from '../../utils/usePopoverEscape'
-import { useBackToClose } from '../../utils/useBackToClose'
-import { usePresence } from '../../utils/usePresence'
+import { GrowBody, isPhone, useGrow } from './Grow'
 import { EMPTY } from '../../utils/format'
 
 /* ───────── 图标：样稿 demo.js / v4.js 里的那一套（24 格、1.7 描边）───────── */
@@ -58,42 +56,53 @@ export function ShellIc({ n, className }: { n: string; className?: string }) {
   )
 }
 
-/* ───────── 菜单的开关、关上时缩回去的那一拍 / open state and the closing beat ───────── */
-export function usePpMenu() {
-  const [open, setOpen] = useState(false)
+/* ───────── 菜单：从按钮里长出来的玻璃面板（样稿 LQ.pop，见 Grow.tsx）─────────
+   面板长出来的那一下盖住按钮（按钮暂时藏起来），关上时缩回按钮；点外面、Esc、划返回都收起，换页也收起。
+   内容一直渲染在面板的容器里（关着时容器不在页面上），打开那一刻就量得到真实高度。
+   Menus grown out of their button (the sample's LQ.pop; see Grow.tsx). Content is always rendered into the
+   panel host (detached while closed) so the first measurement on open already has the real height. */
+export interface PpOpts {
+  width?: number
+  phoneWidth?: (vw: number) => number
+  anchor?: (vw: number) => 'tr' | 'tl' | 'br'
+  margin?: (vw: number) => number
+  guard?: () => boolean
+  dismiss?: () => boolean
+  ghostCls?: string
+  onOpen?: () => void
+}
+export function usePpMenu(label: string, opts: PpOpts = {}) {
   const rootRef = useRef<HTMLDivElement>(null)
-  const btnRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const presence = usePresence(open ? true : null, 180)
-  useBackToClose(open, () => setOpen(false))
-  usePopoverEscape(open, () => setOpen(false), btnRef, rootRef)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('touchstart', onDown)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('touchstart', onDown)
-    }
-  }, [open])
+  const g = useGrow({
+    label,
+    cls: 'v2-pp-lq',
+    radius: 28,
+    width: (vw) => (isPhone() ? (opts.phoneWidth ? opts.phoneWidth(vw) : vw - 24) : opts.width ?? 348),
+    anchor: opts.anchor ?? (() => 'tr'),
+    margin: opts.margin,
+    guard: opts.guard,
+    dismiss: opts.dismiss,
+    ghostCls: opts.ghostCls,
+    onOpen: opts.onOpen,
+  })
   // 换页就收起 / close on navigation
   const { pathname } = useLocation()
-  useEffect(() => { setOpen(false) }, [pathname])
-  // 打开时把焦点放进面板 / focus into the panel on open
-  useEffect(() => {
-    if (open) panelRef.current?.focus({ preventScroll: true })
-  }, [open])
-  return { open, setOpen, rootRef, btnRef, panelRef, shown: presence.shown != null, closing: presence.closing }
+  const close = g.close
+  useEffect(() => { close() }, [pathname, close])
+  return { open: g.open, setOpen: g.setOpen, toggle: g.toggle, close: g.close, rootRef, btnRef: g.btn, g }
+}
+export type PpMenu = ReturnType<typeof usePpMenu>
+
+/** 面板里的内容 / the panel content */
+export function PpPop({ m, className, children }: { m: PpMenu; className?: string; children: ReactNode }) {
+  return <GrowBody g={m.g}><div className={'v2-pp' + (className ? ' ' + className : '')}>{children}</div></GrowBody>
 }
 
 export function PpHead({ title, onClose, closeLabel }: { title: string; onClose: () => void; closeLabel: string }) {
   return (
     <header className="v2-pp-head">
       <h2>{title}</h2>
-      <button type="button" className="v2-pp-x" onClick={onClose} aria-label={closeLabel}>
+      <button type="button" className="v2-pp-x" data-lq-live="" onClick={onClose} aria-label={closeLabel}>
         <ShellIc n="x" />
       </button>
     </header>
@@ -110,7 +119,7 @@ export function StatusPill() {
   const { t } = useTranslation()
   const { anyOnline, onlineAccounts } = useLive()
   const q = useNetQuality()
-  const m = usePpMenu()
+  const m = usePpMenu(t('netSignal.title'), { ghostCls: 'v2-g-status' })
   const [, tick] = useState(0)
   useEffect(() => {
     if (!m.open) return
@@ -139,7 +148,7 @@ export function StatusPill() {
         ref={m.btnRef}
         type="button"
         className="gl"
-        onClick={() => m.setOpen(!m.open)}
+        onClick={m.toggle}
         aria-haspopup="dialog"
         aria-expanded={m.open}
         aria-label={`${word} · ${t('netSignal.title')}: ${netWord}`}
@@ -148,9 +157,8 @@ export function StatusPill() {
         <span>{word}</span>
         {q.state === 'online' && rtt != null && <span className="v2-ms num">· {rtt} ms</span>}
       </button>
-      {m.shown && (
-        <div ref={m.panelRef} tabIndex={-1} role="dialog" aria-label={t('netSignal.title')} className={`v2-pp-pop gl${m.closing ? ' is-closing' : ''}`}>
-          <PpHead title={t('netSignal.title')} onClose={() => m.setOpen(false)} closeLabel={t('common.close')} />
+      <PpPop m={m}>
+          <PpHead title={t('netSignal.title')} onClose={m.close} closeLabel={t('common.close')} />
           <div className="v2-pp-row" role="presentation">
             <span className="v2-pp-ic"><i className={`v2-lamp${anyOnline ? '' : ' is-out'}`} /></span>
             <span className="v2-pp-t">
@@ -166,8 +174,7 @@ export function StatusPill() {
             {kv(t('netSignal.reconnects'), String(q.reconnects))}
             <p className="v2-pp-foot">{t('netSignal.hint', { good: GOOD_MS, fair: FAIR_MS })}</p>
           </div>
-        </div>
-      )}
+      </PpPop>
     </div>
   )
 }
@@ -191,7 +198,7 @@ export function MoreGrid({ items, isOn, onPick }: { items: MoreItem[]; isOn: (m:
 // 电脑顶栏导航胶囊里的「其他」/ the "More" entry in the desktop nav capsule
 export function MoreMenu({ items, isOn, onOpen }: { items: MoreItem[]; isOn: (m: MoreItem) => boolean; onOpen?: () => void }) {
   const { t } = useTranslation()
-  const m = usePpMenu()
+  const m = usePpMenu(t('nav.more'), { width: 372 })
   const active = items.some(isOn)
   return (
     <div ref={m.rootRef} className="v2-more-anchor">
@@ -199,18 +206,16 @@ export function MoreMenu({ items, isOn, onOpen }: { items: MoreItem[]; isOn: (m:
         ref={m.btnRef}
         type="button"
         className={active ? 'on' : undefined}
-        onClick={() => { if (!m.open) onOpen?.(); m.setOpen(!m.open) }}
+        onClick={() => { if (!m.open) onOpen?.(); m.toggle() }}
         aria-haspopup="dialog"
         aria-expanded={m.open}
       >
         {t('nav.more')}
       </button>
-      {m.shown && (
-        <div ref={m.panelRef} tabIndex={-1} role="dialog" aria-label={t('nav.more')} className={`v2-pp-pop gl is-wide${m.closing ? ' is-closing' : ''}`}>
-          <PpHead title={t('nav.more')} onClose={() => m.setOpen(false)} closeLabel={t('common.close')} />
-          <MoreGrid items={items} isOn={isOn} onPick={(e, it) => { if (isOn(it)) e.preventDefault(); m.setOpen(false) }} />
-        </div>
-      )}
+      <PpPop m={m}>
+        <PpHead title={t('nav.more')} onClose={m.close} closeLabel={t('common.close')} />
+        <MoreGrid items={items} isOn={isOn} onPick={(e, it) => { if (isOn(it)) e.preventDefault(); m.close() }} />
+      </PpPop>
     </div>
   )
 }

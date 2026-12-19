@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import Switch from '../../Switch'
+import Switch from '../../lq/LqSwitch'
 import { useScrollLock } from '../../../utils/scrollLock'
 import { useDialogA11y } from '../../../utils/useDialogA11y'
 import { intervalLabel } from '../intervals'

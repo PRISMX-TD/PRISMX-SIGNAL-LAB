@@ -1,0 +1,164 @@
+/* 2.0 下单弹窗（样稿 02 仪表盘样稿/assets/v4.css 的 .os）。弹窗本体是 GlassPop（液态玻璃，从按钮里长出来、停在正中），
+   这里只管里面的排版。由 components/order/OrderSheet.tsx 引入。
+   The 2.0 order popup (sample .os). The popup itself is GlassPop; this file lays out its contents. Imported by OrderSheet.tsx. */
+.dsh-os-host { color: #f5f5f7; }
+.dsh-os { position: relative; padding: 18px 22px 14px; font-size: 14px; line-height: 1.4; }
+.dsh-os [hidden] { display: none; }
+.dsh-os .num { font-family: inherit; font-variant-numeric: tabular-nums; }
+.dsh-os .dsh-is-up { color: var(--up, #2fbf8f); }
+.dsh-os .dsh-is-down { color: var(--down, #f4654f); }
+.dsh-os .dsh-is-warn { color: var(--warn, #e8a13a); }
+.dsh-os button { font: inherit; color: inherit; }
+
+/* 头部 / head */
+.dsh-os-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dsh-os-glyph { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; }
+.dsh-os-glyph > * { display: block; }
+.dsh-os-ttl { flex: 1; min-width: 0; }
+.dsh-os-ttl h2 { font-size: 21px; line-height: 1.2; font-weight: 500; letter-spacing: -0.015em; white-space: nowrap; color: #fff; }
+.dsh-os-ttl p { margin-top: 2px; font-size: 13px; color: rgba(255, 255, 255, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-os-head-r { display: flex; align-items: center; gap: 12px; }
+.dsh-os-left { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.dsh-os-left small { font-size: 11px; color: rgba(255, 255, 255, 0.5); }
+.dsh-os-ended { font-size: 14px; font-weight: 500; color: var(--down, #f4654f); }
+.dsh-os-cd { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; color: #fff; }
+.dsh-os-cd.is-warn { color: var(--warn, #e8a13a); }
+.dsh-os-cd svg { width: 16px; height: 16px; transform: rotate(-90deg); }
+.dsh-os-cd-t { fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 2.5; }
+.dsh-os-cd-p { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: calc(var(--p, 1) * 50.27px) 50.27px; transition: stroke-dasharray 1s linear; }
+.dsh-os-x { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
+.dsh-os-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+@media (hover: hover) { .dsh-os-x:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); color: #fff; } }
+.dsh-os-x:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* 分段（方向、手数模式）：选中块是透镜（LQ.lens）/ segments: the selection is a lens */
+.dsh-os-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 22px; background: rgba(255, 255, 255, 0.08); }
+.dsh-os-seg button { height: 38px; padding: 0 10px; border-radius: 19px; font-size: 14px; color: rgba(255, 255, 255, 0.66); white-space: nowrap; transition: color 0.15s; }
+.dsh-os-seg button[aria-checked="true"], .dsh-os-seg button[aria-pressed="true"], .dsh-os-seg button:hover { color: #fff; }
+.dsh-os-seg button small { margin-left: 6px; font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+/* 没有引擎时（降级）选中的那颗自己有底 / without the engine the selected one carries its own fill */
+.dsh-os-seg:not(.lq-track) button[aria-checked="true"], .dsh-os-seg:not(.lq-track) button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); }
+/* 反向：选中块和字变成琥珀色，提醒这一单和信号方向相反（产品原有的提示）
+   Reverse: the lens and its label turn amber — this order goes against the signal (the product's existing cue) */
+.dsh-os-seg.is-rev > .lq-thumb { --lq-tint: rgba(245, 165, 36, 0.16); }
+.dsh-os-seg.is-rev:not(.lq-track) button[aria-checked="true"] { background: rgba(245, 165, 36, 0.24); }
+.dsh-os-seg.is-rev button[aria-checked="true"] { color: #f5c451; }
+.dsh-os-seg.is-rev button[aria-checked="true"] small { color: rgba(245, 196, 81, 0.72); }
+.dsh-os-seg.is-sm { flex: none; }
+.dsh-os-seg.is-sm button { height: 38px; padding: 0 14px; font-size: 13px; }
+
+.dsh-os-hint { margin-top: 8px; padding: 0 4px; font-size: 12px; line-height: 1.45; color: rgba(255, 255, 255, 0.56); }
+.dsh-os-hint.is-warn { color: var(--warn, #e8a13a); }
+.dsh-os-hint.is-bad { color: #ff8f7b; }
+.dsh-os-hint.is-amber { color: #f3bd6c; }
+.dsh-os-hint.is-amber.is-warn { color: var(--warn, #e8a13a); }
+.dsh-os-strip { margin: 10px 0 0; padding: 9px 14px; border-radius: 14px; font-size: 13px; line-height: 1.45; color: #f3bd6c; background: rgba(232, 161, 58, 0.14); }
+.dsh-os-head + .dsh-os-strip { margin: 0 0 10px; }
+.dsh-os-strip.is-bad { color: #ff9a88; background: rgba(244, 101, 79, 0.15); }
+
+/* 下单账户 / order account */
+.dsh-os-acct { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 10px; padding: 6px 12px 6px 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.07); text-align: left; transition: background 0.15s; }
+.dsh-os-acct:disabled { cursor: default; opacity: 1; }
+.dsh-os-acct[aria-expanded="true"] { background: rgba(255, 255, 255, 0.12); }
+@media (hover: hover) { .dsh-os-acct:not(:disabled):hover { background: rgba(255, 255, 255, 0.11); } }
+.dsh-os-chev { flex: none; width: 16px; height: 16px; fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.dsh-os-acct[aria-expanded="true"] .dsh-os-chev { transform: rotate(180deg); }
+.dsh-os-lamp { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--up, #2fbf8f); }
+.dsh-os-lamp.is-off { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.44); }
+.dsh-os-at, .dsh-os-mt { flex: 1; min-width: 0; }
+.dsh-os-at b, .dsh-os-mt b { display: block; font-size: 15px; font-weight: 500; }
+.dsh-os-at small, .dsh-os-mt small { display: block; font-size: 12px; color: rgba(255, 255, 255, 0.54); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-os-ae { text-align: right; font-size: 13px; color: rgba(255, 255, 255, 0.6); white-space: nowrap; }
+.dsh-os-ae small { display: block; font-size: 12px; color: rgba(255, 255, 255, 0.54); }
+.dsh-os-ae b { font-size: 15px; font-weight: 500; color: #fff; }
+.dsh-os-ae i { font-style: normal; font-size: 12px; }
+.dsh-os-menu { position: absolute; left: 22px; right: 22px; z-index: 5; padding: 5px; border-radius: 20px; background: #24242b; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.1); animation: dsh-os-menu 0.2s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 50% 0; }
+@keyframes dsh-os-menu { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+.dsh-os-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 10px; border-radius: 15px; text-align: left; transition: background 0.12s; }
+.dsh-os-menu button:hover, .dsh-os-menu button:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
+.dsh-os-menu button.is-off { color: rgba(255, 255, 255, 0.5); }
+.dsh-os-mq { font-size: 14px; font-weight: 500; white-space: nowrap; }
+.dsh-os-mq small { margin-left: 4px; font-size: 12px; font-weight: 400; color: rgba(255, 255, 255, 0.5); }
+.dsh-os-ck { flex: none; width: 17px; height: 17px; fill: none; stroke: #b3a8ff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+.dsh-os-menu [aria-selected="true"] .dsh-os-ck { visibility: visible; }
+/* 没连账户：产品原有的提示（带去连接的链接）放进一块浅底里 / no account: the product's notice in a light block */
+.dsh-os-none { margin-top: 10px; padding: 12px 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.07); font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.62); }
+.dsh-os-none > * { margin: 0 !important; }
+
+/* 现价、止损、止盈 / price, stop loss, take profit */
+.dsh-os-lv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.dsh-os-lv > * { display: block; min-width: 0; padding: 9px 12px; border-radius: 18px; background: rgba(255, 255, 255, 0.05); }
+.dsh-os-lv span { display: block; font-size: 12px; color: rgba(255, 255, 255, 0.58); }
+.dsh-os-lv small { display: block; font-size: 11px; color: rgba(255, 255, 255, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-os-px b { display: block; height: 26px; font-size: 16px; line-height: 26px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-os-fld { cursor: text; background: rgba(255, 255, 255, 0.1) !important; transition: background 0.15s, box-shadow 0.15s; }
+@media (hover: hover) { .dsh-os-fld:hover { background: rgba(255, 255, 255, 0.14) !important; } }
+.dsh-os-fld input { width: 100%; height: 26px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; }
+.dsh-os-fld input:focus { outline: none; }
+.dsh-os-fld input::placeholder { color: rgba(255, 255, 255, 0.36); font-weight: 400; }
+.dsh-os-fld.dsh-os-sl input { color: #ff8f7b; }
+.dsh-os-fld.dsh-os-tp input { color: #4fd6b4; }
+.dsh-os-fld:focus-within { box-shadow: inset 0 0 0 1.5px #b3a8ff; }
+.dsh-os-fld.is-bad { box-shadow: inset 0 0 0 1.5px var(--down, #f4654f); }
+.dsh-os-fld.is-bad small { color: #ff8f7b; }
+
+/* 手数 / lots */
+.dsh-os-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.dsh-os-step { display: flex; align-items: center; flex: 1; max-width: 190px; border-radius: 22px; background: rgba(255, 255, 255, 0.08); }
+.dsh-os-step button { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 20px; line-height: 1; transition: background 0.15s, opacity 0.15s; }
+@media (hover: hover) { .dsh-os-step button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); } }
+.dsh-os-step input { flex: 1; width: 0; min-width: 0; height: 44px; padding: 0; border: 0; background: none; text-align: center; font: inherit; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; }
+.dsh-os-step input:focus { outline: none; }
+.dsh-os-step:focus-within { box-shadow: inset 0 0 0 1.5px #b3a8ff; }
+.dsh-os-step.is-auto { background: rgba(255, 255, 255, 0.05); }
+.dsh-os-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.dsh-os-chips button { height: 34px; border-radius: 12px; font-size: 13px; color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.07); transition: background 0.15s, color 0.15s; }
+@media (hover: hover) { .dsh-os-chips button:hover { background: rgba(255, 255, 255, 0.13); color: #fff; } }
+.dsh-os-chips button[aria-pressed="true"] { color: #fff; background: rgba(255, 255, 255, 0.17); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+
+/* 结果 / results */
+.dsh-os-sum { display: grid; grid-template-columns: 1.15fr 1.05fr 0.85fr 0.9fr; gap: 8px; margin: 14px 0 0; padding: 12px 2px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.dsh-os-sum > div { min-width: 0; }
+.dsh-os-sum dt { font-size: 12px; color: rgba(255, 255, 255, 0.56); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-os-sum dt .num { margin-left: 2px; }
+.dsh-os-sum dd { margin: 2px 0 0; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 最下面那一条：滑动确认 / 差什么 / 提交中 / the bottom row */
+.dsh-os-act { margin-top: 14px; }
+.dsh-os-confirm .slide-track { margin-top: 0; }
+.dsh-os-why { display: flex; align-items: center; justify-content: center; gap: 10px; height: 58px; padding: 0 20px; border-radius: 29px; font-size: 15px; text-align: center; color: rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.06); }
+.dsh-os-why.is-wait { color: #fff; background: rgba(106, 61, 245, 0.34); }
+.dsh-os-why .num { min-width: 42px; color: rgba(255, 255, 255, 0.66); }
+.dsh-os-spin { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.28); border-top-color: #fff; animation: dsh-os-spin 0.8s linear infinite; }
+@keyframes dsh-os-spin { to { transform: rotate(360deg); } }
+.dsh-os-slow { text-align: center; }
+.dsh-os.is-busy .dsh-os-seg, .dsh-os.is-busy .dsh-os-acct, .dsh-os.is-busy .dsh-os-lv, .dsh-os.is-busy .dsh-os-row, .dsh-os.is-busy .dsh-os-chips { opacity: 0.45; pointer-events: none; transition: opacity 0.2s linear; }
+.dsh-os-note span { display: inline-block; }
+.dsh-os-note span + span { margin-left: 0.25em; }
+html[lang^="zh"] .dsh-os-note span + span, html[lang^="ja"] .dsh-os-note span + span { margin-left: 0; }
+.dsh-os-note { margin-top: 10px; text-align: center; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.5); text-wrap: balance; }
+
+/* 提交成功：表单淡掉，画出对勾 / submitted: the form fades and a check draws */
+.dsh-os-form { transition: opacity 0.22s linear; }
+.dsh-os.is-done .dsh-os-form { opacity: 0; pointer-events: none; }
+.dsh-os-done { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 20px; text-align: center; font-size: 20px; font-weight: 500;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.3s linear 0.14s, visibility 0s 0.14s; }
+.dsh-os.is-done .dsh-os-done { opacity: 1; visibility: visible; }
+.dsh-os-done small { font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.6); }
+.dsh-os-ok { width: 66px; height: 66px; margin-bottom: 8px; fill: none; stroke: var(--up, #2fbf8f); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dsh-os-ok * { stroke-dasharray: 1; stroke-dashoffset: 1; }
+@keyframes dsh-os-draw { to { stroke-dashoffset: 0; } }
+.dsh-os.is-done .dsh-os-ok circle { animation: dsh-os-draw 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards; }
+.dsh-os.is-done .dsh-os-ok path { animation: dsh-os-draw 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.46s forwards; }
+
+/* 手机：也开在正中间，左右各留 12 / phones: still centred, 12 each side */
+@media (max-width: 760px) {
+  .dsh-os { padding: 16px 16px 12px; }
+  .dsh-os-menu { left: 16px; right: 16px; }
+  .dsh-os-head { gap: 10px; }
+  .dsh-os-glyph { width: 40px; height: 40px; }
+  .dsh-os-ttl h2 { font-size: 19px; }
+  .dsh-os-seg.is-sm button { padding: 0 12px; }
+  .dsh-os-lv > * { padding: 9px 10px; }
+  .dsh-os-sum { grid-template-columns: 1fr 1fr; gap: 10px 8px; }
+}

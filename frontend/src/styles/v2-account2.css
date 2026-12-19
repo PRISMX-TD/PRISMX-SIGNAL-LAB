@@ -11,11 +11,7 @@
 .dsh-a2-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border-radius: 30px; color: #f5f5f7; outline: none; scrollbar-width: none; }
 .dsh-a2-dlg::-webkit-scrollbar { display: none; }
 .dsh-a2-dlg.gl { --gl-tint: rgba(38, 38, 46, 0.62); --gl-solid: #202027; }
-@media (prefers-reduced-motion: no-preference) {
-  /* 从按下的那颗按钮里飞出来 / flies out of the button that opened it */
-  .dsh-a2-dlg { animation: dsh-a2-fly 0.46s cubic-bezier(0.3, 1.2, 0.45, 1) both; }
-}
-@keyframes dsh-a2-fly { from { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.2); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+/* 飞出来、变厚成磨砂都由 LQ.pop 做（pops/GlassPop），这里不再另加动画 / the fly-out and frosting come from LQ.pop (pops/GlassPop); no CSS animation here */
 @keyframes dsh-a2-fade { from { opacity: 0; } }
 .dsh-a2-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: -6px -8px 0 0; border-radius: 50%; color: rgba(255, 255, 255, 0.66); transition: background 0.15s, color 0.15s; }
 .dsh-a2-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
@@ -57,10 +53,9 @@
 .dsh-is-flip .dsh-ac-side.dsh-is-front { transform: rotateY(180deg); }
 .dsh-is-flip .dsh-ac-side.dsh-is-back { transform: rotateY(0deg); }
 .dsh-ac-side > * { position: absolute; }
-@media (prefers-reduced-motion: no-preference) {
-  .dsh-ac-in { transition: transform 0.22s ease-out; }
-  .dsh-ac-side { transition: transform 0.72s cubic-bezier(0.3, 1.18, 0.42, 1); }
-}
+/* 动不动听液态玻璃引擎（根上的 motion-ok），和样稿一样 / motion follows the glass engine (root .motion-ok), as in the sample */
+.motion-ok .dsh-ac-in { transition: transform 0.22s ease-out; }
+.motion-ok .dsh-ac-side { transition: transform 0.72s cubic-bezier(0.3, 1.18, 0.42, 1); }
 .dsh-ac-pass.dsh-is-load { border-radius: 22px; background: var(--tile); animation: dsh-ac-pulse 1.4s ease-in-out infinite alternate; }
 @keyframes dsh-ac-pulse { from { opacity: 1; } to { opacity: 0.5; } }
 .dsh-ac-seg { display: flex; margin-top: 12px; background: var(--tile); }
@@ -71,10 +66,8 @@
 @property --mx { syntax: '<percentage>'; inherits: true; initial-value: 30%; }
 @property --my { syntax: '<percentage>'; inherits: true; initial-value: 20%; }
 @property --ic-sun { syntax: '<angle>'; inherits: true; initial-value: -34deg; }
-@media (prefers-reduced-motion: no-preference) {
-  .dsh-ac-pass { transition: --mx 0.32s ease-out, --my 0.32s ease-out; }
-  .dsh-ic { transition: transform 0.72s cubic-bezier(0.3, 1.18, 0.42, 1), --ic-sun 0.4s ease-out; }
-}
+.motion-ok .dsh-ac-pass { transition: --mx 0.32s ease-out, --my 0.32s ease-out; }   /* 光跟着鼠标走，慢半拍；离开时滑回去 / the light trails the pointer and slides back */
+.motion-ok .dsh-ic { transition: transform 0.72s cubic-bezier(0.3, 1.18, 0.42, 1), --ic-sun 0.4s ease-out; }
 /* 版：外面一圈稍亮，里面一块更黑的版心往下沉 / plate: brighter rim, a darker sunken field */
 .dsh-ic { --ic-v: 152, 134, 255; --ic-sun: calc(-34deg + var(--ty) * 7 + var(--tx) * 5); color: #f4f4f6; background: linear-gradient(140deg, #1b1a21 0%, #121216 46%, #0d0d11 100%); }
 .dsh-ic.dsh-is-gray { --ic-v: 190, 192, 204; }
@@ -283,11 +276,16 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 /* 偏好 / preferences */
 .dsh-ac-ft > * + * { margin-left: 16px; }
 .dsh-ac-lg { position: relative; flex: none; width: 52px; height: 52px; }
-.dsh-ac .dsh-pop-anchor { flex: none; }
-.dsh-ac .dsh-pop { min-width: 200px; }
-.dsh-ac .dsh-pop ul, .dsh-ac ul.dsh-pop { list-style: none; margin: 0; }
-.dsh-ac .dsh-pop-row { min-height: 46px; justify-content: space-between; }
-.dsh-ac .dsh-pop-row .dsh-i { width: 16px; height: 16px; color: var(--violet-hi); }
+/* 语言菜单（LQ.pop 面板里，样稿 v4.css 的 .pp / .pp-row）/ the language menu inside the LQ.pop panel */
+.dsh-ac-pp { padding: 6px; }
+.dsh-ac-pp-list { list-style: none; margin: 2px 0 0; padding: 0; }
+.dsh-ac-pp-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border-radius: 20px; text-align: left; color: #f5f5f7; transition: background 0.15s; }
+@media (hover: hover) { .dsh-ac-pp-row:hover { background: rgba(255, 255, 255, 0.08); } }
+.dsh-ac-pp-row[aria-pressed="true"] { background: rgba(255, 255, 255, 0.08); }
+.dsh-ac-pp-t { flex: 1; min-width: 0; }
+.dsh-ac-pp-t b { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-ac-pp-row .dsh-i { flex: none; width: 18px; height: 18px; color: var(--violet-hi); stroke-width: 2.2; visibility: hidden; }
+.dsh-ac-pp-row[aria-pressed="true"] .dsh-i { visibility: visible; }
 .dsh-ac-bye { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 58px; padding: 0; font-size: 15px; color: #ff907d; transition: background 0.16s; }
 .dsh-ac-bye:hover { background: var(--tile-2); }
 
@@ -396,7 +394,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
   .dsh-ac-err { padding: 24px 20px; }
 }
 @media (max-width: 374px) { .dsh-ac-cs button { padding: 0 13px; } }
-@media (prefers-reduced-motion: reduce) { .dsh-ac-pass, .dsh-ic, .dsh-ac-in, .dsh-ac-side { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dsh-ac-pass, .dsh-ic { transition: none !important; } }
 
 /* ═════════ 连接 MT5 / Connect MT5 ═════════ */
 .dsh-bd { padding-bottom: 56px; }
@@ -711,12 +709,16 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-dl-s { margin-top: 14px; font-size: 18px; line-height: 1.6; color: var(--ink-2); }
 .dsh-dl .dsh-sgm.dsh-dl-os { margin-top: 26px; }
 .dsh-dl .dsh-sgm.dsh-dl-os button { min-width: 104px; height: 38px; font-size: 15px; }
-.dsh-dl-mk { display: block; flex: none; width: 40px; height: 40px; border-radius: 24%; overflow: hidden; background: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
-.dsh-dl-mk img { display: block; width: 100%; height: 100%; }
+/* logo 直接放，不垫底板；overflow 只是把图里烧瓶下面那行小字裁掉（样稿 .brand-mark）/ the logo as-is, cropped to the flask (sample .brand-mark) */
+.dsh-dl-mk { display: block; flex: none; width: 40px; height: 40px; overflow: hidden; }
+.dsh-dl-mk img { display: block; width: 150%; height: 150%; max-width: none; margin: -6% 0 0 -25%; }
 .dsh-dl-cta { display: inline-flex; align-items: center; justify-content: center; height: 50px; padding: 0 24px; border-radius: 999px; background: var(--violet); color: #fff; font-size: 16px; font-weight: 500; white-space: nowrap; transition: background 0.2s, transform 0.15s var(--ease-out); }
 .dsh-dl-cta:hover { background: #6a35f5; }
 .dsh-dl-cta:active { transform: scale(0.97); }
 .dsh-dl-cta .dsh-i { width: 19px; height: 19px; margin-right: 8px; }
+/* 引擎接管成紫色玻璃后，底色和按下缩放都交给玻璃和弹簧 / once the engine mounts violet glass, it owns the fill and the press */
+.lq[data-lq-tone="violet"].dsh-dl-cta, .lq[data-lq-tone="violet"].dsh-dl-cta:hover { background: transparent; }
+.lq.dsh-dl-cta:active { transform: none; }
 .dsh-dl-cta.dsh-is-full { display: flex; width: 100%; height: 54px; font-size: 17px; }
 .dsh-dl-q { display: flex; align-items: center; margin-top: 20px; }
 .dsh-dl-qr { flex: none; width: 172px; height: 172px; margin-right: 26px; padding: 14px; border-radius: 26px; background: #fff; }
@@ -912,6 +914,9 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-su-new { flex: none; display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 22px; background: var(--violet); color: #fff; font-size: 15px; font-weight: 500; white-space: nowrap; transition: background 0.2s, transform 0.15s var(--ease-out); }
 .dsh-su-new:hover { background: #6a35f5; }
 .dsh-su-new:active { transform: scale(0.97); }
+/* 引擎接管成紫色玻璃后，底色和按下交给玻璃和弹簧（样稿 data-lq=pill violet live）/ the engine's violet glass owns fill and press */
+.lq[data-lq-tone="violet"].dsh-su-new, .lq[data-lq-tone="violet"].dsh-su-new:hover { background: transparent; }
+.lq.dsh-su-new:active { transform: none; }
 .dsh-su-ul { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 8px; border-radius: 30px; list-style: none; scrollbar-width: none; }
 .dsh-su-ul::-webkit-scrollbar { display: none; }
 .dsh-su-ul li + li { margin-top: 2px; }
@@ -960,8 +965,11 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-su-th p { display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
 .dsh-su-th p > * { margin: 2px 8px 2px 0; }
 .dsh-su-th p .num { margin-left: 4px; }
+/* 状态词后面比标签之间多空 4px（样稿 .su-s 的 margin-right 4 + gap 8）/ 4px more after the status word than between tags, as in the sample */
+.dsh-su-r3 > .dsh-su-s, .dsh-su-th p > .dsh-su-s { margin-right: 12px; }
 .dsh-su-bk { display: none; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -4px 8px 0 -10px; align-self: flex-start; border-radius: 50%; color: var(--ink); }
 .dsh-su-bk:hover { background: var(--tile-2); }
+.lq.dsh-su-bk, .lq.dsh-su-bk:hover { background: transparent; }   /* 手机上的返回是一颗玻璃圆钮（样稿 gbtn data-lq=pill live）/ a glass round button on phones */
 .dsh-su-bk .dsh-i { width: 22px; height: 22px; }
 .dsh-su-ms { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 30px 120px; padding-bottom: calc(var(--ch) + 42px); list-style: none; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; outline: none; }
 .dsh-su-ms:focus-visible { box-shadow: inset 0 0 0 2px var(--violet-hi); border-radius: 20px; }

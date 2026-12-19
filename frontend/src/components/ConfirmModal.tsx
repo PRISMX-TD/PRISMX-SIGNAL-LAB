@@ -1,9 +1,11 @@
-// 通用确认弹窗：替代原生 confirm()，与玻璃拟态风格保持一致
-// Generic confirm modal: replaces native confirm(), matches the glass aesthetic
-import { useId, useRef, type ReactNode } from 'react'
+// 通用确认弹窗：替代原生 confirm()。2.0 起照样稿的确认框（基本面分析 fund.js 的 ask = LQ.pop）：
+// 一块液态玻璃从按下的那颗钮里长出来、停在屏幕正中，手机上也居中；标题 22、说明一行、两颗等宽的大钮。
+// Generic confirm modal: replaces native confirm(). From 2.0 it is the sample's confirmation (fund.js ask =
+// LQ.pop): a liquid-glass panel grows out of the pressed button and settles in the centre, on phones too;
+// a 22px title, one line of text, two equal large buttons.
+import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createPortal } from 'react-dom'
-import { useDialogA11y } from '../utils/useDialogA11y'
+import GlassPop from './pops/GlassPop'
 
 interface Props {
   title: string
@@ -12,6 +14,7 @@ interface Props {
   cancelLabel?: string
   danger?: boolean
   busy?: boolean
+  /** 旧参数：原来区分「居中 / 手机底部抽屉」；样稿里确认框一律居中 / legacy: the sample always centres */
   center?: boolean
   onConfirm: () => void
   onCancel: () => void
@@ -26,89 +29,40 @@ export default function ConfirmModal({
   cancelLabel,
   danger,
   busy,
-  center,
   onConfirm,
   onCancel,
   children,
 }: Props) {
   const { t } = useTranslation()
-
-  // 键盘与读屏：Esc 取消（提交中不许关）、Tab 困在框内、焦点进出。这是平仓确认的
-  // 载体，此前 Tab 会跑到遮罩后面页面上的按钮——见 utils/useDialogA11y 的说明。
-  // 手机返回手势由渲染方按既有惯例自己挂 useBackToClose，这里不重复。
-  // Keyboard/screen-reader: Escape cancels (not while busy), Tab is trapped, focus
-  // moves in and back out. This dialog fronts position closes, and Tab used to
-  // reach the page behind it — see utils/useDialogA11y. The back gesture stays the
-  // renderer's job (useBackToClose), per the existing convention.
-  const sheetRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const msgId = useId()
-  useDialogA11y(sheetRef, () => { if (!busy) onCancel() })
+  // 从哪里长出来：打开那一刻焦点所在的那颗钮（就是刚按下的那颗）；没有就从屏幕正中
+  // grow out of the control that held focus when it opened (the one just pressed), else the screen centre
+  const [from] = useState<HTMLElement | null>(() => {
+    if (typeof document === 'undefined') return null
+    const a = document.activeElement as HTMLElement | null
+    return a && a !== document.body && a.closest('button, a, [role="button"]') ? a : null
+  })
 
-  const overlayClass = center
-    ? 'fixed inset-0 z-overlay flex items-center justify-center scrim p-6'
-    : 'slide-overlay'
-  // 非 center 分支的宽度用 Tailwind 的 sm: 前缀，不要用内联 style——.slide-sheet
-  // 的移动端媒体查询（<640px 变成贴底全宽抽屉）是纯类选择器，内联 style 优先级
-  // 更高会把它整段废掉，手机上就退化成一个居中的窄框。同样的坑在指标设置弹窗和
-  // 纪律分说明弹窗的注释里都记过。
-  // The non-center width uses Tailwind's sm: prefix, never an inline style —
-  // .slide-sheet's mobile media query (full-width bottom sheet below 640px) is a
-  // plain class selector, and an inline style's higher specificity would clobber
-  // it, degrading the phone layout into a narrow centered box. Same lesson noted
-  // in the indicator-settings and discipline-help modals.
-  const sheetClass = center
-    ? 'glass-card w-full max-w-sm p-6'
-    : 'slide-sheet sm:w-[360px]'
-
-  // 必须 portal 到 body：本弹窗的调用点包括 .glass / .glass-neon 卡片内部
-  // （如 PositionCard 的平仓确认），这类卡片带 backdrop-filter，会成为 fixed
-  // 定位的包含块，让遮罩的 inset:0 只铺满那张卡片而不是整个视口——表现是弹窗
-  // 偏离屏幕中心、背景模糊只糊住一小块。外层 .page-enter 的 transform 动画同理
-  // （见 SlideOrderModal/ChartOrderModal 的同类注释）。
-  // Portal to body, mandatory: call sites include the inside of .glass /
-  // .glass-neon cards (e.g. PositionCard's close confirmation); those carry a
-  // backdrop-filter, which becomes the containing block for fixed positioning
-  // and shrinks the overlay's inset:0 to that one card instead of the viewport —
-  // an off-center dialog with the blur confined to a small area. The .page-enter
-  // wrapper's transform does the same (see SlideOrderModal/ChartOrderModal).
-  // 提交中点遮罩不关：Esc 与「取消」本来就挡着，只有遮罩漏了，一点就把正在提交的确认框
-  // 关掉，用户以为取消了，动作其实照常执行。
-  // A backdrop tap does nothing while busy: Escape and Cancel already respected busy, the
-  // backdrop didn't, so one tap closed a dialog whose action was still going through.
-  return createPortal(
-    <div className={overlayClass} onClick={() => { if (!busy) onCancel() }}>
-      <div
-        ref={sheetRef}
-        className={sheetClass}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={msgId}
-        tabIndex={-1}
-      >
-        <h3 id={titleId} className="text-lg font-bold text-white text-balance">{title}</h3>
-        <p id={msgId} className="mt-3 text-sm leading-relaxed text-neutral-300">{message}</p>
-        {children}
-        <div className="mt-5 flex gap-3">
-          <button onClick={onCancel} disabled={busy} className="btn-ghost flex-1 py-2 text-sm">
-            {cancelLabel ?? t('common.cancel')}
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={busy}
-            className={`flex-1 rounded-control py-2 text-sm font-semibold transition disabled:opacity-50 ${
-              danger
-                ? 'border border-down/40 bg-down/15 text-down hover:bg-down/25'
-                : 'btn-primary'
-            }`}
-          >
-            {confirmLabel ?? t('common.confirm')}
-          </button>
-        </div>
+  // 键盘与读屏（Esc 取消、Tab 困在框内、焦点进出）、遮罩、锁滚动都由 GlassPop / 引擎做；提交中 Esc、遮罩、取消都不关。
+  // 这是平仓确认的载体：提交中点遮罩关掉会让用户以为取消了，动作其实照常执行。手机返回手势仍由渲染方自己挂。
+  // Keyboard and screen reader (Escape cancels, Tab trapped, focus in and out), scrim and scroll lock come
+  // from GlassPop / the engine; while busy nothing closes it. This fronts position closes: a scrim tap that
+  // closed it mid-submit made users think they had cancelled. The back gesture stays the renderer's job.
+  return (
+    <GlassPop open onClose={() => { if (!busy) onCancel() }} from={from} labelledBy={titleId} describedBy={msgId}
+      width={440} radius={30} busy={busy} top noBack className="dsh-cfm">
+      <h2 id={titleId}>{title}</h2>
+      <p id={msgId}>{message}</p>
+      {children}
+      <div className="dsh-cfm-acts">
+        <button type="button" onClick={onCancel} disabled={busy} className="dsh-tbtn">
+          {cancelLabel ?? t('common.cancel')}
+        </button>
+        <button type="button" onClick={onConfirm} disabled={busy} className={danger ? 'dsh-tbtn dsh-cfm-danger' : 'dsh-tbtn dsh-cfm-go'}>
+          {confirmLabel ?? t('common.confirm')}
+        </button>
       </div>
-    </div>,
-    document.body,
+    </GlassPop>
   )
 }

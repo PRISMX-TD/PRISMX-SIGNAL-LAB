@@ -1,9 +1,12 @@
 // 必须是第一条 import：给老引擎补 Promise.allSettled 等运行时 API（见文件头说明）。
 // Must stay the first import: runtime API shims for older engines (see its header).
 import './polyfills'
+// 第二条：动效开关要在任何模块问「减少动效」之前装好 / second: the motion switch must be in place before anything asks
+import './lib/motionPref'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './styles/index.css'
+import { wireLiquid } from './lib/liquid/wire'
 import { i18nReady } from './i18n'
 import App, { bootPreload } from './App'
 import { onIdle } from './utils/idle'
@@ -161,4 +164,6 @@ Promise.all([i18nReady, bootPreload(window.location.pathname)])
         <App />
       </React.StrictMode>,
     )
+    // 液态玻璃在首屏渲染之后接管（它要量尺寸）/ liquid glass takes over after the first render (it measures)
+    wireLiquid()
   })

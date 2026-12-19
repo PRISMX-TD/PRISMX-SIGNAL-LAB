@@ -11,6 +11,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import Ic from '../dash2/Ic'
+import LQ from '../../lib/liquid/liquid.js'
 
 const PI2 = Math.PI * 2
 const f1 = (v: number) => Math.round(v * 10) / 10
@@ -211,10 +212,11 @@ export default function IdCard({ face, flip, onFlip }: { face: CardFace; flip: b
     return () => { alive = false }
   }, [face.nick, face.gm, face.out])
 
-  // 指针倾斜 + 光跟着走；松开滑回去。只在有悬停的设备上 / tilt and light follow the pointer (hover devices only)
-  const calm = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  // 指针倾斜 + 光跟着走；松开滑回去。只在有悬停的设备上（照样稿 bindTilt）。动不动听液态玻璃引擎的 LQ.calm，和全站一致
+  // Tilt and light follow the pointer on hover devices (as the sample's bindTilt); motion obeys the glass engine's LQ.calm.
+  const hover = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover)').matches
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (calm || e.pointerType !== 'mouse') return
+    if (LQ.calm || !hover || e.pointerType === 'touch') return
     const el = ref.current
     if (!el) return
     const r = el.getBoundingClientRect()
@@ -224,7 +226,7 @@ export default function IdCard({ face, flip, onFlip }: { face: CardFace; flip: b
   }
   const onLeave = () => {
     const el = ref.current
-    if (!el) return
+    if (!el || !hover) return
     el.style.setProperty('--tx', '0deg'); el.style.setProperty('--ty', '0deg'); el.style.setProperty('--mx', '30%'); el.style.setProperty('--my', '20%')
   }
 

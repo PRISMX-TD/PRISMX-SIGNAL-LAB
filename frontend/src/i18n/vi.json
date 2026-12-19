@@ -703,7 +703,12 @@
       "grade_none": "Giờ này chưa có tín hiệu đã xác định",
       "barsAria": "Tỷ lệ thắng theo giờ của {{st}} trên {{sym}}, hiện {{r}}",
       "noData": "chưa có kết quả",
-      "hourMark": "{{h}}h"
+      "hourMark": "{{h}}h",
+      "stTitle": "Chiến lược",
+      "symTitle": "Mã",
+      "followSub": "Hiển thị mã mà bảng điều khiển đang xem",
+      "symFoot": "Chỉ liệt kê các mã mà \"{{st}}\" đã phát tín hiệu. Muốn xem mã khác, hãy đổi chiến lược.",
+      "tip": "{{h}} · tỷ lệ thắng {{r}}"
     },
     "cal": {
       "full": "Lịch kinh tế",
@@ -791,7 +796,9 @@
       "tp": "Chạm chốt lời",
       "sl": "Chạm cắt lỗ",
       "lost": "Mất theo dõi, không tính",
-      "pend": "Đang xác định"
+      "pend": "Đang xác định",
+      "lostHead": "Mất theo dõi",
+      "lostTail": ", không tính"
     },
     "selected": "Tín hiệu đã chọn",
     "trackAria": "Vị trí giá giữa cắt lỗ và chốt lời",
@@ -911,7 +918,8 @@
     },
     "lg": {
       "ms": "{{n}} ms",
-      "sec": "{{n}} giây"
+      "sec": "{{n}} giây",
+      "dayCount": "{{n}} mục"
     },
     "rk": {
       "beLine": "Khi lãi đạt mức R đã đặt, dời cắt lỗ về giá vào lệnh",
@@ -1316,7 +1324,8 @@
       "ivDaysHint2": "Số ngày dưới mỗi khung là lượng lịch sử hiện dùng được để kiểm thử. Khung càng nhỏ giữ càng ngắn.",
       "pickTitle": "Bắt đầu từ đâu",
       "pickSub": "Hình là giá vàng khung 1 giờ gần đây cùng các đường chỉ báo bộ đó dùng. Chọn xong vẫn đổi được mã, khung và điều kiện.",
-      "blankHint2": "Chọn điều kiện thẳng từ sáu chỉ báo"
+      "blankHint2": "Chọn điều kiện thẳng từ sáu chỉ báo",
+      "saveShort": "Chỉ lưu"
     },
     "auth": {
       "home": "Signal Lab · Trang chủ",
@@ -1654,7 +1663,7 @@
     },
     "guest": {
       "title": "Bảng trực tiếp",
-      "lead": "Giá, xu hướng và tỷ lệ thắng đều là dữ liệu trực tiếp. Đăng ký để xem mức giá của tín hiệu.",
+      "lead": "Giá, xu hướng và tỷ lệ thắng là dữ liệu trực tiếp; phần gắn nhãn “Dữ liệu minh họa” chỉ là ví dụ. Đăng ký để xem mức giá của tín hiệu.",
       "statLive": "Tín hiệu đang chạy",
       "statIssued": "Phát ra trong {{h}} giờ qua",
       "navLocked": " (đăng ký để dùng)",
@@ -1665,7 +1674,8 @@
         "closed": "Thị trường đóng cửa · giá cuối",
         "since": "Giá trực tiếp từ khi bạn mở trang này",
         "wait": "Đang nhận giá trực tiếp…",
-        "aria": "Giá {{sym}} từ khi bạn mở trang này"
+        "aria": "Giá {{sym}} từ khi bạn mở trang này",
+        "demo": "Biểu đồ minh họa · đăng ký để xem nến trực tiếp"
       },
       "perf": {
         "title": "Hiệu suất giao dịch của bạn",
@@ -1673,15 +1683,85 @@
         "sub": "Tỷ lệ thắng, lãi lỗ và vị thế được tự động thống kê từ lệnh đầu tiên."
       },
       "dock": {
-        "next": "Tín hiệu gần nhất hết hạn sau"
+        "next": "Tín hiệu gần nhất hết hạn sau",
+        "issued": "{{n}} tín hiệu trong {{h}} giờ qua"
       },
       "gate": {
-        "nextLabel": "Tín hiệu gần nhất"
+        "nextLabel": "Tín hiệu gần nhất",
+        "trade": {
+          "title": "Mở khóa tín hiệu {{symbol}} này",
+          "subPro": "Điểm vào, cắt lỗ và chốt lời đã được tính sẵn. Đăng ký để mở khóa quyền PRO ngay, xem liền và đặt lệnh một chạm qua MT5.",
+          "subFree": "Tín hiệu thời gian thực là tính năng PRO. Đăng ký miễn phí để xem đầy đủ giá và kết quả sau khi tín hiệu hết hạn, nâng cấp bất cứ lúc nào.",
+          "expires": "nữa là hết hạn",
+          "fomo": "Hết hạn rồi thì chỉ còn xem kết quả"
+        },
+        "nav": {
+          "signals": {
+            "title": "Đăng ký để mở khóa bảng tín hiệu",
+            "sub": "Mọi tín hiệu đang chạy và kết quả trước đây trên một màn hình, lọc theo mã và chiến lược."
+          },
+          "charts": {
+            "title": "Đăng ký để mở khóa biểu đồ",
+            "sub": "Nến và công cụ vẽ chuyên nghiệp, đặt lệnh ngay trên biểu đồ."
+          },
+          "orders": {
+            "title": "Đăng ký để mở khóa biên nhận lệnh",
+            "sub": "Kết nối MT5 để đồng bộ vị thế, lệnh chờ và lệnh khớp theo thời gian thực."
+          },
+          "growth": {
+            "title": "Đăng ký để mở khóa Đấu trường",
+            "sub": "Hạng, huy hiệu, bảng xếp hạng và giải đấu. Mọi lệnh thật đều được ghi nhận."
+          },
+          "analysis": {
+            "title": "Đăng ký để xem phân tích chiến lược đầy đủ",
+            "sub": "Tỷ lệ thắng thực của mọi chiến lược theo từng phiên và từng mã, công khai toàn bộ."
+          }
+        },
+        "comp": {
+          "title": "Tham gia “{{name}}”",
+          "sub": "{{n}} tài khoản đang thi đấu, thứ hạng cập nhật trực tiếp. Đăng ký là có thể tham gia.",
+          "view": "Xem bảng xếp hạng trước"
+        },
+        "personal": {
+          "title": "Đăng ký để bắt đầu ghi lại hiệu suất giao dịch",
+          "sub": "Kết nối MT5 để tự động thống kê tỷ lệ thắng, lãi lỗ và vị thế, so sánh song song với tín hiệu của nền tảng."
+        },
+        "history": {
+          "title": "Đăng ký để xem toàn bộ lịch sử tín hiệu",
+          "sub": "Điểm vào, cắt lỗ, chốt lời và kết quả cuối cùng của mọi tín hiệu."
+        },
+        "exit": {
+          "title": "Khoan đã, hiện có {{n}} tín hiệu đang chạy",
+          "sub": "Đăng ký chỉ mất 30 giây. Đừng để tín hiệu tiếp theo vuột mất."
+        },
+        "generic": {
+          "title": "Đăng ký để mở khóa mọi tính năng",
+          "sub": "Đây là bảng trực tiếp thật. Đăng ký xong, mọi nút ở đây đều dùng được."
+        },
+        "perkPro1": "Tín hiệu thời gian thực: đầy đủ điểm vào / cắt lỗ / chốt lời",
+        "perkPro2": "Kết nối MT5, vuốt xác nhận đặt lệnh một chạm",
+        "perkPro3": "Thông báo tín hiệu mới tức thì, không cần canh màn hình",
+        "perkFree1": "Tín hiệu trễ: xem đầy đủ giá và kết quả sau khi hết hạn",
+        "perkFree2": "Biểu đồ, đặt lệnh thủ công cho 1 tài khoản MT5",
+        "perkFree3": "Tham gia hạng, huy hiệu, bảng xếp hạng và giải đấu",
+        "offerTrial": "Đăng ký để mở khóa quyền PRO ngay",
+        "offerInvite": "Đăng ký qua liên kết này để mở PRO {{days}} ngày",
+        "ctaPro": "Đăng ký miễn phí & mở khóa PRO",
+        "ctaNote": "Không cần thẻ tín dụng · Đăng ký trong 30 giây",
+        "login": "Đã có tài khoản? Đăng nhập"
       },
       "foot": {
         "label": "Chân trang",
         "faq": "Câu hỏi thường gặp",
         "risk": "Giao dịch ngoại hối, kim loại quý và tiền mã hóa có rủi ro cao, bạn có thể mất vốn. Hiệu suất tín hiệu trong quá khứ không đảm bảo kết quả tương lai."
+      },
+      "demo": "Dữ liệu minh họa",
+      "ev": {
+        "boj": "BoJ công bố lãi suất",
+        "ukJobless": "Tỷ lệ thất nghiệp Anh",
+        "euGdp": "GDP khu vực đồng euro theo quý",
+        "usCpi": "CPI Mỹ theo năm",
+        "fedSpeech": "Chủ tịch Fed phát biểu"
       }
     }
   },
@@ -1772,7 +1852,8 @@
       "gSend": "Gửi email",
       "gSending": "Đang gửi",
       "gSentT": "Đã gửi đi",
-      "gSentD": "Mở liên kết trong <b>{{mail}}</b> để đặt mật khẩu. Không thấy thì xem thư mục spam."
+      "gSentD": "Mở liên kết trong <b>{{mail}}</b> để đặt mật khẩu. Không thấy thì xem thư mục spam.",
+      "afterD": "Các thiết bị khác sẽ phải đăng nhập lại, thiết bị này thì không. Nếu bạn kết nối MT5 qua Bridge, API Token cũng thay đổi và cần tạo lại."
     },
     "all": {
       "t": "Đăng xuất khỏi mọi thiết bị?",
@@ -1829,7 +1910,9 @@
       "lang": "Ngôn ngữ",
       "langD": "Dùng cho giao diện, thông báo và email",
       "festNow": "Đang là {{name}}, {{a}} đến {{b}}. Chỉ thiết bị này",
-      "festNext": "Tiếp theo: {{name}}, {{a}} đến {{b}}. Chỉ thiết bị này"
+      "festNext": "Tiếp theo: {{name}}, {{a}} đến {{b}}. Chỉ thiết bị này",
+      "motion": "Giảm chuyển động",
+      "motionD": "Tắt hiệu ứng khúc xạ kính, độ nảy và hầu hết hoạt ảnh trên trang. Chỉ áp dụng cho thiết bị này; trang sẽ tải lại."
     },
     "fest": {
       "spring": "Tết Nguyên Đán",
@@ -1915,7 +1998,8 @@
       "wh2d": "Mở \"Cài đặt\", dòng đầu tiên là nó.",
       "whName": "Tên của bạn",
       "wh3": "Mật khẩu chính",
-      "wh3d": "Email mở tài khoản có hai mật khẩu: <m>Master</m> là mật khẩu chính, đặt lệnh được, hãy dùng nó; <e>Investor</e> chỉ xem, không kết nối được. Quên thì đặt lại trong khu vực khách hàng của {{name}}."
+      "wh3d": "Email mở tài khoản có hai mật khẩu: <m>Master</m> là mật khẩu chính, đặt lệnh được, hãy dùng nó; <e>Investor</e> chỉ xem, không kết nối được. Quên thì đặt lại trong khu vực khách hàng của {{name}}.",
+      "only": "Chỉ hỗ trợ tài khoản {{name}}."
     },
     "dl": {
       "title": "Cài Signal Lab<br/>lên điện thoại",
@@ -2026,7 +2110,10 @@
         "payment": "Trả ngày nào, bao nhiêu, qua chuỗi nào, có mã giao dịch thì dán vào",
         "claim": "Sự kiện nào, phần thưởng gì, cần gửi thì ghi người nhận và địa chỉ",
         "feature": "Muốn làm gì ở trang nào, hiện đang xoay xở thế nào"
-      }
+      },
+      "md": "{{d}}/{{m}}",
+      "ymd": "{{d}}/{{m}}/{{y}}",
+      "replyPh": "Nhập nội dung trả lời"
     }
   },
   "inf2": {
@@ -2180,7 +2267,8 @@
       "copied": "Đã sao chép",
       "zoom": "Xem ảnh lớn",
       "others": "Thông báo khác",
-      "unreadB": "<b>{{n}}</b> chưa đọc"
+      "unreadB": "<b>{{n}}</b> chưa đọc",
+      "popX": "Đóng, để sau"
     }
   },
   "ar2a": {
@@ -2378,7 +2466,14 @@
       "ready": "Vận may đã sẵn sàng. Chạm mái vòm bên dưới để quay",
       "notStarted": "Chưa bắt đầu",
       "back": "Quay lại vòng quay may mắn",
-      "daysPro": "ngày PRO"
+      "daysPro": "ngày PRO",
+      "rvRetryK": "Vé đã được hoàn lại",
+      "rvSoldK": "Vừa hết",
+      "rvMissK": "Lượt này",
+      "rvDays": "ngày",
+      "rvSoldTag": "Đã hết",
+      "rvLater": "Đã nhận, nhận thưởng sau",
+      "rvNote": "Không có hạn nhận thưởng — bạn có thể nhận sau trong \"Giải thưởng của tôi\""
     },
     "p": {
       "toReg": "Mở đăng ký sau",
@@ -2456,6 +2551,43 @@
       "eq": "Vốn ròng {{v}}",
       "swipe": "Trượt để xác nhận · {{label}}",
       "swipeAria": "Xác nhận lệnh: {{symbol}} {{label}}. Trượt đến cuối hoặc nhấn Enter"
+    },
+    "layoutShort": "Bố cục"
+  },
+  "charts": {
+    "pro": {
+      "toolbar": "Công cụ biểu đồ"
+    }
+  },
+  "os2": {
+    "follow": "Theo tín hiệu · {{name}}",
+    "ended": "Đã hết hạn",
+    "sigPx": "Tín hiệu {{px}}",
+    "eqBal": "Vốn / số dư",
+    "noSl": "Không đặt cắt lỗ",
+    "noTp": "Không đặt chốt lời",
+    "wrongSide": "Sai hướng",
+    "points": "{{n}} điểm",
+    "byLots": "Theo lot",
+    "byRisk": "Theo rủi ro",
+    "quickLots": "Lot nhanh",
+    "riskInfo": "Lỗ tối đa {{pct}}% vốn ({{amt}}); số lot tính theo khoảng cắt lỗ",
+    "hitSl": "Khi chạm cắt lỗ",
+    "hitTp": "Khi chạm chốt lời",
+    "rr": "Rủi ro : lợi nhuận",
+    "margin": "Ký quỹ ước tính",
+    "noCap": "Không giới hạn",
+    "swipe": "Trượt để xác nhận · {{side}} {{lots}} lot",
+    "doneT": "Đã gửi",
+    "doneS": "{{side}} {{symbol}} {{lots}} lot · chờ khớp lệnh",
+    "why": {
+      "noAcct": "Hãy kết nối tài khoản MT5 trước",
+      "blocked": "Hiện chưa thể đặt lệnh",
+      "fixSl": "Hãy sửa cắt lỗ trước",
+      "fixTp": "Hãy sửa chốt lời trước",
+      "needSl": "Cần đặt cắt lỗ để tính theo rủi ro",
+      "belowMin": "Số lot tính ra nhỏ hơn lot tối thiểu",
+      "needLots": "Hãy nhập số lot trước"
     }
   }
 }

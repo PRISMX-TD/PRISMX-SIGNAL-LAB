@@ -18,6 +18,8 @@ import { Link } from 'react-router-dom'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 import { homeStory, type HomeStoryApi } from './homeEngine'
+import type { LqConfirm, LqLens } from '../../lib/liquid/liquid.js'
+import { lq } from './GlassMenu'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const ENDS = ['win', 'loss', 'both', 'void'] as const
@@ -27,8 +29,17 @@ const VOID_Y = 12.2
 const P = (y: number) => (4196.5 + y).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 export function prefersCalm(): boolean {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  // 动不动听产品里的「减少动效」（LQ.calm / html.lq-calm），不看系统设置
+  // follow the in-app "reduce motion" choice (LQ.calm / html.lq-calm), not the OS setting
+  if (typeof document === 'undefined') return false
+  return !!lq()?.calm || document.documentElement.classList.contains('lq-calm')
 }
+
+// 滑动确认的钮里两颗图标（样稿 icon('arrow','go') + icon('check','ok')）/ the knob's two icons
+const SVG = (d: string, c: string) => `<svg class="dsh-i ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`
+const KNOB = SVG('M5 12h14M13 6l6 6-6 6', 'go') + SVG('m5 12.5 4.5 4.5L19 7.5', 'ok')
+// 引擎里的弹簧，类型里没写 / the engine's spring, not in the typings
+type Cf = LqConfirm & { down: unknown; F: { snap(v: number): void } }
 
 /** 跳到页面上的一段；「怎么运作」跳过首屏，直接到第一段 / jump to a section; "how it works" skips the hero */
 export function jumpTo(id: string) {
@@ -70,15 +81,34 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
   const [flat, setFlat] = useState(false)
   const ch = (i: number) => t(`msc2.pub.hm.ch.c${i}`, { returnObjects: true }) as { n: string; h: string; p: string }
 
-  // 滑动确认：钮跟着滚动走，也可以自己拖到头 / slide-to-confirm: follows the scroll, or drag it home
-  const sl = useRef({ v: 0, down: false, done: false, vDone: false })
-  const paintSlide = (v: number) => {
+  // 滑动确认 = 样稿的 LQ.confirm：钮跟着滚动走，也可以自己拖到头（拖的时候钮变成透镜，没拖到头松手弹回去）
+  // slide-to-confirm = the sample's LQ.confirm: follows the scroll, or drag it home (the knob turns into a lens
+  // while held and springs back if let go early)
+  const sl = useRef<Cf | null>(null)
+  const vDone = useRef(false)
+  const segRef = useRef<HTMLDivElement>(null)
+  const lens = useRef<LqLens | null>(null)
+  const slideText = t('msc2.pub.hm.slide')
+  useEffect(() => {
     const el = slide.current
-    if (!el) return
-    const w = Math.max(0, el.clientWidth - 58)
-    el.style.setProperty('--x', `${(v * w).toFixed(1)}px`)
-    el.style.setProperty('--f', v.toFixed(3))
-  }
+    if (!el || sl.current) return
+    sl.current = (lq()?.confirm(el, {
+      text: slideText, icon: KNOB,
+      onConfirm: () => {
+        vDone.current = true
+        const story = storyRef.current, st = stage.current
+        if (story && st && story.pos() < 2.9) window.scrollTo({ top: window.pageYOffset + (2.94 - story.pos()) * st.offsetHeight, behavior: prefersCalm() ? 'auto' : 'smooth' })
+      },
+    }) ?? null) as Cf | null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // 换语言时只换轨道上的字 / on a language switch only the track label changes
+  useEffect(() => { const x = slide.current?.querySelector('.lq-cf-text'); if (x) x.textContent = slideText }, [slideText])
+  // 五段进度条的透镜（样稿 LQ.lens(#seg, { bar: #bar, dwell: 1400 })）/ the five-step bar's lens
+  useEffect(() => {
+    if (!segRef.current || lens.current) return
+    lens.current = lq()?.lens(segRef.current, { items: 'button', bar: bar.current, dwell: 1400 }) ?? null
+  }, [])
 
   useEffect(() => {
     const skyEl = sky.current, filmEl = film.current, stageEl = stage.current, endEl = endRef.current
@@ -87,7 +117,6 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
     const $$ = (s: string) => Array.from(filmEl.querySelectorAll<HTMLElement>(s))
     const calm = prefersCalm()
     let phone = window.innerWidth <= 760, lim = 1e4, shown = -9, okShown: boolean | null = null
-    const S = sl.current
 
     type El = HTMLElement & { _on?: boolean; _t?: string }
     const put = (el: El, p: number[] | null, on: boolean) => {
@@ -109,7 +138,7 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
       })
       bar.current?.classList.toggle('dsh-on', c >= 1)
       stageEl.classList.toggle('dsh-go', c >= 1)
-      if (c >= 1) $$('[data-go]').forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === c)))
+      if (c >= 1) { $$('[data-go]').forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === c))); lens.current?.sync(true) }
     }
     type R = { s: number; T: number; tr: number; pr: number; stp: number; k: number; ext: number; rule: boolean }
     type Q = { en: number; sl: number; tp: number; a: number; z: number; vk: string; tw: boolean }
@@ -133,13 +162,14 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
         ;[q.tp, q.en, r.stp].forEach((y, i) => { tg[i].style.opacity = phone && tg[i]._on && Math.abs(pr(r.ext, y, z)[1] - py) < 22 ? '0' : '' })
       } else [0, 1, 2].forEach((i) => { if (tg[i].style.opacity) tg[i].style.opacity = '' })
       put(tg[4], r.rule && q.vk === 'void' ? pr(q.a + 7.6, VOID_Y, z) : null, r.rule && q.vk === 'void' && !q.tw)
-      if (c === 2) {
+      const S = sl.current
+      if (S && c === 2) {
         const f = Math.max(0, Math.min(1, (s - 2.46) / 0.42))
-        if (S.vDone && s > 2.86) S.vDone = false
+        if (vDone.current && s > 2.86) vDone.current = false
         if (!S.down) {
-          const v = S.vDone ? 1 : f
-          if (S.done && v < 0.98) { S.done = false; slide.current?.classList.remove('dsh-done') }
-          S.v = v; paintSlide(v)
+          const v = vDone.current ? 1 : f
+          if (S.done && v < 0.98) { S.done = false; S.el.classList.remove('is-done'); S.el.removeAttribute('aria-disabled') }
+          S.F.snap(v); S.paint()
         }
         const ok = s > 2.9
         if (ok !== okShown) { okShown = ok; if (slide.current) slide.current.hidden = ok; if (slok.current) slok.current.hidden = !ok }
@@ -180,30 +210,6 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
       skyEl.innerHTML = ''
     }
   }, [endRef, flat])
-
-  // 拖钮 / dragging the knob
-  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = slide.current, S = sl.current
-    if (!el || S.done) return
-    const r = el.getBoundingClientRect(), w = Math.max(1, r.width - 58), x0 = e.clientX, v0 = S.v
-    S.down = true
-    el.setPointerCapture?.(e.pointerId)
-    const move = (ev: PointerEvent) => { S.v = Math.max(0, Math.min(1, v0 + (ev.clientX - x0) / w)); paintSlide(S.v) }
-    const up = () => {
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
-      el.removeEventListener('pointercancel', up)
-      S.down = false
-      if (S.v > 0.9) {
-        S.done = true; S.vDone = true; paintSlide(1); el.classList.add('dsh-done')
-        const story = storyRef.current, st = stage.current
-        if (story && st && story.pos() < 2.9) window.scrollTo({ top: window.pageYOffset + (2.94 - story.pos()) * st.offsetHeight, behavior: prefersCalm() ? 'auto' : 'smooth' })
-      } else { S.v = 0; paintSlide(0) }
-    }
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', up)
-  }
 
   const pick = (k: string) => {
     userK.current = k
@@ -246,7 +252,7 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
           <div className="dsh-hm-g dsh-fm-hero dsh-on dsh-first" ref={hero}>
             <h1><span>{t('msc2.pub.hm.h1a')}</span><span>{t('msc2.pub.hm.h1b')}</span></h1>
             <p className="dsh-fm-lead">{t('msc2.pub.hm.lead')}</p>
-            <div className="dsh-fm-cta"><Link className="dsh-hm-b dsh-lg dsh-violet" to={regTo}>{t('msc2.pub.pb.reg')}</Link></div>
+            <div className="dsh-fm-cta"><Link className="dsh-hm-b dsh-lg" data-lq="pill" data-lq-tone="violet" data-lq-live="" to={regTo}>{t('msc2.pub.pb.reg')}</Link></div>
             <p className="dsh-fm-free">{t('msc2.pub.hm.free')}</p>
           </div>
 
@@ -267,10 +273,8 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
                 <div><dt>{t('msc2.pub.hm.risk')}</dt><dd className="num dsh-is-down">−$70.00</dd></div>
                 <div><dt>{t('msc2.pub.hm.win')}</dt><dd className="num dsh-is-up">+$140.00</dd></div>
               </dl>
-              <div className="dsh-slc" ref={slide} onPointerDown={onDown} role="img" aria-label={t('msc2.pub.hm.slide')}>
-                <div className="dsh-slc-well"><i className="dsh-slc-fill" /><span className="dsh-slc-text">{t('msc2.pub.hm.slide')}</span></div>
-                <span className="dsh-slc-knob"><Ic n="arrow" /><Ic n="check" /></span>
-              </div>
+              {/* 里面由引擎画（LQ.confirm）/ the engine fills it (LQ.confirm) */}
+              <div className="dsh-slc" ref={slide} aria-label={slideText} />
               <p className="dsh-hf-ok" ref={slok} hidden><Ic n="check" />{t('msc2.pub.hm.sent')} <span className="num">{P(9)}</span></p>
             </>))}
             {panel(2, card(<>
@@ -308,7 +312,7 @@ export default function HomeFilm({ endRef, regTo }: { endRef: RefObject<HTMLElem
           </div>
 
           <div className={cls('dsh-fm-bar gl')} ref={bar}>
-            <div role="group" aria-label={t('msc2.pub.hm.chAria')}>
+            <div ref={segRef} role="group" aria-label={t('msc2.pub.hm.chAria')}>
               {[1, 2, 3, 4, 5].map((i) => (
                 <button key={i} type="button" data-go={i} aria-pressed="false" onClick={() => storyRef.current?.go(i)}>{ch(i).n}</button>
               ))}

@@ -14,6 +14,7 @@ import Ic from '../dash2/Ic'
 import { setLanguage } from '../../i18n'
 import { counterpartPath, langFromPath, localePath, type PublicLang } from '../../seo/meta'
 import { usePopoverEscape } from '../../utils/usePopoverEscape'
+import { GlassMenuBody, useGlassMenu } from './GlassMenu'
 
 // 同 seo/PublicShell 的 usePublicLang；放这里免得两个文件互相 import / same as usePublicLang, kept here to avoid an import cycle
 export function usePublicLang(): PublicLang {
@@ -71,37 +72,49 @@ export function usePop() {
 }
 
 /** 地球钮 + 语言菜单 / globe button with the language menu */
+// 样稿 langPop：LQ.pop（radius 26、宽 220、靠右上、不带遮罩），地球钮自己长成菜单；选好先收回，再换语言（340ms）
+// the sample's langPop: the globe button grows into the menu; it shrinks back first, then the language changes
 export function PubLangMenu({ className }: { className?: string }) {
   const { t } = useTranslation()
   const lang = usePublicLang()
   const go = useSwitchLang()
-  const p = usePop()
+  const m = useGlassMenu({ label: t('msc2.pub.pb.lang'), radius: 26, width: 220, anchor: 'tr' })
   return (
     <div className={cls('dsh-pbm-wrap', className)}>
-      <button ref={p.btn} type="button" className="v2-gbtn gl" aria-haspopup="true" aria-expanded={p.open} aria-label={t('msc2.pub.pb.lang')} onClick={() => p.setOpen((v) => !v)}>
+      <button ref={m.btn} type="button" className="v2-gbtn gl" aria-haspopup="dialog" aria-expanded={m.open} aria-label={t('msc2.pub.pb.lang')} onClick={m.toggle}>
         <GlobeIcon />
       </button>
-      {p.open && (
-        <div ref={p.box} className="dsh-pbm gl" role="menu" aria-label={t('msc2.pub.pb.lang')}>
-          {LANGS.map((l) => (
-            <button
-              key={l.code}
-              type="button"
-              role="menuitemradio"
-              aria-checked={l.code === lang}
-              lang={l.code}
-              className="dsh-pbm-row"
-              onClick={() => { p.setOpen(false); if (l.code !== lang) go(l.code) }}
-            >
-              <b>{l.label}</b>
-              {l.code === lang && <Ic n="check" />}
-            </button>
-          ))}
+      <GlassMenuBody menu={m}>
+        <div className="dsh-gmn-pp">
+          <ul>
+            {LANGS.map((l) => (
+              <li key={l.code}>
+                <button
+                  type="button"
+                  lang={l.code}
+                  aria-pressed={l.code === lang}
+                  className="dsh-gmn-row"
+                  onClick={() => {
+                    m.close()
+                    if (l.code === lang) return
+                    if (calmNow()) go(l.code)
+                    else window.setTimeout(() => go(l.code), 340)
+                  }}
+                >
+                  <b>{l.label}</b>
+                  <Ic n="check" className="dsh-gmn-ck" />
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
-      )}
+      </GlassMenuBody>
     </div>
   )
 }
+
+/** 动效是否关着（产品里的「减少动效」）/ is motion off (the in-app "reduce motion") */
+export const calmNow = () => typeof document !== 'undefined' && document.documentElement.classList.contains('lq-calm')
 
 /** 滚下去一点，页头后面衬一层暗 / darken behind the header once scrolled */
 export function useScrolled(px: number) {
@@ -129,11 +142,11 @@ export function PubHeader({ authed }: { authed: boolean }) {
         <div className="dsh-pb-tr">
           <PubLangMenu />
           {authed ? (
-            <Link className="dsh-hm-b dsh-violet" to="/dashboard">{t('msc2.pub.pb.enter')}</Link>
+            <Link className="dsh-hm-b" data-lq="pill" data-lq-tone="violet" data-lq-live="" to="/dashboard">{t('msc2.pub.pb.enter')}</Link>
           ) : (
             <>
               <Link className="dsh-hm-in" to="/login">{t('msc2.pub.pb.login')}</Link>
-              <Link className="dsh-hm-b dsh-violet" to="/login?mode=register">{t('msc2.pub.pb.reg')}</Link>
+              <Link className="dsh-hm-b" data-lq="pill" data-lq-tone="violet" data-lq-live="" to="/login?mode=register">{t('msc2.pub.pb.reg')}</Link>
             </>
           )}
         </div>

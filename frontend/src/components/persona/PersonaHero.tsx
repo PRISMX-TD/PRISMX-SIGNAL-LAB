@@ -9,13 +9,11 @@
 // PersonaPage: family-tinted stage, art (voxel / poster), big title, roast, four axes and the outlook. Letters live on
 // the axes (fill = how strong), the outlook is three faces (last month → now → next month) and each axis marks where
 // it stands right now with a hollow ring. Also the locked and demo-only states, and the "16 personas" dialog.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { Persona, PersonaAxisKey, PersonaOutlook, PersonaProgress } from '../../api/personaTypes'
-import { useDialogA11y } from '../../utils/useDialogA11y'
-import { useBackToClose } from '../../utils/useBackToClose'
+import GlassPop from '../pops/GlassPop'
 import Ic from '../dash2/Ic'
 import { num, pct, type T } from './fmt'
 import { AXES, FAMILY_COLOR, PERSONA_CODES, artUrl, familyOf, type ArtStyle } from './personaMeta'
@@ -302,25 +300,10 @@ export function PersonaHero(p: HeroProps) {
 
 /* ═════════ 「16 种人格」弹窗 / the 16-persona dialog ═════════ */
 
+// 材质和动效就是样稿的 LQ.pop（见 pops/GlassPop）：从按钮里飞出来，一路从清玻璃变厚成磨砂
+// material and motion are the sample's LQ.pop (pops/GlassPop)
 function Dlg({ open, onClose, from, label, width, children }: { open: boolean; onClose: () => void; from: HTMLElement | null; label: string; width: number; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useDialogA11y(ref, onClose, { open, initialFocus: 'container' })
-  useBackToClose(open, onClose)
-  const [fly, setFly] = useState<CSSProperties>({})
-  useLayoutEffect(() => {
-    if (!open || !from) { setFly({}); return }
-    const r = from.getBoundingClientRect()
-    setFly({ '--fx': `${Math.round(r.left + r.width / 2 - window.innerWidth / 2)}px`, '--fy': `${Math.round(r.top + r.height / 2 - window.innerHeight / 2)}px` } as CSSProperties)
-  }, [open, from])
-  if (!open) return null
-  return createPortal(
-    <div className="dsh dsh-trd-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={ref} className="gl dsh-trd-dlg" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} style={{ width: `min(${width}px, calc(100vw - 24px))`, ...fly }}>
-        {children}
-      </div>
-    </div>,
-    document.body,
-  )
+  return <GlassPop open={open} onClose={onClose} from={from} label={label} width={width} radius={32} className="dsh-trd-dlg">{children}</GlassPop>
 }
 
 const ROW = ['AG', 'AX', 'RG', 'RX']
@@ -338,7 +321,7 @@ export function PersonaBook({ open, from, start, mine, style, onClose }: {
   const pick = (c: string) => {
     setCode(c)
     // 手机上图鉴在下面：点了滚回顶上看详情 / on phones the grid is below the detail: scroll back up
-    if (window.innerWidth < 761) detailRef.current?.closest('.dsh-trd-dlg')?.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' })
+    if (window.innerWidth < 761) detailRef.current?.closest('.lq-pop-in')?.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' })
   }
   const dif = mine ? turn(mine, code) : []
   return (

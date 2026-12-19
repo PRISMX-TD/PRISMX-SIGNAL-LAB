@@ -70,7 +70,9 @@ function left(expireAt: string | null, now: number): string | null {
   return h ? `${h}:${p(m)}:${p(ss)}` : `${p(m)}:${p(ss)}`
 }
 
-export const GuestDock: FC<{ live: number; nextExpiry: string | null; onRegister: () => void }> = ({ live, nextExpiry, onRegister }) => {
+// 此刻没有进行中的信号：不写「0 条信号进行中」，改说近 24 小时发了多少条（真数）
+// With nothing live, say how many were issued in the last 24h (a real count) instead of "0 live"
+export const GuestDock: FC<{ live: number; nextExpiry: string | null; issued?: { n: number; h: number }; onRegister: () => void }> = ({ live, nextExpiry, issued, onRegister }) => {
   const { t } = useTranslation()
   const now = useNow(1000)
   const l = left(nextExpiry, now)
@@ -78,7 +80,7 @@ export const GuestDock: FC<{ live: number; nextExpiry: string | null; onRegister
     <aside className="dsh-gs-dock gl" data-guest-allow aria-label={t('guest.header.register')}>
       <span className="dsh-gs-dock-ic" aria-hidden="true"><Ic n="signal" /></span>
       <span className="dsh-gs-dock-id">
-        <b>{t('guest.sticky.live', { n: live })}</b>
+        <b>{live || !issued ? t('guest.sticky.live', { n: live }) : t('msc2.guest.dock.issued', { n: issued.n, h: issued.h })}</b>
         {l && <small>{t('msc2.guest.dock.next')} <span className="num">{l}</span></small>}
       </span>
       <button type="button" className="dsh-gs-go" onClick={onRegister}>{t('guest.sticky.cta')}</button>

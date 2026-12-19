@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import ChartDialog from './ChartDialog'
-import Switch from '../Switch'
+import Switch from '../lq/LqSwitch'
 import ColorPicker from './ind/ColorPicker'
 import { CANDLE_COLOR_PRESETS, CANDLE_SCHEMES, candleSchemeOf, dirSchemeOf, type CandleColors, type CandleScheme } from './chartConfig'
 import { COLOR_PRESETS } from './indicatorSettings'

@@ -422,7 +422,7 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
 
           <header className="dsh-tp-qh dsh-hs-lh">
             <h2>{t('tr2.h.each')}{sym && <span className="dsh-hs-only"> · {t('tr2.h.onlySym', { sym })}</span>}</h2>
-            <div className="dsh-sgm dsh-sm" role="group" aria-label={t('tr2.h.each')}>
+            <div className="dsh-sgm" role="group" aria-label={t('tr2.h.each')}>
               {(['all', 'win', 'loss'] as Result[]).map((k) => (
                 <button key={k} type="button" aria-pressed={res === k} onClick={() => setRes(k)}>{k === 'all' ? t('tr2.all') : k === 'win' ? t('tr2.h.wins') : t('tr2.h.losses')}</button>
               ))}

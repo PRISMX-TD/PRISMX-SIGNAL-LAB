@@ -25,6 +25,7 @@ import RankCoin from '../badges/RankCoin'
 import Ic from '../dash2/Ic'
 import Medal3D, { type Medal3DHandle } from './Medal3D'
 import { podSvg } from './art'
+import ArDlg from './ArDlg'
 import { SHARE, TURN } from './parts'
 import { countUp, cls, useMotion } from './shared'
 
@@ -91,7 +92,7 @@ function Seg<T extends string>({ label, options, value, onChange, text }: {
   label: string; options: readonly T[]; value: T; onChange: (v: T) => void; text: (v: T) => string
 }) {
   return (
-    <div className="dsh-sgm dsh-lf-sg" role="radiogroup" aria-label={label} onKeyDown={onRovingKeyDown}>
+    <div className="dsh-sgm dsh-lb-sg" role="radiogroup" aria-label={label} onKeyDown={onRovingKeyDown}>
       {options.map((o) => (
         <button key={o} type="button" role="radio" aria-checked={value === o} tabIndex={value === o ? 0 : -1} onClick={() => onChange(o)}>
           {text(o)}
@@ -467,26 +468,20 @@ function MeBar({ c }: { c: BoardCtx }) {
   const { t } = useTranslation()
   const { me, up } = useNums(c)
   const { board, data } = c
-  // 挂到 body：页面外层有 transform 动画，会成为 fixed 的包含块。点一下滚到「你」那张卡。
-  // Portaled to body (a transformed ancestor would contain fixed). Tapping scrolls to the "you" card.
-  const go = () => document.querySelector('.dsh-lf-top')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  // 「我的名次」卡已经在屏幕里时收起浮条，免得同一件事显示两遍 / hide while the my-rank card itself is on screen
-  const [cardSeen, setCardSeen] = useState(false)
-  useEffect(() => {
-    const el = document.querySelector('.dsh-lf-top')
-    if (!el || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver(([e]) => setCardSeen(e.isIntersecting), { threshold: 0.25 })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [me, data])
+  // 样稿 .me-bar：一条液态玻璃长条（data-lq="bar"，按下有弹性），一直钉在底栏上面；点它从条里长出「我的名次」小窗。
+  // 挂到 body：页面外层有 transform 动画，会成为 fixed 的包含块。
+  // The sample .me-bar: a liquid-glass bar (data-lq="bar", springy) pinned above the tab bar; tapping grows the
+  // my-rank dialog out of it. Portaled to body (a transformed ancestor would contain fixed).
+  const btn = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
   if (!me && !data.progress) return null
   const p = data.progress
   return createPortal(
-    <div className={cls('dsh dsh-lf-bar', cardSeen && 'dsh-is-away')} style={{ bottom: BAR_BOTTOM }} aria-hidden={cardSeen || undefined}>
-      <button type="button" className="dsh-lf-bar-in" onClick={go}>
+    <div className="dsh dsh-lf-bar" style={{ bottom: BAR_BOTTOM }}>
+      <button ref={btn} type="button" className="dsh-lf-bar-in" data-lq="bar" data-lq-live="" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {me ? (
           <>
-            <RankCoin rank={me.rank} size={36} />
+            <RankCoin rank={me.rank} size={38} />
             <span className="dsh-lf-bar-t">
               <b className="num">{t('leaderboard.rankLabel', { n: me.rank })}</b>
               <small className="num">{up ? t('ar2a.lb.gapShort', { rank: up.rank, gap: fmtGap(board, up.score - me.score) }) : t('leaderboard.atTop')}</small>
@@ -495,7 +490,7 @@ function MeBar({ c }: { c: BoardCtx }) {
           </>
         ) : p ? (
           <>
-            <span className="dsh-lf-bar-t">
+            <span className="dsh-lf-bar-t dsh-is-lead">
               <b>{t('leaderboard.notRankedShort')}</b>
               <small className="num">{t('leaderboard.progressCount', { s: p.sample, n: p.minTrades })}</small>
             </span>
@@ -503,6 +498,12 @@ function MeBar({ c }: { c: BoardCtx }) {
           </>
         ) : null}
       </button>
+      {open && (
+        <ArDlg from={btn.current} label={t('leaderboard.myRank')} onClose={() => setOpen(false)} className="dsh-lf-mv">
+          <div className="dsh-lf-mv-x"><button className="dsh-ara-xb" type="button" aria-label={t('gamification.detail.close')} onClick={() => setOpen(false)}><Ic n="x" /></button></div>
+          <Mine c={c} />
+        </ArDlg>
+      )}
     </div>,
     document.body,
   )

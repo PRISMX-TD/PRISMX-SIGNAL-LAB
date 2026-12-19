@@ -15,7 +15,8 @@ import { liveEquity } from "../store/accountsStatus"
 import { pickDefaultAccount, useLastAccount } from "../utils/useLastAccount"
 import { usePrefs } from "../store/prefs"
 import { APP_LANGS, currentLang, setLanguage, type AppLang } from "../i18n"
-import { PpHead, ShellIc, usePpMenu } from "./dash2/Shell"
+import { PpHead, PpPop, ShellIc, usePpMenu } from "./dash2/Shell"
+import LqSwitch from "./lq/LqSwitch"
 
 const MASK = "••••"
 // 这两个和仪表盘（dash2/AcctStrip、dash2/data）同一份逻辑；不直接 import，免得把仪表盘的模块拖进外壳的首包。
@@ -41,8 +42,8 @@ export default function UserMenu({
   onLogout: () => void
 }) {
   const { t } = useTranslation()
-  const m = usePpMenu()
-  const close = () => m.setOpen(false)
+  const m = usePpMenu(t("nav.account"), { anchor: () => "tr" })
+  const close = m.close
   const { accounts } = useLive()
   const funds = useAccountFunds()
   const adj = useAccountAdj()
@@ -72,7 +73,7 @@ export default function UserMenu({
       <button
         ref={m.btnRef}
         type="button"
-        onClick={() => m.setOpen(!m.open)}
+        onClick={m.toggle}
         aria-label={t("nav.account")}
         aria-haspopup="dialog"
         aria-expanded={m.open}
@@ -82,8 +83,7 @@ export default function UserMenu({
         <FestivalTopper kind="avatar" />
       </button>
 
-      {m.shown && (
-        <div ref={m.panelRef} tabIndex={-1} role="dialog" aria-label={t("nav.account")} className={`v2-pp-pop gl${m.closing ? " is-closing" : ""}`}>
+      <PpPop m={m}>
           <PpHead title={t("nav.account")} onClose={close} closeLabel={t("common.close")} />
           {(email || (gamificationVisible && gamificationLevel != null)) && (
             <p className="v2-pp-mail">
@@ -126,7 +126,7 @@ export default function UserMenu({
                 <b id="v2-sw-hide">{t("dash2.acct.hide")}</b>
                 <small>{t("shell.hideSub")}</small>
               </span>
-              <button type="button" role="switch" className="v2-sw" aria-checked={hidden} aria-labelledby="v2-sw-hide" onClick={toggle} />
+              <LqSwitch checked={hidden} onChange={(v) => { if (v !== hidden) toggle() }} aria-labelledby="v2-sw-hide" />
             </div>
             <button type="button" className="v2-pp-row" aria-expanded={langOpen} onClick={() => setLangOpen((v) => !v)}>
               <span className="v2-pp-ic"><ShellIc n="globe" /></span>
@@ -159,8 +159,7 @@ export default function UserMenu({
               <span className="v2-pp-t"><b>{t("nav.logout")}</b></span>
             </button>
           </div>
-        </div>
-      )}
+      </PpPop>
     </div>
   )
 }

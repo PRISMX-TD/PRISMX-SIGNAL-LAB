@@ -13,11 +13,13 @@
 // The sample's trigger strips and "how often it would fire" come from a client engine the product doesn't have,
 // so they're left out; trigger points appear once a backtest has run.
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { chartApi, strategyApi } from '../../api/client'
 import type { Candle, StrategyBacktestResult, StrategyCoverage, StrategyTemplateKey, UserStrategy } from '../../api/types'
 import { displaySymbol, localizeApiError } from '../../api/utils'
-import Switch from '../Switch'
+import Switch from '../lq/LqSwitch'
+import LqSlider from '../lq/LqSlider'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 import { BacktestChart } from '../strategies/BacktestPanel'
@@ -108,9 +110,8 @@ function ParamRow({ name, spec, value, onChange }: { name: string; spec: UsagePa
       <NumRow label={label} sub={spec.min != null && spec.max != null ? `${spec.min}–${spec.max}` : undefined} value={cur} min={lo} max={hi} step={isFloat ? 0.1 : 1} isFloat={isFloat}
         onChange={(v) => onChange(clampParam(v, spec))} />
       {spec.min != null && spec.max != null && (
-        <input className="dsh-cs-range" type="range" min={lo} max={hi} step={isFloat ? 0.1 : 1} value={cur} aria-label={label}
-          onChange={(e) => onChange(clampParam(isFloat ? parseFloat(e.target.value) : parseInt(e.target.value, 10), spec))}
-          style={{ '--f': ((cur - lo) / Math.max(1e-9, hi - lo)).toFixed(4) } as CSSProperties} />
+        <LqSlider className="dsh-cs-range" min={lo} max={hi} step={isFloat ? 0.1 : 1} value={cur} aria-label={label}
+          onChange={(v) => onChange(clampParam(isFloat ? v : Math.round(v), spec))} />
       )}
     </div>
   )
@@ -305,6 +306,37 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
   const title = draft.name.trim() || tplLabel || (editing ? t('strategy.nameplaceholderCustom') : t('msc2.strat.newTitle'))
   const { dir } = splitConds(conds, catalog)
   const rr = draft.takeProfitMethod === 'rr' ? draft.takeProfitValue : null
+
+  // 窄屏（< 1180）编辑时：顶上的按钮和每步底下的上一步/下一步收进底部一条玻璃坞，App 的底栏让开（样稿 .sg-dock / sg-editing）
+  // Narrow screens (< 1180) while editing: the top actions and per-step footer move into a bottom glass dock
+  // and the app's tab bar steps aside (the sample's .sg-dock / sg-editing)
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add('dsh-cs-editing')
+    return () => root.classList.remove('dsh-cs-editing')
+  }, [])
+  const dock = createPortal(
+    <div className="dsh dsh-cs-dock" data-lq="bar">
+      <div>
+        {step > 0
+          ? <button className="dsh-tbtn" type="button" onClick={() => go(step - 1)} disabled={saving}>{t('strategy.stepPrev')}</button>
+          : <button className="dsh-tbtn" type="button" onClick={onCancel} disabled={saving}>{t('common.cancel')}</button>}
+        {step < 3 ? (
+          <>
+            {/* 「保存」保持原来的启用状态 / "Save" keeps the strategy's current on/off state */}
+            {editing && <button className="dsh-tbtn" type="button" onClick={() => save(src ? src.enabled : true)} disabled={saving || !canSave}>{t('common.save')}</button>}
+            <button className="dsh-tbtn dsh-go" type="button" onClick={() => go(step + 1)}>{t('strategy.stepNext')}</button>
+          </>
+        ) : (
+          <>
+            <button className="dsh-tbtn" type="button" onClick={() => save(false)} disabled={saving || !canSave}>{t('msc2.strat.saveShort')}</button>
+            <button className="dsh-tbtn dsh-go" type="button" onClick={() => save(true)} disabled={saving || !canSave}>{t('strategy.saveAndEnable')}</button>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
 
   const foot = (next: string | null) => (
     <footer className="dsh-cs-pf">
@@ -544,6 +576,7 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
         <AddCond catalog={catalog} symbol={draft.symbol} interval={draft.interval} onClose={() => setAdding(false)}
           onAdd={(c) => { setConds([...conds, c]); setOpenCond(conds.length); setAdding(false) }} />
       )}
+      {dock}
     </div>
   )
 }

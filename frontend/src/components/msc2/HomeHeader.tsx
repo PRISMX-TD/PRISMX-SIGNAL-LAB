@@ -9,7 +9,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import Logo from '../Logo'
 import FestivalRibbon from '../../festival/FestivalRibbon'
-import { PubLangMenu, usePop, usePublicLang, useScrolled, useSwitchLang } from './PubChrome'
+import { PubLangMenu, calmNow, usePublicLang, useScrolled, useSwitchLang } from './PubChrome'
+import { GlassMenuBody, useGlassMenu } from './GlassMenu'
 import { jumpTo } from './HomeFilm'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
@@ -29,7 +30,7 @@ export default function HomeHeader({ regTo }: { regTo: string }) {
   const lang = usePublicLang()
   const switchLang = useSwitchLang()
   const on = useScrolled(40)
-  const menu = usePop()
+  const menu = useGlassMenu({ label: t('msc2.pub.hm.menu'), radius: 30, width: (vw) => Math.min(420, vw - 24), anchor: 'tr', modal: true })
   const [cur, setCur] = useState('')
 
   // 讲到哪一段就点亮哪一项（屏幕 45% 那条线落在哪一段）/ light up the section crossing 45% of the viewport
@@ -62,26 +63,31 @@ export default function HomeHeader({ regTo }: { regTo: string }) {
         <div className="dsh-hm-tr">
           <PubLangMenu className="dsh-hm-lang" />
           <Link className="dsh-hm-in" to="/login">{t('msc2.pub.pb.login')}</Link>
-          <Link className="dsh-hm-b dsh-violet" to={regTo}>{t('msc2.pub.pb.reg')}</Link>
+          <Link className="dsh-hm-b" data-lq="pill" data-lq-tone="violet" data-lq-live="" to={regTo}>{t('msc2.pub.pb.reg')}</Link>
           <div className="dsh-pbm-wrap dsh-hm-menu">
-            <button ref={menu.btn} type="button" className="v2-gbtn gl" aria-haspopup="dialog" aria-expanded={menu.open} aria-label={t('msc2.pub.hm.menu')} onClick={() => menu.setOpen((v) => !v)}>
+            <button ref={menu.btn} type="button" className="v2-gbtn gl" aria-haspopup="dialog" aria-expanded={menu.open} aria-label={t('msc2.pub.hm.menu')} onClick={menu.toggle}>
               <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14" /></svg>
             </button>
-            {menu.open && (
-              <div ref={menu.box} className="dsh-pbm dsh-hm-mn gl" role="dialog" aria-label={t('msc2.pub.hm.menu')}>
-                <nav aria-label={t('msc2.pub.hm.menu')}>
-                  {HOME_NAV.map((n) => <Anchor key={n} id={n} className="dsh-pbm-row" onGo={() => menu.setOpen(false)}>{t(`msc2.pub.hm.nav.${n}`)}</Anchor>)}
-                  <Link className="dsh-pbm-row" to="/login">{t('msc2.pub.pb.login')}</Link>
-                </nav>
+            {/* 样稿 menuPop：LQ.pop（radius 30、宽 ≤ 420、靠右上、带遮罩），菜单钮自己长成面板
+                the sample's menuPop: the menu button grows into a modal panel */}
+            <GlassMenuBody menu={menu}>
+              <nav className="dsh-gmn-pp dsh-hm-mn" aria-label={t('msc2.pub.hm.menu')}>
+                {HOME_NAV.map((n) => <Anchor key={n} id={n} className="dsh-gmn-row" onGo={menu.close}>{t(`msc2.pub.hm.nav.${n}`)}</Anchor>)}
+                <Link className="dsh-gmn-row" to="/login" onClick={menu.close}>{t('msc2.pub.pb.login')}</Link>
                 <div className="dsh-hm-ml" role="group" aria-label={t('msc2.pub.pb.lang')}>
                   {(['zh', 'en'] as const).map((l) => (
-                    <button key={l} type="button" lang={l} aria-pressed={l === lang} onClick={() => { menu.setOpen(false); if (l !== lang) switchLang(l) }}>
+                    <button key={l} type="button" lang={l} aria-pressed={l === lang} onClick={() => {
+                      menu.close()
+                      if (l === lang) return
+                      if (calmNow()) switchLang(l)
+                      else window.setTimeout(() => switchLang(l), 340)
+                    }}>
                       {l === 'zh' ? '简体中文' : 'English'}
                     </button>
                   ))}
                 </div>
-              </div>
-            )}
+              </nav>
+            </GlassMenuBody>
           </div>
         </div>
       </div>

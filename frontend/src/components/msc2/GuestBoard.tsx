@@ -1,60 +1,40 @@
 // 2.0 游客预览的面板（样稿 03 页面样稿/首页预览.html）：就是仪表盘那一套——自选行情、焦点品种（走势 · 方向共振 ·
 // 可执行信号）、时段胜率、今日财经——只是信号价位锁着，持仓换成「最近结算的信号」，交易表现换成一张注册入口。
-// 数据全部来自公开快照（guest/previewData，StaticLiveProvider 喂进来），不调任何要登录的接口：
-//   · 走势图：没有公开的 K 线接口，这里画的是这次访问以来每 4 秒拿到的真实报价，图上写明；
-//   · 自选行情的「今日涨跌」要登录才有的日开盘价，游客这里不显示，迷你走势同样用这次访问的报价；
-//   · 方向共振没有技术面（技术指标接口要登录），只用多周期趋势和多空情绪两项，结论照样按同一套算法。
+// 公开快照（guest/previewData，StaticLiveProvider 喂进来）里有的都用真的：报价、多周期趋势、多空情绪、活跃信号、
+// 时段胜率、结算记录。游客拿不到的（走势历史、今日涨跌、技术面、基本面，以及没有数据时的今日财经和结算记录）
+// 用样稿那套演示数据补满（GuestDemo.ts），卡上标「演示数据」；不调任何要登录的接口。
 // 点任何操作都由 guest/gate.ts 在捕获阶段拦下来变成注册的门；切换焦点品种、时段胜率的两个选择属于「浏览」，放行。
 //
 // The 2.0 guest preview board: the dashboard with locked signal prices, "recently settled signals" in place of
 // positions and a sign-up tile in place of performance. Everything comes from the public snapshot; nothing calls a
-// signed-in endpoint. The chart draws the real quotes polled during this visit (labelled as such), the rail omits
-// today's change (needs signed-in day refs) and the confluence uses trend and sentiment only (no public tech feed).
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+// signed-in endpoint. What guests can't get (history, today's change, technicals, fundamentals, an empty calendar or
+// results list) is filled from the sample's demo set (GuestDemo.ts) and tagged "Demo data" on the tile.
+import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AdminStrategyWinRate, Quote, Signal } from '../../api/types'
+import type { AdminStrategyWinRate, Signal } from '../../api/types'
 import { displaySymbol, parseTime } from '../../api/utils'
 import { useGlobalQuote } from '../../store/live'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { useHeroSymbols } from '../signals/SymbolTabs'
 import { useBucketedNow, useFocusEntries } from '../signals/hooks'
-import { fmtIssueClock, fmtPx, priceDecimals } from '../signals/SignalView'
+import { fmtIssueClock, priceDecimals } from '../signals/SignalView'
 import LockedPx from '../signals/LockedPx'
 import FocusChart from '../dash2/FocusChart'
 import { Ttl, TfStrip, WhyList, WhyRing, cls as dirCls, useFactors } from '../dash2/FocusHero'
 import Ic, { DirIc } from '../dash2/Ic'
 import WinrateTile from '../dash2/WinrateTile'
-import { digitsOf, fmtPrice, hourRateOf } from '../dash2/data'
+import { fmtPct } from '../charts/useDayChange'
+import { RANGES, digitsOf, fmtPrice, hourRateOf, type RangeKey } from '../dash2/data'
 import GuestEcon from './GuestEcon'
+import { DEMO_DONE, demoDayChange, demoSignal, demoFund, demoSenti, demoSeries, demoSpark, demoTech, demoTrend } from './GuestDemo'
 import type { GuestPreviewPayload } from '../../guest/previewData'
 
 const c = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
-const MAX_TICKS = 360   // 4 秒一次，够画 24 分钟 / one every 4s ≈ 24 minutes
-const MIN_TICKS = 5
 
-export type Tick = { t: number; v: number }
-const NO_TICKS: Tick[] = []
-
-// 这次访问以来每个品种的报价（只在价格真的变了时记一笔）/ per-symbol quotes seen during this visit
-export function useVisitTicks(quotes: Record<string, Quote>): Record<string, Tick[]> {
-  const store = useRef<Record<string, Tick[]>>({})
-  const [ver, setVer] = useState(0)
-  useEffect(() => {
-    const now = Date.now()
-    let changed = false
-    for (const [sym, q] of Object.entries(quotes)) {
-      if (q?.bid == null || !Number.isFinite(q.bid)) continue
-      const arr = store.current[sym] ?? (store.current[sym] = [])
-      const last = arr[arr.length - 1]
-      if (last && last.v === q.bid) continue
-      arr.push({ t: now, v: q.bid })
-      if (arr.length > MAX_TICKS) arr.splice(0, arr.length - MAX_TICKS)
-      changed = true
-    }
-    if (changed) setVer((n) => n + 1)
-  }, [quotes])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => ({ ...store.current }), [ver])
+// 「演示数据」小标签：这张卡（或这一行）里有演示的数 / the "Demo data" tag on a tile or row that shows demo numbers
+export function DemoTag() {
+  const { t } = useTranslation()
+  return <span className="dsh-gs-demo">{t('msc2.guest.demo')}</span>
 }
 
 export const LockIc = () => (
@@ -73,35 +53,42 @@ function sparkPath(vals: number[], w: number, h: number): string {
 
 /* ───────── 自选行情 / rail ───────── */
 
-const Chip = memo(function Chip({ sym, ticks, on, onPick }: { sym: string; ticks: Tick[] | undefined; on: boolean; onPick: (s: string) => void }) {
+// 现价是真的；迷你走势和今日涨跌是演示的（终点对齐现价）/ live price; demo sparkline and day change anchored to it
+const Chip = memo(function Chip({ sym, on, onPick }: { sym: string; on: boolean; onPick: (s: string) => void }) {
   const { t } = useTranslation()
   const q = useGlobalQuote(sym)
-  const vals = (ticks ?? []).map((x) => x.v)
-  const up = vals.length > 1 ? vals[vals.length - 1] >= vals[0] : true
+  const px = q?.bid ?? null
+  const vals = demoSpark(sym, px)
+  const dc = demoDayChange(sym, px)
+  const up = dc ? dc.pct >= 0 : true
   const name = t(`signals.symbolNames.${sym}`, { defaultValue: '' })
   return (
-    <button className="dsh-chip dsh-gs-chip" type="button" aria-pressed={on} onClick={() => onPick(sym)} data-guest-allow>
+    <button className="dsh-chip" type="button" aria-pressed={on} onClick={() => onPick(sym)} data-guest-allow>
       <span className="dsh-chip-id"><b>{displaySymbol(sym)}</b>{name && <small>{name}</small>}</span>
       <svg className={`dsh-chip-spark ${up ? 'dsh-up' : 'dsh-down'}`} viewBox="0 0 72 30" preserveAspectRatio="none" aria-hidden="true">
         {vals.length > 1 && <path d={sparkPath(vals, 72, 30)} />}
       </svg>
-      <span className="dsh-chip-px num">{fmtPrice(q?.bid ?? null, digitsOf(q, 2))}</span>
+      <span className="dsh-chip-px num">{fmtPrice(px, digitsOf(q, 2))}</span>
+      <span className={`dsh-chip-chg num ${dc ? (dc.pct > 0 ? 'dsh-is-up' : dc.pct < 0 ? 'dsh-is-down' : '') : ''}`}>{dc ? fmtPct(dc.pct) : '—'}</span>
     </button>
   )
 })
 
 /* ───────── 走势 / chart ───────── */
 
-function ChartTile({ symbol, ticks, onPrev, onNext }: { symbol: string; ticks: Tick[]; onPrev: () => void; onNext: () => void }) {
+function ChartTile({ symbol, onPrev, onNext }: { symbol: string; onPrev: () => void; onNext: () => void }) {
   const { t } = useTranslation()
   const q = useGlobalQuote(symbol)
   const digits = digitsOf(q, 2)
   const px = q?.bid ?? null
+  const [range, setRange] = useState<RangeKey>('1D')
   const spread = q?.bid != null && q?.ask != null ? Math.round((q.ask - q.bid) * Math.pow(10, digits)) : null
   const name = t(`signals.symbolNames.${symbol}`, { defaultValue: '' })
   const fmt = useMemo(() => (v: number) => fmtPrice(v, digits), [digits])
-  // 攒够几笔再画：两三个点画出来只是一条斜线，横轴的时间也会叠在一起 / wait for a few ticks before drawing
-  const enough = ticks.length >= MIN_TICKS
+  // 走势是演示的（样稿同一个随机游走，终点是真实现价）；今日涨跌跟着它 / demo walk ending at the live price
+  const hasPx = px != null
+  const series = useMemo(() => (hasPx ? demoSeries(symbol, range, px) : []), [symbol, range, hasPx]) // eslint-disable-line react-hooks/exhaustive-deps
+  const dc = demoDayChange(symbol, px)
   const labels = useMemo(() => ({
     entry: t('dash2.sig.entry'), sl: t('dash2.sig.sl'), tp: t('dash2.sig.tp'), high: t('dash2.hero.high'), low: t('dash2.hero.low'),
   }), [t])
@@ -111,15 +98,27 @@ function ChartTile({ symbol, ticks, onPrev, onNext }: { symbol: string; ticks: T
         <SymbolLogo symbol={symbol} size={38} />
         <div><h2>{displaySymbol(symbol)}</h2>{name && <p>{name}</p>}</div>
       </div>
-      {/* 完整 K 线要注册：这颗钮开「行情图表」那扇门 / the full chart is behind the sign-up gate */}
-      <button className="dsh-gs-kl" type="button" data-gate="nav:charts"><LockIc />{t('msc2.guest.chart.full')}</button>
+      {/* 四档范围：只是换演示走势，算「浏览」，不开门 / range switch only swaps the demo walk: browsing, no gate */}
+      <div className="dsh-seg" role="group" aria-label={t('dash2.hero.range')} data-guest-allow>
+        {(Object.keys(RANGES) as RangeKey[]).map((r) => (
+          <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)}>{r}</button>
+        ))}
+      </div>
       <div className="dsh-fx-step" data-guest-allow>
         <button className="dsh-round" type="button" onClick={onPrev} aria-label={t('dash2.hero.prev')}><Ic n="left" /></button>
         <button className="dsh-round" type="button" onClick={onNext} aria-label={t('dash2.hero.next')}><Ic n="right" /></button>
       </div>
       <div className="dsh-fx-price">
         <span className="dsh-fx-px num">{fmtPrice(px, digits)}</span>
-        <span className="dsh-fx-chg dsh-gs-live"><i className="dsh-lamp" />{q?.closed ? t('msc2.guest.chart.closed') : t('msc2.guest.chart.live')}</span>
+        <span className="dsh-fx-chg num">
+          {dc ? (
+            <>
+              <span className={dc.chg > 0 ? 'dsh-is-up' : dc.chg < 0 ? 'dsh-is-down' : ''}>{(dc.chg > 0 ? '+' : dc.chg < 0 ? '−' : '') + fmtPrice(Math.abs(dc.chg), digits)}</span>
+              <span className={dc.pct > 0 ? 'dsh-is-up' : dc.pct < 0 ? 'dsh-is-down' : ''}>{fmtPct(dc.pct)}</span>
+            </>
+          ) : <span>—</span>}
+          <span className="dsh-dim">{q?.closed ? t('msc2.guest.chart.closed') : t('dash2.hero.today')}</span>
+        </span>
       </div>
       <p className="dsh-fx-quote">
         {t('dash2.hero.bid')} <b className="num">{fmtPrice(q?.bid, digits)}</b><i />
@@ -127,9 +126,10 @@ function ChartTile({ symbol, ticks, onPrev, onNext }: { symbol: string; ticks: T
         {t('dash2.hero.spread')} <b className="num">{spread ?? '—'}</b>
       </p>
       <div className="dsh-gs-cv">
-        <FocusChart points={enough ? ticks : NO_TICKS} last={px} levels={null} fmt={fmt} longRange={false}
-          label={t('msc2.guest.chart.aria', { sym: displaySymbol(symbol) })} labels={labels} />
-        <p className={c('dsh-gs-cv-note', !enough && 'dsh-wait')}>{enough ? t('msc2.guest.chart.since') : t('msc2.guest.chart.wait')}</p>
+        <FocusChart points={series} last={px} levels={null} fmt={fmt} longRange={range === '1W'}
+          label={t('dash2.hero.chartLabel', { sym: displaySymbol(symbol), range })} labels={labels} />
+        {/* 写明是演示走势；点它开「行情图表」那扇门（原来的「完整 K 线」）/ says it's a demo walk; opens the charts gate */}
+        <button className="dsh-gs-cv-note" type="button" data-gate="nav:charts"><DemoTag /><span>{t('msc2.guest.chart.demo')}</span><LockIc /></button>
       </div>
     </div>
   )
@@ -139,17 +139,19 @@ function ChartTile({ symbol, ticks, onPrev, onNext }: { symbol: string; ticks: T
 
 function WhyTile({ data, symbol }: { data: GuestPreviewPayload; symbol: string }) {
   const { t } = useTranslation()
-  const trend = data.trends[symbol]
-  const all = useFactors({ trend, tech: null, senti: data.sentiment[symbol] ?? null, fund: null, showFund: false })
-  // 技术面要登录才算得出来：游客这里干脆不列这一项（它本来也不参与结论）
-  // Tech needs a session: left out for guests (it had no say in the verdict anyway)
-  const f = useMemo(() => ({ ...all, list: all.list.filter((x) => x.k !== 'tech') }), [all])
+  // 趋势、情绪用公开快照里的真数，缺了才用演示；技术面、基本面游客拿不到，一律演示——四项都在，和样稿一样
+  // Trend and sentiment are real when the snapshot has them; technicals and fundamentals are always demo
+  const real = data.trends[symbol]
+  const trend = useMemo(() => real ?? demoTrend(symbol), [real, symbol])
+  const senti = useMemo(() => data.sentiment[symbol] ?? demoSenti(symbol), [data.sentiment, symbol])
+  const tech = useMemo(() => demoTech(symbol), [symbol])
+  const f = useFactors({ trend, tech, senti, fund: demoFund(symbol), showFund: true })
   return (
     <div className="dsh-tile dsh-hero-why">
       <div className="dsh-why-head">
         <WhyRing c={f} />
         <div className="dsh-why-verdict">
-          <p className="dsh-eyebrow">{t('dash2.why.title')}</p>
+          <p className="dsh-eyebrow">{t('dash2.why.title')}<DemoTag /></p>
           <p className={`dsh-verdict ${dirCls(f.dir)}`}>{f.label}<DirIc d={f.dir} /></p>
           {f.summary && <p className="dsh-why-sum">{f.summary}</p>}
           <p className="dsh-why-key" aria-hidden="true">
@@ -166,9 +168,10 @@ function WhyTile({ data, symbol }: { data: GuestPreviewPayload; symbol: string }
 
 /* ───────── 可执行信号（价位锁着）/ the signal, prices locked ───────── */
 
-function SigTile({ symbol, signal, analysis, urgent, onFocus }: {
+function SigTile({ symbol, signal, demo, analysis, urgent, onFocus }: {
   symbol: string
   signal: Signal | null
+  demo: boolean
   analysis: AdminStrategyWinRate | null
   urgent: string | null
   onFocus: (s: string) => void
@@ -199,14 +202,14 @@ function SigTile({ symbol, signal, analysis, urgent, onFocus }: {
   return (
     <div className="dsh-tile dsh-hero-sig">
       <div className="dsh-sig-head">
-        <p className="dsh-eyebrow">{t('dash2.sig.title')}</p>
+        <p className="dsh-eyebrow">{t('dash2.sig.title')}{demo && <DemoTag />}</p>
         <Ttl expireAt={signal.expireAt} label={t('dash2.sig.ttl')} />
       </div>
       <p className="dsh-sig-title">
         <span className={`dsh-side ${buy ? 'dsh-up' : 'dsh-down'}`}>{buy ? t('common.buy') : t('common.sell')}</span>
         {displaySymbol(signal.symbol)}
       </p>
-      <p className="dsh-sig-sub">{signal.indicator ?? t('signals.indicatorNone')} · <span className="num">{fmtIssueClock(signal.createdAt)}</span></p>
+      <p className="dsh-sig-sub">{signal.indicator ?? t('signals.indicatorNone')} · <span className="num" title={fmtIssueClock(signal.createdAt)}>{ago(signal.createdAt, t)}</span></p>
       <dl className="dsh-lv dsh-gs-lv">
         <div><dt>{t('dash2.sig.entry')}</dt><dd className="num">{lv('e')}</dd></div>
         <div><dt>{t('dash2.sig.sl')}</dt><dd className="num">{lv('sl')}</dd></div>
@@ -237,10 +240,14 @@ function ago(iso: string | null, t: (k: string, o?: Record<string, unknown>) => 
 
 function RecentTile({ signals, stats }: { signals: Signal[]; stats: GuestPreviewPayload['recentStats'] }) {
   const { t } = useTranslation()
+  // 只列真的结算了的（止盈 / 止损）；不够四条用样稿那几条演示补上，逐行标「演示数据」
+  // Only really settled rows (TP / SL); fewer than four are topped up from the sample's demo rows, each tagged
+  const settled = useMemo(() => signals.filter((s) => (s.result === 'HIT_TP' || s.result === 'HIT_SL') && s.entry != null).slice(0, 4), [signals])
+  const demo = DEMO_DONE.slice(0, Math.max(0, 4 - settled.length))
   return (
     <section className="dsh-tile dsh-pos dsh-gs-done" aria-label={t('guest.recent.title')}>
       <header className="dsh-tile-h">
-        <h2>{t('guest.recent.title')}</h2>
+        <h2>{t('guest.recent.title')}{settled.length === 0 && <DemoTag />}</h2>
         <span className="dsh-meta">
           {t('guest.recent.stats', { h: stats.hours })}
           <b className="num dsh-is-up">{t('guest.recent.tp', { n: stats.hitTp })}</b>
@@ -248,37 +255,49 @@ function RecentTile({ signals, stats }: { signals: Signal[]; stats: GuestPreview
           <button className="dsh-link" type="button" data-gate="history">{t('guest.recent.viewAll')}<Ic n="right" /></button>
         </span>
       </header>
-      {signals.length === 0 ? (
-        <p className="dsh-empty">{t('msc2.guest.recentEmpty')}</p>
-      ) : (
-        <ul>
-          {signals.slice(0, 4).map((s) => {
-            const d = priceDecimals(s.entry, s.stopLoss, s.takeProfit)
-            const buy = s.side === 'BUY'
-            const tp = s.result === 'HIT_TP', sl = s.result === 'HIT_SL'
-            const exit = tp ? s.takeProfit : sl ? s.stopLoss : null
-            const res = tp ? t('dash2.sig.tp') : sl ? t('dash2.sig.sl') : t('guest.recent.pending')
-            return (
-              <li key={s.id}>
-                <span className="dsh-gs-ds">
-                  <SymbolLogo symbol={s.symbol} size={32} />
-                  <span>
-                    <b>{displaySymbol(s.symbol)}</b>
-                    <small><span className={buy ? 'dsh-is-up' : 'dsh-is-down'}>{buy ? t('common.buy') : t('common.sell')}</span>{s.indicator ? ` · ${s.indicator}` : ''}</small>
-                    <small className="dsh-gs-mp num">{fmtPx(s.entry, d)}{exit != null && <> → {fmtPx(exit, d)}</>}</small>
-                  </span>
+      <ul>
+        {settled.map((s) => {
+          const d = priceDecimals(s.entry, s.stopLoss, s.takeProfit)
+          const buy = s.side === 'BUY'
+          const tp = s.result === 'HIT_TP'
+          const exit = tp ? s.takeProfit : s.stopLoss
+          const res = tp ? t('dash2.sig.tp') : t('dash2.sig.sl')
+          return (
+            <li key={s.id}>
+              <span className="dsh-gs-ds">
+                <SymbolLogo symbol={s.symbol} size={32} />
+                <span>
+                  <b>{displaySymbol(s.symbol)}</b>
+                  <small><span className={buy ? 'dsh-is-up' : 'dsh-is-down'}>{buy ? t('common.buy') : t('common.sell')}</span>{s.indicator ? ` · ${s.indicator}` : ''}</small>
+                  <small className="dsh-gs-mp num">{fmtPrice(s.entry, d)} → {fmtPrice(exit, d)}</small>
                 </span>
-                <span className="dsh-gs-px num"><small>{t('dash2.sig.entry')}</small>{fmtPx(s.entry, d)}</span>
-                <span className="dsh-gs-px num">
-                  <small>{tp ? t('dash2.sig.tp') : sl ? t('dash2.sig.sl') : `${t('dash2.sig.sl')} / ${t('dash2.sig.tp')}`}</small>
-                  {exit != null ? fmtPx(exit, d) : `${fmtPx(s.stopLoss, d)} / ${fmtPx(s.takeProfit, d)}`}
+              </span>
+              <span className="dsh-gs-px num"><small>{t('dash2.sig.entry')}</small>{fmtPrice(s.entry, d)}</span>
+              <span className="dsh-gs-px num"><small>{res}</small>{fmtPrice(exit, d)}</span>
+              <span className={c('dsh-gs-r', tp ? 'dsh-is-up' : 'dsh-is-down')}><b>{res}</b><small>{ago(s.resolvedAt ?? s.createdAt, t)}</small></span>
+            </li>
+          )
+        })}
+        {demo.map((s) => {
+          const res = s.tp ? t('dash2.sig.tp') : t('dash2.sig.sl')
+          const px = (v: number) => fmtPrice(v, s.digits)
+          return (
+            <li key={s.id} className="dsh-gs-isdemo">
+              <span className="dsh-gs-ds">
+                <SymbolLogo symbol={s.symbol} size={32} />
+                <span>
+                  <b>{displaySymbol(s.symbol)}{settled.length > 0 && <DemoTag />}</b>
+                  <small><span className={s.side === 'BUY' ? 'dsh-is-up' : 'dsh-is-down'}>{s.side === 'BUY' ? t('common.buy') : t('common.sell')}</span> · {s.strategy}</small>
+                  <small className="dsh-gs-mp num">{px(s.entry)} → {px(s.exit)}</small>
                 </span>
-                <span className={c('dsh-gs-r', tp && 'dsh-is-up', sl && 'dsh-is-down')}><b>{res}</b><small>{ago(s.resolvedAt ?? s.createdAt, t)}</small></span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+              </span>
+              <span className="dsh-gs-px num"><small>{t('dash2.sig.entry')}</small>{px(s.entry)}</span>
+              <span className="dsh-gs-px num"><small>{res}</small>{px(s.exit)}</span>
+              <span className={c('dsh-gs-r', s.tp ? 'dsh-is-up' : 'dsh-is-down')}><b>{res}</b><small>{s.mins < 60 ? t('guest.recent.minAgo', { n: s.mins }) : t('guest.recent.hourAgo', { n: Math.round(s.mins / 60) })}</small></span>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }
@@ -312,11 +331,13 @@ export default function GuestBoard({ data, analysis, analysisLoading }: {
   const now = useBucketedNow(10_000)
   const rail = useHeroSymbols(data.symbols)
   const entries = useFocusEntries(data.active, now, rail)
-  const ticks = useVisitTicks(data.quotes)
   const [picked, setPicked] = useState<string | null>(null)
   const list = rail.length ? rail : data.symbols
   const focus = picked && list.includes(picked) ? picked : (entries.find((e) => e.signal)?.symbol ?? list[0] ?? null)
-  const signal = (focus ? entries.find((e) => e.symbol === focus)?.signal : null) ?? null
+  // 此刻一条活跃信号都没有：焦点品种的信号卡用演示信号（价位照样锁着，卡上标「演示数据」）
+  // No live signals at all: the focus symbol gets a demo signal (still locked, tagged)
+  const noLive = data.active.length === 0
+  const signal = (focus ? entries.find((e) => e.symbol === focus)?.signal : null) ?? (noLive && focus ? demoSignal(focus, now) : null)
   const step = (d: number) => {
     if (!list.length) return
     const i = focus ? list.indexOf(focus) : -1
@@ -332,14 +353,14 @@ export default function GuestBoard({ data, analysis, analysisLoading }: {
     <>
       {list.length > 0 && (
         <nav className="dsh-rail" aria-label={t('dash2.rail.label')}>
-          {list.map((s) => <Chip key={s} sym={s} ticks={ticks[s]} on={s === focus} onPick={setPicked} />)}
+          {list.map((s) => <Chip key={s} sym={s} on={s === focus} onPick={setPicked} />)}
         </nav>
       )}
       {focus && (
         <section className="dsh-hero" aria-label={t('dash2.hero.label')}>
-          <ChartTile symbol={focus} ticks={ticks[focus] ?? []} onPrev={() => step(-1)} onNext={() => step(1)} />
+          <ChartTile symbol={focus} onPrev={() => step(-1)} onNext={() => step(1)} />
           <WhyTile data={data} symbol={focus} />
-          <SigTile symbol={focus} signal={signal} analysis={analysis} urgent={urgent} onFocus={setPicked} />
+          <SigTile symbol={focus} signal={signal} demo={noLive} analysis={analysis} urgent={urgent} onFocus={setPicked} />
         </section>
       )}
       <div className="dsh-grid">

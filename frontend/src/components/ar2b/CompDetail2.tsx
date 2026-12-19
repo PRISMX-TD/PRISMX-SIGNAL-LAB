@@ -10,8 +10,7 @@
 // phones. Loading, the 60 s refresh, registration, the public-name switch and sharing are unchanged from
 // the old DetailView. The sample's rank-move feed, gap-to-prize-line and per-rank prizes need data the
 // backend doesn't send, so they are left out.
-import { useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import { competitionApi } from '../../api/client'
@@ -32,11 +31,12 @@ import PrepChecklist from '../competition/PrepChecklist'
 import { badgeOf } from '../competition/ScoreText'
 import { statusTagKey } from '../competition/compClock'
 import Ic from '../dash2/Ic'
+import GlassPop from '../pops/GlassPop'
 import ProfileLink from '../ProfileLink'
 import ShareSheet, { type ShareSpec } from '../share/ShareSheet'
 import { compCard, compPublicLink } from '../share/cardData'
 import { SkeletonPage } from '../Skeleton'
-import Switch from '../Switch'
+import Switch from '../lq/LqSwitch'
 import { CdCells, DAY_MS, Podium, StatusRow, cdAria, cls, fmtCompPct, fmtGap, goalOf, mdRange, scoreTone, useSecond, type PodiumSeat } from './parts'
 
 // 参赛账户选择弹窗（居中）。焦点进弹窗、Tab 在里面转、Esc 关、背景不滚——和旧弹窗一样。
@@ -51,59 +51,43 @@ function AccountPicker2({ accounts, track, busy, onCancel, onConfirm, publicNoti
   t: TFunction
 }) {
   const [login, setLogin] = useState<string | null>(accounts[0]?.login ?? null)
-  const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  // 父组件每次重画都会给一个新的 onCancel；放进 ref，免得效果重跑、焦点被拉回面板。
-  // The parent hands a new onCancel on every render; keep it in a ref so the effect doesn't re-run.
-  const cancelRef = useRef(onCancel)
-  cancelRef.current = onCancel
-  useEffect(() => {
-    const prevFocus = document.activeElement as HTMLElement | null
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    panel.current?.focus()
-    const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') { cancelRef.current(); return }
-      if (e.key !== 'Tab' || !panel.current) return
-      const items = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE))
-      if (items.length === 0) return
-      const first = items[0]
-      const last = items[items.length - 1]
-      if (e.shiftKey && (document.activeElement === first || !panel.current.contains(document.activeElement))) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
-      prevFocus?.focus?.()
-    }
-  }, [])
+  // 从按下的「报名」钮里长出来（打开那一刻焦点就在它上面）/ grows out of the register button (focused when it opens)
+  const [from] = useState<HTMLElement | null>(() => {
+    const el = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)
+    return el && el !== document.body ? el : null
+  })
 
-  return createPortal(
-    <div className="dsh dsh-ab-scrim fixed inset-0 z-overlay flex items-center justify-center p-6" onClick={onCancel}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="dsh-ab-dlg" onClick={(e) => e.stopPropagation()}>
-        <h3 id={titleId}>{t('competition.pickAccount')}</h3>
-        <p className="dsh-ab-dlg-sub">{t(track === 'demo' ? 'competition.pickAccountHintDemo' : 'competition.pickAccountHint')}</p>
-        {publicNotice && <p className="dsh-ab-dlg-warn">{t('competition.publicNotice')}</p>}
-        <div className="dsh-ab-acc" role="radiogroup" aria-labelledby={titleId}>
-          {accounts.map((a) => (
-            <button key={a.login} type="button" role="radio" aria-checked={login === a.login} onClick={() => setLogin(a.login)}
-              className={cls('dsh-ab-acc-i', login === a.login && 'is-on')}>
-              <span className="num">{a.login}</span>
-              {a.accountName && <small>{a.accountName}</small>}
-              <i aria-hidden="true">{login === a.login && <Ic n="check" />}</i>
-            </button>
-          ))}
-        </div>
-        <div className="dsh-ab-dlg-acts">
-          <button type="button" onClick={onCancel} disabled={busy} className="dsh-tbtn">{t('common.cancel')}</button>
-          <button type="button" onClick={() => login && onConfirm(login)} disabled={busy || !login} className="dsh-btn dsh-primary">{t('competition.register')}</button>
-        </div>
+  // 弹窗 = 样稿 ar-dlg 的 LQ.pop（见 pops/GlassPop）：遮罩、Esc、Tab、锁滚动、还焦点都在里面
+  // the dialog is the sample ar-dlg LQ.pop (pops/GlassPop): scrim, Escape, Tab, scroll lock, focus return included
+  return (
+    <GlassPop open onClose={onCancel} from={from} labelledBy={titleId} width={400} radius={32} busy={busy} className="dsh-ab-dlg">
+      {/* 样稿 pickView：.pp 标题行 + 关闭钮、说明、一行一个账户（圆形字标、号码、类型，选中打勾）、取消 / 报名两颗大钮
+          the sample pickView: title row with close, note, one row per account, cancel / register */}
+      <header className="dsh-ab-pph">
+        <h2 id={titleId}>{t('competition.pickAccount')}</h2>
+        <button type="button" className="dsh-ab-xb" aria-label={t('common.close')} disabled={busy} onClick={onCancel}><Ic n="x" /></button>
+      </header>
+      <p className="dsh-ab-ppn">{t(track === 'demo' ? 'competition.pickAccountHintDemo' : 'competition.pickAccountHint')}</p>
+      <div className="dsh-ab-acc" role="radiogroup" aria-labelledby={titleId}>
+        {accounts.map((a) => (
+          <button key={a.login} type="button" role="radio" aria-checked={login === a.login} onClick={() => setLogin(a.login)}
+            className="dsh-ab-acc-i">
+            <span className="dsh-ab-acc-ic" aria-hidden="true">{t(track === 'demo' ? 'dash2.acct.demo' : 'dash2.acct.real').charAt(0)}</span>
+            <span className="dsh-ab-acc-t">
+              <b className="num">{a.login}</b>
+              <small>{t(track === 'demo' ? 'dash2.acct.demo' : 'dash2.acct.real')}{a.accountName ? ` · ${a.accountName}` : ''}</small>
+            </span>
+            <Ic n="check" />
+          </button>
+        ))}
       </div>
-    </div>,
-    document.body,
+      {publicNotice && <p className="dsh-ab-ppn">{t('competition.publicNotice')}</p>}
+      <div className="dsh-ab-dlg-acts">
+        <button type="button" onClick={onCancel} disabled={busy} className="dsh-ab-ssb">{t('common.cancel')}</button>
+        <button type="button" onClick={() => login && onConfirm(login)} disabled={busy || !login} className="dsh-btn dsh-primary dsh-ab-ssb">{t('competition.register')}</button>
+      </div>
+    </GlassPop>
   )
 }
 

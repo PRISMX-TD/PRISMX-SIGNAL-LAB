@@ -319,7 +319,7 @@ function Pro({ regTo }: { regTo: string }) {
             <p className="dsh-hpr-d">{t('msc2.pub.hm.freeT')}</p>
             <p className="dsh-hpr-n num">$0</p>
             {li(free)}
-            <Link className="dsh-hm-b dsh-lg dsh-full dsh-tile3" to={regTo}>{t('msc2.pub.pb.reg')}</Link>
+            <Link className="dsh-hm-b dsh-lg dsh-full" data-lq="pill" data-lq-live="" to={regTo}>{t('msc2.pub.pb.reg')}</Link>
           </article>
           <article className={cls('dsh-hpr-p', tr && 'dsh-gold')}>
             {tr && <p className="dsh-hpr-g">{invite ? t('msc2.pub.hm.bandI') : t('msc2.pub.hm.band')}</p>}
@@ -331,7 +331,7 @@ function Pro({ regTo }: { regTo: string }) {
                   : month != null ? <>${month}<small>{t('msc2.pub.hm.per')}</small></> : '—'}
               </p>
               {li(pro)}
-              <Link className="dsh-hm-b dsh-lg dsh-full dsh-violet" to={regTo}>{tr ? t('msc2.pub.hm.cta') : t('msc2.pub.hm.ctaN')}</Link>
+              <Link className="dsh-hm-b dsh-lg dsh-full" data-lq="pill" data-lq-tone="violet" data-lq-live="" to={regTo}>{tr ? t('msc2.pub.hm.cta') : t('msc2.pub.hm.ctaN')}</Link>
             </div>
           </article>
         </div>
@@ -391,7 +391,7 @@ export const HomeEnd = forwardRef<HTMLElement, { regTo: string }>(function HomeE
       <div className="dsh-hm-g">
         <h2><span>{t('msc2.pub.hm.end1')}</span><span>{t('msc2.pub.hm.end2')}</span></h2>
         <p>{t('msc2.pub.hm.endP')}</p>
-        <div className="dsh-fm-cta"><Link className="dsh-hm-b dsh-lg dsh-violet" to={regTo}>{t('msc2.pub.pb.reg')}</Link></div>
+        <div className="dsh-fm-cta"><Link className="dsh-hm-b dsh-lg" data-lq="pill" data-lq-tone="violet" data-lq-live="" to={regTo}>{t('msc2.pub.pb.reg')}</Link></div>
       </div>
     </section>
   )

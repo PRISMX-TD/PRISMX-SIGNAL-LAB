@@ -8,7 +8,7 @@
 // card per position / pending order on the left and the selected one on the right (chart with entry / SL /
 // TP lines, SL / TP editing, partial close). At ≤1099px the detail opens inside the selected card.
 // Close / modify / cancel send exactly the requests the old position card and chart dock send.
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { automationApi, orderApi } from '../../api/client'
@@ -23,6 +23,7 @@ import ConfirmModal from '../ConfirmModal'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { fmtMoney, fmtPrice, fmtSignedPct, toneOf, useAcctFigures, useClosedSummary } from '../dash2/data'
 import Ic from '../dash2/Ic'
+import LqSlider from '../lq/LqSlider'
 import SigKChart, { K_TFS, type KLevels, type KTf } from '../sig2/SigKChart'
 import { nextOf } from './Risk2'
 
@@ -30,6 +31,7 @@ const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean)
 type Toast = (msg: string, kind?: 'success' | 'error' | 'info') => void
 type Item = { k: 'pos'; p: Position } | { k: 'ord'; o: PendingOrder }
 
+const noop = () => {}
 const posKey = (p: Position) => `p:${p.login ?? ''}:${p.ticket ?? p.symbol}`
 const ordKey = (o: PendingOrder) => `o:${o.login ?? ''}:${o.ticket}`
 const dirOf = (side: 'BUY' | 'SELL') => (side === 'BUY' ? 1 : -1)
@@ -108,7 +110,20 @@ function AcctRisk({ account, equity, positions, selKey, onSelect }: {
   }, [positions, floating])
 
   const pct = (v: number) => (account.balance ? fmtSignedPct((v / account.balance) * 100, 1) : '')
-  const legW = 104 / 600 // 大约多宽的时候「全部打到…」会和「保本」叠在一起 / when the end labels would collide with "break-even"
+  // 照样稿按图例真实的宽度算：零线离头不到 104px 时藏起那一头的「全部打到…」，别和「保本」叠字（手机上很窄）
+  // Like the sample, measure the legend's real width: hide an end label when the zero line is within 104px of it
+  const legRef = useRef<HTMLDivElement>(null)
+  const [lw, setLw] = useState(600)
+  useLayoutEffect(() => {
+    const el = legRef.current
+    if (!el) return
+    const fit = () => setLw(el.clientWidth || 600)
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [rule != null])
 
   return (
     <article className={cls('dsh-tp-ax', !rule && 'dsh-is-flat')} aria-label={t('tr2.acctAria')}>
@@ -152,10 +167,10 @@ function AcctRisk({ account, equity, positions, selKey, onSelect }: {
             <i className="dsh-tp-now" />
             <b className="dsh-tp-pill">{fmtMoney(floating, true)}</b>
           </div>
-          <div className="dsh-tp-legs" style={{ '--z': `${(rule.z * 100).toFixed(2)}%` } as CSSProperties}>
-            <span style={{ visibility: rule.z < legW ? 'hidden' : undefined }}>{t('tr2.allSl')}</span>
-            <span className="dsh-tp-z">{t('tr2.breakEven')}</span>
-            <span style={{ visibility: 1 - rule.z < legW ? 'hidden' : undefined }}>{t('tr2.allTp')}</span>
+          <div ref={legRef} className="dsh-tp-legs" style={{ '--z': `${(rule.z * 100).toFixed(2)}%` } as CSSProperties}>
+            <span style={{ visibility: rule.z * lw < 104 ? 'hidden' : undefined }}>{t('tr2.allSl')}</span>
+            <span className="dsh-tp-z" style={{ transform: rule.z * lw < 16 ? 'none' : (1 - rule.z) * lw < 16 ? 'translateX(-100%)' : undefined }}>{t('tr2.breakEven')}</span>
+            <span style={{ visibility: (1 - rule.z) * lw < 104 ? 'hidden' : undefined }}>{t('tr2.allTp')}</span>
           </div>
           {rule.miss > 0 && <p className="dsh-tp-miss">{t('tr2.rulerMissing', { n: rule.miss })}</p>}
         </div>
@@ -172,10 +187,72 @@ function AcctRisk({ account, equity, positions, selKey, onSelect }: {
 
 /* ───────── 左：一笔一张卡 ───────── */
 
-const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more }: {
-  p: Position; sel: boolean; closing: boolean; onSelect: () => void; more: ReactNode
+// 样稿的卡片进出：新来的一笔从上面落下来（t-in），平掉的那一笔先收起来再消失（gone，0.43 秒）。
+// 「减少动效」打开时都不动。/ Sample card motion: a new trade drops in (t-in); a closed one folds away (gone, 0.43s).
+const calmNow = () => typeof document !== 'undefined' && document.documentElement.classList.contains('lq-calm')
+const OUT_MS = 430
+
+// 第一次渲染时已有的不算新来的；之后第一次出现的记成新来的（记一次，之后不变）
+// Rows present on the first render are not new; a key first seen later is new (decided once)
+// 页面刚打开时列表常常先是空的、一会儿才到：第一批非空的都不算新来的
+// The list is often empty for a moment on load: the first non-empty batch is not new
+function useBorn(keys: string[]): (k: string) => boolean {
+  const seen = useRef<Map<string, boolean> | null>(null)
+  const prev = useRef<string[]>([])
+  const t0 = useRef(Date.now())
+  // 和上一帧一个都对不上（换账户）也整批不算新来的 / no overlap with the previous frame (account switch): not new either
+  const swapped = prev.current.length > 0 && keys.length > 0 && !keys.some((k) => prev.current.includes(k))
+  if ((seen.current == null && (keys.length > 0 || Date.now() - t0.current > 1500)) || swapped) seen.current = new Map(keys.map((k) => [k, false]))
+  prev.current = keys
+  const m = seen.current
+  if (m) {
+    const calm = calmNow()
+    for (const k of keys) if (!m.has(k)) m.set(k, !calm)
+  }
+  return (k) => m?.get(k) === true
+}
+
+// 刚从列表里消失的那几笔留 0.43 秒，在原来的位置上收起来 / rows that just left stay 0.43s, folding in place
+function useLeaving<T>(list: T[], keyOf: (x: T) => string): { x: T; out: boolean }[] {
+  const prev = useRef<T[]>(list)
+  const timers = useRef<number[]>([])
+  const [ghosts, setGhosts] = useState<{ x: T; i: number; k: string }[]>([])
+  useEffect(() => {
+    const now = new Set(list.map(keyOf))
+    const left = calmNow() ? [] : prev.current.map((x, i) => ({ x, i, k: keyOf(x) })).filter((g) => !now.has(g.k))
+    prev.current = list
+    setGhosts((gs) => (gs.some((g) => now.has(g.k)) ? gs.filter((g) => !now.has(g.k)) : gs))
+    if (!left.length) return
+    setGhosts((gs) => [...gs.filter((g) => !left.some((l) => l.k === g.k)), ...left])
+    timers.current.push(window.setTimeout(() => setGhosts((gs) => gs.filter((g) => !left.some((l) => l.k === g.k))), OUT_MS))
+  // keyOf 是模块级的纯函数 / keyOf is a module-level pure function
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list])
+  useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), [])
+  if (!ghosts.length) return list.map((x) => ({ x, out: false }))
+  const out = list.map((x) => ({ x, out: false }))
+  for (const g of [...ghosts].sort((a, b) => a.i - b.i)) out.splice(Math.min(g.i, out.length), 0, { x: g.x, out: true })
+  return out
+}
+
+// 收起：先把现在的高度写死，下一帧改成 0，交给 CSS 过渡 / fold: pin the current height, then 0, CSS animates
+function useFold(out: boolean) {
+  const ref = useRef<HTMLLIElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!out || !el) return
+    el.style.height = el.offsetHeight + 'px'
+    void el.offsetWidth
+    el.style.height = '0px'
+  }, [out])
+  return ref
+}
+
+const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, fresh, out }: {
+  p: Position; sel: boolean; closing: boolean; onSelect: () => void; more: ReactNode; fresh?: boolean; out?: boolean
 }) {
   const { t } = useTranslation()
+  const ref = useFold(!!out)
   const d = useDigits(p.symbol, p.entryPrice)
   const buy = p.side === 'BUY'
   const sl = num(p.stopLoss), tp = num(p.takeProfit), cur = p.currentPrice ?? null
@@ -184,8 +261,8 @@ const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more }: {
   const at = has && cur != null ? Math.min(1, Math.max(0, (cur - sl!) / (tp! - sl!))) : e
   const r = rOf(p)
   return (
-    <li className={cls('dsh-tp-pos', sel && 'dsh-is-sel', closing && 'dsh-is-closing')}>
-      <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={onSelect}>
+    <li ref={ref} className={cls('dsh-tp-pos', sel && 'dsh-is-sel', closing && 'dsh-is-closing', fresh && 'dsh-is-new', out && 'dsh-is-out')} aria-hidden={out || undefined}>
+      <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={onSelect} tabIndex={out ? -1 : undefined}>
         <SymbolLogo symbol={p.symbol} size={38} />
         <span className="dsh-tp-id">
           <b>{displaySymbol(p.symbol)}<span className={cls('dsh-side', buy ? 'dsh-up' : 'dsh-down')}>{buy ? t('common.buy') : t('common.sell')}</span><span className="dsh-tp-lots num">{t('dash2.pos.lots', { n: fmtLots(p.volume) })}</span></b>
@@ -210,16 +287,17 @@ const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more }: {
   )
 })
 
-const OrdCard = memo(function OrdCard({ o, sel, onSelect, more }: { o: PendingOrder; sel: boolean; onSelect: () => void; more: ReactNode }) {
+const OrdCard = memo(function OrdCard({ o, sel, onSelect, more, fresh, out }: { o: PendingOrder; sel: boolean; onSelect: () => void; more: ReactNode; fresh?: boolean; out?: boolean }) {
   const { t } = useTranslation()
+  const liRef = useFold(!!out)
   const q = useGlobalQuote(o.symbol)
   const d = q?.digits ?? guessDigits(o.price)
   const buy = o.side === 'BUY'
   const ref = buy ? q?.ask : q?.bid
   const gap = ref != null ? Math.round(Math.abs(ref - o.price) * 10 ** d) : null
   return (
-    <li className={cls('dsh-tp-pos dsh-tp-ord', sel && 'dsh-is-sel')}>
-      <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={onSelect}>
+    <li ref={liRef} className={cls('dsh-tp-pos dsh-tp-ord', sel && 'dsh-is-sel', fresh && 'dsh-is-new', out && 'dsh-is-out')} aria-hidden={out || undefined}>
+      <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={onSelect} tabIndex={out ? -1 : undefined}>
         <SymbolLogo symbol={o.symbol} size={38} />
         <span className="dsh-tp-id">
           <b>{displaySymbol(o.symbol)}<span className={cls('dsh-side', buy ? 'dsh-up' : 'dsh-down')}>{t(`order.pending.type.${o.type}`)}</span></b>
@@ -515,7 +593,9 @@ function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; 
       </header>
 
       <div className="dsh-pd-kbar">
-        <div className="dsh-sgm dsh-sm" role="group" aria-label={t('sig2.ktf')}>
+        {/* 样稿 #ktf 用的是大透镜参数（6/6/4），所以不挂 dsh-sm（那个登记成小透镜），尺寸在 v2-trade.css 里照 .sgm.sm 给
+            sample #ktf uses the big lens options, so no dsh-sm (registered as the small lens); sizes copied from .sgm.sm */}
+        <div className="dsh-sgm dsh-pd-tf" role="group" aria-label={t('sig2.ktf')}>
           {K_TFS.map((k) => <button key={k} type="button" aria-pressed={tf === k} onClick={() => setTf(k)}>{k}</button>)}
         </div>
         <Link className="dsh-link" to={`/charts?symbol=${encodeURIComponent(sym)}`}>{t('tr2.openChart')}<Ic n="right" /></Link>
@@ -572,11 +652,9 @@ function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; 
             {/* 样稿：一条滑杆拖手数（最少一手的最小单位，最多整笔）；小到分不了时不出 / sample: a slider for the lots; hidden when the trade can't be split */}
             {vol - minLot(sym) >= step - 1e-9 && (
               <div className="dsh-cl-sl">
-                <input type="range" className="dsh-rk-range" aria-label={t('tr2.volAria')} aria-valuetext={t('dash2.pos.lots', { n: fmtLots(partV) })}
+                <LqSlider className="dsh-rk-range" aria-label={t('tr2.volAria')} valueText={(v) => t('dash2.pos.lots', { n: fmtLots(v) })}
                   min={minLot(sym)} max={roundLots(vol)} step={step} value={Number.isFinite(partV) ? partV : vol}
-                  style={{ '--p': `${(((partV - minLot(sym)) / Math.max(step, vol - minLot(sym))) * 100).toFixed(1)}%` } as CSSProperties}
-                  onChange={(e) => { setArmed(false); setPart(String(roundLots(Number(e.target.value)))) }} />
-                <span className="num">{t('dash2.pos.lots', { n: fmtLots(partV) })}</span>
+                  onChange={(v) => { setArmed(false); setPart(String(roundLots(v))) }} />
               </div>
             )}
             <button className={cls('dsh-tbtn dsh-cl-go num', armed && 'dsh-is-arm')} type="button" disabled={!partOk || actions.busy || closing} onClick={goPart}>
@@ -648,6 +726,9 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   const shown = cur ?? (stack ? null : items[0] ?? null)
   const shownKey = shown ? keyOf(shown) : null
   const pick = (k: string) => setSel((s) => (stack && s === k ? null : k))
+  const born = useBorn(items.map(keyOf))
+  const posRows = useLeaving(positions, posKey)
+  const ordRows = useLeaving(pending, ordKey)
   const extClosing = (it: Item) => it.k === 'pos' && it.p.ticket != null && bulkClosing.has(it.p.ticket)
 
   const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} auto={auto} onRisk={onRisk} /> : null
@@ -656,7 +737,7 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   return (
     <section className="dsh-tp-posv" aria-label={t('tr2.positions')}>
       {account && <AcctRisk account={account} equity={equity} positions={positions} selKey={shownKey} onSelect={(k) => setSel(k)} />}
-      {items.length === 0 ? empty : (
+      {items.length === 0 && !posRows.length && !ordRows.length ? empty : (
         <div className="dsh-tp-2">
           <div className="dsh-tp-l">
             <header className="dsh-tp-qh">
@@ -668,16 +749,23 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
               )}
             </header>
             <ul className="dsh-tp-list">
-              {positions.length ? positions.map((p) => {
+              {posRows.length ? posRows.map(({ x: p, out }) => {
                 const k = posKey(p)
-                return <PosCard key={k} p={p} sel={k === shownKey} closing={actions.closing === k || (p.ticket != null && bulkClosing.has(p.ticket))} onSelect={() => pick(k)} more={more(k)} />
+                return out
+                  ? <PosCard key={k} p={p} sel={false} closing={false} onSelect={noop} more={null} out />
+                  : <PosCard key={k} p={p} sel={k === shownKey} closing={actions.closing === k || (p.ticket != null && bulkClosing.has(p.ticket))} onSelect={() => pick(k)} more={more(k)} fresh={born(k)} />
               }) : <li className="dsh-tp-none">{t('tr2.onlyPending')}</li>}
             </ul>
-            {pending.length > 0 && (
+            {ordRows.length > 0 && (
               <>
                 <header className="dsh-tp-qh"><h2>{t('tr2.pending')}</h2><span className="dsh-meta">{t('tr2.pendingHint')}</span></header>
                 <ul className="dsh-tp-list">
-                  {pending.map((o) => { const k = ordKey(o); return <OrdCard key={k} o={o} sel={k === shownKey} onSelect={() => pick(k)} more={more(k)} /> })}
+                  {ordRows.map(({ x: o, out }) => {
+                    const k = ordKey(o)
+                    return out
+                      ? <OrdCard key={k} o={o} sel={false} onSelect={noop} more={null} out />
+                      : <OrdCard key={k} o={o} sel={k === shownKey} onSelect={() => pick(k)} more={more(k)} fresh={born(k)} />
+                  })}
                 </ul>
               </>
             )}

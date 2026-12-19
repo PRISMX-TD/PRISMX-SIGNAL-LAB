@@ -80,72 +80,176 @@
 .dsh-ch .term-grid { flex: 1; min-height: 0; border-radius: 16px; overflow: hidden; }
 .dsh-ch .term-bb { flex: none; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 4px 2px; border: 0; background: none; }
 
-/* 浮动的玻璃工具条 / the floating glass strip */
+/* 浮动的玻璃工具条 / the floating glass strip (.ch-strip, data-lq="bar") */
 .dsh-ch-strip { position: absolute; left: 14px; top: 8px; z-index: 30; height: 44px; max-width: calc(100% - 112px); border-radius: 22px;
-  --gl-blur: 3.5px; --gl-dim: 0.68; --gl-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28); }
+  --lq-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28); }
 .dsh-ch-strip-in { display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 5px; overflow-x: auto; overflow-y: hidden; border-radius: inherit; scrollbar-width: none; }
 .dsh-ch-strip-in::-webkit-scrollbar { display: none; }
-.dsh-ch-strip .term-tf { display: inline-flex; flex: none; gap: 0; padding: 0; background: none; border: 0; }
-.dsh-ch-strip .term-tf button { flex: none; min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 17px; background: none; font: 400 13px var(--font-sans); color: rgba(255, 255, 255, 0.64); box-shadow: none; transition: color 0.15s, background 0.2s; }
-.dsh-ch-strip .term-tf button:hover { color: #fff; }
-.dsh-ch-strip .term-tf button.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
-.dsh-ch-strip .term-tool-btn { flex: none; width: auto; min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 17px; background: none; color: rgba(255, 255, 255, 0.84); transition: background 0.15s, color 0.15s; }
-.dsh-ch-strip .term-tool-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-.dsh-ch-strip .term-tool-btn.on, .dsh-ch-strip .term-tool-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.15); color: #fff; }
-.dsh-ch-strip .term-tool-btn svg { width: 17px; height: 17px; }
-.dsh-ch-strip .term-iv-more { min-width: 0; width: 22px; padding: 0; margin-left: -2px; opacity: 0.6; }
-.dsh-ch-strip .term-iv-more svg { width: 12px; height: 12px; }
+/* 周期：选中底交给透镜选中块（样稿 tfLens），按钮自己不再画底 / the lens draws the selection */
+.dsh-ch-strip .term-tf { display: inline-flex; flex: none; gap: 0; padding: 0; background: none; border: 0; border-radius: 999px; }
+.dsh-ch-strip .term-tf button { flex: none; min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 999px; background: none; font: 400 13px var(--font-sans); color: rgba(255, 255, 255, 0.64); box-shadow: none; transition: color 0.2s; }
+.dsh-ch-strip .term-tf button:hover, .dsh-ch-strip .term-tf button.on { color: #fff; background: none; }
 .dsh-ch-tl-sep { flex: none; width: 1px; height: 18px; margin: 0 6px; background: rgba(255, 255, 255, 0.16); }
 .dsh-ch-tl { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 17px; font-size: 13px; color: rgba(255, 255, 255, 0.84); white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .dsh-ch-tl:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 .dsh-ch-tl[aria-pressed="true"], .dsh-ch-tl[aria-expanded="true"] { background: rgba(255, 255, 255, 0.15); color: #fff; }
-.dsh-ch .dsh-ch-tl .dsh-i { width: 17px; height: 17px; }
+.dsh-ch .dsh-ch-tl .dsh-i, .dsh-ch-tl > svg { width: 17px; height: 17px; flex: none; }
+.dsh-ch .dsh-ch-tl .dsh-ch-dn { width: 12px; height: 12px; margin-left: -3px; opacity: 0.6; }
+/* 收藏周期后面那颗小箭头：所有周期 + 自己敲（产品有、样稿没有）/ the chevron after the intervals: all presets + custom */
+.dsh-ch-strip .dsh-ch-ivmore { width: 22px; padding: 0; margin-left: -2px; justify-content: center; color: rgba(255, 255, 255, 0.6); }
+.dsh-ch .dsh-ch-ivmore .dsh-i { width: 12px; height: 12px; }
+/* 多图布局（LayoutMenu）在工具条里也是一颗 .tl-btn / the layout menu's button, dressed as a .tl-btn */
+.dsh-ch-strip .term-tool-btn { flex: none; width: auto; min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 17px; background: none; color: rgba(255, 255, 255, 0.84); transition: background 0.15s, color 0.15s; }
+.dsh-ch-strip .term-tool-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.dsh-ch-strip .term-tool-btn.on, .dsh-ch-strip .term-tool-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.15); color: #fff; }
+.dsh-ch-strip .term-tool-btn svg { width: 17px; height: 17px; }
 .dsh-ch-tl-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; background: rgba(255, 255, 255, 0.16); font-size: 11px; font-weight: 500; font-style: normal; }
 .dsh-ch-dot::after { content: ''; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--violet-hi); }
-/* 「更多」菜单（从按钮里长出来，dash2/Pop）/ the More menu */
-/* 菜单挂在工具条（玻璃）里面：嵌套的背景模糊不生效，所以给近乎不透明的底；位置照样稿，左沿对齐「更多」、和工具条顶齐
-   Nested inside the glass strip a second backdrop blur does nothing, so the menu gets a near-solid fill; placed as in the sample */
-.dsh-ch-strip .dsh-ch-more { top: 5px; left: calc(100% - 42px); right: auto; width: 340px; max-height: min(520px, 70vh); padding: 6px 6px 8px; border-radius: 26px; transform-origin: top left;
-  background: rgba(30, 30, 37, 0.97); -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.18), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); }
-.dsh-ch-more-h { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 4px 0 14px; }
-.dsh-ch-more-h b { font-size: 17px; font-weight: 500; }
-.dsh-ch-x { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.8); transition: background 0.15s; }
-.dsh-ch-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
-.dsh-ch .dsh-ch-x .dsh-i, .dsh-ch-tkpop .dsh-ch-x .dsh-i { width: 16px; height: 16px; }
-.dsh-ch-more-row { gap: 12px; min-height: 58px; padding: 8px 10px; }
-.dsh-ch-more-row > .dsh-i { width: 16px; height: 16px; color: rgba(255, 255, 255, 0.4); }
-.dsh-ch-more-ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.86); }
-.dsh-ch .dsh-ch-more-ic .dsh-i { width: 18px; height: 18px; }
-.dsh-ch-more-row .dsh-pop-id b { display: flex; align-items: center; gap: 6px; }
-.dsh-ch-more-row .dsh-pop-id small { color: rgba(255, 255, 255, 0.5); }
+
+/* ───────── ChartPopover 的玻璃版（LQ.pop 面板里的那层）：形状、玻璃、动画都交给引擎，自己只留内距和字
+   ChartPopover morph mode: the engine draws shape, glass and motion; this layer keeps padding and type only ───────── */
+.lq-pop.chart-pop-lqp { z-index: var(--z-menu, 87); }
+.lq-pop .chart-pop.chart-pop-lq,
+html.is-pro .lq-pop .chart-pop.chart-pop-lq {
+  position: static; z-index: auto; display: block; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: 5px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; transform: none;
+  font: 400 13px var(--font-sans); color: #f5f5f7;
+  --text: #f5f5f7; --text-strong: #fff; --text-2: rgba(235, 235, 245, 0.64); --text-3: rgba(235, 235, 245, 0.46); --nest: rgba(255, 255, 255, 0.08); --line: rgba(255, 255, 255, 0.085);
+}
+.lq-pop .chart-pop.chart-pop-lq .chart-pop-body { max-height: none; overflow: visible; }
+.lq-pop .chart-pop.chart-pop-lq::-webkit-scrollbar { display: none; }
+
+/* ───────── 从按钮里长出来的菜单（v2/LqMenu = LQ.pop，挂在 body 上）/ menus grown from their button ─────────
+   样稿 v4.css 的 .pp / .pp-head / .pp-row / .pp-ic / .pp-t / .xbtn；面板的玻璃、形状、动画都是引擎做的 */
+.dsh-chm {
+  --ink: rgb(var(--text-rgb)); --ink-2: rgba(235, 235, 245, 0.64); --ink-3: rgba(235, 235, 245, 0.46);
+  --up: rgb(var(--up-rgb)); --down: rgb(var(--down-rgb)); --violet-hi: #9284ff; --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  font-family: var(--font-sans); font-size: 15px; line-height: 1.45; color: #f5f5f7;
+}
+.dsh-chm .num { font-variant-numeric: tabular-nums; }
+.dsh-chm button { cursor: pointer; }
+.dsh-chm .dsh-i { width: 20px; height: 20px; flex: none; }
+.dsh-chm-pp { padding: 6px; }
+.dsh-chm-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }
+.dsh-chm-head h2 { margin: 0; font-size: 17px; font-weight: 500; }
+.dsh-chm-x { width: 36px; height: 36px; margin: 4px -2px 4px 4px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
+.dsh-chm .dsh-chm-x .dsh-i { width: 18px; height: 18px; }
+@media (hover: hover) { .dsh-chm-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; } }
+.dsh-chm-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border-radius: 20px; text-align: left; color: inherit; transition: background 0.15s; }
+@media (hover: hover) { .dsh-chm-row:hover { background: rgba(255, 255, 255, 0.08); } }
+.dsh-chm-row[aria-pressed="true"]:not([data-switch]) { background: rgba(255, 255, 255, 0.08); }
+.dsh-chm-ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.84); }
+.dsh-chm .dsh-chm-ic .dsh-i, .dsh-chm-ic > svg { width: 18px; height: 18px; }
+.dsh-chm-t { flex: 1; min-width: 0; }
+.dsh-chm-t b { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-chm-t small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, 0.62); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-chm-t em { padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); font-size: 11px; font-weight: 400; font-style: normal; line-height: 18px; color: rgba(255, 255, 255, 0.62); }
+.dsh-chm-row > .dsh-i { width: 16px; height: 16px; color: rgba(255, 255, 255, 0.42); }
+.dsh-chm .dsh-chm-row > .dsh-chm-check { width: 18px; height: 18px; color: var(--violet-hi); stroke-width: 2.2; visibility: hidden; }
+.dsh-chm-row[aria-pressed="true"] > .dsh-chm-check { visibility: visible; }
+.dsh-chm-sec + .dsh-chm-sec { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.dsh-chm-sec h3 { margin: 0; padding: 8px 14px 4px; font-size: 12px; font-weight: 400; color: rgba(255, 255, 255, 0.5); }
+/* 「更多」里的开关（显示持仓标记）/ the switch row in More */
 .dsh-ch-sw { position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.17); transition: background 0.2s; }
 .dsh-ch-sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 24px; height: 20px; border-radius: 10px; background: #fff; transition: transform 0.25s var(--ease-out); }
 .dsh-ch-sw.on { background: #6a3df5; }
 .dsh-ch-sw.on::after { transform: translateX(14px); }
-/* 对比 / 回放：它们自己的按钮，排成菜单行 / compare / replay keep their own buttons, laid out as rows */
-.dsh-ch-more-x .dsh-ch-more-row { display: flex; align-items: center; width: 100%; min-height: 52px; padding: 8px 10px 8px 19px; gap: 21px; font-size: 14px; color: var(--ink); }
-.dsh-ch-more-x .dsh-ch-more-row svg { width: 18px; height: 18px; flex: none; color: rgba(255, 255, 255, 0.86); }
-.dsh-ch-more-x .dsh-ch-more-row.on { color: var(--violet-hi); }
-.dsh-ch-more-x .cmp-count { margin-left: auto; font-style: normal; font-size: 12px; color: var(--ink-2); }
+/* 对比 / 回放：它们自己的按钮（图标 + 文字），排成菜单行，图标套上同样的圆底 / compare / replay as rows */
+.dsh-chm-x2 .dsh-chm-rowx { font-size: 15px; font-weight: 500; }
+.dsh-chm-x2 .dsh-chm-rowx > svg { box-sizing: border-box; width: 36px; height: 36px; padding: 9px; flex: none; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.84); }
+.dsh-chm-x2 .dsh-chm-rowx.on { color: #c8c0ff; }
+.dsh-chm-x2 .cmp-count { margin-left: auto; padding: 0 6px; border-radius: 9px; background: rgba(255, 255, 255, 0.16); font-size: 11px; font-style: normal; line-height: 18px; color: #fff; }
+/* 图表类型有 17 种：行收矮一点，一屏放得下大半 / 17 chart types: shorter rows */
+.dsh-chm-type .dsh-chm-row { min-height: 46px; padding: 5px 12px; border-radius: 16px; }
+.dsh-chm-type .dsh-chm-ic { width: 32px; height: 32px; }
+.dsh-chm-type .dsh-chm-t b { font-size: 14px; }
+/* 周期菜单：顶上一格自己敲 + 每行一颗星 / the interval menu: a custom box and a star per row */
+.dsh-chm-ivin { display: flex; gap: 6px; margin: 2px 6px 6px; }
+.dsh-chm-ivin input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, 0.08); font: 400 14px var(--font-sans); color: #fff; outline: none; }
+.dsh-chm-ivin input::placeholder { color: rgba(255, 255, 255, 0.46); }
+.dsh-chm-ivin input:focus { box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
+.dsh-chm-ivin input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--down); }
+.dsh-chm-ivin button { flex: none; height: 40px; padding: 0 16px; border-radius: 20px; background: rgba(255, 255, 255, 0.12); font-size: 13px; color: #fff; transition: background 0.15s; }
+.dsh-chm-ivin button:disabled { opacity: 0.4; cursor: default; }
+.dsh-chm-bad { margin: 0 14px 6px; font-size: 12px; color: var(--down); }
+.dsh-chm-ivrow { display: flex; align-items: center; gap: 2px; }
+.dsh-chm-iv .dsh-chm-row { min-height: 48px; padding: 6px 12px 6px 14px; border-radius: 16px; }
+.dsh-chm-iv .dsh-chm-t { display: flex; align-items: baseline; gap: 10px; }
+.dsh-chm-iv .dsh-chm-t b { min-width: 34px; }
+.dsh-chm-star { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.4); transition: background 0.15s, color 0.15s; }
+.dsh-chm-star svg { width: 16px; height: 16px; }
+.dsh-chm-star[aria-pressed="true"] { color: #e7c36a; }
+@media (hover: hover) { .dsh-chm-star:hover { background: rgba(255, 255, 255, 0.08); color: #fff; } .dsh-chm-star[aria-pressed="true"]:hover { color: #e7c36a; } }
 
-/* 竖着的画线工具条：点「画线」才出来，浮在图左边 / the vertical draw rail, floating, shown on demand */
+/* ───────── 悬浮提示：一片小玻璃（样稿 base.css .tip + v4.css）/ the glass hover tip ───────── */
+.dsh-ch-tip { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; white-space: nowrap; padding: 7px 10px; border-radius: 12px; font: 400 12px/1.3 var(--font-sans); font-variant-numeric: tabular-nums; color: #ededf0;
+  visibility: hidden; transform: translate(-50%, -100%) translateY(-4px); }
+.dsh-ch-tip.on { visibility: visible; }
+.dsh-ch-tip[data-side="b"] { transform: translate(-50%, 8px); }
+.dsh-ch-tip[data-side="r"] { transform: translate(8px, -50%); }
+.dsh-ch-tip[data-side="l"] { transform: translate(-100%, -50%) translateX(-8px); }
+
+/* 竖着的画线工具条：点「画线」才出来，浮在图左边。玻璃是垫在底下的 .dsh-ch-railglass（v2/RailGlass）
+   The vertical draw rail, shown on demand; its glass is the separate .dsh-ch-railglass under it */
 .dsh-ch .term-cv > .term-rail.ptr { position: absolute; left: 14px; top: max(106px, calc(50% - 163px)); z-index: 29; width: 46px; max-height: calc(100% - 162px); padding: 5px 0; gap: 2px; border: 0; border-radius: 23px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; flex-direction: column; align-items: center;
-  background: rgba(30, 30, 36, 0.72); -webkit-backdrop-filter: blur(14px) saturate(170%); backdrop-filter: blur(14px) saturate(170%);
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.18), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); }
-.dsh-ch .term-cv > .term-rail.ptr .ptr-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; color: rgba(255, 255, 255, 0.78); }
+  background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.dsh-ch .term-cv > .term-rail.ptr::-webkit-scrollbar { display: none; }
+.dsh-ch-railglass { position: absolute; z-index: 28; border-radius: 23px; pointer-events: none; }
+.dsh-ch .term-cv > .term-rail.ptr .ptr-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; color: rgba(255, 255, 255, 0.78); transition: background 0.15s, color 0.15s; }
 .dsh-ch .term-cv > .term-rail.ptr .ptr-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 .dsh-ch .term-cv > .term-rail.ptr .ptr-btn.on { background: rgba(255, 255, 255, 0.2); color: #fff; }
 .dsh-ch .term-cv > .term-rail.ptr hr, .dsh-ch .term-cv > .term-rail.ptr .ptr-gap { display: none; }
 
+.dsh-ch-x { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.8); transition: background 0.15s; }
+.dsh-ch-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.dsh-ch .dsh-ch-x .dsh-i, .dsh-ch-tkpop .dsh-ch-x .dsh-i { width: 16px; height: 16px; }
+
+/* 画线栏向右弹出的整组工具（portal 到 body，RailGlass 给它加 .dsh-ch-fly）：样稿面板那种磨砂玻璃，行是圆角块
+   The rail flyouts in classic: the sample's frosted panel glass, rounded rows */
+.ptr-fly.dsh-ch-fly { padding: 6px; border-radius: 22px; background: rgba(30, 30, 37, 0.9); color: #f5f5f7;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.2), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  transform-origin: left top; animation: dsh-pop-in 0.26s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .ptr-fly.dsh-ch-fly { background: rgba(26, 26, 33, 0.56); -webkit-backdrop-filter: blur(20px) saturate(1.7) brightness(0.6); backdrop-filter: blur(20px) saturate(1.7) brightness(0.6); }
+}
+.dsh-ch-fly .ptr-sec { padding: 10px 12px 4px; font: 400 12px/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, 0.5); }
+.dsh-ch-fly .ptr-sec.first { padding-top: 4px; }
+.dsh-ch-fly .ptr-item { height: 38px; padding: 0 40px 0 8px; border-radius: 14px; font: 400 14px/1 var(--font-sans); color: #f5f5f7; transition: background 0.15s; }
+.dsh-ch-fly .ptr-ic { color: rgba(255, 255, 255, 0.78); }
+.dsh-ch-fly .ptr-item kbd, .dsh-ch-fly .ptr-item small { font: 400 12px/1 var(--font-sans); color: rgba(255, 255, 255, 0.46); }
+.dsh-ch-fly .ptr-row.on .ptr-item { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.dsh-ch-fly .ptr-check { color: #9284ff; }
+.dsh-ch-fly .ptr-star { border-radius: 50%; }
+@media (hover: hover) and (pointer: fine) {
+  .dsh-ch-fly .ptr-item:not(:disabled):hover { background: rgba(255, 255, 255, 0.08); }
+  .dsh-ch-fly .ptr-row.on .ptr-item:hover { background: rgba(255, 255, 255, 0.12); }
+}
+@media (prefers-reduced-motion: reduce) { .ptr-fly.dsh-ch-fly { animation: none; } }
+
+/* 收藏画线条（底部浮着）、选中画线的快捷条：2.0 经典版是两条玻璃（ClassicCtx）/ the favourites bar and the drawing quick bar wear glass */
+.dsh-ch .draw-favs.lq, .dsh-ch .draw-fbar.lq { border-radius: 22px; background: none; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--lq-shadow); }
+.dsh-ch .draw-favs.lq { gap: 2px; padding: 4px 5px 4px 3px; }
+.dsh-ch .draw-favs.lq .term-tool-btn { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, 0.78); transition: background 0.15s, color 0.15s; }
+.dsh-ch .draw-favs.lq .term-tool-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.dsh-ch .draw-favs.lq .term-tool-btn.on { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.dsh-ch .draw-favs.lq .draw-favs-grip { color: rgba(255, 255, 255, 0.4); }
+.dsh-ch .draw-fbar.lq { padding: 5px; }
+.dsh-ch .draw-fbar.lq .draw-fbar-btn { height: 34px; min-width: 34px; border-radius: 17px; color: rgba(255, 255, 255, 0.84); transition: background 0.15s, color 0.15s; }
+.dsh-ch .draw-fbar.lq .draw-fbar-btn small { font: 400 12px var(--font-sans); font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.6); }
+@media (hover: hover) { .dsh-ch .draw-fbar.lq .draw-fbar-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; } }
+.dsh-ch .draw-fbar.lq .draw-fbar-sep { background: rgba(255, 255, 255, 0.16); }
+.dsh-ch .draw-fbar.lq .draw-fbar-count { font: 500 12px var(--font-sans); color: rgba(255, 255, 255, 0.6); }
+
 /* 读数：工具条下面一行 / the OHLC readout sits under the strip */
-.dsh-ch .term-status { top: 64px; left: 10px; right: 90px; gap: 2px 10px; font: 400 12px/18px var(--font-sans); color: var(--ink-3); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.dsh-ch .term-status { top: 64px; left: calc(16px + var(--lsw, 0px)); right: 90px; gap: 2px 10px; font: 400 12px/18px var(--font-sans); color: var(--ink-3); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
 .dsh-ch .term-status em { margin: 0 4px 0 10px; color: var(--ink-3); }
 .dsh-ch .term-status-ohlc { color: var(--ink-2) !important; }
 .dsh-ch .term-status-ohlc em:first-child { margin-left: 0; }
-.dsh-ch .term-chart .term-legend.main { top: 90px; }
-.dsh-ch .term-chart.has-status .term-legend.main { top: calc(64px + var(--status-h, 18px) + 6px); }
-.dsh-ch .term-cv.rail-on .term-status, .dsh-ch .term-cv.rail-on .term-chart .term-legend.main { left: 60px; }
+.dsh-ch .term-chart .term-legend.main { top: 90px; left: calc(16px + var(--lsw, 0px)); }
+/* 比 terminal.css 的 .term-chart.has-status .term-legend.main.indl 多一层，免得指标图例顶到工具条下面 / outrank terminal.css so the legend clears the strip */
+.dsh-ch .term-cv .term-chart.has-status .term-legend.main { top: calc(64px + var(--status-h, 18px) + 6px + var(--cmp-h, 0px)); }
+.dsh-ch .term-cv.rail-on .term-status, .dsh-ch .term-cv.rail-on .term-chart .term-legend.main { left: calc(66px + var(--lsw, 0px)); }   /* 画线条出来时读数让到它右边（样稿 66）*/
 
 /* 时间范围 + 坐标设置 / range + scale buttons (.ch-range) */
 .dsh-ch .term-bb-l, .dsh-ch .term-bb-r { display: flex; align-items: center; gap: 2px; }
@@ -225,7 +329,7 @@
 .dsh-ot-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
 .dsh-ot-row.tight { margin-top: 0; }
 .dsh-ot-l { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.dsh-ot .dsh-sgm button { height: 32px; min-width: 0; padding: 0 12px; font-size: 13px; }
+.dsh-ot .dsh-sgm button { height: 28px; min-width: 0; padding: 0 10px; font-size: 12px; }   /* 样稿 .sgm.sm */
 .dsh-ot-stp { display: flex; align-items: center; flex: none; height: 38px; border-radius: 19px; background: var(--tile-2); }
 .dsh-ot-stp button { width: 38px; height: 38px; border-radius: 50%; flex: none; font-size: 18px; line-height: 1; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
 .dsh-ot-stp button:hover { background: var(--tile-3); color: var(--ink); }
@@ -284,7 +388,7 @@
 .dsh-chwl-h { display: flex; align-items: center; height: 30px; margin: 32px 12px 8px; padding: 0 4px 0 6px; font-size: 16px; font-weight: 500; }
 .dsh-ch .dsh-chwl-q, .term-sheet .dsh-chwl-q { position: relative; display: flex; align-items: center; gap: 8px; flex: none; height: 40px; margin: 0 12px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--tile-2, #19191e); cursor: text; }
 .dsh-chwl-q:focus-within { box-shadow: inset 0 0 0 1.5px var(--violet-hi, #9284ff); }
-.dsh-chwl-q svg { position: static; flex: none; width: 16px; height: 16px; color: var(--ink-3); transform: none; }
+.dsh-ch .dsh-chwl-q svg, .term-sheet .dsh-chwl-q svg { position: static; flex: none; width: 16px; height: 16px; color: var(--ink-3); transform: none; }
 .dsh-ch .dsh-chwl-q input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font: 400 14px var(--font-sans); color: var(--ink); }
 .dsh-ch .dsh-chwl-q input:focus { outline: none; box-shadow: none; }
 .dsh-chwl-q input::placeholder { color: var(--ink-3); }
@@ -319,6 +423,9 @@
   .dsh-ch .term-center { grid-template-rows: auto minmax(0, 1fr) 180px; }
   .dsh-ch .dsh-ch-dockw { margin-top: 8px; }
   .dsh-ch-strip .term-tf button { min-width: 30px; padding: 0 6px; }
+  /* 产品多了「布局」和「更多周期」两颗钮，448 宽放不下：30m 和第八个周期收进周期菜单（同手机）
+     Two extra buttons here, so 30m and the 8th interval move into the interval menu (as on phones) */
+  .dsh-ch-strip .term-tf button:nth-of-type(4), .dsh-ch-strip .term-tf button:nth-of-type(8) { display: none; }
   /* 中栏只剩不到五百宽：画线、设置收进「更多」（菜单里都有），时间范围那行能横向滑
      The middle column is under 500px: draw and settings live in More; the range row scrolls */
   .dsh-ch-tl-draw, .dsh-ch-tl-set { display: none; }
@@ -329,6 +436,7 @@
 }
 @media (min-width: 1024px) and (max-height: 880px) {   /* 矮屏：画线条缩一圈 */
   .dsh-ch .term-cv > .term-rail.ptr { width: 40px; padding: 4px 0; gap: 1px; border-radius: 20px; }
+  .dsh-ch-railglass { border-radius: 20px; }
   .dsh-ch .term-cv > .term-rail.ptr .ptr-btn { width: 30px; height: 30px; }
 }
 
@@ -356,12 +464,22 @@
   .dsh-ch-tl-sep { margin: 0 4px; }
   .dsh-ch-strip .term-tf button { min-width: 32px; height: 32px; padding: 0 7px; }
   /* 手机上 30m 和第八个周期让位（样稿藏 30m、1W），都还在周期菜单里 / 30m and the 8th interval stay in the menu */
-  .dsh-ch-strip .term-tf button:nth-child(4), .dsh-ch-strip .term-tf button:nth-child(8) { display: none; }
+  /* 透镜块是 .term-tf 的第一个子元素（<i>），所以按 button 计数 / the lens <i> is the first child, so count buttons */
+  .dsh-ch-strip .term-tf button:nth-of-type(4), .dsh-ch-strip .term-tf button:nth-of-type(8) { display: none; }
   .dsh-ch-tl, .dsh-ch-strip .term-tool-btn { height: 32px; padding: 0 8px; }
+  /* 产品比样稿多一颗「更多周期」小箭头：其余几处各收一点，整条还是一屏放得下，「更多」不被挤出去
+     The product adds the interval chevron, so trim a little elsewhere to keep More on screen */
+  .dsh-ch-strip-in { padding: 0 3px; }
+  .dsh-ch-tl-sep { margin: 0 2px; }
+  .dsh-ch-strip .dsh-ch-ivmore { width: 18px; margin-left: -3px; }
+  .dsh-ch-strip .term-tf button { padding: 0 6px; }
+  .dsh-ch-tl { padding: 0 7px; }
+  .dsh-ch-tl.dsh-ch-tl-type { padding: 0 6px; }
   .dsh-ch-tl > span, .dsh-ch-tl > .dsh-ch-tl-n { display: none; }
-  /* 玻璃工具条里 position: fixed 会相对工具条定位，所以手机上就挂在工具条正下方、和它一样宽 */
-  .dsh-ch-strip .dsh-ch-more { top: calc(100% + 8px); left: 0; right: 0; width: auto; max-width: none; max-height: min(460px, 62vh); transform-origin: top right; }
-  .dsh-ch .term-status { top: 54px; left: 8px; right: 60px; gap: 2px 8px; font-size: 11px; overflow: hidden; flex-wrap: nowrap; }
+  .dsh-ch .term-status { top: 54px; left: calc(10px + var(--lsw, 0px)); right: 60px; gap: 2px 8px; font-size: 11px; overflow: hidden; flex-wrap: nowrap; }
+  .dsh-ch .term-cv.rail-on .term-status, .dsh-ch .term-cv.rail-on .term-chart .term-legend.main { left: calc(60px + var(--lsw, 0px)); }
+  .dsh-ch .term-cv .term-chart.has-status .term-legend.main { top: calc(54px + var(--status-h, 18px) + 4px + var(--cmp-h, 0px)); }
+  .dsh-ch .term-cv:not(.rail-on) .term-chart .term-legend.main { left: calc(10px + var(--lsw, 0px)); }
   .dsh-ch .term-status > span:not(.term-status-ohlc):not(.term-status-ttl) { display: none; }
   .dsh-ch .term-cv > .term-rail.ptr { display: flex; left: 10px; top: 86px; }
   .dsh-ch .dsh-ch-dockw { margin-top: 12px; }
@@ -383,8 +501,8 @@
 
   /* 玻璃买卖条：浮在底栏上面 / the glass trade bar, floating above the tab bar */
   .term-mbar.dsh-ch-tbar { position: fixed; left: 16px; right: 16px; bottom: calc(var(--term-tabbar) + 8px); z-index: 41; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 7px; border: 0; border-radius: 28px;
-    --gl-blur: 3.5px; --gl-dim: 0.68; --gl-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28); }
-  .term-mbar.dsh-ch-tbar button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 48px; padding: 0 12px; border-radius: 24px; background: rgba(255, 255, 255, 0.1); color: #fff; text-align: center; }
+    background: none; --lq-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3); }
+  .term-mbar.dsh-ch-tbar button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 48px; padding: 0 12px; border-radius: 24px; color: #fff; text-align: center; }
   .term-mbar.dsh-ch-tbar small { font-size: 11px; color: rgba(255, 255, 255, 0.66); }
   .term-mbar.dsh-ch-tbar b { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
   .term-mbar.dsh-ch-tbar .sell b { color: #ff907d; }

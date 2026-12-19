@@ -15,7 +15,8 @@ import Ic from '../dash2/Ic'
 import { LEGAL_UPDATED, SUPPORT_EMAIL } from '../../config/site'
 import { localePath } from '../../seo/meta'
 import { FAQ_KEYS } from '../../seo/faqContent'
-import { usePop, usePublicLang } from './PubChrome'
+import { calmNow, usePublicLang } from './PubChrome'
+import { GlassMenuBody, useGlassMenu } from './GlassMenu'
 
 export type LegalKind = 'faq' | 'terms' | 'privacy' | 'risk'
 const KINDS: LegalKind[] = ['faq', 'terms', 'privacy', 'risk']
@@ -32,7 +33,7 @@ const FAQ_GROUPS: { k: string; q: number[] }[] = [
 ]
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
-const calm = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const calm = calmNow
 
 export default function LegalDoc({ kind }: { kind: LegalKind }) {
   const { t, i18n } = useTranslation()
@@ -48,7 +49,7 @@ export default function LegalDoc({ kind }: { kind: LegalKind }) {
   const [pill, setPill] = useState(false)
   const hold = useRef(0)
   const art = useRef<HTMLElement>(null)
-  const pop = usePop()
+  const pop = useGlassMenu({ label: t('msc2.pub.lg.contents'), radius: 28, width: (vw) => Math.min(vw - 24, 360), anchor: 'bc', modal: true })
   useEffect(() => { setAt(0) }, [kind])
   // 窄屏上文档切换条会横向滚动：把当前这一页滚到中间（样稿 legal.js 同样做）
   // on narrow screens the doc switcher scrolls sideways: centre the current doc in it (as the sample does)
@@ -77,7 +78,7 @@ export default function LegalDoc({ kind }: { kind: LegalKind }) {
   }, [heads.length, kind, i18n.language])
 
   const go = (i: number) => {
-    pop.setOpen(false)
+    pop.close()
     const s = document.getElementById(`dsh-lgl-s${i}`)
     if (!s) return
     hold.current = Date.now() + (calm() ? 100 : 900)
@@ -156,21 +157,24 @@ export default function LegalDoc({ kind }: { kind: LegalKind }) {
       </div>
 
       {/* 手机：目录收成底下一颗胶囊 / phone: the contents fold into a bottom pill */}
+      {/* 胶囊 = 样稿 .lg-f（data-lq pill、有弹性）；目录 = 样稿的 LQ.pop（anchor bc、带遮罩）：胶囊自己往上长成面板
+          the pill = the sample's .lg-f (springy glass pill); the contents = the sample's LQ.pop (anchor bc,
+          modal): the pill itself grows up into the panel */}
       <div className={cls('dsh-lgl-fw', pill && 'dsh-on')}>
-        {pop.open && (
-          <div ref={pop.box} className="dsh-lgl-p gl" role="dialog" aria-label={t('msc2.pub.lg.contents')}>
-            {toc('')}
-          </div>
-        )}
+        <GlassMenuBody menu={pop}>
+          <div className="dsh-gmn-pp">{toc('dsh-lgl-pl')}</div>
+        </GlassMenuBody>
         <button
           ref={pop.btn}
           type="button"
-          className="dsh-lgl-f gl"
+          className="dsh-lgl-f"
+          data-lq="pill"
+          data-lq-live=""
           aria-haspopup="dialog"
           aria-expanded={pop.open}
           aria-label={t('msc2.pub.lg.at', { i: at + 1, n: heads.length })}
           tabIndex={pill ? 0 : -1}
-          onClick={() => pop.setOpen((v) => !v)}
+          onClick={pop.toggle}
         >
           <span className="num">{at + 1} / {heads.length}</span>
           <b>{heads[at]}</b>

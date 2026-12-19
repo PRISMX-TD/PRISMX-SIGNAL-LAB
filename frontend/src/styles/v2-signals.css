@@ -69,9 +69,10 @@
 .dsh-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 8px; background: var(--tile-2); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .dsh-res { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 26px; padding: 0 10px 0 8px; border-radius: 9px; font-size: 12px; white-space: nowrap; color: var(--ink-2); background: rgba(255, 255, 255, 0.07); }
 .dsh-res .dsh-i { width: 14px; height: 14px; stroke-width: 2.3; }
-.dsh-res.dsh-tp { color: var(--up); background: var(--up-wash); }
-.dsh-res.dsh-sl { color: var(--down); background: var(--down-wash); }
-.dsh-res.dsh-pend { color: var(--warn); background: var(--warn-wash); }
+/* 色调类带 res- 前缀：.dsh-tp 是交易页根节点（padding-bottom 40px），撞名会把小牌撑成一大块 / prefixed: .dsh-tp is the trade page root */
+.dsh-res.dsh-res-tp { color: var(--up); background: var(--up-wash); }
+.dsh-res.dsh-res-sl { color: var(--down); background: var(--down-wash); }
+.dsh-res.dsh-res-pend { color: var(--warn); background: var(--warn-wash); }
 
 /* 这两页底部没有仪表盘那条信号条（行情图表手机上有自己的买卖条），轻提示的位置跟着往下放 */
 
@@ -554,7 +555,6 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 .dsh-kl-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--ink-3); }
 .dsh-sd-chart { position: relative; }
 .dsh-sd-nowr { margin: 6px 0 4px; font-size: 13px; color: var(--ink-2); }
-.dsh-fmenu { min-width: 240px; }
 .dsh-pop-row[aria-pressed="true"] { background: rgba(146, 132, 255, 0.16); }
 .dsh-pop-row > .dsh-i:last-child { margin-left: auto; color: var(--violet-hi); }
 .dsh-kl-zone { position: absolute; display: none; z-index: 2; pointer-events: none; }
@@ -600,9 +600,13 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 .dsh-g-step h3 + .dsh-gd-run > :first-child { margin-top: 8px; }
 .dsh-gd-text h2 > .dsh-gd-run > * { margin: 0; }
 
-/* 筛选菜单：样稿 v4.css 的 .pp（332 宽、页头带关闭钮、58 高的行、底下一句说明）*/
-/* Filter menu as the sample's .pp: 332 wide, header with close, 58px rows, a note underneath */
-.dsh-pop.dsh-fmenu { width: 332px; min-width: 0; max-width: calc(100vw - 24px); max-height: min(560px, 76vh); padding: 6px; border-radius: 28px; }
+/* 筛选菜单：样稿 v4.css 的 .pp（LQ.pop 的玻璃面板，332 宽、页头带关闭钮、58 高的行、底下一句说明）*/
+/* Filter menu as the sample's .pp inside an LQ.pop glass panel: 332 wide, header with close, 58px rows, a note */
+.dsh-pp { padding: 6px; }
+/* 面板刚从钮里长出来时，里面还映着钮上的字（样稿 .lq-pop-ghost.g-chip）/ the button's label echoed while the panel grows */
+.lq-pop-ghost.dsh-g-chip { display: flex; justify-content: flex-start; gap: 9px; padding: 0 12px 0 14px; font-size: 13px; font-weight: 400; color: #fff; }
+.lq-pop-ghost.dsh-g-chip .dsh-fb-k { color: var(--ink-2); }
+.lq-pop-ghost.dsh-g-chip .dsh-i { width: 16px; height: 16px; color: var(--ink-3); }
 .dsh-pp-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }
 .dsh-pp-head h2 { font-size: 17px; font-weight: 500; }
 .dsh-xbtn { width: 36px; height: 36px; margin: 4px -2px 4px 4px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
@@ -621,9 +625,4 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 .dsh-pp-check { display: grid; flex: none; color: var(--violet-hi); visibility: hidden; }
 .dsh-pp-check .dsh-i { width: 18px; height: 18px; stroke-width: 2.2; }
 .dsh-pp-row[aria-pressed="true"] .dsh-pp-check { visibility: visible; }
-@media (max-width: 760px) {
-  /* 手机上菜单铺满筛选那一行（样稿：屏宽减 24）/ on phones the menu spans the filter row */
-  .dsh-sg-tools { position: relative; }
-  .dsh-sg-tools .dsh-pop-anchor { position: static; }
-  .dsh-sg-tools .dsh-pop-anchor .dsh-pop.dsh-fmenu { top: calc(100% + 8px); left: -4px !important; right: -4px !important; width: auto; max-width: none; }
-}
+

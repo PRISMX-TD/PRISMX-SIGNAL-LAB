@@ -1,7 +1,7 @@
 // 成交量分布（固定范围 / 锚定）的「输入」与「样式」页，照 TradingView FRVP 的设置排布。
 // The volume profile's Inputs and Style tabs, laid out like TradingView's FRVP settings.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import Switch from '../../Switch'
+import Switch from '../../lq/LqSwitch'
 import { AlphaColorPicker } from '../ind/ColorPicker'
 import { type Drawing, type VpLine, type VpOpts, PALETTE, showLabelOf } from './model'
 import { vpOf } from './ext/volume'

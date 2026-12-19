@@ -1,0 +1,1210 @@
+/* eslint-disable */
+// @ts-nocheck
+/* 液态玻璃引擎：从样稿 02 仪表盘样稿/assets/liquid.js 原样移植（版本四「浮层」）。
+   落地时改了四处：动效默认跟随系统「减少动效」；去掉样稿专用的地址参数；DOM 变动后的重扫合并到一次微任务；
+   透镜选中块会自己盯着 aria-pressed / aria-current / aria-checked，React 换了选中项它跟着滑过去；另加 autoLens。
+   Liquid-glass engine ported verbatim from the sample. Changes: motion follows the OS setting; no sample-only URL
+   params; DOM rescans coalesced into one microtask; lenses watch aria state so React-driven selection slides; autoLens. */
+/* ══════════════════════════════════════════════════════════════════════════
+   液态玻璃 · 第三轮（版本四用）
+
+   和上一轮的 glass.js 比，换了三样东西：
+   1. 折射用的位移图不再「按这块玻璃的尺寸画一整张」，而是拆成四个角、四条边。
+      玻璃变大变小时只挪这八块的位置、不重画，所以变形的每一帧边缘的弯折都是对的
+      ——菜单从按钮里长出来、下单条展开成面板，靠的就是这个。
+   2. 控件平时是实心的，按住才浮起来变成一颗透镜（开关、滑杆、分段选中块、滑动确认）。
+   3. 按钮有弹性：悬停微微鼓起，按下更鼓，拖着走会被拉长，松手弹回。
+
+   折射仍然只有 Chromium 内核能显示（SVG 滤镜挂在 backdrop-filter 上）；
+   Safari / Firefox 自动退回「模糊 + 高光描边」，交互和变形照常。地址带 lg=0 可强制看降级。
+
+   用法：
+     <div data-lq="bar">…</div>                标记一块玻璃，LQ.mount() 接管
+     LQ.auto('.btn.primary', 'pill', {…})      之后才出现的元素，按选择器自动接管
+     LQ.lens(track, { items: 'a' })            透镜选中块
+     LQ.toggle(el, { onChange })               开关
+     LQ.slider(el, { min, max, step, value })  滑杆
+     LQ.confirm(el, { onConfirm })             滑动确认
+     LQ.pop({ trigger, render, … })            从触发它的那块玻璃里长出来的面板
+   ══════════════════════════════════════════════════════════════════════════ */
+(function (g) {
+  'use strict';
+  var doc = document, root = doc.documentElement;
+  var NS = 'http://www.w3.org/2000/svg', XL = 'http://www.w3.org/1999/xlink';
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smooth(a, b, t) { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function now() { return g.performance && performance.now ? performance.now() : Date.now(); }
+  function val(v, arg) { return typeof v === 'function' ? v(arg) : v; }
+
+  var ua = navigator.userAgent, cr = /Chrom(?:e|ium)\/(\d+)/.exec(ua);
+  var REFRACT = !!cr && Number(cr[1]) >= 76 && !/Firefox\/|CriOS\/|FxiOS\//.test(ua)
+    && !!(g.CSS && CSS.supports && CSS.supports('backdrop-filter', 'blur(1px)'));
+  
+
+  /* 动效：这份样稿就是拿来看动效的，所以默认播放。系统开着「减少动效」时页面上会说明，并给一个一键关掉的开关；
+     地址里带 motion=0 / motion=1 也行。选过之后记在本机，几个版本通用。真正落地时要反过来：默认跟随系统。 */
+  var SYS_CALM = !!(g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)').matches), MPREF = null, mq = null;
+  var CALM = false;
+  try { CALM = g.localStorage.getItem('sl-motion') === '0'; } catch (e) { CALM = false; }   // 2.0：默认播放，偏好里可关 / plays by default; off in preferences
+  function chooseMotion(on) {
+    var v = on ? '1' : '0', kept = false;
+    try { g.localStorage.setItem('sl-motion', v); kept = g.localStorage.getItem('sl-motion') === v; } catch (e) { kept = false; }
+    if (!kept || mq) {   /* 记不住（有的浏览器不让本地文件存东西）就写进地址里 */
+      var h = (g.location.hash || '').replace(/^#/, '').split('&').filter(function (p) { return p && !/^motion=/.test(p); });
+      h.push('motion=' + v);
+      g.location.hash = h.join('&');
+    }
+    if (on === CALM) g.location.reload();
+  }
+  root.classList.add(REFRACT ? 'lq-refract' : 'lq-flat');
+  root.classList.toggle('motion-ok', !CALM);
+  root.classList.toggle('lq-calm', CALM);
+
+  /* 每种玻璃件的光学参数：bezel 弧面宽度（px），depth 边缘最大位移（px），mag 中央放大，
+     disp 色散（蓝光比红光多弯多少；要多算两遍，只给小件用），tone 透过它看到的东西染上的颜色 */
+  var PRESETS = {
+    bar: { bezel: 20, depth: 24, mag: 0, disp: 0.05 },
+    pill: { bezel: 14, depth: 15, mag: 0, disp: 0.06 },
+    panel: { bezel: 22, depth: 20, mag: 0, disp: 0, pad: 0 },
+    tip: { bezel: 12, depth: 12, mag: 0, disp: 0.05 },
+    lens: { bezel: 9, depth: 7, mag: 0.08, disp: 0, curve: 4, pad: 2, tone: [0.9, 0.86, 1] },   // 压在字和图标上：只有最外面一圈在弯，中间是干净的放大；不做色散。整颗都弯的话，图标和字会被甩成一团
+    knob: { bezel: 999, depth: 11, mag: 0.16, disp: 0.06, pad: 0 },
+    nub: { bezel: 999, depth: 5, mag: 0.12, disp: 0.03, pad: 0 }   // 压在一条细轨道上的小滑块：弯得太狠，轨道会在里面裂成两道，所以收着点
+  };
+
+  /* ───────── 一个共用的动画循环 ───────── */
+  var tasks = [], rafId = 0, lastT = 0;
+  /* 慢放：地址带 slow=4 就把所有弹簧放慢 4 倍（变形、透镜、按钮的弹性都跟着慢），方便看清楚中间过程 */
+  var SLOW = 1;
+  function frame(t) {
+    rafId = 0;
+    var dt = (lastT ? Math.min(0.034, (t - lastT) / 1000) : 0.016) / SLOW;
+    lastT = t;
+    for (var i = tasks.length - 1; i >= 0; i--) {
+      var keep = false;
+      try { keep = tasks[i](dt, t); } catch (e) { console.error(e); }
+      if (!keep) tasks.splice(i, 1);
+    }
+    if (tasks.length) rafId = g.requestAnimationFrame(frame); else lastT = 0;
+  }
+  function run(fn) { if (tasks.indexOf(fn) < 0) tasks.push(fn); if (!rafId) rafId = g.requestAnimationFrame(frame); }
+
+  /* 弹簧：w 是快慢（弧度 / 秒），z 是阻尼比（1 = 不回弹，越小弹得越多）。用解析解算，掉帧也不会炸 */
+  function Spring(x, w, z, eps) { this.x = this.to = x || 0; this.v = 0; this.w = w || 16; this.z = z == null ? 1 : z; this.eps = eps || 0.001; }
+  Spring.prototype.step = function (dt) {
+    if (CALM) { this.x = this.to; this.v = 0; return false; }
+    var w = this.w, z = this.z, x0 = this.x - this.to, v0 = this.v, e, B;
+    if (z < 0.999) {
+      var wd = w * Math.sqrt(1 - z * z), c = Math.cos(wd * dt), s = Math.sin(wd * dt);
+      e = Math.exp(-z * w * dt); B = (v0 + z * w * x0) / wd;
+      this.x = this.to + e * (x0 * c + B * s);
+      this.v = e * ((B * wd - z * w * x0) * c - (x0 * wd + z * w * B) * s);
+    } else {
+      e = Math.exp(-w * dt); B = v0 + w * x0;
+      this.x = this.to + e * (x0 + B * dt);
+      this.v = e * (v0 - w * B * dt);
+    }
+    if (Math.abs(this.x - this.to) < this.eps && Math.abs(this.v) < this.eps * 30) { this.x = this.to; this.v = 0; return false; }
+    return true;
+  };
+  Spring.prototype.snap = function (v) { this.x = this.to = v; this.v = 0; };
+  Spring.prototype.tune = function (w, z) { this.w = w; this.z = z; };
+
+  /* ───────── 折射曲线：凸面（超椭圆）玻璃边缘，从外沿 t=0 到平顶 t=1 的位移量 ─────────
+     p 是超椭圆的指数：2 是正圆弧（整圈都在弯，像一颗水滴），4 是方圆（只有最外沿几个像素在弯）。折射率 1.5。 */
+  function makeLUT(p) {
+    var N = 256, out = new Float32Array(N), ior = 1.5, thick = 1.15, base = 0.34, max = 0, i;
+    for (i = 0; i < N; i++) {
+      var t = (i + 0.5) / N, u = 1 - t, up = Math.pow(u, p);
+      var f = Math.pow(1 - up, 1 / p);
+      var slope = Math.pow(u, p - 1) / Math.pow(1 - up, (p - 1) / p) * thick;
+      var a1 = Math.atan(slope), a2 = Math.asin(Math.sin(a1) / ior);
+      out[i] = (f * thick + base) * Math.tan(a1 - a2);
+      if (out[i] > max) max = out[i];
+    }
+    for (i = 0; i < N; i++) out[i] /= max;
+    return out;
+  }
+  var CURVE = 3, LUTS = {};
+  function lutFor(p) { p = p || CURVE; return LUTS[p] || (LUTS[p] = makeLUT(p)); }
+
+  /* ───────── 位移图的零件：四个角、四条边（R 通道存横向、G 通道存纵向，128 = 不动）─────────
+     角块画的是「这个角附近真实的折射场」，边条只有一个像素宽、沿着边拉长。玻璃改尺寸时只要挪它们的位置。 */
+  var TILES = {}, RAMPS = null, NAMES = ['t', 'b', 'l', 'r', 'tl', 'tr', 'bl', 'br'];
+  /* 这些小图只跟圆角、边宽、曲线有关，每一页算出来都一样。样稿每换一页是一份新文档，所以算过的存在这次会话里，下一页直接拿；
+     画的时候用不走显卡的画布（willReadFrequently）：走显卡的话每转一张 PNG 都要从显卡读回一次，一页一百多张要 150–200 毫秒，换页就卡在这里。 */
+  var STORE_KEY = 'lq-maps-1', store = null, storeT = 0;
+  function saved() { if (!store) { try { store = JSON.parse(g.sessionStorage.getItem(STORE_KEY)) || {}; } catch (e) { store = {}; } } return store; }
+  function keep(key, val) { saved()[key] = val; if (storeT) return; storeT = setTimeout(function () { storeT = 0; try { g.sessionStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }, 300); }
+  function png(w, h, fn) {
+    var c = doc.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d', { willReadFrequently: true }), img = ctx.createImageData(w, h), d = img.data, k = 0;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++, k += 4) { var f = fn(x, y); d[k] = 128 + f[0] * 127; d[k + 1] = 128 + f[1] * 127; d[k + 2] = 128; d[k + 3] = 255; }
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL('image/png');
+  }
+  function preload(urls, done) {
+    var left = urls.length;
+    function one() { if (--left === 0) done(); }
+    urls.forEach(function (u) { var im = new Image(); im.onload = im.onerror = one; im.src = u; });
+  }
+  function makeTiles(r, b, curve) {
+    curve = curve || CURVE;
+    var key = r + '/' + b + '/' + curve;
+    if (TILES[key]) return TILES[key];
+    var c = Math.max(r, b), n = c + 1, LUT = lutFor(curve), N = LUT.length;
+    function prof(d) { return d < 0 || d >= b ? 0 : LUT[Math.min(N - 1, (d / b * N) | 0)]; }
+    function corner(x, y) {   // x、y：到左边、上边的距离。返回这一点的取样偏移（往玻璃里面取）
+      var qx = r - x, qy = r - y, m;
+      if (qx > 0 && qy > 0) { var l = Math.sqrt(qx * qx + qy * qy) || 1; m = prof(r - l); return [qx / l * m, qy / l * m]; }
+      if (x < y) return [prof(x), 0];
+      return [0, prof(y)];
+    }
+    var had = saved()['t' + key];
+    var T = TILES[key] = { key: key, r: r, b: b, c: c, n: n, ready: false, wait: [], url: had || {
+      tl: png(n, n, function (x, y) { return corner(x + 0.5, y + 0.5); }),
+      tr: png(n, n, function (x, y) { var f = corner(n - x - 0.5, y + 0.5); return [-f[0], f[1]]; }),
+      bl: png(n, n, function (x, y) { var f = corner(x + 0.5, n - y - 0.5); return [f[0], -f[1]]; }),
+      br: png(n, n, function (x, y) { var f = corner(n - x - 0.5, n - y - 0.5); return [-f[0], -f[1]]; }),
+      t: png(1, b, function (x, y) { return [0, prof(y + 0.5)]; }),
+      b: png(1, b, function (x, y) { return [0, -prof(b - y - 0.5)]; }),
+      l: png(b, 1, function (x) { return [prof(x + 0.5), 0]; }),
+      r: png(b, 1, function (x) { return [-prof(b - x - 0.5), 0]; })
+    } };
+    if (!had) keep('t' + key, T.url);
+    preload(NAMES.map(function (nm) { return T.url[nm]; }), function () { T.ready = true; var w = T.wait; T.wait = []; w.forEach(function (fn) { fn(); }); });
+    return T;
+  }
+  /* 中央放大用的两条渐变（从 255 匀速降到 0）：拉到多大都还是一条直线，放大多少交给滤镜里的系数去调 */
+  function ramps() {
+    if (!RAMPS) {
+      var had = saved().ramps;
+      RAMPS = { ready: false, wait: [], x: had ? had.x : png(256, 1, function (x) { return [(127 - x) / 127, 0]; }), y: had ? had.y : png(1, 256, function (x, y) { return [0, (127 - y) / 127]; }) };
+      if (!had) keep('ramps', { x: RAMPS.x, y: RAMPS.y });
+      preload([RAMPS.x, RAMPS.y], function () { RAMPS.ready = true; var w = RAMPS.wait; RAMPS.wait = []; w.forEach(function (fn) { fn(); }); });
+    }
+    return RAMPS;
+  }
+  function whenReady(res, fn) { if (res.ready) fn(); else res.wait.push(fn); }
+
+  /* ───────── 每块玻璃一个滤镜 ───────── */
+  var svg = null, seq = 0, items = [], byEl = g.WeakMap ? new WeakMap() : null, ro = null;
+  function sv(tag, attrs, parent) {
+    var n = doc.createElementNS(NS, tag);
+    if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function href(n, url) { n.setAttribute('href', url); n.setAttributeNS(XL, 'xlink:href', url); }
+  function ensureSvg() {
+    if (svg) return;
+    svg = sv('svg', { 'aria-hidden': 'true', 'class': 'lq-defs' });
+    svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+    doc.body.appendChild(svg);
+  }
+  /* 旧内核（Chrome 87 / Safari 13 及更早）不认 :where()，v2-liquid.css 里「.lq 默认 position: relative」那一条整条失效，
+     玻璃体就会按外层定位、盖住一大片。只在这些内核上逐个补：静态定位的改成 relative。
+     Old engines drop the :where() rule that makes .lq position:relative; patch static elements one by one there only. */
+  var WHERE = false;
+  try { WHERE = !!(g.CSS && CSS.supports && CSS.supports('selector(:where(a))')); } catch (e) { WHERE = false; }
+  function unstatic(el) { if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; }
+  function radiusOf(el, w, h) {
+    var v = getComputedStyle(el).borderTopLeftRadius || '0', n = parseFloat(v) || 0;
+    if (v.indexOf('%') > 0) n = Math.min(w, h) * n / 100;
+    return Math.min(n, w / 2, h / 2);
+  }
+  function optsOf(el) {
+    var p = PRESETS[el.getAttribute('data-lq')] || PRESETS.pill;
+    var o = { bezel: p.bezel, depth: p.depth, mag: p.mag || 0, disp: p.disp || 0, curve: p.curve || CURVE, pad: p.pad, tone: p.tone || null };
+    ['bezel', 'depth', 'mag', 'disp', 'curve', 'pad'].forEach(function (key) { var a = el.getAttribute('data-lq-' + key); if (a != null && a !== '') o[key] = Number(a); });
+    return o;
+  }
+  /* 先柔化、再折射：反过来的话，边缘那一圈弯曲会被后面的模糊抹平，看上去就只是一块毛玻璃 */
+  function chain(st) { return 'blur(var(--lq-blur, 8px)) url(#' + st.id + ') saturate(var(--lq-sat, 1.7)) brightness(var(--lq-dim, 1))'; }
+  var KEEP = ['1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0', '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0', '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0'];
+  function buildFilter(st) {
+    ensureSvg();
+    var o = st.o, split = o.disp > 0, n = split ? 3 : 1, i;
+    st.id = 'lq-' + (++seq);
+    var f = st.filter = sv('filter', { id: st.id, 'color-interpolation-filters': 'sRGB', filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', x: 0, y: 0, width: 1, height: 1 });
+    sv('feFlood', { 'flood-color': '#808080', 'flood-opacity': 1, result: 'n' }, f);
+    st.imgs = NAMES.map(function (nm) { return sv('feImage', { preserveAspectRatio: 'none', result: nm, x: 0, y: 0, width: 1, height: 1 }, f); });
+    var mg = sv('feMerge', { result: 'map' }, f);
+    sv('feMergeNode', { 'in': 'n' }, mg);
+    NAMES.forEach(function (nm) { sv('feMergeNode', { 'in': nm }, mg); });
+    if (o.mag) {
+      st.rx = sv('feImage', { preserveAspectRatio: 'none', result: 'rx', x: 0, y: 0, width: 1, height: 1 }, f);
+      st.ry = sv('feImage', { preserveAspectRatio: 'none', result: 'ry', x: 0, y: 0, width: 1, height: 1 }, f);
+      sv('feComposite', { 'in': 'rx', in2: 'ry', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: -0.5, result: 'rr' }, f);
+      st.mcm = sv('feColorMatrix', { 'in': 'rr', type: 'matrix', values: '1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0', result: 'mg' }, f);
+    }
+    st.disp = []; st.mix = [];
+    for (i = 0; i < n; i++) {
+      if (o.mag) st.mix.push(sv('feComposite', { 'in': 'map', in2: 'mg', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: -0.5, result: 'm' + i }, f));
+      st.disp.push(sv('feDisplacementMap', { 'in': 'SourceGraphic', in2: o.mag ? 'm' + i : 'map', xChannelSelector: 'R', yChannelSelector: 'G', scale: 0, result: 'd' + i }, f));
+      if (split) sv('feColorMatrix', { 'in': 'd' + i, type: 'matrix', values: KEEP[i], result: 'c' + i }, f);
+    }
+    if (split) {   /* 色散：红、绿、蓝各弯一次（蓝弯得最多），再叠回去，边缘就有一圈很细的彩边 */
+      sv('feBlend', { 'in': 'c0', in2: 'c1', mode: 'screen', result: 'rg' }, f);
+      sv('feBlend', { 'in': 'rg', in2: 'c2', mode: 'screen', result: 'out' }, f);
+    }
+    if (o.tone) sv('feColorMatrix', { type: 'matrix', values: o.tone[0] + ' 0 0 0 0 0 ' + o.tone[1] + ' 0 0 0 0 0 ' + o.tone[2] + ' 0 0 0 0 0 1 0' }, f);
+    svg.appendChild(f);
+  }
+  function put(n, x, y, w, h) {
+    n.setAttribute('x', x.toFixed(2)); n.setAttribute('y', y.toFixed(2));
+    n.setAttribute('width', Math.max(0.01, w).toFixed(2)); n.setAttribute('height', Math.max(0.01, h).toFixed(2));
+  }
+  /* 把八块零件摆到当前尺寸上。只改属性，不画图，所以每一帧都能跑 */
+  function layout(st, w, h, r) {
+    var T = st.tile;
+    st.w = w; st.h = h; st.r = r;
+    if (!T || !(w > 0) || !(h > 0)) return;
+    var o = st.o, P = padOf(st), hw = w / 2, hh = h / 2, i, gi;
+    r = Math.min(r, hw, hh);
+    var k = T.r > 0 ? r / T.r : 1;
+    if (!(k > 0)) k = 1;
+    k = Math.min(k, hw / T.c, hh / T.c);   // 玻璃比角块还小的时候整体缩一缩，四个角才不会叠在一起
+    var cs = T.n * k, bs = T.b * k, W = w + 2 * P, H = h + 2 * P, I = st.imgs;
+    st.filter.setAttribute('width', W.toFixed(2)); st.filter.setAttribute('height', H.toFixed(2));
+    put(I[0], P, P, w, bs); put(I[1], P, P + h - bs, w, bs); put(I[2], P, P, bs, h); put(I[3], P + w - bs, P, bs, h);
+    put(I[4], P, P, cs, cs); put(I[5], P + w - cs, P, cs, cs); put(I[6], P, P + h - cs, cs, cs); put(I[7], P + w - cs, P + h - cs, cs, cs);
+    var D = o.depth * LQ.strength * Math.min(1, Math.max(0.35, k)), n = st.disp.length;
+    if (o.mag) {
+      put(st.rx, 0, 0, W, H); put(st.ry, 0, 0, W, H);
+      var S = 2 * D * (1 + o.disp) + o.mag * Math.max(W, H), aX = o.mag * W / S, aY = o.mag * H / S;
+      st.mcm.setAttribute('values', aX.toFixed(5) + ' 0 0 0 ' + (0.5 - 0.5 * aX).toFixed(5) + ' 0 ' + aY.toFixed(5) + ' 0 0 ' + (0.5 - 0.5 * aY).toFixed(5) + ' 0 0 1 0 0 0 0 0 1 0');
+      for (i = 0; i < n; i++) {
+        gi = n > 1 ? 1 + (i - 1) * o.disp : 1;
+        var kA = 2 * D * gi / S;
+        st.mix[i].setAttribute('k2', kA.toFixed(5)); st.mix[i].setAttribute('k4', (-0.5 * kA).toFixed(5));
+        st.disp[i].setAttribute('scale', S.toFixed(2));
+      }
+    } else {
+      for (i = 0; i < n; i++) { gi = n > 1 ? 1 + (i - 1) * o.disp : 1; st.disp[i].setAttribute('scale', (2 * D * gi).toFixed(2)); }
+    }
+    if (st.cr !== r) {   /* 玻璃体比可见形状大出 pad 一圈（模糊要从外面取像素），再裁回圆角形状 */
+      st.cr = r;
+      var clip = 'inset(' + P + 'px round ' + r.toFixed(2) + 'px)';
+      st.body.style.webkitClipPath = clip; st.body.style.clipPath = clip;
+    }
+  }
+  /* 圆角或弧面宽度变了才需要换一套零件（很小的几张图）；换好之前先把旧的缩放着用 */
+  function retile(st, r, b) {
+    var T = makeTiles(r, b, st.o.curve);
+    if (T === st.tile) { st.want = null; return; }
+    if (T === st.want) return;
+    st.want = T;
+    function go() {
+      if (st.want !== T) return;
+      st.want = null; st.tile = T;
+      NAMES.forEach(function (nm, i) { href(st.imgs[i], T.url[nm]); });
+      if (st.o.mag) { href(st.rx, RAMPS.x); href(st.ry, RAMPS.y); }
+      layout(st, st.w, st.h, st.r);
+      if (!st.on) { st.on = true; st.body.style.webkitBackdropFilter = chain(st); st.body.style.backdropFilter = chain(st); }
+    }
+    whenReady(T, function () { if (st.o.mag) whenReady(ramps(), go); else go(); });
+  }
+  function want(st) {
+    var hw = st.w / 2, hh = st.h / 2;
+    return { r: Math.max(1, Math.round(Math.min(st.r, hw, hh))), b: Math.max(1, Math.round(Math.min(st.o.bezel, hw, hh))) };
+  }
+  function settle(st) {
+    st.timer = 0;
+    if (!st.filter || st.lock || !(st.w > 0) || !(st.h > 0) || !st.el.isConnected) return;
+    var q = want(st);
+    retile(st, q.r, q.b);
+  }
+  /* 玻璃体要比看得见的形状大出一圈（模糊得从外面取像素），大多少看这块玻璃的模糊半径；第一次真正要用的时候才去读样式 */
+  function padOf(st) {
+    if (st.pad < 0) {
+      var blur = parseFloat(getComputedStyle(st.el).getPropertyValue('--lq-blur')) || 0, s = st.body.style;
+      st.pad = Math.ceil(blur * 2.5);
+      s.left = s.top = s.right = s.bottom = -st.pad + 'px';
+    }
+    return st.pad;
+  }
+  function measure(st, w, h) {
+    if (!st.filter) return;
+    var el = st.el;
+    if (w == null) { w = el.offsetWidth; h = el.offsetHeight; }
+    if (!(w > 0) || !(h > 0)) { st.w = st.h = 0; return; }
+    var r = radiusOf(el, w, h);
+    if (!st.tile && !st.want) { st.w = w; st.h = h; st.r = r; var q = want(st); retile(st, q.r, q.b); return; }
+    layout(st, w, h, r);
+    if (!st.lock) { clearTimeout(st.timer); st.timer = setTimeout(function () { settle(st); }, 160); }
+  }
+  function apply(el, variant) {
+    if (!el || el.nodeType !== 1) return null;
+    var st = byEl && byEl.get(el);
+    if (st) return st;
+    if (variant && !el.hasAttribute('data-lq')) el.setAttribute('data-lq', variant);
+    el.classList.add('lq');
+    if (!WHERE) unstatic(el);
+    var body = doc.createElement('i'), spec = doc.createElement('i');
+    body.className = 'lq-b'; spec.className = 'lq-s';
+    body.setAttribute('aria-hidden', 'true'); spec.setAttribute('aria-hidden', 'true');
+    el.insertBefore(spec, el.firstChild); el.insertBefore(body, spec);
+    st = { el: el, body: body, spec: spec, o: optsOf(el), w: 0, h: 0, r: 0, cr: -1, pad: 0, tile: null, want: null, on: false, lock: false, timer: 0, filter: null };
+    if (byEl) byEl.set(el, st);
+    items.push(st);
+    if (REFRACT && el.getAttribute('data-lq-refract') !== '0') {
+      st.pad = st.o.pad != null ? st.o.pad : -1;   // -1：还没读样式，见 padOf
+      if (st.pad >= 0) body.style.left = body.style.top = body.style.right = body.style.bottom = -st.pad + 'px';
+      buildFilter(st);
+      if (g.ResizeObserver) {
+        if (!ro) ro = new ResizeObserver(function (list) {
+          list.forEach(function (en) {
+            var s = byEl.get(en.target);
+            if (!s) return;
+            var bb = en.borderBoxSize && en.borderBoxSize[0];
+            if (bb) measure(s, bb.inlineSize, bb.blockSize); else measure(s);
+          });
+        });
+        ro.observe(el);   // 第一次量尺寸就交给它的头一次回调：那时整页已经排好版，而且还在同一帧、画出来之前
+      } else measure(st);
+      /* 以前这里每接管一块玻璃就当场读一次样式、量一次宽高。读这两样会逼浏览器立刻把整页的样式和排版算完，
+         而前面刚插了节点、改了样式——一页二十来块玻璃就是连着重排二十来遍，换页、切标签的时候尤其重。 */
+    }
+    return st;
+  }
+  function prune() {
+    items = items.filter(function (st) {
+      if (st.el.isConnected) return true;
+      if (st.filter && st.filter.parentNode) st.filter.parentNode.removeChild(st.filter);
+      if (ro) ro.unobserve(st.el);
+      return false;
+    });
+  }
+  function ghosted(el) { return !!(el.closest && el.closest('.lq-pop-ghost')); }
+  function mount(scope) { [].forEach.call((scope || doc).querySelectorAll('[data-lq]'), function (el) { if (!ghosted(el)) apply(el); }); }
+
+  /* 之后才渲染出来的元素（下单按钮每次切品种都会重画）：登记选择器，出现就接管 */
+  var autos = [], mo = null;
+  function repair() { items.forEach(function (st) { if (st.el.isConnected && st.body.parentNode !== st.el) { st.el.insertBefore(st.spec, st.el.firstChild); st.el.insertBefore(st.body, st.spec); } }); }
+  /* 在 root（整页，或刚插进来的一棵子树，连它自己算上）里找 sel / every match of sel in root, root itself included */
+  function each(root, sel, fn) {
+    if (root !== doc && root.matches && root.matches(sel)) fn(root);
+    [].forEach.call(root.querySelectorAll(sel), fn);
+  }
+  /* 只扫刚插进来的子树，不再每次整页查一遍：报价每秒重画几行，整页十几个选择器查下来也要好几毫秒。
+     整页扫描改成空闲时补一次（兜住「元素没新增、只是后来才加上类名」这种少见情况）。
+     Scan only the subtrees just added instead of the whole page per mutation (live quotes re-render rows every
+     second); a whole-page pass still runs when the browser is idle, to catch a class added later without a node add. */
+  function scanIn(root) {
+    autos.forEach(function (a) {
+      each(root, a.sel, function (el) {
+        if (byEl.get(el) || ghosted(el)) return;
+        if (a.attrs) for (var key in a.attrs) el.setAttribute(key, a.attrs[key]);
+        apply(el, a.variant);
+      });
+    });
+    marks.forEach(function (a) { each(root, a.sel, function (el) { for (var key in a.attrs) if (!el.hasAttribute(key)) el.setAttribute(key, a.attrs[key]); }); });
+    lensAutos.forEach(function (a) {
+      each(root, a.sel, function (el) {
+        if (el._lqLens || ghosted(el) || !el.isConnected) return;
+        el._lqLens = new Lens(el, typeof a.o === 'function' ? a.o(el) : a.o);
+      });
+    });
+    each(root, '[data-lq]', function (el) { if (!ghosted(el)) apply(el); });
+  }
+  function scan(roots, removed) {
+    if (!roots) { fullT = 0; repair(); scanIn(doc); prune(); return; }
+    if (removed) repair();
+    for (var i = 0; i < roots.length; i++) if (roots[i].isConnected) scanIn(roots[i]);
+    if (removed) prune();
+    idleFull();
+  }
+  var fullT = 0;
+  function idleFull() {
+    if (fullT) return;
+    var ric = g.requestIdleCallback;
+    /* 最多一秒半补扫一次 / at most one whole-page pass per 1.5 s */
+    fullT = setTimeout(function () { if (ric) ric(function () { scan(); }, { timeout: 2000 }); else scan(); }, 1500);
+  }
+  var lensAutos = [], marks = [];
+  /* 只加属性、不做成玻璃（比如给普通按钮加上弹性 data-lq-live）/ add attributes only, no glass */
+  function mark(sel, attrs) { marks.push({ sel: sel, attrs: attrs }); watch(); scan(); }
+  function autoLens(sel, o) { lensAutos.push({ sel: sel, o: o || {} }); watch(); scan(); }
+  function watch() {
+    if (mo || !g.MutationObserver) return;
+    /* 变动回调在浏览器画下一帧之前就会跑，所以新出现的按钮不会「先没玻璃、后有玻璃」地闪一下；走势图自己每秒重画，不用管 */
+    mo = new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var rec = list[i], t = rec.target, a = rec.addedNodes, r = rec.removedNodes, j;
+        if (!a.length && !r.length) continue;
+        if (t.closest && t.closest('.chart, .lq-defs, .tv-lightweight-charts, [data-lq-skip], .lq-b, .lq-s')) continue;
+        /* 只换了文字（每秒跳动的报价）不用管；有元素进来才扫那一棵子树，有元素被拿走才清点 */
+        for (j = 0; j < a.length; j++) {
+          var n = a[j];
+          if (n.nodeType !== 1 || n.classList.contains('lq-b') || n.classList.contains('lq-s') || n.classList.contains('lq-thumb')) continue;
+          later(n);
+        }
+        if (!gone) for (j = 0; j < r.length; j++) if (r[j].nodeType === 1) { gone = true; later(null); break; }
+      }
+    });
+    mo.observe(doc.body, { childList: true, subtree: true });
+  }
+  var queued = false, pend = [], gone = false;
+  function later(n) {
+    if (n && pend.length <= 60) pend.push(n);
+    if (queued) return;
+    queued = true;
+    Promise.resolve().then(function () {
+      queued = false;
+      var list = pend, rm = gone; pend = []; gone = false;
+      if (list.length > 60) { scan(); return; }   // 一次插进来太多（换页）：整页扫一遍更省 / a whole page swap: one full pass is cheaper
+      /* 去掉被别的根包住的子树 / drop roots nested inside another root */
+      var roots = list.filter(function (x, i) { for (var k = 0; k < list.length; k++) if (k !== i && list[k] !== x && list[k].contains(x)) return false; return list.indexOf(x) === i; });
+      scan(roots, rm);
+    });
+  }
+  function auto(sel, variant, attrs) { autos.push({ sel: sel, variant: variant, attrs: attrs }); watch(); scan(); }
+  function refreshAll() { items.forEach(function (st) { if (st.filter) { st.o = optsOf(st.el); measure(st); } }); }
+  /* 变形开始前先把「最终形状」的零件备好并锁住：过程中只缩放，不来回换图 */
+  function pretile(el, r, w, h) {
+    var st = byEl && byEl.get(el);
+    if (!st || !st.filter) return;
+    st.lock = true;
+    clearTimeout(st.timer);
+    retile(st, Math.max(1, Math.round(r)), Math.max(1, Math.round(Math.min(st.o.bezel, w / 2, h / 2))));
+  }
+
+  /* ───────── 高光：鼠标移动、页面滚动、手机倾斜时，边缘的亮点跟着慢慢走 ───────── */
+  var light = { cur: 0, to: 0, px: 0, sc: 0, tilt: 0, on: false };
+  function lightTick() {
+    light.cur += (light.to - light.cur) * 0.12;
+    root.style.setProperty('--lq-a', light.cur.toFixed(2) + 'deg');
+    root.style.setProperty('--lq-x', (light.cur * 0.72).toFixed(2));
+    if (Math.abs(light.to - light.cur) > 0.15) return true;
+    light.on = false;
+    return false;
+  }
+  function lightAim() { light.to = light.px + light.sc + light.tilt; if (!light.on) { light.on = true; run(lightTick); } }
+  if (!CALM) {
+    doc.addEventListener('pointermove', function (e) { if (e.pointerType === 'touch') return; light.px = (e.clientX / g.innerWidth - 0.5) * 50; lightAim(); }, { passive: true });
+    g.addEventListener('scroll', function () { light.sc = Math.sin((g.pageYOffset || 0) / 420) * 18; lightAim(); }, { passive: true });
+    /* 安卓上不用授权就能读到倾斜角；iOS 要先弹窗授权，样稿里不去打扰。这一条没在真机上验证过 */
+    if (g.DeviceOrientationEvent && typeof g.DeviceOrientationEvent.requestPermission !== 'function') {
+      g.addEventListener('deviceorientation', function (e) { if (e.gamma == null) return; light.tilt = clamp(e.gamma, -40, 40) * 0.9; lightAim(); }, { passive: true });
+    }
+  }
+
+  /* ───────── 有弹性的按钮（标了 data-lq-live）─────────
+     悬停：微微鼓起，宽和高各用一根快慢不同的弹簧，所以会像水滴一样晃一下；
+     按下：鼓得更多，落点泛起一团光；按住拖走：跟着手指走一小段、沿拖的方向被拉长；松手：弹回去。 */
+  var lives = g.WeakMap ? new WeakMap() : null, pressed = null;
+  function Live(el) {
+    var self = this;
+    this.el = el; this.hover = false; this.down = null;
+    this.sx = new Spring(1, 17, 0.42, 0.0004); this.sy = new Spring(1, 12, 0.34, 0.0004);
+    this.tx = new Spring(0, 34, 1, 0.02); this.ty = new Spring(0, 34, 1, 0.02);
+    this.tick = function (dt) { var a = self.sx.step(dt), b = self.sy.step(dt), c = self.tx.step(dt), d = self.ty.step(dt); self.paint(); return a || b || c || d; };
+  }
+  Live.prototype.mode = function (m) {
+    if (m === 'press') { this.sx.tune(16, 0.6); this.sy.tune(16, 0.6); this.tx.tune(34, 1); this.ty.tune(34, 1); }
+    else if (m === 'release') { this.sx.tune(12.6, 0.58); this.sy.tune(11, 0.5); this.tx.tune(12.6, 0.58); this.ty.tune(12.6, 0.58); }
+    else { this.sx.tune(17, 0.42); this.sy.tune(12, 0.34); }
+  };
+  Live.prototype.aim = function () {
+    var el = this.el, w = el.offsetWidth || 1, h = el.offsetHeight || 1, side = Math.max(w, h), d = this.down;
+    var kp = Number(el.getAttribute('data-lq-press')) || 0.08;
+    var k = d ? Math.min(kp, 10 / side) : this.hover ? Math.min(0.036, 5 / side) : 0, px = 0, py = 0, ex = 0, ey = 0;
+    if (d) {
+      var small = side <= 72, reach = small ? 4 + 0.15 * side : Math.min(10, 3 + 0.04 * side), cap = small ? 0.2 : 0.12;
+      px = reach * Math.tanh(d.dx / (reach * 4)); py = reach * Math.tanh(d.dy / (reach * 4));
+      ex = Math.min(cap, 0.5 * Math.abs(px) / w); ey = Math.min(cap, 0.5 * Math.abs(py) / h);
+    }
+    if (CALM) { k = px = py = ex = ey = 0; }
+    this.sx.to = (1 + k) * (1 + ex) / Math.sqrt(1 + ey);
+    this.sy.to = (1 + k) * (1 + ey) / Math.sqrt(1 + ex);
+    this.tx.to = px; this.ty.to = py;
+    run(this.tick);
+  };
+  Live.prototype.paint = function () {
+    var s = this.el.style, sx = this.sx.x, sy = this.sy.x, tx = this.tx.x, ty = this.ty.x;
+    var still = Math.abs(sx - 1) < 0.0005 && Math.abs(sy - 1) < 0.0005, home = Math.abs(tx) < 0.03 && Math.abs(ty) < 0.03;
+    s.scale = still ? '' : sx.toFixed(4) + ' ' + sy.toFixed(4);
+    s.translate = home ? '' : tx.toFixed(2) + 'px ' + ty.toFixed(2) + 'px';
+  };
+  Live.prototype.glow = function (e) {
+    var st = byEl && byEl.get(this.el), to = st ? st.spec : this.el, r = this.el.getBoundingClientRect();
+    to.style.setProperty('--gx', (e.clientX - r.left).toFixed(1) + 'px'); to.style.setProperty('--gy', (e.clientY - r.top).toFixed(1) + 'px');
+  };
+  function liveOf(t) {
+    var el = t && t.closest ? t.closest('[data-lq-live]') : null;
+    if (!el || el.disabled) return null;
+    var L = lives.get(el);
+    if (!L) { L = new Live(el); lives.set(el, L); }
+    return L;
+  }
+  function letGo() {
+    if (!pressed) return;
+    var L = pressed; pressed = null;
+    L.down = null; L.el.classList.remove('is-press'); L.mode('release'); L.aim();
+  }
+  if (lives) {
+    doc.addEventListener('pointerover', function (e) {
+      if (e.pointerType === 'touch') return;
+      var L = liveOf(e.target);
+      if (L && !L.hover) { L.hover = true; if (!L.down) L.mode('hover'); L.aim(); }
+    }, true);
+    doc.addEventListener('pointerout', function (e) {
+      var L = liveOf(e.target);
+      if (L && L.hover && !(e.relatedTarget && L.el.contains(e.relatedTarget))) { L.hover = false; if (!L.down) L.mode('hover'); L.aim(); }
+    }, true);
+    /* 在捕获阶段取：有的部件自己的指针处理会把被按到的东西重画掉，等事件冒泡上来就找不到它属于哪块玻璃了 */
+    doc.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      var L = liveOf(e.target);
+      if (!L) return;
+      letGo();
+      pressed = L; L.down = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+      L.glow(e); L.el.classList.add('is-press'); L.mode('press'); L.aim();
+    }, true);
+    doc.addEventListener('pointermove', function (e) {
+      if (!pressed || !pressed.down) return;
+      pressed.down.dx = e.clientX - pressed.down.x; pressed.down.dy = e.clientY - pressed.down.y;
+      pressed.glow(e); pressed.aim();
+    }, { passive: true, capture: true });
+    ['pointerup', 'pointercancel', 'dragend'].forEach(function (n) { doc.addEventListener(n, letGo, { passive: true, capture: true }); });
+    g.addEventListener('blur', letGo);
+  }
+
+  /* ───────── 透镜选中块 ─────────
+     平时：一块浅色底，躺在文字下面。
+     按住：浮到文字上面、变大、变成一颗透明的透镜，跟着手指走；底下的字被它放大、染上一点紫。
+     移动：跑得越快被拉得越长（同时变扁，面积大致不变）。快到位时才落下去，落下那一下边缘亮一下。 */
+  function Lens(track, o) {
+    var self = this;
+    o = this.o = o || {};
+    this.track = track; this.sel = o.items || 'a,button'; this.bar = o.bar || track;
+    var th = this.thumb = doc.createElement('i');
+    th.className = 'lq-thumb'; th.setAttribute('aria-hidden', 'true'); th.setAttribute('data-lq', o.variant || 'lens');
+    track.classList.add('lq-track');
+    if (!WHERE) unstatic(track);
+    track.insertBefore(th, track.firstChild);
+    apply(th);
+    this.X = new Spring(0, 30, 1, 0.03); this.W = new Spring(0, 24, 0.86, 0.03); this.K = new Spring(0, 16, 0.6, 0.003); this.S = new Spring(0, 18, 0.55, 0.02);
+    this.down = null; this.fly = false; this.shown = false; this.up = false; this.back = 0; this.swallow = 0; this.h = 0;
+    this.tick = function (dt) {
+      var a = self.X.step(dt), b = self.W.step(dt), c = self.K.step(dt), d = self.S.step(dt);
+      if (self.fly && !self.down && Math.abs(self.X.x - self.X.to) < 3 && Math.abs(self.X.v) < 320) { self.fly = false; self.K.to = 0; self.land(); c = true; }
+      self.paint();
+      return a || b || c || d || !!self.down || self.fly;
+    };
+    track.addEventListener('dragstart', function (e) { e.preventDefault(); });   // 链接默认能被拖走，会抢掉手势
+    track.addEventListener('pointerdown', function (e) {
+      if (e.button || (o.enabled && !o.enabled()) || !self.items().length) return;
+      self.down = { id: e.pointerId, x: e.clientX };
+      try { track.setPointerCapture(e.pointerId); } catch (err) {}
+      clearTimeout(self.back);
+      self.fly = false; self.K.to = 1; self.X.tune(34, 1);
+      self.aim(e.clientX);
+      run(self.tick);
+    });
+    track.addEventListener('pointermove', function (e) {
+      var d = self.down;
+      if (!d || d.id !== e.pointerId) return;
+      self.aim(e.clientX);
+      self.S.to = 4 * Math.tanh((e.clientX - d.x) / 150);
+      run(self.tick);
+    });
+    function end(e) {
+      var d = self.down;
+      if (!d || d.id !== e.pointerId) return;
+      self.down = null; self.S.to = 0;
+      try { track.releasePointerCapture(e.pointerId); } catch (err) {}
+      var it = e.type === 'pointercancel' ? null : self.near(self.X.to + self.W.to / 2);
+      /* 按住的时候手势归这条轨道管，浏览器自己那一下点击会点到轨道上而不是某一项：吞掉它，改成对最近的那一项补一次点击。
+         触屏上那一下点击会晚一点才到，所以留出一小段时间窗，而不是只等到这一轮事件结束 */
+      self.swallow = now() + 380;
+      if (it) { it.click(); self.go(it); } else self.sync(true);
+    }
+    track.addEventListener('pointerup', end);
+    track.addEventListener('pointercancel', end);
+    track.addEventListener('click', function (e) {
+      if (e.isTrusted && now() < self.swallow) { e.stopPropagation(); e.preventDefault(); return; }
+      var it = e.target.closest ? e.target.closest(self.sel) : null;
+      if (it && track.contains(it) && !self.down && e.isTrusted) self.go(it);   // 键盘回车
+    }, true);
+    if (g.ResizeObserver) new ResizeObserver(function () { if (!self.down && !self.fly) self.sync(false); }).observe(track);
+    /* 选中项变了才飞过去；同一项只是宽度、位置变了（页签上的数字变了、文字换了语言）就直接挪到位，不浮起来。
+       透镜自己的类名变化（浮起 / 落下）不算。
+       Fly only when the selected item changes; if the same item merely moved or resized (a count in the tab changed)
+       re-place the thumb without lifting. The thumb's own class flips (lift / land) are ignored. */
+    if (g.MutationObserver) new MutationObserver(function (list) {
+      if (self.down) return;
+      var own = true;
+      for (var i = 0; i < list.length; i++) { var t = list[i].target; if (t !== th && t.parentNode !== th) { own = false; break; } }
+      if (own) return;
+      var cur = self.current();
+      if (cur && cur === self.cur && !self.fly && !self.dwell) { self.sync(false); return; }
+      clearTimeout(self.back); self.dwell = false; self.sync(true);
+    })
+      .observe(track, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-current', 'aria-checked', 'aria-selected', 'class'] });
+    this.sync(false);
+  }
+  Lens.prototype.items = function () { return [].filter.call(this.track.querySelectorAll(this.sel), function (el) { return el.offsetWidth > 0; }); };
+  Lens.prototype.current = function () {
+    var list = this.items();
+    for (var i = 0; i < list.length; i++) if (list[i].getAttribute('aria-pressed') === 'true' || list[i].hasAttribute('aria-current') || list[i].getAttribute('aria-checked') === 'true' || list[i].getAttribute('aria-selected') === 'true' || list[i].classList.contains('on') || list[i].classList.contains('is-on')) return list[i];
+    return null;
+  };
+  Lens.prototype.box = function (it) {
+    /* 项包在一个定位的外壳里（顶栏「其他」那颗钮）时，offsetLeft 是相对外壳的：沿 offsetParent 一路加回到轨道
+       An item inside a positioned wrapper (the nav's "More" button) reports offsets against the wrapper: add them up to the track */
+    var p = this.o.inset || 0, x = it.offsetLeft, y = it.offsetTop, op = it.offsetParent;
+    while (op && op !== this.track && this.track.contains(op)) { x += op.offsetLeft + op.clientLeft; y += op.offsetTop + op.clientTop; op = op.offsetParent; }
+    return { x: x + p, y: y + p, w: it.offsetWidth - 2 * p, h: it.offsetHeight - 2 * p };
+  };
+  Lens.prototype.near = function (cx) {
+    var self = this, best = null, bd = 1e9;
+    this.items().forEach(function (it) { var b = self.box(it), d = Math.abs(b.x + b.w / 2 - cx); if (d < bd) { bd = d; best = it; } });
+    return best;
+  };
+  /* 栏有多宽在这里量一次记下来。以前是每画一帧量一次：量宽度会逼浏览器当场把整页重排完，
+     切标签时底下的内容刚换过，这一下就是几十上百毫秒，镜片滑到一半画面跟着顿住。 */
+  Lens.prototype.place = function (bx) { this.thumb.style.top = bx.y + 'px'; this.thumb.style.height = bx.h + 'px'; this.h = bx.h; this.bw = this.bar.offsetWidth || 1; };
+  Lens.prototype.aim = function (clientX) {
+    var list = this.items();
+    if (!list.length) return;
+    var b = this.track.getBoundingClientRect(), sc = b.width / (this.track.offsetWidth || 1) || 1;
+    var x = (clientX - b.left) / sc - this.track.clientLeft, bx = this.box(this.near(x));
+    var first = this.box(list[0]), last = this.box(list[list.length - 1]);
+    this.W.to = bx.w;
+    this.X.to = clamp(x - bx.w / 2, first.x, Math.max(first.x, last.x + last.w - bx.w));
+    if (!this.shown) { this.place(bx); this.X.snap(this.X.to); this.W.snap(bx.w); this.thumb.style.opacity = '1'; this.shown = true; }
+  };
+  /* 滑到某一项；如果它不是真正的「当前项」（样稿里其余页面没做），停一下再弹回来 */
+  Lens.prototype.go = function (it) {
+    var self = this, bx = this.box(it), cur = this.current();
+    this.place(bx);
+    this.X.to = bx.x; this.W.to = bx.w; this.X.tune(15, 0.78);
+    this.fly = true; this.K.to = 1;
+    this.thumb.style.opacity = '1'; this.shown = true;
+    clearTimeout(this.back);
+    this.dwell = it !== cur;
+    if (it !== cur) this.back = setTimeout(function () { self.dwell = false; if (!self.down) self.sync(true); }, this.o.dwell || 640);
+    run(this.tick);
+  };
+  Lens.prototype.sync = function (animate) {
+    var cur = this.current(), th = this.thumb;
+    this.cur = cur;
+    if (!cur) { th.style.opacity = '0'; this.shown = false; return; }
+    var bx = this.box(cur);
+    this.place(bx);
+    this.X.to = bx.x; this.W.to = bx.w;
+    if (!animate || !this.shown || CALM) { this.X.snap(bx.x); this.W.snap(bx.w); this.K.snap(0); this.S.snap(0); this.fly = false; this.paint(); }
+    else {
+      this.X.tune(15, 0.78);
+      if (Math.abs(this.X.x - bx.x) > 2) { this.fly = true; this.K.to = 1; } else if (!this.fly) this.K.to = 0;
+      run(this.tick);
+    }
+    th.style.opacity = '1'; this.shown = true;
+  };
+  Lens.prototype.paint = function () {
+    var th = this.thumb, o = this.o, lift = clamp(this.K.x, 0, 1.3), w = Math.max(8, this.W.x), h = this.h || 1;
+    var st = CALM ? 0 : Math.min(0.24, Math.abs(this.X.v) / 2600);
+    var gx = o.growX == null ? 8 : o.growX, gy = o.growY == null ? 6 : o.growY;
+    var sx = (1 + st) * (1 + lift * 2 * gx / w), sy = (1 + lift * 2 * gy / h) / Math.sqrt(1 + st);
+    th.style.width = w.toFixed(2) + 'px';
+    th.style.transform = 'translate3d(' + this.X.x.toFixed(2) + 'px,0,0) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+    var up = lift > 0.05;
+    if (up !== this.up) { this.up = up; th.classList.toggle('is-up', up); this.track.classList.toggle('is-lift', up); }
+    if (o.react !== false && !CALM) {   /* 整条栏也跟着有反应：按住时微微变宽，拖的方向上被带偏一点点 */
+      var bar = this.bar, tw = this.bw || (this.bw = bar.offsetWidth || 1), bs = 1 + lift * (o.barGrow == null ? 6 : o.barGrow) / tw;
+      bar.style.scale = Math.abs(bs - 1) < 0.0004 ? '' : bs.toFixed(4);
+      bar.style.translate = Math.abs(this.S.x) < 0.03 ? '' : this.S.x.toFixed(2) + 'px 0';
+    }
+  };
+  /* 重播「落下」的那一圈亮：以前用 offsetWidth 逼一次整页重排来重启动画，换到下一帧再加类，省掉这次重排
+     Replay the landing flash by re-adding the class next frame instead of forcing a whole-page reflow */
+  Lens.prototype.land = function () { var th = this.thumb; th.classList.remove('is-land'); g.requestAnimationFrame(function () { th.classList.add('is-land'); }); };
+
+  /* 拖出头之后的「橡皮筋」：越拖越费劲，最多多走 max */
+  function band(over, max) { return max * (1 - 1 / (1 + 0.55 * over / max)); }
+  function speedOf(hist) {   // 最近 80 毫秒的平均速度（px / ms）
+    var n = hist.length, last = hist[n - 1], i = n - 1;
+    while (i > 0 && last.t - hist[i - 1].t <= 80) i--;
+    var dt = last.t - hist[i].t;
+    return dt > 0 ? (last.x - hist[i].x) / dt : 0;
+  }
+
+  /* ───────── 开关 ─────────
+     平时：一颗白色实心的钮。按住：钮浮起来、放大到一倍半、变透明，轨道的颜色从它里面透出来、在边缘被折弯。
+     跟手拖动，拖出头有橡皮筋；甩一下按甩的方向算，否则看停在哪一半。 */
+  function Toggle(el, o) {
+    var self = this;
+    o = this.o = o || {}; this.el = el;
+    el.classList.add('lq-switch');
+    if (!el.hasAttribute('role')) el.setAttribute('role', 'switch');
+    this.on = el.getAttribute('aria-checked') === 'true';
+    el.setAttribute('aria-checked', String(this.on));
+    el.innerHTML = '<i class="lq-sw-track" aria-hidden="true"></i><i class="lq-sw-thumb" data-lq="knob" aria-hidden="true"></i>';
+    this.thumb = el.lastChild;
+    apply(this.thumb);
+    this.P = new Spring(this.on ? 1 : 0, 15, 0.7, 0.002); this.K = new Spring(0, 16, 0.6, 0.004);
+    this.down = null; this.swallow = 0; this.up = false;
+    this.tick = function (dt) { var a = self.P.step(dt), b = self.K.step(dt); self.paint(); return a || b || !!self.down; };
+    el.addEventListener('pointerdown', function (e) {
+      if (e.button || el.disabled) return;
+      self.down = { id: e.pointerId, x: e.clientX, p0: self.P.x, moved: false, hist: [{ t: now(), x: e.clientX }] };
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      self.K.to = 1; self.P.tune(40, 1);
+      run(self.tick);
+    });
+    el.addEventListener('pointermove', function (e) {
+      var d = self.down;
+      if (!d || d.id !== e.pointerId) return;
+      var dx = e.clientX - d.x, tr = self.travel(), raw = d.p0 + dx / tr;
+      if (Math.abs(dx) > 3) d.moved = true;
+      d.hist.push({ t: now(), x: e.clientX }); if (d.hist.length > 12) d.hist.shift();
+      self.P.to = raw < 0 ? -band(-raw * tr, 12) / tr : raw > 1 ? 1 + band((raw - 1) * tr, 12) / tr : raw;
+      run(self.tick);
+    });
+    function end(e) {
+      var d = self.down;
+      if (!d || d.id !== e.pointerId) return;
+      self.down = null; self.K.to = 0; self.P.tune(15, 0.7);
+      try { el.releasePointerCapture(e.pointerId); } catch (err) {}
+      self.swallow = now() + 380;   // 松手后浏览器补发的那一下点击不再算一次（触屏上它来得晚）
+      var next = self.on, v = speedOf(d.hist);
+      if (e.type !== 'pointercancel') next = !d.moved ? !self.on : Math.abs(v) > 0.11 ? v > 0 : self.P.x > 0.5;
+      self.set(next, true);
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('click', function (e) { e.preventDefault(); if (now() < self.swallow) return; self.set(!self.on, true); });   // 键盘空格 / 回车
+    if (g.ResizeObserver) new ResizeObserver(function () { self.paint(); }).observe(el);   // 面板还没展开时量到的宽度是 0，展开后要重画
+    this.paint();
+  }
+  Toggle.prototype.travel = function () { return Math.max(1, this.el.clientWidth - this.thumb.offsetWidth - 4); };
+  Toggle.prototype.set = function (v, user) {
+    var changed = v !== this.on;
+    this.on = v; this.el.setAttribute('aria-checked', String(v));
+    this.P.to = v ? 1 : 0;
+    run(this.tick);
+    if (changed && user && this.o.onChange) this.o.onChange(v);
+  };
+  Toggle.prototype.paint = function () {
+    var p = this.P.x, k = clamp(this.K.x, 0, 1.2), up = k > 0.05;
+    this.el.style.setProperty('--p', clamp(p, 0, 1).toFixed(3));
+    this.thumb.style.setProperty('--solid', clamp(1 - 1.4 * k, 0, 1).toFixed(3));
+    this.thumb.style.transform = 'translate3d(' + (p * this.travel()).toFixed(2) + 'px,0,0) scale(' + (1 + 0.5 * k).toFixed(4) + ')';
+    if (up !== this.up) { this.up = up; this.thumb.classList.toggle('is-up', up); }
+  };
+
+  /* ───────── 滑杆 ─────────
+     平时：细轨道上一颗白色的钮。按住：钮变成透镜，底下的轨道被它放大、折弯；点轨道上任意位置，钮直接过去再跟着拖。 */
+  function Slider(el, o) {
+    var self = this;
+    o = this.o = o || {}; this.el = el;
+    this.min = o.min == null ? 0 : o.min; this.max = o.max == null ? 1 : o.max; this.step = o.step || 0.01;
+    this.value = clamp(o.value == null ? this.min : o.value, this.min, this.max);
+    el.classList.add('lq-slider');
+    el.setAttribute('role', 'slider'); el.tabIndex = 0;
+    el.setAttribute('aria-valuemin', this.min); el.setAttribute('aria-valuemax', this.max);
+    el.setAttribute('aria-orientation', 'horizontal');
+    el.innerHTML = '<i class="lq-sl-track" aria-hidden="true"><i class="lq-sl-fill"></i></i><i class="lq-sl-thumb" data-lq="nub" aria-hidden="true"></i>';
+    this.thumb = el.lastChild; this.fill = el.firstChild.firstChild;
+    apply(this.thumb);
+    this.F = new Spring(this.frac(this.value), 30, 1, 0.0006); this.K = new Spring(0, 16, 0.6, 0.004);
+    this.down = null; this.up = false;
+    this.tick = function (dt) { var a = self.F.step(dt), b = self.K.step(dt); self.paint(); return a || b || !!self.down; };
+    function at(e) {
+      var b = el.getBoundingClientRect(), tw = self.thumb.offsetWidth, f = clamp((e.clientX - b.left - tw / 2) / Math.max(1, b.width - tw), 0, 1);
+      self.F.to = f;
+      self.commit(self.min + f * (self.max - self.min), true);
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      self.down = { id: e.pointerId };
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      self.K.to = 1; at(e); run(self.tick);
+    });
+    el.addEventListener('pointermove', function (e) { if (self.down && self.down.id === e.pointerId) { at(e); run(self.tick); } });
+    function end(e) {
+      if (!self.down || self.down.id !== e.pointerId) return;
+      self.down = null; self.K.to = 0; self.F.to = self.frac(self.value);
+      try { el.releasePointerCapture(e.pointerId); } catch (err) {}
+      run(self.tick);
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('keydown', function (e) {
+      var k = e.key, big = (self.max - self.min) / 10, v = self.value;
+      if (k === 'ArrowRight' || k === 'ArrowUp') v += self.step; else if (k === 'ArrowLeft' || k === 'ArrowDown') v -= self.step;
+      else if (k === 'PageUp') v += big; else if (k === 'PageDown') v -= big; else if (k === 'Home') v = self.min; else if (k === 'End') v = self.max; else return;
+      e.preventDefault(); self.set(v, true);
+    });
+    if (g.ResizeObserver) new ResizeObserver(function () { self.paint(); }).observe(el);
+    this.commit(this.value, false);
+    this.paint();
+  }
+  Slider.prototype.frac = function (v) { return (v - this.min) / (this.max - this.min || 1); };
+  Slider.prototype.commit = function (v, user) {
+    var s = this.step, snapped = clamp(Math.round((v - this.min) / s) * s + this.min, this.min, this.max);
+    snapped = Math.round(snapped * 1e6) / 1e6;
+    var changed = snapped !== this.value;
+    this.value = snapped;
+    this.el.setAttribute('aria-valuenow', snapped);
+    if (this.o.text) this.el.setAttribute('aria-valuetext', this.o.text(snapped));
+    if (changed && user && this.o.onInput) this.o.onInput(snapped);
+  };
+  Slider.prototype.set = function (v, user) { this.commit(v, user); this.F.to = this.frac(this.value); run(this.tick); };
+  Slider.prototype.paint = function () {
+    var el = this.el, tw = this.thumb.offsetWidth || 36, W = Math.max(1, el.clientWidth - tw), f = clamp(this.F.x, 0, 1), k = clamp(this.K.x, 0, 1.2), up = k > 0.05;
+    var st = CALM ? 0 : Math.min(0.05, Math.abs(this.F.v * W) / 9000), x = f * W;
+    this.fill.style.width = (x + tw / 2).toFixed(2) + 'px';
+    this.thumb.style.setProperty('--solid', clamp(1 - 1.35 * k, 0, 1).toFixed(3));
+    this.thumb.style.transform = 'translate3d(' + x.toFixed(2) + 'px,0,0) scale(' + ((1 + st) * (1 + 0.5 * k)).toFixed(4) + ',' + ((1 + 0.5 * k) / Math.sqrt(1 + st)).toFixed(4) + ')';
+    if (up !== this.up) { this.up = up; this.thumb.classList.toggle('is-up', up); }
+  };
+
+  /* ───────── 滑动确认 ─────────
+     一颗上了色的玻璃钮，拖到头才算数（防误触）。拖的时候钮变成透镜，经过的字被它放大；没拖到头松手会弹回去。 */
+  function Confirm(el, o) {
+    var self = this;
+    o = this.o = o || {}; this.el = el;
+    el.classList.add('lq-confirm');
+    el.setAttribute('role', 'button'); el.tabIndex = 0;
+    el.innerHTML = '<span class="lq-cf-well" aria-hidden="true"><i class="lq-cf-fill"></i><span class="lq-cf-text">' + (o.text || '滑动确认') + '</span></span>'
+      + '<i class="lq-cf-knob" data-lq="knob" data-lq-tone="violet" aria-hidden="true">' + (o.icon || '') + '</i>';
+    this.knob = el.lastChild;
+    apply(this.knob);
+    this.F = new Spring(0, 40, 1, 0.0006); this.K = new Spring(0, 16, 0.6, 0.004);
+    this.down = null; this.done = false; this.up = false;
+    this.tick = function (dt) { var a = self.F.step(dt), b = self.K.step(dt); self.paint(); return a || b || !!self.down; };
+    el.addEventListener('pointerdown', function (e) {
+      if (e.button || self.done) return;
+      self.down = { id: e.pointerId, x: e.clientX, f0: self.F.x };
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      self.K.to = 1; self.F.tune(40, 1); run(self.tick);
+    });
+    el.addEventListener('pointermove', function (e) {
+      var d = self.down;
+      if (!d || d.id !== e.pointerId) return;
+      var tr = self.travel(), raw = d.f0 + (e.clientX - d.x) / tr;
+      self.F.to = raw < 0 ? -band(-raw * tr, 10) / tr : raw > 1 ? 1 + band((raw - 1) * tr, 10) / tr : raw;
+      run(self.tick);
+    });
+    function end(e) {
+      var d = self.down;
+      if (!d || d.id !== e.pointerId) return;
+      self.down = null; self.K.to = 0;
+      try { el.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (e.type !== 'pointercancel' && self.F.to >= 0.86) self.finish(); else { self.F.tune(14, 0.55); self.F.to = 0; run(self.tick); }
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && !self.done) { e.preventDefault(); self.finish(); } });
+    if (g.ResizeObserver) new ResizeObserver(function () { self.paint(); }).observe(el);
+    this.paint();
+  }
+  Confirm.prototype.travel = function () { return Math.max(1, this.el.clientWidth - this.knob.offsetWidth - 8); };
+  Confirm.prototype.finish = function () {
+    if (this.done) return;
+    this.done = true; this.F.tune(18, 0.72); this.F.to = 1; this.K.to = 0;
+    this.el.classList.add('is-done'); this.el.setAttribute('aria-disabled', 'true');
+    run(this.tick);
+    if (this.o.onConfirm) this.o.onConfirm();
+  };
+  Confirm.prototype.paint = function () {
+    var f = this.F.x, k = clamp(this.K.x, 0, 1.2), up = k > 0.05, x = f * this.travel();
+    this.el.style.setProperty('--f', clamp(f, 0, 1).toFixed(3));
+    this.el.style.setProperty('--x', x.toFixed(2) + 'px');
+    this.knob.style.transform = 'translate3d(' + x.toFixed(2) + 'px,0,0) scale(' + (1 + 0.12 * k).toFixed(4) + ')';
+    if (up !== this.up) { this.up = up; this.knob.classList.toggle('is-up', up); }
+  };
+
+  /* ───────── 从触发它的那块玻璃里「长出来」的面板 ─────────
+     打开：面板从触发它的那块玻璃的位置、大小、圆角出发，长到自己的尺寸；宽和高各一根弹簧，快慢不同，所以像水滴一样晃一下。
+     关闭：原路缩回去，缩完触发它的那块玻璃再露出来。全程是同一块玻璃在变，边缘的折射每一帧都跟着形状走。 */
+  var pops = [], scrim = null;
+  function scrimEl() {
+    if (!scrim) {
+      scrim = doc.createElement('div');
+      scrim.className = 'lq-scrim';
+      scrim.addEventListener('click', function () { closeAll(); });
+      doc.body.appendChild(scrim);
+    }
+    return scrim;
+  }
+  function closeAll(except) { pops.forEach(function (p) { if (p !== except && p.state === 1) p.close(); }); }
+  var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  /* 面板刚长出来的那一瞬间，里面还留着触发它的那块玻璃上的内容（很快淡掉）：这是一份不能点、读屏也读不到的拷贝 */
+  function ghostify(gh, html) {
+    gh.innerHTML = html;
+    [].forEach.call(gh.querySelectorAll('.lq-b, .lq-s, .lq-thumb'), function (n) { n.parentNode.removeChild(n); });
+    [].forEach.call(gh.querySelectorAll('*'), function (n) {
+      for (var i = n.attributes.length - 1; i >= 0; i--) { var a = n.attributes[i].name; if (a === 'id' || a === 'tabindex' || (a.indexOf('data-') === 0 && a !== 'data-tone')) n.removeAttribute(a); }
+    });
+  }
+  function Pop(o) {
+    var self = this;
+    this.o = o; this.state = 0;   // 0 关着，1 正在开 / 开着，2 正在关
+    var p = this.panel = doc.createElement('div');
+    p.className = 'lq-pop' + (o.cls ? ' ' + o.cls : '');
+    p.hidden = true; p.tabIndex = -1;
+    p.setAttribute('role', o.role || 'dialog');
+    if (o.label) p.setAttribute('aria-label', o.label);
+    if (o.modal) p.setAttribute('aria-modal', 'true');
+    p.setAttribute('data-lq', o.variant || 'panel');
+    var inn = this.inner = doc.createElement('div');
+    inn.className = 'lq-pop-in';
+    var gh = this.ghost = doc.createElement('div');
+    gh.className = 'lq-pop-ghost' + (o.ghostCls ? ' ' + o.ghostCls : ''); gh.setAttribute('aria-hidden', 'true');
+    if ('inert' in gh) gh.inert = true;
+    p.appendChild(inn); p.appendChild(gh);
+    doc.body.appendChild(p);
+    var st = apply(p);
+    this.px = new Spring(0, 15, 0.74, 0.0008); this.py = new Spring(0, 12.5, 0.66, 0.0008); this.oy = new Spring(0, 18, 0.8, 0.05);
+    this.A = null; this.B = null; this.rA = 0; this.rB = val(o.radius) || 26; this.trig = null; this.drag = null; this.mark = null;
+    this.from = o.from || { blur: 3.5, dim: 0.68, tint: [255, 255, 255, 0.07] };
+    this.to = o.to || { blur: 20, dim: 0.6, tint: [26, 26, 33, 0.56] };
+    if (st && st.filter) { st.lock = true; retile(st, Math.round(this.rB), Math.round(st.o.bezel)); }   // 先把最终形状的零件备好，第一次打开就不用等
+    this.tick = function (dt) {
+      var a = self.px.step(dt), b = self.py.step(dt), c = self.oy.step(dt);
+      if (self.mid) { a = self.tx.step(dt) || a; b = self.ty.step(dt) || b; c = self.hx.step(dt) || c; }
+      self.paint();
+      if (self.state === 2 && self.px.x < 0.012 && self.py.x < 0.012 && (!self.mid || (self.tx.x < 0.012 && self.ty.x < 0.012))) { self.finishClose(); return false; }
+      if (!a && !b && !c && !self.drag) { if (self.state === 2) self.finishClose(); return false; }
+      return true;
+    };
+    this.onDown = function (e) {
+      if (self.state !== 1) return;
+      var t = e.target;
+      if (p.contains(t) || (self.trig && self.trig.contains(t)) || (t.closest && t.closest('.lq-pop, .mnote'))) return;
+      if (o.modal && t === scrim) return;   // 点遮罩由遮罩自己的 click 来关，别关两遍
+      self.close();
+    };
+    this.onKey = function (e) {
+      if (self.state !== 1) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); self.close(); return; }
+      if (e.key === 'Tab' && o.modal) {
+        var f = [].filter.call(p.querySelectorAll(FOCUSABLE), function (n) { return n.offsetWidth > 0 && !gh.contains(n); });
+        if (!f.length) { e.preventDefault(); return; }
+        var first = f[0], last = f[f.length - 1], act = doc.activeElement;
+        if (e.shiftKey && (act === first || act === p)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && act === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    this.onResize = function () { if (self.state === 1) { self.place(); self.paint(); } };
+    /* anchor: 'center' —— 停在屏幕正中间，但还是从按下的那颗按钮里飞出来、关掉时缩回同一颗。
+       跨半个屏幕飞，整块平移会显得硬，所以朝着目标的那条边先走（px / py），背着目标的那条边跟在后面（tx / ty）：中途被拉长，到位再收拢，像一滴水被甩过去 */
+    this.mid = o.anchor === 'center';
+    this.tx = new Spring(0, 10.5, 0.9, 0.0008); this.ty = new Spring(0, 9.5, 0.88, 0.0008); this.hx = new Spring(0, 17, 0.86, 0.05);
+    p.addEventListener('click', function (e) { var c = e.target.closest ? e.target.closest('[data-pop-close]') : null; if (c && p.contains(c)) self.close(); });
+    /* 手机上：按住面板顶部那一段往下拖，可以把它拖回去 */
+    p.addEventListener('pointerdown', function (e) {
+      if (!val(o.dismiss) || e.button || self.state !== 1) return;
+      var h = e.target.closest ? e.target.closest('[data-pop-grab]') : null;
+      if (!h || (e.target.closest && e.target.closest('button, a, input'))) return;
+      self.drag = { id: e.pointerId, y: e.clientY, hist: [{ t: now(), x: e.clientY }] };
+      try { p.setPointerCapture(e.pointerId); } catch (err) {}
+      self.oy.tune(40, 1);
+    });
+    p.addEventListener('pointermove', function (e) {
+      var d = self.drag;
+      if (!d || d.id !== e.pointerId) return;
+      var dy = e.clientY - d.y;
+      d.hist.push({ t: now(), x: e.clientY }); if (d.hist.length > 12) d.hist.shift();
+      self.oy.to = dy < 0 ? -band(-dy, 14) : dy;
+      run(self.tick);
+    });
+    function dragEnd(e) {
+      var d = self.drag;
+      if (!d || d.id !== e.pointerId) return;
+      self.drag = null; self.oy.tune(18, 0.8);
+      try { p.releasePointerCapture(e.pointerId); } catch (err) {}
+      var v = speedOf(d.hist), far = self.oy.to > 110 || v > 0.6;
+      self.oy.to = 0;
+      if (far && e.type !== 'pointercancel') self.close(); else run(self.tick);
+    }
+    p.addEventListener('pointerup', dragEnd);
+    p.addEventListener('pointercancel', dragEnd);
+    pops.push(this);
+  }
+  /* 量出起点（触发它的那块玻璃）和终点（面板自己的位置与大小） */
+  Pop.prototype.place = function () {
+    var o = this.o, tr = this.trig, p = this.panel, inn = this.inner;
+    var b = tr.getBoundingClientRect(), w = tr.offsetWidth, h = tr.offsetHeight, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    var A = this.A = { l: cx - w / 2, t: cy - h / 2, w: w, h: h };
+    this.rA = radiusOf(tr, w, h);
+    this.rB = val(o.radius) || 26;
+    var vw = root.offsetWidth || root.clientWidth, vh = g.innerHeight, m = val(o.margin, vw);   // 用 offsetWidth：弹窗打开时滚动条会藏起来，clientWidth 会跟着变，重新量高度时就会横跳
+    if (m == null) m = 12;
+    var Bw = Math.min(val(o.width, vw) || 320, vw - 2 * m);
+    inn.style.width = Bw + 'px'; inn.style.height = 'auto';
+    var Bh = Math.min(inn.offsetHeight, vh - 2 * m);
+    inn.style.height = Bh + 'px';
+    var B = { w: Bw, h: Bh, l: 0, t: 0 }, an = val(o.anchor, vw) || 'tr';
+    if (this.mid !== (an === 'center')) { this.mid = an === 'center'; inn.style.transformOrigin = this.mid ? '0 0' : ''; }
+    if (an === 'tl') { B.l = A.l; B.t = A.t; }
+    else if (an === 'bc') { B.l = A.l + A.w / 2 - Bw / 2; B.t = A.t + A.h - Bh; }
+    else if (an === 'br') { B.l = A.l + A.w - Bw; B.t = A.t + A.h - Bh; }
+    else if (an === 'r') { B.l = A.l + A.w + 8; B.t = A.t; }                       // 在右边展开（左栏的工具组）
+    else if (an === 'bl') { B.l = A.l; B.t = A.t + A.h + 8; }                        // 在下面展开，左对齐 / 右对齐（工具栏的下拉菜单）
+    else if (an === 'be') { B.l = A.l + A.w - Bw; B.t = A.t + A.h + 8; }
+    else if (an === 'al') { B.l = A.l; B.t = A.t - Bh - 8; }                          // 在上面展开（底栏）
+    else if (an === 'ae') { B.l = A.l + A.w - Bw; B.t = A.t - Bh - 8; }
+    else if (an === 'center') {   // 手机键盘弹出来时，以还看得见的那一块为准居中
+      var vv = g.visualViewport, H = vv ? Math.min(vv.height, vh) : vh, off = vv ? vv.offsetTop : 0;
+      if (Bh > H - 2 * m) { Bh = B.h = H - 2 * m; inn.style.height = Bh + 'px'; }
+      B.l = (vw - Bw) / 2; B.t = off + (H - Bh) / 2; this.B = B;
+      this.ghost.style.width = A.w + 'px'; this.ghost.style.height = A.h + 'px';
+      pretile(p, this.rB, Bw, Bh);
+      return;
+    }
+    else if (an === 'bottom') { B.l = (vw - Bw) / 2; B.t = vh - m - Bh; }
+    else { B.l = A.l + A.w - Bw; B.t = A.t; }
+    B.l = clamp(B.l, m, Math.max(m, vw - m - Bw)); B.t = clamp(B.t, m, Math.max(m, vh - m - Bh));
+    this.B = B;
+    this.ghost.style.width = A.w + 'px'; this.ghost.style.height = A.h + 'px';
+    pretile(p, this.rB, Bw, Bh);
+  };
+  Pop.prototype.open = function () {
+    var o = this.o, p = this.panel;
+    if (this.state === 1) return;
+    closeAll(this);
+    if (this.state === 0) {
+      var tr = val(o.trigger);
+      if (!tr) return;
+      this.trig = tr;
+      this.mark = (o.mark && o.mark(tr)) || tr;   // 「已展开」标在谁身上（默认就是触发它的那个元素）
+      this.focusBack = doc.activeElement;
+      p.hidden = false;
+      p.style.left = '-9999px'; p.style.top = '0px'; p.style.width = '10px'; p.style.height = '10px';
+      if (o.render) o.render(this.inner, this);
+      ghostify(this.ghost, o.ghost === false ? '' : (typeof o.ghost === 'function' ? o.ghost(tr) : tr.innerHTML));
+      this.place();
+      this.px.snap(0); this.py.snap(0); this.oy.snap(0); this.tx.snap(0); this.ty.snap(0); this.hx.snap(0);
+      if (this.mid) this.inner.style.transformOrigin = '0 0';
+      if (!val(o.keep)) tr.style.visibility = 'hidden';   // keep：触发它的按钮留在原地（下拉菜单），不跟着变形
+      this.mark.setAttribute('aria-expanded', 'true');
+      doc.addEventListener('pointerdown', this.onDown, true);
+      doc.addEventListener('keydown', this.onKey, true);
+      g.addEventListener('resize', this.onResize);
+      if (this.mid && g.visualViewport) { g.visualViewport.addEventListener('resize', this.onResize); g.visualViewport.addEventListener('scroll', this.onResize); }
+    }
+    if (this.state === 2) this.swap();
+    this.state = 1;
+    if (o.modal) { scrimEl().classList.add('on'); root.classList.add('lq-lock'); }
+    p.classList.add('is-open'); p.classList.remove('is-closing');
+    this.px.tune(15, 0.74); this.py.tune(12.5, 0.66);
+    if (this.mid) { this.px.tune(15.5, 0.82); this.py.tune(14, 0.78); this.tx.tune(10.5, 0.9); this.ty.tune(9.5, 0.88); }
+    this.px.to = 1; this.py.to = 1; this.tx.to = 1; this.ty.to = 1;
+    if (CALM) { this.px.snap(1); this.py.snap(1); this.tx.snap(1); this.ty.snap(1); }
+    this.paint();
+    run(this.tick);
+    if (o.onOpen) o.onOpen(this);
+    var f = val(o.focus) ? p.querySelector(val(o.focus)) : null;
+    try { (f || p).focus({ preventScroll: true }); } catch (e) { (f || p).focus(); }
+  };
+  Pop.prototype.close = function () {
+    if (this.state !== 1 || (this.o.guard && !this.o.guard(this))) return;
+    this.state = 2;
+    this.panel.classList.remove('is-open'); this.panel.classList.add('is-closing');
+    this.px.tune(20, 1); this.py.tune(22, 1);
+    if (this.mid) {   // 回去之前再量一次按钮在哪：开着的时候页面可能多了一行
+      var tr = this.trig, b = tr && doc.contains(tr) ? tr.getBoundingClientRect() : null;
+      if (b && b.width) this.A = { l: b.left, t: b.top, w: b.width, h: b.height };
+      this.swap(); this.px.tune(21, 1); this.py.tune(21, 1); this.tx.tune(15.5, 1); this.ty.tune(15.5, 1); this.hx.to = 0;
+    }
+    this.px.to = 0; this.py.to = 0; this.oy.to = 0; this.tx.to = 0; this.ty.to = 0;
+    if (this.o.modal) { scrimEl().classList.remove('on'); root.classList.remove('lq-lock'); }
+    run(this.tick);
+    if (CALM) this.finishClose();
+  };
+  Pop.prototype.finishClose = function () {
+    if (this.state !== 2) return;
+    this.state = 0;
+    var p = this.panel, tr = this.trig, had = p.contains(doc.activeElement) || doc.activeElement === p;
+    p.hidden = true; p.classList.remove('is-closing');
+    if (tr) tr.style.visibility = '';
+    if (this.mark) this.mark.setAttribute('aria-expanded', 'false');
+    doc.removeEventListener('pointerdown', this.onDown, true);
+    doc.removeEventListener('keydown', this.onKey, true);
+    g.removeEventListener('resize', this.onResize);
+    if (this.mid && g.visualViewport) { g.visualViewport.removeEventListener('resize', this.onResize); g.visualViewport.removeEventListener('scroll', this.onResize); }
+    var fb = this.focusBack && doc.contains(this.focusBack) && this.focusBack.offsetWidth ? this.focusBack : tr;
+    if (had && fb && fb.focus) { try { fb.focus({ preventScroll: true }); } catch (e) { fb.focus(); } }
+    if (this.o.onClose) this.o.onClose(this);
+  };
+  Pop.prototype.refit = function () {
+    if (this.state !== 1 || !this.A || !this.B) return;
+    if (this.mid) {   // 停在中间的：上下两边一起挪，中心不动
+      var bh = this.B.h + this.hx.x;
+      this.place();
+      if (!CALM && Math.abs(bh - this.B.h) > 1) { this.hx.snap(bh - this.B.h); this.hx.to = 0; run(this.tick); }
+      this.paint();
+      return;
+    }
+    var h0 = lerp(this.A.h, this.B.h, this.py.x);
+    this.place();
+    var d = this.B.h - this.A.h;
+    if (Math.abs(d) > 4 && !CALM) { this.py.snap((h0 - this.A.h) / d); this.py.tune(17, 0.86); this.py.to = 1; run(this.tick); }
+    this.paint();
+  };
+  Pop.prototype.toggle = function () { if (this.state === 1) this.close(); else this.open(); };
+  /* 去程和回程，领头的那条边对调：把两组弹簧的位置和速度换过来，半路掉头也不会跳一下 */
+  Pop.prototype.swap = function () {
+    if (!this.mid) return;
+    [[this.px, this.tx], [this.py, this.ty]].forEach(function (p) { var x = p[0].x, v = p[0].v; p[0].x = p[1].x; p[0].v = p[1].v; p[1].x = x; p[1].v = v; });
+  };
+  /* 停在正中间的面板：四条边各走各的进度 */
+  Pop.prototype.edges = function () {
+    var A = this.A, B = this.B, back = this.state === 2, hx = this.hx.x;
+    function axis(a0, a1, b0, b1, lead, trail) {
+      var d = (b0 + b1) / 2 - (a0 + a1) / 2, k = clamp(Math.abs(d) / 240, 0, 1), tr = lerp(lead, trail, k), neg = (d < 0) !== back;
+      return [lerp(a0, b0, neg ? lead : tr), lerp(a1, b1, neg ? tr : lead)];
+    }
+    var x = axis(A.l, A.l + A.w, B.l, B.l + B.w, this.px.x, this.tx.x), y = axis(A.t, A.t + A.h, B.t - hx / 2, B.t + B.h + hx / 2, this.py.x, this.ty.x);
+    return { L: x[0], R: x[1], T: y[0], Bt: y[1], q: clamp((this.px.x + this.py.x + this.tx.x + this.ty.x) / 4, 0, 1) };
+  };
+  Pop.prototype.paint = function () {
+    var A = this.A, B = this.B;
+    if (!A || !B) return;
+    var p = this.panel, X = this.px.x, Y = this.py.x, oy = this.oy.x, q = clamp((X + Y) / 2, 0, 1), s = p.style;
+    var L = lerp(A.l, B.l, X), R = lerp(A.l + A.w, B.l + B.w, X), T = lerp(A.t, B.t, Y) + oy * q, Bt = lerp(A.t + A.h, B.t + B.h, Y) + oy * q;
+    if (this.mid) { var E = this.edges(); L = E.L; R = E.R; T = E.T; Bt = E.Bt; q = E.q; }
+    var w = Math.max(8, R - L), h = Math.max(8, Bt - T), t = this.to, f = this.from;
+    s.left = L.toFixed(2) + 'px'; s.top = T.toFixed(2) + 'px'; s.width = w.toFixed(2) + 'px'; s.height = h.toFixed(2) + 'px';
+    s.borderRadius = lerp(this.rA, this.rB, q).toFixed(2) + 'px';
+    /* 玻璃一边长大一边「变厚」：从清玻璃过渡到磨砂，里面的内容才读得清；影子也跟着变深变远 */
+    var m = smooth(0.05, 0.75, q);
+    s.setProperty('--lq-blur', lerp(f.blur, t.blur, m).toFixed(2) + 'px');
+    s.setProperty('--lq-dim', lerp(f.dim, t.dim, m).toFixed(3));
+    s.setProperty('--lq-tint', 'rgba(' + Math.round(lerp(f.tint[0], t.tint[0], m)) + ',' + Math.round(lerp(f.tint[1], t.tint[1], m)) + ',' + Math.round(lerp(f.tint[2], t.tint[2], m)) + ',' + lerp(f.tint[3], t.tint[3], m).toFixed(3) + ')');
+    s.setProperty('--lq-shadow', '0 ' + lerp(12, 30, q).toFixed(1) + 'px ' + lerp(34, 84, q).toFixed(1) + 'px rgba(0,0,0,' + lerp(0.42, 0.62, q).toFixed(3) + '), 0 2px 10px rgba(0,0,0,0.3)');
+    if (this.mid) {   // 里面的内容跟着面板一起飞、一起变大，从标题开始露出来
+      var k = Math.min(1, w / B.w);
+      this.inner.style.transform = 'translate3d(' + ((w - B.w * k) / 2).toFixed(2) + 'px,0,0)' + (k < 0.9995 ? ' scale(' + k.toFixed(4) + ')' : '');
+      this.inner.style.opacity = (this.state === 2 ? smooth(0.42, 0.9, q) : smooth(0.34, 0.78, q)).toFixed(3);
+      this.ghost.style.transform = 'translate3d(' + ((w - A.w) / 2).toFixed(2) + 'px,' + ((h - A.h) / 2).toFixed(2) + 'px,0)';
+      this.ghost.style.opacity = (1 - smooth(0, 0.3, q)).toFixed(3);
+      return;
+    }
+    this.inner.style.transform = 'translate3d(' + (B.l - L).toFixed(2) + 'px,' + (B.t + oy * q - T).toFixed(2) + 'px,0)';
+    this.inner.style.opacity = (this.state === 2 ? smooth(0.5, 0.96, q) : smooth(0.3, 0.8, q)).toFixed(3);
+    this.ghost.style.transform = 'translate3d(' + (A.l - L).toFixed(2) + 'px,' + (A.t + oy * q - T).toFixed(2) + 'px,0)';
+    this.ghost.style.opacity = (1 - smooth(0, 0.3, q)).toFixed(3);
+  };
+
+  var LQ = g.LQ = {
+    refract: REFRACT, calm: CALM, motion: { system: SYS_CALM, pref: MPREF, choose: chooseMotion }, strength: 1, presets: PRESETS,
+    mount: mount, apply: apply, auto: auto, autoLens: autoLens, mark: mark, watch: watch, refresh: refreshAll, prune: prune, run: run, Spring: Spring,
+    lens: function (track, o) { return track ? new Lens(track, o) : null; },
+    toggle: function (el, o) { return el ? new Toggle(el, o) : null; },
+    slider: function (el, o) { return el ? new Slider(el, o) : null; },
+    confirm: function (el, o) { return el ? new Confirm(el, o) : null; },
+    pop: function (o) { return new Pop(o); },
+    closeAll: closeAll,
+    slow: function (n) { if (n != null) SLOW = clamp(Number(n) || 1, 1, 20); return SLOW; },
+    state: function (el) { return byEl ? byEl.get(el) : null; }
+  };
+})(window);
+export default window.LQ;

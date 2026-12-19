@@ -155,7 +155,9 @@ export default function SlideToConfirm({ disabled, onConfirm, label, text, knobS
         onClick={onClick}
       >
         <span className="slide-knob-face">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+          <svg className="slide-knob-go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+          {/* 成交后换成对勾（只有 2.0 弹窗显示，见 v2-liquid.css）/ a check once done (shown in 2.0 popups only) */}
+          <svg className="slide-knob-ok" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         </span>
       </button>
     </div>

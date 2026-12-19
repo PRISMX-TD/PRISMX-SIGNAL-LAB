@@ -7,14 +7,15 @@
 // 2.0 trade page "Smart risk": master switch and three rules with sliders and a floating save bar on the left;
 // on the right a simulator (four typical moves, with vs without the rules, in R) and what happens next to each
 // open position. Load / save / the lapsed-PRO notice are unchanged from AutoManageCard (one config per user).
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { automationApi } from '../../api/client'
 import { displaySymbol, localizeApiError } from '../../api/utils'
 import type { AutoManageSettings, Position } from '../../api/types'
 import { usePositions } from '../../store/live'
-import Switch from '../Switch'
+import Switch from '../lq/LqSwitch'
+import LqSlider from '../lq/LqSlider'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 
@@ -201,21 +202,18 @@ function Now({ cfg, dirty, locked }: { cfg: AutoManageSettings | null; dirty: bo
 
 function Slide({ label, value, min, max, step, fmt, onChange }: { label: string; value: number; min: number; max: number; step: number; fmt: (v: number) => string; onChange: (v: number) => void }) {
   const hiV = Math.max(max, value)
-  const pct = ((clamp(value, min, hiV) - min) / (hiV - min)) * 100
   return (
     <label className="dsh-rk-s">
       <p><span>{label}</span><b className="num">{fmt(value)}</b></p>
-      <input
-        type="range"
+      <LqSlider
         className="dsh-rk-range"
         min={min}
         max={hiV}
         step={step}
         value={value}
         aria-label={label}
-        aria-valuetext={fmt(value)}
-        style={{ '--p': `${pct.toFixed(1)}%` } as CSSProperties}
-        onChange={(e) => onChange(Math.round(Number(e.target.value) / step) * step)}
+        valueText={fmt}
+        onChange={(v) => onChange(Math.round(v / step) * step)}
       />
     </label>
   )

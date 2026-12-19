@@ -10,7 +10,10 @@ import { usePrefs } from '../../store/prefs'
 import { useAccountAdj, useAccountFunds } from '../../store/live'
 import { liveEquity } from '../../store/accountsStatus'
 import Ic from './Ic'
-import { PopPanel, usePop } from './Pop'
+import { Link } from 'react-router-dom'
+import LqSwitch from '../lq/LqSwitch'
+import { GrowBody, useGrow } from './Grow'
+import { ShellIc } from './Shell'
 import { fmtMoney, fmtSignedPct, toneOf, type AcctFigures } from './data'
 
 const MASK = '••••'
@@ -34,7 +37,9 @@ export default function AcctStrip({ acct, accounts, figs, todayClosed, onChoose 
 }) {
   const { t } = useTranslation()
   const { hidden, toggle } = useHideAmounts()
-  const pop = usePop()
+  // 切换账户：菜单从钮里长出来（样稿 acctPop，和头像菜单同一块：账户列表、隐藏金额、连接账户、账户与安全）
+  // Account switch: the menu grows out of the chip (the sample acctPop, same panel as the avatar menu)
+  const pop = useGrow({ label: t('nav.account'), cls: 'v2-pp-lq', ghostCls: 'dsh-g-acct', radius: 28, width: 348 })
   const funds = useAccountFunds()
   const adj = useAccountAdj()
   const money = (v: number | null, signed = false) => (hidden ? MASK : fmtMoney(v, signed))
@@ -67,9 +72,9 @@ export default function AcctStrip({ acct, accounts, figs, todayClosed, onChoose 
         <div className="dsh-acct-sw">
           <button
             ref={pop.btn}
-            className="dsh-acct-chip"
+            className="dsh-acct-chip dsh-lq-live"
             type="button"
-            onClick={() => pop.setOpen(!pop.open)}
+            onClick={pop.toggle}
             aria-haspopup="dialog"
             aria-expanded={pop.open}
             aria-label={t('dash2.acct.switchNow', { login: acct.login })}
@@ -79,33 +84,58 @@ export default function AcctStrip({ acct, accounts, figs, todayClosed, onChoose 
             <span className="dsh-chip-more">{[broker, kind && t(`dash2.acct.${kind}`)].filter(Boolean).join(' · ')}</span>
             <Ic n="swap" />
           </button>
-          <PopPanel open={pop.open} panel={pop.panel} label={t('dash2.acct.switch')} className="dsh-acct-pop">
-            <p className="dsh-pop-h">{t('dash2.acct.switch')}</p>
-            <div role="radiogroup" aria-label={t('dash2.acct.switch')}>
-              {accounts.map((a) => {
-                const k = kindOf(a)
-                const fl = funds[a.login] ?? 0
-                const e = liveEquity(a, fl, adj[a.login])
-                return (
-                  <button
-                    key={a.login}
-                    type="button"
-                    role="radio"
-                    aria-checked={a.login === acct.login}
-                    className="dsh-pop-row"
-                    onClick={() => { onChoose(a.login); pop.close() }}
-                  >
-                    <i className={`dsh-lamp${a.online ? '' : ' dsh-off'}`} aria-hidden="true" />
-                    <span className="dsh-pop-id">
-                      <b className="num">{a.login}</b>
-                      <small>{[a.company || a.server, k && t(`dash2.acct.${k}`)].filter(Boolean).join(' · ')}</small>
-                    </span>
-                    <span className="dsh-pop-v num">{hidden ? MASK : fmtMoney(e)}</span>
-                  </button>
-                )
-              })}
+          <GrowBody g={pop}>
+            <div className="v2-pp">
+              <header className="v2-pp-head">
+                <h2>{t('nav.account')}</h2>
+                <button type="button" className="v2-pp-x" data-lq-live="" onClick={pop.close} aria-label={t('common.close')}><ShellIc n="x" /></button>
+              </header>
+              <div className="v2-pp-list" role="radiogroup" aria-label={t('dash2.acct.switch')}>
+                {accounts.map((a) => {
+                  const k = kindOf(a)
+                  const fl = funds[a.login] ?? 0
+                  const e = liveEquity(a, fl, adj[a.login])
+                  return (
+                    <button
+                      key={a.login}
+                      type="button"
+                      role="radio"
+                      aria-checked={a.login === acct.login}
+                      className="v2-pp-row"
+                      onClick={() => { if (a.login !== acct.login) onChoose(a.login); pop.close() }}
+                    >
+                      <span className="v2-pp-ic"><i className={`v2-lamp${a.online ? '' : ' is-out'}`} /></span>
+                      <span className="v2-pp-t">
+                        <b className="num">{a.login}</b>
+                        <small>{a.online ? [a.company || a.server, k && t(`dash2.acct.${k}`)].filter(Boolean).join(' · ') : t('shell.offline')}</small>
+                      </span>
+                      <span className="v2-pp-v num">{hidden ? MASK : fmtMoney(e)}</span>
+                      <ShellIc n="check" className="v2-pp-check" />
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="v2-pp-sec">
+                <div className="v2-pp-sw">
+                  <span className="v2-pp-t">
+                    <b id="dsh-sw-hide">{t('dash2.acct.hide')}</b>
+                    <small>{t('shell.hideSub')}</small>
+                  </span>
+                  <LqSwitch checked={hidden} onChange={(v) => { if (v !== hidden) toggle() }} aria-labelledby="dsh-sw-hide" />
+                </div>
+                <Link to="/bind" onClick={pop.close} className="v2-pp-row">
+                  <span className="v2-pp-ic"><ShellIc n="link" /></span>
+                  <span className="v2-pp-t"><b>{t('shell.bindRow')}</b></span>
+                  <ShellIc n="right" className="v2-pp-go" />
+                </Link>
+                <Link to="/account" onClick={pop.close} className="v2-pp-row">
+                  <span className="v2-pp-ic"><ShellIc n="layers" /></span>
+                  <span className="v2-pp-t"><b>{t('shell.security')}</b></span>
+                  <ShellIc n="right" className="v2-pp-go" />
+                </Link>
+              </div>
             </div>
-          </PopPanel>
+          </GrowBody>
         </div>
         <dl className="dsh-acct-stats">
           <div><dt>{t('dash2.acct.closedToday')}</dt><dd className={`num ${hidden ? '' : toneOf(todayClosed)}`}>{money(todayClosed, true)}</dd></div>

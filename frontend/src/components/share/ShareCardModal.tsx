@@ -7,9 +7,8 @@
 // with the same base CSS as the export, so what you see is what you get. This file and the
 // four templates are lazy-loaded (callers use React.lazy) and stay out of the entry bundle.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useDialogA11y } from '../../utils/useDialogA11y'
+import GlassPop from '../pops/GlassPop'
 import { shareApi, userApi } from '../../api/client'
 import { API_BASE } from '../../api/apiBase'
 import { CARD_STYLES, DEFAULT_STYLE, buildEnvData, type CardInput, type CardStyle, type CardType } from './cardEnv'
@@ -78,10 +77,12 @@ const Spinner = () => <span className="h-4 w-4 animate-spin rounded-full border-
 
 export default function ShareCardModal({ type, variants, enhance, custom, onClose }: Props) {
   const { t, i18n } = useTranslation()
-  const sheetRef = useRef<HTMLDivElement>(null)
+  const [from] = useState<HTMLElement | null>(() => {
+    const el = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)
+    return el && el !== document.body ? el : null
+  })
   const titleId = useId()
   const keyId = useId().replace(/[^a-zA-Z0-9]/g, '')
-  useDialogA11y(sheetRef, onClose)
 
   const [style, setStyle] = useState<CardStyle>(readStyle)
   const [variantKey, setVariantKey] = useState(variants[0]?.key)
@@ -251,20 +252,10 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
   // innerWidth can read 0 at mount (WebView cold start, hidden tab); clamp so the scale never goes negative.
   const scale = Math.max(0.6, Math.min(1, (Math.min(window.innerWidth || 480, 480) - 64) / CARD_W))
 
-  return createPortal(
-    <div className="fixed inset-0 z-modal flex items-center justify-center overflow-y-auto scrim p-4"
-      // 弹层可能叠在别的弹层里（勋章详情）：React 事件会沿组件树冒泡穿过 portal，这里截住，免得连底下那层一起关掉。
-      // May be stacked inside another modal (badge detail): React events bubble through portals, so stop here.
-      onClick={(e) => { e.stopPropagation(); onClose() }}>
-      <div
-        ref={sheetRef}
-        className="glass-card relative my-auto w-full max-w-md p-5"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-      >
+  // 弹层 = 样稿 sharedlg 的 LQ.pop（见 pops/GlassPop）：从「分享」钮里长出来、停在正中，压在别的弹窗上面（勋章详情里也能开）
+  // the sheet is the sample sharedlg LQ.pop (pops/GlassPop): grows from the Share button, centred, above other dialogs
+  return (
+    <GlassPop open onClose={onClose} from={from} labelledBy={titleId} width={448} radius={32} top className="dsh-shr">
         <button type="button" onClick={onClose} aria-label={t('share.close')}
           className="absolute right-4 top-3 text-2xl leading-none text-neutral-400 transition hover:text-neutral-200">×</button>
         <h3 id={titleId} className="mb-4 pr-8 font-display text-lg font-bold text-white">{title}</h3>
@@ -331,8 +322,6 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
           </button>
         </div>
 
-      </div>
-    </div>,
-    document.body,
+    </GlassPop>
   )
 }

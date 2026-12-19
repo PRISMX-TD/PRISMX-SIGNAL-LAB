@@ -7,16 +7,18 @@
 //
 // Live tab of the 2.0 signals page: the queue on the left, the selected signal's evidence on the
 // right; on narrow screens the evidence opens inside the tapped ticket.
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
-import { econApi } from '../../api/client'
+import { econApi, fundamentalsApi } from '../../api/client'
 import type { EconGroup } from '../../api/econTypes'
 import type { AdminStrategyWinRate, FundBias, Signal, SignalResult, UserPlan } from '../../api/types'
 import { calcRiskReward, displaySymbol, parseTime } from '../../api/utils'
 import { useSentiment } from '../../api/useSentiment'
+import { useAuth } from '../../store/auth'
 import { useGlobalQuote, useLive } from '../../store/live'
+import LQ from '../../lib/liquid/liquid.js'
 import { usePrefs } from '../../store/prefs'
 import { addDays, dayKey, isPast, rowsOf, ymd } from '../admin/econ/econShared'
 import { useChartSpec } from '../charts/pro/symbolMeta'
@@ -54,16 +56,23 @@ function sideTag(side: 'BUY' | 'SELL', t: (k: string) => string, short = false) 
   return <span className={`dsh-side ${buy ? 'dsh-up' : 'dsh-down'}`}>{short ? (buy ? t('sig2.buyShort') : t('sig2.sellShort')) : buy ? t('common.buy') : t('common.sell')}</span>
 }
 
+// 结果小牌的色调类名带 res- 前缀：.dsh-tp 是交易页根节点的类（带 40px 下内边距），撞上就会把小牌撑成一大块
+// Tone classes carry a res- prefix: .dsh-tp is the trade page root (40px bottom padding) and used to blow the chip up
 const RES: Record<SignalResult, [string, string, string]> = {
-  HIT_TP: ['dsh-tp', 'check', 'sig2.res.tp'],
-  HIT_SL: ['dsh-sl', 'x', 'sig2.res.sl'],
-  STALE: ['dsh-lost', 'flat', 'sig2.res.lost'],
-  PENDING: ['dsh-pend', 'clock', 'sig2.res.pend'],
+  HIT_TP: ['dsh-res-tp', 'check', 'sig2.res.tp'],
+  HIT_SL: ['dsh-res-sl', 'x', 'sig2.res.sl'],
+  STALE: ['dsh-res-lost', 'flat', 'sig2.res.lost'],
+  PENDING: ['dsh-res-pend', 'clock', 'sig2.res.pend'],
 }
 function ResChip({ r }: { r: SignalResult }) {
   const { t } = useTranslation()
   const [c, ic, k] = RES[r] ?? RES.PENDING
-  return <span className={`dsh-res ${c}`}><Ic n={ic} /><span>{t(k)}</span></span>
+  // 「追踪中断，未计入胜率」后半句手机上收起（样稿 .res-x）/ the tail of the "tracking lost" text hides on phones
+  return (
+    <span className={`dsh-res ${c}`}><Ic n={ic} />
+      <span>{r === 'STALE' ? <>{t('sig2.res.lostHead')}<span className="dsh-res-x">{t('sig2.res.lostTail')}</span></> : t(k)}</span>
+    </span>
+  )
 }
 
 function agoText(t: (k: string, o?: Record<string, unknown>) => string, ms: number) {
@@ -90,10 +99,30 @@ function rrOf(s: Signal): string {
 }
 const between = (e: number, sl: number, tp: number) => (tp === sl ? 0.5 : Math.min(1, Math.max(0, (e - sl) / (tp - sl))))
 
+// 「新」只给真的刚发出的：我的策略那一批比平台信号晚到，老信号也会被当成新来的 / only truly recent signals count as new
+const isRecent = (iso: string) => Date.now() - (parseTime(iso)?.getTime() ?? 0) < 2 * 60_000
+
+// 第一次之后才出现的 id，亮 ms 毫秒 / ids that appear after the first render, flagged for ms
+function useFreshIds(list: Signal[], ms: number): Set<string> {
+  const [seen, setSeen] = useState(() => ({ list, ids: new Set(list.map((s) => s.id)) }))
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set())
+  if (seen.list !== list) {
+    const add = list.filter((s) => !seen.ids.has(s.id)).map((s) => s.id)
+    setSeen({ list, ids: new Set([...seen.ids, ...list.map((s) => s.id)]) })
+    if (add.length && !LQ.calm) setFresh(new Set([...fresh, ...add]))
+  }
+  useEffect(() => {
+    if (!fresh.size) return
+    const id = window.setTimeout(() => setFresh(new Set()), ms)
+    return () => window.clearTimeout(id)
+  }, [fresh, ms])
+  return fresh
+}
+
 /* ───────── 队列 / queue ───────── */
 
-const Ticket = memo(function Ticket({ s, sel, live, fresh, onSel, onTrade, children }: {
-  s: Signal; sel: boolean; live: boolean; fresh: boolean
+const Ticket = memo(function Ticket({ s, sel, live, fresh, out, onSel, onTrade, children }: {
+  s: Signal; sel: boolean; live: boolean; fresh: boolean; out?: boolean
   onSel: (id: string) => void; onTrade: (s: Signal) => void; children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -103,8 +132,17 @@ const Ticket = memo(function Ticket({ s, sel, live, fresh, onSel, onTrade, child
   const e = has ? between(s.entry!, s.stopLoss!, s.takeProfit!) : 0.5
   const p = has && q?.bid != null ? between(q.bid, s.stopLoss!, s.takeProfit!) : e
   const cell = (k: string, v: string) => <span className="num"><small>{k}</small>{v}</span>
+  // 到期：先把高度定死，再收到 0（样稿 expire()）/ expiring: pin the height, then collapse it to 0
+  const li = useRef<HTMLLIElement>(null)
+  useLayoutEffect(() => {
+    const el = li.current
+    if (!out || !el) return
+    el.style.height = el.offsetHeight + 'px'
+    void el.offsetWidth
+    el.style.height = '0px'
+  }, [out])
   return (
-    <li className={`dsh-tk${sel ? ' dsh-is-sel' : ''}${fresh ? ' dsh-is-new' : ''}${live ? '' : ' dsh-is-done'}`} data-id={s.id}>
+    <li ref={li} className={`dsh-tk${sel ? ' dsh-is-sel' : ''}${fresh ? ' dsh-is-new' : ''}${live ? '' : ' dsh-is-done'}${out ? ' dsh-is-out' : ''}`} data-id={s.id} aria-hidden={out || undefined}>
       <button className="dsh-tk-main" type="button" aria-pressed={sel} onClick={() => onSel(s.id)}>
         <SymbolLogo symbol={s.symbol} size={38} />
         <span className="dsh-tk-id">
@@ -134,10 +172,10 @@ const Ticket = memo(function Ticket({ s, sel, live, fresh, onSel, onTrade, child
   )
 })
 
-function EndedRow({ s, sel, onSel, children }: { s: Signal; sel: boolean; onSel: (id: string) => void; children?: ReactNode }) {
+function EndedRow({ s, sel, fresh, onSel, children }: { s: Signal; sel: boolean; fresh?: boolean; onSel: (id: string) => void; children?: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <li className={`dsh-en${sel ? ' dsh-is-sel' : ''}`} data-id={s.id}>
+    <li className={`dsh-en${sel ? ' dsh-is-sel' : ''}${fresh ? ' dsh-is-new' : ''}`} data-id={s.id}>
       <button className="dsh-en-row" type="button" aria-pressed={sel} onClick={() => onSel(s.id)}>
         {sideTag(s.side, t, true)}
         <span className="dsh-sr-id"><b>{displaySymbol(s.symbol)}</b><small>{s.indicator || t('signals.indicatorNone')} · <EndedAgo iso={s.resolvedAt ?? s.expireAt} /></small></span>
@@ -180,8 +218,8 @@ function Countdown({ to }: { to: number }) {
   return <b className="num">{h > 0 ? `${h}:${pad2(m)}:${pad2(ss)}` : `${pad2(m)}:${pad2(ss)}`}</b>
 }
 
-function Detail({ s, live, wr, onTrade, tf, setTf }: {
-  s: Signal; live: boolean; wr: AdminStrategyWinRate | null; onTrade: (s: Signal) => void; tf: KTf; setTf: (v: KTf) => void
+function Detail({ s, live, wr, fund, onTrade, tf, setTf }: {
+  s: Signal; live: boolean; wr: AdminStrategyWinRate | null; fund: FundBias | null; onTrade: (s: Signal) => void; tf: KTf; setTf: (v: KTf) => void
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -191,7 +229,9 @@ function Detail({ s, live, wr, onTrade, tf, setTf }: {
   const spec = useChartSpec(s.symbol).data
   const d = digitsOf(q, spec?.digits ?? 2)
   const tech = useTechSummaries(s.symbol, ['60'] as const, true)['60'] ?? null
-  const c = useFactors({ trend: trends[s.symbol], tech, senti: sentiment[s.symbol] ?? null, fund: null as FundBias | null, showFund: false })
+  // 四项依据一项不少（样稿四圈四行）：拿不到的那项照样稿写「暂无数据」，不整行拿掉
+  // All four factors always show, as in the sample; one we have no value for reads "no data" instead of vanishing
+  const c = useFactors({ trend: trends[s.symbol], tech, senti: sentiment[s.symbol] ?? null, fund, showFund: true })
   const ev = useNextEvent(s.symbol)
   const [leg, setLeg] = useState<{ o: number; h: number; l: number; c: number; ema: number | null } | null>(null)
   const locked = !!s.locked || s.entry == null || s.stopLoss == null || s.takeProfit == null
@@ -344,6 +384,49 @@ export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTr
   const trade = (s: Signal) => { if (!recentlyShifted()) onTrade(s as DisplaySignal) }
   const listRef = useRef<HTMLDivElement>(null)
 
+  // 基本面：开放给这个账号才去取；没开放的照样有这一行，写「暂无数据」
+  // Fundamentals are fetched only when this account may see them; otherwise the row still shows, as "no data"
+  const { user } = useAuth()
+  const fundOn = !!user?.fundamentalsVisible
+  const [fund, setFund] = useState<Record<string, FundBias>>({})
+  useEffect(() => {
+    if (!fundOn) return
+    let alive = true
+    fundamentalsApi.get().then((r) => {
+      if (!alive) return
+      const m: Record<string, FundBias> = {}
+      for (const x of r.symbols ?? []) if (x.bias) m[x.symbol] = x.bias
+      setFund(m)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [fundOn])
+
+  // 到期的票据先在原地收起（0.46 秒），收完再落进「刚结束」，落进去那一行亮一下（样稿 expire / .en.is-new）
+  // An expiring ticket collapses in place first, then drops into "just ended", where its row flashes
+  // 在渲染时就比对（不等 effect）：票据不会先消失一帧再回来 / diffed during render, so the ticket never blinks out for a frame
+  const [leaving, setLeaving] = useState<{ s: Signal; i: number; at: number }[]>([])
+  const [prevItems, setPrevItems] = useState<Signal[]>(items)
+  if (prevItems !== items) {
+    const now = new Set(items.map((s) => s.id)), ended = new Set(f.ended.map((s) => s.id)), at = Date.now()
+    const gone = prevItems.map((s, i) => ({ s, i, at })).filter((x) => !now.has(x.s.id) && ended.has(x.s.id) && !leaving.some((l) => l.s.id === x.s.id))
+    setPrevItems(items)
+    if (gone.length && !LQ.calm) setLeaving([...leaving, ...gone])
+  }
+  useEffect(() => {
+    if (!leaving.length) return
+    const due = Math.max(0, Math.min(...leaving.map((x) => x.at + 480)) - Date.now())
+    const id = window.setTimeout(() => setLeaving((l) => l.filter((x) => x.at + 480 > Date.now())), due)
+    return () => window.clearTimeout(id)
+  }, [leaving])
+  const shownQueue = useMemo(() => {
+    if (!leaving.length) return items.map((s) => ({ s, out: false }))
+    const out = items.filter((s) => !leaving.some((x) => x.s.id === s.id)).map((s) => ({ s, out: false }))
+    for (const x of [...leaving].sort((a, b) => a.i - b.i)) out.splice(Math.min(x.i, out.length), 0, { s: x.s, out: true })
+    return out
+  }, [items, leaving])
+  const shownEnded = useMemo(() => (leaving.length ? f.ended.filter((s) => !leaving.some((x) => x.s.id === s.id)) : f.ended), [f.ended, leaving])
+  const freshEnded = useFreshIds(shownEnded, 1600)
+
   // 窄屏展开时，把展开的那条滚到眼前 / on narrow screens, bring the opened ticket into view
   useEffect(() => {
     if (!stack || !selId) return
@@ -351,7 +434,7 @@ export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTr
     if (li) window.requestAnimationFrame(() => li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
   }, [stack, selId])
 
-  const detail = (s: Signal) => <Detail key={s.id} s={s} live={liveIds.has(s.id)} wr={wr} onTrade={trade} tf={tf} setTf={setTf} />
+  const detail = (s: Signal) => <Detail key={s.id} s={s} live={liveIds.has(s.id)} wr={wr} fund={fund[s.symbol] ?? null} onTrade={trade} tf={tf} setTf={setTf} />
   const empty = (
     <li className="dsh-tk-empty">
       <span className="dsh-empty-ic"><Ic n={f.filtered ? 'layers' : 'signal'} /></span>
@@ -378,18 +461,18 @@ export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTr
             <p className="dsh-f-note"><span>{t('signals.filterActive')}</span><button type="button" onClick={f.clear}>{t('signals.clearFilters')}</button></p>
           )}
           <ul className="dsh-tk-list">
-            {items.length ? items.map((s) => (
-              <Ticket key={s.id} s={s} sel={sel?.id === s.id} live={!isFree} fresh={newIds.has(s.id)} onSel={pick} onTrade={trade}>
-                {stack && sel?.id === s.id ? detail(s) : null}
+            {shownQueue.length ? shownQueue.map(({ s, out }) => (
+              <Ticket key={s.id} s={s} sel={!out && sel?.id === s.id} live={!isFree} fresh={newIds.has(s.id) && isRecent(s.createdAt)} out={out} onSel={pick} onTrade={trade}>
+                {stack && !out && sel?.id === s.id ? detail(s) : null}
               </Ticket>
             )) : empty}
           </ul>
-          {!isFree && f.ended.length > 0 && (
+          {!isFree && shownEnded.length > 0 && (
             <>
               <header className="dsh-q-h"><h2>{t('sig2.endedTitle')}</h2><span className="dsh-meta">{t('sig2.endedMeta')}</span></header>
               <ul className="dsh-ended">
-                {f.ended.map((s) => (
-                  <EndedRow key={s.id} s={s} sel={sel?.id === s.id} onSel={pick}>
+                {shownEnded.map((s) => (
+                  <EndedRow key={s.id} s={s} sel={sel?.id === s.id} fresh={freshEnded.has(s.id)} onSel={pick}>
                     {stack && sel?.id === s.id ? detail(s) : null}
                   </EndedRow>
                 ))}

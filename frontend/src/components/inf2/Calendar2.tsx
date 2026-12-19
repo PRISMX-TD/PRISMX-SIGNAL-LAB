@@ -676,9 +676,12 @@ export default function Calendar2() {
                 </div>
               ))}
             </div>
-            {tip && tipText && createPortal(
-              <div ref={tipRef} className="dsh dsh-tip dsh-on dsh-fc-tip" aria-hidden="true" style={{ left: tip.x, top: tip.y }}>
-                <b>{tipText.title}</b><span>{tipText.sub}</span>
+            {/* 一片小玻璃（样稿 .tip.fc-tip + LQ.auto('.tip','tip')）：一直挂着，显隐用 data-on；字放在里层，引擎在玻璃里塞了两层 <i>
+                a small glass tip (sample .tip.fc-tip): mounted once and toggled with data-on; the text sits in an inner
+                wrapper because the engine owns the first children */}
+            {createPortal(
+              <div ref={tipRef} className="dsh dsh-tip dsh-fc-tip" data-lq="tip" aria-hidden="true" data-on={tip && tipText ? '' : undefined} style={tip ? { left: tip.x, top: tip.y } : undefined}>
+                <div className="dsh-fc-tipt">{tipText && <><b>{tipText.title}</b><span>{tipText.sub}</span></>}</div>
               </div>,
               document.body,
             )}

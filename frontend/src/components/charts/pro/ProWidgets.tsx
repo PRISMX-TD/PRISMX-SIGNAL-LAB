@@ -15,7 +15,7 @@ import { useGlobalQuote } from '../../../store/live'
 import { displaySymbol, localizeApiError } from '../../../api/utils'
 import SymbolLogo from './SymbolLogo'
 import { EMPTY } from '../../../utils/format'
-import Switch from '../../Switch'
+import Switch from '../../lq/LqSwitch'
 import { splitPrice, type DayStats } from '../SymbolHeader'
 import { setAlertActive, useChartAlerts } from '../alert/alertStore'
 import { DEFAULT_PRO_PREFS, DET_MAX, PANEL_MAX, PANEL_MIN, clampDet, useProPrefs, type ProWidget } from './proPrefs'
@@ -23,6 +23,7 @@ import { IcBell, IcClose, IcData, IcDetail, IcDock, IcKeyboard, IcList, IcPlus, 
 import { tzOffsetSec } from '../chartTime'
 import { convertSessions, fmtMin, useChartSpec, useSymbolSessions } from './symbolMeta'
 import { ProPerfCard, ProTechCard } from '../tech/ProTech'
+import { useGlide } from './useGlide'
 
 interface Props {
   widget: ProWidget | null
@@ -56,6 +57,9 @@ export default function ProWidgets({ widget, onWidget, width, onWidth, watch, de
   const { t } = useTranslation()
   const tt = (k: string) => String(t(k))
   const panelRef = useRef<HTMLElement>(null)
+  // 2.0：右侧竖条的选中块，一小片白玻璃在面板按钮之间滑（样稿 Glide）/ 2.0: the strip's white glass thumb slides between panel buttons
+  const stripRef = useRef<HTMLElement>(null)
+  useGlide(stripRef, '.pt-strip-btn[data-wg]')
   // 拖宽：拖动中直接写面板的 CSS 变量（不过 React），松手再存偏好
   // Resize: while dragging write the panel's CSS variable directly (no React), save on release
   const drag = useRef<{ x0: number; w0: number; id: number } | null>(null)
@@ -178,22 +182,26 @@ export default function ProWidgets({ widget, onWidget, width, onWidth, watch, de
           {widget === 'tree' && <div className="pt-panel-body pt-tree">{tree}</div>}
         </aside>
       )}
-      <nav className="pt-strip" aria-label={tt('charts.pro.panels')}>
+      <nav ref={stripRef} className="pt-strip dsh-pt-rstrip" aria-label={tt('charts.pro.panels')}>
+        <div className="ptr-c" data-lq="bar" data-lq-refract="0">
         {ORDER.map((w) => (
           <button
             key={w.id}
             type="button"
             className={`pt-strip-btn ${widget === w.id ? 'on' : ''}`}
+            data-wg={w.id}
             onClick={() => onWidget(widget === w.id ? null : w.id)}
             aria-pressed={widget === w.id}
             title={tt(`charts.pro.w.${w.id}`)}
             aria-label={tt(`charts.pro.w.${w.id}`)}
           >
             {w.icon}
-            {w.id === 'alerts' && alertCount > 0 && <b>{alertCount}</b>}
+            {w.id === 'alerts' && alertCount > 0 && <b className="num">{alertCount}</b>}
           </button>
         ))}
+        </div>
         <span className="pt-strip-gap" />
+        <div className="ptr-c" data-lq="bar" data-lq-refract="0">
         <button type="button" className={`pt-strip-btn ${dockOpen ? 'on' : ''}`} onClick={onDock} aria-pressed={dockOpen} title={tt('charts.pro.dock')} aria-label={tt('charts.pro.dock')}>
           <IcDock size={19} />
           {posBadge}
@@ -201,6 +209,7 @@ export default function ProWidgets({ widget, onWidget, width, onWidth, watch, de
         <button type="button" className="pt-strip-btn" onClick={onKeys} title={tt('charts.keys.title')} aria-label={tt('charts.keys.title')}>
           <IcKeyboard size={19} />
         </button>
+        </div>
       </nav>
     </>
   )
@@ -417,6 +426,7 @@ export function ProAlerts({ symbol, bid, onNew, onEdit, onManage, onPickSymbol, 
                 </button>
                 {live && (
                   <Switch
+                    size="sm"
                     checked={a.status === 'active'}
                     busy={busy === a.id}
                     onChange={(on) => { void toggle(a, on) }}

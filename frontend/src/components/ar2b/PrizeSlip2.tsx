@@ -3,12 +3,14 @@
 //
 // One row on the 2.0 My prizes page: art, name with round and time, claim progress, then a button or the
 // status. Claiming still goes through components/lucky/ClaimActions (useClaim / ClaimForm).
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LuckyDraw } from '../../api/luckyTypes'
 import { parseTime } from '../../api/utils'
 import { ClaimForm, useClaim } from '../lucky/ClaimActions'
 import PrizeTile from './PrizeTile'
+import GlassPop from '../pops/GlassPop'
+import Ic from '../dash2/Ic'
 import { slotColor } from '../lucky/wheelArt'
 import { cls } from './parts'
 
@@ -23,6 +25,7 @@ export default function PrizeSlip2({ draw, onChange, navigate }: {
   const { t } = useTranslation()
   const claim = useClaim(draw, onChange, navigate)
   const [form, setForm] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
   const status = draw.fulfillmentStatus
   const custom = draw.prize.kind === 'custom'
   const open = custom && (status === 'pending' || status === 'submitted')
@@ -42,7 +45,7 @@ export default function PrizeSlip2({ draw, onChange, navigate }: {
       <div className="dsh-lz-slip-t">
         <b>{draw.prize.name}</b>
         <small className="num">{draw.roundName ? `${draw.roundName} · ` : ''}{clockOf(draw.createdAt)}</small>
-        {sub && !form && <p>{sub}</p>}
+        {sub && <p>{sub}</p>}
         {claim.err && !form && <p className="dsh-is-down">{claim.err}</p>}
       </div>
       {status === 'cancelled' ? (
@@ -55,22 +58,33 @@ export default function PrizeSlip2({ draw, onChange, navigate }: {
         </ol>
       )}
       <div className="dsh-lz-slip-x">
-        {open && !form ? (
-          <button type="button" className={status === 'pending' ? 'dsh-btn dsh-primary' : 'dsh-tbtn'} disabled={claim.busy}
+        {open ? (
+          <button ref={btn} type="button" className={status === 'pending' ? 'dsh-btn dsh-primary' : 'dsh-tbtn'} disabled={claim.busy} aria-haspopup={ticket ? undefined : 'dialog'}
             onClick={ticket ? claim.openTicket : () => setForm(true)}>
             {ticket
               ? t(draw.supportTicketId ? 'lucky.viewTicket' : 'lucky.claimByTicket')
               : t(status === 'submitted' ? 'lucky.updateClaim' : 'lucky.fillClaim')}
           </button>
-        ) : !form && (
+        ) : (
           <span className={cls('dsh-lz-stt', status === 'cancelled' && 'is-void')}>{t(`lucky.status.${status}`)}</span>
         )}
       </div>
-      {form && (
-        <div className="dsh-lz-form">
-          <ClaimForm draw={draw} claim={claim} submitClassName="dsh-btn dsh-primary" onCancel={() => setForm(false)} />
+      {/* 领奖信息：从按钮里长出一块玻璃小窗（样稿 formView）/ the claim info dialog grows out of the button (sample formView) */}
+      <GlassPop open={form} onClose={() => setForm(false)} from={btn.current} label={t('ar2b.l.trInfo')} width={400} radius={32} busy={claim.busy} className="dsh-lz-ffh">
+        <div className="dsh-lz-ff">
+          <header className="dsh-ab-pph">
+            <h2>{t('ar2b.l.trInfo')}</h2>
+            <button type="button" className="dsh-ab-xb" aria-label={t('common.close')} disabled={claim.busy} onClick={() => setForm(false)}><Ic n="x" /></button>
+          </header>
+          <div className="dsh-lz-ff-p">
+            <PrizeTile kind={draw.prize.kind} proDays={draw.prize.proDays} color={slotColor(draw.prize.color, draw.slotIndex ?? 0)} imageUrl={draw.prize.imageUrl} size={48} />
+            <span><b>{draw.prize.name}</b>{draw.roundName && <small>{draw.roundName}</small>}</span>
+          </div>
+          <div className="dsh-lz-form">
+            <ClaimForm draw={draw} claim={claim} submitClassName="dsh-btn dsh-primary" onCancel={() => setForm(false)} />
+          </div>
         </div>
-      )}
+      </GlassPop>
     </li>
   )
 }

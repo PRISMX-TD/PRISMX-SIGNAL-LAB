@@ -24,7 +24,7 @@ import type { LuckyWheelHandle } from '../components/lucky/LuckyWheel'
 import HorizonWheel from '../components/ar2b/HorizonWheel'
 import { CdCells, cls } from '../components/ar2b/parts'
 import Ic from '../components/dash2/Ic'
-import ResultReveal from '../components/lucky/ResultReveal'
+import Reveal2 from '../components/ar2b/Reveal2'
 import TicketWallet from '../components/lucky/TicketWallet'
 import { playMiss, playRetry, playWin, primeAudio, setSoundEnabled, soundEnabled } from '../components/lucky/luckySound'
 import { slicePath, slotColor } from '../components/lucky/wheelArt'
@@ -241,9 +241,9 @@ export default function LuckyPage() {
   // The reveal is rendered in both branches: if the reload at zero drops the round, an unseen result stays.
   const unusedNow = cur?.tickets.unused ?? 0
   const modal = reveal && (
-    <ResultReveal draw={reveal.draw} color={reveal.color} festival={festival}
+    <Reveal2 key={reveal.draw.id} draw={reveal.draw} color={reveal.color}
       again={round?.phase === 'active' && reveal.draw.round?.id === round.id ? unusedNow : 0}
-      onAgain={() => { setReveal(null); void onSpin() }}
+      onAgain={() => { setReveal(null); window.setTimeout(() => void onSpin(), 260) }}
       onClose={() => setReveal(null)}
       onChange={(d) => {
         setDraws((xs) => xs.map((x) => (x.id === d.id ? d : x)))

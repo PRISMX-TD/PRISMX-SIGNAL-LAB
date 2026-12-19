@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DOCK_MAX, DOCK_MIN } from './proPrefs'
-import { IcBell, IcBriefcase, IcFx, IcList, IcPen, IcTrade, IcWifiOff } from './icons'
+import { IcBell, IcCurve, IcDraw, IcLayers, IcStar, IcWifiOff } from './icons'
 
 export function ProDock({ height, onHeight, children }: { height: number; onHeight: (px: number) => void; children: ReactNode }) {
   const { t } = useTranslation()
@@ -89,6 +89,7 @@ export function ProIsland({ down, event, digits, onOpen, onDismiss }: {
           key={event.id}
           type="button"
           className="pt-island alert"
+          data-lq="bar"
           onClick={() => { onDismiss(); onOpen() }}
           onPointerEnter={() => setHover(true)}
           onPointerLeave={() => setHover(false)}
@@ -106,7 +107,7 @@ export function ProIsland({ down, event, digits, onOpen, onDismiss }: {
   if (!down) return null
   return (
     <div className="pt-island-wrap">
-      <div className="pt-island down" role="status">
+      <div className="pt-island down" role="status" data-lq="bar">
         <IcWifiOff size={14} />
         <span>{t('charts.pro.offline')}</span>
       </div>
@@ -116,26 +117,32 @@ export function ProIsland({ down, event, digits, onOpen, onDismiss }: {
 
 export type ProTab = 'watch' | 'draw' | 'ind' | 'pos' | 'trade'
 
+// 2.0（样稿）：自选 · 画线 · 指标 · 持仓 四颗在一条玻璃上，下单单独一颗紫色圆钮，挨在右边。
+// 2.0 (the sample): watch · draw · indicators · positions on one glass bar; order is its own violet round button.
 export function ProTabBar({ active, onTab, posBadge }: { active: ProTab | null; onTab: (t: ProTab) => void; posBadge: ReactNode }) {
   const { t } = useTranslation()
   const tabs: { id: ProTab; icon: ReactNode; label: string }[] = [
-    { id: 'watch', icon: <IcList size={21} />, label: String(t('charts.pro.tab.watch')) },
-    { id: 'draw', icon: <IcPen size={21} />, label: String(t('charts.pro.tab.draw')) },
-    { id: 'ind', icon: <IcFx size={21} />, label: String(t('charts.pro.tab.ind')) },
-    { id: 'pos', icon: <IcBriefcase size={21} />, label: String(t('charts.pro.tab.pos')) },
-    { id: 'trade', icon: <IcTrade size={21} />, label: String(t('charts.pro.tab.trade')) },
+    { id: 'watch', icon: <IcStar size={22} />, label: String(t('charts.pro.tab.watch')) },
+    { id: 'draw', icon: <IcDraw size={22} />, label: String(t('charts.pro.tab.draw')) },
+    { id: 'ind', icon: <IcCurve size={22} />, label: String(t('charts.pro.tab.ind')) },
+    { id: 'pos', icon: <IcLayers size={22} />, label: String(t('charts.pro.tab.pos')) },
   ]
   return (
-    <nav className="pt-tabbar" aria-label={String(t('charts.pro.name'))}>
-      {tabs.map((x) => (
-        <button key={x.id} type="button" className={`pt-tab ${active === x.id ? 'on' : ''} ${x.id === 'trade' ? 'accent' : ''}`} onClick={() => onTab(x.id)} aria-pressed={active === x.id}>
-          <span className="pt-tab-ic">
-            {x.icon}
-            {x.id === 'pos' && posBadge}
-          </span>
-          <span className="pt-tab-lb">{x.label}</span>
-        </button>
-      ))}
-    </nav>
+    <>
+      <nav className="pt-tabbar dsh-pt-tabs" data-lq="bar" aria-label={String(t('charts.pro.name'))}>
+        {tabs.map((x) => (
+          <button key={x.id} type="button" className={`pt-tab ${active === x.id ? 'on' : ''}`} onClick={() => onTab(x.id)} aria-pressed={active === x.id}>
+            <span className="pt-tab-ic">
+              {x.icon}
+              {x.id === 'pos' && posBadge}
+            </span>
+            <span className="pt-tab-lb">{x.label}</span>
+          </button>
+        ))}
+      </nav>
+      <button type="button" className={`dsh-pt-go ${active === 'trade' ? 'on' : ''}`} data-lq="pill" data-lq-live="" data-lq-tone="violet" onClick={() => onTab('trade')} aria-pressed={active === 'trade'} aria-haspopup="dialog">
+        {String(t('charts.pro.tab.trade'))}
+      </button>
+    </>
   )
 }

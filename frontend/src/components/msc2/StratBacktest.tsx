@@ -21,6 +21,7 @@ import { BacktestChart } from '../strategies/BacktestPanel'
 import { deriveOverlays } from '../strategies/conditionOverlays'
 import type { ConditionPayload } from '../strategies/conditionTypes'
 import { NumRow, cls, condColor, ivName, whenOf } from './StratParts'
+import LqSlider from '../lq/LqSlider'
 
 const DAY_CHOICES = [30, 90, 180, 365]
 const PAGE = 20
@@ -136,8 +137,7 @@ export function BtSettings({ bt, symbol, interval }: { bt: Bt; symbol: string; i
         ) : <p>{displaySymbol(symbol)} · {ivName(t, interval)}</p>}
       </div>
       <NumRow label={t('msc2.strat.btRisk')} sub={t('msc2.strat.btRiskSub')} value={bt.riskPct} min={0.1} max={3} step={0.1} isFloat unit="%" onChange={bt.setRiskPct} />
-      <input className="dsh-cs-range" type="range" min={0.1} max={3} step={0.1} value={bt.riskPct} onChange={(e) => bt.setRiskPct(parseFloat(e.target.value))} aria-label={t('simulator.risk')}
-        style={{ '--f': ((bt.riskPct - 0.1) / 2.9).toFixed(4) } as CSSProperties} />
+      <LqSlider className="dsh-cs-range" min={0.1} max={3} step={0.1} value={bt.riskPct} onChange={bt.setRiskPct} aria-label={t('simulator.risk')} valueText={(v) => `${v}%`} />
       <NumRow label={t('msc2.strat.btCapital')} value={bt.capital} min={1} max={1e9} step={1000} unit="USD" onChange={bt.setCapital} />
       <div className="dsh-cs-fld dsh-row">
         <span id="cs-bt-mode">{t('msc2.strat.btMode')}</span>

@@ -11,6 +11,8 @@ import { parseTime } from '../../api/utils'
 import { Countdown, dayKey, filled, fmtNum, isPast, rowsOf, useEconAutoRefresh, ymd, type Row } from '../admin/econ/econShared'
 import Ic from '../dash2/Ic'
 import { loadGuestEcon } from '../../guest/previewData'
+import { DEMO_EVENTS } from './GuestDemo'
+import { DemoTag } from './GuestBoard'
 
 const LEVELS: ReadonlySet<number> = new Set([2, 3])
 const MAX_ROWS = 6
@@ -60,6 +62,9 @@ export default function GuestEcon({ focusSym }: { focusSym: string | null }) {
   }, [items, now, zh])
 
   if (!view) return null
+  // 今天公开日历里一条都没有：换成样稿那几条演示数据，卡上标「演示数据」，不留一张空卡
+  // Nothing on today's public calendar: show the sample's demo events, tagged, instead of an empty tile
+  if (!view.next && !view.rest.length) return <DemoEcon focusSym={focusSym} now={now} />
   const clock = (g: EconGroup) => (g.allDay || !g.at ? t('econ.allDay') : new Date(g.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }))
   const link = (g?: EconGroup) => `/calendar?${new URLSearchParams({ day: ymd(new Date(now)), ...(g ? { focus: g.key } : {}) })}`
   const nx = view.next
@@ -117,6 +122,64 @@ export default function GuestEcon({ focusSym }: { focusSym: string | null }) {
           })}
         </ul>
       )}
+    </section>
+  )
+}
+
+function DemoEcon({ focusSym, now }: { focusSym: string | null; now: number }) {
+  const { t } = useTranslation()
+  const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+  const next = DEMO_EVENTS.find((e) => e.at > now) ?? null
+  const rest = DEMO_EVENTS.filter((e) => e !== next)
+  // 未公布的排前面，已公布的按时间倒着排 / upcoming first, then released newest first
+  rest.sort((a, b) => ((a.at <= now ? 1 : 0) - (b.at <= now ? 1 : 0)) || (a.at <= now ? b.at - a.at : a.at - b.at))
+  const affects = !!next && !!focusSym && focusSym.toUpperCase().includes(next.ccy)
+  return (
+    <section className="dsh-tile dsh-cal" aria-label={t('econ.today.title')}>
+      <header className="dsh-tile-h">
+        <h2>{t('econ.today.title')}<DemoTag /></h2>
+        <Link className="dsh-link" to="/calendar">{t('dash2.cal.full')}<Ic n="right" /></Link>
+      </header>
+      {next ? (
+        <Link className="dsh-cal-next" to="/calendar">
+          <div>
+            <p className="dsh-eyebrow">{t('dash2.cal.next', { t: clock(next.at) })}</p>
+            <p className="dsh-cal-title">{t(`msc2.guest.ev.${next.key}`)}</p>
+            <p className="dsh-cal-meta">
+              <span className="dsh-ccy">{next.ccy}</span>
+              <Imp n={next.imp} label={t('dash2.cal.imp', { n: next.imp })} />
+              {(next.fcst || next.prev) && (
+                <span>
+                  {next.fcst && t('dash2.cal.fcst', { v: next.fcst })}
+                  {next.fcst && next.prev && ' · '}
+                  {next.prev && t('dash2.cal.prev', { v: next.prev })}
+                </span>
+              )}
+            </p>
+          </div>
+          <Countdown to={next.at} className="dsh-cal-count num" />
+        </Link>
+      ) : (
+        <p className="dsh-cal-none">{t('dash2.cal.allDone')}</p>
+      )}
+      {affects && <p className="dsh-cal-warn"><Ic n="bolt" />{t('dash2.cal.warn', { sym: focusSym })}</p>}
+      <ul className="dsh-cal-list">
+        {rest.map((e) => {
+          const past = e.at <= now
+          return (
+            <li key={e.id} className={past ? 'dsh-done' : undefined}>
+              <span className="dsh-t num">{clock(e.at)}</span>
+              <span className="dsh-ccy">{e.ccy}</span>
+              <Link className="dsh-ti" to="/calendar">{t(`msc2.guest.ev.${e.key}`)}</Link>
+              {past ? (
+                e.actual
+                  ? <span className="dsh-v num">{e.actual}{e.fcst && <small>{t('dash2.cal.fcst', { v: e.fcst })}</small>}</span>
+                  : <span className="dsh-v dsh-is-end">{t('dash2.cal.ended')}</span>
+              ) : <Countdown to={e.at} className="dsh-v num" />}
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

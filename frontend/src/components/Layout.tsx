@@ -22,14 +22,10 @@ import ConfirmModal from './ConfirmModal'
 import AnnouncementPopup from './AnnouncementPopup'
 import LiveRegions from './LiveRegions'
 import { useBackToClose } from '../utils/useBackToClose'
-import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
-import { useScrollLock } from '../utils/scrollLock'
-import { useSheetDrag } from '../utils/useSheetDrag'
-import { useDialogA11y } from '../utils/useDialogA11y'
 import { reportPageView } from '../utils/pageTracking'
 import { onForeground } from '../utils/appVisibility'
 import CompetitionNavBadge from './CompetitionNavBadge'
-import { MoreGrid, MoreMenu, PpHead, ShellIc, StatusPill, type MoreItem } from './dash2/Shell'
+import { MoreGrid, MoreMenu, PpHead, PpPop, ShellIc, StatusPill, usePpMenu, type MoreItem } from './dash2/Shell'
 import { PAGE_OWNED, appTitle, routeTitleKey } from '../utils/routeTitle'
 
 // 桌面主导航项。选中态此前是一条「紫 → 青」的渐变下划线：那条青色是全站唯一
@@ -182,7 +178,6 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [moreOpen, setMoreOpen] = useState(false)
   // 移动端登出容易误触（图标按钮/滑动面板里的整宽按钮），加一步确认；
   // 桌面端文字按钮误触概率低，不加这道确认以免多余打扰。
   // Mobile logout is easy to fat-finger (an icon-only button / a full-width
@@ -383,45 +378,13 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
     (m.match ?? [m.to]).some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))
   const moreActive = moreItems.some(isOn)
 
-  // 「其他」面板打开时：返回手势关闭面板而非切换页面 / back gesture closes the sheet
-  //
-  // 改用全站共用的 useBackToClose，不再自己 pushState。自己那一份有个漏洞：从面板里
-  // 点一个导航项时，路由先切换 → 下面那个 effect 把 moreOpen 置 false → cleanup 运行，
-  // 但此时 history 顶端已经是 router 写的那条，`__moreSheet` 那条**假条目留在历史里**。
-  // 用户在新页面按一次返回只是退回那条同 URL 的假条目，看起来像"返回失灵了一次"。
-  // useBackToClose 恰好处理了这一情形（cleanup 里核对 history.state 仍是自己压的那条
-  // 才 back()，否则宁可留一条无害的死条目也不撤销用户刚做的导航），并且同时接进
-  // PwaBackGuard 的弹窗栈——面板打开时的返回不会被误判成"用户想彻底退出"。
-  //
-  // Now uses the site-wide useBackToClose instead of a hand-rolled pushState. The
-  // hand-rolled version had a hole: tapping a nav item inside the sheet navigates
-  // first, the effect below sets moreOpen false, and the cleanup runs — but by
-  // then the top of history is the router's entry, so the `__moreSheet` entry is
-  // left behind. One back press on the new page merely returns to that
-  // same-URL phantom, reading as "back didn't work that time". useBackToClose
-  // handles exactly this (its cleanup only calls back() when history.state is
-  // still its own marker, otherwise it leaves a harmless dead entry rather than
-  // undoing the user's navigation) and registers with PwaBackGuard's modal stack,
-  // so a back press while the sheet is open isn't read as "exit the app".
-  useBackToClose(moreOpen, () => setMoreOpen(false))
-
-  // 路由切换时自动关闭面板 / close the sheet on navigation
-  useEffect(() => { setMoreOpen(false) }, [location.pathname])
-  // 「更多」抽屉：Esc 关、Tab 困住、焦点进出（utils/useDialogA11y）。它不 portal，渲染在
-  // #root 里，dialogStack 因此不会给 #root 加 aria-hidden。
-  // "More" sheet: Escape, Tab trap, focus in/out. It is not portalled (it lives inside
-  // #root), so dialogStack leaves #root un-hidden.
-  const moreSheetRef = useRef<HTMLDivElement>(null)
-  useDialogA11y(moreSheetRef, () => setMoreOpen(false), { open: moreOpen })
-  // 「其他」面板：关闭后多留 240ms 播退场（usePresence）；打开期间锁页面滚动；把手行可下拉
-  // 关闭（useSheetDrag，遮罩随进度变淡）。
-  // "More" sheet: stays 240ms after closing for the exit (usePresence); page scroll is
-  // locked while open; the handle row drags it down to close (useSheetDrag, the scrim
-  // fading with progress).
-  const moreSheet = usePresence(moreOpen ? true : null, SHEET_EXIT_MS)
-  const moreScrimRef = useRef<HTMLDivElement>(null)
-  const moreDrag = useSheetDrag({ sheetRef: moreSheetRef, scrimRef: moreScrimRef, onDismiss: () => setMoreOpen(false) })
-  useScrollLock(moreOpen)
+  // 手机上的「其他」（样稿 v4.js morePop）：一块玻璃从底栏「其他」那颗钮里长出来，右下角对着钮、左右各留 16，
+  // 不压遮罩；点外面、Esc、划返回、换页都收起（useBackToClose 和「换页就关」在 usePpMenu / useGrow 里）。
+  // 标题行可以往下拉关掉（引擎的 dismiss，原来的 useSheetDrag 那一下）。
+  // Phone "More" (the sample morePop): glass grows out of the tab bar button, bottom-right on it, 16 from
+  // each side, no scrim; outside click, Escape, back and navigation close it; the header drags down to close.
+  const moreM = usePpMenu(t("nav.more"), { phoneWidth: (vw) => vw - 32, anchor: () => "br", margin: () => 16, dismiss: () => true })
+  const moreOpen = moreM.open
 
   // 标签页标题：Layout 按 routeTitle.ts 的表给每个路由一个默认标题；表里标成 PAGE_OWNED 的
   // 页面自己调 useDocumentTitle，这里不写。用 useLayoutEffect 而不是 useEffect：同一次提交里
@@ -915,11 +878,12 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
               <TabItem key={tab.to} to={tab.to} icon={tab.icon} label={tab.label} />
             ))}
             <button
+              ref={moreM.btnRef}
               type="button"
               className={`lg-tab ${moreActive ? 'on' : ''}`}
               onClick={() => {
-                setMoreOpen(true)
-                onMoreOpen?.(moreItems.map((it) => it.to))
+                if (!moreM.open) onMoreOpen?.(moreItems.map((it) => it.to))
+                moreM.toggle()
               }}
               aria-label={t('nav.more')}
               aria-haspopup="dialog"
@@ -933,44 +897,21 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
           </div>
         </nav>
 
-        {/* 「其他」弹出面板 / "More" bottom sheet
-            遮罩是独立的一层（拖动时单独变淡），只有顶部把手行起拖。
-            The scrim is its own layer (it fades on its own during a drag); only the
-            handle row starts a drag. */}
-        {moreSheet.shown && (
-          <div className={`lg-sheet-overlay lg:hidden${moreSheet.closing ? ' closing' : ''}`}>
-            <div ref={moreScrimRef} className="lg-sheet-scrim" onClick={() => setMoreOpen(false)} />
-            {/* 样稿的「其他」：一块玻璃，从底栏「其他」那颗钮里长出来盖住底栏；标题行可以往下拉关掉。
-                语言和退出登录挪进了头像菜单（顶栏右上角，手机上也有）。
-                The sample's "More": a glass panel growing out of the tab bar's More button and covering
-                the bar; the header row drags down to close. Language and log out moved to the avatar menu. */}
-            <div
-              ref={moreSheetRef}
-              className={`v2-pp-pop gl is-wide v2-more-sheet${moreSheet.closing ? ' is-closing' : ''}`}
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-label={t('nav.more')}
-              tabIndex={-1}
-            >
-              <div {...moreDrag}>
-                <PpHead title={t('nav.more')} onClose={() => setMoreOpen(false)} closeLabel={t('common.close')} />
-              </div>
-              <MoreGrid
-                items={moreItems}
-                isOn={isOn}
-                // 点的就是当前页：路径不变，「换页就关」不会触发，直接收起，且不做同址导航。
-                // Tapping the current page: close directly and skip the same-path navigation.
-                onPick={(e, it) => {
-                  if (isOn(it)) {
-                    e.preventDefault()
-                    setMoreOpen(false)
-                  }
-                }}
-              />
-            </div>
+        <PpPop m={moreM} className="v2-more-sheet">
+          <div data-pop-grab="">
+            <PpHead title={t("nav.more")} onClose={moreM.close} closeLabel={t("common.close")} />
           </div>
-        )}
+          <MoreGrid
+            items={moreItems}
+            isOn={isOn}
+            // 点的就是当前页：路径不变，「换页就关」不会触发，直接收起，且不做同址导航。
+            // Tapping the current page: close directly and skip the same-path navigation.
+            onPick={(e, it) => {
+              if (isOn(it)) e.preventDefault()
+              moreM.close()
+            }}
+          />
+        </PpPop>
 
         {confirmLogout && (
           <ConfirmModal

@@ -24,14 +24,19 @@
 // Mark-all-read does not count as opening — that press clears a badge and must not
 // silently retire a campaign nobody looked at (the backend splits the two kinds of
 // read by announcement_reads.source).
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+//
+// 2.0：样稿 公告.html 的进站弹窗（ann.js vPop，LQ.pop cls annpop）——一块液态玻璃从顶栏的铃铛里长出来、停在正中，
+// 整张图就是弹窗；按钮压在图底部的暗渐变上（手机上落到图下面）。遮罩、Esc、点外面、焦点、安卓返回键都归 GlassPop。
+// 2.0: the sample's arrival popup (ann.js vPop, LQ.pop 'annpop') — liquid glass grows out of the top-bar bell
+// and settles centred; the picture is the popup, the actions sit on a dark fade at its foot (below it on
+// phones). Scrim, Escape, outside click, focus and the back gesture belong to GlassPop.
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { announcementApi } from '../api/client'
 import type { AnnouncementPopup as PopupData } from '../api/types'
-import { useBackToClose } from '../utils/useBackToClose'
-import { useDialogA11y } from '../utils/useDialogA11y'
+import GlassPop from './pops/GlassPop'
+import { XBtn } from './inf2/Dlg'
 
 // 本次会话已经按掉的那条。sessionStorage 在无痕窗口 / 禁用站点数据时可能直接抛，
 // 读写都得包起来——拿不到存储只是"下次再弹一次"，不该让整个弹窗渲染不出来。
@@ -119,31 +124,26 @@ export default function AnnouncementPopup() {
     }
   }, [])
 
+
+  // 关上之后数据留着：玻璃缩回铃铛的那一拍里图还要在 / keep the data after closing: the picture rides the shrink
   const close = () => {
     if (data) rememberClosed(data.id)
     setVisible(false)
   }
 
-  useBackToClose(visible, close)
-
-  // Esc、Tab 困住、焦点进出交给 useDialogA11y。初始焦点给容器而不是「查看详情」：这是
-  // 不请自来的弹窗，焦点不该一落下就停在一个会跳页的按钮上；读屏先念出标题。
-  // Escape, Tab trap and focus in/out via useDialogA11y. Initial focus goes to the
-  // container, not "see details": an unsolicited popup should not land focus on a
-  // navigating control, and screen readers announce the title first.
-  const popRef = useRef<HTMLDivElement>(null)
-  useDialogA11y(popRef, close, { open: visible && !!data, initialFocus: 'container' })
-
-  if (!visible || !data) return null
+  if (!data) return null
 
   const title = isZh ? data.titleZh || data.titleEn : data.titleEn || data.titleZh
 
   const open = () => {
     // 详情页会把这条记成已读，后端从此不再把它当候选——不需要在这里再写一次
-    // 本地状态。/ The detail page marks it read and the backend stops offering
-    // it, so there is nothing to record locally.
+    // 本地状态。先让弹窗缩回去，再换页（样稿 300ms）。
+    // The detail page marks it read and the backend stops offering it, so there
+    // is nothing to record locally. Let the popup shrink first, then navigate (sample: 300 ms).
     setVisible(false)
-    navigate(`/announcements/${data.id}`)
+    const go = () => navigate(`/announcements/${data.id}`)
+    if (document.documentElement.classList.contains('lq-calm')) go()
+    else window.setTimeout(go, 300)
   }
 
   const snooze = async () => {
@@ -161,55 +161,43 @@ export default function AnnouncementPopup() {
     }
   }
 
-  return createPortal(
-    <div className="ann-pop-overlay" onClick={close}>
-      <div ref={popRef} className="ann-pop" role="dialog" aria-modal="true" aria-label={title || t('announcements.title')} tabIndex={-1}>
+  // 从顶栏的铃铛长出来；铃铛不在屏幕上（手机）就从正中长出来
+  // grows out of the top-bar bell; from the screen centre when the bell isn't shown (phones)
+  const bell = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('.nb-btn')
+  // 宽：桌面最多 880、左右各留 40；手机贴边留 12（样稿）/ width: up to 880 with 40 a side; 12 a side on phones
+  const vw = typeof window === 'undefined' ? 1024 : window.innerWidth
+  const width = vw <= 760 ? vw - 24 : Math.min(880, vw - 80)
+
+  // 焦点落在面板上而不是「查看详情」：这是不请自来的弹窗，焦点不该一落下就停在一个会跳页的按钮上；
+  // 读屏先念出标题（面板的 aria-label）。
+  // Focus lands on the panel, not "see details": an unsolicited popup should not land focus on a
+  // navigating control; screen readers announce the title first (the panel's aria-label).
+  return (
+    <GlassPop open={visible} onClose={close} from={bell} label={title || t('announcements.title')} width={width} radius={36} busy={busy} className="dsh-anp">
+      <div className="dsh-anp-c">
+        <h2 className="sr-only">{title}</h2>
         {/* 整张图可点，但这个容器刻意不是 button、也不可聚焦：里面那颗「查看详情」
-            才是真控件，键盘用户 Tab 到它、走同一个动作。做成嵌套 button 既是非法
-            HTML，也会给键盘多出一个什么都不多做的焦点位。
+            才是真控件，键盘用户 Tab 到它、走同一个动作。
             The whole image is clickable, but this container is deliberately not a
-            button and not focusable: the "see details" pill inside is the real
-            control and does the same thing. Nesting buttons would be invalid HTML
-            and would hand keyboard users a second focus stop that adds nothing. */}
-        <div className="ann-pop-art" onClick={open}>
+            button and not focusable: the "see details" pill is the real control. */}
+        <div className="dsh-anp-a" onClick={open} aria-hidden="true">
           {/* 同一张图的放大模糊副本当底色（同 URL，走缓存）：海报比例不定，竖图
               在 contain 下左右本来是两条死黑边。
               A blurred, scaled copy of the same image as the backing (same URL, so
-              it is cached): poster aspect ratios vary, and a tall one would
-              otherwise sit between two dead black bars under contain. */}
-          <img className="ann-pop-wash" src={data.coverImageUrl} alt="" aria-hidden="true" />
-          {/* alt 用公告标题：这张图承载全部内容，读屏用户只有这一句可听。
-              alt is the announcement title — the image carries everything, and it
-              is all a screen-reader user gets. */}
-          <img className="ann-pop-photo" src={data.coverImageUrl} alt={title} />
-          <span className="ann-pop-veil" aria-hidden="true" />
-          <div className="ann-pop-bar">
-            <button type="button" className="ann-pop-cta" onClick={open}>
-              {t('announcements.popupOpen')}
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 12h13M12 5l7 7-7 7" />
-              </svg>
-            </button>
-            {/* 免打扰在可点的图里面，点它不该顺带把详情页也打开。
-                The snooze lives inside the clickable image; pressing it must not
-                also open the detail page. */}
-            <button
-              type="button"
-              className="ann-pop-snooze"
-              onClick={(e) => { e.stopPropagation(); void snooze() }}
-              disabled={busy}
-            >
-              {t('announcements.popupSnooze')}
-            </button>
-          </div>
+              it is cached): a tall poster would otherwise sit between dead black bars. */}
+          <img className="dsh-anp-w" src={data.coverImageUrl} alt="" />
+          <img className="dsh-anp-i" src={data.coverImageUrl} alt="" />
         </div>
-        <button type="button" className="ann-pop-x" onClick={close} aria-label={t('common.close')}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        </button>
+        <XBtn label={t('inf2.nt.popX')} onClick={close} />
+        <div className="dsh-anp-b">
+          <button type="button" className="dsh-hm-b dsh-lg" data-lq="pill" data-lq-tone="violet" data-lq-live="" onClick={open}>
+            {t('announcements.popupOpen')}
+          </button>
+          <button type="button" className="dsh-anp-7" onClick={() => void snooze()} disabled={busy}>
+            {t('announcements.popupSnooze')}
+          </button>
+        </div>
       </div>
-    </div>,
-    document.body,
+    </GlassPop>
   )
 }

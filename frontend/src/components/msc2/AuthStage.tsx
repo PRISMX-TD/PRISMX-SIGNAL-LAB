@@ -10,6 +10,7 @@ import { memo, useEffect, useImperativeHandle, useRef, forwardRef, type ReactNod
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 import { authBars } from './authBars'
+import LQ from '../../lib/liquid/liquid.js'
 
 export type AuthHero = 'none' | 'free' | 'id'
 export interface AuthStageHandle { jolt: () => void }
@@ -17,7 +18,8 @@ export interface AuthStageHandle { jolt: () => void }
 type Bar = { o: number; c: number; h: number; l: number }
 const isM = () => window.matchMedia('(max-width: 760px)').matches
 const one = () => window.matchMedia('(max-width: 1000px)').matches
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// 动不动听液态玻璃引擎的 LQ.calm，和全站一个口径 / motion follows the glass engine's LQ.calm, one policy site-wide
+const calm = () => !!LQ.calm
 const money = (v: number) => v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 /* 数据：走势的骨架加一点随机，入场在低点之后第一根，止盈在这段涨幅的顶上

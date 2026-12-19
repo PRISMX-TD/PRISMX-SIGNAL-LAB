@@ -28,6 +28,7 @@ import { usePrefs } from '../../../store/prefs'
 import { CHART_PREFS_NS } from '../useChartPrefs'
 import ConfirmModal from '../../ConfirmModal'
 import { useBackToClose } from '../../../utils/useBackToClose'
+import { useGlide } from './useGlide'
 
 type HideMode = 'drawings' | 'indicators' | 'positions' | 'all'
 type RemoveMode = 'drawings' | 'indicators' | 'all'
@@ -48,6 +49,9 @@ interface Props {
   positionsShown: boolean
   onShowPositions: (show: boolean) => void
   onRemoveIndicators: () => void
+  // 专业版终端（2.0）：按组装进玻璃胶囊、选中块在工具之间滑；经典版不传，照旧
+  // Pro terminal (2.0): groups sit in glass capsules and a thumb slides between tools; classic omits it
+  pro?: boolean
 }
 
 interface Group { id: string; tools: Tool[]; secs?: Partial<Record<Tool, string>> }
@@ -68,6 +72,12 @@ const GROUPS: Group[] = [
 
 const ICON = 26
 
+// 专业版的一颗玻璃胶囊（样稿 .rl-c，液态玻璃引擎的 bar）；经典版原样平铺
+// One pro glass capsule (the sample's .rl-c, a liquid-glass bar); classic renders the children flat
+function Cap({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <div className="ptr-c" data-lq="bar" data-lq-refract="0">{children}</div> : <>{children}</>
+}
+
 export default function ProDrawRail(p: Props) {
   const { drawLayerRef, bumpDraw, t } = p
   const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
@@ -79,6 +89,9 @@ export default function ProDrawRail(p: Props) {
   // 「移除画线 / 指标」确认也接返回手势 / the remove-drawings / indicators confirm claims back too
   useBackToClose(confirm != null, () => setConfirm(null))
   const refs = useRef<Record<string, HTMLElement | null>>({})
+  const railRef = useRef<HTMLDivElement>(null)
+  const pro = !!p.pro
+  useGlide(railRef, '.ptr-btn[data-gt]', pro)
   const dl = drawLayerRef.current
   const cur = dl?.tool ?? 'cursor'
   const favs = dl?.favorites ?? []
@@ -122,7 +135,8 @@ export default function ProDrawRail(p: Props) {
   const grpLabel = (id: string) => (id === 'projection' ? tt('charts.pro.rail.grpProjection') : id === 'icons' ? tt('charts.pro.rail.grpIcons') : tt(`charts.draw.grp_${id}`))
 
   return (
-    <div className="term-rail ptr no-sb" role="toolbar" aria-orientation="vertical" aria-label={tt('charts.draw.tools')}>
+    <div ref={railRef} className={`term-rail ptr no-sb${pro ? ' ptr-pro' : ''}`} role="toolbar" aria-orientation="vertical" aria-label={tt('charts.draw.tools')}>
+      <Cap on={pro}>
       {GROUPS.map((g) => {
         const active = g.tools.includes(cur)
         const lastTool = last[g.id] as Tool | undefined
@@ -134,6 +148,7 @@ export default function ProDrawRail(p: Props) {
             <button
               type="button"
               className={`ptr-btn ${active ? 'on' : ''}`}
+              data-gt={g.id}
               onClick={() => pick(g.id, shown)}
               aria-pressed={active}
               title={`${tt(`charts.draw.${shown}`)}${hint ? ` (${hint})` : ''}`}
@@ -171,15 +186,17 @@ export default function ProDrawRail(p: Props) {
           </div>
         )
       })}
+      </Cap>
 
-      <hr />
+      {!pro && <hr />}
+      <Cap on={pro}>
       <div className="ptr-grp">
-        <button type="button" className={`ptr-btn ${p.measureOn ? 'on' : ''}`} onClick={p.onMeasure} aria-pressed={p.measureOn} title={`${tt('charts.measure.title')} (Shift + 🖱)`} aria-label={tt('charts.measure.title')}>
+        <button type="button" data-gt="_ruler" className={`ptr-btn ${p.measureOn ? 'on' : ''}`} onClick={p.onMeasure} aria-pressed={p.measureOn} title={`${tt('charts.measure.title')} (Shift + 🖱)`} aria-label={tt('charts.measure.title')}>
           <IcRuler />
         </button>
       </div>
       <div className="ptr-grp">
-        <button type="button" className={`ptr-btn ${p.zoomOn ? 'on' : ''}`} onClick={p.onZoom} aria-pressed={p.zoomOn} title={tt('charts.pro.rail.zoomInTip')} aria-label={tt('charts.pro.rail.zoomIn')}>
+        <button type="button" data-gt="_zoomin" className={`ptr-btn ${p.zoomOn ? 'on' : ''}`} onClick={p.onZoom} aria-pressed={p.zoomOn} title={tt('charts.pro.rail.zoomInTip')} aria-label={tt('charts.pro.rail.zoomIn')}>
           <IcZoom plus />
         </button>
       </div>
@@ -190,12 +207,15 @@ export default function ProDrawRail(p: Props) {
           </button>
         </div>
       )}
+      </Cap>
 
-      <hr />
+      {!pro && <hr />}
+      <Cap on={pro}>
       <div ref={(el) => { refs.current.magnet = el }} className={`ptr-grp ${open === 'magnet' ? 'open' : ''}`}>
         <button
           type="button"
           className={`ptr-btn ${magnet !== 'off' ? 'on' : ''}`}
+          data-ra="magnet"
           onClick={() => { drawLayerRef.current?.setMagnet(magnet === 'off' ? magnetPick : 'off'); bumpDraw() }}
           aria-pressed={magnet !== 'off'}
           title={tt(`charts.draw.magnet_${magnet}`)}
@@ -216,7 +236,7 @@ export default function ProDrawRail(p: Props) {
         </Flyout>
       </div>
       <div className="ptr-grp">
-        <button type="button" className={`ptr-btn ${dl?.stayInDraw ? 'on' : ''}`} onClick={() => { drawLayerRef.current?.setStayInDraw(!drawLayerRef.current?.stayInDraw); bumpDraw() }} aria-pressed={!!dl?.stayInDraw} title={tt('charts.draw.stayInDraw')} aria-label={tt('charts.draw.stayInDraw')}>
+        <button type="button" data-ra="keep" className={`ptr-btn ${dl?.stayInDraw ? 'on' : ''}`} onClick={() => { drawLayerRef.current?.setStayInDraw(!drawLayerRef.current?.stayInDraw); bumpDraw() }} aria-pressed={!!dl?.stayInDraw} title={tt('charts.draw.stayInDraw')} aria-label={tt('charts.draw.stayInDraw')}>
           <IcStay />
         </button>
       </div>
@@ -224,6 +244,7 @@ export default function ProDrawRail(p: Props) {
         <button
           type="button"
           className={`ptr-btn ${allLocked ? 'on' : ''}`}
+          data-ra="lock"
           disabled={drawCount === 0}
           onClick={() => { if (allLocked) drawLayerRef.current?.unlockAll(); else drawLayerRef.current?.lockAll(); bumpDraw() }}
           aria-pressed={allLocked}
@@ -237,6 +258,7 @@ export default function ProDrawRail(p: Props) {
         <button
           type="button"
           className={`ptr-btn ${hidden[hideMode] ? 'on' : ''}`}
+          data-ra="hide"
           onClick={() => setHidden(hideMode, !hidden[hideMode])}
           aria-pressed={hidden[hideMode]}
           title={tt(`charts.pro.rail.hide_${hideMode}`)}
@@ -257,8 +279,10 @@ export default function ProDrawRail(p: Props) {
           ))}
         </Flyout>
       </div>
+      </Cap>
 
-      <hr />
+      {!pro && <hr />}
+      <Cap on={pro}>
       <div ref={(el) => { refs.current.remove = el }} className={`ptr-grp ${open === 'remove' ? 'open' : ''}`}>
         <button type="button" className="ptr-btn" disabled={drawCount === 0} onClick={() => setConfirm('drawings')} title={tt('charts.pro.rail.remove_drawings')} aria-label={tt('charts.pro.rail.remove_drawings')}>
           <IcTrash />
@@ -276,13 +300,16 @@ export default function ProDrawRail(p: Props) {
           ))}
         </Flyout>
       </div>
+      </Cap>
 
       <span className="ptr-gap" />
+      <Cap on={pro}>
       <div className="ptr-grp">
         <button type="button" className={`ptr-btn ${dl?.treeOpen ? 'on' : ''}`} onClick={() => { drawLayerRef.current?.toggleTree(); bumpDraw() }} aria-pressed={!!dl?.treeOpen} title={tt('charts.draw.objectTree')} aria-label={tt('charts.draw.objectTree')}>
           <IcTree />
         </button>
       </div>
+      </Cap>
 
       {confirm && (
         <ConfirmModal
@@ -313,15 +340,25 @@ function Arrow({ label, open, onClick }: { label: string; open: boolean; onClick
 // an outside click or Escape closes it
 function Flyout({ open, anchor, onClose, label, children }: { open: boolean; anchor: HTMLElement | null; onClose: () => void; label: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState({ top: -9999, left: -9999, maxH: 0 })
+  // 先在屏外按真实内容量出高度（不限高），再定位；内容变了（分组展开等）再量一次
+  // Measure the real content height off-screen first (no max-height cap), then place it; re-measure when the content resizes
+  const [pos, setPos] = useState<{ top: number; left: number; maxH?: number }>({ top: -9999, left: -9999 })
   useLayoutEffect(() => {
-    if (!open || !anchor) return
-    const r = anchor.getBoundingClientRect()
-    const rail = anchor.closest('.ptr')?.getBoundingClientRect()
-    const h = ref.current?.offsetHeight ?? 0
-    const maxH = window.innerHeight - 16
-    const top = Math.max(8, Math.min(r.top, window.innerHeight - 8 - Math.min(h, maxH)))
-    setPos({ top, left: (rail?.right ?? r.right) + 4, maxH })
+    if (!open || !anchor) { setPos({ top: -9999, left: -9999 }); return }
+    const el = ref.current
+    const place = () => {
+      const r = anchor.getBoundingClientRect()
+      const rail = anchor.closest('.ptr')?.getBoundingClientRect()
+      const maxH = window.innerHeight - 16
+      const h = el ? Math.max(el.scrollHeight, el.offsetHeight) : 0
+      const top = Math.max(8, Math.min(r.top, window.innerHeight - 8 - Math.min(h, maxH)))
+      setPos((p) => (p.top === top && p.maxH === maxH && p.left === (rail?.right ?? r.right) + 4 ? p : { top, left: (rail?.right ?? r.right) + 4, maxH }))
+    }
+    place()
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(place)
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [open, anchor])
   useEffect(() => {
     if (!open) return

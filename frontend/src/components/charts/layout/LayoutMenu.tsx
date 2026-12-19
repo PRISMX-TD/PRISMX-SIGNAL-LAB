@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import ChartPopover from '../ChartPopover'
-import Switch from '../../Switch'
+import Switch from '../../lq/LqSwitch'
 import { GRIDS, SYNC_KEYS, type GridId, type SyncFlags } from './layoutModel'
 import type { ChartLayoutsApi } from './useChartLayouts'
 
@@ -77,6 +77,8 @@ export default function LayoutMenu({ variant, grid, onGrid, sync, onSync, api, o
         onClick={() => setOpen((v) => !v)}
       >
         <GridIcon grid={grid} size={variant === 'pro' ? 17 : 15} />
+        {/* 专业版图标旁写「布局」（样稿 .tl-w；窄屏由 .dsh-pt-w 收起）/ pro shows the 「布局」 label (sample .tl-w; hidden on narrow screens) */}
+        {variant === 'pro' && <span className="dsh-pt-w">{String(t('chv2.layoutShort'))}</span>}
       </button>
       <ChartPopover open={open} onClose={() => setOpen(false)} anchorRef={btnRef} width={292} label={label} className="cg-menu">
         <div className="chart-pop-body no-sb">
@@ -93,7 +95,7 @@ export default function LayoutMenu({ variant, grid, onGrid, sync, onSync, api, o
           {SYNC_KEYS.map((k) => (
             <label key={k} className={`cg-row ${single ? 'dim' : ''}`}>
               <span>{tt(`s.${k}`)}</span>
-              <Switch checked={sync[k]} onChange={(v) => onSync({ [k]: v })} aria-label={tt(`s.${k}`)} />
+              <Switch size="sm" checked={sync[k]} onChange={(v) => onSync({ [k]: v })} aria-label={tt(`s.${k}`)} />
             </label>
           ))}
 
@@ -147,7 +149,7 @@ export default function LayoutMenu({ variant, grid, onGrid, sync, onSync, api, o
           </form>
           <label className="cg-row">
             <span>{tt('autosave')}<small>{tt('autosaveHint')}</small></span>
-            <Switch checked={api.autosave} onChange={api.setAutosave} aria-label={tt('autosave')} />
+            <Switch size="sm" checked={api.autosave} onChange={api.setAutosave} aria-label={tt('autosave')} />
           </label>
         </div>
       </ChartPopover>

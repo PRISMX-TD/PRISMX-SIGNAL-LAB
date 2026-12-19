@@ -19,11 +19,12 @@ import { getSWReg } from "../utils/push"
 import { detectPushEnv, deviceNotifHint } from "../utils/pushEnv"
 import { useDeviceSubState } from "../utils/pushDeviceState"
 import BadgeIcon from "../components/badges/BadgeIcon"
-import Switch from "../components/Switch"
+import Switch from "../components/lq/LqSwitch"
 import Logo from "../components/Logo"
 import { EmailVerifyInline } from "../components/EmailVerifyNotice"
 import { useAuth } from "../store/auth"
 import { usePrefs } from "../store/prefs"
+import { MOTION_CALM, setMotionCalm } from "../lib/motionPref"
 import { APP_LANGS, currentLang, setLanguage, type AppLang } from "../i18n"
 import { useFestival } from "../festival/FestivalProvider"
 import { detect as detectFestival, nextWindow } from "../festival/calendar"
@@ -43,6 +44,8 @@ import PushCheck from "../components/acc2/PushCheck"
 import WinTrack, { hhmm, toMin } from "../components/acc2/WinTrack"
 import Ic from "../components/dash2/Ic"
 import SymbolLogo from "../components/charts/pro/SymbolLogo"
+import LQ from "../lib/liquid/liquid.js"
+import LangPop from "../components/acc2/LangPop"
 
 type AccountInfo = Awaited<ReturnType<typeof userApi.me>>
 type Say = { text: string; warn?: boolean } | null
@@ -505,12 +508,14 @@ export default function AccountPage() {
   }
 
   // ── 目录：滚到哪一段就点亮哪一段 / index: highlight the section in view ──
-  const [cur, setCur] = useState<Sec>("profile")
+  const [cur, setCur] = useState<Sec | null>("profile")
   useEffect(() => {
     if (loading || !info) return
     let raf = 0
     const mark = () => {
       raf = 0
+      // 手机上目录在卡下面、不跟着滚，不点亮任何一行（照样稿）/ on phones the index doesn't follow the scroll: nothing lit, as in the sample
+      if (window.matchMedia("(max-width: 760px)").matches) { setCur(null); return }
       const y = window.innerHeight * 0.36
       let c: Sec = "profile"
       for (const s of SECS) { const el = document.getElementById(s); if (el && el.getBoundingClientRect().top < y) c = s }
@@ -526,26 +531,14 @@ export default function AccountPage() {
     const el = document.getElementById(id)
     if (!el) return
     const top = el.getBoundingClientRect().top + window.pageYOffset - (window.matchMedia("(max-width: 760px)").matches ? 74 : 92)
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const calm = LQ.calm
     window.scrollTo({ top, behavior: smooth && !calm ? "smooth" : "auto" })
   }
 
   // ── 偏好：语言（和顶栏同一条路：本机 + 云端偏好）、节日装饰 / preferences: language, festival ──
   const { setPref } = usePrefs()
   const lang = currentLang()
-  const [langOpen, setLangOpen] = useState(false)
-  const langRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!langOpen) return
-    const off = (e: MouseEvent | TouchEvent) => { if (!langRef.current?.contains(e.target as Node)) setLangOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setLangOpen(false) }
-    document.addEventListener("mousedown", off)
-    document.addEventListener("touchstart", off)
-    document.addEventListener("keydown", esc)
-    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("touchstart", off); document.removeEventListener("keydown", esc) }
-  }, [langOpen])
   const chooseLang = (next: AppLang) => {
-    setLangOpen(false)
     if (next === lang) return
     const at = Date.now()
     setLanguage(next, at)
@@ -700,7 +693,7 @@ export default function AccountPage() {
           <div>
             <IdCard face={face} flip={canFlip && flip} onFlip={() => setFlip((v) => !v)} />
             {canFlip && (
-              <div className="dsh-sgm dsh-ac-seg" role="group" aria-label={t("acc2.card.sideAria")}>
+              <div className="dsh-sgm dsh-ac-seg" role="group" aria-label={t("acc2.card.sideAria")} ref={segLens}>
                 <button type="button" aria-pressed={!flip} onClick={() => setFlip(false)}>{t("acc2.card.mine")}</button>
                 <button type="button" aria-pressed={flip} onClick={() => setFlip(true)}>{t("acc2.card.others")}</button>
               </div>
@@ -882,22 +875,11 @@ export default function AccountPage() {
             {head("festival")}
             <div className="dsh-tile dsh-ac-tl">
               {row(t("acc2.pref.lang"), t("acc2.pref.langD"), (
-                <div className="dsh-pop-anchor" ref={langRef}>
-                  <button type="button" className="dsh-tbtn" aria-haspopup="listbox" aria-expanded={langOpen} onClick={() => setLangOpen((v) => !v)}>
-                    {APP_LANGS.find((l) => l.code === lang)?.label}<Ic n="chevd" />
-                  </button>
-                  {langOpen && (
-                    <ul className="dsh-pop dsh-pop-right dsh-on" role="listbox" aria-label={t("acc2.pref.lang")}>
-                      {APP_LANGS.map((l) => (
-                        <li key={l.code} role="option" aria-selected={l.code === lang}>
-                          <button type="button" className="dsh-pop-row" lang={l.code} aria-checked={l.code === lang} onClick={() => chooseLang(l.code)}>
-                            <span>{l.label}</span>{l.code === lang && <Ic n="check" />}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                <LangPop lang={lang} label={t("acc2.pref.lang")} onPick={chooseLang} />
+              ))}
+              {/* 减少动效：本机开关，默认播放；改了重新载入 / reduce motion: per device, plays by default; reloads */}
+              {row(<label htmlFor="pref-motion">{t("acc2.pref.motion")}</label>, t("acc2.pref.motionD"), (
+                <Switch id="pref-motion" checked={MOTION_CALM} onChange={(v) => setMotionCalm(v)} aria-label={t("acc2.pref.motion")} />
               ))}
               <div className={"dsh-ac-r dsh-ac-ft" + (fest.enabled ? " dsh-is-on" : "")}>
                 <span className="dsh-ac-lg"><Logo size={52} /></span>
@@ -934,7 +916,7 @@ export default function AccountPage() {
             <PwField id="pw-new" label={t("acc2.pw.new")} value={newPw} onChange={(v) => { setNewPw(v); setPwMsg(null) }} ac="new-password" bad={pwMsg?.kind === "err"} />
             <PwMeter pw={newPw} />
             {pwMsg?.kind === "err" && <p className="dsh-is-warn" role="alert">{pwMsg.text}</p>}
-            <div className="dsh-ac-af"><b>{t("acc2.pw.afterT")}</b><p>{t("account.securityDesc")}</p></div>
+            <div className="dsh-ac-af"><b>{t("acc2.pw.afterT")}</b><p>{t("acc2.pw.afterD")}</p></div>
             <div className="dsh-ac-bt">
               <button type="button" className="dsh-tbtn" onClick={closeDlg} disabled={pwBusy}>{t("common.cancel")}</button>
               <button type="submit" className="dsh-btn dsh-primary" disabled={pwBusy}>{pwBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{pwBusy ? t("acc2.pw.busy") : t("account.changePassword")}</button>
@@ -979,6 +961,15 @@ export default function AccountPage() {
 }
 
 // ── 页内小部件 / page-local helpers ──
+
+// 「你看到的 / 别人看到的」的透镜：照样稿用 growX 5 / growY 5 / barGrow 3（比全站 .dsh-sgm 的默认小一档）。
+// 回调 ref 在提交时就跑，抢在引擎的 autoLens 扫描之前认领。
+// The card-side lens with the sample's options (one notch smaller than the site default for .dsh-sgm);
+// a callback ref runs at commit, before the engine's coalesced autoLens scan claims it.
+function segLens(el: HTMLDivElement | null) {
+  const host = el as (HTMLDivElement & { _lqLens?: unknown }) | null
+  if (host && !host._lqLens) host._lqLens = LQ.lens(host, { items: "button", growX: 5, growY: 5, barGrow: 3 })
+}
 
 // 弹窗里的邮箱打码：li***@example.com / masked email in dialogs, as in the sample
 function maskMail(m: string) { const i = m.indexOf("@"); return i > 0 ? m.slice(0, Math.min(2, i)) + "***" + m.slice(i) : m }

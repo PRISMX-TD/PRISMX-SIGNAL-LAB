@@ -312,23 +312,20 @@
    右上角贴着按钮的右上角，盖住按钮；手机上左右各留 12。材质是样稿的 panel 玻璃。
    Menus that grow out of their button (the sample's .pp). Top-right corner on the button's
    top-right, covering it; 12px side margins on phones. Panel glass from the sample. */
-.v2-pp-pop {
-  position: absolute; top: 0; right: 0; z-index: var(--z-menu); width: 348px; max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 32px); max-height: calc(var(--app-vh, 100vh) - 32px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-  padding: 6px; border-radius: 28px; color: #f5f5f7; text-align: left; scrollbar-width: none;
-  --gl-blur: 20px; --gl-dim: 0.6; --gl-tint: rgba(26, 26, 33, 0.56); --gl-rim: 0.62; --gl-solid: #1c1c22;
-  transform-origin: calc(100% - 22px) 22px; animation: v2-pp-in 0.42s cubic-bezier(0.3, 1.25, 0.5, 1) both;
-}
-.v2-pp-pop.gl { position: absolute; }
-.v2-pp-pop::-webkit-scrollbar { display: none; }
-.v2-pp-pop.is-wide { width: 372px; }
-.v2-pp-pop.is-closing { animation: v2-pp-out 0.18s ease-in both; pointer-events: none; }
-@keyframes v2-pp-in { from { opacity: 0; transform: scale(0.18); } to { opacity: 1; transform: none; } }
-@keyframes v2-pp-out { to { opacity: 0; transform: scale(0.3); } }
-@media (prefers-reduced-motion: reduce) { .v2-pp-pop, .v2-pp-pop.is-closing { animation-duration: 0.01s; } }
-@media (max-width: 1023.98px) {
-  .v2-pp-pop, .v2-pp-pop.gl { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; width: auto; max-width: none; }
-}
+/* 面板本身是引擎的 .lq-pop（liquid.js 的 LQ.pop，材质是样稿的 panel 玻璃）；这里只管里面的排版
+   The panel itself is the engine .lq-pop (LQ.pop, the sample panel glass); this only lays out the inside */
+.v2-pp { padding: 6px; color: #f5f5f7; text-align: left; font-size: 15px; line-height: 1.4; }
+.v2-pp-lq button { cursor: pointer; }
+/* 长出来那一下里按钮的拷贝：玻璃圆钮的图标、状态胶囊的灯和字、「其他」的字、底栏的图标（样稿 .lq-pop-ghost）
+   The ghost copy of the button while the panel grows: icon, status lamp and text, the More label, the tab icon */
+.v2-pp-lq .lq-pop-ghost svg { width: 20px; height: 20px; fill: none; stroke: currentColor; }
+.v2-pp-lq .lq-pop-ghost .fd-topper, .v2-pp-lq .lq-pop-ghost .v2-badge-dot, .v2-pp-lq .lq-pop-ghost .nb-dot { display: none; }
+.v2-pp-lq .lq-pop-ghost .v2-lamp { width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: rgb(var(--up-rgb)); }
+.v2-pp-lq .lq-pop-ghost .v2-lamp.is-re { background: rgb(var(--warn-rgb)); }
+.v2-pp-lq .lq-pop-ghost .v2-lamp.is-out { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.v2-pp-lq .lq-pop-ghost .v2-ms { margin-left: 6px; color: rgba(255, 255, 255, 0.56); }
+.lq-pop-ghost.v2-g-status { display: flex; justify-content: center; font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.84); }
+.v2-pp-lq .lq-pop-ghost .lg-tab-label { display: none; }
 .v2-pp-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }
 .v2-pp-head h2 { font-size: 17px; font-weight: 500; line-height: 1.3; }
 .v2-pp-x { width: 36px; height: 36px; margin: 4px -2px 4px 4px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
@@ -375,8 +372,7 @@
 @media (max-width: 760px) { .v2-mo-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 手机「其他」：从底栏「其他」那颗钮里长出来，左右各留 16，盖住底栏
    Phone "More": grows out of the tab bar's More button, 16px sides, covering the bar */
-.v2-more-sheet.v2-pp-pop { top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: 16px; right: 16px; transform-origin: calc(100% - 31px) calc(100% - 31px); }
-.v2-more-sheet .v2-pp-head { touch-action: none; }
+.v2-more-sheet [data-pop-grab] { touch-action: none; }
 
 /* 底栏图标 22px、选中的图标是紫的（样稿 v1 .tabbar）/ tab bar icons 22px, current icon violet */
 @media (max-width: 1023.98px) {
@@ -396,34 +392,17 @@
    里面的页签、列表、推送开关照旧（announcements.css）。
    Notification panel in the sample's .pp shape: glass, 348 wide, radius 28, its top-right on the bell's,
    a 17px title and a close button. Tabs, list and push switches inside are unchanged. */
-.v2-top-r .nb-panel {
-  top: 0; right: 0; width: 348px; max-width: calc(100vw - 24px); max-height: calc(var(--app-vh, 100vh) - 32px); overflow-y: auto; scrollbar-width: none;
-  padding: 6px; border: 0; border-radius: 28px; color: #f5f5f7;
-  --gl-blur: 20px; --gl-dim: 0.6; --gl-tint: rgba(26, 26, 33, 0.56); --gl-rim: 0.62; --gl-solid: #1c1c22;
-  position: absolute; transform-origin: calc(100% - 22px) 22px; animation: v2-pp-in 0.42s cubic-bezier(0.3, 1.25, 0.5, 1) both;
-}
-.v2-top-r .nb-panel::-webkit-scrollbar { display: none; }
-.v2-top-r .nb-head { align-items: center; min-height: 44px; padding: 0 0 0 14px; }
-.v2-top-r .nb-head h3 { font-size: 17px; font-weight: 500; }
-.v2-top-r .nb-head .nb-x { margin-left: auto; }
-.v2-top-r .nb-head .nb-readall + .nb-x { margin-left: 4px; }
-@media (max-width: 1023.98px) {
-  .v2-top-r .nb-panel { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; width: auto; max-width: none; }
-}
-@media (prefers-reduced-motion: reduce) { .v2-top-r .nb-panel { animation: none; } }
+.nb-lqp .nb-head { align-items: center; min-height: 44px; padding: 0 0 0 14px; }
+.nb-lqp .nb-head h3 { font-size: 17px; font-weight: 500; }
+.nb-lqp .nb-head .nb-x { margin-left: auto; }
+.nb-lqp .nb-head .nb-readall + .nb-x { margin-left: 4px; }
 /* 电脑上「其他」的面板在导航胶囊里面：把胶囊链接的样式（高 42、横排）撤掉
    The desktop More panel sits inside the nav capsule: undo the capsule link styles */
-.v2-pp-pop .v2-mo-g > a { display: flex; height: auto; padding: 12px 2px 11px; border-radius: 20px; font-size: 13px; color: #f5f5f7; background: none; box-shadow: none; }
-.v2-pp-pop .v2-mo-g > a[aria-current] { background: rgba(255, 255, 255, 0.1); }
-@media (hover: hover) { .v2-pp-pop .v2-mo-g > a:hover { background: rgba(255, 255, 255, 0.08); color: #f5f5f7; } }
-.v2-nav .v2-pp-pop { font-size: 15px; }
-/* 胶囊自己是玻璃：玻璃里面再套一层 backdrop-filter，里层只照得到胶囊那一小块，胶囊外面就成了透明。
-   这一块面板改成接近实色的同色底。
-   The capsule is glass itself; a nested backdrop-filter only samples the capsule, so outside it the
-   panel turns see-through. Give this one panel a near-solid fill of the same tone. */
-.v2-navcap .v2-pp-pop { background: rgba(30, 30, 37, 0.96); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.v2-pp .v2-mo-g > a { display: flex; height: auto; padding: 12px 2px 11px; border-radius: 20px; font-size: 13px; color: #f5f5f7; background: none; box-shadow: none; }
+.v2-pp .v2-mo-g > a[aria-current] { background: rgba(255, 255, 255, 0.1); }
+@media (hover: hover) { .v2-pp .v2-mo-g > a:hover { background: rgba(255, 255, 255, 0.08); color: #f5f5f7; } }
 /* 数字用正文字体的等宽数字，不用产品 .num 的等宽字体（样稿同）/ numbers: sans with tabular figures, as in the sample */
-.v2-pp-pop .num, .v2-status .num, .v2-top-r .nb-panel .num { font-family: inherit; font-variant-numeric: tabular-nums; }
+.v2-pp .num, .v2-status .num { font-family: inherit; font-variant-numeric: tabular-nums; }
 /* 品牌行和顶栏同一层，顶栏在 DOM 后面所以压在上面：从顶栏钮里长出来的菜单（手机上铺满一行）才盖得住品牌。
    顶栏本身不挡点击，品牌照样点得到。
    Brand row on the header's layer; the header comes later in the DOM so it paints on top, letting

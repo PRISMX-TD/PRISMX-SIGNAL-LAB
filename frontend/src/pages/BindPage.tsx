@@ -28,6 +28,7 @@ import { EMPTY } from '../utils/format'
 import BindArt, { type ArtTone } from '../components/acc2/BindArt'
 import Dlg from '../components/acc2/Dlg'
 import Ic from '../components/dash2/Ic'
+import LQ from '../lib/liquid/liquid.js'
 import { toneOf } from '../components/dash2/data'
 
 // 金额两位小数带千分位，与订单页的账本条同一种写法。
@@ -110,7 +111,7 @@ export default function BindPage() {
   const cardRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = cardRef.current
-    if (!shake || !el || !el.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (!shake || !el || !el.animate || LQ.calm) return
     el.animate([0, -9, 8, -6, 5, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 420, easing: 'ease-out' })
   }, [shake])
 
@@ -346,7 +347,7 @@ export default function BindPage() {
       <header className="dsh-bd-head">
         <div>
           <h1>{t('bind.title')}</h1>
-          <p><span>{t('acc2.bd.sub')}</span> <span>{t('bind.brokerOnly', { name: brokerName })}</span></p>
+          <p><span>{t('acc2.bd.sub')}</span> <span>{t('acc2.bd.only', { name: brokerName })}</span></p>
         </div>
         {has && (
           <p className="dsh-bd-q">
@@ -430,7 +431,7 @@ export default function BindPage() {
               {emailUnverified && <EmailVerifyInline reason="bind" className="dsh-bd-verify" />}
               <div className="dsh-bd-msg" aria-live="polite">{msg}</div>
               {!done && (
-                <button type="submit" className="dsh-btn dsh-primary" disabled={emailUnverified || gwVerifying || !gwLogin || !gwPassword}>
+                <button type="submit" className="dsh-btn dsh-primary" disabled={emailUnverified || gwVerifying}>
                   {gwVerifying && <i className="dsh-a2-spin" aria-hidden="true" />}
                   {gwVerifying ? t('bind.gw.verifying') : t('acc2.bd.connect')}
                 </button>

@@ -52,7 +52,14 @@ function dayLabel(d: Date, t: TFn): string {
   const now = new Date()
   if (dayKey(d) === dayKey(now)) return t('acc2.su.today')
   if (dayKey(d) === dayKey(new Date(now.getTime() - 864e5))) return t('acc2.su.yday')
-  return fmtStamp(d)
+  return mdOf(d, t)
+}
+// 日期照样稿写成「12 月 18 日」（不是年份的话带上年）；仍按全站的 UTC+8 取年月日
+// Dates read "Dec 18"-style per locale as in the sample (with the year when it isn't this year), still in UTC+8.
+function mdOf(d: Date, t: TFn): string {
+  const parts = fmtStamp(d).split("-").map(Number)
+  const [y, m, dd] = parts.length === 3 ? parts : [0, parts[0], parts[1]]
+  return y ? t("acc2.su.ymd", { y, m, d: dd }) : t("acc2.su.md", { m, d: dd })
 }
 const isStaff = (r: Pick<TicketReply, 'authorRole'>) => r.authorRole !== 'user'
 
@@ -346,7 +353,7 @@ export default function SupportPage() {
               <h1>{t('tickets.title')}</h1>
               {!loading && tickets.length > 0 && <p className="num">{t('acc2.su.count', { count: tickets.length })}</p>}
             </div>
-            <button type="button" className="dsh-su-new" aria-haspopup="dialog" aria-expanded={!!newFrom} onClick={(e) => openNew(e.currentTarget)}>
+            <button type="button" className="dsh-su-new dsh-lq-go" aria-haspopup="dialog" aria-expanded={!!newFrom} onClick={(e) => openNew(e.currentTarget)}>
               {draft ? t('acc2.su.goOn') : t('tickets.newTicket')}
             </button>
           </header>
@@ -410,12 +417,12 @@ export default function SupportPage() {
           ) : (
             <>
               <header className="dsh-su-th">
-                <button type="button" className="dsh-su-bk" onClick={() => void open(null)} aria-label={t('acc2.su.back')}><Ic n="left" /></button>
+                <button type="button" className="dsh-su-bk dsh-lq-btn" onClick={() => void open(null)} aria-label={t('acc2.su.back')}><Ic n="left" /></button>
                 <div>
                   <h2>{ticket.title}</h2>
                   <p>
                     <Status s={ticket.status} t={t} /><Tags c={ticket.category} p={ticket.priority} t={t} />
-                    {created && <span className="num">{t('tickets.openedAt')} {fmtStamp(created, { clock: 'hm' })}</span>}
+                    {created && <span className="num">{t('tickets.openedAt')} {mdOf(created, t)} {hm(created)}</span>}
                   </p>
                 </div>
               </header>
@@ -429,7 +436,7 @@ export default function SupportPage() {
                   <button type="button" className="dsh-su-add" onClick={replyPick.open} disabled={replying || replyImages.items.length >= MAX_TICKET_IMAGES}
                     aria-label={t('acc2.su.addPic')} title={t('acc2.su.picHint', { max: MAX_TICKET_IMAGES })}>{svg(PLUS)}</button>
                   {replyPick.input}
-                  <textarea ref={taRef} rows={1} maxLength={5000} value={replyText} placeholder={t('tickets.replyPlaceholder')} aria-label={t('tickets.reply')}
+                  <textarea ref={taRef} rows={1} maxLength={5000} value={replyText} placeholder={t('acc2.su.replyPh')} aria-label={t('tickets.reply')}
                     onChange={(e) => setReplyText(e.target.value)} onPaste={replyImages.onPaste} onKeyDown={onReplyKey} />
                   <button type="submit" className={'dsh-su-go' + (closed ? ' dsh-is-w' : '') + (replying ? ' dsh-is-b' : '')} disabled={replying || !canSendReply}>
                     {closed ? t('acc2.su.sendReopen') : <>{svg(UP)}<span className="sr-only">{replyImages.uploading ? t('tickets.images.uploading') : t('acc2.su.send')}</span></>}

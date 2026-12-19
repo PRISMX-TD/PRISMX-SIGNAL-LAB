@@ -1,0 +1,127 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   2.0 弹窗、菜单、浮层：照样稿的 LQ.pop（02 仪表盘样稿/assets/liquid.js 的 Pop）
+   材质 = 样稿的 panel 玻璃：blur 20 · dim 0.6 · tint rgba(26,26,33,0.56)，遮罩黑 0.5。
+   规矩：带玻璃的面板和它的祖先都不能有 opacity 动画（哪怕已经播完停在 1）——浏览器会把它当成背景取样的边界，
+   backdrop-filter 取不到页面，玻璃就成了一张透明片，页面原样透出来（产品里「交易人格」弹窗读不清的原因）。
+   淡入淡出只做在面板里面的内容上；遮罩不再包着面板，而是和面板并排。
+
+   2.0 dialogs, menus and popovers, after the sample's LQ.pop. Material = the sample's panel glass.
+   Rule: neither a glass panel nor any ancestor may carry an opacity animation (even a finished one held at 1):
+   it becomes the backdrop root, the backdrop-filter samples nothing and the page shows straight through.
+   Fades go on the content inside the panel; the scrim sits beside the panel instead of wrapping it.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ───────── 引擎的弹窗（pops/GlassPop）/ engine dialogs ───────── */
+html.lq-lock { overflow: hidden; scrollbar-gutter: stable; }   /* 样稿 liquid.css：弹窗开着时页面不滚；滚动条那条留着，页面不横跳 / no page scroll under a modal, no sideways jump */
+/* 面板刚长出来时里面那份触发钮的影子（样稿 v4.css）/ the trigger's ghost while the panel grows (sample v4.css) */
+.lq-pop-ghost { font-size: 15px; font-weight: 500; color: #fff; }
+.lq-pop-ghost .lq { box-shadow: none; }
+.lq-pop-ghost .dsh-btn, .lq-pop-ghost .dsh-tbtn { height: 100%; }
+/* 遮罩压在 2.0 的顶栏、底栏之上、弹窗之下 / scrim above the 2.0 bars, under the panels */
+.lq-scrim { z-index: var(--z-modal, 60); }
+.lq-pop.dsh-gpop { z-index: var(--z-alert, 70); }
+.lq-pop.dsh-gpop:focus-visible { outline: none; }
+
+/* 内容容器带着旧弹窗的类名（里面的样式照旧），但盒子本身的样式归引擎：不滚、不画底、不动
+   the content host keeps the old dialog class for its descendants, but the box itself belongs to the engine */
+.dsh-gpop-host.dsh-a2-dlg, .dsh-gpop-host.dsh-ara-dlg, .dsh-gpop-host.dsh-trd-dlg, .dsh-gpop-host.dsh-if-dlg {
+  position: static; width: auto; max-height: none; overflow: visible; border-radius: 0;
+  background: none; box-shadow: none; animation: none; transform: none; opacity: 1; color: #f5f5f7;
+}
+.dsh-gpop-host.dsh-ara-dlg { position: relative; --ink-2: rgba(255, 255, 255, 0.66); --ink-3: rgba(255, 255, 255, 0.46); }
+.dsh-gpop-host.dsh-ara-dlg.dsh-xv3 { display: grid; }
+/* 看大图：图贴满面板 / the picture zoom fills the panel */
+.dsh-gpop-host.dsh-if-dlg.dsh-nt-z { position: relative; background: #000; }
+
+/* 弹窗里的关闭钮 = 样稿 .xbtn：36 圆、白 10% 底、字 74%，悬停 16% / 白 / dialog close = the sample's .xbtn */
+.dsh-gpop .dsh-trd-x, .dsh-gpop .dsh-a2-x { width: 36px; height: 36px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); }
+.dsh-gpop .dsh-trd-x { margin: 4px -2px 4px 0; }
+.dsh-gpop .dsh-a2-x { margin: -4px -6px 0 0; }
+.dsh-gpop .dsh-trd-x:hover, .dsh-gpop .dsh-a2-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+@media (hover: none) { .dsh-gpop .dsh-trd-x:hover, .dsh-gpop .dsh-a2-x:hover { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); } }
+
+/* ───────── 贴着按钮长出来的菜单（顶栏的状态 / 通知 / 账户 / 其他、手机底栏的「其他」、登录页的语言 / 区号、
+   首页和条款页的菜单）：结构是产品自己的（绝对定位、React 控制开关），这里只改动画 ─────────
+   面板本身只做缩放（样稿 Pop 的弹簧：宽高一起长、先冲过一点再回来），不碰 opacity；材质一路从清玻璃
+   （blur 3.5 · dim 0.68 · 白 7%）变厚到磨砂；里面的内容晚一拍淡进来、早一拍淡出去（样稿 smooth(0.3, 0.8)）。
+   Menus that grow out of their button. Structure stays the product's; only the motion changes: the panel
+   itself only scales (Pop's springs), never fades; the material thickens from clear glass to frost; the
+   content fades in a beat late and out a beat early (sample smooth(0.3, 0.8)). */
+/* 让材质的三个量能被动画插值（不注册的话只能在中点一下子跳过去）/ register so the material can interpolate */
+@property --lq-blur { syntax: '<length>'; inherits: true; initial-value: 8px; }
+@property --lq-dim { syntax: '<number>'; inherits: true; initial-value: 0.78; }
+@property --lq-tint { syntax: '<color>'; inherits: true; initial-value: rgba(255, 255, 255, 0.07); }
+
+/* Pop 的弹簧（宽 k15 / 阻尼 0.74、高 k12.5 / 0.66）合成一条曲线：0.42s 到位，冲过约 4% 再回来
+   Pop's springs folded into one curve: settles in 0.42 s with a ~4% overshoot */
+.v2-pp-pop, .v2-top-r .nb-panel, .dsh-au-pop, .dsh-pbm, .dsh-lgl-p {
+  animation: dsh-lqm-grow 0.42s cubic-bezier(0.3, 1.25, 0.5, 1) both, dsh-lqm-frost 0.34s cubic-bezier(0.2, 0.6, 0.35, 1) both;
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  .v2-pp-pop, .v2-top-r .nb-panel, .dsh-au-pop, .dsh-pbm, .dsh-lgl-p {
+    animation-timing-function: linear(0, 0.034 1.4%, 0.13 3%, 0.453 7.6%, 0.715 12%, 0.873 16%, 0.964 20%, 1.025 25%, 1.042 29%, 1.039 34%, 1.017 43%, 0.998 55%, 0.996 66%, 1), cubic-bezier(0.2, 0.6, 0.35, 1);
+  }
+}
+.v2-pp-pop > :not(.lq-b):not(.lq-s), .v2-top-r .nb-panel > :not(.lq-b):not(.lq-s), .dsh-au-pop > :not(.lq-b):not(.lq-s),
+.dsh-pbm > :not(.lq-b):not(.lq-s), .dsh-lgl-p > :not(.lq-b):not(.lq-s) { animation: dsh-lqm-in 0.42s linear both; }
+.v2-pp-pop.is-closing { animation: dsh-lqm-shrink 0.2s cubic-bezier(0.4, 0, 0.7, 0.4) both, dsh-lqm-thin 0.2s linear both; }
+.v2-pp-pop.is-closing > :not(.lq-b):not(.lq-s) { animation: dsh-lqm-out 0.2s linear both; }
+
+@keyframes dsh-lqm-grow { from { transform: scale(0.18); } to { transform: none; } }
+@keyframes dsh-lqm-frost { from { --lq-blur: 3.5px; --lq-dim: 0.68; --lq-tint: rgba(255, 255, 255, 0.07); } }
+@keyframes dsh-lqm-in { 0%, 30% { opacity: 0; } 80%, 100% { opacity: 1; } }
+@keyframes dsh-lqm-shrink { to { transform: scale(0.3); } }
+@keyframes dsh-lqm-thin { to { --lq-blur: 3.5px; --lq-dim: 0.68; --lq-tint: rgba(255, 255, 255, 0.07); } }
+@keyframes dsh-lqm-out { 0% { opacity: 1; } 55%, 100% { opacity: 0; } }
+/* 不在按钮角上长的两个：登录页的浮层、条款页目录（往上展开）只稍微放大一点 / two that don't grow from a corner */
+.dsh-au-pop, .dsh-pbm, .dsh-lgl-p { animation-name: dsh-lqm-rise, dsh-lqm-frost; }
+@keyframes dsh-lqm-rise { from { transform: translateY(-6px) scale(0.94); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-pp-pop, .v2-top-r .nb-panel, .dsh-au-pop, .dsh-pbm, .dsh-lgl-p, .v2-pp-pop.is-closing,
+  .v2-pp-pop > :not(.lq-b):not(.lq-s), .v2-top-r .nb-panel > :not(.lq-b):not(.lq-s), .dsh-au-pop > :not(.lq-b):not(.lq-s),
+  .dsh-pbm > :not(.lq-b):not(.lq-s), .dsh-lgl-p > :not(.lq-b):not(.lq-s), .v2-pp-pop.is-closing > :not(.lq-b):not(.lq-s) { animation-duration: 0.01s; }
+}
+/* 浮起来的面板影子要深（样稿 Pop 画到最后是 0 30 84 · 0.62）/ the sample's deep floating shadow */
+.v2-pp-pop.lq, .v2-top-r .nb-panel.lq, .dsh-au-pop.lq, .dsh-pbm.lq, .dsh-lgl-p.lq { --lq-shadow: 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3); }
+
+/* 确认框压在抽屉、菜单之上；开着的时候共用的遮罩也抬上去 / confirmations sit above sheets and menus, scrim follows */
+.lq-pop.dsh-gpop.dsh-gpop-top { z-index: 88; }
+html.dsh-gpop-top-on .lq-scrim { z-index: 86; }
+
+/* ───────── 通用确认框（ConfirmModal）= 样稿 fund.css 的 .fu-ask ───────── */
+.dsh-cfm { padding: 28px; color: #f5f5f7; }
+.dsh-cfm h2 { font-size: 22px; font-weight: 500; line-height: 1.3; text-wrap: balance; }
+.dsh-cfm > p { margin-top: 8px; font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, 0.68); text-wrap: pretty; }
+.dsh-cfm-acts { display: flex; gap: 10px; margin-top: 26px; }
+.dsh-cfm-acts .dsh-tbtn { flex: 1; min-width: 0; height: 50px; padding: 0 16px; border-radius: 25px; font-size: 15px; background: rgba(255, 255, 255, 0.1); color: #fff; }
+.dsh-cfm-acts .dsh-tbtn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.dsh-cfm-acts .dsh-tbtn.dsh-cfm-go { background: var(--violet); }
+.dsh-cfm-acts .dsh-tbtn.dsh-cfm-go:hover:not(:disabled) { background: #6a35f5; }
+/* 危险动作（平仓、撤单、删除）：实心红，和连接 MT5 的解绑确认同一个红 / destructive: the same solid red as unbind */
+.dsh-cfm-acts .dsh-tbtn.dsh-cfm-danger { background: #c23f2c; }
+.dsh-cfm-acts .dsh-tbtn.dsh-cfm-danger:hover:not(:disabled) { background: #d24a36; }
+.dsh-cfm-acts .dsh-tbtn:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 760px) { .dsh-cfm { padding: 24px 20px 20px; } .dsh-cfm h2 { font-size: 20px; } }
+
+/* 报名比赛选账户（CompDetail2）：盒子归引擎，里面的行换成玻璃上的半透明白 / the competition account picker */
+.dsh-gpop-host.dsh-ab-dlg { width: auto; max-width: none; border-radius: 0; background: none; box-shadow: none; animation: none; color: #f5f5f7;
+  --ink-2: rgba(255, 255, 255, 0.66); --ink-3: rgba(255, 255, 255, 0.46); --tile-2: rgba(255, 255, 255, 0.07); --tile-3: rgba(255, 255, 255, 0.12); }
+.dsh-gpop-host.dsh-ab-dlg .dsh-tbtn { background: rgba(255, 255, 255, 0.11); }
+
+/* 自定义策略的弹窗（StratDialog）/ custom-strategy dialogs */
+.dsh-gpop-host.dsh-cs-dlg { width: auto; max-height: none; overflow: visible; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; animation: none; }
+
+/* 分享卡弹层（ShareCardModal）：原来 .glass-card p-5 的内边距，关闭钮按它定位 / the share sheet keeps its 20px padding */
+.dsh-shr { position: relative; padding: 20px; color: #f5f5f7; }
+
+/* 仪表盘的小菜单（账户切换、时段胜率的策略 / 品种，dash2/Pop.tsx）：原来是自己画的半透明底，换成样稿菜单的 panel 玻璃
+   dashboard menus (dash2/Pop.tsx): their own translucent fill becomes the sample's panel glass */
+.dsh-pop.lq { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+  --lq-shadow: 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3); color: #f5f5f7; }
+.dsh-pop { animation: dsh-lqm-grow 0.42s cubic-bezier(0.3, 1.25, 0.5, 1) both, dsh-lqm-frost 0.34s cubic-bezier(0.2, 0.6, 0.35, 1) both; }
+.dsh-pop > :not(.lq-b):not(.lq-s) { animation: dsh-lqm-in 0.42s linear both; }
+.dsh-pop:not(.dsh-on) { animation: dsh-lqm-shrink 0.16s cubic-bezier(0.4, 0, 0.7, 0.4) both, dsh-lqm-thin 0.16s linear both; }
+.dsh-pop:not(.dsh-on) > :not(.lq-b):not(.lq-s) { animation: dsh-lqm-out 0.16s linear both; }
+.dsh-pop .dsh-pop-row[aria-checked="true"] { background: rgba(255, 255, 255, 0.08); }
+@media (prefers-reduced-motion: reduce) { .dsh-pop, .dsh-pop > :not(.lq-b):not(.lq-s), .dsh-pop:not(.dsh-on), .dsh-pop:not(.dsh-on) > :not(.lq-b):not(.lq-s) { animation-duration: 0.01s; } }

@@ -3,14 +3,13 @@
 //
 // Small parts of the 2.0 custom-strategy page: rules in plain words, the exit phrases, the −/+ number box,
 // the centred dialog and time wording. Shared by the cards, the editor and the backtest results.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { StopLossMethod, StrategySessionFilter, TakeProfitMethod } from '../../api/types'
 import { LOCALE_TAG, currentLang } from '../../i18n'
-import { useDialogA11y } from '../../utils/useDialogA11y'
 import Ic from '../dash2/Ic'
+import GlassPop from '../pops/GlassPop'
 import {
   intervalLabel, paramLabelKey, usageLabelKey,
   type ConditionLogic, type IndicatorSpec, type StrategyCondition, type UsageCatalog, type UsageSpec,
@@ -216,25 +215,26 @@ export function NumRow({ label, sub, ...p }: Parameters<typeof Stepper>[0] & { s
 
 /* ───────── 居中弹窗 / centred dialog ───────── */
 
+// 弹窗 = 样稿 sg-dlg 的 LQ.pop（见 pops/GlassPop）：从按下的那颗钮里长出来、停在正中，玻璃从清变厚
+// the dialog is the sample sg-dlg LQ.pop (pops/GlassPop): grows out of the pressed button, settles centred
 export function StratDialog({ title, sub, onClose, wide, children }: { title: string; sub?: ReactNode; onClose: () => void; wide?: boolean; children: ReactNode }) {
   const { t } = useTranslation()
-  const ref = useRef<HTMLDivElement>(null)
   const id = useId()
-  useDialogA11y(ref, onClose)
-  return createPortal(
-    <div className="dsh dsh-cs-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={ref} className={cls('dsh-cs-dlg', wide && 'dsh-wide')} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>
-        <header>
-          <div>
-            <h2 id={id}>{title}</h2>
-            {sub && <p>{sub}</p>}
-          </div>
-          <button className="dsh-cs-x" type="button" onClick={onClose} aria-label={t('common.close')}><Ic n="x" /></button>
-        </header>
-        {children}
-      </div>
-    </div>,
-    document.body,
+  const [from] = useState<HTMLElement | null>(() => {
+    const el = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)
+    return el && el !== document.body ? el : null
+  })
+  return (
+    <GlassPop open onClose={onClose} from={from} labelledBy={id} width={wide ? 880 : 640} radius={30} className={cls('dsh-cs-dlg', wide && 'dsh-wide')}>
+      <header>
+        <div>
+          <h2 id={id}>{title}</h2>
+          {sub && <p>{sub}</p>}
+        </div>
+        <button className="dsh-cs-x" type="button" onClick={onClose} aria-label={t('common.close')}><Ic n="x" /></button>
+      </header>
+      {children}
+    </GlassPop>
   )
 }
 

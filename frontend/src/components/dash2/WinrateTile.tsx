@@ -16,7 +16,9 @@ import SymbolLogo from '../charts/pro/SymbolLogo'
 import { bestWorstHours, fmtHourRange } from '../winrate/shared'
 import { resolveWinratePick, type WinratePick } from '../winrate/useWinratePick'
 import Ic from './Ic'
-import { PopPanel, usePop } from './Pop'
+import { GrowBody, useGrow, type Grow } from './Grow'
+import { ShellIc } from './Shell'
+import BarTip from './BarTip'
 
 const TOP = 0.8   // 柱子满格代表 80% / a full bar is 80%
 const pad2 = (n: number) => String(n).padStart(2, '0')
@@ -56,8 +58,10 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
   const [now, setNow] = useState(() => new Date())
   useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 60_000); return () => window.clearInterval(id) }, [])
   const { pick, follow, chooseStrategy, chooseSymbol, followFocus, carry } = useWinrateChoice(data, focusSym, focusStrategy)
-  const stPop = usePop()
-  const syPop = usePop()
+  // 两个小菜单从钮里长出来（样稿 wrMenu：宽 300、圆角 26；钮在左半边就左上角对齐）
+  // Two small menus grow out of their chips (sample wrMenu: 300 wide, radius 26)
+  const stPop = useGrow({ label: t('dashboard.sessionWinrate.pickStrategy'), cls: 'v2-pp-lq', ghostCls: 'dsh-g-wr', radius: 26, width: 300 })
+  const syPop = useGrow({ label: t('dashboard.sessionWinrate.pickSymbol'), cls: 'v2-pp-lq', ghostCls: 'dsh-g-wr', radius: 26, width: 300 })
   const row = data && pick ? data.strategies.find((s) => s.strategy === pick.strategy) : undefined
   const symRow = row && pick ? row.symbols.find((s) => s.symbol === pick.symbol) : undefined
   const hourly = symRow?.total.hourly ?? null
@@ -79,53 +83,71 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
   const { best, worst } = bestWorstHours(hourly, now)
   const grade = cur.rate == null ? 'none' : cur.rate * 100 >= 51 ? 'good' : cur.rate * 100 >= 40 ? 'mid' : 'bad'
   const q = pick ? `?tab=analysis` : ''
+  const symName = (sym: string) => t(`signals.symbolNames.${sym}`, { defaultValue: '' })
 
   const head = (
     <header className="dsh-tile-h">
       <h2>{t('dashboard.sessionWinrate.title')}</h2>
       {pick && data && (
         <div className="dsh-wr-pick" role="group" aria-label={t('dash2.wr.pickGroup')}>
-          <div className="dsh-pop-anchor">
-            <button ref={stPop.btn} className="dsh-wr-chip" type="button" aria-haspopup="dialog" aria-expanded={stPop.open}
-              aria-label={t('dash2.wr.stAria', { v: pick.strategy })} onClick={() => stPop.setOpen(!stPop.open)}>
-              <span className="dsh-wr-chip-t">{pick.strategy || t('admin.winrate.strategies.unnamed')}</span><Ic n="chevd" />
-            </button>
-            <PopPanel open={stPop.open} panel={stPop.panel} label={t('dashboard.sessionWinrate.pickStrategy')} className="dsh-wr-menu">
-              <div role="radiogroup">
+          <button ref={stPop.btn} className="dsh-wr-chip" type="button" aria-haspopup="dialog" aria-expanded={stPop.open}
+            aria-label={t('dash2.wr.stAria', { v: pick.strategy })} onClick={stPop.toggle}>
+            <span className="dsh-wr-chip-t">{pick.strategy || t('admin.winrate.strategies.unnamed')}</span><Ic n="chevd" />
+          </button>
+          <button ref={syPop.btn} className="dsh-wr-chip dsh-sym" type="button" aria-haspopup="dialog" aria-expanded={syPop.open}
+            aria-label={t('dash2.wr.symAria', { v: pick.symbol }) + (follow ? t('dash2.wr.following') : '')} onClick={syPop.toggle}>
+            <span className="dsh-wr-lg" aria-hidden="true"><SymbolLogo symbol={pick.symbol} size={16} /></span>
+            <span className="dsh-wr-chip-t">{pick.symbol}</span><Ic n="chevd" />
+          </button>
+          <GrowBody g={stPop}>
+            <div className="v2-pp dsh-pp-wr">
+              <MenuHead g={stPop} title={t('dash2.wr.stTitle')} />
+              <div className="v2-pp-list" role="radiogroup" aria-label={t('dashboard.sessionWinrate.pickStrategy')}>
                 {data.strategies.map((s) => (
-                  <button key={s.strategy} type="button" role="radio" aria-checked={s.strategy === pick.strategy} className="dsh-pop-row"
-                    disabled={!s.symbols.length} onClick={() => { chooseStrategy(s.strategy); stPop.close() }}>
-                    <span className="dsh-pop-id">
+                  <button key={s.strategy} type="button" role="radio" aria-checked={s.strategy === pick.strategy} className="v2-pp-row"
+                    disabled={!s.symbols.length}
+                    onClick={() => {
+                      // 点的就是现在这个：什么都不变（跟随的继续跟随）/ same one: nothing changes, following stays
+                      if (s.strategy === pick.strategy) { stPop.close(); return }
+                      chooseStrategy(s.strategy); stPop.closeAfterPick()
+                    }}>
+                    <span className="v2-pp-t">
                       <b>{s.strategy || t('admin.winrate.strategies.unnamed')}</b>
-                      <small>{s.symbols.length ? s.symbols.map((x) => x.symbol).join('、') : t('dash2.wr.noSignals', { days: data.days })}</small>
+                      <small>{s.symbols.length ? s.symbols.map((x) => x.symbol).join(' · ') : t('dash2.wr.noSignals', { days: data.days })}</small>
                     </span>
+                    <ShellIc n="check" className="v2-pp-check" />
                   </button>
                 ))}
               </div>
-            </PopPanel>
-          </div>
-          <div className="dsh-pop-anchor">
-            <button ref={syPop.btn} className="dsh-wr-chip dsh-sym" type="button" aria-haspopup="dialog" aria-expanded={syPop.open}
-              aria-label={t('dash2.wr.symAria', { v: pick.symbol }) + (follow ? t('dash2.wr.following') : '')} onClick={() => syPop.setOpen(!syPop.open)}>
-              <span className="dsh-wr-lg" aria-hidden="true"><SymbolLogo symbol={pick.symbol} size={16} /></span>
-              <span className="dsh-wr-chip-t">{pick.symbol}</span><Ic n="chevd" />
-            </button>
-            <PopPanel open={syPop.open} panel={syPop.panel} label={t('dashboard.sessionWinrate.pickSymbol')} className="dsh-wr-menu">
-              <div role="radiogroup">
-                <button type="button" role="radio" aria-checked={follow} className="dsh-pop-row" onClick={() => { followFocus(); syPop.close() }}>
-                  <span className="dsh-pop-ic"><Ic n="signal" /></span>
-                  <span className="dsh-pop-id"><b>{t('dash2.wr.follow')}</b>{focusSym && <small>{focusSym}</small>}</span>
+            </div>
+          </GrowBody>
+          <GrowBody g={syPop}>
+            <div className="v2-pp dsh-pp-wr">
+              <MenuHead g={syPop} title={t('dash2.wr.symTitle')} />
+              <div className="v2-pp-list" role="radiogroup" aria-label={t('dashboard.sessionWinrate.pickSymbol')}>
+                <button type="button" role="radio" aria-checked={follow} className="v2-pp-row"
+                  onClick={() => { if (follow) { syPop.close(); return } followFocus(); syPop.closeAfterPick() }}>
+                  <span className="v2-pp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3" /></svg></span>
+                  <span className="v2-pp-t"><b>{t('dash2.wr.follow')}</b><small>{t('dash2.wr.followSub')}</small></span>
+                  <ShellIc n="check" className="v2-pp-check" />
                 </button>
-                {row?.symbols.map((s) => (
-                  <button key={s.symbol} type="button" role="radio" aria-checked={!follow && s.symbol === pick.symbol} className="dsh-pop-row"
-                    onClick={() => { chooseSymbol(s.symbol); syPop.close() }}>
-                    <SymbolLogo symbol={s.symbol} size={28} />
-                    <span className="dsh-pop-id"><b>{s.symbol}</b></span>
-                  </button>
-                ))}
+                <div className="v2-pp-sec">
+                  {row?.symbols.map((s) => (
+                    <button key={s.symbol} type="button" role="radio" aria-checked={!follow && s.symbol === pick.symbol} className="v2-pp-row"
+                      onClick={() => {
+                        if (!follow && s.symbol === pick.symbol) { syPop.close(); return }
+                        chooseSymbol(s.symbol); syPop.closeAfterPick()
+                      }}>
+                      <SymbolLogo symbol={s.symbol} size={32} />
+                      <span className="v2-pp-t"><b>{s.symbol}</b>{symName(s.symbol) && <small>{symName(s.symbol)}</small>}</span>
+                      <ShellIc n="check" className="v2-pp-check" />
+                    </button>
+                  ))}
+                </div>
               </div>
-            </PopPanel>
-          </div>
+              <p className="v2-pp-foot">{t('dash2.wr.symFoot', { st: pick.strategy || t('admin.winrate.strategies.unnamed') })}</p>
+            </div>
+          </GrowBody>
         </div>
       )}
     </header>
@@ -155,11 +177,12 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
         </p>
         {more('dsh-is-top')}
       </div>
+      <BarTip />
       <div className="dsh-bars" role="img" aria-label={t('dash2.wr.barsAria', { st: pick.strategy, sym: pick.symbol, r: cur.rate == null ? '—' : (cur.rate * 100).toFixed(1) + '%' })}>
         <i className="dsh-bars-ref" style={{ bottom: `${(0.5 / TOP) * 100}%` }}><em className="num">50%</em></i>
         {bars.map((b) => (
           <span key={b.h} className={`dsh-bar${b.h === nowH ? ' dsh-now' : ''}`} style={{ '--v': b.rate == null ? 0 : Math.min(1, b.rate / TOP).toFixed(3) } as CSSProperties}
-            title={`${pad2(b.h)}:00 · ${b.rate == null ? t('dash2.wr.noData') : (b.rate * 100).toFixed(1) + '%'}${b.n ? ` · ${b.n}` : ''}`} />
+            data-tip={t('dash2.wr.tip', { h: `${pad2(b.h)}:00`, r: b.rate == null ? t('dash2.wr.noData') : (b.rate * 100).toFixed(1) + '%' })} />
         ))}
       </div>
       <div className="dsh-bars-x num" aria-hidden="true">
@@ -174,5 +197,15 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
         {more('dsh-is-foot')}
       </div>
     </section>
+  )
+}
+
+function MenuHead({ g, title }: { g: Grow; title: string }) {
+  const { t } = useTranslation()
+  return (
+    <header className="v2-pp-head">
+      <h2>{title}</h2>
+      <button type="button" className="v2-pp-x" data-lq-live="" onClick={g.close} aria-label={t('common.close')}><ShellIc n="x" /></button>
+    </header>
   )
 }

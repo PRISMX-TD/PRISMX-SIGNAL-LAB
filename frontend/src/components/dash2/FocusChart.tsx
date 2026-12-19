@@ -4,7 +4,7 @@
 //
 // Focus chart for the 2.0 dashboard: a line with a gradient area, plus entry / SL / TP lines and
 // the two zones when there is a signal. Ported from the sample's SVG Chart class.
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 export interface ChartPoint { t: number; v: number }
 export interface ChartLevels { entry: number; sl: number; tp: number }
@@ -37,6 +37,7 @@ export default function FocusChart({ points, last, levels, fmt, longRange, label
   const ref = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [hi, setHi] = useState(-1)
+  const tipRef = useRef<HTMLDivElement>(null)
   const gid = useId().replace(/:/g, '')
 
   useEffect(() => {
@@ -103,7 +104,7 @@ export default function FocusChart({ points, last, levels, fmt, longRange, label
 
   let body: JSX.Element | null = null
   let overlay: JSX.Element[] = []
-  let tip: JSX.Element | null = null
+  let tipText: { v: string; when: string } | null = null
   if (geo) {
     const { w, h, n, X, Y, padL, padR, padT, padB, plotW } = geo
     const lastV = S[n - 1].v, lastY = Y(lastV)
@@ -169,16 +170,19 @@ export default function FocusChart({ points, last, levels, fmt, longRange, label
     if (hi >= 0 && hi < n) {
       const td = new Date(S[hi].t)
       const when = (longRange ? `${pad2(td.getMonth() + 1)}-${pad2(td.getDate())} ` : '') + `${pad2(td.getHours())}:${pad2(td.getMinutes())}`
-      const tx = clamp(X(hi) - 60, padL, w - padR - 120)
-      tip = (
-        <div className="dsh-c-tip dsh-on" style={{ transform: `translate(${tx.toFixed(0)}px, ${Math.max(0, padT - 8)}px)` }}>
-          <b className="num">{fmt(S[hi].v)}</b><span>{when}</span>
-        </div>
-      )
+      tipText = { v: fmt(S[hi].v), when }
     }
   }
 
   // 读屏：一句话说清区间和信号价位 / one-sentence summary for screen readers
+  useLayoutEffect(() => {
+    const el = tipRef.current
+    if (!el || !geo || hi < 0 || hi >= geo.n) return
+    const tw = el.offsetWidth
+    const tx = clamp(geo.X(hi) - tw / 2, geo.padL, geo.w - geo.padR - tw)
+    el.style.transform = `translate(${tx.toFixed(0)}px, ${Math.max(0, geo.padT - 8)}px)`
+  })
+
   const aria = useMemo(() => {
     if (!S.length) return label
     let lo = Infinity, h2 = -Infinity
@@ -201,7 +205,13 @@ export default function FocusChart({ points, last, levels, fmt, longRange, label
     >
       {body}
       <div className="dsh-c-tags">{overlay}</div>
-      {tip}
+      {/* 悬浮读数：一片小玻璃（样稿 LQ.auto('.chart .c-tip', 'tip')），一直在，显示 / 隐藏用 visibility，
+          半透明的那几帧玻璃照不出背后的画面。居中对着那个点，碰到两边就停住。
+          The hover readout: a small glass tip that stays mounted and toggles visibility, centred on the
+          point and clamped to the plot. */}
+      <div ref={tipRef} className="dsh-c-tip" data-on={tipText ? '' : undefined} data-lq="tip" aria-hidden="true">
+        <b className="num">{tipText?.v ?? ''}</b><span>{tipText?.when ?? ''}</span>
+      </div>
     </div>
   )
 }

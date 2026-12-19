@@ -1,17 +1,21 @@
 // 2.0 经典图表：浮在 K 线左上角的那条玻璃工具条（样稿 行情图表.html 的 .ch-strip）。
-// 周期 · 更多周期 | 图表类型 · 多图布局 · 指标 · 画线 · 图表设置 · 更多。
+// 周期（透镜选中块）· 更多周期 | 图表类型 · 多图布局 · 指标 · 画线 · 图表设置 · 更多。
+// 周期、图表类型、更多三个菜单照样稿从按下的那颗钮里长出来（LqMenu = LQ.pop）。
 // 「更多」里收着以前直接摆在工具条上的那些：专业版终端、回到最新、警报、对比、回放、截图、持仓标记，
 // 手机上再加画线、图表设置、数据窗口、全屏（手机工具条只留周期、类型、指标、更多）。
-// The 2.0 classic chart's floating glass toolbar (the sample's .ch-strip): intervals, chart type,
-// layout, indicators, draw, settings and a More menu holding what used to sit on the bar itself.
-import type { ReactNode } from 'react'
+// The 2.0 classic chart's floating glass toolbar (the sample's .ch-strip): intervals with a sliding
+// lens, chart type, layout, indicators, draw, settings and More. The interval, type and More menus
+// grow out of their button like the sample's (LqMenu = LQ.pop).
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import IntervalSeg from '../IntervalSeg'
-import IntervalMenu from '../IntervalMenu'
-import ChartTypeMenu from '../ChartTypeMenu'
-import type { ChartType } from '../chartPrefs'
+import LQ from '../../../lib/liquid/liquid.js'
+import IntervalSeg, { intervalSortKey } from '../IntervalSeg'
+import { Star, longKey, longN } from '../IntervalMenu'
+import { ChartTypeIcon } from '../ChartTypeMenu'
+import { CHART_TYPE_GROUPS, PRICE_BASED_TYPES, type ChartType } from '../chartPrefs'
+import { INTERVAL_PRESETS, intervalLabel, normalizeIntervalInput } from '../intervals'
 import Ic from '../../dash2/Ic'
-import { PopPanel, usePop } from '../../dash2/Pop'
+import { LqMenuBody, LqMenuHead, useLqMenu } from './LqMenu'
 
 const SV = (d: ReactNode) => (
   <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -28,6 +32,110 @@ export const ICO = {
 }
 
 export interface MoreRow { id: string; icon: ReactNode; title: string; sub?: string; onClick: () => void; pressed?: boolean; badge?: number }
+
+/** 周期菜单：全部预设（分组，每行一颗星 = 收藏到工具条）+ 顶上一格自己敲周期 / every preset with a star, plus a custom box */
+function IvMenu({ value, onChange, favorites, onFavorites }: { value: string; onChange: (c: string) => void; favorites: string[]; onFavorites: (c: string[]) => void }) {
+  const { t } = useTranslation()
+  const [text, setText] = useState('')
+  const [bad, setBad] = useState(false)
+  const label = String(t('charts.iv.more'))
+  const m = useLqMenu({ label, width: 300, cls: 'dsh-chm-iv', focus: '.dsh-chm-ivin input', onClose: () => { setText(''); setBad(false) } })
+  const toggleFav = (code: string) => {
+    const on = favorites.includes(code)
+    if (on && favorites.length <= 1) return   // 至少留一个，工具条不能空 / keep at least one
+    const next = on ? favorites.filter((c) => c !== code) : [...favorites, code]
+    onFavorites(next.sort((a, b) => intervalSortKey(a) - intervalSortKey(b)))
+  }
+  const pick = (code: string) => { onChange(code); m.close() }
+  const submit = () => {
+    const code = normalizeIntervalInput(text.trim())
+    if (!code) { setBad(true); return }
+    pick(code)
+  }
+  const custom = favorites.filter((c) => !INTERVAL_PRESETS.some((g) => g.codes.includes(c)))
+  return (
+    <>
+      <button ref={m.btn} type="button" className="dsh-ch-tl dsh-ch-ivmore" aria-haspopup="dialog" aria-label={label} data-tip={label} onClick={m.toggle}>
+        <Ic n="chevd" />
+      </button>
+      <LqMenuBody menu={m}>
+        <div className="dsh-chm-pp">
+          <LqMenuHead title={label} closeLabel={String(t('common.close'))} onClose={m.close} />
+          <form className="dsh-chm-ivin" onSubmit={(e) => { e.preventDefault(); submit() }}>
+            <input
+              value={text}
+              onChange={(e) => { setText(e.target.value); setBad(false) }}
+              placeholder={String(t('charts.iv.placeholder'))}
+              aria-label={String(t('charts.iv.custom'))}
+              aria-invalid={bad}
+              maxLength={12}
+            />
+            <button type="submit" disabled={!text.trim()}>{t('charts.iv.go')}</button>
+          </form>
+          {bad && <p className="dsh-chm-bad" role="alert">{t('charts.iv.invalid')}</p>}
+          {[...INTERVAL_PRESETS, ...(custom.length ? [{ group: 'custom' as const, codes: custom }] : [])].map((g) => (
+            <div key={g.group} className="dsh-chm-sec">
+              <h3>{t(`charts.iv.group.${g.group}`)}</h3>
+              {g.codes.map((code) => {
+                const fav = favorites.includes(code)
+                return (
+                  <div key={code} className="dsh-chm-ivrow">
+                    <button type="button" className="dsh-chm-row" aria-pressed={value === code} onClick={() => pick(code)}>
+                      <span className="dsh-chm-t"><b className="num">{intervalLabel(code)}</b><small>{t(`charts.iv.long.${longKey(code)}`, { n: longN(code) })}</small></span>
+                      <Ic n="check" className="dsh-chm-check" />
+                    </button>
+                    <button
+                      type="button"
+                      className="dsh-chm-star"
+                      aria-pressed={fav}
+                      aria-label={String(t(fav ? 'charts.iv.unfav' : 'charts.iv.fav', { iv: intervalLabel(code) }))}
+                      onClick={() => toggleFav(code)}
+                    >
+                      <Star on={fav} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      </LqMenuBody>
+    </>
+  )
+}
+
+/** 图表类型菜单：17 种，按 TradingView 的分组（样稿 renderType）/ the chart-type menu, grouped */
+function TypeMenu({ value, onChange }: { value: ChartType; onChange: (t: ChartType) => void }) {
+  const { t } = useTranslation()
+  const label = String(t('charts.type.title'))
+  const m = useLqMenu({ label, width: 320, cls: 'dsh-chm-type' })
+  return (
+    <>
+      <button ref={m.btn} type="button" className="dsh-ch-tl dsh-ch-tl-type" aria-haspopup="dialog" aria-label={`${label}: ${t(`charts.type.${value}`)}`} onClick={m.toggle}>
+        <ChartTypeIcon type={value} size={17} /><Ic n="chevd" className="dsh-ch-dn" />
+      </button>
+      <LqMenuBody menu={m}>
+        <div className="dsh-chm-pp">
+          <LqMenuHead title={label} closeLabel={String(t('common.close'))} onClose={m.close} />
+          {CHART_TYPE_GROUPS.map((g, i) => (
+            <div key={i} className="dsh-chm-sec">
+              {g.map((type) => (
+                <button key={type} type="button" className="dsh-chm-row" aria-pressed={value === type} onClick={() => { onChange(type); m.close() }}>
+                  <span className="dsh-chm-ic"><ChartTypeIcon type={type} size={18} /></span>
+                  <span className="dsh-chm-t">
+                    <b>{t(`charts.type.${type}`)}{PRICE_BASED_TYPES.has(type) && <em>{t('charts.type.priceBased')}</em>}</b>
+                    {PRICE_BASED_TYPES.has(type) && <small>{t('charts.type.priceBasedHint')}</small>}
+                  </span>
+                  <Ic n="check" className="dsh-chm-check" />
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </LqMenuBody>
+    </>
+  )
+}
 
 export default function ChStrip({
   interval, onInterval, favIntervals, onFavIntervals, chartType, onChartType, layoutMenu,
@@ -52,17 +160,27 @@ export default function ChStrip({
   phone: boolean
 }) {
   const { t } = useTranslation()
-  const pop = usePop()
   const moreLabel = String(t('charts.ind.ui.more'))
+  const mm = useLqMenu({ label: moreLabel, width: 340 })
+  const root = useRef<HTMLDivElement>(null)
+
+  // 周期那一段的透镜选中块（样稿 tfLens：growX 4 / growY 4，玻璃条跟着鼓 3）/ the interval group's sliding lens
+  useEffect(() => {
+    const strip = root.current
+    const tf = strip?.querySelector('.term-tf')
+    if (!strip || !tf) return
+    LQ.lens(tf, { items: 'button', bar: strip, growX: 4, growY: 4, barGrow: 3 })
+  }, [])
+
   return (
-    <div className="dsh-ch-strip gl" role="toolbar" aria-label={String(t('chv2.strip'))}>
+    <div ref={root} className="dsh-ch-strip gl" role="toolbar" aria-label={String(t('chv2.strip'))}>
       <div className="dsh-ch-strip-in">
         <IntervalSeg value={interval} onChange={onInterval} codes={favIntervals} />
-        <IntervalMenu value={interval} onChange={onInterval} favorites={favIntervals} onFavorites={onFavIntervals} />
+        <IvMenu value={interval} onChange={onInterval} favorites={favIntervals} onFavorites={onFavIntervals} />
         <span className="dsh-ch-tl-sep" aria-hidden="true" />
-        <ChartTypeMenu value={chartType} onChange={onChartType} />
+        <TypeMenu value={chartType} onChange={onChartType} />
         {layoutMenu}
-        <button type="button" className="dsh-ch-tl" onClick={onIndicators} aria-label={String(t('charts.indicators.button'))}>
+        <button type="button" className="dsh-ch-tl" onClick={onIndicators} aria-haspopup="dialog" aria-label={String(t('charts.indicators.button'))}>
           {ICO.ind}<span>{t('charts.indicators.short')}</span>{indCount > 0 && <b className="dsh-ch-tl-n num">{indCount}</b>}
         </button>
         {!phone && (
@@ -71,43 +189,41 @@ export default function ChStrip({
           </button>
         )}
         {!phone && (
-          <button type="button" className="dsh-ch-tl dsh-ch-tl-set" onClick={onSettings} aria-label={String(t('chv2.setTip'))} title={String(t('charts.settings.title'))} aria-haspopup="dialog">
+          <button type="button" className="dsh-ch-tl dsh-ch-tl-set" onClick={onSettings} aria-label={String(t('chv2.setTip'))} data-tip={String(t('charts.settings.title'))} aria-haspopup="dialog">
             {ICO.gear}
           </button>
         )}
         <button
-          ref={pop.btn}
+          ref={mm.btn}
           type="button"
           className={`dsh-ch-tl${dot ? ' dsh-ch-dot' : ''}`}
           aria-haspopup="dialog"
-          aria-expanded={pop.open}
           aria-label={moreLabel}
-          title={moreLabel}
-          onClick={() => pop.setOpen(!pop.open)}
+          onClick={mm.toggle}
         >
           {ICO.more}
         </button>
       </div>
-      <PopPanel open={pop.open} panel={pop.panel} label={moreLabel} className="dsh-ch-more">
-        <div className="dsh-ch-more-h">
-          <b>{moreLabel}</b>
-          <button type="button" className="dsh-ch-x" onClick={pop.close} aria-label={String(t('common.close'))}><Ic n="x" /></button>
+      <LqMenuBody menu={mm}>
+        <div className="dsh-chm-pp">
+          <LqMenuHead title={moreLabel} closeLabel={String(t('common.close'))} onClose={mm.close} />
+          {more.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              className="dsh-chm-row"
+              aria-pressed={r.pressed == null ? undefined : r.pressed}
+              data-switch={r.pressed == null ? undefined : ''}
+              onClick={() => { mm.close(); r.onClick() }}
+            >
+              <span className="dsh-chm-ic">{r.icon}</span>
+              <span className="dsh-chm-t"><b>{r.title}{r.badge ? <em className="dsh-ch-tl-n num">{r.badge}</em> : null}</b>{r.sub && <small>{r.sub}</small>}</span>
+              {r.pressed != null ? <i className={`dsh-ch-sw${r.pressed ? ' on' : ''}`} aria-hidden="true" /> : <Ic n="right" />}
+            </button>
+          ))}
+          {extraMore && <div className="dsh-chm-x2" onClick={mm.close}>{extraMore}</div>}
         </div>
-        {more.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="dsh-pop-row dsh-ch-more-row"
-            aria-pressed={r.pressed}
-            onClick={() => { pop.setOpen(false); r.onClick() }}
-          >
-            <span className="dsh-ch-more-ic">{r.icon}</span>
-            <span className="dsh-pop-id"><b>{r.title}{r.badge ? <em className="dsh-ch-tl-n num">{r.badge}</em> : null}</b>{r.sub && <small>{r.sub}</small>}</span>
-            {r.pressed != null ? <i className={`dsh-ch-sw${r.pressed ? ' on' : ''}`} aria-hidden="true" /> : <Ic n="right" />}
-          </button>
-        ))}
-        {extraMore && <div className="dsh-ch-more-x" onClick={() => pop.setOpen(false)}>{extraMore}</div>}
-      </PopPanel>
+      </LqMenuBody>
     </div>
   )
 }

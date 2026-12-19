@@ -20,6 +20,7 @@ import {
 } from '../utils/nativeApkUpdate'
 import Ic from '../components/dash2/Ic'
 import shotSig from '../components/acc2/shots/m-sig.webp'
+import LQ from '../lib/liquid/liquid.js'
 import shotDash from '../components/acc2/shots/m-dash.webp'
 
 const UA = typeof navigator !== 'undefined' ? navigator.userAgent : ''
@@ -124,6 +125,13 @@ function Screen({ k, host }: { k: string; host: string }) {
   )
 }
 
+// 安卓 / iPhone 的透镜：样稿用引擎默认值 LQ.lens(os, { items: 'button' })（growX 8 / growY 6 / barGrow 6），回调 ref 抢在 autoLens 之前认领
+// The OS lens with the sample's engine defaults; a callback ref claims it before the coalesced autoLens scan.
+function osLens(el: HTMLDivElement | null) {
+  const host = el as (HTMLDivElement & { _lqLens?: unknown }) | null
+  if (host && !host._lqLens) host._lqLens = LQ.lens(host, { items: 'button' })
+}
+
 export default function AppDownloadPage() {
   const { t } = useTranslation()
   const host = typeof location !== 'undefined' ? location.hostname.replace(/^www\./, '') : 'prismxsignallab.com'
@@ -201,11 +209,11 @@ export default function AppDownloadPage() {
     : [[t('acc2.dl.nA1'), t('acc2.dl.nA1d')], [t('acc2.dl.nA2'), t('acc2.dl.nA2d')], [t('acc2.dl.nA3'), t('acc2.dl.nA3d')]]
 
   const mainBtn = a ? (
-    <a href={APP_DOWNLOAD_URL} download={APP_FILENAME} onClick={onDownload} className={'dsh-dl-cta' + (at === 'pc' ? '' : ' dsh-is-full')}>
+    <a href={APP_DOWNLOAD_URL} download={APP_FILENAME} onClick={onDownload} className={'dsh-dl-cta dsh-lq-go' + (at === 'pc' ? '' : ' dsh-is-full')}>
       {DOWN}{t('appDownload.downloadBtn')}
     </a>
   ) : (
-    <Link to="/dashboard" className={'dsh-dl-cta' + (at === 'pc' ? '' : ' dsh-is-full')}>{t('acc2.dl.openWeb')}</Link>
+    <Link to="/dashboard" className={'dsh-dl-cta dsh-lq-go' + (at === 'pc' ? '' : ' dsh-is-full')}>{t('acc2.dl.openWeb')}</Link>
   )
 
   const get = at === 'pc' ? (
@@ -259,7 +267,7 @@ export default function AppDownloadPage() {
             </div>
           ) : (
             <>
-              <div className="dsh-sgm dsh-dl-os" role="group" aria-label={t('acc2.dl.osAria')}>
+              <div className="dsh-sgm dsh-dl-os" role="group" aria-label={t('acc2.dl.osAria')} ref={osLens}>
                 <button type="button" aria-pressed={a} onClick={() => pickOs('a')}>{t('acc2.dl.and')}</button>
                 <button type="button" aria-pressed={!a} onClick={() => pickOs('i')}>{t('acc2.dl.ios')}</button>
               </div>

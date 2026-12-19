@@ -124,7 +124,7 @@ function FeaturedRedirect({ authed }: { authed: boolean }) {
   if (!state.id) {
     return (
       <Notice text={t('competition.pub.noFeatured')}>
-        <Link to="/login?mode=register" className="dsh-pc-go">{t('competition.pub.joinPlatform')}</Link>
+        <Link to="/login?mode=register" className="dsh-pc-go dsh-lq-go">{t('competition.pub.joinPlatform')}</Link>
         <Link to="/" className="dsh-tbtn dsh-pc-tb">{t('competition.pub.notFoundHome')}</Link>
       </Notice>
     )

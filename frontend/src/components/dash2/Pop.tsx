@@ -48,7 +48,7 @@ export function PopPanel({ open, panel, align = 'right', label, className, child
   }, [open, panel])
   if (!shown) return null
   return (
-    <div ref={panel} role="dialog" aria-label={label} className={`dsh-pop dsh-pop-${align}${open ? ' dsh-on' : ''}${className ? ' ' + className : ''}`}>
+    <div ref={panel} role="dialog" aria-label={label} className={`dsh-pop dsh-lq-panel dsh-pop-${align}${open ? ' dsh-on' : ''}${className ? ' ' + className : ''}`}>
       {children}
     </div>
   )

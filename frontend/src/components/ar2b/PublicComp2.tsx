@@ -307,9 +307,9 @@ export function PubView({ c, nowMs, stale, ping }: { c: PublicCompetition; nowMs
       <p className="dsh-pc-no">{t(cta.reason === 'ended' ? 'competition.pub.ended' : 'competition.pub.closed')}</p>
       <div className="dsh-pc-a" ref={heroCta}>
         {cta.next ? (
-          <Link to={`/c/${encodeURIComponent(cta.next)}${langQs}`} className="dsh-pc-go">{t('competition.pub.nextComp')}</Link>
+          <Link to={`/c/${encodeURIComponent(cta.next)}${langQs}`} className="dsh-pc-go dsh-lq-go">{t('competition.pub.nextComp')}</Link>
         ) : (
-          <Link to="/login?mode=register" className="dsh-pc-go" onClick={ping}>{t('competition.pub.joinPlatform')}</Link>
+          <Link to="/login?mode=register" className="dsh-pc-go dsh-lq-go" onClick={ping}>{t('competition.pub.joinPlatform')}</Link>
         )}
       </div>
     </>
@@ -319,7 +319,7 @@ export function PubView({ c, nowMs, stale, ping }: { c: PublicCompetition; nowMs
         <p className="dsh-pc-no">{t('competition.pub.notOpen', { time: cta.opensAt ? fmtDate(cta.opensAt) : EMPTY })}</p>
       )}
       <div className="dsh-pc-a" ref={heroCta}>
-        <Link to="/login?mode=register" className={cta.kind === 'join' ? 'dsh-pc-go' : 'dsh-tbtn dsh-pc-tb'} onClick={onJoin}>
+        <Link to="/login?mode=register" className={cta.kind === 'join' ? 'dsh-pc-go dsh-lq-go' : 'dsh-tbtn dsh-pc-tb'} onClick={onJoin}>
           {t('competition.pub.ctaJoin')}
         </Link>
         <Link to="/login" className="dsh-pc-in" onClick={onJoin}>{t('competition.pub.ctaHaveAccount')}</Link>
@@ -438,14 +438,14 @@ export function PubView({ c, nowMs, stale, ping }: { c: PublicCompetition; nowMs
       </div>
 
       {join && (
-        <div className={cls('dsh-pc-fx', barOn && 'is-on')}>
+        <div className={cls('dsh-pc-fx dsh-lq-bar', barOn && 'is-on')}>
           <span>
             <b>{c.name}</b>
             <small className="num">
               {pre ? `${t('ar2b.c.tl.start')} ${when(c.startsAt)}` : `${t('ar2b.p.regEnds')} ${when(c.regClosesAt)}`}
             </small>
           </span>
-          <Link to="/login?mode=register" className="dsh-pc-go" onClick={onJoin} tabIndex={barOn ? 0 : -1}>{t('competition.pub.ctaJoin')}</Link>
+          <Link to="/login?mode=register" className="dsh-pc-go dsh-lq-go" onClick={onJoin} tabIndex={barOn ? 0 : -1}>{t('competition.pub.ctaJoin')}</Link>
         </div>
       )}
     </>

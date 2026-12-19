@@ -13,10 +13,12 @@ import { DIAL_CODES } from '../../data/dialCodes'
 import { LOGO_SRC, LOGO_SRCSET } from '../Logo'
 import Ic from '../dash2/Ic'
 import AuthStage, { type AuthHero, type AuthStageHandle } from './AuthStage'
+import LQ from '../../lib/liquid/liquid.js'
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
-const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// 动不动听液态玻璃引擎的 LQ.calm，和全站一个口径 / motion follows the glass engine's LQ.calm, one policy site-wide
+const calm = () => !!LQ.calm
 const isNarrow = () => window.matchMedia('(max-width: 760px)').matches
 
 /* 和后端同一套写法规则（只挡明显的错，真正的闸门在后端）/ same shape rule as the backend; it stays the real gate */

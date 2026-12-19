@@ -1,24 +1,27 @@
-// 滑动确认下单弹窗的共用外壳：头部（品种 / 方向 / 现价 / 账户）、账户切换器、
-// 手数（快捷 / 按风险%）、止损止盈、保证金估算、风险提示、回执卡、滑动轨道。
+// 滑动确认下单弹窗的共用外壳（2.0，样稿 02 仪表盘样稿/assets/v4.js 的下单弹窗 .os）：
+//   头部（品种图标 / 方向 + 品种 / 跟随哪个策略 / 信号剩余 / 关闭）、正向 / 反向（透镜分段）、下单账户（下拉菜单）、
+//   现价 · 止损 · 止盈三格（止损止盈就是输入框，下面写离现价几点、几 R，方向不对整格描红）、
+//   手数（按手数 / 按风险两种算法 + 步进 + 快捷档）、打到止损 / 打到止盈 / 盈亏比 / 预估保证金、
+//   拦截与报错条、最底下滑动确认（不能下就写清楚差什么；提交中转圈带秒数；券商慢的提示），成交后画一个对勾。
+// 弹窗本体是 GlassPop（样稿 LQ.pop anchor 'center'）：从按下的那颗钮里长出来、停在屏幕正中，关掉缩回那颗钮。
+// 遮罩、Esc、点外面、焦点困在里面、还焦点、锁滚动都由引擎做；提交在路上（15 秒内）不许关。
 //
-// SlideOrderModal（信号）与 ChartOrderModal（图表手动）以前各持一份几乎相同的
-// 500 行 JSX，2026-09-06 合并成这一份。两者的差别只剩：头部多不多一行倒计时、
-// 有没有"信号已过期"的拦截、止损止盈的占位符——都由 props 传进来。表单状态来自
-// useOrderForm，提交 / 回执状态在这里。
+// SlideOrderModal（信号）与 ChartOrderModal（图表手动）共用这一份；两者的差别（倒计时、正向 / 反向、
+// 信号过期拦截、止损止盈的占位符）由 props 传进来。表单状态来自 useOrderForm，提交 / 回执状态在这里。
 //
-// Shared shell for the slide-to-confirm order modals. SlideOrderModal (signal)
-// and ChartOrderModal (manual) used to carry near-identical 500-line copies;
-// merged 2026-09-06. What differs (countdown row, expiry block, SL/TP
-// placeholders) comes in as props. Form state is useOrderForm's; submit and
-// receipt state live here.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+// Shared shell for the slide-to-confirm order popups, in the 2.0 sample's .os layout. The popup itself is
+// GlassPop (the sample's centred LQ.pop): it grows out of the pressed button and shrinks back into it; scrim,
+// Escape, outside click, focus trap / return and scroll lock come from the engine. Closing is blocked while a
+// submit is in flight (for up to 15s). Signal / manual differences come in as props; form state is
+// useOrderForm's, submit and receipt state live here.
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { displaySymbol, localizeApiError } from '../../api/utils'
 import { useLive } from '../../store/live'
 import { useBackToClose } from '../../utils/useBackToClose'
-import { useDialogA11y } from '../../utils/useDialogA11y'
-import { useScrollLock } from '../../utils/scrollLock'
+import LQ from '../../lib/liquid/liquid.js'
+import GlassPop from '../pops/GlassPop'
+import SymbolLogo from '../charts/pro/SymbolLogo'
 import OrderConnectNotice from '../OrderConnectNotice'
 import SlideToConfirm from './SlideToConfirm'
 import { quickLots, QUICK_RISK_PCTS, formatMoney, sanitizeDecimal } from './orderMath'
@@ -26,6 +29,7 @@ import type { OrderForm } from './useOrderForm'
 import { OrderRejectedError } from './orderRejected'
 import { useVisualViewportVars } from './useVisualViewportVars'
 import { EMPTY } from '../../utils/format'
+import '../../styles/v2-order.css'
 
 // 提交后多久还没回执就提示「券商响应较慢，请勿重复下单」。直连账号的下单请求最长
 // 要等约 160 秒（api/client.ts 的 TRADE_TIMEOUT_MS），而人盯着转圈超过几秒就会开始
@@ -62,6 +66,25 @@ function BackBlocker({ onBack }: { onBack: () => void }) {
   return null
 }
 
+// 弹窗要从按下的那颗钮里长出来：记下最近一次按下的按钮（鼠标、手指或回车 / 空格）。
+// 调用方不用改：打开弹窗的那一下点击，就是这里记下的那一次。
+// The popup grows out of the pressed control: remember the last pressed button (pointer, Enter or Space), so
+// callers need no change — the press that opened the popup is the one recorded here.
+let lastPress: { el: HTMLElement; at: number } | null = null
+if (typeof document !== 'undefined') {
+  const note = (e: Event) => {
+    const t = e.target as Element | null
+    const b = t && t.closest ? t.closest<HTMLElement>('button, a, [role="button"]') : null
+    if (b) lastPress = { el: b, at: Date.now() }
+  }
+  document.addEventListener('pointerdown', note, true)
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') note(e) }, true)
+}
+function pressedButton(): HTMLElement | null {
+  const p = lastPress
+  return p && Date.now() - p.at < 1500 && p.el.isConnected ? p.el : null
+}
+
 export type OrderConfirm = (
   volume: number,
   mt5Login: string | null,
@@ -70,41 +93,70 @@ export type OrderConfirm = (
   clientOrderId: string,
 ) => Promise<void>
 
+/** 正向 / 反向（只有信号弹窗有）/ forward / reverse (signal popup only) */
+export interface OrderDir {
+  reverse: boolean
+  pick: (rev: boolean) => void
+  /** 反向时下面那一行提示；warn = 止损止盈已失效 / the note under it in reverse; warn = levels stale */
+  note: string | null
+  warn: boolean
+}
+
 interface Props {
   form: OrderForm
   symbol: string
   /** 原始账户数（含离线），用于"从没连过桥接"与"全部离线"的区分 / raw count for the connect notice */
   totalAccounts: number
-  /** 头部显示的现价文本，由调用方按自己的精度格式化 / formatted current price */
+  /** 现价文本，由调用方按自己的精度格式化 / formatted current price */
   priceText: string
-  /** 头部附加行（信号倒计时）/ extra head row (signal countdown) */
-  headExtra?: ReactNode
-  /** 拦截提交：有值时显示横幅、滑动时报这条错 / blocks submit: banner + error text */
+  /** 头部标题下那一行（跟随信号 · 策略）/ the line under the title (following · strategy) */
+  sub?: string
+  /** 头部右边：信号剩余 / head right: the signal's time left */
+  ttl?: ReactNode
+  /** 现价格子底下的小字（信号入场价）/ the small line under the price cell (signal entry) */
+  refNote?: string
+  dir?: OrderDir
+  /** 拦截提交：有值时显示红条、滑动处写原因 / blocks submit: strip + reason */
   blocked?: { banner: ReactNode; error: string } | null
   slPlaceholder?: string
   tpPlaceholder?: string
   onCancel: () => void
   onConfirm: OrderConfirm
-  /** 退场中（调用方的 usePresence）：外层挂 .closing 播退场 / exiting: .closing plays the exit */
+  /** 退场中（调用方的 usePresence）：弹窗缩回按钮 / exiting: the popup shrinks back */
   closing?: boolean
 }
 
-// 选中态用全站主选择的实色紫（见 tokens.css「选中态分三种」），与图表页下单面板的
-// .term-mode / .term-pre 一致。中性不行：未选中的 bg-white/5 压在弹窗底上几乎就是中性选中色。
-// Selected uses the solid violet of primary selections (tokens.css), matching the chart
-// ticket's .term-mode / .term-pre. Neutral would not read: unselected bg-white/5 on the sheet
-// is already almost the neutral selected tone.
-const segBtn = (on: boolean) =>
-  `slide-seg px-2.5 py-1 rounded-lg text-xs font-medium border ${on ? 'border-prism-600 bg-prism-600 text-white' : 'border-white/10 bg-white/5 text-neutral-400'}`
-const chipBtn = (on: boolean) =>
-  `px-2 py-0.5 rounded-lg border text-xs font-mono ${on ? 'border-prism-600 bg-prism-600 text-white' : 'border-white/10 bg-white/5 text-neutral-300'}`
+const usd = (v: number) => Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const decimalsOf = (s: string) => { const i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1 }
 
-export default function OrderSheet({ form, symbol, totalAccounts, priceText, headExtra, blocked: callerBlocked, slPlaceholder = 'SL', tpPlaceholder = 'TP', onCancel, onConfirm, closing = false }: Props) {
+// 提交中那颗胶囊里的秒数：单独成叶子，每 0.1 秒只重画它 / the seconds in the waiting pill, as a leaf
+function Secs({ t0 }: { t0: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 100); return () => window.clearInterval(id) }, [])
+  return <span className="num">{((now - t0) / 1000).toFixed(1)}s</span>
+}
+
+// 分段选择接上样稿的透镜（LQ.lens）：选中块平时是一块浅色底，按住浮起来能拖着走
+// Segments get the sample's lens (LQ.lens): a light block at rest, a draggable lens while held
+function useLens(ref: React.RefObject<HTMLElement>, o: { growX: number; growY: number; barGrow: number }, dep: unknown) {
+  const lens = useRef<ReturnType<typeof LQ.lens>>(null)
+  useLayoutEffect(() => {
+    if (!ref.current || lens.current) return
+    try { lens.current = LQ.lens(ref.current, { items: 'button', ...o }) } catch { /* 没有引擎（测试）/ no engine */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => { lens.current?.sync(true) }, [dep])
+}
+
+export default function OrderSheet({ form, symbol, totalAccounts, priceText, sub, ttl, refNote, dir, blocked: callerBlocked, slPlaceholder = 'SL', tpPlaceholder = 'TP', onCancel, onConfirm, closing = false }: Props) {
   const { t } = useTranslation()
   const [submitting, setSubmitting] = useState(false)
   const [receipt, setReceipt] = useState<'waiting' | 'ok' | 'error' | null>(null)
+  const [t0, setT0] = useState(0)
   const [error, setError] = useState('')
   const [acctMenuOpen, setAcctMenuOpen] = useState(false)
+  const [menuTop, setMenuTop] = useState(0)
+  const [from] = useState(pressedButton)
   const onCancelRef = useRef(onCancel)
   onCancelRef.current = onCancel
   // 真正「请求在路上」的那段时间。submitting 在成功后不复位（滑动条不再出现），所以
@@ -124,8 +176,9 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, hea
   const inFlightRef = useRef(closeLocked)
   inFlightRef.current = closeLocked
   // 提交中点遮罩 / ✕ / 按 Esc / 划返回都不关：请求还在路上时关掉弹窗，用户看不到结果，
-  // 最常见的下一步就是再下一单。/ While in flight, scrim / ✕ / Esc / back don't
-  // close: closing mid-request hides the outcome and the usual next move is to place again.
+  // 最常见的下一步就是再下一单。遮罩 / Esc 由 GlassPop 的 busy 拦着。
+  // While in flight, scrim / ✕ / Esc / back don't close: closing mid-request hides the
+  // outcome and the usual next move is to place again. Scrim / Escape are held by GlassPop's busy.
   const guardedCancel = () => {
     if (inFlightRef.current) return
     onCancelRef.current()
@@ -149,10 +202,10 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, hea
   // 断线时报价与持仓都可能已过时，弹窗里要直说——用户正要按这个价下单。
   // Quotes may be stale while disconnected; say so right here, where the price is used.
   const { wsDisconnected } = useLive()
-  const overlayRef = useRef<HTMLDivElement>(null)
-  useVisualViewportVars(overlayRef)
+  const rootRef = useRef<HTMLDivElement>(null)
+  useVisualViewportVars(rootRef)
 
-  // 账户切换菜单套在这个（已全屏的）弹窗内部：划返回应该先收起菜单，再收起外层弹窗。
+  // 账户切换菜单套在这个弹窗内部：划返回应该先收起菜单，再收起外层弹窗。
   // 弹窗本身的返回手势由渲染它的页面用 useBackToClose 处理——这里绝不能再挂一个裸的
   // popstate 监听（历史上那个监听收到任何 popstate 都关整个弹窗，把账户切换器弄得不可用）。
   // The nested account menu closes on the first back swipe, the modal on the
@@ -161,34 +214,35 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, hea
   // any popstate and broke the account switcher).
   useBackToClose(acctMenuOpen, () => setAcctMenuOpen(false))
 
-  // role / 焦点陷阱 / 焦点还回。Esc 不交给它：下面那个自带 submitting 守卫的监听已经在管
-  // （提交中不许关），两处都处理会在提交中被关掉。退场一开始就收手（open: !closing）：焦点
-  // 立刻还给打开者，不困在一个正在淡出、点不到的弹窗里。
-  // role + focus trap + focus restore. Escape stays with the listener below, which
-  // guards against closing mid-submit; letting both handle it would defeat that guard.
-  // It lets go as soon as the exit starts (open: !closing): focus returns to the opener
-  // at once instead of staying trapped in a fading, unclickable dialog.
-  const sheetRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const slTpErrId = useId()
   const acctListId = useId()
   const acctTriggerRef = useRef<HTMLButtonElement>(null)
   const acctMenuRef = useRef<HTMLDivElement>(null)
-  useDialogA11y(sheetRef, guardedCancel, { closeOnEscape: false, open: !closing })
-  // 打开期间锁页面滚动（锁的是 html，见 utils/scrollLock）；退场开始就放开。
-  // Lock page scroll while open (html, see utils/scrollLock); release once the exit starts.
-  useScrollLock(!closing)
+  const dirRef = useRef<HTMLDivElement>(null)
+  const modeRef = useRef<HTMLDivElement>(null)
 
+  // 账户菜单开着：Esc、点菜单外面只收菜单（样稿 guard）。引擎的 Esc 监听挂在 document 的捕获阶段，
+  // 这里挂在 window 的捕获阶段，先一步拦下。
+  // With the account menu open, Escape and outside presses close only the menu (the sample's guard). The engine
+  // listens on document in the capture phase; this listens on window, one step earlier.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !inFlightRef.current) onCancelRef.current() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+    if (!acctMenuOpen) return
+    const inside = (n: EventTarget | null) => !!n && (acctMenuRef.current?.contains(n as Node) || acctTriggerRef.current?.contains(n as Node))
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault(); e.stopPropagation()
+      setAcctMenuOpen(false); acctTriggerRef.current?.focus({ preventScroll: true })
+    }
+    const onDown = (e: PointerEvent) => { if (!inside(e.target)) { e.stopPropagation(); setAcctMenuOpen(false) } }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('pointerdown', onDown, true)
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onDown, true) }
+  }, [acctMenuOpen])
 
   // 账户菜单打开后把焦点放到当前选中的那一项（listbox 弹层的约定），方向键从这里开始走。
-  // 鼠标点开时这次程序聚焦不会显示焦点环（:focus-visible 的启发式），只有键盘用户看得到。
   // When the account menu opens, focus the selected option (listbox popup convention) so the
-  // arrow keys start from there. A mouse-opened menu shows no ring for this programmatic focus.
+  // arrow keys start from there.
   useEffect(() => {
     if (!acctMenuOpen) return
     const menu = acctMenuRef.current
@@ -197,12 +251,15 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, hea
   }, [acctMenuOpen])
 
   const { isBuy, selected, accounts } = form
-  // 选中账号做不了这个品种（所在组没开通）：与「信号到期 / 休市」同一套拦法，横幅说明、
-  // 滑块禁用。调用方传进来的 blocked 优先（到期 / 休市对任何账号都成立）。
-  // The selected account can't trade this symbol: blocked like expiry / closed market, with
-  // a banner and a disabled slide. The caller's own block wins (it holds for every account).
+  useLens(dirRef, { growX: 4, growY: 4, barGrow: 3 }, dir?.reverse)
+  useLens(modeRef, { growX: 4, growY: 4, barGrow: 2 }, form.sizeMode)
+
+  // 选中账号做不了这个品种（所在组没开通）：与「信号到期 / 休市」同一套拦法，红条说明、
+  // 滑块换成原因。调用方传进来的 blocked 优先（到期 / 休市对任何账号都成立）。
+  // The selected account can't trade this symbol: blocked like expiry / closed market. The caller's
+  // own block wins (it holds for every account).
   const symbolBlock = form.symbolBlocked ? {
-    banner: <div className="mb-3 rounded-lg border border-down/40 bg-down/10 px-3 py-2 text-sm text-down" role="note">{t('order.symbolNotOffered', { symbol: displaySymbol(symbol) })}</div>,
+    banner: null,
     error: String(t('order.symbolNotOffered', { symbol: displaySymbol(symbol) })),
   } : null
   const blocked = callerBlocked ?? symbolBlock
@@ -218,6 +275,7 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, hea
     const vol = form.parsedVolume
     if (vol == null) { setError(t('order.volumeInvalid')); return }
     setReceipt('waiting')
+    setT0(Date.now())
     setSubmitting(true)
     setError('')
     try {
@@ -228,322 +286,321 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, hea
     } catch (err) {
       setReceipt('error')
       if (err instanceof OrderRejectedError) {
-        // 券商给了结果但不是成功：REJECTED（确定没执行）或 FAILED（结果未知）。文字与以前那条
-        // toast 一字不差，只是挪进回执卡，不再两处各说一遍。
+        // 券商给了结果但不是成功：REJECTED（确定没执行）或 FAILED（结果未知）。
         // 幂等号：REJECTED 必须换号。后端按 clientOrderId 去重（orders.py 的幂等检查），同号
         // 重试只会把这条 REJECTED 原样退回，永远不会再向券商发单。FAILED 不换：那一单可能已经
         // 成交，重试必须让后端认出是同一笔。
         // The broker answered, but not with a success: REJECTED (certainly not executed) or
-        // FAILED (unknown). Same text the old toast used, moved into the receipt card.
-        // Idempotency key: REJECTED must rotate, because the backend dedupes by clientOrderId and
-        // a same-key retry just returns this REJECTED row without sending anything. FAILED keeps
-        // the key: it may have executed, and a retry must be recognised as the same order.
+        // FAILED (unknown). Idempotency key: REJECTED must rotate, because the backend dedupes by
+        // clientOrderId and a same-key retry just returns this REJECTED row without sending anything.
+        // FAILED keeps the key: it may have executed, and a retry must be recognised as the same order.
         setError(t('order.rejected', { msg: err.message ? localizeApiError(err.message) : EMPTY }))
         if (err.order.status === 'REJECTED') form.rotateOrderId()
       } else {
         setError(err instanceof Error ? localizeApiError(err.message) : t('common.error'))
       }
-      // 报错后立刻把滑动条放回来（以前要干等 2 秒才能重试）。网络错误 / 结果未知时幂等号不轮换，
-      // 立即重试是安全的；错误回执卡保留到下一次滑动开始（handleSubmit 开头会重置为 'waiting'）。
-      // Bring the slider back at once after an error (it used to wait 2s to allow a retry). The
-      // idempotency id isn't rotated on a network error or unknown outcome, so an immediate retry
-      // is safe; the error receipt card stays until the next slide starts (handleSubmit resets it
-      // to 'waiting').
+      // 报错后立刻把滑动条放回来。网络错误 / 结果未知时幂等号不轮换，立即重试是安全的。
+      // Bring the slider back at once after an error; the id isn't rotated on a network error or unknown
+      // outcome, so an immediate retry is safe.
       setSubmitting(false)
     }
   }
 
-  const symLetter = (symbol[0] ?? '?').toUpperCase()
-  const tone = isBuy ? 'var(--up)' : 'var(--down)'
-  const avaBg = isBuy ? 'rgb(var(--up-rgb) / 0.15)' : 'rgb(var(--down-rgb) / 0.15)'
-  // 头部价格标签：拿到实时报价（且连接在线）才叫「现价」；否则 priceText 其实是信号
-  // 入场价 / 图表最后收盘价，叫「参考价」才诚实。
-  // Head price label: "current price" only with a live quote over a live socket;
-  // otherwise priceText is the signal entry / last chart close, honestly a "reference".
+  const sideWord = isBuy ? t('common.buy') : t('common.sell')
+  const sigBuy = dir?.reverse ? !isBuy : isBuy   // 信号本来的方向 / the signal's own side
+  // 现价标签：拿到实时报价（且连接在线）才叫「现价」；否则 priceText 其实是信号入场价 /
+  // 图表最后收盘价，叫「参考价」才诚实。
+  // "Current price" only with a live quote over a live socket; otherwise it is honestly a "reference".
   const hasLiveQuote = form.quote != null && !wsDisconnected
+  const digits = form.quote?.digits ?? decimalsOf(priceText)
+  const e = form.entryRef
+  const pts = (v: number | null) => (v == null || e == null ? null : Math.round(Math.abs(v - e) * Math.pow(10, digits)))
+  const rp = form.riskPreview
+  const eq = selected?.equity ?? null
+  const risk = form.sizeMode === 'risk'
+  const lotsNum = form.parsedVolume
+  const lotsText = lotsNum != null ? form.volume : '0.00'
 
-  // 用 Portal 挂到 body：页面内容外层 .page-enter 有 transform 动画，会成为 fixed 定位的
-  // 包含块，导致弹窗相对内容区而非视口定位。/ Portal to body: the .page-enter wrapper's
-  // transform would become the containing block for fixed and mislocate the modal.
-  return createPortal(
-    <div ref={overlayRef} className={`slide-overlay${closing ? ' closing' : ''}`} onClick={guardedCancel}>
+  // 最下面那一条：能下就是滑动确认；不能下就写清楚差什么 / the bottom row: swipe, or what is missing
+  const why = !form.hasAccounts ? t('os2.why.noAcct')
+    : blocked ? t('os2.why.blocked')
+    : form.slTpInvalid ? (form.slInvalid ? t('os2.why.fixSl') : t('os2.why.fixTp'))
+    : form.riskNeedsSl ? t('os2.why.needSl')
+    : form.riskBelowMinLot ? t('os2.why.belowMin')
+    : lotsNum == null ? t('os2.why.needLots') : ''
+  const kind: 'wait' | 'done' | 'go' | 'why' = inFlight ? 'wait' : receipt === 'ok' ? 'done' : canSubmit && !why ? 'go' : 'why'
+
+  const riskInfo = risk && !form.riskNeedsSl && !form.riskUnsupported && !form.riskBelowMinLot && eq != null
+    ? t('os2.riskInfo', { pct: form.riskPct, amt: '$' + usd(eq * (parseFloat(form.riskPct) || 0) / 100) }) : ''
+  const riskWarn = form.riskNeedsSl ? t('order.riskNeedsSl') : form.riskUnsupported ? t('order.riskUnsupportedPair') : form.riskBelowMinLot ? t('order.riskBelowMinLot') : ''
+
+  const openMenu = (on: boolean) => {
+    if (on) {
+      const b = acctTriggerRef.current
+      if (b) setMenuTop(b.offsetTop + b.offsetHeight + 6)
+    }
+    setAcctMenuOpen(on)
+  }
+
+  const fld = (k: 'sl' | 'tp') => {
+    const v = k === 'sl' ? form.slNum : form.tpNum
+    const bad = k === 'sl' ? form.slInvalid : form.tpInvalid
+    const d = pts(v)
+    const note = v == null ? t(k === 'sl' ? 'os2.noSl' : 'os2.noTp') : bad ? t('os2.wrongSide')
+      : d == null ? EMPTY : t('os2.points', { n: d.toLocaleString('en-US') }) + (k === 'tp' && rp?.rr != null ? ` · ${rp.rr.toFixed(1)}R` : '')
+    return (
+      <label className={`dsh-os-fld dsh-os-${k}${bad ? ' is-bad' : ''}`}>
+        <span>{t(k === 'sl' ? 'signals.colSl' : 'signals.colTp')}</span>
+        {/* 经 sanitizeDecimal 再落进 state：全角数字、逗号小数点、多余的小数点都在这里被读懂并规整。
+            Values go through sanitizeDecimal so full-width digits, comma decimals and stray dots are understood. */}
+        <input
+          className="num"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          spellCheck={false}
+          value={k === 'sl' ? form.sl : form.tp}
+          placeholder={k === 'sl' ? slPlaceholder : tpPlaceholder}
+          onChange={(ev) => (k === 'sl' ? form.setSl : form.setTp)(sanitizeDecimal(ev.target.value))}
+          aria-invalid={bad || undefined}
+          aria-describedby={bad ? slTpErrId : undefined}
+        />
+        <small className="num">{note}</small>
+      </label>
+    )
+  }
+
+  const body = (
+    <div ref={rootRef} className={`dsh-os${kind === 'wait' ? ' is-busy' : ''}${kind === 'done' ? ' is-done' : ''}`} aria-busy={inFlight || undefined}>
       {closeLocked && <BackBlocker key={backGen} onBack={() => setBackGen((g) => g + 1)} />}
-      <div ref={sheetRef} className="slide-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={inFlight || undefined} tabIndex={-1}>
-        <button className="slide-cancel-x" onClick={guardedCancel} disabled={closeLocked} aria-label={t('common.close')}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-        </button>
-
-        <div className="slide-sheet-head">
-          <div className="flex items-center justify-center gap-2">
-            <div className="slide-sheet-ava" style={{ background: avaBg, color: tone }}>{symLetter}</div>
+      <div className="dsh-os-form">
+        <header className="dsh-os-head">
+          <span className="dsh-os-glyph"><SymbolLogo symbol={symbol} size={42} /></span>
+          <div className="dsh-os-ttl">
+            <h2 id={titleId}><span className={isBuy ? 'dsh-is-up' : 'dsh-is-down'}>{sideWord}</span> {displaySymbol(symbol)}</h2>
+            {sub && <p>{sub}</p>}
           </div>
-          <h3 id={titleId} className="text-lg mt-2.5 text-white font-bold">
-            {isBuy ? t('common.buy') : t('common.sell')} {displaySymbol(symbol)}
-          </h3>
-          <p className="text-xs text-neutral-300 mt-1">
-            {hasLiveQuote ? t('order.currentPrice') : t('order.refPrice')} <span className="num" style={{ color: tone }}>{priceText}</span>
-            {selected && <> · {t('order.account')} {selected.login}</>}
-          </p>
-          {headExtra}
-        </div>
-
-        {wsDisconnected && (
-          <div className="slide-ws-warn" role="status">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5" aria-hidden="true"><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg>
-            <span>{t('connStatus.reconnecting')}</span>
+          <div className="dsh-os-head-r">
+            {ttl}
+            <button type="button" className="dsh-os-x" data-lq-live="" onClick={guardedCancel} disabled={closeLocked} aria-label={t('common.close')}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+            </button>
           </div>
+        </header>
+
+        {wsDisconnected && <p className="dsh-os-strip" role="status">{t('connStatus.reconnecting')}</p>}
+
+        {dir && (
+          <>
+            {/* 正向 / 反向信号：左边正向（默认），右边反向。反向选中时整块是琥珀色，提醒方向和信号相反。
+                Forward / reverse: forward on the left (default). Reverse selected turns amber: against the signal. */}
+            <div ref={dirRef} className={`dsh-os-seg${dir.reverse ? ' is-rev' : ''}`} role="radiogroup" aria-label={t('order.direction')}>
+              <button type="button" role="radio" aria-checked={!dir.reverse} onClick={() => dir.pick(false)}>
+                {t('order.forwardSignal')}<small>{sigBuy ? t('common.buy') : t('common.sell')}</small>
+              </button>
+              <button type="button" role="radio" aria-checked={dir.reverse} onClick={() => dir.pick(true)}>
+                {t('order.reverseSignal')}<small>{sigBuy ? t('common.sell') : t('common.buy')}</small>
+              </button>
+            </div>
+            {dir.reverse && dir.note && <p className={`dsh-os-hint is-amber${dir.warn ? ' is-warn' : ''}`} role="note">{dir.note}</p>}
+          </>
         )}
 
-        <div className="slide-sheet-rows">
-          {accounts.length > 1 && (
-            <div className="slide-row slide-row-acct">
-              <span className="k">{t('order.account')}</span>
-              {/* 键盘：菜单打开时 ↑↓ / Home / End 在选项间移动；Esc 与 Tab 只收起菜单、焦点回触发按钮。
-                  Esc 必须 stopPropagation：本弹窗挂在 body 上（Portal），React 在 body 上分发，
-                  这里拦住后上面 window 上那个「Esc 关整个下单弹窗」的监听就收不到。
-                  Keyboard: arrows / Home / End move between options while the menu is open; Escape and
-                  Tab only close the menu and return focus to the trigger. Escape must stop propagation:
-                  the sheet is portalled to body, React dispatches there, so stopping it keeps the window
-                  listener above (which closes the whole order sheet) from seeing it. */}
-              <div
-                className="slide-acct-picker"
-                onKeyDown={(e) => {
-                  if (!acctMenuOpen) return
-                  if (e.key === 'Escape' || e.key === 'Tab') {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    setAcctMenuOpen(false)
-                    acctTriggerRef.current?.focus()
-                    return
-                  }
-                  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
-                  const opts = Array.from(acctMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])
-                  if (opts.length === 0) return
-                  e.preventDefault()
-                  const cur = opts.indexOf(document.activeElement as HTMLButtonElement)
-                  const next =
-                    e.key === 'Home' ? 0
-                    : e.key === 'End' ? opts.length - 1
-                    : e.key === 'ArrowDown' ? Math.min(opts.length - 1, cur + 1)
-                    : Math.max(0, cur - 1)
-                  opts[next].focus()
-                }}
+        {/* 下单账户：一颗钮，点开是账户菜单（只有一个账户时只显示不能点）。
+            键盘：菜单打开时 ↑↓ / Home / End 在选项间移动；Esc 与 Tab 只收起菜单、焦点回触发按钮。
+            The order account: a button opening the account menu (display only with a single account).
+            Keyboard: arrows / Home / End move between options; Escape and Tab close only the menu. */}
+        {selected && (
+          <div
+            className="dsh-os-acct-w"
+            onKeyDown={(ev) => {
+              if (!acctMenuOpen) return
+              if (ev.key === 'Tab') {
+                ev.preventDefault()
+                setAcctMenuOpen(false)
+                acctTriggerRef.current?.focus()
+                return
+              }
+              if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp' && ev.key !== 'Home' && ev.key !== 'End') return
+              const opts = Array.from(acctMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])
+              if (opts.length === 0) return
+              ev.preventDefault()
+              const cur = opts.indexOf(document.activeElement as HTMLButtonElement)
+              const next = ev.key === 'Home' ? 0 : ev.key === 'End' ? opts.length - 1 : ev.key === 'ArrowDown' ? Math.min(opts.length - 1, cur + 1) : Math.max(0, cur - 1)
+              opts[next].focus()
+            }}
+          >
+            <button
+              ref={acctTriggerRef}
+              type="button"
+              className="dsh-os-acct"
+              disabled={accounts.length < 2}
+              onClick={() => openMenu(!acctMenuOpen)}
+              aria-haspopup="listbox"
+              aria-expanded={acctMenuOpen}
+              aria-controls={acctMenuOpen ? acctListId : undefined}
+              aria-label={`${t('order.account')}: ${selected.login}${selected.accountName ? ` · ${selected.accountName}` : ''}`}
+            >
+              <i className={`dsh-os-lamp${selected.online ? '' : ' is-off'}`} aria-hidden="true" />
+              <span className="dsh-os-at">
+                <b className="num">{selected.login}</b>
+                <small>{[selected.accountName, selected.company || selected.server].filter(Boolean).join(' · ') || EMPTY}</small>
+              </span>
+              <span className="dsh-os-ae">
+                <small>{t('os2.eqBal')}</small>
+                <span className="num"><b>{formatMoney(selected.equity)}</b> / {formatMoney(selected.balance)} <i>{selected.accountCurrency ?? ''}</i></span>
+              </span>
+              {accounts.length > 1 && <svg className="dsh-os-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></svg>}
+            </button>
+          </div>
+        )}
+        {acctMenuOpen && (
+          <div ref={acctMenuRef} id={acctListId} className="dsh-os-menu" style={{ top: menuTop }} role="listbox" aria-label={t('order.account')}>
+            {accounts.map((a) => (
+              <button
+                type="button"
+                key={a.login}
+                role="option"
+                aria-selected={a.login === form.login}
+                tabIndex={-1}
+                className={a.online ? undefined : 'is-off'}
+                onClick={() => { form.chooseLogin(a.login); setAcctMenuOpen(false); acctTriggerRef.current?.focus() }}
               >
-                <button
-                  ref={acctTriggerRef}
-                  type="button"
-                  className="slide-acct-trigger"
-                  onClick={() => setAcctMenuOpen((v) => !v)}
-                  aria-haspopup="listbox"
-                  aria-expanded={acctMenuOpen}
-                  aria-controls={acctMenuOpen ? acctListId : undefined}
-                  aria-label={`${t('order.account')}: ${selected?.login ?? ''}${selected?.accountName ? ` · ${selected.accountName}` : ''}`}
-                >
-                  <span>{selected?.login}{selected?.accountName ? ` · ${selected.accountName}` : ''}</span>
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: acctMenuOpen ? 'rotate(180deg)' : undefined }}><path d="M6 9l6 6 6-6" /></svg>
-                </button>
-                {acctMenuOpen && (
-                  <>
-                    <div className="slide-acct-backdrop" onClick={() => { setAcctMenuOpen(false); acctTriggerRef.current?.focus() }} />
-                    <div ref={acctMenuRef} id={acctListId} className="slide-acct-menu" role="listbox" aria-label={t('order.account')}>
-                      {accounts.map((a) => (
-                        <button
-                          type="button"
-                          key={a.login}
-                          role="option"
-                          aria-selected={a.login === form.login}
-                          tabIndex={-1}
-                          className={`slide-acct-opt ${a.login === form.login ? 'active' : ''}${a.online ? '' : ' off'}`}
-                          onClick={() => { form.chooseLogin(a.login); setAcctMenuOpen(false); acctTriggerRef.current?.focus() }}
-                        >
-                          <span className="opt-login">
-                            {/* 列表会保留本次弹窗里掉线的账号（见 useStickyOnlineAccounts），状态必须标出来。
-                                形状（空心圈）+ 变暗 + 「离线」二字，不只靠颜色。
-                                The list keeps accounts that went offline mid-modal, so their state has to show:
-                                shape (hollow ring) + dimming + the word, not colour alone. */}
-                            <i className={`opt-dot ${a.online ? 'on' : ''}`} aria-hidden="true" />
-                            {a.login}{a.accountName ? ` · ${a.accountName}` : ''}
-                            {!a.online && <span className="opt-off">{t('common.offline')}</span>}
-                          </span>
-                          <span className="opt-equity num">{formatMoney(a.equity)} {a.accountCurrency ?? ''}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-          {selected && (
-            <div className="slide-row">
-              <span className="k">{t('bind.equity')} / {t('bind.balance')}</span>
-              <span className="v num">
-                {formatMoney(selected.equity)} <i>/ {formatMoney(selected.balance)} {selected.accountCurrency ?? ''}</i>
-              </span>
-            </div>
-          )}
-          <div className="slide-row">
-            <span className="k">{t('order.sizeMode')}</span>
-            <div className="flex gap-1.5" role="group" aria-label={t('order.sizeMode')}>
-              <button type="button" onClick={() => form.setSizeMode('quick')} aria-pressed={form.sizeMode === 'quick'} className={segBtn(form.sizeMode === 'quick')}>{t('order.sizeModeLots')}</button>
-              <button type="button" onClick={() => form.setSizeMode('risk')} aria-pressed={form.sizeMode === 'risk'} className={segBtn(form.sizeMode === 'risk')}>{t('order.sizeModeRisk')}</button>
-            </div>
+                {/* 列表会保留本次弹窗里掉线的账号（见 useStickyOnlineAccounts），状态必须标出来：
+                    空心圈 + 变暗 + 「离线」二字，不只靠颜色。
+                    Accounts that went offline mid-popup stay listed: hollow ring + dimming + the word. */}
+                <i className={`dsh-os-lamp${a.online ? '' : ' is-off'}`} aria-hidden="true" />
+                <span className="dsh-os-mt">
+                  <b className="num">{a.login}</b>
+                  <small>{[a.accountName, a.company || a.server, a.online ? '' : t('common.offline')].filter(Boolean).join(' · ') || EMPTY}</small>
+                </span>
+                <span className="num dsh-os-mq">{formatMoney(a.equity)}<small>{a.accountCurrency ?? ''}</small></span>
+                <svg className="dsh-os-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              </button>
+            ))}
           </div>
-          <div className="slide-row">
-            <span className="k">{t('order.volume')}</span>
-            <span className="stepper">
-              <button type="button" onClick={() => form.stepLot(-1)} aria-label={t('order.volumeDec')}>−</button>
-              <input
-                className="lot-val num lot-input"
-                aria-label={t('order.volume')}
-                value={form.volume}
-                inputMode="decimal"
-                onChange={(e) => form.typeVolume(e.target.value)}
-                onBlur={form.blurVolume}
+        )}
+        {!form.hasAccounts && <div className="dsh-os-none"><OrderConnectNotice neverConnected={totalAccounts === 0} /></div>}
+
+        <div className="dsh-os-lv">
+          <div className="dsh-os-px">
+            <span>{hasLiveQuote ? t('order.currentPrice') : t('order.refPrice')}</span>
+            <b className={`num ${isBuy ? 'dsh-is-up' : 'dsh-is-down'}`}>{priceText}</b>
+            <small className="num">{refNote ?? '\u00a0'}</small>
+          </div>
+          {fld('sl')}
+          {fld('tp')}
+        </div>
+        {form.slTpInvalid && <p id={slTpErrId} className="dsh-os-hint is-bad" role="alert">{form.slInvalid ? t('order.slWrongSide') : t('order.tpWrongSide')}</p>}
+
+        <div className="dsh-os-row">
+          <div ref={modeRef} className="dsh-os-seg is-sm" role="group" aria-label={t('order.sizeMode')}>
+            <button type="button" aria-pressed={!risk} onClick={() => form.setSizeMode('quick')}>{t('os2.byLots')}</button>
+            <button type="button" aria-pressed={risk} onClick={() => form.setSizeMode('risk')}>{t('os2.byRisk')}</button>
+          </div>
+          <div className={`dsh-os-step${risk ? ' is-auto' : ''}`}>
+            <button type="button" onClick={() => form.stepLot(-1)} aria-label={t('order.volumeDec')}>−</button>
+            <input
+              className="num"
+              type="text"
+              aria-label={t('order.volume')}
+              value={form.volume}
+              inputMode="decimal"
+              autoComplete="off"
+              onChange={(ev) => form.typeVolume(ev.target.value)}
+              onBlur={form.blurVolume}
+            />
+            <button type="button" onClick={() => form.stepLot(1)} aria-label={t('order.volumeInc')}>+</button>
+          </div>
+        </div>
+        {!risk ? (
+          <div className="dsh-os-chips" role="group" aria-label={t('os2.quickLots')}>
+            {quickLots(symbol).map((q) => (
+              <button type="button" key={q} className="num" aria-pressed={lotsNum != null && Math.abs(lotsNum - q) < 1e-9} onClick={() => form.setVolume(q.toFixed(2))}>{q.toFixed(2)}</button>
+            ))}
+          </div>
+        ) : (
+          <div className="dsh-os-chips" role="group" aria-label={t('order.riskPct')}>
+            {QUICK_RISK_PCTS.map((p) => (
+              <button type="button" key={p} className="num" aria-pressed={form.riskPct === String(p)} onClick={() => form.setRiskPct(String(p))}>{p}%</button>
+            ))}
+          </div>
+        )}
+        {(riskWarn || riskInfo) && <p className={`dsh-os-hint${riskWarn ? ' is-warn' : ''}`}>{riskWarn || riskInfo}</p>}
+
+        {/* 打到止损 / 止盈的金额和盈亏比、预估保证金：让用户能核对手数 / 风险% 算得对不对
+            Loss at the SL, gain at the TP, R:R and margin, so the user can sanity-check the sizing */}
+        <dl className="dsh-os-sum">
+          <div>
+            <dt>{t('os2.hitSl')} {rp?.riskUsd != null && eq ? <span className="num">{(rp.riskUsd / eq * 100).toFixed(rp.riskUsd / eq < 0.001 ? 2 : 1)}%</span> : null}</dt>
+            <dd className={`num ${form.slNum == null ? 'dsh-is-warn' : rp?.riskUsd != null ? 'dsh-is-down' : ''}`}>{form.slNum == null ? t('os2.noCap') : rp?.riskUsd != null ? '−$' + usd(rp.riskUsd) : EMPTY}</dd>
+          </div>
+          <div><dt>{t('os2.hitTp')}</dt><dd className={`num ${rp?.rewardUsd != null ? 'dsh-is-up' : ''}`}>{rp?.rewardUsd != null ? '+$' + usd(rp.rewardUsd) : EMPTY}</dd></div>
+          <div><dt>{t('os2.rr')}</dt><dd className="num">{rp?.rr != null ? `1 : ${rp.rr.toFixed(2)}` : EMPTY}</dd></div>
+          <div>
+            <dt>{t('os2.margin')}</dt>
+            <dd className="num">{form.estMargin == null ? EMPTY : `≈ ${!selected?.accountCurrency || selected.accountCurrency === 'USD' ? '$' : ''}${form.estMargin.toLocaleString('en-US', { maximumFractionDigits: 0 })}${selected?.accountCurrency && selected.accountCurrency !== 'USD' ? ' ' + selected.accountCurrency : ''}`}</dd>
+          </div>
+        </dl>
+
+        {form.hasAccounts && blocked && <p className="dsh-os-strip is-bad" role="note">{blocked.error}</p>}
+        {/* 红条：还没提交就被拦下的校验错误，或者券商拒绝 / 网络失败的原因。同一句只说一遍。
+            The red strip: a validation stop before submit, or the rejection / network reason. Said once. */}
+        {error && !(blocked && error === blocked.error) && <p className="dsh-os-strip is-bad" role="alert">{error}</p>}
+
+        <div className="dsh-os-act">
+          {kind === 'go' && !submitting && (
+            <div className="dsh-ot-slide dsh-os-confirm">
+              {/* label 给读屏 / 开关控制用：说清楚这一下会下什么单，而不是只念「滑动确认」。
+                  label names the order this press places, not just "slide to confirm". */}
+              <SlideToConfirm
+                key={`${isBuy}|${form.volume}|${form.login}`}
+                disabled={submitting}
+                onConfirm={handleSubmit}
+                text={String(t('os2.swipe', { side: sideWord, lots: lotsText }))}
+                label={String(t('order.confirmAria', { side: sideWord, symbol: displaySymbol(symbol), volume: form.volume }))}
+                knobSpace={58}
               />
-              <button type="button" onClick={() => form.stepLot(1)} aria-label={t('order.volumeInc')}>+</button>
-            </span>
-          </div>
-          {form.sizeMode === 'quick' ? (
-            <div className="slide-row">
-              <span className="k" />
-              <div className="flex gap-1.5">
-                {quickLots(symbol).map((q) => (
-                  <button type="button" key={q} onClick={() => form.setVolume(q.toFixed(2))} className="slide-chip px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-xs text-neutral-300 hover:border-prism-500/50 hover:text-prism-300 font-mono">
-                    {q.toFixed(2)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="slide-row">
-              <span className="k">{t('order.riskPct')}</span>
-              <div className="flex items-center gap-1.5" role="group" aria-label={t('order.riskPct')}>
-                {QUICK_RISK_PCTS.map((p) => (
-                  <button type="button" key={p} onClick={() => form.setRiskPct(String(p))} aria-pressed={form.riskPct === String(p)} className={`slide-chip ${chipBtn(form.riskPct === String(p))}`}>{p}%</button>
-                ))}
-              </div>
             </div>
           )}
-          {form.riskNeedsSl && (
-            <div className="slide-row">
-              <span className="k" />
-              <span className="text-xs text-warn/90">{t('order.riskNeedsSl')}</span>
-            </div>
-          )}
-          {form.riskUnsupported && (
-            <div className="slide-row">
-              <span className="k" />
-              <span className="text-xs text-warn/90">{t('order.riskUnsupportedPair')}</span>
-            </div>
-          )}
-          {form.riskBelowMinLot && (
-            <div className="slide-row">
-              <span className="k" />
-              <span className="text-xs text-warn/90">{t('order.riskBelowMinLot')}</span>
-            </div>
-          )}
-          <div className="slide-row">
-            <span className="k">{t('signals.colSl')} / {t('signals.colTp')}</span>
-            <div className="flex items-center gap-2">
-              {/* 经 sanitizeDecimal 再落进 state：全角数字、逗号小数点、多余的小数点
-                  都在这里被读懂并规整，而不是原样存下去等 parseFloat 悄悄读错。
-                  inputMode="decimal" 让手机弹数字键盘，与停靠面板的改单输入一致。
-                  Values go through sanitizeDecimal before hitting state so full-width
-                  digits, comma decimals and stray dots are understood rather than left
-                  for parseFloat to misread. */}
-              <input className={`h-8 w-[112px] rounded-lg bg-white/5 border px-2 text-sm touch-16 num text-down text-right ${form.slInvalid ? 'border-down' : 'border-down/70'}`} value={form.sl} inputMode="decimal" onChange={(e) => form.setSl(sanitizeDecimal(e.target.value))} placeholder={slPlaceholder} aria-label={t('signals.colSl')} aria-invalid={form.slInvalid || undefined} aria-describedby={form.slInvalid ? slTpErrId : undefined} />
-              <i className="text-neutral-500" aria-hidden="true">/</i>
-              <input className={`h-8 w-[112px] rounded-lg bg-white/5 border px-2 text-sm touch-16 num text-up text-right ${form.tpInvalid ? 'border-down' : 'border-up/70'}`} value={form.tp} inputMode="decimal" onChange={(e) => form.setTp(sanitizeDecimal(e.target.value))} placeholder={tpPlaceholder} aria-label={t('signals.colTp')} aria-invalid={form.tpInvalid || undefined} aria-describedby={form.tpInvalid && !form.slInvalid ? slTpErrId : undefined} />
-            </div>
-          </div>
-          {form.slTpInvalid && (
-            <div className="slide-row">
-              <span className="k" />
-              <span id={slTpErrId} className="text-xs text-down">{form.slInvalid ? t('order.slWrongSide') : t('order.tpWrongSide')}</span>
-            </div>
-          )}
-          {form.estMargin != null && (
-            <div className="slide-row">
-              <span className="k">{t('order.estMargin')}</span>
-              <span className="v num">≈ {form.estMargin.toLocaleString(undefined, { maximumFractionDigits: 0 })} {selected?.accountCurrency ?? ''}</span>
-            </div>
-          )}
-          {/* 止损处的亏损金额（有止盈再带盈利与盈亏比），让用户能核对手数 / 风险% 算得对不对
-              Loss at the SL (plus profit and R:R when a TP is set) so the user can sanity-check the sizing */}
-          {form.riskPreview?.riskUsd != null && (
-            <div className="slide-row">
-              <span className="k">{t('charts.ticket.riskAmount')}</span>
-              <span className="v num">
-                <span className="text-down">−{formatMoney(form.riskPreview.riskUsd)}</span>
-                {form.riskPreview.rewardUsd != null && <i> / <span className="text-up">+{formatMoney(form.riskPreview.rewardUsd)}</span></i>}
-                {' '}{selected?.accountCurrency ?? ''}
-                {form.riskPreview.rr != null && <i> · 1 : {form.riskPreview.rr.toFixed(2)}</i>}
-              </span>
-            </div>
+          {kind === 'why' && <p className="dsh-os-why">{why}</p>}
+          {kind === 'wait' && (
+            <p className="dsh-os-why is-wait" role="status"><i className="dsh-os-spin" aria-hidden="true" />{t('order.submitting')}<Secs t0={t0} /></p>
           )}
         </div>
-
-        <div className="slide-note">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></svg>
-          <span>{t('order.riskNote')}</span>
-        </div>
-
-        {!form.hasAccounts && <OrderConnectNotice neverConnected={totalAccounts === 0} />}
-        {form.hasAccounts && blocked?.banner}
-        {/* 回执卡已经在报错时（receipt === 'error'），同一句不再在上面红条里重复一遍。红条只留给
-            还没提交就被拦下的校验错误（信号过期、止损止盈不合法等）。
-            When the receipt card already shows the error, don't repeat it in this banner; the
-            banner is for validation stops that never reached a submit. */}
-        {error && receipt !== 'error' && (
-          <div className="mb-3 rounded-lg border border-down/40 bg-down/10 px-3 py-2 text-sm text-down" role="alert">{error}</div>
-        )}
-
-        {receipt && (
-          <div className="receipt-card">
-            {/* 「提交中 → 已提交 / 被拒原因」都走这一行的 status 播报：这一行从「提交中」起就在，只是
-                文字后变，读屏器读得可靠。上面的红色错误条在 receipt==='error' 时不渲染（同一句不说两遍），
-                被拒原因只在这里，所以不再对读屏隐藏。也不另调 announce()：这一行在弹窗里面，认 aria-modal
-                的读屏器也读得到；弹窗外的播报区再说一遍就成了两遍（这条路径没有 toast，见 hooks.ts 的
-                throwOnReject）。
-                "Submitting → submitted / rejection reason" are all announced by this line's status role:
-                it exists from "submitting" on and only its text changes, so it is read reliably. The red
-                banner above is not rendered when receipt === 'error' (said once), so the reason lives only
-                here and is no longer hidden from screen readers. No separate announce() either: this line
-                is inside the dialog, so screen readers honouring aria-modal still reach it, and the live
-                region outside would make it twice (this path has no toast; see throwOnReject in hooks.ts). */}
-            <div className={`receipt-line ${receipt === 'ok' ? 'ok' : receipt === 'error' ? 'err' : 'wait'}`} role="status">
-              {receipt === 'waiting' && <><span className="spinner" />{t('order.submitting')}</>}
-              {/* 提交成功那一刻订单几乎总是还是 PENDING（真正成交要等桥接执行 + 回执），
-                  所以这里如实写"已提交"，成交 / 拒绝由页面级 toast（监听 WS ORDER_UPDATE）稍后报告。
-                  The order is still PENDING the instant submit resolves; the honest label is
-                  "submitted", and the fill/reject arrives via the page-level toast. */}
-              {receipt === 'ok' && <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>{t('order.submitted')}</>}
-              {receipt === 'error' && <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15 9l-6 6M9 9l6 6" /></svg><span>{error || t('order.rejected', { msg: '' })}</span></>}
-            </div>
-            {receipt === 'waiting' && slow && (
-              <p className="slide-slow" role="status">{t(canLeave ? 'order.slowBrokerLeave' : 'order.slowBroker')}</p>
-            )}
-          </div>
-        )}
-
-        {/* label 给读屏 / 开关控制用：说清楚这一下会下什么单，而不是只念「滑动确认」。
-            label is for screen readers and switch users: it names the order this
-            press places, not just "slide to confirm". */}
-        {!submitting && canSubmit && (
-          <SlideToConfirm
-            disabled={submitting}
-            onConfirm={handleSubmit}
-            label={String(t('order.confirmAria', { side: isBuy ? t('common.buy') : t('common.sell'), symbol: displaySymbol(symbol), volume: form.volume }))}
-          />
-        )}
-
-        {/* 请求在路上时不给「关闭」：见 guardedCancel。/ No close while in flight; see guardedCancel. */}
-        {receipt && !inFlight && (
-          <button onClick={guardedCancel} className="btn btn-ghost slide-close-btn">{t('common.close')}</button>
+        {kind === 'wait' && slow && <p className="dsh-os-hint is-warn dsh-os-slow" role="status">{t(canLeave ? 'order.slowBrokerLeave' : 'order.slowBroker')}</p>}
+        <p className="dsh-os-note">{String(t('order.riskNote')).replace(/([。．.!?！？])\s*/g, '$1\n').split('\n').filter(Boolean).map((x, i) => <span key={i}>{x}</span>)}</p>
+      </div>
+      {/* 提交成功：表单淡掉，干净的玻璃上画出一个对勾。那一刻订单几乎总是还是 PENDING，所以如实写「已提交」，
+          成交 / 拒绝由页面级的提示稍后报告。
+          Submitted: the form fades and a check draws on clear glass. The order is still PENDING at this instant,
+          so it honestly says "submitted"; the fill / reject arrives later via the page-level toast. */}
+      <div className="dsh-os-done" role="status">
+        {kind === 'done' && (
+          <>
+            <svg className="dsh-os-ok" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" pathLength={1} /><path d="M21 33.5l8 8 15-17" pathLength={1} /></svg>
+            <span>{t('os2.doneT')}</span>
+            <small>{t('os2.doneS', { side: sideWord, symbol: displaySymbol(symbol), lots: lotsText })}</small>
+          </>
         )}
       </div>
-    </div>,
-    document.body,
+    </div>
+  )
+
+  const phone = typeof window !== 'undefined' && window.innerWidth <= 760
+  return (
+    <GlassPop
+      open={!closing}
+      onClose={guardedCancel}
+      from={from}
+      labelledBy={titleId}
+      width={448}
+      radius={phone ? 34 : 32}
+      busy={closeLocked || acctMenuOpen}
+      className="dsh-os-host"
+      noBack
+    >
+      {body}
+    </GlassPop>
   )
 }

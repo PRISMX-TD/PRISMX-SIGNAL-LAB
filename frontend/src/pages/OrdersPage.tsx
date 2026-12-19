@@ -108,8 +108,8 @@ const TZ = 'Asia/Shanghai'
 function parseIso(iso: string): Date {
   return parseTime(iso) ?? new Date(NaN)
 }
-function clockOf(iso: string): string {
-  return parseIso(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+function clockOf(iso: string, sec = true): string {
+  return parseIso(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', ...(sec ? { second: '2-digit' } : {}) })
 }
 function dayKeyOf(d: Date): string {
   return d.toLocaleDateString('en-CA', { timeZone: TZ }) // YYYY-MM-DD
@@ -730,11 +730,13 @@ export default function OrdersPage() {
     const took = o.status !== 'PENDING' && Number.isFinite(created) && Number.isFinite(updated) && updated > created && updated - created < 600000
       ? updated - created : null
     const tone = bad ? 'dsh-is-down' : o.status === 'PENDING' ? 'dsh-is-warn' : o.status === 'CANCELLED' ? 'dsh-is-mute' : ''
-    const ic = bad ? 'x' : ({ ORDER: 'right', CLOSE: 'check', MODIFY: 'swap', PENDING: 'clock', MODIFY_PENDING: 'swap', CANCEL_PENDING: 'x' } as const)[act] ?? 'right'
+    // 图标跟着动作走（样稿 AIC），没成功只换颜色 / the icon follows the action (sample AIC); a failure only changes its tone
+    const ic = ({ ORDER: 'arrow', CLOSE: 'check', MODIFY: 'target', PENDING: 'clock', MODIFY_PENDING: 'target', CANCEL_PENDING: 'x' } as const)[act] ?? 'arrow'
     const pend = o.action === 'PENDING' && o.price != null ? priceParts(o.price) : null
     return (
       <article key={o.id} className={`dsh-lg-r${slipReveal ? ' is-in' : ''}`} data-status={o.status} style={{ '--i': Math.min(i, 5) } as CSSProperties}>
-        <time className="dsh-lg-t num" dateTime={o.createdAt}>{clockOf(o.createdAt)}</time>
+        {/* 样稿只写到分钟；秒放在悬停提示里 / the sample shows minutes only; seconds live in the tooltip */}
+        <time className="dsh-lg-t num" dateTime={o.createdAt} title={clockOf(o.createdAt)}>{clockOf(o.createdAt, false)}</time>
         <span className={`dsh-lg-ic ${tone}`} aria-hidden="true"><Ic n={ic} /></span>
         <div className="dsh-lg-m">
           {/* 本地库里有少量旧行 action 是 'OPEN'（不在 OrderAction 枚举里），兜底成「开仓」。
@@ -755,6 +757,8 @@ export default function OrdersPage() {
             {o.reverse && <span className="dsh-lg-rev" title={t('orders.reverseHint')}>{t('orders.reverse')}</span>}
           </p>
           <small className="num">
+            {/* 手机上时间挪到这一行最前（样稿 .lr-tm）/ on phones the time leads this line (sample .lr-tm) */}
+            <span className="dsh-lg-tm">{clockOf(o.createdAt, false)} · </span>
             {[zhName && zhName !== shown ? zhName : null, pend ? `${t('tr2.restsAt')} ${pend.int}${pend.frac != null ? '.' + pend.frac : ''}` : null, slipTicket ? `#${slipTicket}` : null].filter(Boolean).join(' · ') || EMPTY}
           </small>
           {msg && <p className={`dsh-lg-msg${bad ? ' dsh-bad' : ''}`}>{msg}</p>}
@@ -1015,7 +1019,7 @@ export default function OrdersPage() {
               const start = dayGroups.slice(0, gi).reduce((n, x) => n + x.items.length, 0)
               return (
                 <section key={g.key} className="dsh-lg-day">
-                  <header className="dsh-hs-dh"><b>{g.label}</b><span>{g.sub}</span><span className="dsh-lg-n">{t('orders.day.count', { n: g.items.length })}</span></header>
+                  <header className="dsh-hs-dh"><b>{g.label}</b><span>{g.sub}</span><span>{t('tr2.lg.dayCount', { n: g.items.length })}</span></header>
                   {g.items.map((o, i) => renderSlip(o, start + i))}
                 </section>
               )

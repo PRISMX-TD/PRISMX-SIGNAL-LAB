@@ -5,6 +5,7 @@
 // Card guilloché for the Connect MT5 page (sample bind-card.js): one ring per login digit, shaped by the digit;
 // the whole login places the centre and density, so no two accounts look alike. A ring grows per typed digit,
 // rings turn while verifying, and a revoked binding splits the face in two until it is re-verified.
+import LQ from '../../lib/liquid/liquid.js'
 import { useEffect, useRef } from 'react'
 
 const TAU = Math.PI * 2, STEP = 220, COPY = 5, MAXN = 10
@@ -37,7 +38,7 @@ class Art {
   calm: boolean
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv
-    this.calm = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    this.calm = LQ.calm   // 动不动听液态玻璃引擎 / motion follows the glass engine
   }
   set(o: { login?: string; tone?: ArtTone; spin?: boolean; cut?: boolean; dim?: number }, now = false) {
     if (o.login != null) { this.login = String(o.login).replace(/\D/g, '').slice(0, MAXN); if (this.login) this.trTo = trait(this.login) }

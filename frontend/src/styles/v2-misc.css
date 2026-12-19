@@ -459,6 +459,7 @@
   .dsh-cs-fit { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 @media (min-width: 1180px) { .dsh-cs-grid > .dsh-cs-slot:nth-child(2) { grid-column: span 2; } }
+.dsh-cs-dock { display: none; }
 @media (max-width: 1179px) {
   .dsh-cs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dsh-cs-slot { min-height: 220px; }
@@ -481,6 +482,15 @@
   .dsh-cs-syms { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dsh-cs-ivs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .dsh-cs-pk-g { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 编辑时：顶上按钮、每步底下的上一步/下一步收进底部玻璃坞，App 底栏让开（样稿 .sg-dock / .sg-editing）
+     editing: the top actions and the step footer move into the bottom glass dock; the app tab bar steps aside */
+  .dsh-cs-acts, .dsh-cs-pf { display: none; }
+  html.dsh-cs-editing .lg-tabbar { display: none; }
+  .dsh-cs-ed { padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+  .dsh-cs-dock { display: block; position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 30; width: min(560px, calc(100vw - 32px)); border-radius: 33px; transform: translateX(-50%); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--lq-shadow); }
+  .dsh-cs-dock > div { position: relative; display: flex; gap: 8px; padding: 8px; }
+  .dsh-cs-dock .dsh-tbtn { flex: 1; min-width: 0; height: 50px; padding: 0 12px; font-size: 15px; background: rgba(255, 255, 255, 0.13); }
+  .dsh-cs-dock .dsh-tbtn.dsh-go { flex: 1.5; background: var(--violet); color: #fff; }
 }
 
 /* ═════════ 手机 / phone ═════════ */
@@ -574,6 +584,7 @@
 @media (max-width: 389px) {
   .dsh-cs-head h1 { font-size: 25px; }
   .dsh-cs-dl { gap: 14px; }
+  .dsh-cs-dock .dsh-tbtn { padding: 0 8px; font-size: 14px; }
 }
 /* 保本线贴着两头时，标签往里收 / keep the break-even label inside the tile near either end */
 .dsh-cs-bar .dsh-e.dsh-r span { left: auto; right: -4px; transform: none; }
@@ -828,7 +839,10 @@
 
 /* ───────── 共用的按钮和菜单 / shared buttons and menus ───────── */
 .dsh-hm-b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 22px; font-size: 15px; font-weight: 500; color: #fff; white-space: nowrap; transition: background 0.16s, transform 0.18s var(--ease-out); }
-.dsh-hm-b:active { transform: scale(0.97); }
+.dsh-hm-b:not([data-lq-live]):active { transform: scale(0.97); }
+/* 玻璃钮（data-lq）的鼓起、回弹由引擎的弹簧来做；下面的 dsh-violet / dsh-tile3 是没接引擎的地方用的仿制品
+   glass buttons (data-lq) get swell and spring from the engine; dsh-violet / dsh-tile3 below are the CSS stand-ins
+   still used where the engine isn't wired */
 /* 样稿里这两种按钮都是玻璃（liquid.css 的 pill）：紫的是主要动作，颜色溶在玻璃里、上半截一层反光、底下一团紫影；
    另一种是一片很淡的白玻璃。都带一圈跟着光的亮边（::before）。
    Both are glass pills in the sample: violet (the main action: tinted glass, a sheen, a violet drop shadow) and a faint
@@ -886,10 +900,10 @@
 .dsh-lgl-h p { margin-top: 10px; max-width: 46em; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
 .dsh-lgl-c { grid-column: 1; grid-row: 3; position: -webkit-sticky; position: sticky; top: 104px; align-self: start; max-height: calc(100vh - 130px); margin-top: 26px; overflow-y: auto; scrollbar-width: none; }
 .dsh-lgl-c::-webkit-scrollbar { display: none; }
-.dsh-lgl-c button, .dsh-lgl-p button { display: flex; width: 100%; min-height: 42px; align-items: center; padding: 8px 14px 8px 0; font-size: 15px; line-height: 1.45; text-align: left; color: var(--ink-3); transition: color 0.18s; }
+.dsh-lgl-c button, .dsh-lgl-pl button { display: flex; width: 100%; min-height: 42px; align-items: center; padding: 8px 14px 8px 0; font-size: 15px; line-height: 1.45; text-align: left; color: var(--ink-3); transition: color 0.18s; }
 .dsh-lgl-c button:hover { color: var(--ink); }
 .dsh-lgl-c button[aria-current] { color: #fff; }
-.dsh-lgl-c i, .dsh-lgl-p i { flex: none; width: 20px; margin-right: 12px; font-style: normal; color: inherit; }
+.dsh-lgl-c i, .dsh-lgl-pl i { flex: none; width: 20px; margin-right: 12px; font-style: normal; color: inherit; }
 .dsh-lgl-a { grid-column: 2; grid-row: 3; margin-top: 26px; font-size: 17px; line-height: 1.85; color: rgba(245, 245, 247, 0.8); overflow-wrap: break-word; }
 .dsh-lgl-in { font-size: 20px; line-height: 1.75; color: var(--ink); }
 .dsh-lgl-a section { scroll-margin-top: 104px; padding-top: 46px; }
@@ -914,11 +928,10 @@
 .dsh-lgl-f span { flex: none; margin-right: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.66); }
 .dsh-lgl-f b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; }
 .dsh-lgl-f .dsh-i { width: 17px; height: 17px; margin-left: 12px; flex: none; }
-.dsh-lgl-p { width: 100%; max-height: 60vh; margin-bottom: 12px; padding: 8px; overflow-y: auto; border-radius: 28px; --gl-tint: rgba(30, 30, 36, 0.74); --gl-blur: 24px; animation: dsh-pbm-in 0.22s var(--ease-out); }
-.dsh-lgl-p button { min-height: 48px; padding: 8px 16px; border-radius: 18px; font-size: 16px; line-height: 1.4; color: rgba(255, 255, 255, 0.84); }
-.dsh-lgl-p button:hover { background: rgba(255, 255, 255, 0.08); }
-.dsh-lgl-p button[aria-current] { background: rgba(255, 255, 255, 0.13); color: #fff; }
-.dsh-lgl-p i { opacity: 0.6; }
+.dsh-lgl-pl button { min-height: 48px; padding: 8px 16px; border-radius: 18px; font-size: 16px; line-height: 1.4; color: rgba(255, 255, 255, 0.84); }
+.dsh-lgl-pl button:hover { background: rgba(255, 255, 255, 0.08); }
+.dsh-lgl-pl button[aria-current] { background: rgba(255, 255, 255, 0.13); color: #fff; }
+.dsh-lgl-pl i { opacity: 0.6; }
 @media (max-width: 1080px) { .dsh-lgl-w { grid-template-columns: 220px minmax(0, 1fr); column-gap: 36px; } }
 
 /* ══════════ 首页 / home ══════════ */
@@ -946,10 +959,20 @@
 .dsh-hm-nav nav { display: flex; height: 42px; }
 .dsh-hm-nav a { display: grid; place-items: center; padding: 0 17px; border-radius: 21px; font-size: 15px; color: rgba(255, 255, 255, 0.72); white-space: nowrap; transition: color 0.2s, background 0.25s var(--ease-out); }
 .dsh-hm-nav a:hover { color: #fff; }
-.dsh-hm-nav a[aria-current] { color: #fff; background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.3), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.08); }
+/* 选中块是引擎的透镜（wire.ts 的 .dsh-hm-nav > nav）/ the selection is the engine's lens */
+.dsh-hm-nav a[aria-current] { color: #fff; }
 .dsh-hm-menu { display: none; }
-.dsh-hm-mn { position: fixed; top: calc(70px + env(safe-area-inset-top, 0px)); right: 12px; width: 420px; max-width: calc(100vw - 24px); border-radius: 30px; }
-.dsh-hm-mn .dsh-pbm-row { min-height: 52px; font-size: 17px; }
+/* 引擎菜单（GlassMenu = 样稿 LQ.pop）里的内容：.pp / .pp-row / .pp-check（v4.css）
+   content of the engine menus (GlassMenu = the sample's LQ.pop): the sample's .pp / .pp-row / .pp-check */
+.dsh-gmn-host { color: #f5f5f7; }
+.dsh-gmn-pp { padding: 6px; }
+.dsh-gmn-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 12px; border-radius: 20px; font-size: 15px; text-align: left; color: #f5f5f7; transition: background 0.15s; }
+.dsh-gmn-row b { flex: 1; min-width: 0; font-weight: 500; line-height: 1.3; }
+@media (hover: hover) { .dsh-gmn-row:hover { background: rgba(255, 255, 255, 0.08); } }
+.dsh-gmn-row[aria-pressed="true"] { background: rgba(255, 255, 255, 0.08); }
+.dsh-gmn-row .dsh-gmn-ck { width: 18px; height: 18px; flex: none; color: var(--violet-hi); stroke-width: 2.2; visibility: hidden; }
+.dsh-gmn-row[aria-pressed="true"] .dsh-gmn-ck { visibility: visible; }
+.dsh-hm-mn .dsh-gmn-row { min-height: 52px; font-size: 17px; }
 .dsh-hm-ml { display: flex; margin-top: 8px; padding: 10px 4px 2px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .dsh-hm-ml button { flex: 1; min-height: 44px; border-radius: 22px; font-size: 14px; color: rgba(255, 255, 255, 0.7); }
 .dsh-hm-ml button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); color: #fff; }
@@ -1016,16 +1039,11 @@
 .dsh-hf-ok span { margin-left: 6px; }
 .dsh-hf-ck { display: flex; align-items: center; margin-top: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.72); }
 .dsh-hf-ck .dsh-i { width: 17px; height: 17px; margin-right: 8px; color: var(--up); }
-/* 滑动确认 / slide to confirm */
-.dsh-slc { position: relative; display: block; height: 58px; margin-top: 16px; border-radius: 999px; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; --f: 0; --x: 0px; }
-.dsh-slc:active { cursor: grabbing; }
-.dsh-slc-well { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: grid; place-items: center; overflow: hidden; border-radius: inherit; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.26); }
-.dsh-slc-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--x) + 58px); border-radius: 999px; background: linear-gradient(90deg, rgba(106, 61, 245, 0.16), rgba(106, 61, 245, 0.62)); }
-.dsh-slc-text { position: relative; padding-left: 46px; font-size: 15px; color: rgba(255, 255, 255, 0.74); opacity: calc(1 - var(--f) * 1.5); }
-.dsh-slc-knob { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: rgb(92, 40, 240); color: #fff; transform: translateX(var(--x)); will-change: transform; }
-.dsh-slc-knob .dsh-i { width: 20px; height: 20px; }
-.dsh-slc-knob .dsh-i + .dsh-i, .dsh-slc.dsh-done .dsh-slc-knob .dsh-i:first-child { display: none; }
-.dsh-slc.dsh-done .dsh-slc-knob .dsh-i + .dsh-i { display: block; }
+/* 滑动确认 = 引擎的 LQ.confirm（.lq-confirm，样式在 v2-liquid.css）；这里只管间距和图标大小
+   slide to confirm = the engine's LQ.confirm (.lq-confirm, styled in v2-liquid.css); spacing and icon size only */
+.dsh-slc { margin-top: 16px; }
+.dsh-slc[hidden] { display: none; }
+.dsh-slc .lq-cf-knob .dsh-i { width: 20px; height: 20px; }
 /* 判定：四个结局 / verdict: four endings */
 .dsh-fm-o { display: grid; grid-gap: 8px; gap: 8px; margin-top: 24px; }
 .dsh-fm-o button { display: grid; grid-template-columns: 1fr auto; align-items: center; grid-column-gap: 12px; column-gap: 12px; min-height: 56px; padding: 12px 20px; border-radius: 22px; font-size: 16px; text-align: left; color: rgba(255, 255, 255, 0.8); background: rgba(22, 21, 28, 0.82); transition: background 0.2s, color 0.2s; }
@@ -1053,9 +1071,9 @@
 .dsh-fm-bar { position: absolute; left: 50%; bottom: 26px; display: flex; align-items: center; height: 52px; padding: 0 5px; border-radius: 26px; transform: translate(-50%, 90px); visibility: hidden; transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1), visibility 0s 0.6s; }
 .dsh-fm-bar.dsh-on { transform: translate(-50%, 0); visibility: visible; transition: transform 0.7s cubic-bezier(0.3, 1.3, 0.5, 1), visibility 0s; }
 .dsh-fm-bar > div { display: flex; height: 42px; }
-.dsh-fm-bar button { min-width: 78px; padding: 0 18px; border-radius: 21px; font-size: 15px; color: rgba(255, 255, 255, 0.64); white-space: nowrap; transition: color 0.2s, background 0.25s var(--ease-out); }
-.dsh-fm-bar button:hover { color: #fff; }
-.dsh-fm-bar button[aria-pressed="true"] { color: #fff; background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.3), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.08); }
+/* 选中块是引擎的透镜（HomeFilm 里 LQ.lens），按钮本身不画底 / the selection is the engine's lens; buttons paint no fill */
+.dsh-fm-bar button { min-width: 78px; padding: 0 18px; border-radius: 21px; font-size: 15px; color: rgba(255, 255, 255, 0.64); white-space: nowrap; transition: color 0.2s; }
+.dsh-fm-bar button:hover, .dsh-fm-bar button[aria-pressed="true"] { color: #fff; }
 
 /* 后面几屏 / sections */
 .dsh-hm-s { padding: 128px 0 40px; }
@@ -1068,7 +1086,7 @@
 .dsh-hal-bar { display: flex; align-items: center; width: -webkit-max-content; width: max-content; height: 52px; padding: 0 5px; border-radius: 26px; }
 .dsh-hal-bar button { height: 42px; padding: 0 17px; border-radius: 21px; font-size: 15px; color: rgba(255, 255, 255, 0.66); white-space: nowrap; transition: color 0.2s, background 0.25s var(--ease-out); }
 .dsh-hal-bar button:hover { color: #fff; }
-.dsh-hal-bar button[aria-selected="true"] { color: #fff; background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.3), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.08); }
+.dsh-hal-bar button[aria-selected="true"] { color: #fff; }   /* 选中块是引擎的透镜 / the selection is the engine lens */
 .dsh-hal-w { position: relative; margin-top: 30px; padding-bottom: 44px; }
 .dsh-hal-win { position: relative; display: block; width: 100%; height: 0; padding-bottom: 57.64%; border-radius: 26px; overflow: hidden; background: #0b0b0d; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.13), 0 50px 120px rgba(0, 0, 0, 0.8); }
 .dsh-hal-w img { position: absolute; left: 0; top: 0; width: 100%; height: auto; opacity: 0; transition: opacity 0.4s, transform 0.8s var(--ease-out); }
@@ -1292,7 +1310,6 @@ a.dsh-har-c:hover { background: var(--tile-2); }
   .dsh-hm-ti { height: 64px; }
   .dsh-hm-nav, .dsh-hm-tr .dsh-hm-lang, .dsh-hm-tr > .dsh-hm-in { display: none; }
   .dsh-hm-menu { display: block; }
-  .dsh-hm-mn { top: calc(62px + env(safe-area-inset-top, 0px)); }
   .dsh-hm-top::before { bottom: -28px; }
   /* 节日问候条开着时首屏标题往下让一让（不支持 :has 的浏览器就照旧）/ make room under the festival ribbon where :has works */
   .dsh-hm:has(.fa-ribbon) .dsh-fm-hero { padding-top: 130px; }
@@ -1433,8 +1450,10 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 .dsh-gs-h dd { margin-top: 2px; font-size: 32px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
 .dsh-gs .dsh-hints:not(:empty) { margin-bottom: 18px; }
 
-/* ── 自选行情：没有今日涨跌，价位占满一行 / rail chip without today's change ── */
-.dsh-gs-chip { grid-template-areas: "id spark" "px px"; }
+/* ── 「演示数据」小标签：游客拿不到的数用演示补上时，贴在卡头或那一行上 / the demo-data tag ── */
+.dsh-gs-demo { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: 11px; font-weight: 400; line-height: 1; letter-spacing: 0; color: var(--ink-2); white-space: nowrap; vertical-align: 2px; }
+.dsh-gs .dsh-eyebrow .dsh-gs-demo { margin-left: 6px; vertical-align: 0; }
+.dsh-gs-ds b .dsh-gs-demo { height: 18px; margin-left: 6px; padding: 0 6px; font-size: 10px; vertical-align: 1px; }
 
 /* ── 走势：完整 K 线那颗带锁的钮、实时报价的小灯、图上的说明 / chart tile ── */
 .dsh-gs-kl { grid-area: seg; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 11px; border-radius: 999px; background: var(--tile-2); font-size: 13px; color: var(--ink-2); white-space: nowrap; transition: background 0.15s, color 0.15s; }
@@ -1446,8 +1465,11 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 @media (prefers-reduced-motion: reduce) { .dsh-gs-live .dsh-lamp { animation: none; } }
 .dsh-gs-cv { grid-area: chart; align-self: stretch; position: relative; display: flex; flex-direction: column; min-height: 0; }
 .dsh-gs-cv .dsh-chart { flex: 1; min-height: 0; }
-.dsh-gs-cv-note { position: absolute; left: 0; top: 0; font-size: 12px; color: var(--ink-3); pointer-events: none; }
-.dsh-gs-cv-note.dsh-wait { right: 0; bottom: 0; display: grid; place-items: center; font-size: 14px; color: var(--ink-2); }
+/* 图左上角一行：演示走势，点了开「行情图表」那扇门 / top-left line: demo walk, opens the charts gate */
+.dsh-gs-cv-note { position: absolute; left: 0; top: -2px; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 0; border-radius: 999px; font-size: 12px; color: var(--ink-3); white-space: nowrap; transition: color 0.15s; }
+.dsh-gs-cv-note .dsh-gs-demo { margin-left: 0; vertical-align: 0; }
+.dsh-gs-cv-note .dsh-gs-lk { width: 13px; height: 13px; opacity: 0.7; }
+@media (hover: hover) { .dsh-gs-cv-note:hover { color: var(--ink); } }
 
 /* ── 锁着的价位：磨过的玻璃，看得见形状、看不清内容 / locked price ── */
 .dsh-gs .px-locked, .dsh-gs-gt .px-locked { position: relative; display: inline-flex; align-items: center; gap: 0; padding-right: 30px; cursor: help; }
@@ -1517,11 +1539,9 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 @media (prefers-reduced-motion: reduce) { .dsh-gs-dock, .dsh-gs-tip { animation: none; } }
 
 /* ── 门 / the gate ── */
-.dsh-gs-ov { position: fixed; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, 0.62); overflow-y: auto; animation: dsh-gs-fade 0.25s ease both; }
-@keyframes dsh-gs-fade { from { opacity: 0; } }
-.dsh-gs-gt { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 900px; min-height: 520px; border-radius: 36px; background: #16161b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 30px 80px rgba(0, 0, 0, 0.6); outline: none; opacity: 0; transform: scale(0.2); }
-.dsh-gs-gt.dsh-on { opacity: 1; transform: none; transition: transform 0.55s cubic-bezier(0.3, 1.2, 0.5, 1), opacity 0.2s ease; }
-@media (prefers-reduced-motion: reduce) { .dsh-gs-gt, .dsh-gs-gt.dsh-on { transform: none; transition: opacity 0.2s; } }
+/* 门 = 样稿的 LQ.pop（cls gate）：玻璃面板归引擎（pops/GlassPop），这里只排里面 / the glass panel is the engine's; this lays out the inside */
+.dsh-gpop-host.dsh-gs-gtp { position: static; color: #f5f5f7; }
+.dsh-gs-gt { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 520px; }
 .dsh-gs-x { position: absolute; right: 18px; top: 18px; z-index: 3; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
 .dsh-gs-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
 .dsh-gs-x .dsh-i { width: 18px; height: 18px; }
@@ -1552,6 +1572,15 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 .dsh-gs-tk-ttl { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; color: rgba(255, 255, 255, 0.66); }
 .dsh-gs-tk-exit .dsh-gs-tk-ttl { margin-top: 10px; font-size: 16px; }
 /* 左边的图标：那一页 / 品牌 / page glyph or brand mark */
+/* 竞技场：三枚勋章，中间那枚大、压在上面（样稿 .gt-md）/ arena: three medals, the big one in front (sample .gt-md) */
+.dsh-gs-md { display: flex; align-items: center; justify-content: center; }
+.dsh-gs-md span { filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.6)); }
+.dsh-gs-md svg { display: block; }
+.dsh-gs-md span:nth-child(2) { z-index: 1; margin: 0 -14px 30px; }
+.dsh-gs-md span:nth-child(odd) { margin-top: 70px; }
+/* 左边那块的页面截图：从左上角探进来、被圆角裁掉（样稿 .gt-im）/ the page shot peeking in from the top-left (sample .gt-im) */
+.dsh-gs-im { position: absolute; left: 34px; top: 60px; width: 780px; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 30px 70px rgba(0, 0, 0, 0.6); }
+.dsh-gs-im img { display: block; width: 100%; height: auto; }
 .dsh-gs-gl { display: flex; flex-direction: column; align-items: center; gap: 18px; color: rgba(255, 255, 255, 0.86); }
 .dsh-gs-gl span { width: 120px; height: 120px; border-radius: 36px; display: grid; place-items: center; background: linear-gradient(160deg, rgba(146, 132, 255, 0.24), rgba(90, 34, 238, 0.12)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); color: var(--violet-hi); }
 .dsh-gs-gl span .dsh-i { width: 52px; height: 52px; stroke-width: 1.4; }
@@ -1585,10 +1614,14 @@ a.dsh-har-c:hover { background: var(--tile-2); }
   .dsh-gs-dock .dsh-gs-go { height: 44px; margin-left: auto; padding: 0 22px; border-radius: 22px; }
   .dsh-gs-tip { left: 12px; right: 12px; top: calc(72px + env(safe-area-inset-top, 0px)); width: auto; max-width: none; animation-name: dsh-gs-drop; }
   @keyframes dsh-gs-drop { from { transform: translateY(-220px); } }
-  .dsh-gs-ov { padding: 12px; align-items: start; }
-  .dsh-gs-gt { display: block; min-height: 0; border-radius: 30px; }
+  .dsh-gs-gt { display: block; min-height: 0; }
   .dsh-gs-gt-a { padding: 18px 18px 0; border-radius: 30px 30px 0 0; background: none; }
   .dsh-gs-gt-a .dsh-gs-gl { padding: 20px 0 4px; flex-direction: row; gap: 14px; }
+  .dsh-gs-gt-a.dsh-gs-gt-shot { height: 178px; padding: 20px; background: rgba(0, 0, 0, 0.3); }
+  .dsh-gs-md svg { width: auto; height: 84px; }
+  .dsh-gs-md span:nth-child(2) svg { height: 124px; }
+  .dsh-gs-md span:nth-child(odd) { margin-top: 30px; }
+  .dsh-gs-im { left: 20px; top: 24px; width: 440px; }
   .dsh-gs-gl span { width: 64px; height: 64px; border-radius: 20px; }
   .dsh-gs-gl span .dsh-i { width: 30px; height: 30px; }
   .dsh-gs-gl-brand img, .dsh-gs-gl-brand svg { width: 56px; height: 56px; }
@@ -1602,4 +1635,5 @@ a.dsh-har-c:hover { background: var(--tile-2); }
   .dsh-gs-gt-b ul { margin: 14px 0 18px; gap: 8px; }
   .dsh-gs-gt-b .dsh-gs-gold { margin-top: 12px; }
   .dsh-gs-x { top: 26px; right: 26px; }
+  .dsh-gs-gt-pic .dsh-gs-x { top: 18px; right: 18px; }   /* 截图、勋章那种：按钮照桌面位置（样稿只给小票挪到 26）/ only the ticket moves it to 26 */
 }
