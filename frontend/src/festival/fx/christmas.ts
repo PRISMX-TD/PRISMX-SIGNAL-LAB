@@ -1022,6 +1022,34 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     return g + '</g></svg>';
   }
 
+  /* 幸运轮盘上半圈的一串灯：W = 轮盘直径 + 2*pad；圆心在 (W/2, W/2)；灯在轮盘外沿外 14px；
+     指针（正上方）左右各让开一点；越靠近地平线（左右两端）越淡 */
+  function wheelLights(W, pad) {
+    var r = rnd(97), id = uid(), c = W / 2, R = c - pad + 14, H = c + 4, gap = 0.075;
+    var n = Math.max(12, Math.round(Math.PI * R / 30)), wire = '', bulbs = '';
+    var g = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><defs>' + bulbDefs(id)
+      + '<linearGradient id="' + id + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+      + '<mask id="' + id + 'm" maskUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><rect width="' + W + '" height="' + H + '" fill="url(#' + id + 'f)"/></mask></defs><g mask="url(#' + id + 'm)">';
+    /* 两段弧线当电线（左半、右半），微微下垂：每两颗灯之间往外鼓一点 */
+    function pt(a, rr) { return [c + Math.cos(a) * rr, c + Math.sin(a) * rr]; }
+    [[Math.PI, Math.PI * (1.5 - gap)], [Math.PI * (1.5 + gap), Math.PI * 2]].forEach(function (seg, si) {
+      var a0 = seg[0], a1 = seg[1], k = Math.max(4, Math.round(n * (a1 - a0) / Math.PI)), p0 = pt(a0, R);
+      wire += 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1);
+      for (var i = 1; i <= k; i++) {
+        var a = a0 + (a1 - a0) * i / k, am = a0 + (a1 - a0) * (i - 0.5) / k, pm = pt(am, R + 7), p = pt(a, R);
+        wire += 'Q' + pm[0].toFixed(1) + ' ' + pm[1].toFixed(1) + ' ' + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+        var b = pt(am, R + 4.2);
+        bulbs += bulb(id, b[0], b[1], 0, (i + si * 2) % 4 === 1, r, 1.05);
+        if (i < k) bulbs += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r=".9" fill="#c9a25a" opacity=".8"/>';
+      }
+    });
+    g += '<path d="' + wire + '" fill="none" stroke="#8a6a32" stroke-width=".8" opacity=".75"/>' + bulbs;
+    /* 弧顶两侧各一点闪光 */
+    var s1 = pt(Math.PI * (1.5 - gap - 0.05), R + 16), s2 = pt(Math.PI * (1.5 + gap + 0.05), R + 16);
+    g += sparkle(+s1[0].toFixed(1), +s1[1].toFixed(1), 2.6, r) + sparkle(+s2[0].toFixed(1), +s2[1].toFixed(1), 2.2, r);
+    return g + '</g></svg>';
+  }
+
   /* 导航胶囊下沿的花环：两端各挂一颗玻璃球 */
   function navGarland(w) {
     return garland(w, 11, { amp: 1.2, waves: 2, swag: 4, len: 7.5, lightGap: 26, clusters: false, hang: [{ u: 0.035, r: 5.4, col: 'red', len: 3 }, { u: 0.965, r: 5.4, col: 'gold', len: 3 }] });
@@ -1196,6 +1224,8 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
           var e = all[i]; if (e.closest('.' + P + 'layer') || e.tagName === 'LI') continue;
           var r = e.getBoundingClientRect(); if (r.width < 260 || r.height < 120) continue;
           var cs = getComputedStyle(e); if (parseFloat(cs.borderTopLeftRadius) < 14 || cs.backfaceVisibility === 'hidden' || cs.visibility === 'hidden') continue;
+          /* 圆的（轮盘这类）没有平的上沿，不铺积雪、不插冷杉 */
+          var rad = cs.borderTopLeftRadius; if (/%$/.test(rad) ? parseFloat(rad) >= 25 : parseFloat(rad) >= Math.min(r.width, r.height) * 0.3) continue;
           if (cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.backgroundImage === 'none' && cs.backdropFilter === 'none' && cs.boxShadow === 'none' && !(parseFloat(cs.borderTopWidth) > 0)) continue;
           /* 大图表的面板：图表顶到面板上沿附近就不碰 */
           var cv = e.querySelector('canvas'); if (cv) { var cr = cv.getBoundingClientRect(); if (cr.height > 200 && cr.top - r.top < 70) continue; }
@@ -1240,6 +1270,11 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         if (ok.indexOf(null) >= 0) return null;
         capMemo.sp = ok.indexOf(false) < 0; return capMemo.sp ? { x: R.x - 20, y: R.y - 28 } : null;
       }, function () { return cornerSprig(71, 1, 1); });
+      /* 幸运轮盘：沿轮盘上半圈拉一串暖灯（指针那里断开，两端落到地平线时淡出），指针顶上一小撮雪，中间的抽奖按钮插一枝冬青 */
+      var wheel = function () { var w = main.querySelector('.dsh-lz-w'); return vis(w) ? w : null; };
+      follow(mL, wheel, function (R) { var pad = 30; return { x: R.x - pad, y: R.y - pad, w: R.w + pad * 2 }; }, function (W) { return wheelLights(W, 30); });
+      follow(mL, function () { var p = main.querySelector('.dsh-lz-pin'); return vis(p) ? p : null; }, function (R) { return { x: R.x - 5, y: R.y - CAP_BASE + 4, w: R.w + 10 }; }, function (w) { return snowCap(w, 91, { th: 5 }); });
+      follow(mL, function () { var h = main.querySelector('.dsh-lz-hub'); return vis(h) ? h : null; }, function (R) { return R.w < 80 ? null : { x: R.x + R.w * 0.5 + R.w * 0.36 - 12, y: R.y + R.h * 0.5 - R.h * 0.36 - 14 }; }, function () { return '<span class="' + P + 'hol2">' + HOLLY + '</span>'; });
       /* 主页签：选中的那一格戴一点雪 */
       var actTab = function () {
         if (proOn()) return null;
