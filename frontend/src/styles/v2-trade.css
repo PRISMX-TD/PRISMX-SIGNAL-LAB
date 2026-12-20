@@ -1279,3 +1279,7 @@
   .dsh-tp-hist .dsh-hs-lh { margin-top: 0; padding-top: 0; }
   .dsh-tp-hist .dsh-hs-lh h2 { display: none; }
 }
+
+/* 交易历史：「回放这一单」是展开行里的主动作，用紫色 / history: "replay this trade" is the row's main action, in violet */
+.dsh-tbtn.dsh-hx-replay { display: inline-flex; align-items: center; gap: 6px; background: var(--violet); color: #fff; }
+.dsh-tbtn.dsh-hx-replay:hover:not(:disabled) { background: #6b38f6; }

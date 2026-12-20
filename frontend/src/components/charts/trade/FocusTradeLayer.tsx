@@ -114,7 +114,7 @@ export default function FocusTradeLayer({ chart, series, trade, barTimes, dataKe
     const made: IPriceLine[] = []
     for (const d of defs) {
       if (d.price == null || !Number.isFinite(d.price)) continue
-      try { made.push(series.createPriceLine({ price: d.price, color: fade(d.color), lineWidth: 1, lineStyle: d.style, axisLabelVisible: !dim, title: d.title })) } catch { /* chart gone */ }
+      try { made.push(series.createPriceLine({ price: d.price, color: fade(d.color), lineWidth: 1, lineStyle: d.style, axisLabelVisible: !dim, title: '' })) } catch { /* chart gone */ }
     }
     return () => {
       if (!isChartAlive(chart)) return
@@ -122,9 +122,61 @@ export default function FocusTradeLayer({ chart, series, trade, barTimes, dataKe
     }
   }, [chart, series, lvKey, trade.p1, trade.tp, trade.sl, t])
 
+  // 线上的标签（照持仓线的样子）：止损 −$x、卖 0.50 +$x、止盈 +$x。金额按这一单自己的开平价和盈亏线性推算
+  // （盈亏随价格线性变化，所以任何价位的盈亏 = 盈亏 × (价位 − 开仓) / (平仓 − 开仓)）；开平同价推不出就不写金额。
+  // 入场那条跟着回放的当前价走（浮动盈亏），放过平仓就是最终盈亏。位置每帧对一次价格坐标。
+  // Pills on the lines, like the position lines: SL −$x, Sell 0.50 +$x, TP +$x. Amounts are extrapolated linearly
+  // from this trade's own entry / exit and P&L (P&L is linear in price); none when entry equals exit. The entry pill
+  // follows the replay's current price (floating P&L), the final P&L once past the exit. Positions re-read every frame.
+  const perPx = trade.p1 != null && trade.p2 != null && trade.p2 !== trade.p1 && trade.profit != null ? trade.profit / (trade.p2 - trade.p1) : null
+  const [pills, setPills] = useState<{ k: string; y: number; label: string; amt: number | null; tone: string }[]>([])
+  useEffect(() => {
+    if (!lvKey) { setPills([]); return }
+    let raf = 0
+    let last = ''
+    const tick = () => {
+      raf = requestAnimationFrame(tick)
+      if (!isChartAlive(chart)) return
+      const rows: { k: string; y: number; label: string; amt: number | null; tone: string }[] = []
+      const at = (p: number) => (perPx == null || trade.p1 == null ? null : perPx * (p - trade.p1))
+      let cur: number | null = null
+      if (lvKey === 'closed') cur = trade.p2
+      else {
+        const data = series.data()
+        const b = data[data.length - 1] as { close?: number; value?: number } | undefined
+        cur = b ? (b.close ?? b.value ?? null) : null
+      }
+      const push = (k: string, price: number | null | undefined, label: string, amt: number | null, tone: string) => {
+        if (price == null) return
+        const y = series.priceToCoordinate(price)
+        if (y == null) return
+        rows.push({ k, y: Math.round(y), label, amt, tone })
+      }
+      push('sl', trade.sl, String(t('charts.focus.sl')), trade.sl != null ? at(trade.sl) : null, 'is-down')
+      push('en', trade.p1, `${t(trade.side === 'BUY' ? 'common.buy' : 'common.sell')}${trade.volume != null ? ' ' + trade.volume.toFixed(2) : ''}`, lvKey === 'closed' ? trade.profit : cur != null ? at(cur) : null, 'is-entry')
+      push('tp', trade.tp, String(t('charts.focus.tp')), trade.tp != null ? at(trade.tp) : null, 'is-up')
+      const sig = rows.map((r) => `${r.k}:${r.y}:${r.amt?.toFixed(2)}`).join('|')
+      if (sig !== last) { last = sig; setPills(rows) }
+    }
+    tick()
+    return () => cancelAnimationFrame(raf)
+  }, [chart, series, lvKey, perPx, trade.p1, trade.p2, trade.sl, trade.tp, trade.profit, trade.side, trade.volume, t])
+  const money = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}$${Math.abs(n).toFixed(2)}`
+
   const side = t(trade.side === 'BUY' ? 'persona.side.buy' : 'persona.side.sell')
   const pnl = trade.profit == null || (replaying && phase !== 'closed') ? null : fmtSigned(trade.profit)
   return (
+    <>
+    {pills.length > 0 && (
+      <div className={`chart-focus-pills${lvKey === 'closed' ? ' is-done' : ''}`} aria-hidden="true">
+        {pills.map((p) => (
+          <span key={p.k} className={`chart-focus-pill ${p.tone}`} style={{ top: p.y }}>
+            <b>{p.label}</b>
+            {p.amt != null && <span className={`num ${p.amt > 0 ? 'is-up' : p.amt < 0 ? 'is-down' : ''}`}>{money(p.amt)}</span>}
+          </span>
+        ))}
+      </div>
+    )}
     <div className={`chart-focus${replaying ? ' is-replay' : ''}`} role="status">
       <div className="chart-focus-main">
         <span className="chart-focus-ttl">{t('charts.focus.title')}</span>
@@ -145,5 +197,6 @@ export default function FocusTradeLayer({ chart, series, trade, barTimes, dataKe
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
     </div>
+    </>
   )
 }

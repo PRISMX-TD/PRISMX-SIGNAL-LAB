@@ -107,9 +107,9 @@ function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: num
   }, [trade, bars, buy])
   const fmtEx = (v: number, risk: number | null) => (risk ? `${(v / risk).toFixed(2)}R` : px(v, d))
   const gaveBack = ex && ex.risk && rr != null && r.net > 0 ? ex.fav / ex.risk - rr : null
-  const focus = () => {
-    const f = focusFromRef({ symbol: r.symbol, side: r.side, openAt: r.openTime ?? '', closeAt: r.closeTime ?? '', openPrice: r.openPrice, closePrice: r.closePrice, profit: r.net, sl: r.sl, tp: r.tp })
-    navigate('/charts', f ? { state: { focusTrade: f } } : undefined)
+  const focus = (autoReplay = false) => {
+    const f = focusFromRef({ symbol: r.symbol, side: r.side, openAt: r.openTime ?? '', closeAt: r.closeTime ?? '', openPrice: r.openPrice, closePrice: r.closePrice, profit: r.net, sl: r.sl, tp: r.tp, volume: r.volume })
+    navigate('/charts', f ? { state: { focusTrade: autoReplay ? { ...f, autoReplay: true } : f } } : undefined)
   }
   const row = (k: string, v: ReactNode, cl?: string) => <div><dt>{k}</dt><dd className={cl}>{v}</dd></div>
   return (
@@ -157,7 +157,13 @@ function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: num
         <div className="dsh-hx-act">
           <span className="num">{t('tr2.h2.ticket', { n: r.positionTicket })}</span>
           {onShare && <button className="dsh-tbtn dsh-sm" type="button" aria-haspopup="dialog" onClick={() => onShare(r)}>{t('share.button')}</button>}
-          <button className="dsh-tbtn dsh-sm" type="button" onClick={focus}>{t('tr2.h2.openChart')}</button>
+          <button className="dsh-tbtn dsh-sm" type="button" onClick={() => focus()}>{t('tr2.h2.openChart')}</button>
+          {r.openPrice != null && (
+            <button className="dsh-tbtn dsh-sm dsh-hx-replay" type="button" onClick={() => focus(true)} title={String(t('charts.focus.replayHint'))}>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z" /></svg>
+              {t('charts.focus.replay')}
+            </button>
+          )}
         </div>
       </div>
     </div>

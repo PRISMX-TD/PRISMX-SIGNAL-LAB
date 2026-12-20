@@ -829,3 +829,14 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .term-chart .chart-focus.is-replay { right: 132px; }
 .term-chart .chart-focus.is-replay .chart-focus-ttl { display: none; }
 @media (max-width: 760px) { .term-chart .chart-focus.is-replay { right: 120px; } }
+/* 回放这一单：三条线上的标签，照持仓线的样子（止损 −$x、卖 0.50 +$x、止盈 +$x），贴在图的左边 */
+/* Replay: pills on the entry / TP / SL lines, styled like the position lines, at the chart's left */
+.term-chart .chart-focus-pills { position: absolute; inset: 0; z-index: 24; pointer-events: none; }
+.term-chart .chart-focus-pill { position: absolute; left: 12px; display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 9px; transform: translateY(-50%); border-radius: 8px; background: rgba(30, 30, 34, 0.94); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.35); font-size: 12px; white-space: nowrap; color: rgba(255, 255, 255, 0.86); }
+.term-chart .chart-focus-pill > b { font-weight: 600; }
+.term-chart .chart-focus-pill.is-entry > b { color: #fff; }
+.term-chart .chart-focus-pill.is-down > b { color: var(--down); }
+.term-chart .chart-focus-pill.is-up > b { color: var(--up); }
+.term-chart .chart-focus-pill .is-up { color: var(--up); }
+.term-chart .chart-focus-pill .is-down { color: var(--down); }
+.term-chart .chart-focus-pills.is-done .chart-focus-pill { opacity: 0.6; }

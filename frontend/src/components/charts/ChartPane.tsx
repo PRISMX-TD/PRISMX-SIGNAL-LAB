@@ -564,6 +564,8 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
   const focusDoneRef = useRef<string | null>(null)
   const focusTriesRef = useRef(0)
   const [focusTick, setFocusTick] = useState(0)
+  // 跳到这一单已经落位的 id（自动回放要等它）/ id of the trade whose jump has landed (auto-replay waits for it)
+  const [focusLanded, setFocusLanded] = useState<string | null>(null)
   useEffect(() => {
     if (!focus || focusDoneRef.current === focus.id) return
     const ready = chartRef.current && interval === focus.interval
@@ -575,7 +577,8 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
     }
     focusDoneRef.current = focus.id
     focusTriesRef.current = 0
-    void goToTime(focus.t1)
+    const id = focus.id
+    void goToTime(focus.t1).finally(() => setFocusLanded(id))
   }, [focus, focusTick, symbol, interval, hasData, chartRef, engine.candlesRef, goToTime])
 
   // 「回放这一单」：从开仓前两根开始回放（选中的那根是最后一根可见的），之后用户自己点播放 / 单步。
@@ -598,6 +601,15 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
     void replay.start(startT)
   }, [focus, getBarTimes, replay])
   const focusReplaying = replayActive && !!focus && focusReplayId === focus.id
+  // 交易历史点「回放这一单」过来：跳过去落位后自动开始，每个 id 只一次。价格类图表、没有价位的单不回放。
+  // From history "replay this trade": start once the jump has landed, once per id. Not on price-based charts or trades without prices.
+  const autoReplayRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focus?.autoReplay || focusLanded !== focus.id || autoReplayRef.current === focus.id) return
+    autoReplayRef.current = focus.id
+    if (priceBased || focus.p1 == null || replayActive) return
+    startFocusReplay()
+  }, [focus, focusLanded, priceBased, replayActive, startFocusReplay])
 
   // 截图 / screenshot
   const takeShot = useCallback(async (mode: 'save' | 'copy') => {
