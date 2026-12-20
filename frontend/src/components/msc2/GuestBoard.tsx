@@ -1,12 +1,13 @@
-// 2.0 游客预览的面板（样稿 03 页面样稿/首页预览.html）：就是仪表盘那一套——自选行情、焦点品种（走势 · 方向共振 ·
-// 可执行信号）、时段胜率、今日财经——只是信号价位锁着，持仓换成「最近结算的信号」，交易表现换成一张注册入口。
+// 2.0 游客预览的面板（样稿 03 页面样稿/首页预览.html）：就是仪表盘那一套——焦点品种（走势 · 方向共振 · 可执行信号，
+// 主卡品种名点开选自选品种）、时段胜率、今日财经——只是信号价位锁着，再加一张「最近结算的信号」占一整行。
+// 2026-12-20 跟着登录后的仪表盘拿掉了主卡上面那排品种小牌和「你的交易表现」。
 // 公开快照（guest/previewData，StaticLiveProvider 喂进来）里有的都用真的：报价、多周期趋势、多空情绪、活跃信号、
 // 时段胜率、结算记录。游客拿不到的（走势历史、今日涨跌、技术面、基本面，以及没有数据时的今日财经和结算记录）
 // 用样稿那套演示数据补满（GuestDemo.ts），卡上标「演示数据」；不调任何要登录的接口。
 // 点任何操作都由 guest/gate.ts 在捕获阶段拦下来变成注册的门；切换焦点品种、时段胜率的两个选择属于「浏览」，放行。
 //
-// The 2.0 guest preview board: the dashboard with locked signal prices, "recently settled signals" in place of
-// positions and a sign-up tile in place of performance. Everything comes from the public snapshot; nothing calls a
+// The 2.0 guest preview board: the dashboard with locked signal prices plus a full-width "recently settled
+// signals" tile (the tile row above the card and the performance tile went with the dashboard's on 2026-12-20). Everything comes from the public snapshot; nothing calls a
 // signed-in endpoint. What guests can't get (history, today's change, technicals, fundamentals, an empty calendar or
 // results list) is filled from the sample's demo set (GuestDemo.ts) and tagged "Demo data" on the tile.
 import { memo, useMemo, useState } from 'react'
@@ -22,6 +23,8 @@ import LockedPx from '../signals/LockedPx'
 import FocusChart from '../dash2/FocusChart'
 import { Ttl, TfStrip, WhyList, WhyRing, cls as dirCls, useFactors } from '../dash2/FocusHero'
 import Ic, { DirIc } from '../dash2/Ic'
+import { GrowBody, useGrow } from '../dash2/Grow'
+import { ShellIc } from '../dash2/Shell'
 import WinrateTile from '../dash2/WinrateTile'
 import { fmtPct } from '../charts/useDayChange'
 import { RANGES, digitsOf, fmtPrice, hourRateOf, type RangeKey } from '../dash2/data'
@@ -51,10 +54,16 @@ function sparkPath(vals: number[], w: number, h: number): string {
   return vals.map((v, i) => `${i ? 'L' : 'M'}${(i / (vals.length - 1) * w).toFixed(1)} ${(2 + (h - 4) * (1 - (v - lo) / span)).toFixed(1)}`).join('')
 }
 
-/* ───────── 自选行情 / rail ───────── */
+/* ───────── 选品种 / symbol picker ───────── */
 
-// 现价是真的；迷你走势和今日涨跌是演示的（终点对齐现价）/ live price; demo sparkline and day change anchored to it
-const Chip = memo(function Chip({ sym, on, onPick }: { sym: string; on: boolean; onPick: (s: string) => void }) {
+// 和登录后的仪表盘一样（dash2/QuoteRail.tsx 的 FocusPicker）：主卡左上角的品种名是一颗钮，点开是自选品种面板。
+// 以前是主卡上面横着的一排小牌（2026-12-20 和仪表盘一起拿掉）。现价是真的；迷你走势和今日涨跌是演示的（终点对齐现价）。
+// 切品种算「浏览」，钮和面板都带 data-guest-allow，不开注册的门（面板是挂在 body 上的，所以面板里也要带）。
+//
+// Same as the signed-in dashboard's FocusPicker: the symbol name on the main card opens the watchlist panel
+// (it used to be a row of tiles above the card). Live price, demo sparkline / day change. Switching symbols is
+// browsing, so both the button and the portalled panel carry data-guest-allow.
+const PickRow = memo(function PickRow({ sym, on, onPick }: { sym: string; on: boolean; onPick: (s: string) => void }) {
   const { t } = useTranslation()
   const q = useGlobalQuote(sym)
   const px = q?.bid ?? null
@@ -63,27 +72,66 @@ const Chip = memo(function Chip({ sym, on, onPick }: { sym: string; on: boolean;
   const up = dc ? dc.pct >= 0 : true
   const name = t(`signals.symbolNames.${sym}`, { defaultValue: '' })
   return (
-    <button className="dsh-chip" type="button" aria-pressed={on} onClick={() => onPick(sym)} data-guest-allow>
+    <button className="dsh-pick-row" type="button" role="option" aria-selected={on} onClick={() => onPick(sym)}>
+      <SymbolLogo symbol={sym} size={30} />
       <span className="dsh-chip-id"><b>{displaySymbol(sym)}</b>{name && <small>{name}</small>}</span>
       <svg className={`dsh-chip-spark ${up ? 'dsh-up' : 'dsh-down'}`} viewBox="0 0 72 30" preserveAspectRatio="none" aria-hidden="true">
         {vals.length > 1 && <path d={sparkPath(vals, 72, 30)} />}
       </svg>
-      <span className="dsh-chip-px num">{fmtPrice(px, digitsOf(q, 2))}</span>
-      <span className={`dsh-chip-chg num ${dc ? (dc.pct > 0 ? 'dsh-is-up' : dc.pct < 0 ? 'dsh-is-down' : '') : ''}`}>{dc ? fmtPct(dc.pct) : '—'}</span>
+      <span className="dsh-pick-q">
+        <span className="dsh-chip-px num">{fmtPrice(px, digitsOf(q, 2))}</span>
+        <span className={`dsh-chip-chg num ${dc ? (dc.pct > 0 ? 'dsh-is-up' : dc.pct < 0 ? 'dsh-is-down' : '') : ''}`}>{dc ? fmtPct(dc.pct) : '—'}</span>
+      </span>
     </button>
   )
 })
 
+function GuestPicker({ symbol, symbols, onPick }: { symbol: string; symbols: string[]; onPick: (s: string) => void }) {
+  const { t } = useTranslation()
+  const pop = useGrow({ label: t('dash2.rail.title'), cls: 'v2-pp-lq', radius: 28, width: 380 })
+  const name = t(`signals.symbolNames.${symbol}`, { defaultValue: '' })
+  const list = symbols.includes(symbol) ? symbols : [symbol, ...symbols]
+  return (
+    <div className="dsh-fx-id" data-guest-allow>
+      <button
+        ref={pop.btn}
+        type="button"
+        className="dsh-fx-pick"
+        onClick={pop.toggle}
+        aria-haspopup="dialog"
+        aria-expanded={pop.open}
+        aria-label={t('dash2.rail.pick', { symbol: displaySymbol(symbol) })}
+      >
+        <SymbolLogo symbol={symbol} size={38} />
+        <span className="dsh-fx-name"><b>{displaySymbol(symbol)}</b>{name && <small>{name}</small>}</span>
+        <Ic n="chevd" className="dsh-fx-dn" />
+      </button>
+      <GrowBody g={pop}>
+        <div className="v2-pp" data-guest-allow>
+          <header className="v2-pp-head">
+            <h2>{t('dash2.rail.title')}</h2>
+            <button type="button" className="v2-pp-x" data-lq-live="" onClick={pop.close} aria-label={t('common.close')}><ShellIc n="x" /></button>
+          </header>
+          <div className="dsh-pick-list" role="listbox" aria-label={t('dash2.rail.label')}>
+            {list.map((s) => (
+              <PickRow key={s} sym={s} on={s === symbol} onPick={(v) => { onPick(v); pop.close() }} />
+            ))}
+          </div>
+        </div>
+      </GrowBody>
+    </div>
+  )
+}
+
 /* ───────── 走势 / chart ───────── */
 
-function ChartTile({ symbol, onPrev, onNext }: { symbol: string; onPrev: () => void; onNext: () => void }) {
+function ChartTile({ symbol, symbols, onPick, onPrev, onNext }: { symbol: string; symbols: string[]; onPick: (s: string) => void; onPrev: () => void; onNext: () => void }) {
   const { t } = useTranslation()
   const q = useGlobalQuote(symbol)
   const digits = digitsOf(q, 2)
   const px = q?.bid ?? null
   const [range, setRange] = useState<RangeKey>('1D')
   const spread = q?.bid != null && q?.ask != null ? Math.round((q.ask - q.bid) * Math.pow(10, digits)) : null
-  const name = t(`signals.symbolNames.${symbol}`, { defaultValue: '' })
   const fmt = useMemo(() => (v: number) => fmtPrice(v, digits), [digits])
   // 走势是演示的（样稿同一个随机游走，终点是真实现价）；今日涨跌跟着它 / demo walk ending at the live price
   const hasPx = px != null
@@ -94,10 +142,7 @@ function ChartTile({ symbol, onPrev, onNext }: { symbol: string; onPrev: () => v
   }), [t])
   return (
     <div className="dsh-tile dsh-hero-chart dsh-gs-chart">
-      <div className="dsh-fx-id">
-        <SymbolLogo symbol={symbol} size={38} />
-        <div><h2>{displaySymbol(symbol)}</h2>{name && <p>{name}</p>}</div>
-      </div>
+      <GuestPicker symbol={symbol} symbols={symbols} onPick={onPick} />
       {/* 四档范围：只是换演示走势，算「浏览」，不开门 / range switch only swaps the demo walk: browsing, no gate */}
       <div className="dsh-seg" role="group" aria-label={t('dash2.hero.range')} data-guest-allow>
         {(Object.keys(RANGES) as RangeKey[]).map((r) => (
@@ -302,24 +347,6 @@ function RecentTile({ signals, stats }: { signals: Signal[]; stats: GuestPreview
   )
 }
 
-/* ───────── 你的交易表现 → 注册入口 / performance → sign-up ───────── */
-
-function PerfTile() {
-  const { t } = useTranslation()
-  return (
-    <section className="dsh-tile dsh-perf dsh-gs-perf" aria-label={t('msc2.guest.perf.title')}>
-      <header className="dsh-tile-h"><h2>{t('msc2.guest.perf.title')}</h2></header>
-      <button className="dsh-gs-me" type="button" data-gate="personal">
-        {/* 一条虚线示意「你的曲线会画在这里」，不是数据 / a dashed placeholder, not data */}
-        <svg viewBox="0 0 240 120" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 104L14 98 28 101 42 88 56 92 70 78 84 83 98 66 112 70 126 60 140 64 154 46 168 52 182 38 196 43 210 26 224 30 240 14" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <span><b>{t('msc2.guest.perf.cta')}</b><small>{t('msc2.guest.perf.sub')}</small></span>
-      </button>
-    </section>
-  )
-}
-
 /* ───────── 拼在一起 / together ───────── */
 
 export default function GuestBoard({ data, analysis, analysisLoading }: {
@@ -351,14 +378,9 @@ export default function GuestBoard({ data, analysis, analysisLoading }: {
 
   return (
     <>
-      {list.length > 0 && (
-        <nav className="dsh-rail" aria-label={t('dash2.rail.label')}>
-          {list.map((s) => <Chip key={s} sym={s} on={s === focus} onPick={setPicked} />)}
-        </nav>
-      )}
       {focus && (
         <section className="dsh-hero" aria-label={t('dash2.hero.label')}>
-          <ChartTile symbol={focus} onPrev={() => step(-1)} onNext={() => step(1)} />
+          <ChartTile symbol={focus} symbols={list} onPick={setPicked} onPrev={() => step(-1)} onNext={() => step(1)} />
           <WhyTile data={data} symbol={focus} />
           <SigTile symbol={focus} signal={signal} demo={noLive} analysis={analysis} urgent={urgent} onFocus={setPicked} />
         </section>
@@ -367,7 +389,6 @@ export default function GuestBoard({ data, analysis, analysisLoading }: {
         <WinrateTile data={analysis} loading={analysisLoading} focusSym={focus} focusStrategy={signal?.indicator ?? null} />
         <GuestEcon focusSym={focus} />
         <RecentTile signals={data.recent} stats={data.recentStats} />
-        <PerfTile />
       </div>
     </>
   )

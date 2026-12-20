@@ -1497,13 +1497,14 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 .dsh-gs-r b { display: block; font-size: 15px; font-weight: 500; }
 .dsh-gs-r small { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 
-/* ── 你的交易表现 → 注册入口 / performance → sign-up ── */
-.dsh-gs-perf { display: flex; flex-direction: column; }
-.dsh-gs-me { position: relative; flex: 1; width: 100%; min-height: 220px; display: flex; align-items: flex-end; border-radius: 20px; text-align: left; }
-.dsh-gs-me svg { position: absolute; left: 0; top: 6px; width: 100%; height: 58%; fill: none; stroke: rgba(146, 132, 255, 0.5); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; transition: stroke 0.2s; }
-.dsh-gs-me:hover svg { stroke: var(--violet-hi); }
-.dsh-gs-me b { display: block; font-size: 18px; font-weight: 500; }
-.dsh-gs-me small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+/* ── 最近结算的信号占一整行（2026-12-20 「你的交易表现」跟着仪表盘拿掉了），宽屏上四条排成两列 ──
+   Recently settled spans the row (the performance tile went with the dashboard's); two columns on wide screens */
+.dsh-gs .dsh-grid .dsh-gs-done { grid-column: 1 / -1; }
+@media (min-width: 1100px) {
+  .dsh-gs-done ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  .dsh-gs-done li + li { border-top: 0; }
+  .dsh-gs-done li:nth-child(n + 3) { border-top: 1px solid var(--hair); }
+}
 
 /* ── 页脚 / footer ── */
 .dsh-gs-f { margin-top: 44px; padding: 24px 0 0; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-3); }
@@ -1606,8 +1607,6 @@ a.dsh-har-c:hover { background: var(--tile-2); }
   .dsh-gs-done li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; }
   .dsh-gs-done .dsh-gs-px { display: none; }
   .dsh-gs-ds .dsh-gs-mp { display: block; }
-  .dsh-gs-me { min-height: 148px; }
-  .dsh-gs-me svg { height: 50%; }
   .dsh-gs-shell main { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
   .dsh-gs-dock { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); height: 56px; padding: 0 6px 0 14px; border-radius: 28px; transform: none; animation-name: dsh-gs-up-m; }
   @keyframes dsh-gs-up-m { from { transform: translateY(130px); } }
