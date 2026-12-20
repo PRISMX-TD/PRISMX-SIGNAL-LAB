@@ -896,6 +896,18 @@
     "h": {
       "days": "{{n}}日",
       "rangeAria": "期間",
+      "custom": "カスタム",
+      "customTitle": "期間を指定",
+      "customGo": "この期間を表示",
+      "from": "開始日",
+      "to": "終了日",
+      "netSpan": "{{a}} – {{b}} の純損益",
+      "q": {
+        "thisMonth": "今月",
+        "lastMonth": "先月",
+        "last6m": "直近 6 か月",
+        "thisYear": "今年"
+      },
       "net": "直近 {{n}} 日の純損益",
       "wins": "利益",
       "losses": "損失",

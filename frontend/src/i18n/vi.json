@@ -896,6 +896,18 @@
     "h": {
       "days": "{{n}} ngày",
       "rangeAria": "Khoảng thời gian",
+      "custom": "Tùy chọn",
+      "customTitle": "Chọn khoảng thời gian",
+      "customGo": "Xem khoảng này",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "netSpan": "Lãi lỗ ròng {{a}} – {{b}}",
+      "q": {
+        "thisMonth": "Tháng này",
+        "lastMonth": "Tháng trước",
+        "last6m": "6 tháng qua",
+        "thisYear": "Năm nay"
+      },
       "net": "Lãi/lỗ ròng {{n}} ngày qua",
       "wins": "Lãi",
       "losses": "Lỗ",

@@ -1127,6 +1127,18 @@
     "h": {
       "days": "{{n}}D",
       "rangeAria": "Time range",
+      "custom": "Custom",
+      "customTitle": "Custom period",
+      "customGo": "Show this period",
+      "from": "From",
+      "to": "To",
+      "netSpan": "Net P&L {{a}} – {{b}}",
+      "q": {
+        "thisMonth": "This month",
+        "lastMonth": "Last month",
+        "last6m": "Last 6 months",
+        "thisYear": "This year"
+      },
       "net": "Net P/L, last {{n}} days",
       "wins": "Wins",
       "losses": "Losses",

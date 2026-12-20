@@ -22,17 +22,76 @@ import Ic from '../dash2/Ic'
 import { focusFromRef } from '../charts/trade/focusTrade'
 import SigKChart, { tradeTf, type KTrade } from '../sig2/SigKChart'
 import { fmtDurationText } from '../winrate/shared'
+import { GrowBody, useGrow } from '../dash2/Grow'
+import { ShellIc } from '../dash2/Shell'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const DAY = 86400000
 const RANGES = [7, 30, 90] as const
 type Range = (typeof RANGES)[number]
+// 自定义时间段（MT5 历史的「自定义期间」）：本地日期 YYYY-MM-DD，起止两天都算在内
+// A custom period (MT5's "Custom period"): local dates YYYY-MM-DD, both days included
+type Span = { from: string; to: string }
 type Result = 'all' | 'win' | 'loss'
 const MAX_PAGES = 12
 const PAGE_ROWS = 40
 
 const msOf = (s: string | null | undefined) => parseTime(s ?? null)?.getTime() ?? NaN
 const startOfDay = (ms: number) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
+const isoDay = (ms: number) => { const d = new Date(ms), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
+const dayMs = (iso: string) => new Date(`${iso}T00:00:00`).getTime()
+
+/* 「自定义」：钮里长出一张面板，几个常用时间段 + 开始 / 结束日期，点「查看」才生效
+   "Custom": a panel grown from the button with a few presets and start / end dates, applied with the button */
+function CustomRange({ value, active, onApply }: { value: Span | null; active: boolean; onApply: (s: Span) => void }) {
+  const { t } = useTranslation()
+  const pop = useGrow({ label: t('tr2.h.custom'), cls: 'v2-pp-lq', radius: 28, width: 360 })
+  const today = isoDay(Date.now())
+  const def = (): Span => value ?? { from: isoDay(Date.now() - 29 * DAY), to: today }
+  const [a, setA] = useState(def().from)
+  const [b, setB] = useState(def().to)
+  // 每次打开都从当前生效的时间段开始 / each opening starts from the applied period
+  useEffect(() => { if (pop.open) { const d = def(); setA(d.from); setB(d.to) } }, [pop.open]) // eslint-disable-line react-hooks/exhaustive-deps
+  const now = new Date()
+  const y = now.getFullYear(), m = now.getMonth()
+  const quick: { k: string; s: Span }[] = [
+    { k: 'thisMonth', s: { from: isoDay(new Date(y, m, 1).getTime()), to: today } },
+    { k: 'lastMonth', s: { from: isoDay(new Date(y, m - 1, 1).getTime()), to: isoDay(new Date(y, m, 0).getTime()) } },
+    { k: 'last6m', s: { from: isoDay(new Date(y, m - 5, 1).getTime()), to: today } },
+    { k: 'thisYear', s: { from: isoDay(new Date(y, 0, 1).getTime()), to: today } },
+  ]
+  const ok = !!a && !!b && a <= b && a <= today
+  const fmt = new Intl.DateTimeFormat(LOCALE_TAG[currentLang()], { month: 'numeric', day: 'numeric', ...(value && value.from.slice(0, 4) !== String(y) ? { year: 'numeric' } : {}) })
+  const label = active && value ? `${fmt.format(new Date(dayMs(value.from)))} – ${fmt.format(new Date(dayMs(value.to)))}` : t('tr2.h.custom')
+  const apply = (s: Span) => { onApply(s); pop.close() }
+  return (
+    <>
+      <button ref={pop.btn} type="button" className="dsh-cr-b" aria-pressed={active} aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
+        <Ic n="cal" />{label}
+      </button>
+      <GrowBody g={pop}>
+        <div className="v2-pp">
+          <header className="v2-pp-head">
+            <h2>{t('tr2.h.customTitle')}</h2>
+            <button type="button" className="v2-pp-x" data-lq-live="" onClick={pop.close} aria-label={t('common.close')}><ShellIc n="x" /></button>
+          </header>
+          <div className="dsh-cr">
+            <div className="dsh-cr-q">
+              {quick.map((q) => (
+                <button key={q.k} type="button" aria-pressed={a === q.s.from && b === q.s.to} onClick={() => apply(q.s)}>{t(`tr2.h.q.${q.k}`)}</button>
+              ))}
+            </div>
+            <div className="dsh-cr-f">
+              <label><span>{t('tr2.h.from')}</span><input type="date" value={a} max={b || today} onChange={(e) => setA(e.target.value)} /></label>
+              <label><span>{t('tr2.h.to')}</span><input type="date" value={b} min={a} max={today} onChange={(e) => setB(e.target.value)} /></label>
+            </div>
+            <button type="button" className="dsh-cr-go" disabled={!ok} onClick={() => apply({ from: a, to: b > today ? today : b })}>{t('tr2.h.customGo')}</button>
+          </div>
+        </div>
+      </GrowBody>
+    </>
+  )
+}
 function median(xs: number[]): number | null {
   if (!xs.length) return null
   const s = [...xs].sort((a, b) => a - b)
@@ -284,29 +343,34 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
   resetKey: string | null
 }) {
   const { t } = useTranslation()
-  const [range, setRange] = useState<Range>(30)
+  const [range, setRange] = useState<Range | 'custom'>(30)
+  const [span, setSpan] = useState<Span | null>(null)
   const [sym, setSym] = useState<string | null>(null)
   const [res, setRes] = useState<Result>('all')
   const [open, setOpen] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE_ROWS)
   const [pages, setPages] = useState(0)
   useEffect(() => { setSym(null); setOpen(null); setPages(0) }, [resetKey])
-  useEffect(() => { setLimit(PAGE_ROWS) }, [range, sym, res, resetKey])
+  useEffect(() => { setLimit(PAGE_ROWS) }, [range, span, sym, res, resetKey])
 
-  const to = Date.now()
-  const from = startOfDay(to - (range - 1) * DAY)
+  const now = Date.now()
+  const custom = range === 'custom' && span ? span : null
+  const from = custom ? dayMs(custom.from) : startOfDay(now - ((range === 'custom' ? 30 : range) - 1) * DAY)
+  // 自定义的结束日算到那天 23:59:59，但不超过现在 / a custom end runs to that day's end, capped at now
+  const to = custom ? Math.min(now, dayMs(custom.to) + DAY - 1) : now
   const oldest = trades && trades.length ? Math.min(...trades.map((x) => msOf(x.closedAt)).filter(Number.isFinite)) : Infinity
   const covered = !!trades && (!hasMore || oldest < from)
   // 这段时间还没拿全就往前翻一页 / fetch an older page until the range is covered
   useEffect(() => {
-    if (!trades || covered || loadingMore || pages >= MAX_PAGES) return
+    // 自定义能往前翻得更远 / a custom period may reach further back
+    if (!trades || covered || loadingMore || pages >= (custom ? MAX_PAGES * 5 : MAX_PAGES)) return
     setPages((n) => n + 1)
     onLoadMore()
-  }, [trades, covered, loadingMore, pages, onLoadMore])
+  }, [trades, covered, loadingMore, pages, onLoadMore, custom])
 
   const rows = useMemo(() => (trades ? groupPositions(trades) : [])
-    .filter((r) => msOf(r.closeTime) >= from)
-    .sort((a, b) => msOf(a.closeTime) - msOf(b.closeTime)), [trades, from])
+    .filter((r) => { const c = msOf(r.closeTime); return c >= from && c <= to })
+    .sort((a, b) => msOf(a.closeTime) - msOf(b.closeTime)), [trades, from, to])
 
   const stats = useMemo(() => {
     const wins = rows.filter((r) => r.net > 0), losses = rows.filter((r) => r.net < 0)
@@ -346,7 +410,7 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
     }
     return g
   }, [shown])
-  const today = startOfDay(to)
+  const today = startOfDay(now)
   const fmtDayHead = new Intl.DateTimeFormat(LOCALE_TAG[currentLang()], { month: 'short', day: 'numeric', weekday: 'short' })
   const dayName = (d: number) => (d === today ? t('tr2.h.today') : d === today - DAY ? t('tr2.h.yesterday') : fmtDayHead.format(new Date(d)))
 
@@ -355,6 +419,7 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
     <>
       <div className="dsh-sgm" role="group" aria-label={t('tr2.h.rangeAria')}>
         {RANGES.map((n) => <button key={n} type="button" aria-pressed={range === n} onClick={() => setRange(n)}>{t('tr2.h.days', { n })}</button>)}
+        <CustomRange value={span} active={!!custom} onApply={(s) => { setSpan(s); setRange('custom') }} />
       </div>
       {monthButton}
     </>
@@ -387,7 +452,7 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
             <article className="dsh-tile dsh-hs-sum">
               <div className="dsh-hs-h">
                 <div>
-                  <p className="dsh-eyebrow">{t('tr2.h.net', { n: range })}</p>
+                  <p className="dsh-eyebrow">{custom ? t('tr2.h.netSpan', { a: custom.from.replace(/-/g, '.'), b: custom.to.replace(/-/g, '.') }) : t('tr2.h.net', { n: range })}</p>
                   <p className={cls('dsh-hs-big num', toneOf(stats.net))}>{fmtMoney(stats.net, true)}</p>
                 </div>
                 <p className="dsh-hs-wl num">

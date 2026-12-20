@@ -1127,6 +1127,18 @@
     "h": {
       "days": "{{n}} 天",
       "rangeAria": "时间段",
+      "custom": "自定义",
+      "customTitle": "自定义时间段",
+      "customGo": "查看这段时间",
+      "from": "开始日期",
+      "to": "结束日期",
+      "netSpan": "{{a}} – {{b}} 净盈亏",
+      "q": {
+        "thisMonth": "本月",
+        "lastMonth": "上个月",
+        "last6m": "近 6 个月",
+        "thisYear": "今年"
+      },
       "net": "近 {{n}} 天净盈亏",
       "wins": "盈利",
       "losses": "亏损",

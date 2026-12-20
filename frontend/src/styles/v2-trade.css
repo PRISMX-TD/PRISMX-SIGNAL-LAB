@@ -1101,3 +1101,24 @@
   .dsh-cl-sl { flex: none; }
   .dsh-cl-go { min-width: 0; width: 100%; height: 50px; margin: 0; font-size: 15px; }
 }
+
+/* 交易历史的「自定义」时间段（照 MT5 的自定义期间）/ the history's custom period, as in MT5 */
+.dsh-sgm .dsh-cr-b { display: inline-flex; align-items: center; gap: 6px; }
+.dsh-cr-b .dsh-i { width: 14px; height: 14px; }
+.dsh-cr { display: flex; flex-direction: column; gap: 14px; padding: 2px 16px 16px; }
+.dsh-cr-q { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dsh-cr-q button { height: 38px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 13px; color: var(--ink-2, rgba(255,255,255,.72)); transition: background 0.15s, color 0.15s; }
+.dsh-cr-q button:hover { background: rgba(255, 255, 255, 0.1); color: var(--ink); }
+.dsh-cr-q button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--violet-hi, #9284ff); }
+.dsh-cr-f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dsh-cr-f label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dsh-cr-f span { font-size: 12px; color: var(--ink-3, rgba(255,255,255,.5)); }
+.dsh-cr-f input { width: 100%; min-width: 0; height: 42px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; background: rgba(0, 0, 0, 0.35); color: var(--ink); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; color-scheme: dark; }
+.dsh-cr-f input:focus { outline: none; border-color: var(--violet-hi, #9284ff); }
+.dsh-cr-go { height: 44px; border-radius: 999px; background: var(--violet, #5a22ee); font-size: 14px; font-weight: 500; color: #fff; transition: filter 0.15s, opacity 0.15s; }
+.dsh-cr-go:hover:not(:disabled) { filter: brightness(1.1); }
+.dsh-cr-go:disabled { opacity: 0.4; cursor: default; }
+/* 手机上多了「自定义」放不下：时间段一行，月度成绩单换到下一行 / phones: the month report wraps below */
+@media (max-width: 760px) {
+  .dsh-tp-tools { flex-wrap: wrap; row-gap: 8px; }
+}
