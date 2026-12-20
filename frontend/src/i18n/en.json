@@ -2727,6 +2727,8 @@
     "tabCharts": "Charts"
   },
   "chv2": {
+    "wlFold": "Hide the market list",
+    "wlUnfold": "Show the market list",
     "strip": "Chart tools",
     "draw": "Draw",
     "setTip": "Chart settings: position lines, economic data, look",

@@ -8,6 +8,7 @@
 // spread / day range and the pro terminal entry. Phones keep the symbol, star and price. The
 // star is the watchlist rows' favourite toggle, moved here as in the sample. Bid / ask live in
 // the ticket (the trade bar on phones); the live state sits on the bottom bar's lamp.
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { displaySymbol } from '../../api/utils'
 import SymbolLogo from './pro/SymbolLogo'
@@ -42,6 +43,8 @@ interface Props {
   onSymbolClick?: () => void
   // 「专业版终端」入口 / the pro terminal entry
   onPro?: () => void
+  // 品种钮前面的一颗钮（2.0 宽屏收起行情栏后的「展开」）/ a button before the symbol (2.0: unfold the watchlist)
+  lead?: ReactNode
 }
 
 // 大手 / 点位 / 末位：5 位价（1.16238）→ 1.16 · 23 · 8；3 位价（153.305）→ 153. · 30 · 5；
@@ -66,7 +69,7 @@ export function intervalName(code: string, t: TT): string {
   return p.n === 1 ? t(`chv2.tf${k}1`) : t(`chv2.tf${k}`, { n: p.n })
 }
 
-export default function SymbolHeader({ symbol, interval, bid, ask, digits, dayStats, fallbackPrice, stale, quotesDown = false, onSymbolClick, onPro }: Props) {
+export default function SymbolHeader({ symbol, interval, bid, ask, digits, dayStats, fallbackPrice, stale, quotesDown = false, onSymbolClick, onPro, lead }: Props) {
   const { t } = useTranslation()
   const tt: TT = (k, o) => String(t(k, o))
   const fav = useFavoriteSymbols()
@@ -88,6 +91,7 @@ export default function SymbolHeader({ symbol, interval, bid, ask, digits, daySt
   const favLabel = tt(isFav ? 'signals.symbolTabs.removeFav' : 'signals.symbolTabs.addFav', { symbol })
   return (
     <div className={`dsh-ch-qh ${quotesDown ? 'quotes-down' : ''}`}>
+      {lead}
       <button type="button" className="dsh-ch-qh-sym" onClick={onSymbolClick} aria-label={tt('chv2.pickSymbol')} tabIndex={onSymbolClick ? 0 : -1}>
         <SymbolLogo symbol={symbol} size={34} className="sym-ava" />
         <span className="dsh-ch-qh-id">

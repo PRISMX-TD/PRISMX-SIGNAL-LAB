@@ -55,7 +55,7 @@ import type { DrawLayerHandle } from '../components/charts/DrawLayer'
 import Toast from '../components/Toast'
 import Switch from '../components/lq/LqSwitch'
 import SymbolHeader from '../components/charts/SymbolHeader'
-import WatchlistPanel from '../components/charts/WatchlistPanel'
+import WatchlistPanel, { PanelIcon } from '../components/charts/WatchlistPanel'
 import AccountSummary from '../components/charts/AccountSummary'
 import OrderTicket from '../components/charts/OrderTicket'
 import PositionsDock from '../components/charts/PositionsDock'
@@ -394,6 +394,12 @@ export default function ChartsPage() {
   const isWide = useMediaQuery('(min-width: 1240px)')
   const coarse = useMediaQuery('(pointer: coarse)')
   const chMid = isDesktop && !isWide && !pro
+  // 2.0 宽屏可以把左边的行情栏收起来，图表往左铺开；记在账户偏好里，换设备也一样。
+  // 中宽与手机本来就没有这一栏，不受影响。/ On 2.0 wide screens the watchlist column folds away and the
+  // chart widens into it; kept in the account prefs. Mid widths and phones have no column anyway.
+  const wlFold = getPref<boolean>('chartv2', 'wlFold', false) === true
+  const wlFolded = isDesktop && isWide && !pro && wlFold
+  const toggleWlFold = useCallback(() => setPref('chartv2', 'wlFold', !wlFold), [setPref, wlFold])
   const chMidRef = useRef(chMid)
   chMidRef.current = chMid
   useBackToClose(sheet != null && !(chMid && sheet === 'trade'), () => setSheet(null))
@@ -1469,7 +1475,7 @@ export default function ChartsPage() {
   return (
     <ClassicCtx.Provider value={!pro}>
     <div
-      className={`term-shell ${pro ? `pt ${isDesktop ? 'pt-d' : 'pt-m'} ${proPrefs.focus && isDesktop ? 'pt-focus' : ''} ${proPrefs.widget && !(proPrefs.focus && isDesktop) ? 'has-panel' : ''}` : 'dsh-ch'}`}
+      className={`term-shell ${pro ? `pt ${isDesktop ? 'pt-d' : 'pt-m'} ${proPrefs.focus && isDesktop ? 'pt-focus' : ''} ${proPrefs.widget && !(proPrefs.focus && isDesktop) ? 'has-panel' : ''}` : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
       style={pro ? ({ '--pt-panel-w': `${proPrefs.panelW}px` } as React.CSSProperties) : undefined}
     >
       <h1 className="sr-only">{t('nav.charts')}</h1>
@@ -1509,7 +1515,7 @@ export default function ChartsPage() {
       )}
       {/* 左栏：自选（桌面常驻；手机从报价条的品种名点开抽屉）
           Left column: watchlist (desktop; on mobile it opens as a sheet from the quote strip) */}
-      {isDesktop && isWide && !pro && (
+      {isDesktop && isWide && !pro && !wlFold && (
         <aside className="term-col term-col-left">
           <WatchlistPanel
             className="flex min-h-0 flex-1 flex-col"
@@ -1518,6 +1524,7 @@ export default function ChartsPage() {
             onSelect={setActiveSymbol}
             digitsFor={digitsFor}
             quotesDown={wsDisconnected}
+            onFold={toggleWlFold}
           />
         </aside>
       )}
@@ -1535,6 +1542,11 @@ export default function ChartsPage() {
             quotesDown={wsDisconnected}
             onSymbolClick={chMid ? wlMenu.toggle : isDesktop ? undefined : openWatchlistSheet}
             onPro={() => setLayout('pro')}
+            lead={wlFolded ? (
+              <button type="button" className="dsh-ch-wlopen" onClick={toggleWlFold} aria-label={String(t('chv2.wlUnfold'))} data-tip={String(t('chv2.wlUnfold'))} aria-expanded="false">
+                <PanelIcon />
+              </button>
+            ) : undefined}
           />
         )}
 

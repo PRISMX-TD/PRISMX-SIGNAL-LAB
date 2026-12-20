@@ -2496,6 +2496,8 @@
     "tabCharts": "Biểu đồ"
   },
   "chv2": {
+    "wlFold": "Ẩn danh sách thị trường",
+    "wlUnfold": "Hiện danh sách thị trường",
     "strip": "Công cụ biểu đồ",
     "draw": "Vẽ",
     "setTip": "Cài đặt biểu đồ: đường vị thế, dữ liệu kinh tế, giao diện",

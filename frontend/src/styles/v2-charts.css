@@ -27,6 +27,8 @@
 /* ───────── 工作台 / the desk ───────── */
 @media (min-width: 1024px) {
   .term-shell.dsh-ch { grid-template-columns: 272px minmax(0, 1fr) 316px; column-gap: 12px; padding: 6px 24px 16px; background: transparent; }
+  /* 行情栏收起：只剩图表 + 快速下单两栏 / watchlist folded: chart + ticket only */
+  .term-shell.dsh-ch.wl-fold { grid-template-columns: minmax(0, 1fr) 316px; }
   .dsh-ch .term-col-left, .dsh-ch .term-col-right { border: 0; border-radius: 24px; background: var(--tile); overflow: hidden; }
   .dsh-ch .term-center { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 226px; min-width: 0; }
   .dsh-ch .term-center > * { min-width: 0; }   /* 226 = 12 间距 + 214 持仓 */
@@ -410,6 +412,13 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 /* ───────── 行情列表 / watchlist (.wl) ───────── */
 .dsh-chwl { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .dsh-chwl-h { display: flex; align-items: center; height: 30px; margin: 32px 12px 8px; padding: 0 4px 0 6px; font-size: 16px; font-weight: 500; }
+/* 标题一行：「行情」+ 右边的收起钮 / the title row: "Markets" + the fold button on the right */
+.dsh-chwl-hr { display: flex; align-items: center; gap: 8px; margin: 32px 12px 8px; }
+.dsh-chwl-hr > .dsh-chwl-h { flex: 1; min-width: 0; margin: 0; }
+.dsh-chwl-fold, .dsh-ch-wlopen { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); transition: background 0.15s, color 0.15s; }
+.dsh-chwl-fold:hover, .dsh-ch-wlopen:hover { background: var(--tile-2); color: var(--ink); }
+.dsh-chwl-fold:focus-visible, .dsh-ch-wlopen:focus-visible { outline: 2px solid var(--violet-hi); outline-offset: 2px; }
+.dsh-ch-wlopen { width: 36px; height: 36px; margin-left: 2px; margin-right: -8px; background: var(--tile-2); color: var(--ink-2); }
 .dsh-ch .dsh-chwl-q, .term-sheet .dsh-chwl-q { position: relative; display: flex; align-items: center; gap: 8px; flex: none; height: 40px; margin: 0 12px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--tile-2, #19191e); cursor: text; }
 .dsh-chwl-q:focus-within { box-shadow: inset 0 0 0 1.5px var(--violet-hi, #9284ff); }
 .dsh-ch .dsh-chwl-q svg, .term-sheet .dsh-chwl-q svg { position: static; flex: none; width: 16px; height: 16px; color: var(--ink-3); transform: none; }
@@ -439,6 +448,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 /* ───────── 宽屏 1240–1499：两侧收窄 / wide but not huge: narrower side columns ───────── */
 @media (min-width: 1240px) and (max-width: 1499px) {
   .term-shell.dsh-ch { grid-template-columns: 252px minmax(0, 1fr) 300px; }
+  .term-shell.dsh-ch.wl-fold { grid-template-columns: minmax(0, 1fr) 300px; }
   .dsh-ch-strip { max-width: calc(100% - 28px); }
   .dsh-ch-tl > span { display: none; }   /* 工具条只留图标，不然「更多」会被挤出去 */
 }
@@ -503,7 +513,8 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-chm-wl .dsh-chm-host { height: 727px; height: min(727px, calc(100vh - 24px)); }
 .dsh-chwl-pop { position: relative; display: flex; flex-direction: column; height: 100%; color: var(--ink); }
 .dsh-chwl-pop .dsh-chwl { flex: 1; min-height: 0; }
-.dsh-chwl-pop .dsh-chwl-h { margin: 24px 12px 8px; }
+.dsh-chwl-pop .dsh-chwl-h, .dsh-chwl-pop .dsh-chwl-hr { margin: 24px 12px 8px; }
+.dsh-chwl-pop .dsh-chwl-hr > .dsh-chwl-h { margin: 0; }
 .dsh-chwl-pop .dsh-chwl-x { position: absolute; top: 22px; right: 16px; margin: 0; }
 .dsh-chwl-pop .dsh-chwl-q { background: rgba(255, 255, 255, 0.08); }
 @media (hover: hover) { .dsh-chwl-pop .term-wr:hover { background: rgba(255, 255, 255, 0.06); } }

@@ -37,6 +37,16 @@ import { EMPTY } from '../../utils/format'
 import type { ChartDayRef } from '../../api/types'
 import { calcDayChange, fmtPct, useDayRefs, useDirColors } from './useDayChange'
 
+// 侧栏图标：一个窗框，左边一条竖栏 / a sidebar glyph: a frame with a left rail
+export function PanelIcon() {
+  return (
+    <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" />
+      <path d="M9.5 4.5v15" />
+    </svg>
+  )
+}
+
 interface Props {
   symbols: string[]
   active: string
@@ -45,13 +55,15 @@ interface Props {
   className?: string
   // WebSocket 断线：价格停在最后一跳，变灰并在列表上方说明。/ WebSocket lost: prices freeze; grey them and say so.
   quotesDown?: boolean
+  // 2.0 宽屏：标题右边的「收起行情栏」；不传就没有这颗钮 / 2.0 wide: the fold button beside the title
+  onFold?: () => void
 }
 
 // 2.0：46 × 22 的迷你走势，颜色跟日内涨跌（样稿 .wl-sp）/ 2.0: a 46 × 22 sparkline tinted by the day change
 const SPARK_W = 46
 const SPARK_H = 22
 
-export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, quotesDown = false, className = '' }: Props) {
+export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, quotesDown = false, className = '', onFold }: Props) {
   const { t } = useTranslation()
   // 跳价簿：挂载时先吃一次当前报价，之后全站报价 store 每更新一次就喂一次。簿只通知
   // 真正变了的那几个品种的行，面板本身不会因为跳价重渲染。
@@ -89,7 +101,14 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
 
   return (
     <div className={`term-col-inner dsh-chwl ${quotesDown ? 'quotes-down' : ''} ${className}`}>
-      <h2 className="dsh-chwl-h">{t('charts.watchlist.title')}</h2>
+      <div className="dsh-chwl-hr">
+        <h2 className="dsh-chwl-h">{t('charts.watchlist.title')}</h2>
+        {onFold && (
+          <button type="button" className="dsh-chwl-fold" onClick={onFold} aria-label={String(t('chv2.wlFold'))} data-tip={String(t('chv2.wlFold'))} aria-expanded="true">
+            <PanelIcon />
+          </button>
+        )}
+      </div>
       <label className="term-wls dsh-chwl-q">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="6.5" />
