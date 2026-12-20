@@ -807,6 +807,7 @@
       "colPnl": "Lãi/lỗ thả nổi",
       "colSwap": "Phí qua đêm",
       "mgPartial": "Đóng một phần",
+      "mgSlTp": "Cắt lỗ / Chốt lời",
       "mgAll": "Tất cả",
       "mgUnit": "lot",
       "mgLots": "Số lot cần đóng (tối đa {{max}})",

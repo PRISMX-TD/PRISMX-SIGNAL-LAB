@@ -807,6 +807,7 @@
       "colPnl": "Floating P&L",
       "colSwap": "Swap",
       "mgPartial": "Partial close",
+      "mgSlTp": "Stop loss & take profit",
       "mgAll": "All",
       "mgUnit": "lots",
       "mgLots": "Lots to close (up to {{max}})",

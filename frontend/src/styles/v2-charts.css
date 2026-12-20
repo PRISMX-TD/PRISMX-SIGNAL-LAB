@@ -307,7 +307,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
    and position rows gain a swap column. The action column has a fixed width so the head row
    (whose action cell is empty) lines up with the rows. */
 .dsh-dk .term-pr .term-pa { opacity: 1; }
-/* 管理行（样稿 pro.css 的 tr.mg / .mg-in）：左边部分平仓（四颗比例 + 自己输入手数 + 平掉），右边止损止盈 + 保存。
+/* 管理行（样稿 pro.css 的 tr.mg / .mg-in）：先止损止盈 + 保存，再部分平仓（四颗比例 + 自己输入手数 + 平掉）。
    The manage row (the sample's tr.mg): partial close on the left (four ratios + typed lots + close), SL / TP + save on the right. */
 .dsh-mg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; margin: 2px 0 6px; padding: 8px 10px 10px; border-radius: 14px; background: var(--tile-2); }
 .dsh-mg-p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--ink-2); }
@@ -372,6 +372,30 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-mg-in input { height: 38px; font-size: 16px; }
   .dsh-mg-lv .dsh-mg-in input { width: 100%; }
   .dsh-mg-go, .dsh-mg-ok { height: 40px; border-radius: 20px; }
+}
+/* 管理行两块（12-21，照样稿 charts.css）：止损止盈在前、部分平仓在后。电脑上一行左右排，「止损止盈」标题不出；
+   手机 / 平板上下两张小卡，各有一行标题：止损止盈两格并排（名字和盈亏估算在格子上方），部分平仓标题右边是手数，下面四颗比例，最后执行钮。
+   The two manage blocks: SL/TP first, then partial close. One row on desktop (no SL/TP heading); two small cards below 1024px. */
+.dsh-mg-sltp .dsh-mg-h { display: none; }
+@media (max-width: 1023px) {
+  .dsh-mg { display: grid; gap: 10px; padding: 0; background: none; }
+  .dsh-mg-p { display: grid; width: auto; gap: 10px; padding: 12px; border-radius: 18px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+  .dsh-mg-h, .dsh-mg-sltp .dsh-mg-h { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .dsh-mg-sltp { grid-template-columns: 1fr 1fr; }
+  .dsh-mg-sltp .dsh-mg-h, .dsh-mg-sltp .dsh-mg-ok { grid-column: 1 / -1; }
+  .dsh-mg-sltp .dsh-mg-lv { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "k o" "i i"; align-items: baseline; gap: 6px 8px; flex: none; min-width: 0; }
+  .dsh-mg-sltp .dsh-mg-lv > .dsh-mg-k { grid-area: k; }
+  .dsh-mg-sltp .dsh-mg-lv small { grid-area: o; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dsh-mg-sltp .dsh-mg-lv .dsh-mg-in { grid-area: i; height: 42px; border-radius: 13px; }
+  .dsh-mg-sltp .dsh-mg-lv .dsh-mg-in input { height: 42px; text-align: left; }
+  .dsh-mg-part { grid-template-columns: 1fr auto; align-items: center; }
+  .dsh-mg-part > .dsh-mg-k { grid-column: 1; grid-row: 1; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .dsh-mg-part .dsh-mg-lots { grid-column: 2; grid-row: 1; height: 34px; }
+  .dsh-mg-part .dsh-mg-lots input { height: 34px; }
+  .dsh-mg-part .dsh-mg-c { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .dsh-mg-part .dsh-mg-c button { width: 100%; padding: 0; }
+  .dsh-mg-part .dsh-mg-go { grid-column: 1 / -1; grid-row: 3; }
+  .dsh-mg-warn { padding: 0 4px; }
 }
 @media (min-width: 1024px) {
   .dsh-dk .term-pr:not(.pend) { grid-template-columns: minmax(158px, 1.4fr) repeat(5, minmax(0, 1fr)) minmax(0, 1fr) 136px; }
@@ -738,3 +762,18 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-ot-slide .slide-track.dragging .slide-knob-face { background: rgba(92, 40, 240, 0.72); }   /* 按住时颜色变淡，像样稿那颗透镜 / lighter while held, like the sample's lens */
 .dsh-ot-slide .slide-knob:disabled .slide-knob-face { background: #3a3a44; box-shadow: none; }
 .dsh-ot-slide .slide-knob:disabled { cursor: not-allowed; }
+
+/* 手机工具条的「指标」（12-21）：只有一个图标很多人认不出，改成图标 + 「指标」两个字、带一层底色，一眼看得出是按钮；
+   开着几个指标看图上「指标 n」那颗。为了放得下，周期再少显示一个（5m，点周期旁的小箭头还能选）。
+   Phone toolbar Indicators: icon plus the word on a light fill so people recognise it; one fewer interval chip makes room. */
+@media (max-width: 1023px) {
+  .dsh-ch-strip .dsh-ch-tl.dsh-ch-tl-ind { gap: 4px; padding: 0 9px 0 7px; background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+  .dsh-ch-strip .dsh-ch-tl.dsh-ch-tl-ind > span { display: inline; font-size: 13px; font-weight: 500; color: var(--ink); }
+}
+@media (max-width: 767px) {
+  .dsh-ch-strip .term-tf button:nth-of-type(2) { display: none; }
+}
+@media (max-width: 374px) {   /* 更窄的手机（360 宽）：「指标」只留两个字，整条照样放得下「更多」 */
+  .dsh-ch-strip .dsh-ch-tl.dsh-ch-tl-ind { padding: 0 9px; }
+  .dsh-ch-strip .dsh-ch-tl.dsh-ch-tl-ind > svg { display: none; }
+}

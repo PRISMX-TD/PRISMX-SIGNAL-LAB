@@ -618,3 +618,29 @@
   html.v2-tb-min .dsh-lf-bar-t small, html.v2-tb-min .dsh-lf-bar .dsh-lbx-seg { display: none; }
 }
 html.lq-calm .dsh-lf-bar { transition: none; }
+
+/* 手机排行榜（12-21，照样稿 arena-lb-v.css）：一打开就能看到前三名，不再只看到冠军。冠军改成横卡：勋章在左，名字、收益率在右，
+   本期 / 账户 / 领先亚军一行在下，「看主页」在右上；亚军季军勋章缩小并排。
+   Phone leaderboard: the top three fit the first screen. The champion becomes a wide card (medal left, name and return right,
+   stats row below, profile button top right); runner-up medals shrink. */
+@media (max-width: 600px) {
+  .dsh-lf-pod { gap: 12px 10px; }
+  .dsh-lf-pc.dsh-k1 { --m: 104px; --h: 0px; display: block; align-self: stretch; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-pm { position: absolute; left: 12px; top: 12px; margin: 0; z-index: 2; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-pm::before { display: none; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-pd { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: start; column-gap: 0; min-height: 128px; padding: 16px; border-radius: 22px; text-align: left; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-pd > * { grid-column: 1 / -1; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-pk { grid-column: 2; grid-row: 1; align-self: center; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-go { grid-column: 2; grid-row: 1; justify-self: end; margin: -4px 0 0; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-cn { grid-column: 2; justify-content: flex-start; margin: 8px 0 0; font-size: 20px; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-cs { grid-column: 2; justify-self: start; margin-top: 10px; font-size: 34px; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-cg { grid-column: 2; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-cf { justify-content: space-between; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-cf li { flex: 1; padding: 0 10px; } .dsh-lf-pc.dsh-k1 .dsh-lf-cf li:first-child { padding-left: 0; }
+  .dsh-lf-pc.dsh-k1 .dsh-lf-pd::after { left: 8%; right: 50%; }
+  .dsh-lf-pc.dsh-k2 { --m: 84px; --h: 0px; } .dsh-lf-pc.dsh-k3 { --m: 80px; --h: 0px; }
+  .dsh-lf-pc:not(.dsh-k1) .dsh-lf-pd { padding: 18px 8px 14px; }
+  .dsh-lf-pc:not(.dsh-k1) .dsh-lf-cn { margin: 6px 0 2px; }
+  .dsh-lf-cs { margin-top: 8px; }
+  .dsh-lf-bot { padding-top: 12px; }
+}

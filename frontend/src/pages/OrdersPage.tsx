@@ -48,7 +48,6 @@ import type { PositionRow } from '../components/ClosedTradesList'
 import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
 import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard } from '../components/share/cardData'
 import Risk2 from '../components/tr2/Risk2'
-import LogTop2 from '../components/tr2/LogTop2'
 import OnboardingCard from '../components/OnboardingCard'
 import { usePartnerBroker } from '../components/PartnerBrokerCard'
 import { readStorage, writeStorage } from '../utils/safeStorage'
@@ -876,8 +875,6 @@ export default function OrdersPage() {
 
       {tab === 'activity' && (
         <>
-          {/* 近 7 天的指令统计 + 每条一根回执柱（样稿 .lg-top）/ last-7-days stats and receipt bars */}
-          {!dateFilterActive && <LogTop2 orders={baseOrders} />}
           {/* 筛选条：状态芯片（带计数）+ 品种 + 日期区间 / filter bar */}
           <div className="ord-tb dsh-lg-tb">
             <div className="ord-chips" role="tablist" aria-label={t('orders.filterStatus')} onKeyDown={onRovingKeyDown}>

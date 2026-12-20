@@ -104,6 +104,10 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
 
 const FUND_V: Record<FundBias, number | null> = { strong_bull: 1, bull: 0.5, neutral: 0, bear: -0.5, strong_bear: -1, insufficient: null }
 
+// 方向一律五档：强烈看空 / 看空 / 中性 / 看多 / 强烈看多（v 在 −1…1）/ one five-step scale everywhere
+const LV = ['strongBear', 'bear', 'wait', 'bull', 'strongBull'] as const
+const lvOf = (v: number) => (v >= 0.6 ? 4 : v > 0.06 ? 3 : v >= -0.06 ? 2 : v > -0.6 ? 1 : 0)
+
 export interface Factor { k: string; label: string; v: number | null; dir: number; text: string; note?: string }
 
 // 四项依据各给一个 −1…1 的分数，平均以后定结论；和样稿 demo.js 的 factors / confluence 是同一套算法。
@@ -125,10 +129,10 @@ export function useFactors({ trend, tech, senti, fund, showFund }: {
         ? { k: 'trend', label: t('dash2.why.trend'), v: (up - dn) / N, dir: 0, text: up === dn ? t('dash2.why.even', { n: up }) : up > dn ? t('dash2.why.upN', { n: up, t: N }) : t('dash2.why.downN', { n: dn, t: N }) }
         : { k: 'trend', label: t('dash2.why.trend'), v: null, dir: 0, text: t('dash2.why.noData') },
       tech?.all != null && tech.band != null
-        ? { k: 'tech', label: t('dash2.why.tech'), v: tech.all, dir: 0, text: t(`dash2.why.tech${tech.band}`), note: t('dash2.why.techNote', { b: tech.counts.all.buy, n: tech.counts.all.neutral, s: tech.counts.all.sell }) }
+        ? { k: 'tech', label: t('dash2.why.tech'), v: tech.all, dir: 0, text: t(`dash2.why.${LV[tech.band]}`), note: t('dash2.why.techNote', { b: tech.counts.all.buy, n: tech.counts.all.neutral, s: tech.counts.all.sell }) }
         : { k: 'tech', label: t('dash2.why.tech'), v: null, dir: 0, text: t('dash2.why.noData') },
       senti
-        ? { k: 'senti', label: t('dash2.why.senti'), v: (senti.longPct - 50) / 50, dir: 0, text: senti.longPct >= 50 ? t('dash2.why.sentiLong', { p: Math.round(senti.longPct) }) : t('dash2.why.sentiShort', { p: Math.round(senti.shortPct) }) }
+        ? { k: 'senti', label: t('dash2.why.senti'), v: (senti.longPct - 50) / 50, dir: 0, text: `${Math.round(senti.longPct >= 50 ? senti.longPct : senti.shortPct)}% ${t(`dash2.why.${LV[lvOf((senti.longPct - 50) / 50)]}`)}` }
         : { k: 'senti', label: t('dash2.why.senti'), v: null, dir: 0, text: t('dash2.why.noData') },
     ]
     // 基本面目前只对管理员开放：别人看不到这一项，也不参与结论 / admins only for now
@@ -136,7 +140,7 @@ export function useFactors({ trend, tech, senti, fund, showFund }: {
       const b = fund != null ? FUND_V[fund] : null
       list.push(b == null
         ? { k: 'fund', label: t('dash2.why.fund'), v: null, dir: 0, text: t('dash2.why.noData') }
-        : { k: 'fund', label: t('dash2.why.fund'), v: b * 0.6, dir: 0, text: b > 0 ? t('dash2.why.fundBull') : b < 0 ? t('dash2.why.fundBear') : t('dash2.why.fundFlat') })
+        : { k: 'fund', label: t('dash2.why.fund'), v: b * 0.6, dir: 0, text: t(`dash2.why.${LV[lvOf(b * 0.6)]}`) })
     }
     for (const f of list) f.dir = f.v == null ? 0 : f.v > 0.06 ? 1 : f.v < -0.06 ? -1 : 0
     const have = list.filter((f) => f.v != null)

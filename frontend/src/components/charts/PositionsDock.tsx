@@ -684,8 +684,8 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                     </div>
                   </div>
                   {isOpen && v2 && (() => {
-                    // 2.0 管理行（照样稿 mgRow）：左边部分平仓 = 25 / 50 / 75 / 全部 四颗 + 自己输入手数 + 平掉按钮（带
-                    // 这几手的浮动盈亏）；右边止损 / 止盈输入，后面是打到那里的盈亏估算，改了才能保存。
+                    // 2.0 管理行（照样稿 mgRow）：先止损 / 止盈输入，后面是打到那里的盈亏估算，改了才能保存；再部分平仓 = 25 / 50 / 75 / 全部
+                    // 四颗 + 自己输入手数 + 平掉按钮（带这几手的浮动盈亏）。
                     // 平仓照旧走确认队列，清掉已有止损止盈照旧先问。
                     // The 2.0 manage row (the sample's mgRow): partial close as 25 / 50 / 75 / all chips plus a typed
                     // lot size and a close button carrying those lots' floating P&L; SL / TP inputs with the P&L at
@@ -703,7 +703,39 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                     const pctOn = (pct: number) => !volBad && Math.abs(volNum - pctLots(p, pct)) < 1e-9
                     return (
                       <div className="dsh-mg">
-                        <div className="dsh-mg-p">
+                        {/* 止损止盈在前、部分平仓在后（12-21）/ SL·TP first, then partial close */}
+                        <div className="dsh-mg-p dsh-mg-sltp">
+                          <span className="dsh-mg-k dsh-mg-h">{t('charts.dock.mgSlTp')}</span>
+                          <label className={`dsh-mg-lv ${slBad ? 'bad' : ''}`}>
+                            <span className="dsh-mg-k">{t('charts.ticket.sl')}</span>
+                            <span className="dsh-mg-in">
+                              <input value={form.sl} inputMode="decimal" autoComplete="off" placeholder={String(t('charts.dock.mgNone'))}
+                                aria-label={String(t('charts.ticket.sl'))}
+                                onChange={(e) => setForm((f) => ({ ...f, sl: e.target.value.replace(/[^0-9.]/g, '') }))} />
+                            </span>
+                            <small className={`num ${slAt == null ? '' : slAt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{slAt == null ? '' : usd(slAt)}</small>
+                          </label>
+                          <label className={`dsh-mg-lv ${tpBad ? 'bad' : ''}`}>
+                            <span className="dsh-mg-k">{t('charts.ticket.tp')}</span>
+                            <span className="dsh-mg-in">
+                              <input value={form.tp} inputMode="decimal" autoComplete="off" placeholder={String(t('charts.dock.mgNone'))}
+                                aria-label={String(t('charts.ticket.tp'))}
+                                onChange={(e) => setForm((f) => ({ ...f, tp: e.target.value.replace(/[^0-9.]/g, '') }))} />
+                            </span>
+                            <small className={`num ${tpAt == null ? '' : tpAt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{tpAt == null ? '' : usd(tpAt)}</small>
+                          </label>
+                          <button
+                            type="button"
+                            className="dsh-mg-ok"
+                            disabled={busy || slBad || tpBad || unchanged}
+                            onClick={() => (wouldClear
+                              ? setPending({ kind: 'clearSlTp', position: p, sl: modSl, tp: modTp })
+                              : modifyPosition(p, modSl, modTp))}
+                          >
+                            {t('charts.dock.mgSave')}
+                          </button>
+                        </div>
+                        <div className="dsh-mg-p dsh-mg-part">
                           <span className="dsh-mg-k">{t('charts.dock.mgPartial')}</span>
                           <div className="dsh-mg-c" role="group" aria-label={String(t('charts.dock.mgPartial'))}>
                             {[25, 50, 75, 100].map((pct) => (
@@ -732,36 +764,6 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                           </label>
                           <button type="button" className="dsh-mg-go" disabled={busy || volBad} onClick={() => setPending({ kind: 'partial', position: p, volume: volNum })}>
                             {volBad ? t('charts.dock.closeLots', { lots: '' }) : <>{t('charts.dock.closeLots', { lots: volNum })}<span className="num"> · {usd(p.profit * volNum / p.volume)}</span></>}
-                          </button>
-                        </div>
-                        <div className="dsh-mg-p">
-                          <label className={`dsh-mg-lv ${slBad ? 'bad' : ''}`}>
-                            <span className="dsh-mg-k">{t('charts.ticket.sl')}</span>
-                            <span className="dsh-mg-in">
-                              <input value={form.sl} inputMode="decimal" autoComplete="off" placeholder={String(t('charts.dock.mgNone'))}
-                                aria-label={String(t('charts.ticket.sl'))}
-                                onChange={(e) => setForm((f) => ({ ...f, sl: e.target.value.replace(/[^0-9.]/g, '') }))} />
-                            </span>
-                            <small className={`num ${slAt == null ? '' : slAt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{slAt == null ? '' : usd(slAt)}</small>
-                          </label>
-                          <label className={`dsh-mg-lv ${tpBad ? 'bad' : ''}`}>
-                            <span className="dsh-mg-k">{t('charts.ticket.tp')}</span>
-                            <span className="dsh-mg-in">
-                              <input value={form.tp} inputMode="decimal" autoComplete="off" placeholder={String(t('charts.dock.mgNone'))}
-                                aria-label={String(t('charts.ticket.tp'))}
-                                onChange={(e) => setForm((f) => ({ ...f, tp: e.target.value.replace(/[^0-9.]/g, '') }))} />
-                            </span>
-                            <small className={`num ${tpAt == null ? '' : tpAt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{tpAt == null ? '' : usd(tpAt)}</small>
-                          </label>
-                          <button
-                            type="button"
-                            className="dsh-mg-ok"
-                            disabled={busy || slBad || tpBad || unchanged}
-                            onClick={() => (wouldClear
-                              ? setPending({ kind: 'clearSlTp', position: p, sl: modSl, tp: modTp })
-                              : modifyPosition(p, modSl, modTp))}
-                          >
-                            {t('charts.dock.mgSave')}
                           </button>
                         </div>
                         {(slBad || tpBad) && <span className="dsh-mg-warn">{t('charts.dock.slTpWrong')}</span>}

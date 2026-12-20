@@ -26,12 +26,12 @@
    高于 / 低于预期用三角形和文字，也不上红绿：失业率「高于预期」是坏消息。只有利多 / 利空用红绿。
    Impact = three bars, grey / pale amber / amber; above / below use triangles and words, never red / green.
    ══════════════════════════════════════════════════════════════════════════ */
-.dsh-fc, .dsh-fc-dlg { --fc-amber: var(--warn); --fc-amber-2: rgba(232, 161, 58, 0.62); --fc-grey: rgba(235, 235, 245, 0.34); }
+.dsh-fc, .dsh-fc-dlg { --fc-amber: var(--warn); --fc-amber-2: rgba(232, 161, 58, 0.62); --fc-grey: rgba(235, 235, 245, 0.34); --fc-imp3: #ff5a4e; --fc-imp2: #ff9838; --fc-imp1: #f4cd45; }   /* 影响：高红、中橙、低黄（12-21）/ impact: high red, medium orange, low yellow */
 .dsh-fc .dsh-imp, .dsh-fc-dlg .dsh-imp { height: 12px; flex: none; }
 .dsh-fc .dsh-imp i:nth-child(3), .dsh-fc-dlg .dsh-imp i:nth-child(3) { height: 12px; }
-.dsh-imp.dsh-fc-l1 i.dsh-on { background: var(--fc-grey); }
-.dsh-imp.dsh-fc-l2 i.dsh-on { background: var(--fc-amber-2); }
-.dsh-imp.dsh-fc-l3 i.dsh-on { background: var(--fc-amber); }
+.dsh-imp.dsh-fc-l1 i.dsh-on { background: var(--fc-imp1); }
+.dsh-imp.dsh-fc-l2 i.dsh-on { background: var(--fc-imp2); }
+.dsh-imp.dsh-fc-l3 i.dsh-on { background: var(--fc-imp3); }
 .dsh-fc-tri { display: inline-block; width: 10px; height: 10px; margin-left: 6px; vertical-align: -0.5px; fill: var(--ink-2); flex: none; }
 .dsh-fc-tri.dsh-fc-t-inline { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linecap: round; }
 .dsh-fc-you { display: inline-flex; align-items: center; flex: none; height: 20px; padding: 0 7px; border-radius: 7px; background: rgba(146, 132, 255, 0.22); color: #c8c0ff; font-size: 12px; font-style: normal; }
@@ -65,10 +65,10 @@
 .dsh-fc-mow .dsh-out { color: var(--ink-3); }
 .dsh-fc-mow .dsh-today { color: #0b0b0e; font-weight: 600; }
 .dsh-fc-mow .dsh-today::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #f5f5f7; }
-.dsh-fc-mow .dsh-hi::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--fc-amber); }
+.dsh-fc-mow .dsh-hi::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--fc-imp3); }
 .dsh-fc-mow .dsh-today.dsh-hi::after { bottom: -2px; }
 .dsh-fc-mon { display: flex; align-items: center; gap: 7px; margin: 8px 0 0 10px; font-size: 12px; color: var(--ink-3); }
-.dsh-fc-mon i { width: 4px; height: 4px; border-radius: 50%; background: var(--fc-amber); }
+.dsh-fc-mon i { width: 4px; height: 4px; border-radius: 50%; background: var(--fc-imp3); }
 
 .dsh-fc-week { display: flex; flex-direction: column; min-width: 0; }
 .dsh-fc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
@@ -105,9 +105,9 @@
 .dsh-fc-pc:first-child { border-left-color: transparent; }
 .dsh-fc-pc.dsh-today { background-color: rgba(255, 255, 255, 0.028); border-radius: 12px 12px 0 0; }
 .dsh-fc-b { position: absolute; bottom: 1px; width: 4px; margin-left: -2px; border-radius: 2px 2px 0 0; transform-origin: 50% 100%; transition: transform 0.2s var(--ease-out), opacity 0.2s; }
-.dsh-fc-b.dsh-fc-l1 { height: 16px; background: var(--fc-grey); }
-.dsh-fc-b.dsh-fc-l2 { height: 38px; background: var(--fc-amber-2); }
-.dsh-fc-b.dsh-fc-l3 { height: 66px; background: var(--fc-amber); }
+.dsh-fc-b.dsh-fc-l1 { height: 16px; background: var(--fc-imp1); }
+.dsh-fc-b.dsh-fc-l2 { height: 38px; background: var(--fc-imp2); }
+.dsh-fc-b.dsh-fc-l3 { height: 66px; background: var(--fc-imp3); }
 .dsh-fc-b.dsh-done { opacity: 0.42; }
 .dsh-fc-b.dsh-off { opacity: 0.08; }
 .dsh-fc-b.dsh-sel { opacity: 1; }

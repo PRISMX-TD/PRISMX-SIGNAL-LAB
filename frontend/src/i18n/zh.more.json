@@ -807,6 +807,7 @@
       "colPnl": "浮动盈亏",
       "colSwap": "隔夜利息",
       "mgPartial": "部分平仓",
+      "mgSlTp": "止损止盈",
       "mgAll": "全部",
       "mgUnit": "手",
       "mgLots": "平掉的手数（最多 {{max}}）",

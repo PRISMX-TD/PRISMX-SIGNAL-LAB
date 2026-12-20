@@ -181,7 +181,7 @@ export default function ChStrip({
         <span className="dsh-ch-tl-sep" aria-hidden="true" />
         <TypeMenu value={chartType} onChange={onChartType} />
         {layoutMenu}
-        <button type="button" className="dsh-ch-tl" onClick={onIndicators} aria-haspopup="dialog" aria-label={String(t('charts.indicators.button'))}>
+        <button type="button" className="dsh-ch-tl dsh-ch-tl-ind" onClick={onIndicators} aria-haspopup="dialog" aria-label={String(t('charts.indicators.button'))}>
           {ICO.ind}<span>{t('charts.indicators.short')}</span>{indCount > 0 && <b className="dsh-ch-tl-n num">{indCount}</b>}
         </button>
         {!phone && (
