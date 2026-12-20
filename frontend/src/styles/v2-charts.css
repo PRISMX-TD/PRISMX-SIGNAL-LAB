@@ -651,9 +651,6 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-ch-strip-in { gap: 0; padding: 0 4px; }
   .dsh-ch-tl-sep { margin: 0 4px; }
   .dsh-ch-strip .term-tf button { min-width: 32px; height: 32px; padding: 0 7px; }
-  /* 手机上 30m 和第八个周期让位（样稿藏 30m、1W），都还在周期菜单里 / 30m and the 8th interval stay in the menu */
-  /* 透镜块是 .term-tf 的第一个子元素（<i>），所以按 button 计数 / the lens <i> is the first child, so count buttons */
-  .dsh-ch-strip .term-tf button:nth-of-type(4), .dsh-ch-strip .term-tf button:nth-of-type(8) { display: none; }
   .dsh-ch-tl, .dsh-ch-strip .term-tool-btn { height: 32px; padding: 0 8px; }
   /* 产品比样稿多一颗「更多周期」小箭头：其余几处各收一点，整条还是一屏放得下，「更多」不被挤出去
      The product adds the interval chevron, so trim a little elsewhere to keep More on screen */
@@ -764,16 +761,30 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-ot-slide .slide-knob:disabled { cursor: not-allowed; }
 
 /* 手机工具条的「指标」（12-21）：只有一个图标很多人认不出，改成图标 + 「指标」两个字、带一层底色，一眼看得出是按钮；
-   开着几个指标看图上「指标 n」那颗。为了放得下，周期再少显示一个（5m，点周期旁的小箭头还能选）。
-   Phone toolbar Indicators: icon plus the word on a light fill so people recognise it; one fewer interval chip makes room. */
+   开着几个指标看图上「指标 n」那颗。
+   Phone toolbar Indicators: icon plus the word on a light fill so people recognise it. */
 @media (max-width: 1023px) {
   .dsh-ch-strip .dsh-ch-tl.dsh-ch-tl-ind { gap: 4px; padding: 0 9px 0 7px; background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
   .dsh-ch-strip .dsh-ch-tl.dsh-ch-tl-ind > span { display: inline; font-size: 13px; font-weight: 500; color: var(--ink); }
 }
-@media (max-width: 767px) {
-  .dsh-ch-strip .term-tf button:nth-of-type(2) { display: none; }
-}
 @media (max-width: 374px) {   /* 更窄的手机（360 宽）：「指标」只留两个字，整条照样放得下「更多」 */
   .dsh-ch-strip .dsh-ch-tl.dsh-ch-tl-ind { padding: 0 9px; }
   .dsh-ch-strip .dsh-ch-tl.dsh-ch-tl-ind > svg { display: none; }
+}
+
+/* 周期窗口（12-21）：电脑上就是一段普通的周期按钮。手机 / 平板上工具条分两边——左边这个窗口占掉剩下的宽度，收藏的周期多了
+   超出的部分藏起来、左右拖着看（触屏横划；透镜那条轨道把横向手势让给窗口）；两头还有没露出来的周期时边上淡出一截。
+   右边类型、指标、更多不跟着动，永远在屏幕里。所有收藏的周期都留着，不再按位置藏掉几颗。
+   The interval window: plain on desktop. Below 1024 it takes the leftover width and scrolls sideways when favourites
+   overflow (edges fade while more hide past them); type, indicators and more stay fixed on the right. */
+.dsh-ch-tfs { display: flex; flex: none; min-width: 0; }
+@media (max-width: 1023px) {
+  .dsh-ch-strip-in { overflow: visible; }
+  .dsh-ch-tfs { --fl: 1; --fr: 1; flex: 1 1 auto; margin: -4px 0; padding: 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, var(--fl)) 0, #000 22px, #000 calc(100% - 22px), rgba(0, 0, 0, var(--fr)) 100%);
+            mask-image: linear-gradient(90deg, rgba(0, 0, 0, var(--fl)) 0, #000 22px, #000 calc(100% - 22px), rgba(0, 0, 0, var(--fr)) 100%); }
+  .dsh-ch-tfs::-webkit-scrollbar { display: none; }
+  .dsh-ch-tfs.is-l { --fl: 0; } .dsh-ch-tfs.is-r { --fr: 0; }
+  .dsh-ch-tfs .term-tf { flex: none; touch-action: pan-x; }
+  .dsh-ch-strip-in > :not(.dsh-ch-tfs) { flex: none; }
 }

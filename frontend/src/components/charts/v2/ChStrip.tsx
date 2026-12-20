@@ -173,10 +173,47 @@ export default function ChStrip({
     LQ.lens(tf, { items: 'button', bar: strip, growX: 4, growY: 4, barGrow: 3 })
   }, [])
 
+  // 手机（< 1024）上工具条分两边：左边周期放在一个能左右拖的窗口里，收藏多了不再把「指标」「更多」挤出去；右边类型、指标、更多固定不动。
+  // 两头还有没露出来的周期时边上淡出一截（is-l / is-r）；换了周期就把选中那颗滚到看得见的地方。
+  // On phones the strip splits: intervals scroll sideways in their own window, the tools stay put. Edges fade while
+  // more intervals hide past them; a newly picked interval scrolls into view.
+  const tfs = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = tfs.current
+    if (!el) return
+    const edge = () => {
+      const max = el.scrollWidth - el.clientWidth
+      el.classList.toggle('is-l', el.scrollLeft > 2)
+      el.classList.toggle('is-r', el.scrollLeft < max - 2)
+    }
+    edge()
+    el.addEventListener('scroll', edge, { passive: true })
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(edge) : null
+    ro?.observe(el)
+    return () => { el.removeEventListener('scroll', edge); ro?.disconnect() }
+  }, [])
+  const shown = useRef(false)
+  useEffect(() => {
+    // 等这一帧排好版再量（刚挂上时字体、透镜还没就位）；第一次直接跳到位，之后换周期才平滑滚
+    const id = requestAnimationFrame(() => {
+      const el = tfs.current
+      const on = el?.querySelector<HTMLElement>('button[aria-selected="true"], button[aria-pressed="true"]')
+      if (!el || !on || el.scrollWidth <= el.clientWidth) return
+      const l = on.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft, r = l + on.offsetWidth, pad = 28
+      const behavior: ScrollBehavior = shown.current ? 'smooth' : 'auto'
+      shown.current = true
+      if (l - pad < el.scrollLeft) el.scrollTo({ left: Math.max(0, l - pad), behavior })
+      else if (r + pad > el.scrollLeft + el.clientWidth) el.scrollTo({ left: r + pad - el.clientWidth, behavior })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [interval, favIntervals])
+
   return (
     <div ref={root} className="dsh-ch-strip gl" role="toolbar" aria-label={String(t('chv2.strip'))}>
       <div className="dsh-ch-strip-in">
-        <IntervalSeg value={interval} onChange={onInterval} codes={favIntervals} />
+        <div ref={tfs} className="dsh-ch-tfs">
+          <IntervalSeg value={interval} onChange={onInterval} codes={favIntervals} />
+        </div>
         <IvMenu value={interval} onChange={onInterval} favorites={favIntervals} onFavorites={onFavIntervals} />
         <span className="dsh-ch-tl-sep" aria-hidden="true" />
         <TypeMenu value={chartType} onChange={onChartType} />

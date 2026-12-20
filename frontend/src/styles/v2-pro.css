@@ -395,3 +395,5 @@ html.is-pro .pt-cmd-tx small { font: 400 11px var(--font-sans); color: rgba(255,
   .term-shell.pt .pt-drawbar { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (min-width: 1024px) { .dsh-pt-go { display: none; } }
+/* 左上角的 logo（12-21）：不要玻璃底，只留 logo 和小箭头；悬停、展开时才出一层浅底 / the brand button has no pill at rest */
+.dsh-pt-g.dsh-pt-gid { padding: 0; background: none; }

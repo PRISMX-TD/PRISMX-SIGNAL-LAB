@@ -1073,16 +1073,17 @@ export default function ChartsPage() {
   const moreRows: MoreRow[] = [
     // 样稿：「图表设置」排第一，桌面工具条上的齿轮是它的快捷方式 / the sample lists chart settings first
     { id: 'set', icon: ICO.gear, title: L('charts.settings.title'), sub: L('chv2.more.setSub'), onClick: () => setChartSetOpen(true) },
-    { id: 'pro', icon: <Ic n="layers" />, title: L('charts.pro.enter'), sub: L('chv2.more.proSub'), onClick: () => setLayout('pro') },
     { id: 'draw', icon: ICO.pen, title: L(railOn ? 'chv2.more.drawOff' : 'chv2.more.drawOn'), sub: L('chv2.more.drawSub'), onClick: () => setRailOn(!railOn) },
     { id: 'reset', icon: <Ic n="target" />, title: L('chv2.more.reset'), sub: L('chv2.more.resetSub'), onClick: resetView },
-    { id: 'alerts', icon: ICO.bell, title: L('charts.alert.manager'), sub: L('chv2.more.alertSub'), badge: activeAlertCount, onClick: () => setAlertMgrOpen(true) },
     { id: 'pos', icon: <Ic n="eye" />, title: L('chv2.more.pos'), sub: L('charts.settings.positionsHint'), pressed: showPositions, onClick: () => setShowPositions((v) => !v) },
     { id: 'shot', icon: ICO.cam, title: L('charts.shot.save'), sub: 'Ctrl + Alt + S', onClick: () => { void takeShot('save') } },
     ...(!isDesktop ? [
       { id: 'data', icon: ICO.data, title: L('charts.pro.w.data'), onClick: () => setSheet('data') },
       { id: 'fs', icon: ICO.full, title: L('charts.fullscreen.enter'), onClick: enterFullscreen },
     ] : []),
+    // 经典版「更多」只留常用的（12-21）：警报、对比、回放去专业版终端里用；专业版终端排最后 / classic More keeps the everyday rows; alerts,
+    // compare and replay live in the pro terminal, which is listed last
+    { id: 'pro', icon: <Ic n="layers" />, title: L('charts.pro.enter'), sub: L('chv2.more.proSub'), onClick: () => setLayout('pro') },
   ]
   const classicStrip = (
     <ChStrip
@@ -1099,7 +1100,6 @@ export default function ChartsPage() {
       onRail={() => setRailOn(!railOn)}
       onSettings={() => setChartSetOpen(true)}
       more={moreRows}
-      extraMore={<>{compareBtn('dsh-chm-row dsh-chm-rowx', true)}{replayBtn('dsh-chm-row dsh-chm-rowx', true)}</>}
       dot={replayOn || activeCompare.length > 0}
       phone={!isDesktop}
     />

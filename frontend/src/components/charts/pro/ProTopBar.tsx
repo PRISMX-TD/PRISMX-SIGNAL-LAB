@@ -102,7 +102,7 @@ export default function ProTopBar(p: Props) {
   // indicators · alerts …… search ┊ settings · screenshot · focus · fullscreen ┊ classic. No live price up here.
   return (
     <header className="pt-top dsh-pt-top">
-      <div className="dsh-pt-g dsh-pt-gid" {...GLASS}>
+      <div className="dsh-pt-g dsh-pt-gid">
         <AppMenu onLayout={p.onLayout} onKeys={p.onKeys} />
       </div>
       <div className="dsh-pt-g dsh-pt-gs" {...GLASS}>
@@ -165,7 +165,7 @@ function MobileBar(p: Props & { ivOptions: { value: string; label: string }[] })
   return (
     <header className="pt-top pt-top--m dsh-pt-top dsh-pt-topm">
       <div className="pt-top-row dsh-pt-row">
-        <div className="dsh-pt-g dsh-pt-gid" {...GLASS}>
+        <div className="dsh-pt-g dsh-pt-gid">
           <AppMenu onLayout={p.onLayout} onKeys={null} />
         </div>
         <div className="dsh-pt-g dsh-pt-gs" {...GLASS}>

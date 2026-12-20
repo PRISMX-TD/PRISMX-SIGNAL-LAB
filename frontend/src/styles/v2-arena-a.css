@@ -644,3 +644,7 @@ html.lq-calm .dsh-lf-bar { transition: none; }
   .dsh-lf-cs { margin-top: 8px; }
   .dsh-lf-bot { padding-top: 12px; }
 }
+/* 手机排行榜（12-21）：本期名单排在「我的名次」卡前面——先看榜上是谁，再看自己 / phone: the roster comes before my-rank card */
+@media (max-width: 767px) {
+  .dsh-lf-main > .dsh-lf-race { order: -1; }
+}
