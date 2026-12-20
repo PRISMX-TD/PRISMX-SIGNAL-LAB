@@ -34,6 +34,8 @@ import Ic from '../dash2/Ic'
 import LqSlider from '../lq/LqSlider'
 import SigKChart, { K_TFS, type KLevels, type KTf } from '../sig2/SigKChart'
 import { nextOf } from './Risk2'
+import { GrowBody, useGrow } from '../dash2/Grow'
+import { ShellIc } from '../dash2/Shell'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 type Toast = (msg: string, kind?: 'success' | 'error' | 'info') => void
@@ -256,8 +258,8 @@ function useFold(out: boolean) {
   return ref
 }
 
-const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, fresh, out }: {
-  p: Position; sel: boolean; closing: boolean; onSelect: () => void; more: ReactNode; fresh?: boolean; out?: boolean
+const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, quick, fresh, out }: {
+  p: Position; sel: boolean; closing: boolean; onSelect: () => void; more: ReactNode; quick?: ReactNode; fresh?: boolean; out?: boolean
 }) {
   const { t } = useTranslation()
   const ref = useFold(!!out)
@@ -290,12 +292,13 @@ const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, fresh, 
           <span className="dsh-tp-nolv">{[sl == null && t('dash2.pos.noSl'), tp == null && t('dash2.pos.noTp')].filter(Boolean).join(' · ')}</span>
         )}
       </button>
+      {quick}
       {more}
     </li>
   )
 })
 
-const OrdCard = memo(function OrdCard({ o, sel, onSelect, more, fresh, out }: { o: PendingOrder; sel: boolean; onSelect: () => void; more: ReactNode; fresh?: boolean; out?: boolean }) {
+const OrdCard = memo(function OrdCard({ o, sel, onSelect, more, quick, fresh, out }: { o: PendingOrder; sel: boolean; onSelect: () => void; more: ReactNode; quick?: ReactNode; fresh?: boolean; out?: boolean }) {
   const { t } = useTranslation()
   const liRef = useFold(!!out)
   const q = useGlobalQuote(o.symbol)
@@ -313,6 +316,7 @@ const OrdCard = memo(function OrdCard({ o, sel, onSelect, more, fresh, out }: { 
         </span>
         <span className="dsh-tp-pl num"><b>{gap == null ? EMPTY : t('tr2.pts', { n: gap.toLocaleString('en-US') })}</b><small>{t('tr2.gap')}</small></span>
       </button>
+      {quick}
       {more}
     </li>
   )
@@ -445,11 +449,136 @@ function useTradeActions(onToast: Toast) {
 }
 type Actions = ReturnType<typeof useTradeActions>
 
+/* ───────── 窄屏：每张卡下面一排快捷按钮 ─────────
+   平仓 / 保本 / 平一半 / 管理（挂单：撤单 / 修改）。会动仓位的都要点两下（第一下变「确认…」，三秒不点还原），
+   和详情里的平仓钮同一套。展开后的详情里就不再重复这几样。
+   Narrow screens: a row of quick actions under each card. Anything that touches the trade takes two taps,
+   like the detail's close button; the expanded detail no longer repeats them. */
+function QuickRow({ item, actions, open, closing, onToggle }: { item: Item; actions: Actions; open: boolean; closing: boolean; onToggle: () => void }) {
+  const { t } = useTranslation()
+  const [arm, setArmRaw] = useState<string | null>(null)
+  useEffect(() => {
+    if (!arm) return
+    const id = window.setTimeout(() => setArmRaw(null), 3000)
+    return () => window.clearTimeout(id)
+  }, [arm])
+  const go = (k: string, run: () => void) => { if (arm !== k) { setArmRaw(k); return } setArmRaw(null); run() }
+  const busy = actions.busy || closing
+  const fold = (
+    <button type="button" className="dsh-qk-more" aria-expanded={open} onClick={onToggle}>
+      {open ? t('tr2.qk.fold') : t('tr2.qk.manage')}<Ic n="chevd" />
+    </button>
+  )
+  if (item.k === 'ord') {
+    const o = item.o
+    return (
+      <div className="dsh-tp-qk">
+        <button type="button" className={cls(arm === 'x' && 'dsh-is-arm')} disabled={busy || !o.ticket} onClick={() => go('x', () => void actions.cancelPending(o))}>
+          {arm === 'x' ? t('tr2.qk.armCancel') : t('tr2.cancel')}
+        </button>
+        {fold}
+      </div>
+    )
+  }
+  const p = item.p
+  const entry = p.entryPrice ?? null
+  const cur = p.currentPrice ?? null
+  const sl = num(p.stopLoss), tp = num(p.takeProfit)
+  const inProfit = entry != null && cur != null && (cur - entry) * dirOf(p.side) > 0
+  const atBe = entry != null && sl != null && Math.abs(sl - entry) < Math.abs(entry) * 1e-7
+  const half = Math.max(minLot(p.symbol), snapLot(p.volume / 2, p.symbol))
+  const canHalf = p.volume - minLot(p.symbol) >= lotStep(p.symbol) - 1e-9 && half < p.volume - 1e-9
+  return (
+    <div className="dsh-tp-qk">
+      <button type="button" className={cls('dsh-qk-x', arm === 'x' && 'dsh-is-arm')} disabled={busy || !p.ticket} onClick={() => go('x', () => void actions.close(p, null))}>
+        {closing ? `${t('charts.dock.closing')}…` : arm === 'x' ? t('tr2.qk.armClose') : t('tr2.close')}
+      </button>
+      <button type="button" className={cls(arm === 'be' && 'dsh-is-arm')} disabled={busy || !p.ticket || !inProfit || atBe} title={t('tr2.qBe')}
+        onClick={() => go('be', () => void actions.modify(p, entry, tp))}>
+        {arm === 'be' ? t('tr2.qk.armBe') : t('tr2.qk.be')}
+      </button>
+      {canHalf && (
+        <button type="button" className={cls(arm === 'h' && 'dsh-is-arm')} disabled={busy || !p.ticket} onClick={() => go('h', () => void actions.close(p, roundLots(half)))}>
+          {arm === 'h' ? t('tr2.qk.armHalf', { n: fmtLots(half) }) : t('tr2.qk.half')}
+        </button>
+      )}
+      {fold}
+    </div>
+  )
+}
+
+/* ───────── 「全部平仓」旁边：更多平仓（盈利的 / 亏损的 / 买单 / 卖单 / 某个品种）─────────
+   一次请求平掉挑出来的那几笔（/orders/close-batch）；同样点两下才动。
+   Next to "Close all": close just the winners / losers / buys / sells / one symbol, in one request. */
+function BulkClose({ positions, disabled, onClose }: { positions: Position[]; disabled: boolean; onClose: (tickets: number[]) => void }) {
+  const { t } = useTranslation()
+  const pop = useGrow({ label: t('tr2.bulk.title'), cls: 'v2-pp-lq', radius: 28, width: 340 })
+  const [arm, setArm] = useState<string | null>(null)
+  useEffect(() => { if (!pop.open) setArm(null) }, [pop.open])
+  useEffect(() => {
+    if (!arm) return
+    const id = window.setTimeout(() => setArm(null), 3000)
+    return () => window.clearTimeout(id)
+  }, [arm])
+  const syms = [...new Set(positions.map((p) => p.symbol))]
+  const groups: { k: string; label: string; ps: Position[] }[] = [
+    { k: 'win', label: t('tr2.bulk.win'), ps: positions.filter((p) => p.profit > 0) },
+    { k: 'loss', label: t('tr2.bulk.loss'), ps: positions.filter((p) => p.profit < 0) },
+    { k: 'buy', label: t('tr2.bulk.buy'), ps: positions.filter((p) => p.side === 'BUY') },
+    { k: 'sell', label: t('tr2.bulk.sell'), ps: positions.filter((p) => p.side === 'SELL') },
+    ...(syms.length > 1 ? syms.map((s) => ({ k: `s:${s}`, label: t('tr2.bulk.sym', { s: displaySymbol(s) }), ps: positions.filter((p) => p.symbol === s) })) : []),
+  ]
+  const tickets = (ps: Position[]) => ps.map((p) => p.ticket).filter((x): x is number => !!x)
+  const pick = (k: string, ps: Position[]) => {
+    if (arm !== k) { setArm(k); return }
+    setArm(null)
+    pop.close()
+    onClose(tickets(ps))
+  }
+  const row = (g: { k: string; label: string; ps: Position[] }) => {
+    const pl = g.ps.reduce((a, p) => a + (p.profit || 0), 0)
+    const n = tickets(g.ps).length
+    return (
+      <li key={g.k}>
+        <button type="button" className={cls('dsh-bk-row', arm === g.k && 'dsh-is-arm')} disabled={disabled || n === 0} onClick={() => pick(g.k, g.ps)}>
+          <span className="dsh-bk-l">{arm === g.k ? t('tr2.bulk.arm', { n }) : g.label}</span>
+          <span className="dsh-bk-r num">{t('tr2.bulk.n', { n })}{n > 0 && <b className={toneOf(pl)}>{fmtMoney(pl, true)}</b>}</span>
+        </button>
+      </li>
+    )
+  }
+  return (
+    <>
+      <button ref={pop.btn} type="button" className="dsh-tbtn dsh-sm dsh-bk-b" disabled={disabled} aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
+        {t('tr2.bulk.more')}<Ic n="chevd" />
+      </button>
+      <GrowBody g={pop}>
+        <div className="v2-pp">
+          <header className="v2-pp-head">
+            <h2>{t('tr2.bulk.title')}</h2>
+            <button type="button" className="v2-pp-x" data-lq-live="" onClick={pop.close} aria-label={t('common.close')}><ShellIc n="x" /></button>
+          </header>
+          <div className="dsh-bk">
+            <ul className="dsh-bk-list">{groups.slice(0, 4).map(row)}</ul>
+            {groups.length > 4 && (
+              <>
+                <p className="dsh-bk-h">{t('tr2.bulk.bySym')}</p>
+                <ul className="dsh-bk-list">{groups.slice(4).map(row)}</ul>
+              </>
+            )}
+            <p className="dsh-bk-note">{t('tr2.bulk.note')}</p>
+          </div>
+        </div>
+      </GrowBody>
+    </>
+  )
+}
+
 /* ───────── 右：选中的这一笔 ───────── */
 
 type Field = 'price' | 'sl' | 'tp'
 
-function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; actions: Actions; externalClosing: boolean; auto: AutoManageSettings | null; onRisk?: () => void }) {
+function Detail({ item, actions, externalClosing, auto, onRisk, compact }: { item: Item; actions: Actions; externalClosing: boolean; auto: AutoManageSettings | null; onRisk?: () => void; compact?: boolean }) {
   const { t } = useTranslation()
   const pos = item.k === 'pos'
   const p = pos ? item.p : null
@@ -576,7 +705,7 @@ function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; 
   }
 
   return (
-    <article className={cls('dsh-pd', closing && 'dsh-is-closing')} aria-label={t('tr2.detailAria')}>
+    <article className={cls('dsh-pd', closing && 'dsh-is-closing', compact && 'dsh-is-compact')} aria-label={t('tr2.detailAria')}>
       <header className="dsh-pd-head">
         <div className="dsh-pd-id">
           <SymbolLogo symbol={sym} size={46} />
@@ -626,10 +755,11 @@ function Detail({ item, actions, externalClosing, auto, onRisk }: { item: Item; 
           </div>
         ))}
         <div className="dsh-ed-q">
-          {pos && <button type="button" disabled={!quick.be} onClick={() => setF('sl', entry)}>{t('tr2.qBe')}</button>}
-          {pos && <button type="button" disabled={!quick.half} onClick={() => setF('sl', entry! + (cur! - entry!) / 2)}>{t('tr2.qHalf')}</button>}
-          <button type="button" disabled={!quick.rr} onClick={() => setF('tp', entry! + dirOf(side) * risk! * 2)}>{t('tr2.qRr2')}</button>
-          <button type="button" disabled={!quick.rr} onClick={() => setF('tp', entry! + dirOf(side) * risk! * 3)}>{t('tr2.qRr3')}</button>
+          {/* 窄屏：保本已经在卡片下面那排快捷按钮里，这里不重复；文字用短的 / narrow: break-even lives in the quick row; short labels */}
+          {pos && !compact && <button type="button" disabled={!quick.be} onClick={() => setF('sl', entry)}>{t('tr2.qBe')}</button>}
+          {pos && <button type="button" disabled={!quick.half} onClick={() => setF('sl', entry! + (cur! - entry!) / 2)}>{compact ? t('tr2.qs.half') : t('tr2.qHalf')}</button>}
+          <button type="button" disabled={!quick.rr} onClick={() => setF('tp', entry! + dirOf(side) * risk! * 2)}>{compact ? t('tr2.qs.rr2') : t('tr2.qRr2')}</button>
+          <button type="button" disabled={!quick.rr} onClick={() => setF('tp', entry! + dirOf(side) * risk! * 3)}>{compact ? t('tr2.qs.rr3') : t('tr2.qRr3')}</button>
         </div>
       </div>
 
@@ -694,7 +824,8 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   pending: PendingOrder[]
   bulkClosing: ReadonlySet<number>
   closingAll: boolean
-  onCloseAll: () => void
+  /** 不带参数 = 全部平仓；带票号 = 只平这几笔（更多平仓）/ no args = close all; tickets = just those */
+  onCloseAll: (tickets?: number[]) => void
   onToast: Toast
   /** 详情底下「智能风控 · 调整」跳到智能风控页签 / jump to the Smart risk tab */
   onRisk?: () => void
@@ -727,8 +858,11 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   const ordRows = useLeaving(pending, ordKey)
   const extClosing = (it: Item) => it.k === 'pos' && it.p.ticket != null && bulkClosing.has(it.p.ticket)
 
-  const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} auto={auto} onRisk={onRisk} /> : null
+  const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} auto={auto} onRisk={onRisk} compact={stack} /> : null
   const more = (k: string) => (stack && k === shownKey ? <div className="dsh-tp-more">{detail}</div> : null)
+  const quickOf = (it: Item, k: string) => (stack
+    ? <QuickRow item={it} actions={actions} open={k === shownKey} closing={actions.closing === k || extClosing(it)} onToggle={() => pick(k)} />
+    : null)
 
   return (
     <section className="dsh-tp-posv" aria-label={t('tr2.positions')}>
@@ -739,10 +873,13 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
             <header className="dsh-tp-qh">
               <h2>{t('tr2.positions')}</h2>
               {positions.length > 1 && (
+                <span className="dsh-tp-bulk">
+                <BulkClose positions={positions} disabled={closingAll} onClose={(tk) => onCloseAll(tk)} />
                 <button className={cls('dsh-tbtn dsh-sm', allArm && 'dsh-is-arm')} type="button" disabled={closingAll} aria-busy={closingAll || undefined}
                   onClick={() => { if (!allArm) { setAllArm(true); return } setAllArm(false); onCloseAll() }}>
                   {closingAll ? `${t('charts.dock.closing')}…` : allArm ? t('tr2.armCloseAll', { n: positions.length }) : t('orders.closeAll.btn')}
                 </button>
+                </span>
               )}
             </header>
             <ul className="dsh-tp-list">
@@ -750,7 +887,7 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
                 const k = posKey(p)
                 return out
                   ? <PosCard key={k} p={p} sel={false} closing={false} onSelect={noop} more={null} out />
-                  : <PosCard key={k} p={p} sel={k === shownKey} closing={actions.closing === k || (p.ticket != null && bulkClosing.has(p.ticket))} onSelect={() => pick(k)} more={more(k)} fresh={born(k)} />
+                  : <PosCard key={k} p={p} sel={k === shownKey} closing={actions.closing === k || (p.ticket != null && bulkClosing.has(p.ticket))} onSelect={() => pick(k)} more={more(k)} quick={quickOf({ k: 'pos', p }, k)} fresh={born(k)} />
               }) : <li className="dsh-tp-none">{t('tr2.onlyPending')}</li>}
             </ul>
             {ordRows.length > 0 && (
@@ -761,7 +898,7 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
                     const k = ordKey(o)
                     return out
                       ? <OrdCard key={k} o={o} sel={false} onSelect={noop} more={null} out />
-                      : <OrdCard key={k} o={o} sel={k === shownKey} onSelect={() => pick(k)} more={more(k)} fresh={born(k)} />
+                      : <OrdCard key={k} o={o} sel={k === shownKey} onSelect={() => pick(k)} more={more(k)} quick={quickOf({ k: 'ord', o }, k)} fresh={born(k)} />
                   })}
                 </ul>
               </>

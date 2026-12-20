@@ -1390,7 +1390,36 @@
     },
     "armClose": "Tap again to close it all",
     "armCancel": "Tap again to cancel",
-    "armCloseAll": "Tap again to close {{n}} trades"
+    "armCloseAll": "Tap again to close {{n}} trades",
+    "bulk": {
+      "more": "More close",
+      "title": "Close by group",
+      "win": "Close winners",
+      "loss": "Close losers",
+      "buy": "Close all buys",
+      "sell": "Close all sells",
+      "sym": "Close {{s}}",
+      "bySym": "By symbol",
+      "n": "{{n}} trades",
+      "arm": "Tap again to close {{n}}",
+      "note": "Closes at market after a second tap. This can't be undone.",
+      "notReady": "The server doesn't support this yet. Please try again later."
+    },
+    "qk": {
+      "manage": "Manage",
+      "fold": "Hide",
+      "be": "Break-even",
+      "armBe": "Confirm BE",
+      "half": "Close half",
+      "armHalf": "Close {{n}} lots?",
+      "armClose": "Confirm close",
+      "armCancel": "Confirm cancel"
+    },
+    "qs": {
+      "half": "Lock half",
+      "rr2": "TP 1:2",
+      "rr3": "TP 1:3"
+    }
   },
   "msc2": {
     "strat": {

@@ -1787,6 +1787,18 @@ class CloseAllRequest(BaseModel):
     mt5Login: str | None = Field(default=None, pattern=LOGIN_PATTERN)
 
 
+class CloseBatchRequest(CloseAllRequest):
+    """批量平仓：只平 tickets 里的那几笔（只平盈利 / 亏损 / 买单 / 卖单 / 某个品种，由前端挑）。
+
+    单独一个接口而不是给 close-all 加可选字段：旧后端会把不认识的字段丢掉，
+    前端发过去就成了「全部平仓」。新接口在旧后端上是 404，平不掉任何东西。
+    Close only the listed tickets. A separate route rather than an optional field on
+    close-all: an old backend drops unknown fields and would close everything, while
+    this route simply 404s there.
+    """
+    tickets: list[int] = Field(min_length=1, max_length=200)
+
+
 class CloseAllOut(BaseModel):
     """一键平仓的受理回执。
 

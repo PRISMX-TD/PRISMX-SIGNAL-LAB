@@ -1159,7 +1159,36 @@
     },
     "armClose": "Chạm lần nữa để đóng toàn bộ",
     "armCancel": "Chạm lần nữa để hủy",
-    "armCloseAll": "Chạm lần nữa để đóng {{n}} lệnh"
+    "armCloseAll": "Chạm lần nữa để đóng {{n}} lệnh",
+    "bulk": {
+      "more": "Đóng thêm",
+      "title": "Đóng theo nhóm",
+      "win": "Đóng lệnh lãi",
+      "loss": "Đóng lệnh lỗ",
+      "buy": "Đóng tất cả Buy",
+      "sell": "Đóng tất cả Sell",
+      "sym": "Đóng {{s}}",
+      "bySym": "Theo mã",
+      "n": "{{n}} lệnh",
+      "arm": "Chạm lần nữa để đóng {{n}} lệnh",
+      "note": "Đóng theo giá thị trường sau lần chạm thứ hai, không thể hoàn tác.",
+      "notReady": "Máy chủ chưa hỗ trợ tính năng này, vui lòng thử lại sau"
+    },
+    "qk": {
+      "manage": "Quản lý",
+      "fold": "Thu gọn",
+      "be": "Hòa vốn",
+      "armBe": "Xác nhận hòa vốn",
+      "half": "Đóng một nửa",
+      "armHalf": "Đóng {{n}} lot?",
+      "armClose": "Xác nhận đóng",
+      "armCancel": "Xác nhận hủy"
+    },
+    "qs": {
+      "half": "Khóa một nửa",
+      "rr2": "TP 1:2",
+      "rr3": "TP 1:3"
+    }
   },
   "msc2": {
     "strat": {

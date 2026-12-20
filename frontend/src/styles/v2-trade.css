@@ -1122,3 +1122,61 @@
 @media (max-width: 760px) {
   .dsh-tp-tools { flex-wrap: wrap; row-gap: 8px; }
 }
+
+/* 「全部平仓」旁边的「更多平仓」：按钮 + 从按钮长出来的面板 / "More close" next to Close all */
+.dsh-tp-bulk { display: inline-flex; align-items: center; gap: 6px; }
+.dsh-bk-b { display: inline-flex; align-items: center; gap: 4px; }
+.dsh-bk-b .dsh-i { width: 14px; height: 14px; }
+.dsh-bk { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 14px; }
+.dsh-bk-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.dsh-bk-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); color: var(--ink, #fff); font-size: 14px; text-align: left; transition: background 0.15s, color 0.15s; }
+.dsh-bk-row:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.dsh-bk-row:disabled { opacity: 0.4; cursor: default; }
+.dsh-bk-row.dsh-is-arm { background: #f4654f; color: #fff; }
+.dsh-bk-row.dsh-is-arm .dsh-bk-r, .dsh-bk-row.dsh-is-arm .dsh-bk-r b { color: #fff; }
+.dsh-bk-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-bk-r { display: inline-flex; align-items: baseline; gap: 8px; flex: none; font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
+.dsh-bk-r b { font-size: 13px; font-weight: 500; }
+.dsh-bk-h { margin: 8px 4px 0; font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
+.dsh-bk-note { margin: 4px 4px 0; font-size: 12px; line-height: 1.45; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
+
+/* 窄屏：卡片下面一排快捷按钮（平仓 / 保本 / 平一半 / 管理）/ narrow: the quick row under each card */
+.dsh-tp-qk { display: flex; gap: 6px; padding: 0 16px 14px; }
+.dsh-tp-qk button { flex: 1; min-width: 0; height: 36px; padding: 0 8px; border-radius: 999px; background: var(--tile-3); font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background 0.15s, color 0.15s; }
+.dsh-tp-qk button:hover:not(:disabled) { background: #3a3a46; }
+.dsh-tp-qk button:disabled { opacity: 0.4; cursor: default; }
+.dsh-tp-qk button.dsh-is-arm { background: #f4654f; color: #fff; }
+.dsh-tp-qk .dsh-qk-more { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 2px; padding: 0 12px 0 14px; background: none; color: var(--ink-2); }
+.dsh-qk-more .dsh-i { width: 14px; height: 14px; transition: transform 0.2s; }
+.dsh-qk-more[aria-expanded="true"] .dsh-i { transform: rotate(180deg); }
+.dsh-tp-ord .dsh-tp-qk { padding-top: 0; }
+
+/* 窄屏展开的详情精简：没有抬头（平仓在快捷排里）、提示只在填错时出、按钮一行排开
+   narrow expanded detail, slimmed: no head (close is in the quick row), notes only on errors, chips on one line */
+.dsh-pd.dsh-is-compact .dsh-pd-head { display: none; }
+.dsh-pd.dsh-is-compact .dsh-pd-kbar { margin-top: 4px; }
+.dsh-pd.dsh-is-compact .dsh-ed { padding: 10px 12px; }
+.dsh-pd.dsh-is-compact .dsh-ed-n { display: none; }
+.dsh-pd.dsh-is-compact .dsh-ed.dsh-is-bad .dsh-ed-n { display: block; }
+.dsh-pd.dsh-is-compact .dsh-ed-s { margin-top: 6px; }
+.dsh-pd.dsh-is-compact .dsh-ed-q { flex-wrap: nowrap; }
+.dsh-pd.dsh-is-compact .dsh-ed-q button { flex: 1; min-width: 0; padding: 0 6px; height: 36px; overflow: hidden; text-overflow: ellipsis; }
+.dsh-pd.dsh-is-compact .dsh-pd-close { padding: 12px; }
+.dsh-pd.dsh-is-compact .dsh-cl-h { flex-wrap: nowrap; }
+.dsh-pd.dsh-is-compact .dsh-cl-h b { flex: none; }
+.dsh-pd.dsh-is-compact .dsh-cl-q { width: auto; flex: 1; justify-content: flex-end; }
+.dsh-pd.dsh-is-compact .dsh-cl-q button { flex: 1; max-width: 64px; height: 32px; padding: 0 4px; font-size: 12px; }
+.dsh-pd.dsh-is-compact .dsh-cl-b { flex-direction: row; align-items: center; gap: 12px; margin-top: 10px; }
+.dsh-pd.dsh-is-compact .dsh-cl-sl { flex: 1; }
+.dsh-pd.dsh-is-compact .dsh-cl-go { width: auto; min-width: 0; flex: none; height: 44px; padding: 0 16px; font-size: 14px; }
+@media (max-width: 760px) {
+  .dsh-tp-qh .dsh-tp-bulk .dsh-tbtn { padding: 0 12px; }
+}
+/* 止损、止盈并排两格（挂单三格时仍一格一行）/ SL and TP side by side (pending orders with three fields stay stacked) */
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s { grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 2px; }
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s button,
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s input { height: 40px; }
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s input { font-size: 16px; padding: 0; }
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-h b { font-size: 13px; }
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed.dsh-is-bad .dsh-ed-n { white-space: normal; }

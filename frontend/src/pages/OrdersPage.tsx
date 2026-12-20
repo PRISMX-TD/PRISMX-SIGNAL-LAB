@@ -32,7 +32,7 @@ import { useAuth } from '../store/auth'
 import { useLive, usePositions, usePendingOrders, useAccountFunds, useAccountAdj } from '../store/live'
 import { liveEquity } from '../store/accountsStatus'
 import { useLivePositions } from '../store/livePositions'
-import { orderApi } from '../api/client'
+import { ApiHttpError, orderApi } from '../api/client'
 import { useFirstReveal } from '../utils/useFirstReveal'
 import { baseSymbol, clientOrderId, displaySymbol, fmtLots, localizeApiError, parseTime } from '../api/utils'
 import { LOCALE_TAG, currentLang } from '../i18n'
@@ -210,15 +210,19 @@ function LiveBook({ tab, activeAccount, selectedLogin, showToast, tabsNav, onboa
   const bulkTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => { if (bulkTimer.current) window.clearTimeout(bulkTimer.current) }, [])
 
-  const doCloseAll = async () => {
+  // tickets 不传 = 全部平仓；传了 = 批量平仓（只平这几笔，「更多平仓」菜单）
+  // No tickets = close all; with tickets = close just those (the "more close options" menu)
+  const doCloseAll = async (tickets?: number[]) => {
     setClosingAll(true)
     if (bulkTimer.current) window.clearTimeout(bulkTimer.current)
-    setBulkClosing(new Set(visiblePositions.map((p) => p.ticket).filter((tk): tk is number => !!tk)))
+    setBulkClosing(new Set(tickets ?? visiblePositions.map((p) => p.ticket).filter((tk): tk is number => !!tk)))
     try {
-      const res = await orderApi.closeAll({
-        clientOrderId: clientOrderId(),
-        mt5Login: selectedLogin ?? null,
-      })
+      const res = tickets
+        ? await orderApi.closeBatch({ clientOrderId: clientOrderId(), mt5Login: selectedLogin ?? null, tickets })
+        : await orderApi.closeAll({
+          clientOrderId: clientOrderId(),
+          mt5Login: selectedLogin ?? null,
+        })
       // 把排队的 PENDING 平仓行立刻显示出来 / show the queued PENDING close rows at once
       res.orders?.forEach(upsertOrder)
       if (res.queued > 0) showToast(t('orders.closeAll.sent', { count: res.queued }), 'info')
@@ -226,7 +230,10 @@ function LiveBook({ tab, activeAccount, selectedLogin, showToast, tabsNav, onboa
       bulkTimer.current = window.setTimeout(() => setBulkClosing(new Set()), 12000)
     } catch (e) {
       setBulkClosing(new Set())
-      showToast(e instanceof Error ? localizeApiError(e.message) : t('orders.closeAll.failed'), 'error')
+      // 后端还没更新到有批量平仓接口时是 404：说清楚，别把「Not Found」丢给用户
+      // An old backend without close-batch answers 404: say so instead of "Not Found"
+      if (tickets && e instanceof ApiHttpError && (e.status === 404 || e.status === 405)) showToast(t('tr2.bulk.notReady'), 'error')
+      else showToast(e instanceof Error ? localizeApiError(e.message) : t('orders.closeAll.failed'), 'error')
     } finally {
       setClosingAll(false)
     }
@@ -262,7 +269,7 @@ function LiveBook({ tab, activeAccount, selectedLogin, showToast, tabsNav, onboa
             pending={visiblePending}
             bulkClosing={bulkClosing}
             closingAll={closingAll}
-            onCloseAll={() => void doCloseAll()}
+            onCloseAll={(tickets) => void doCloseAll(tickets)}
             onToast={showToast}
             onRisk={onRisk}
             empty={visiblePositions.length === 0 && !positionsLoaded ? (

@@ -999,6 +999,14 @@ export const orderApi = {
       body: JSON.stringify(payload),
       idempotent: true,
     }),
+  // 批量平仓：只平 tickets 里的那几笔（盈利的 / 亏损的 / 买单 / 卖单 / 某个品种）。单独的接口：
+  // 旧后端上是 404，不会退化成「全部平仓」/ close only these tickets; 404s on an old backend
+  closeBatch: (payload: { clientOrderId: string; mt5Login?: string | null; tickets: number[] }) =>
+    request<CloseAllResult>('/orders/close-batch', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      idempotent: true,
+    }),
   modify: (payload: {
     clientOrderId: string
     ticket: number
