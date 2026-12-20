@@ -104,9 +104,9 @@ export function useSignalFilters(signals: Signal[], activeSymbols: string[], isF
     let q = isFree ? done.filter(passes) : live.filter(passes)
     if (!isFree && sortF === 'expiry') q = q.sort((a, b) => (parseTime(a.expireAt)?.getTime() ?? 0) - (parseTime(b.expireAt)?.getTime() ?? 0))
     else q = q.sort(byCreated)
-    // 「刚结束」只放已经判出结果的（打到止盈 / 止损 / 追踪中断），「结果判定中」不放
-    // The just-ended list holds only signals with a verdict; "result pending" ones stay out
-    const res = isFree ? [] : done.filter((s) => s.result && s.result !== 'PENDING').sort(byEnded)
+    // 「刚结束」只放判出输赢的（打到止盈 / 止损）；「结果判定中」和「追踪中断」（没计入胜率）都不放
+    // The just-ended list holds only signals that hit TP or SL; pending and stale (tracking lost) ones stay out
+    const res = isFree ? [] : done.filter((s) => s.result === 'HIT_TP' || s.result === 'HIT_SL').sort(byEnded)
     return { queue: q, resolved: res, liveCount: live.length }
   }, [signals, passes, sortF, isFree, tick])
 

@@ -1480,32 +1480,6 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 .dsh-gs-rr b { font-size: 16px; font-weight: 500; color: var(--ink); }
 .dsh-gs .dsh-hero-sig .dsh-btn .dsh-gs-lk { width: 17px; height: 17px; margin-right: -1px; }
 
-/* ── 最近结算的信号 / recently settled ── */
-.dsh-gs-done .dsh-tile-h { flex-wrap: wrap; row-gap: 4px; }
-.dsh-gs-done .dsh-meta b { margin-left: 4px; font-weight: 500; }
-.dsh-gs-done .dsh-meta .dsh-link { margin-left: 8px; }
-.dsh-gs-done li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 66px; }
-.dsh-gs-done li + li { border-top: 1px solid var(--hair); }
-.dsh-gs-ds { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.dsh-gs-ds > span:last-child { min-width: 0; }
-.dsh-gs-ds b { display: block; font-size: 15px; font-weight: 500; }
-.dsh-gs-ds small { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dsh-gs-ds .dsh-gs-mp { display: none; color: var(--ink); }
-.dsh-gs-px { font-size: 15px; white-space: nowrap; }
-.dsh-gs-px small { display: block; font-size: 12px; color: var(--ink-2); }
-.dsh-gs-r { min-width: 76px; text-align: right; }
-.dsh-gs-r b { display: block; font-size: 15px; font-weight: 500; }
-.dsh-gs-r small { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
-
-/* ── 最近结算的信号占一整行（2026-12-20 「你的交易表现」跟着仪表盘拿掉了），宽屏上四条排成两列 ──
-   Recently settled spans the row (the performance tile went with the dashboard's); two columns on wide screens */
-.dsh-gs .dsh-grid .dsh-gs-done { grid-column: 1 / -1; }
-@media (min-width: 1100px) {
-  .dsh-gs-done ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
-  .dsh-gs-done li + li { border-top: 0; }
-  .dsh-gs-done li:nth-child(n + 3) { border-top: 1px solid var(--hair); }
-}
-
 /* ── 页脚 / footer ── */
 .dsh-gs-f { margin-top: 44px; padding: 24px 0 0; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-3); }
 .dsh-gs-f nav { display: flex; flex-wrap: wrap; gap: 4px 26px; }
@@ -1604,9 +1578,6 @@ a.dsh-har-c:hover { background: var(--tile-2); }
   .dsh-gs-h p a { margin-left: 0; display: block; min-height: 36px; padding-top: 6px; }
   .dsh-gs-h dl { gap: 32px; }
   .dsh-gs-h dd { font-size: 26px; }
-  .dsh-gs-done li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; }
-  .dsh-gs-done .dsh-gs-px { display: none; }
-  .dsh-gs-ds .dsh-gs-mp { display: block; }
   .dsh-gs-shell main { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
   .dsh-gs-dock { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); height: 56px; padding: 0 6px 0 14px; border-radius: 28px; transform: none; animation-name: dsh-gs-up-m; }
   @keyframes dsh-gs-up-m { from { transform: translateY(130px); } }

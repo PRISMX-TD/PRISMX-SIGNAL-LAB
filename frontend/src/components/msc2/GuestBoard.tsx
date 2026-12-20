@@ -1,13 +1,13 @@
 // 2.0 游客预览的面板（样稿 03 页面样稿/首页预览.html）：就是仪表盘那一套——焦点品种（走势 · 方向共振 · 可执行信号，
-// 主卡品种名点开选自选品种）、时段胜率、今日财经——只是信号价位锁着，再加一张「最近结算的信号」占一整行。
-// 2026-12-20 跟着登录后的仪表盘拿掉了主卡上面那排品种小牌和「你的交易表现」。
+// 主卡品种名点开选自选品种）、时段胜率、今日财经——只是信号价位锁着。
+// 2026-12-20 跟着登录后的仪表盘拿掉了主卡上面那排品种小牌、「你的交易表现」和「最近结算的信号」。
 // 公开快照（guest/previewData，StaticLiveProvider 喂进来）里有的都用真的：报价、多周期趋势、多空情绪、活跃信号、
 // 时段胜率、结算记录。游客拿不到的（走势历史、今日涨跌、技术面、基本面，以及没有数据时的今日财经和结算记录）
 // 用样稿那套演示数据补满（GuestDemo.ts），卡上标「演示数据」；不调任何要登录的接口。
 // 点任何操作都由 guest/gate.ts 在捕获阶段拦下来变成注册的门；切换焦点品种、时段胜率的两个选择属于「浏览」，放行。
 //
-// The 2.0 guest preview board: the dashboard with locked signal prices plus a full-width "recently settled
-// signals" tile (the tile row above the card and the performance tile went with the dashboard's on 2026-12-20). Everything comes from the public snapshot; nothing calls a
+// The 2.0 guest preview board: the dashboard with locked signal prices (the tile row above the card, the performance
+// tile and the recently-settled tile went with the dashboard's on 2026-12-20). Everything comes from the public snapshot; nothing calls a
 // signed-in endpoint. What guests can't get (history, today's change, technicals, fundamentals, an empty calendar or
 // results list) is filled from the sample's demo set (GuestDemo.ts) and tagged "Demo data" on the tile.
 import { memo, useMemo, useState } from 'react'
@@ -18,7 +18,7 @@ import { useGlobalQuote } from '../../store/live'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { useHeroSymbols } from '../signals/SymbolTabs'
 import { useBucketedNow, useFocusEntries } from '../signals/hooks'
-import { fmtIssueClock, priceDecimals } from '../signals/SignalView'
+import { fmtIssueClock } from '../signals/SignalView'
 import LockedPx from '../signals/LockedPx'
 import FocusChart from '../dash2/FocusChart'
 import { Ttl, TfStrip, WhyList, WhyRing, cls as dirCls, useFactors } from '../dash2/FocusHero'
@@ -29,10 +29,9 @@ import WinrateTile from '../dash2/WinrateTile'
 import { fmtPct } from '../charts/useDayChange'
 import { RANGES, digitsOf, fmtPrice, hourRateOf, type RangeKey } from '../dash2/data'
 import GuestEcon from './GuestEcon'
-import { DEMO_DONE, demoDayChange, demoSignal, demoFund, demoSenti, demoSeries, demoSpark, demoTech, demoTrend } from './GuestDemo'
+import { demoDayChange, demoSignal, demoFund, demoSenti, demoSeries, demoSpark, demoTech, demoTrend } from './GuestDemo'
 import type { GuestPreviewPayload } from '../../guest/previewData'
 
-const c = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
 // 「演示数据」小标签：这张卡（或这一行）里有演示的数 / the "Demo data" tag on a tile or row that shows demo numbers
 export function DemoTag() {
@@ -274,77 +273,13 @@ function SigTile({ symbol, signal, demo, analysis, urgent, onFocus }: {
   )
 }
 
-/* ───────── 最近结算的信号 / recently settled ───────── */
+/* 多久以前 / how long ago */
 
 function ago(iso: string | null, t: (k: string, o?: Record<string, unknown>) => string): string {
   const at = parseTime(iso)?.getTime()
   if (at == null) return ''
   const mins = Math.max(1, Math.round((Date.now() - at) / 60_000))
   return mins < 60 ? t('guest.recent.minAgo', { n: mins }) : t('guest.recent.hourAgo', { n: Math.round(mins / 60) })
-}
-
-function RecentTile({ signals, stats }: { signals: Signal[]; stats: GuestPreviewPayload['recentStats'] }) {
-  const { t } = useTranslation()
-  // 只列真的结算了的（止盈 / 止损）；不够四条用样稿那几条演示补上，逐行标「演示数据」
-  // Only really settled rows (TP / SL); fewer than four are topped up from the sample's demo rows, each tagged
-  const settled = useMemo(() => signals.filter((s) => (s.result === 'HIT_TP' || s.result === 'HIT_SL') && s.entry != null).slice(0, 4), [signals])
-  const demo = DEMO_DONE.slice(0, Math.max(0, 4 - settled.length))
-  return (
-    <section className="dsh-tile dsh-pos dsh-gs-done" aria-label={t('guest.recent.title')}>
-      <header className="dsh-tile-h">
-        <h2>{t('guest.recent.title')}{settled.length === 0 && <DemoTag />}</h2>
-        <span className="dsh-meta">
-          {t('guest.recent.stats', { h: stats.hours })}
-          <b className="num dsh-is-up">{t('guest.recent.tp', { n: stats.hitTp })}</b>
-          <b className="num dsh-is-down">{t('guest.recent.sl', { n: stats.hitSl })}</b>
-          <button className="dsh-link" type="button" data-gate="history">{t('guest.recent.viewAll')}<Ic n="right" /></button>
-        </span>
-      </header>
-      <ul>
-        {settled.map((s) => {
-          const d = priceDecimals(s.entry, s.stopLoss, s.takeProfit)
-          const buy = s.side === 'BUY'
-          const tp = s.result === 'HIT_TP'
-          const exit = tp ? s.takeProfit : s.stopLoss
-          const res = tp ? t('dash2.sig.tp') : t('dash2.sig.sl')
-          return (
-            <li key={s.id}>
-              <span className="dsh-gs-ds">
-                <SymbolLogo symbol={s.symbol} size={32} />
-                <span>
-                  <b>{displaySymbol(s.symbol)}</b>
-                  <small><span className={buy ? 'dsh-is-up' : 'dsh-is-down'}>{buy ? t('common.buy') : t('common.sell')}</span>{s.indicator ? ` · ${s.indicator}` : ''}</small>
-                  <small className="dsh-gs-mp num">{fmtPrice(s.entry, d)} → {fmtPrice(exit, d)}</small>
-                </span>
-              </span>
-              <span className="dsh-gs-px num"><small>{t('dash2.sig.entry')}</small>{fmtPrice(s.entry, d)}</span>
-              <span className="dsh-gs-px num"><small>{res}</small>{fmtPrice(exit, d)}</span>
-              <span className={c('dsh-gs-r', tp ? 'dsh-is-up' : 'dsh-is-down')}><b>{res}</b><small>{ago(s.resolvedAt ?? s.createdAt, t)}</small></span>
-            </li>
-          )
-        })}
-        {demo.map((s) => {
-          const res = s.tp ? t('dash2.sig.tp') : t('dash2.sig.sl')
-          const px = (v: number) => fmtPrice(v, s.digits)
-          return (
-            <li key={s.id} className="dsh-gs-isdemo">
-              <span className="dsh-gs-ds">
-                <SymbolLogo symbol={s.symbol} size={32} />
-                <span>
-                  <b>{displaySymbol(s.symbol)}{settled.length > 0 && <DemoTag />}</b>
-                  <small><span className={s.side === 'BUY' ? 'dsh-is-up' : 'dsh-is-down'}>{s.side === 'BUY' ? t('common.buy') : t('common.sell')}</span> · {s.strategy}</small>
-                  <small className="dsh-gs-mp num">{px(s.entry)} → {px(s.exit)}</small>
-                </span>
-              </span>
-              <span className="dsh-gs-px num"><small>{t('dash2.sig.entry')}</small>{px(s.entry)}</span>
-              <span className="dsh-gs-px num"><small>{res}</small>{px(s.exit)}</span>
-              <span className={c('dsh-gs-r', s.tp ? 'dsh-is-up' : 'dsh-is-down')}><b>{res}</b><small>{s.mins < 60 ? t('guest.recent.minAgo', { n: s.mins }) : t('guest.recent.hourAgo', { n: Math.round(s.mins / 60) })}</small></span>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
 }
 
 /* ───────── 拼在一起 / together ───────── */
@@ -388,7 +323,6 @@ export default function GuestBoard({ data, analysis, analysisLoading }: {
       <div className="dsh-grid">
         <WinrateTile data={analysis} loading={analysisLoading} focusSym={focus} focusStrategy={signal?.indicator ?? null} />
         <GuestEcon focusSym={focus} />
-        <RecentTile signals={data.recent} stats={data.recentStats} />
       </div>
     </>
   )
