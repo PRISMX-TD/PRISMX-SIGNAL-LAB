@@ -143,17 +143,22 @@ function Curve({ rows, from, to }: { rows: PositionRow[]; from: number; to: numb
 
 /* ───────── 每一笔 / one trade ───────── */
 
-function TradeRow({ r, maxAbs, open, onToggle, onShare }: { r: PositionRow; maxAbs: number; open: boolean; onToggle: () => void; onShare?: (r: PositionRow) => void }) {
+function TradeRow({ r, open, onToggle, onShare }: { r: PositionRow; open: boolean; onToggle: () => void; onShare?: (r: PositionRow) => void }) {
   const { t } = useTranslation()
   const d = Math.max(decimals(r.openPrice), decimals(r.closePrice))
   const buy = r.side === 'BUY'
   const o = msOf(r.openTime), c = msOf(r.closeTime)
   const hm = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toTimeString().slice(0, 5) : EMPTY)
+  // 照 MT5 历史：年.月.日 时:分:秒 / MT5 history style: YYYY.MM.DD HH:MM:SS
+  const full = (ms: number) => {
+    if (!Number.isFinite(ms)) return EMPTY
+    const x = new Date(ms), p = (n: number) => String(n).padStart(2, '0')
+    return `${x.getFullYear()}.${p(x.getMonth() + 1)}.${p(x.getDate())} ${x.toTimeString().slice(0, 8)}`
+  }
   const held = Number.isFinite(o) && Number.isFinite(c) && c > o ? fmtDurationText(t, (c - o) / 1000) : null
   const risk = r.openPrice != null && r.sl != null && r.sl !== r.openPrice ? Math.abs(r.openPrice - r.sl) : null
   const rr = risk && r.openPrice != null && r.closePrice != null ? ((r.closePrice - r.openPrice) * (buy ? 1 : -1)) / risk : null
   const reason = r.reason ? t(`orders.closed.reason.${r.reason}`, { defaultValue: r.reason }) : null
-  const wPct = maxAbs > 0 ? Math.min(100, (Math.abs(r.net) / maxAbs) * 100) : 0
   return (
     <li className={cls('dsh-hx', open && 'dsh-is-open')}>
       <button className="dsh-hx-b" type="button" aria-expanded={open} aria-label={t('tr2.h.rowAria', { sym: displaySymbol(r.symbol) })} onClick={onToggle}>
@@ -164,10 +169,15 @@ function TradeRow({ r, maxAbs, open, onToggle, onShare }: { r: PositionRow; maxA
         </span>
         <span className="dsh-hx-px num">
           <b>{px(r.openPrice, d)}<Ic n="right" />{px(r.closePrice, d)}</b>
-          <small>{hm(o)} – {hm(c)}{held ? ` · ${held}` : ''}</small>
+          <small><span className="dsh-hx-hm">{hm(o)} – {hm(c)}{held ? ' · ' : ''}</span>{held}</small>
         </span>
         <span className="dsh-hx-r">{reason && <span className="dsh-hx-tag">{reason}</span>}</span>
-        <span className="dsh-hx-bar" aria-hidden="true"><i className={r.net >= 0 ? 'dsh-w' : 'dsh-l'} style={{ width: `${wPct.toFixed(1)}%` }} /></span>
+        {/* 原来这里是一根按盈亏长短的横条，2026-12-20 按用户要求换成 MT5 那样的开仓 / 平仓完整时间
+            Used to be a P&L-length bar; now the full open / close times as in MT5 */}
+        <span className="dsh-hx-tm num">
+          <span><i>{t('tr2.h.openAt')}</i>{full(o)}</span>
+          <span><i>{t('tr2.h.closeAt')}</i>{full(c)}</span>
+        </span>
         <span className="dsh-hx-pl num"><b className={toneOf(r.net)}>{fmtMoney(r.net, true)}</b>{rr != null && <small>{(rr > 0 ? '+' : rr < 0 ? '−' : '') + Math.abs(rr).toFixed(2)}R</small>}</span>
         <Ic n="chevd" />
       </button>
@@ -309,7 +319,6 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
       wr: rows.length ? (wins.length / rows.length) * 100 : null,
       pf: avgW != null && avgL != null && avgL !== 0 ? avgW / Math.abs(avgL) : null,
       avgW, avgL, med: median(holds),
-      fees: rows.reduce((s, r) => s + (r.commission ?? 0) + (r.swap ?? 0), 0),
     }
   }, [rows])
 
@@ -328,7 +337,6 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
 
   const list = rows.filter((r) => (!sym || displaySymbol(r.symbol) === sym) && (res === 'all' || (res === 'win' ? r.net > 0 : r.net < 0))).reverse()
   const shown = list.slice(0, limit)
-  const maxAbs = Math.max(0, ...list.map((r) => Math.abs(r.net)))
   const groups = useMemo(() => {
     const g: { day: number; rows: PositionRow[] }[] = []
     for (const r of shown) {
@@ -395,7 +403,6 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
                 <div><dt>{t('tr2.h.avgWin')}</dt><dd>{fmtMoney(stats.avgW)}</dd></div>
                 <div><dt>{t('tr2.h.avgLoss')}</dt><dd>{fmtMoney(stats.avgL == null ? null : Math.abs(stats.avgL))}</dd></div>
                 <div><dt>{t('tr2.h.medHold')}</dt><dd>{stats.med == null ? EMPTY : fmtDurationText(t, stats.med)}</dd></div>
-                <div><dt>{t('tr2.h.fees')}</dt><dd>{fmtMoney(stats.fees, true)}</dd></div>
               </dl>
               {!covered && <p className="dsh-hs-note">{t('tr2.h.loadingOlder')}</p>}
             </article>
@@ -434,7 +441,7 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
               <section key={g.day} className="dsh-hs-day">
                 <header className="dsh-hs-dh"><b>{dayName(g.day)}</b><span>{t('tr2.h.dayCount', { n: g.rows.length })}</span><b className={cls('num', toneOf(sum))}>{fmtMoney(sum, true)}</b></header>
                 <ul>
-                  {g.rows.map((r) => <TradeRow key={r.key} r={r} maxAbs={maxAbs} open={open === r.key} onToggle={() => setOpen((x) => (x === r.key ? null : r.key))} onShare={onShare} />)}
+                  {g.rows.map((r) => <TradeRow key={r.key} r={r} open={open === r.key} onToggle={() => setOpen((x) => (x === r.key ? null : r.key))} onShare={onShare} />)}
                 </ul>
               </section>
             )

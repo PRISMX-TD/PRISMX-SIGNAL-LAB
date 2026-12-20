@@ -3,13 +3,12 @@
 //
 // The focus block: chart -> direction confluence -> executable signal, one continuous surface on
 // desktop, three cards on phones. The whole page shares a single focus symbol.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FundBias, Quote, Trend } from '../../api/types'
 import type { SentimentRatio } from '../../api/types'
 import { calcRiskReward, displaySymbol, parseTime } from '../../api/utils'
 import { useGlobalQuote } from '../../store/live'
-import SymbolLogo from '../charts/pro/SymbolLogo'
 import { calcDayChange, fmtPct, type useDayRefs } from '../charts/useDayChange'
 import type { TechSummary } from '../charts/tech/techModel'
 import { EXPIRING_THRESHOLD_MS, SIGNAL_LIFESPAN_MS, TREND_TFS, fmtIssueClock, priceDecimals, type DisplaySignal } from '../signals/SignalView'
@@ -34,8 +33,10 @@ function FlashPx({ text, sym }: { text: string; sym: string }) {
   return <span ref={ref} className="dsh-fx-px num">{text}</span>
 }
 
-function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext, signal }: {
+function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext, signal, picker }: {
   symbol: string
+  // 左上角的品种选择（仪表盘传 FocusPicker）/ the symbol picker at the top left
+  picker: ReactNode
   quote: Quote | undefined
   refs: ReturnType<typeof useDayRefs>
   series: { t: number; v: number }[]
@@ -50,7 +51,6 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
   const px = quote?.bid ?? null
   const dc = calcDayChange(px, refs[symbol])
   const spread = quote?.bid != null && quote?.ask != null ? Math.round((quote.ask - quote.bid) * Math.pow(10, digits)) : null
-  const name = t(`signals.symbolNames.${symbol}`, { defaultValue: '' })
   const levels = signal && !signal.locked && signal.entry != null && signal.stopLoss != null && signal.takeProfit != null
     ? { entry: signal.entry, sl: signal.stopLoss, tp: signal.takeProfit } : null
   const fmt = useMemo(() => (v: number) => fmtPrice(v, digits), [digits])
@@ -59,10 +59,7 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
   }), [t])
   return (
     <div className="dsh-tile dsh-hero-chart">
-      <div className="dsh-fx-id">
-        <SymbolLogo symbol={symbol} size={38} />
-        <div><h2>{displaySymbol(symbol)}</h2>{name && <p>{name}</p>}</div>
-      </div>
+      {picker}
       <div className="dsh-seg" role="group" aria-label={t('dash2.hero.range')}>
         {(Object.keys(RANGES) as RangeKey[]).map((r) => (
           <button key={r} type="button" aria-pressed={r === range} onClick={() => onRange(r)}>{r}</button>
@@ -370,6 +367,7 @@ export default function FocusHero(props: {
   onTrade: (s: DisplaySignal) => void
   urgent: string | null
   onFocus: (s: string) => void
+  picker: ReactNode
 }) {
   const { t } = useTranslation()
   return (

@@ -4,10 +4,15 @@
 //
 // Account strip: big equity, floating P/L, today's closed P/L, free margin, margin level, position
 // count; the account switch grows its menu out of the button, the eye hides amounts.
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MT5Account } from '../../api/types'
+import type { MT5Account, PersonalWinRate } from '../../api/types'
+import { orderApi } from '../../api/client'
+import { useLive } from '../../store/live'
+import { usePollWhileVisible, winratePollMs } from '../../utils/usePollWhileVisible'
 import { usePrefs } from '../../store/prefs'
 import { useAccountAdj, useAccountFunds } from '../../store/live'
+
 import { liveEquity } from '../../store/accountsStatus'
 import Ic from './Ic'
 import { Link } from 'react-router-dom'
@@ -28,14 +33,22 @@ function kindOf(a: MT5Account): 'real' | 'demo' | 'contest' | null {
   return a.tradeMode === 2 ? 'real' : a.tradeMode === 0 ? 'demo' : a.tradeMode === 1 ? 'contest' : null
 }
 
-export default function AcctStrip({ acct, accounts, figs, todayClosed, onChoose }: {
+export default function AcctStrip({ acct, accounts, figs, todayClosed, monthClosed, onChoose }: {
   acct: MT5Account
   accounts: MT5Account[]
   figs: AcctFigures
   todayClosed: number | null
+  // 本月已平仓净盈亏（当前账户）/ this month's closed net P&L, current account
+  monthClosed: number | null
   onChoose: (login: string) => void
 }) {
   const { t } = useTranslation()
+  // 胜率：原来「我的交易表现」卡里的那个数（全部账户、近 N 天），卡拿掉以后并进这一排
+  // The win rate from the former trading-performance card (all accounts, last N days)
+  const { closedTradeTick, wsConnected } = useLive()
+  const [wr, setWr] = useState<PersonalWinRate | null>(null)
+  usePollWhileVisible((cur) => orderApi.winrate().then((r) => { if (cur()) setWr(r) }), () => winratePollMs(wsConnected), [closedTradeTick])
+  const wrPct = wr?.winRate != null ? Math.round(wr.winRate * 100) : null
   const { hidden, toggle } = useHideAmounts()
   // 切换账户：菜单从钮里长出来（样稿 acctPop，和头像菜单同一块：账户列表、隐藏金额、连接账户、账户与安全）
   // Account switch: the menu grows out of the chip (the sample acctPop, same panel as the avatar menu)
@@ -139,6 +152,11 @@ export default function AcctStrip({ acct, accounts, figs, todayClosed, onChoose 
         </div>
         <dl className="dsh-acct-stats">
           <div><dt>{t('dash2.acct.closedToday')}</dt><dd className={`num ${hidden ? '' : toneOf(todayClosed)}`}>{money(todayClosed, true)}</dd></div>
+          <div><dt>{t('dash2.acct.closedMonth')}</dt><dd className={`num ${hidden ? '' : toneOf(monthClosed)}`}>{money(monthClosed, true)}</dd></div>
+          <div title={wr ? String(t('dash2.acct.winRateTip', { days: wr.windowDays, w: wr.wins, l: wr.losses })) : undefined}>
+            <dt>{t('dash2.acct.winRate')}</dt>
+            <dd><span className="num">{wrPct ?? '—'}</span>{wrPct != null && <small>%</small>}</dd>
+          </div>
           <div><dt>{t('dash2.acct.free')}</dt><dd className="num">{money(figs.free)}</dd></div>
           <div><dt>{t('dash2.acct.level')}</dt><dd className="num">{figs.level == null ? '—' : `${figs.level.toLocaleString('en-US', { maximumFractionDigits: figs.level < 1000 ? 2 : 0 })}%`}</dd></div>
           <div><dt>{t('dash2.acct.npos')}</dt><dd><span className="num">{figs.npos}</span><small> {t('dash2.acct.unit')}</small></dd></div>

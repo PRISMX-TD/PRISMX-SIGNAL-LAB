@@ -846,10 +846,15 @@
       "switchNow": "切换账户，当前 {{login}}",
       "real": "实盘",
       "demo": "模拟",
-      "contest": "竞赛"
+      "contest": "竞赛",
+      "closedMonth": "本月已平仓",
+      "winRate": "胜率",
+      "winRateTip": "全部账户近 {{days}} 天：盈利 {{w}} 笔，亏损 {{l}} 笔"
     },
     "rail": {
-      "label": "自选行情，点选切换焦点品种"
+      "label": "自选行情，点选切换焦点品种",
+      "title": "自选行情",
+      "pick": "切换品种，当前 {{symbol}}"
     },
     "hero": {
       "label": "焦点品种",
@@ -949,6 +954,8 @@
       "prev": "前值 {{v}}",
       "warn": "会影响 {{sym}}，公布前后波动可能放大",
       "allDone": "今天的数据都公布了",
+      "ahead": "今天的数据都公布了，接下来是 {{d}}",
+      "nextOn": "下一条 · {{d}} {{t}}",
       "ended": "已结束"
     },
     "pos": {
@@ -1129,7 +1136,8 @@
       "avgWin": "平均每笔盈利",
       "avgLoss": "平均每笔亏损",
       "medHold": "持仓中位",
-      "fees": "手续费和利息",
+      "openAt": "开仓",
+      "closeAt": "平仓",
       "curveAria": "这段时间的累计盈亏走势",
       "dd": "最大回撤 {{v}}",
       "bySym": "品种盈亏",

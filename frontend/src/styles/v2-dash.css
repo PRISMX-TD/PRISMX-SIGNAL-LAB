@@ -253,6 +253,7 @@
 .dsh-cal-list { margin-top: 8px; }
 .dsh-cal-list .dsh-v.dsh-is-end { font-size: 12.5px; font-weight: 400; color: var(--ink-3); }   /* 没有数字的事件（讲话）结束以后 */
 .dsh-cal-none { margin: 2px 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--tile-2); font-size: 13px; color: var(--ink-2); }   /* 今天没有还没公布的数据了 */
+.dsh-cal-ahead { margin: -2px 0 10px; font-size: 13px; color: var(--ink-2); }   /* 今天没有了，换成接下来那一天 / moved on to the next day */
 .dsh-cal-list li { display: grid; grid-template-columns: 42px 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 42px; font-size: 14px; }
 .dsh-cal-list li + li { border-top: 1px solid var(--hair); }
 .dsh-cal-list .dsh-t { color: var(--ink-2); font-size: 13px; }
@@ -610,3 +611,36 @@
 .dsh-pp-wr .v2-pp-ic { width: 32px; height: 32px; }
 .dsh-pp-wr .v2-pp-row > .v2-pp-t:first-child { padding-left: 2px; }
 .dsh-pp-wr .v2-pp-sec .v2-pp-row > :first-child { flex: none; }
+
+/* ───────── 2026-12-20：主卡上面那排自选小牌拿掉，改成在主卡左上角选品种；当前持仓卡拿掉，
+   我的交易表现里的本月盈亏和胜率并进账户这一排 ─────────
+   The watchlist row above the main card is gone: the symbol at the card's top left now opens a picker. The
+   positions card is gone; this month's P&L and the win rate from the performance card join the account stats. */
+.dsh-fx-pick { display: flex; align-items: center; gap: 12px; min-width: 0; margin: -6px; padding: 6px 10px 6px 6px; border: 0; border-radius: 18px; background: none; color: inherit; text-align: left; cursor: pointer; transition: background 0.15s, transform 0.15s var(--ease-out); }
+.dsh-fx-pick:hover { background: var(--tile-2); }
+.dsh-fx-pick:active { transform: scale(0.98); }
+.dsh-fx-pick[aria-expanded="true"] { background: var(--tile-2); }
+.dsh-fx-name { display: block; min-width: 0; }
+.dsh-fx-name b { display: block; font-size: 19px; font-weight: 500; line-height: 1.2; letter-spacing: -0.01em; }
+.dsh-fx-name small { display: block; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-pick-list { display: flex; flex-direction: column; gap: 2px; max-height: min(520px, 62vh); padding: 0 8px 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; }
+.dsh-pick-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 60px auto; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border: 0; border-radius: 18px; background: none; color: inherit; text-align: left; cursor: pointer; transition: background 0.15s; }
+.dsh-pick-row:hover { background: rgba(255, 255, 255, 0.06); }
+.dsh-pick-row[aria-selected="true"] { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
+.dsh-pick-row .dsh-chip-id, .dsh-pick-row .dsh-chip-spark, .dsh-pick-row .dsh-chip-px, .dsh-pick-row .dsh-chip-chg { grid-area: auto; }
+.dsh-pick-row .dsh-chip-spark { width: 60px; height: 26px; }
+.dsh-pick-q { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 84px; }
+.dsh-pick-q .dsh-chip-px { font-size: 15px; }
+.dsh-pick-q .dsh-chip-chg { justify-self: auto; font-size: 12px; }
+/* 账户这一排多了两项（本月已平仓、胜率），中等宽屏收紧间距 / two more stats: tighter gaps on mid-wide screens */
+@media (max-width: 1499px) { .dsh-acct-stats { gap: 32px; } }
+@media (max-width: 1240px) { .dsh-acct-stats { gap: 16px 32px; } }
+@media (max-width: 760px) {
+  .dsh .dsh-acct-stats { grid-template-columns: repeat(3, auto); row-gap: 10px; }
+  .dsh-pick-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .dsh-pick-row .dsh-chip-spark { display: none; }
+}
+/* 品种名右边的小箭头：告诉人这里能点开换品种 / the small chevron telling people the symbol opens a picker */
+.dsh-fx-dn { flex: none; width: 16px; height: 16px; margin-left: 2px; color: var(--ink-3); transition: transform 0.2s var(--ease-out), color 0.15s; }
+.dsh-fx-pick:hover .dsh-fx-dn { color: var(--ink-2); }
+.dsh-fx-pick[aria-expanded="true"] .dsh-fx-dn { transform: rotate(180deg); }

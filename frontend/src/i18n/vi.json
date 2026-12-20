@@ -615,10 +615,15 @@
       "switchNow": "Chuyển tài khoản, hiện tại {{login}}",
       "real": "Thực",
       "demo": "Demo",
-      "contest": "Thi đấu"
+      "contest": "Thi đấu",
+      "closedMonth": "Đã đóng tháng này",
+      "winRate": "Tỷ lệ thắng",
+      "winRateTip": "Mọi tài khoản, {{days}} ngày qua: thắng {{w}}, thua {{l}}"
     },
     "rail": {
-      "label": "Danh sách theo dõi, chọn để đổi mã trọng tâm"
+      "label": "Danh sách theo dõi, chọn để đổi mã trọng tâm",
+      "title": "Danh sách theo dõi",
+      "pick": "Đổi mã, hiện tại {{symbol}}"
     },
     "hero": {
       "label": "Mã trọng tâm",
@@ -718,6 +723,8 @@
       "prev": "Trước {{v}}",
       "warn": "Ảnh hưởng {{sym}}, biến động có thể tăng quanh giờ công bố",
       "allDone": "Dữ liệu hôm nay đã công bố hết",
+      "ahead": "Hôm nay đã công bố hết. Tiếp theo: {{d}}",
+      "nextOn": "Tiếp theo · {{d}} {{t}}",
       "ended": "Đã kết thúc"
     },
     "pos": {
@@ -898,7 +905,8 @@
       "avgWin": "Lãi trung bình",
       "avgLoss": "Lỗ trung bình",
       "medHold": "Thời gian giữ trung vị",
-      "fees": "Phí và swap",
+      "openAt": "Mở",
+      "closeAt": "Đóng",
       "curveAria": "Lãi/lỗ lũy kế trong giai đoạn này",
       "dd": "Sụt giảm tối đa {{v}}",
       "bySym": "Lãi/lỗ theo mã",

@@ -230,7 +230,7 @@
 .dsh-cv-tip { position: absolute; top: -8px; display: flex; flex-direction: column; padding: 8px 12px; border-radius: 12px; background: #2b2b33; font-size: 12px; line-height: 1.5; color: var(--ink-2); white-space: nowrap; pointer-events: none; z-index: 2; }
 .dsh-cv-tip b { font-size: 15px; font-weight: 500; color: var(--ink); }
 .dsh-cv-tip i { font-style: normal; }
-.dsh-hs-st { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; gap: 12px 20px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
+.dsh-hs-st { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 12px 20px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .dsh-hs-st dt { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .dsh-hs-st dd { margin-top: 2px; font-size: 16px; white-space: nowrap; }
 .dsh-hs-note { margin-top: 10px; font-size: 12px; color: var(--ink-3); }
@@ -261,7 +261,7 @@
 .dsh-hs-dh b { font-size: 14px; font-weight: 500; color: var(--ink); }
 .dsh-hs-dh b:last-child { margin-left: auto; }
 .dsh-hx { border-radius: 18px; transition: background 0.2s; }
-.dsh-hx-b { display: grid; grid-template-columns: auto minmax(150px, 1.05fr) minmax(220px, 1.3fr) minmax(90px, 1fr) minmax(90px, 150px) 108px 18px; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 7px 12px 7px 14px; border-radius: 18px; text-align: left; transition: background 0.15s; }
+.dsh-hx-b { display: grid; grid-template-columns: auto minmax(150px, 1.05fr) minmax(220px, 1.3fr) minmax(90px, 1fr) 184px 108px 18px; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 7px 12px 7px 14px; border-radius: 18px; text-align: left; transition: background 0.15s; }
 @media (hover: hover) { .dsh-hx:not(.dsh-is-open) .dsh-hx-b:hover { background: var(--tile-2); } }
 .dsh-hx-id, .dsh-hx-px { min-width: 0; }
 .dsh-hx-id b { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 500; white-space: nowrap; }
@@ -276,10 +276,10 @@
 .dsh-hx-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 7px; background: var(--tile-3); font-size: 11px; color: var(--ink-2); white-space: nowrap; }
 .dsh-hx-tag.dsh-up { color: var(--up); background: var(--up-wash); }
 .dsh-hx-tag.dsh-down { color: var(--down); background: var(--down-wash); }
-.dsh-hx-bar { position: relative; height: 8px; }
-.dsh-hx-bar i { position: absolute; top: 0; bottom: 0; left: 0; min-width: 2px; border-radius: 4px; }
-.dsh-hx-bar .dsh-w { background: var(--up); }
-.dsh-hx-bar .dsh-l { background: var(--down); }
+/* 开仓 / 平仓完整时间（MT5 历史那样）；这一列在的时候中间那行只留持仓时长 */
+.dsh-hx-tm { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+.dsh-hx-tm i { display: inline-block; min-width: 2.6em; margin-right: 6px; font-style: normal; font-size: 11px; color: var(--ink-3); }
+.dsh-hx-hm { display: none; }
 .dsh-hx-pl { text-align: right; white-space: nowrap; }
 .dsh-hx-pl b { display: block; font-size: 15px; font-weight: 500; }
 .dsh-hx-pl small { font-size: 12px; color: var(--ink-3); }
@@ -315,7 +315,8 @@
 @media (max-width: 1279px) {
   .dsh-hs-st { grid-template-columns: repeat(3, auto); }
   .dsh-hx-b { grid-template-columns: auto minmax(140px, 1fr) minmax(200px, 1.3fr) auto 108px 18px; }
-  .dsh-hx-bar { display: none; }
+  .dsh-hx-tm { display: none; }
+  .dsh-hx-hm { display: inline; }
 }
 @media (max-width: 1099px) {
   .dsh-hs-top { grid-template-columns: minmax(0, 1fr); }
@@ -336,7 +337,7 @@
   .dsh-hx-pl { grid-area: pl; }
   .dsh-hx-px { grid-area: r2; justify-self: end; align-self: center; }
   .dsh-hx-r { grid-area: r2; justify-self: start; }
-  .dsh-hx-bar, .dsh-hx-b > .dsh-i:last-child { display: none; }
+  .dsh-hx-tm, .dsh-hx-b > .dsh-i:last-child { display: none; }
   .dsh-hx-px b { font-size: 13px; color: var(--ink-2); }
   .dsh-hx-px small { display: none; }
   .dsh-hx-more { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 4px 12px 14px; }

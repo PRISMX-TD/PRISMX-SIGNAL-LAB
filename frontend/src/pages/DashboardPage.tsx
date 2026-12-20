@@ -29,13 +29,11 @@ import { useBucketedNow, useFocusEntries, useOrderPlacement } from '../component
 import { strategySignalToDisplay, type DisplaySignal } from '../components/signals/SignalView'
 import { useDayRefs } from '../components/charts/useDayChange'
 import { useTechSummaries } from '../components/charts/tech/useTech'
-import AcctStrip, { useHideAmounts } from '../components/dash2/AcctStrip'
-import QuoteRail from '../components/dash2/QuoteRail'
+import AcctStrip from '../components/dash2/AcctStrip'
+import FocusPicker from '../components/dash2/QuoteRail'
 import FocusHero from '../components/dash2/FocusHero'
 import WinrateTile from '../components/dash2/WinrateTile'
 import EconTile from '../components/dash2/EconTile'
-import PositionsTile from '../components/dash2/PositionsTile'
-import PerfTile from '../components/dash2/PerfTile'
 import Dock from '../components/dash2/Dock'
 import { useSearchTarget } from '../lib/searchBus'
 import { parseTime } from '../api/utils'
@@ -57,7 +55,6 @@ export default function DashboardPage() {
   const now = useBucketedNow(10_000)
   const { sentiment } = useSentiment()
   const { getPref, setPref } = usePrefs()
-  const { hidden } = useHideAmounts()
 
   const combinedSignals = useMemo(
     () => [...signals, ...strategySignals.map((s) => strategySignalToDisplay(s, t('strategy.myStrategyBadge')))],
@@ -172,8 +169,7 @@ export default function DashboardPage() {
         <SkeletonPage cards={3} />
       ) : !loaded ? null : (
         <div className={cameFromSkeleton ? 'content-fade' : undefined}>
-          {acct && <AcctStrip acct={acct} accounts={accounts} figs={figs} todayClosed={closed.today} onChoose={choose} />}
-          <QuoteRail symbols={railSymbols} focus={focus} sparks={sparks} refs={refs} onPick={onFocus} />
+          {acct && <AcctStrip acct={acct} accounts={accounts} figs={figs} todayClosed={closed.today} monthClosed={closed.month} onChoose={choose} />}
           {focus && (
             <FocusHero
               symbol={focus}
@@ -194,13 +190,12 @@ export default function DashboardPage() {
               onTrade={openTrade}
               urgent={urgent}
               onFocus={onFocus}
+              picker={<FocusPicker symbol={focus} symbols={railSymbols} sparks={sparks} refs={refs} onPick={onFocus} />}
             />
           )}
           <div className="dsh-grid">
             <WinrateTile data={wrData} loading={wrLoading} focusSym={focus} focusStrategy={signal?.indicator ?? null} />
             <EconTile focusSym={focus} />
-            {acct && <PositionsTile login={login} floating={figs.floating} hidden={hidden} onFocus={onFocus} />}
-            <PerfTile month={closed.month} curve={closed.curve} currency={figs.currency} hidden={hidden} />
           </div>
         </div>
       )}

@@ -846,10 +846,15 @@
       "switchNow": "Switch account, current {{login}}",
       "real": "Live",
       "demo": "Demo",
-      "contest": "Contest"
+      "contest": "Contest",
+      "closedMonth": "Closed this month",
+      "winRate": "Win rate",
+      "winRateTip": "All accounts, last {{days}} days: {{w}} wins, {{l}} losses"
     },
     "rail": {
-      "label": "Watchlist — pick a symbol to focus"
+      "label": "Watchlist — pick a symbol to focus",
+      "title": "Watchlist",
+      "pick": "Switch symbol, now {{symbol}}"
     },
     "hero": {
       "label": "Focus symbol",
@@ -949,6 +954,8 @@
       "prev": "Prev {{v}}",
       "warn": "Affects {{sym}}: expect bigger swings around the release",
       "allDone": "All of today's releases are out",
+      "ahead": "Nothing left today. Next up: {{d}}",
+      "nextOn": "Next · {{d}} {{t}}",
       "ended": "Ended"
     },
     "pos": {
@@ -1129,7 +1136,8 @@
       "avgWin": "Average win",
       "avgLoss": "Average loss",
       "medHold": "Median hold",
-      "fees": "Fees and swap",
+      "openAt": "Open",
+      "closeAt": "Close",
       "curveAria": "Running P/L over this period",
       "dd": "Max drawdown {{v}}",
       "bySym": "P/L by symbol",
