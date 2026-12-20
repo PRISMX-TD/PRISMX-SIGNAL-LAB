@@ -941,6 +941,9 @@
       "emptyHint": "Thử khoảng dài hơn; lệnh đã đóng sẽ tự hiện ở đây.",
       "more": "Hiện thêm {{n}} lệnh",
       "loadingOlder": "Đang tải các lệnh cũ hơn…",
+      "emptyAll": "Chưa có lệnh đã đóng",
+      "emptyAllHint": "Lệnh đã đóng sẽ tự động hiện ở đây.",
+      "older": "Xem lệnh cũ hơn",
       "rowAria": "Chi tiết {{sym}}"
     },
     "lg": {

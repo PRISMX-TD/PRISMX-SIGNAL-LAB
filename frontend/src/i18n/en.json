@@ -1172,6 +1172,9 @@
       "emptyHint": "Try a longer period; closed trades show up here on their own.",
       "more": "Show {{n}} more",
       "loadingOlder": "Loading older trades…",
+      "emptyAll": "No closed trades yet",
+      "emptyAllHint": "Closed trades will show up here automatically.",
+      "older": "Show older trades",
       "rowAria": "Details for {{sym}}"
     },
     "lg": {

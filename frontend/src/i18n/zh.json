@@ -1172,6 +1172,9 @@
       "emptyHint": "换一个更长的时间段看看；平仓之后这里会自动出现。",
       "more": "再显示 {{n}} 笔",
       "loadingOlder": "更早的记录还在加载…",
+      "emptyAll": "还没有平仓记录",
+      "emptyAllHint": "平仓之后这里会自动出现。",
+      "older": "显示更早的记录",
       "rowAria": "{{sym}} 的明细"
     },
     "lg": {
