@@ -2,7 +2,7 @@
    这里只管里面的排版。由 components/order/OrderSheet.tsx 引入。
    The 2.0 order popup (sample .os). The popup itself is GlassPop; this file lays out its contents. Imported by OrderSheet.tsx. */
 .dsh-os-host { color: #f5f5f7; }
-.dsh-os { position: relative; padding: 18px 22px 14px; font-size: 14px; line-height: 1.4; }
+.dsh-os { position: relative; padding: 9px 22px 14px; font-size: 14px; line-height: 1.4; }   /* 关闭钮离上边 14 = 圆角 32 − 半径 18，和圆角同心 / close button concentric with the 32px corner */
 .dsh-os [hidden] { display: none; }
 .dsh-os .num { font-family: inherit; font-variant-numeric: tabular-nums; }
 .dsh-os .dsh-is-up { color: var(--up, #2fbf8f); }

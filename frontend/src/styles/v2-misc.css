@@ -184,7 +184,7 @@
 .dsh-cs-dlg header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .dsh-cs-dlg h2 { font-size: 21px; font-weight: 500; }
 .dsh-cs-dlg header p { margin-top: 4px; font-size: 14px; line-height: 1.55; color: rgba(255, 255, 255, 0.64); }
-.dsh-cs-dlg header .dsh-cs-x { margin: -6px -8px 0 0; color: rgba(255, 255, 255, 0.6); }
+.dsh-cs-dlg header .dsh-cs-x { margin: -14px -14px 0 0; color: rgba(255, 255, 255, 0.6); }
 .dsh-cs-dlg header .dsh-cs-x:hover { background: rgba(255, 255, 255, 0.1); }
 .dsh-cs-pre { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
 .dsh-cs-pre button { display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding: 0 0 16px; overflow: hidden; border-radius: 20px; background: rgba(255, 255, 255, 0.06); text-align: left; transition: background 0.16s, transform 0.2s var(--ease-out); }

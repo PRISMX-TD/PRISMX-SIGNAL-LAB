@@ -636,7 +636,10 @@
 @media (max-width: 1499px) { .dsh-acct-stats { gap: 32px; } }
 @media (max-width: 1240px) { .dsh-acct-stats { gap: 16px 32px; } }
 @media (max-width: 760px) {
-  .dsh .dsh-acct-stats { grid-template-columns: repeat(3, auto); row-gap: 10px; }
+  /* 手机上账户卡只留一排三项：今日已平仓、保证金比例、持仓。本月已平仓、胜率、可用保证金在电脑版、胜率卡、交易记录和下单弹窗里都看得到
+     phone: one row of three; month P/L, win rate and free margin stay on desktop and in their own cards */
+  .dsh .dsh-acct-stats { grid-template-columns: repeat(3, auto); margin-top: 10px; padding-top: 10px; }
+  .dsh .dsh-acct-stats > div:nth-child(2), .dsh .dsh-acct-stats > div:nth-child(3), .dsh .dsh-acct-stats > div:nth-child(4) { display: none; }
   .dsh-pick-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .dsh-pick-row .dsh-chip-spark { display: none; }
 }

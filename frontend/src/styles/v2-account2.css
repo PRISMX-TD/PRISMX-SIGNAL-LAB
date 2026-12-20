@@ -1042,6 +1042,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 /* ── 提交工单弹窗 / new-ticket dialog ── */
 .dsh-su-dh { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 14px; }
 .dsh-su-dh h2 { font-size: 20px; font-weight: 500; }
+.dsh-gpop .dsh-su-dh .dsh-a2-x { align-self: flex-start; margin: -10px -6px 0 0; }   /* 离上边 12，和 30 的圆角同心 / concentric with the 30px corner */
 .dsh-su-db { padding: 4px 24px 24px; }
 .dsh-su-k { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-gap: 8px; gap: 8px; }
 .dsh-su-k button { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 82px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); font-size: 14px; color: rgba(255, 255, 255, 0.8); white-space: nowrap; transition: background 0.16s, box-shadow 0.16s; }
@@ -1110,6 +1111,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
   .dsh-su-k button:nth-child(n+4) { grid-column: span 3; flex-direction: row; height: 52px; }
   .dsh-su-k button:nth-child(n+4) .dsh-i { margin: 0 6px 0 0; }
   .dsh-su-dh { padding: 18px 18px 10px; }
+  .dsh-gpop .dsh-su-dh .dsh-a2-x { margin-top: -6px; }
   .dsh-su-db { padding: 0 14px 16px; }
   .dsh-su-lb { margin-top: 14px; }
 }

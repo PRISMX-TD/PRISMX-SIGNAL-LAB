@@ -294,9 +294,9 @@
 /* 弹窗里：底色换成半透明的白 / inside the dialog: translucent whites for the inner surfaces */
 .dsh-fc-dlg { --ink-2: rgba(255, 255, 255, 0.68); --ink-3: rgba(255, 255, 255, 0.48); --tile: #1b1b20; --tile-2: rgba(255, 255, 255, 0.065); --tile-3: rgba(255, 255, 255, 0.13); }
 .dsh-fc-dlg .dsh-fc-fd { padding: 18px; }
-.dsh-fc-dlg .dsh-fc-fdh .dsh-if-x { margin: -4px -6px 0 0; }
+.dsh-fc-dlg .dsh-fc-fdh .dsh-if-x { margin: -10px -6px 0 0; }   /* 离上边 12，和 30 的圆角同心；右边由 LQ 对齐 / concentric with the 30px corner */
 .dsh-fc-dlg .dsh-fc-m a:hover, .dsh-fc-dlg .dsh-fc-mow:hover { background: rgba(255, 255, 255, 0.08); }
-.dsh-fc-mo.dsh-pop-in { padding: 14px 14px 16px; }
+.dsh-fc-mo.dsh-pop-in { padding: 8px 14px 16px; }   /* 关闭钮离上边 12，和 30 的圆角同心 / concentric close button */
 .dsh-fc-mo.dsh-pop-in header { height: 44px; }
 .dsh-fc-mo.dsh-pop-in header b { margin-right: auto; font-size: 17px; }
 .dsh-fc-mo.dsh-pop-in header > span { margin: 0 6px 0 0; }
