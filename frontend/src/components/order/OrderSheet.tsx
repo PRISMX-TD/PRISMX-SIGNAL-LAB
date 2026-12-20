@@ -448,10 +448,8 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, sub
                 <b className="num">{selected.login}</b>
                 <small>{[selected.accountName, selected.company || selected.server].filter(Boolean).join(' · ') || EMPTY}</small>
               </span>
-              <span className="dsh-os-ae">
-                <small>{t('os2.eqBal')}</small>
-                <span className="num"><b>{formatMoney(selected.equity)}</b> / {formatMoney(selected.balance)} <i>{selected.accountCurrency ?? ''}</i></span>
-              </span>
+              {/* 右边只放净值一行，和图表快速下单同一个结构，左边的服务器名才放得下（12-21）/ equity only, as in the chart ticket */}
+              <span className="dsh-os-ae num">{t('chv2.tk.eq', { v: formatMoney(selected.equity) })}</span>
               {accounts.length > 1 && <svg className="dsh-os-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></svg>}
             </button>
           </div>

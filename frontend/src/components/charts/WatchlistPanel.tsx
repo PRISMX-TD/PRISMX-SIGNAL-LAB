@@ -29,7 +29,7 @@ import { useTranslation } from 'react-i18next'
 import { useGlobalQuotesPeek, useGlobalQuotesSubscribe } from '../../store/live'
 import { displaySymbol } from '../../api/utils'
 import SymbolLogo from './pro/SymbolLogo'
-import { useSymbolTabs } from '../signals/SymbolTabs'
+import { FavoriteStar, useSymbolTabs } from '../signals/SymbolTabs'
 import { onRovingKeyDown } from '../../utils/rovingTabs'
 import { fmtPx } from './v2/fmt'
 import { createWatchTicks, type Dir, type WatchTicks } from './watchTicks'
@@ -85,8 +85,8 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
   const [query, setQuery] = useState('')
   // 分类标签 + 自选（见 SymbolTabs）；搜索时不看标签，在全部品种里找。
   // Category tabs + favorites (see SymbolTabs); a search ignores the tab and looks through all symbols.
-  // 自选的星标 2.0 起在报价头上（样稿），行里不再放 / the favourite star moved to the quote header in 2.0
-  const { tabs, tab, setTab, visible } = useSymbolTabs(symbols, 'watchlistTab')
+  // 自选的星标：报价头上一颗，列表每行也一颗（12-21 起行里放回来）/ a star on the quote header and on every row again
+  const { tabs, tab, setTab, visible, favEnabled, favSet, toggleFavorite } = useSymbolTabs(symbols, 'watchlistTab')
   const dayRefs = useDayRefs()
   const dirColors = useDirColors()
 
@@ -146,6 +146,8 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
               dayRef={dayRefs[sym]}
               colors={dirColors}
               onSelect={onSelect}
+              fav={favEnabled ? favSet.has(sym) : null}
+              onToggleFav={toggleFavorite}
             />
           ))
         )}
@@ -168,7 +170,7 @@ export default function WatchlistPanel({ symbols, active, onSelect, digitsFor, q
 // code whose ::after covers the row (.term-wr-pick in terminal.css), and the star is a
 // separate button beside it. The row used to have the option role, whose children are
 // presentational to screen readers, so the star button effectively did not exist.
-const WatchRow = memo(function WatchRow({ sym, ticks, digits, active, dayRef, colors, onSelect }: {
+const WatchRow = memo(function WatchRow({ sym, ticks, digits, active, dayRef, colors, onSelect, fav, onToggleFav }: {
   sym: string
   ticks: WatchTicks
   digits: number
@@ -176,6 +178,9 @@ const WatchRow = memo(function WatchRow({ sym, ticks, digits, active, dayRef, co
   dayRef: ChartDayRef | undefined
   colors: { up: string; down: string }
   onSelect: (symbol: string) => void
+  /** null：没登录、用不了自选 / null when favourites are unavailable */
+  fav: boolean | null
+  onToggleFav: (symbol: string) => void
 }) {
   const { t } = useTranslation()
   const subscribe = useCallback((cb: () => void) => ticks.subscribe(sym, cb), [ticks, sym])
@@ -203,6 +208,7 @@ const WatchRow = memo(function WatchRow({ sym, ticks, digits, active, dayRef, co
           {chg ? fmtPct(chg.pct) : EMPTY}
         </span>
       </span>
+      {fav != null && <FavoriteStar on={fav} onToggle={() => onToggleFav(sym)} symbol={sym} />}
     </li>
   )
 })

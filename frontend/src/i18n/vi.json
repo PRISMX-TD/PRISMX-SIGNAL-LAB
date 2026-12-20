@@ -1905,7 +1905,7 @@
       "gSending": "Đang gửi",
       "gSentT": "Đã gửi đi",
       "gSentD": "Mở liên kết trong <b>{{mail}}</b> để đặt mật khẩu. Không thấy thì xem thư mục spam.",
-      "afterD": "Các thiết bị khác sẽ phải đăng nhập lại, thiết bị này thì không. Nếu bạn kết nối MT5 qua Bridge, API Token cũng thay đổi và cần tạo lại."
+      "afterD": "Các thiết bị khác sẽ phải đăng nhập lại, thiết bị này thì không."
     },
     "all": {
       "t": "Đăng xuất khỏi mọi thiết bị?",

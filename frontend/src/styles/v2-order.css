@@ -162,3 +162,6 @@ html[lang^="zh"] .dsh-os-note span + span, html[lang^="ja"] .dsh-os-note span + 
   .dsh-os-lv > * { padding: 9px 10px; }
   .dsh-os-sum { grid-template-columns: 1fr 1fr; gap: 10px 8px; }
 }
+
+/* 下单弹窗的账户条（12-21）：右边只放「净值 12,869.14」一行，和图表快速下单同一个结构；左边的服务器名完整显示 */
+.dsh-os-ae { font-size: 13px; color: rgba(255, 255, 255, 0.72); }

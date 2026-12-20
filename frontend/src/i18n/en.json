@@ -2136,7 +2136,7 @@
       "gSending": "Sending",
       "gSentT": "It's on its way",
       "gSentD": "Open the link in <b>{{mail}}</b> and set a password. Can't find it? Check your spam folder.",
-      "afterD": "Your other devices will need to sign in again; this one won't. If you connect MT5 through the Bridge, its API Token changes too and needs to be generated again."
+      "afterD": "Your other devices will need to sign in again; this one won't."
     },
     "all": {
       "t": "Log out of every device?",

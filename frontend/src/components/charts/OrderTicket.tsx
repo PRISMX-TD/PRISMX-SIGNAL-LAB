@@ -316,7 +316,7 @@ function OrderTicket({
           <div className="dsh-ot-acc">
             <i className="dsh-lamp" aria-hidden="true" />
             <b className="num">{selected.login}</b>
-            <small>{selected.server || selected.company || ''}</small>
+            <small>{[selected.accountName, selected.company || selected.server].filter(Boolean).join(' · ')}</small>
             <span className="num">{tt('chv2.tk.eq', { v: fmtPx(eq, 2) })}</span>
           </div>
         )}

@@ -788,3 +788,17 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-ch-tfs .term-tf { flex: none; touch-action: pan-x; }
   .dsh-ch-strip-in > :not(.dsh-ch-tfs) { flex: none; }
 }
+
+/* 行情列表每行一颗星（12-21）：加入 / 移出自选，在行的最右；压在整行可点的 ::after 上面 */
+.dsh-ch .term-wr:has(> .fav-star) { grid-template-columns: auto minmax(0, 1fr) 46px auto 32px; padding-right: 2px; }
+.dsh-ch .term-wr > .fav-star { position: relative; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--ink-3); transition: background 0.15s, color 0.15s; }
+@media (hover: hover) { .dsh-ch .term-wr > .fav-star:hover { background: rgba(255, 255, 255, 0.08); color: var(--ink-2); } }
+.dsh-ch .term-wr > .fav-star.on { color: #e7c36a; }
+.dsh-ch .term-wr > .fav-star svg { width: 17px; height: 17px; stroke-width: 1.6; }
+
+/* 快速下单的账户条（12-21）：账号在上、服务器在下，名字完整显示；右边只放净值一行。和信号的下单弹窗同一个结构 */
+.dsh-ot-acc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "lamp id eq" "lamp srv eq"; column-gap: 8px; row-gap: 1px; height: auto; min-height: 52px; padding: 6px 12px 6px 14px; align-content: center; }
+.dsh-ot-acc > .dsh-lamp { grid-area: lamp; }
+.dsh-ot-acc > b { grid-area: id; font-size: 15px; line-height: 1.25; }
+.dsh-ot-acc > small { grid-area: srv; line-height: 1.3; }
+.dsh-ot-acc > span { grid-area: eq; align-self: center; margin-left: 0; }
