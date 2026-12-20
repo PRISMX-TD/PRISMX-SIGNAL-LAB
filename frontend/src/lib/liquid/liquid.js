@@ -285,10 +285,14 @@
     } else {
       for (i = 0; i < n; i++) { gi = n > 1 ? 1 + (i - 1) * o.disp : 1; st.disp[i].setAttribute('scale', (2 * D * gi).toFixed(2)); }
     }
-    if (st.cr !== r) {   /* 玻璃体比可见形状大出 pad 一圈（模糊要从外面取像素），再裁回圆角形状 */
-      st.cr = r;
-      var clip = 'inset(' + P + 'px round ' + r.toFixed(2) + 'px)';
-      st.body.style.webkitClipPath = clip; st.body.style.clipPath = clip;
+    if (st.cr !== r || st.cp !== P) {   /* 玻璃体比可见形状大出 pad 一圈（模糊要从外面取像素），再裁回圆角形状 */
+      st.cr = r; st.cp = P;
+      /* 用遮罩裁，不用 clip-path：Chrome 给 backdrop-filter 只按 clip-path 的外接矩形裁，圆角外那块会被压暗，胶囊两头露出黑角。
+         遮罩画在内容框里（padding = pad），四个角各一个圆、中间两条十字，合起来就是圆角矩形 */
+      var D = (2 * r).toFixed(2) + 'px', cc = 'radial-gradient(closest-side,#000 calc(100% - .6px),transparent 100%)', ff = 'linear-gradient(#000,#000)', bs = st.body.style;
+      var mi = [cc, cc, cc, cc, ff, ff].join(','), mz = [D + ' ' + D, D + ' ' + D, D + ' ' + D, D + ' ' + D, '100% calc(100% - ' + D + ')', 'calc(100% - ' + D + ') 100%'].join(',');
+      bs.webkitClipPath = bs.clipPath = 'none'; bs.boxSizing = 'border-box'; bs.padding = P + 'px';
+      ['webkitMask', 'mask'].forEach(function (k) { bs[k + 'Image'] = mi; bs[k + 'Position'] = 'left top,right top,left bottom,right bottom,center,center'; bs[k + 'Size'] = mz; bs[k + 'Repeat'] = 'no-repeat'; bs[k + 'Origin'] = 'content-box'; bs[k + 'Clip'] = 'content-box'; });
     }
   }
   /* 圆角或弧面宽度变了才需要换一套零件（很小的几张图）；换好之前先把旧的缩放着用 */
