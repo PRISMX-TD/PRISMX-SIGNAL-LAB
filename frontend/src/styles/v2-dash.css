@@ -645,3 +645,17 @@
 .dsh-fx-dn { flex: none; width: 16px; height: 16px; margin-left: 2px; color: var(--ink-3); transition: transform 0.2s var(--ease-out), color 0.15s; }
 .dsh-fx-pick:hover .dsh-fx-dn { color: var(--ink-2); }
 .dsh-fx-pick[aria-expanded="true"] .dsh-fx-dn { transform: rotate(180deg); }
+
+/* 手机仪表盘（12-21）：账户卡只留净值和浮动盈亏，下面那排小数去掉；主卡里价格挪到品种名右边，取代左右两颗箭头
+   （换品种点品种名）。价格大字在上，今日涨跌一行在下，都靠右。
+   Phone dashboard: the account card drops its stats row; the hero's price moves up beside the symbol, replacing the
+   prev / next arrows (the symbol name still opens the picker). */
+@media (max-width: 760px) {
+  .dsh .dsh-acct-stats { display: none; }
+  .dsh .dsh-hero-chart { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id price" "chart chart" "seg seg" "quote quote"; grid-template-rows: auto 224px auto auto; }
+  .dsh .dsh-fx-step { display: none; }
+  .dsh .dsh-fx-price { flex-direction: column; align-items: flex-end; align-self: center; gap: 4px; flex-wrap: nowrap; text-align: right; }
+  .dsh .dsh-fx-px { font-size: clamp(24px, 7.4vw, 30px); letter-spacing: -0.025em; }
+  .dsh .dsh-fx-chg { gap: 8px; font-size: 13px; white-space: nowrap; }
+  .dsh .dsh-fx-chg .dsh-dim { font-size: 12px; }
+}
