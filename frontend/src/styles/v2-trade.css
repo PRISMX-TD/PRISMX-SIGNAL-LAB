@@ -433,6 +433,11 @@
 .dsh-rk-s { display: block; }
 .dsh-rk-s p { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
 .dsh-rk-s b { font-size: 17px; font-weight: 500; color: var(--ink); }
+/* 右上角的数值可以直接输入：平时看着像普通数字，悬停出底线，聚焦变成输入框。/ the value is typeable: plain at rest, underlined on hover, a field on focus */
+.dsh-rk-in { display: inline-flex; align-items: baseline; gap: 1px; }
+.dsh-rk-in input { box-sizing: content-box; min-width: 0; height: 26px; margin: -4px -6px -4px 0; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; text-align: right; font: 500 17px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); cursor: text; box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0); transition: background 0.15s, box-shadow 0.15s; }
+.dsh-rk-in input:hover { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.28); }
+.dsh-rk-in input:focus { outline: none; background: var(--tile-2); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
 /* 滑杆：紫色只表示「你设的值」/ slider: violet marks the value you set */
 /* 滑杆是引擎画的液态滑杆（lq/LqSlider + v2-liquid.css），这里不再画 input range / sliders are the engine's liquid slider; no input-range skin here */
 .dsh-rk-what { padding: 4px 10px; font-size: 12px; line-height: 1.6; color: var(--ink-3); }

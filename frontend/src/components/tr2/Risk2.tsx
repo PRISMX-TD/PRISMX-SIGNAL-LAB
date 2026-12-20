@@ -18,6 +18,7 @@ import Switch from '../lq/LqSwitch'
 import LqSlider from '../lq/LqSlider'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
+import { parseTyped } from './riskInput'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -200,11 +201,53 @@ function Now({ cfg, dirty, locked }: { cfg: AutoManageSettings | null; dirty: bo
 
 /* ───────── 规则 / rules ───────── */
 
-function Slide({ label, value, min, max, step, fmt, onChange }: { label: string; value: number; min: number; max: number; step: number; fmt: (v: number) => string; onChange: (v: number) => void }) {
+// 滑杆 + 可直接输入的数值：拖动和输入改的是同一个值。输入按后端允许的范围（hard）卡住，失焦或回车生效，Esc 放弃；
+// 输入超过滑杆右端时，滑杆右端跟着延长到这个值。
+// A slider plus a typed value, both editing the same number. Typing is clamped to the server's range (hard), applied on
+// blur or Enter, dropped on Esc; a value past the slider's end stretches the slider to it.
+export function Slide({ label, value, min, max, step, hard, dp, unit, fmt, onChange }: {
+  label: string; value: number; min: number; max: number; step: number
+  hard: [number, number]; dp: number; unit: string
+  fmt: (v: number) => string; onChange: (v: number) => void
+}) {
   const hiV = Math.max(max, value)
+  const [draft, setDraft] = useState<string | null>(null)
+  const cancel = useRef(false)
+  const txt = value.toFixed(dp)
+  const commit = () => {
+    const d = draft
+    setDraft(null)
+    if (cancel.current) { cancel.current = false; return }
+    if (d == null) return
+    const v = parseTyped(d, hard, dp)
+    if (v != null) onChange(v)
+  }
+  const shown = draft ?? txt
   return (
-    <label className="dsh-rk-s">
-      <p><span>{label}</span><b className="num">{fmt(value)}</b></p>
+    <div className="dsh-rk-s">
+      <p>
+        <span>{label}</span>
+        <span className="dsh-rk-in">
+          <input
+            className="num"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            spellCheck={false}
+            value={shown}
+            aria-label={`${label} (${unit})`}
+            style={{ width: `${Math.max(2, shown.length) + 0.4}ch` }}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setDraft(e.target.value.replace(/[^0-9.,]/g, ''))}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+              else if (e.key === 'Escape') { cancel.current = true; e.currentTarget.blur() }
+            }}
+          />
+          <b aria-hidden="true">{unit}</b>
+        </span>
+      </p>
       <LqSlider
         className="dsh-rk-range"
         min={min}
@@ -213,9 +256,9 @@ function Slide({ label, value, min, max, step, fmt, onChange }: { label: string;
         value={value}
         aria-label={label}
         valueText={fmt}
-        onChange={(v) => onChange(Math.round(v / step) * step)}
+        onChange={(v) => onChange(Math.round(Math.round(v / step) * step * 10 ** dp) / 10 ** dp)}
       />
-    </label>
+    </div>
   )
 }
 
@@ -305,16 +348,16 @@ export default function Risk2({ isPro, scopeHint }: { isPro: boolean; scopeHint:
               <Switch checked={!!cfg?.enabled && isPro} onChange={(v) => edit({ enabled: v })} disabled={!isPro || !cfg} aria-label={t('account.autoEnable')} />
             </article>
             {rule('be', t('account.autoBe'), t('tr2.rk.beLine'), !!cfg?.beEnabled, (v) => edit({ beEnabled: v }),
-              <Slide label={t('tr2.rk.beAt')} value={cfg?.beTriggerR ?? 1} min={0.1} max={5} step={0.1} fmt={R} onChange={(v) => edit({ beTriggerR: v })} />)}
+              <Slide label={t('tr2.rk.beAt')} hard={[0.1, 10]} dp={1} unit="R" value={cfg?.beTriggerR ?? 1} min={0.1} max={5} step={0.1} fmt={R} onChange={(v) => edit({ beTriggerR: v })} />)}
             {rule('tr', t('account.autoTrail'), t('tr2.rk.trLine'), !!cfg?.trailEnabled, (v) => edit({ trailEnabled: v }),
               <>
-                <Slide label={t('tr2.rk.trAt')} value={cfg?.trailTriggerR ?? 1.5} min={0.1} max={5} step={0.1} fmt={R} onChange={(v) => edit({ trailTriggerR: v })} />
-                <Slide label={t('tr2.rk.trDist')} value={cfg?.trailDistanceR ?? 1} min={0.1} max={5} step={0.1} fmt={R} onChange={(v) => edit({ trailDistanceR: v })} />
+                <Slide label={t('tr2.rk.trAt')} hard={[0.1, 10]} dp={1} unit="R" value={cfg?.trailTriggerR ?? 1.5} min={0.1} max={5} step={0.1} fmt={R} onChange={(v) => edit({ trailTriggerR: v })} />
+                <Slide label={t('tr2.rk.trDist')} hard={[0.1, 10]} dp={1} unit="R" value={cfg?.trailDistanceR ?? 1} min={0.1} max={5} step={0.1} fmt={R} onChange={(v) => edit({ trailDistanceR: v })} />
               </>)}
             {rule('ps', t('account.autoPtp'), t('tr2.rk.psLine'), !!cfg?.ptpEnabled, (v) => edit({ ptpEnabled: v }),
               <>
-                <Slide label={t('tr2.rk.psAt')} value={cfg?.ptpTriggerR ?? 1} min={0.1} max={5} step={0.1} fmt={R} onChange={(v) => edit({ ptpTriggerR: v })} />
-                <Slide label={t('tr2.rk.psPct')} value={Math.round((cfg?.ptpFraction ?? 0.5) * 100)} min={10} max={90} step={5} fmt={(v) => `${v}%`} onChange={(v) => edit({ ptpFraction: v / 100 })} />
+                <Slide label={t('tr2.rk.psAt')} hard={[0.1, 10]} dp={1} unit="R" value={cfg?.ptpTriggerR ?? 1} min={0.1} max={5} step={0.1} fmt={R} onChange={(v) => edit({ ptpTriggerR: v })} />
+                <Slide label={t('tr2.rk.psPct')} hard={[10, 90]} dp={0} unit="%" value={Math.round((cfg?.ptpFraction ?? 0.5) * 100)} min={10} max={90} step={5} fmt={(v) => `${v}%`} onChange={(v) => edit({ ptpFraction: v / 100 })} />
               </>)}
           </>
         )}
