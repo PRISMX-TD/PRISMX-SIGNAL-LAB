@@ -659,3 +659,16 @@
   .dsh .dsh-fx-chg { gap: 8px; font-size: 13px; white-space: nowrap; }
   .dsh .dsh-fx-chg .dsh-dim { font-size: 12px; }
 }
+
+/* 方向共振放进主卡（12-21）：手机上它排在价格下面、走势图上面，和主卡是一张卡；右边那块单独的方向共振卡手机上不再出现。
+   电脑版主卡里这份藏着，右边那块照旧。
+   The confluence lives inside the main card on phones (between price and chart); desktop keeps its own tile. */
+.dsh-fx-why { display: none; }
+@media (max-width: 760px) {
+  .dsh .dsh-hero > .dsh-hero-why { display: none; }
+  .dsh .dsh-hero-chart { grid-template-areas: "id price" "why why" "chart chart" "seg seg" "quote quote"; grid-template-rows: auto auto 224px auto auto; }
+  .dsh .dsh-fx-why { grid-area: why; display: flex; flex-direction: column; gap: 14px; margin-right: 6px; padding: 16px 0 4px; border-top: 1px solid var(--hair); }
+  .dsh .dsh-fx-why .dsh-why-head { gap: 16px; }
+  .dsh .dsh-fx-why .dsh-ring-box { width: 120px; height: 120px; }
+  .dsh .dsh-fx-why .dsh-verdict { font-size: 26px; }
+}

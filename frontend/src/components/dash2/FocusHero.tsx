@@ -33,7 +33,7 @@ function FlashPx({ text, sym }: { text: string; sym: string }) {
   return <span ref={ref} className="dsh-fx-px num">{text}</span>
 }
 
-function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext, signal, picker }: {
+function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext, signal, picker, why }: {
   symbol: string
   // 左上角的品种选择（仪表盘传 FocusPicker）/ the symbol picker at the top left
   picker: ReactNode
@@ -45,6 +45,7 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
   onPrev: () => void
   onNext: () => void
   signal: DisplaySignal | null
+  why?: ReactNode
 }) {
   const { t } = useTranslation()
   const digits = digitsOf(quote, signal ? priceDecimals(signal.entry, signal.stopLoss, signal.takeProfit) : 2)
@@ -82,6 +83,7 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
           <span className="dsh-dim">{t('dash2.hero.today')}</span>
         </span>
       </div>
+      {why}
       <p className="dsh-fx-quote">
         {t('dash2.hero.bid')} <b className="num">{fmtPrice(quote?.bid, digits)}</b><i />
         {t('dash2.hero.ask')} <b className="num">{fmtPrice(quote?.ask, digits)}</b><i />
@@ -164,11 +166,11 @@ export function arc(cx: number, cy: number, r: number, a0: number, a1: number): 
   return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)}`
 }
 
-function WhyTile(props: Parameters<typeof useFactors>[0] & { trend: Trend | undefined }) {
+function WhyTile(props: Parameters<typeof useFactors>[0] & { trend: Trend | undefined; inline?: boolean }) {
   const { t } = useTranslation()
   const c = useFactors(props)
   return (
-    <div className="dsh-tile dsh-hero-why">
+    <div className={props.inline ? 'dsh-fx-why' : 'dsh-tile dsh-hero-why'}>
       <div className="dsh-why-head">
         <WhyRing c={c} />
         <div className="dsh-why-verdict">
@@ -376,7 +378,9 @@ export default function FocusHero(props: {
   const { t } = useTranslation()
   return (
     <section className="dsh-hero" aria-label={t('dash2.hero.label')}>
-      <ChartTile {...props} />
+      {/* 手机上方向共振放进主卡、价格和走势图之间（12-21），电脑版照旧是右边单独一块；两处各渲一份，CSS 按宽度只显示一处
+          phone: the confluence sits inside the main card between price and chart; desktop keeps its own tile */}
+      <ChartTile {...props} why={<WhyTile key={props.symbol} inline trend={props.trend} tech={props.tech} senti={props.senti} fund={props.fund} showFund={props.showFund} />} />
       <WhyTile key={props.symbol} trend={props.trend} tech={props.tech} senti={props.senti} fund={props.fund} showFund={props.showFund} />
       <SigTile symbol={props.symbol} signal={props.signal} hourRate={props.hourRate} onTrade={props.onTrade} urgent={props.urgent} onFocus={props.onFocus} />
     </section>

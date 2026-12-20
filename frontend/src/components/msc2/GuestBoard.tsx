@@ -10,7 +10,7 @@
 // tile and the recently-settled tile went with the dashboard's on 2026-12-20). Everything comes from the public snapshot; nothing calls a
 // signed-in endpoint. What guests can't get (history, today's change, technicals, fundamentals, an empty calendar or
 // results list) is filled from the sample's demo set (GuestDemo.ts) and tagged "Demo data" on the tile.
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AdminStrategyWinRate, Signal } from '../../api/types'
 import { displaySymbol, parseTime } from '../../api/utils'
@@ -124,7 +124,7 @@ function GuestPicker({ symbol, symbols, onPick }: { symbol: string; symbols: str
 
 /* ───────── 走势 / chart ───────── */
 
-function ChartTile({ symbol, symbols, onPick, onPrev, onNext }: { symbol: string; symbols: string[]; onPick: (s: string) => void; onPrev: () => void; onNext: () => void }) {
+function ChartTile({ symbol, symbols, onPick, onPrev, onNext, why }: { symbol: string; symbols: string[]; onPick: (s: string) => void; onPrev: () => void; onNext: () => void; why?: ReactNode }) {
   const { t } = useTranslation()
   const q = useGlobalQuote(symbol)
   const digits = digitsOf(q, 2)
@@ -164,6 +164,7 @@ function ChartTile({ symbol, symbols, onPick, onPrev, onNext }: { symbol: string
           <span className="dsh-dim">{q?.closed ? t('msc2.guest.chart.closed') : t('dash2.hero.today')}</span>
         </span>
       </div>
+      {why}
       <p className="dsh-fx-quote">
         {t('dash2.hero.bid')} <b className="num">{fmtPrice(q?.bid, digits)}</b><i />
         {t('dash2.hero.ask')} <b className="num">{fmtPrice(q?.ask, digits)}</b><i />
@@ -181,7 +182,7 @@ function ChartTile({ symbol, symbols, onPick, onPrev, onNext }: { symbol: string
 
 /* ───────── 方向共振 / confluence ───────── */
 
-function WhyTile({ data, symbol }: { data: GuestPreviewPayload; symbol: string }) {
+function WhyTile({ data, symbol, inline }: { data: GuestPreviewPayload; symbol: string; inline?: boolean }) {
   const { t } = useTranslation()
   // 趋势、情绪用公开快照里的真数，缺了才用演示；技术面、基本面游客拿不到，一律演示——四项都在，和样稿一样
   // Trend and sentiment are real when the snapshot has them; technicals and fundamentals are always demo
@@ -191,7 +192,7 @@ function WhyTile({ data, symbol }: { data: GuestPreviewPayload; symbol: string }
   const tech = useMemo(() => demoTech(symbol), [symbol])
   const f = useFactors({ trend, tech, senti, fund: demoFund(symbol), showFund: true })
   return (
-    <div className="dsh-tile dsh-hero-why">
+    <div className={inline ? 'dsh-fx-why' : 'dsh-tile dsh-hero-why'}>
       <div className="dsh-why-head">
         <WhyRing c={f} />
         <div className="dsh-why-verdict">
@@ -315,7 +316,7 @@ export default function GuestBoard({ data, analysis, analysisLoading }: {
     <>
       {focus && (
         <section className="dsh-hero" aria-label={t('dash2.hero.label')}>
-          <ChartTile symbol={focus} symbols={list} onPick={setPicked} onPrev={() => step(-1)} onNext={() => step(1)} />
+          <ChartTile symbol={focus} symbols={list} onPick={setPicked} onPrev={() => step(-1)} onNext={() => step(1)} why={<WhyTile data={data} symbol={focus} inline />} />
           <WhyTile data={data} symbol={focus} />
           <SigTile symbol={focus} signal={signal} demo={noLive} analysis={analysis} urgent={urgent} onFocus={setPicked} />
         </section>
