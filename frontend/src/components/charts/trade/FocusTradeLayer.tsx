@@ -9,12 +9,24 @@
 // label stays and says so (the jump to the entry time still happened).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { IChartApi } from 'lightweight-charts'
+import { LineStyle, type IChartApi, type IPriceLine } from 'lightweight-charts'
 import type { MainSeriesApi } from '../useChartEngine'
 import { isChartAlive } from '../chartLifecycle'
 import { ExecPrimitive } from './ExecutionMarkers'
 import { focusLeg, focusPhase, type FocusPhase, type FocusTrade } from './focusTrade'
 import { fmtSigned, placeLegs } from './tradeMath'
+
+// 任何 CSS 颜色 → 带透明度的 rgba（图表库只认常见格式，不认 color-mix）/ any CSS colour → rgba with alpha (the chart library wants plain formats)
+function withAlpha(c: string, a: number): string {
+  const ctx = document.createElement('canvas').getContext('2d')
+  if (!ctx) return c
+  ctx.fillStyle = c
+  const v = String(ctx.fillStyle)
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(v)
+  if (m) return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})`
+  const r = /^rgba?\(([^,]+),([^,]+),([^,)]+)/.exec(v)
+  return r ? `rgba(${r[1].trim()}, ${r[2].trim()}, ${r[3].trim()}, ${a})` : c
+}
 
 interface Props {
   chart: IChartApi
@@ -81,10 +93,39 @@ export default function FocusTradeLayer({ chart, series, trade, barTimes, dataKe
     }
   }, [chart, leg, barTimes, dataKey, drawable, replaying])
 
+  // 回放这一单：放到开仓那根起，画入场、止盈、止损三条横线（带价格轴标签）；放过平仓那根就淡下去，
+  // 留着对照平在了哪。颜色取站点的涨跌色，入场用中性白。没有止损 / 止盈的单只画有的那几条。
+  // Replaying this trade: from the entry bar on, horizontal entry / take-profit / stop-loss lines with axis
+  // labels; past the exit bar they fade but stay, to compare where it closed. Up / down colours come from
+  // the site; entry is neutral white. Trades without SL / TP draw only the lines they have.
+  const lvKey = replaying && drawable && phase !== 'before' ? phase : ''
+  useEffect(() => {
+    if (!lvKey) return
+    const css = getComputedStyle(chart.chartElement())
+    const up = css.getPropertyValue('--up').trim() || '#22c55e'
+    const down = css.getPropertyValue('--down').trim() || '#ef4444'
+    const dim = lvKey === 'closed'
+    const fade = (c: string) => withAlpha(c, dim ? 0.4 : 1)
+    const defs: { price: number | null | undefined; color: string; title: string; style: LineStyle }[] = [
+      { price: trade.p1, color: '#e4e4e7', title: String(t('charts.focus.entry')), style: LineStyle.Solid },
+      { price: trade.tp, color: up, title: String(t('charts.focus.tp')), style: LineStyle.Dashed },
+      { price: trade.sl, color: down, title: String(t('charts.focus.sl')), style: LineStyle.Dashed },
+    ]
+    const made: IPriceLine[] = []
+    for (const d of defs) {
+      if (d.price == null || !Number.isFinite(d.price)) continue
+      try { made.push(series.createPriceLine({ price: d.price, color: fade(d.color), lineWidth: 1, lineStyle: d.style, axisLabelVisible: !dim, title: d.title })) } catch { /* chart gone */ }
+    }
+    return () => {
+      if (!isChartAlive(chart)) return
+      for (const pl of made) { try { series.removePriceLine(pl) } catch { /* already gone */ } }
+    }
+  }, [chart, series, lvKey, trade.p1, trade.tp, trade.sl, t])
+
   const side = t(trade.side === 'BUY' ? 'persona.side.buy' : 'persona.side.sell')
   const pnl = trade.profit == null || (replaying && phase !== 'closed') ? null : fmtSigned(trade.profit)
   return (
-    <div className="chart-focus" role="status">
+    <div className={`chart-focus${replaying ? ' is-replay' : ''}`} role="status">
       <div className="chart-focus-main">
         <span className="chart-focus-ttl">{t('charts.focus.title')}</span>
         <span className="chart-focus-body">

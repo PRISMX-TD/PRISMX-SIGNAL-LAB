@@ -108,7 +108,7 @@ function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: num
   const fmtEx = (v: number, risk: number | null) => (risk ? `${(v / risk).toFixed(2)}R` : px(v, d))
   const gaveBack = ex && ex.risk && rr != null && r.net > 0 ? ex.fav / ex.risk - rr : null
   const focus = () => {
-    const f = focusFromRef({ symbol: r.symbol, side: r.side, openAt: r.openTime ?? '', closeAt: r.closeTime ?? '', openPrice: r.openPrice, closePrice: r.closePrice, profit: r.net })
+    const f = focusFromRef({ symbol: r.symbol, side: r.side, openAt: r.openTime ?? '', closeAt: r.closeTime ?? '', openPrice: r.openPrice, closePrice: r.closePrice, profit: r.net, sl: r.sl, tp: r.tp })
     navigate('/charts', f ? { state: { focusTrade: f } } : undefined)
   }
   const row = (k: string, v: ReactNode, cl?: string) => <div><dt>{k}</dt><dd className={cl}>{v}</dd></div>

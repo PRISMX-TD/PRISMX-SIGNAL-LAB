@@ -2467,7 +2467,10 @@
       "noPrice": "This report was archived before fill prices were kept, so only the entry time is shown.",
       "close": "Close",
       "replay": "Replay this trade",
-      "replayHint": "Play bar by bar from just before the entry"
+      "replayHint": "Play bar by bar from just before the entry",
+      "entry": "Entry",
+      "sl": "SL",
+      "tp": "TP"
     },
     "tech": {
       "title": "Technicals",

@@ -802,3 +802,30 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-ot-acc > b { grid-area: id; font-size: 15px; line-height: 1.25; }
 .dsh-ot-acc > small { grid-area: srv; line-height: 1.3; }
 .dsh-ot-acc > span { grid-area: eq; align-self: center; margin-left: 0; }
+
+/* 交易报告 / 交易历史点过来的那一单（12-21）：原来贴在 top:44px，正好被 2.0 浮在图上的工具条盖掉一半、几乎看不见。
+   挪到工具条和价格图例下面的右上角，换成 2.0 的玻璃卡；「回放这一单」是这张卡的主动作，用紫色。
+   The trade opened from the report / history used to sit at top:44px, half under the 2.0 floating toolbar.
+   It now sits top-right below the toolbar and the price legend, as a 2.0 glass card with a violet replay button. */
+.term-chart .chart-focus { top: 92px; right: 76px; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 18px; background: rgba(24, 24, 28, 0.86); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 36px rgba(0, 0, 0, 0.45); font-size: 12.5px; }
+.term-chart .chart-focus-main { flex-direction: column; align-items: flex-start; gap: 3px; }
+.term-chart .chart-focus-ttl { font-size: 11px; color: rgba(255, 255, 255, 0.5); }
+.term-chart .chart-focus-body { gap: 8px; font-size: 13px; }
+.term-chart .chart-focus-body .is-up { color: var(--up); }
+.term-chart .chart-focus-body .is-down { color: var(--down); }
+.term-chart .chart-focus button { width: 32px; height: 32px; border-radius: 50%; color: rgba(255, 255, 255, 0.6); }
+.term-chart .chart-focus button.chart-focus-replay { height: 34px; padding: 0 14px 0 12px; border-radius: 17px; background: #7b6cff; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px rgba(123, 108, 255, 0.35); }
+.term-chart .chart-focus button.chart-focus-replay:hover { background: #8d80ff; }
+/* 回放控制条：同一套玻璃，圆角跟着变大 / the replay bar in the same glass */
+.term-chart .rp-bar:not(.bare) { padding: 5px; border-radius: 22px; background: rgba(24, 24, 28, 0.86); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 36px rgba(0, 0, 0, 0.45); }
+.term-chart .rp-btn, .term-chart .rp-btn.exit { border-radius: 16px; box-shadow: none; }
+.term-chart .rp-btn.main { background: #7b6cff; color: #fff; }
+@media (max-width: 760px) {
+  .term-chart .chart-focus { left: 8px; right: 8px; top: 64px; max-width: none; }
+  .term-chart .chart-focus-main { flex-direction: row; align-items: center; }
+}
+/* 回放这一单时图上有入场 / 止盈 / 止损三条线，它们的文字标在价格轴左边：卡片往左让开、收起小标题，免得盖住 */
+/* While replaying, the entry / TP / SL labels sit just left of the price axis: shift the card left and drop its small title */
+.term-chart .chart-focus.is-replay { right: 132px; }
+.term-chart .chart-focus.is-replay .chart-focus-ttl { display: none; }
+@media (max-width: 760px) { .term-chart .chart-focus.is-replay { right: 120px; } }

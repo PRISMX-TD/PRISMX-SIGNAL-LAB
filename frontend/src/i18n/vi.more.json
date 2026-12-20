@@ -2467,7 +2467,10 @@
       "noPrice": "Báo cáo này được lưu trước khi có giá khớp, nên chỉ hiển thị thời điểm mở lệnh.",
       "close": "Đóng",
       "replay": "Phát lại lệnh này",
-      "replayHint": "Phát từng nến, bắt đầu ngay trước lúc vào lệnh"
+      "replayHint": "Phát từng nến, bắt đầu ngay trước lúc vào lệnh",
+      "entry": "Vào lệnh",
+      "sl": "SL",
+      "tp": "TP"
     },
     "tech": {
       "title": "Chỉ báo kỹ thuật",
