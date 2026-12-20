@@ -44,7 +44,8 @@ function TradeRow({ r, open, onToggle, onShare }: { r: PositionRow; open: boolea
   const full = (ms: number) => {
     if (!Number.isFinite(ms)) return EMPTY
     const x = new Date(ms), p = (n: number) => String(n).padStart(2, '0')
-    return `${x.getFullYear()}.${p(x.getMonth() + 1)}.${p(x.getDate())} ${x.toTimeString().slice(0, 8)}`
+    // 年份单独一段：手机上藏起来，开仓 → 平仓才放得进一行 / the year is its own span so phones can hide it
+    return <><span className="dsh-hx-y">{x.getFullYear()}.</span>{`${p(x.getMonth() + 1)}.${p(x.getDate())} ${x.toTimeString().slice(0, 8)}`}</>
   }
   const held = Number.isFinite(o) && Number.isFinite(c) && c > o ? fmtDurationText(t, (c - o) / 1000) : null
   const risk = r.openPrice != null && r.sl != null && r.sl !== r.openPrice ? Math.abs(r.openPrice - r.sl) : null

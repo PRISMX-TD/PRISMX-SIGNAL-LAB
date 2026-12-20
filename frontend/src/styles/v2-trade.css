@@ -1254,3 +1254,28 @@
   .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-st > div:first-child { position: absolute; top: 36px; right: 60px; text-align: right; }
   .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-st > div:first-child dd { margin-top: 2px; font-size: 14px; }
 }
+
+/* 手机上的每一笔（12-21）：照 v1 的顺序排三行——
+   品种 · 方向 · 手数 ┆ 盈亏；开仓价 → 平仓价 ┆ 单号；开仓时间 → 平仓时间 ┆ 平仓原因 */
+@media (max-width: 760px) {
+  .dsh-hx-b { grid-template-areas: "g id pl" "px px tk" "tm tm r"; gap: 6px 12px; }
+  .dsh-hx-b > :nth-child(1) { align-self: center; }
+  .dsh-hx-id { display: contents; }
+  .dsh-hx-id > b { grid-area: id; align-self: center; }
+  .dsh-hx-id > small { grid-area: tk; justify-self: end; align-self: center; margin: 0; font-size: 12px; }
+  .dsh-hx-px { grid-area: px; justify-self: start; }
+  .dsh-hx-b .dsh-hx-tm { grid-area: tm; display: flex; flex-direction: row; align-items: center; gap: 0; min-width: 0; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  .dsh-hx-tm i, .dsh-hx-y { display: none; }
+  .dsh-hx-tm > span + span::before { content: '→'; margin: 0 6px; }
+  .dsh-hx-r { grid-area: r; justify-self: end; }
+}
+
+/* 手机交易页（12-21）：账号和「月度成绩单」并成一行（账号左、成绩单右）；历史页不再写「每一笔」标题，筛选直接接上 */
+@media (max-width: 760px) {
+  .dsh-tp-bar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 8px; }
+  .dsh-tp-bar > .dsh-sgm { flex: 1 0 100%; }
+  .dsh-tp-bar > .dsh-tp-accts { order: 2; }
+  .dsh-tp-bar > .dsh-tp-tools:not(.dsh-is-up) { order: 3; margin-left: auto; justify-content: flex-end; }
+  .dsh-tp-hist .dsh-hs-lh { margin-top: 0; padding-top: 0; }
+  .dsh-tp-hist .dsh-hs-lh h2 { display: none; }
+}
