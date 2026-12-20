@@ -854,6 +854,7 @@ def _positions_payload() -> list:
             "stopLoss": float(p.sl),
             "takeProfit": float(p.tp),
             "login": login,
+            "swap": float(p.swap),
         })
     return out
 

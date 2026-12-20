@@ -191,6 +191,10 @@ def position_rows(login: str, positions, err: str) -> tuple[list[dict], bool]:
         # normal operation, so pushes stay byte-identical to before.
         if getattr(p, "stale", False):
             row["stale"] = True
+        # 隔夜利息：网关回了才带，旧网关下推送与以前逐字节相同。/ Swap: only when the gateway sends it.
+        swap = getattr(p, "swap", None)
+        if swap is not None:
+            row["swap"] = swap
         rows.append(row)
     return rows, True
 

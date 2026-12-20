@@ -237,6 +237,10 @@ class PositionRsp:
     # copy answered (stale:true): the positions are real, profit / current price may lag.
     # Shown as "not live" and kept out of auto-management.
     stale: bool = False
+    # 持仓累计的隔夜利息（MT5 Storage，profit 不含它）。旧网关不回这个键时为 None，推送里也就不带。
+    # Swap accrued on the open position (MT5 Storage; profit excludes it). None when an older
+    # gateway doesn't send the key, and then the push leaves it out.
+    swap: float | None = None
 
 
 @dataclass
@@ -519,6 +523,7 @@ def _parse_position(p: dict) -> PositionRsp:
         take_profit=p.get("takeProfit", 0.0),
         profit=p.get("profit", 0.0),
         comment=p.get("comment", ""),
+        swap=p.get("swap"),
     )
 
 

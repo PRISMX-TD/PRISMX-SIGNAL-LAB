@@ -1636,6 +1636,9 @@ export interface Position {
   // true = the gateway's query link to the broker is down and this row is the trading link's
   // local copy: the position is real, profit / current price may lag. Absent normally.
   stale?: boolean
+  // 持仓累计的隔夜利息（MT5 Storage），profit 不含它。旧网关 / 桥接不带这个字段。
+  // Swap accrued on the open position (MT5 Storage); profit excludes it. Absent from older gateways.
+  swap?: number
 }
 
 // 券商服务器上真实挂着的一张挂单（PENDING_ORDERS 推送，两条通道同一形状）。

@@ -805,6 +805,7 @@
       "colSl": "止损",
       "colTp": "止盈",
       "colPnl": "浮动盈亏",
+      "colSwap": "隔夜利息",
       "buy": "买",
       "sell": "卖",
       "close": "平仓",

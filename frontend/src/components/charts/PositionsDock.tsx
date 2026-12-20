@@ -499,6 +499,9 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
     )
   }
 
+  // 隔夜利息：正负号照盈亏的写法（− 用真减号），0 就写 0.00。/ Signed like P&L; zero reads 0.00.
+  const fmtSwap = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? EMPTY
+    : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
   const fmt = (n: number | null | undefined, digits: number) => (n == null ? EMPTY : v2 ? n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : n.toFixed(digits))
   const Cell = ({ k, v, tone, area }: { k: string; v: string; tone?: 'up' | 'down'; area: string }) => (
     <div className={area}>
@@ -589,6 +592,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                 <div className="c-c">{t('charts.dock.colCurrent')}</div>
                 <div className="c-sl">{t('charts.dock.colSl')}</div>
                 <div className="c-tp">{t('charts.dock.colTp')}</div>
+                <div className="c-sw">{t('charts.dock.colSwap')}</div>
                 <div className="term-pnl">{t('charts.dock.colPnl')}</div>
                 <div className="term-pa" />
               </div>
@@ -650,6 +654,9 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                     <Cell area="c-c" k={String(t('charts.dock.colCurrent'))} v={fmt(p.currentPrice, d)} />
                     <Cell area="c-sl" k={String(t('charts.dock.colSl'))} v={p.stopLoss ? fmt(p.stopLoss, d) : EMPTY} tone={p.stopLoss ? 'down' : undefined} />
                     <Cell area="c-tp" k={String(t('charts.dock.colTp'))} v={p.takeProfit ? fmt(p.takeProfit, d) : EMPTY} tone={p.takeProfit ? 'up' : undefined} />
+                    {/* 隔夜利息只在 2.0 表格里（旧版网格没有这一列）；网关还没带这个数时显示破折号 /
+                        swap is a 2.0 column only; a dash until the gateway sends it */}
+                    {v2 && <Cell area="c-sw" k={String(t('charts.dock.colSwap'))} v={fmtSwap(p.swap)} />}
                     <div className={`term-pnl pnl ${up ? 'up' : 'down'}`}>{up ? '+' : '−'}{v2 ? Math.abs(p.profit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.abs(p.profit).toFixed(2)}</div>
                     <div className="term-pa">
                       {isClosing ? (

@@ -283,7 +283,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-dk .term-pr > div:not(.term-pr-id):not(.term-pa) { text-align: right; }
 .dsh-dk .term-pr .k { display: none; }
 .dsh-dk .term-pr .v { font: 400 13px var(--font-sans); font-variant-numeric: tabular-nums; }
-.dsh-dk .term-pr .c-e .v, .dsh-dk .term-pr .c-sl .v, .dsh-dk .term-pr .c-tp .v { color: var(--ink-2); }
+.dsh-dk .term-pr .c-e .v, .dsh-dk .term-pr .c-sl .v, .dsh-dk .term-pr .c-tp .v, .dsh-dk .term-pr .c-sw .v { color: var(--ink-2); }
 .dsh-dk .dsh-dk-th { position: sticky; top: 0; z-index: 1; min-height: 30px; background: var(--tile); font-size: 11px; color: var(--ink-3); }
 .dsh-dk .term-pr-id b { font: 500 13px var(--font-sans); color: var(--ink); }
 .dsh-dk .term-pr-id .sym-ava { width: 24px; height: 24px; }
@@ -299,6 +299,16 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-dk .term-pa button.warn { color: var(--ink-2); }
 .dsh-dk .term-pa button:hover:not(:disabled) { background: var(--tile-3); color: var(--ink); }
 .dsh-dk .term-pa button.on { background: var(--tile-3); color: var(--ink); }
+/* 2.0 的持仓表：操作按钮（平仓 / 管理）一直显示，不再等鼠标悬停；持仓行多一列隔夜利息。
+   操作列给固定宽度，表头那一行（操作格是空的）才能和各行对齐。
+   The 2.0 positions table: actions (close / manage) always show instead of waiting for hover,
+   and position rows gain a swap column. The action column has a fixed width so the head row
+   (whose action cell is empty) lines up with the rows. */
+.dsh-dk .term-pr .term-pa { opacity: 1; }
+@media (min-width: 1024px) {
+  .dsh-dk .term-pr:not(.pend) { grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(0, 1fr)) minmax(0, 1fr) 136px; }
+  .dsh-dk .term-pr:not(.pend) > .term-pa { justify-content: flex-end; }
+}
 .dsh-dk .term-dk-empty { padding: 30px 16px; font-size: 13px; color: var(--ink-2); }
 .dsh-dk .term-dk-empty b { margin-bottom: 4px; font-size: 15px; font-weight: 500; color: var(--ink); }
 .dsh-dk .term-dk-empty span { font-size: 13px; color: var(--ink-2); }
@@ -573,6 +583,13 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-dk .term-pr .k + .v { display: inline; font-size: 12px; }
   .dsh-dk .term-pr .term-pnl { grid-column: 3; grid-row: 1; font-size: 15px; text-align: right; }
   .dsh-dk .term-pr .term-pa { grid-column: 3; grid-row: 2 / 4; }
+  /* 旧版窄屏的命名网格（id id id pnl / e c sl tp / pa…）会漏进来，把止损止盈压到操作按钮底下；
+     持仓行在这里不用命名区，价位格（含隔夜利息）按顺序填左边两列。
+     The terminal's narrow named areas leak in and put SL/TP under the actions; position rows drop
+     them here so the price cells (swap included) flow down the left two columns. */
+  .dsh-dk .term-pr:not(.pend) { grid-template-areas: none; }
+  .dsh-dk .term-pr:not(.pend) > :is(.c-e, .c-c, .c-sl, .c-tp, .c-sw) { grid-area: auto; }
+  .dsh-dk .term-pr:not(.pend) > .term-pr-id { grid-row: 1; }
   .dsh-dk .term-pa button { height: 36px; padding: 0 14px; border-radius: 18px; }
   .dsh-dk .term-dk-closeall { height: 36px; border-radius: 18px; }
 

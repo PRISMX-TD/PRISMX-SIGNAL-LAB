@@ -304,6 +304,7 @@ namespace Prismx.Mt5Gateway
                             StopLoss = p.PriceSL(),
                             TakeProfit = p.PriceTP(),
                             Profit = p.Profit(),
+                            Storage = p.Storage(),
                             Comment = p.Comment()
                         });
                     }

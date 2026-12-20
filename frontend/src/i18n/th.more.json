@@ -805,6 +805,7 @@
       "colSl": "SL",
       "colTp": "TP",
       "colPnl": "กำไร/ขาดทุนลอยตัว",
+      "colSwap": "ดอกเบี้ยข้ามคืน",
       "buy": "Buy",
       "sell": "Sell",
       "close": "ปิด",

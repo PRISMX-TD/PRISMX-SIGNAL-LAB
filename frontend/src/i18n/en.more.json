@@ -805,6 +805,7 @@
       "colSl": "SL",
       "colTp": "TP",
       "colPnl": "Floating P&L",
+      "colSwap": "Swap",
       "buy": "Buy",
       "sell": "Sell",
       "close": "Close",

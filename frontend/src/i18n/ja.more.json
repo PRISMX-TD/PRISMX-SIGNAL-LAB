@@ -805,6 +805,7 @@
       "colSl": "SL",
       "colTp": "TP",
       "colPnl": "含み損益",
+      "colSwap": "スワップ",
       "buy": "Buy",
       "sell": "Sell",
       "close": "決済",
