@@ -94,6 +94,8 @@ export interface LqPopOpts {
   role?: string
   label?: string
   variant?: string
+  /** 单个面板改玻璃参数（写成 data-lq-*）/ per-panel glass overrides, written as data-lq-* */
+  lq?: Partial<Record<'bezel' | 'depth' | 'mag' | 'disp' | 'curve' | 'pad', number>>
   from?: LqPopLook
   to?: LqPopLook
 }

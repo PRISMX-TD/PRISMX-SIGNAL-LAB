@@ -1137,8 +1137,8 @@
 .dsh-bk-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-bk-r { display: inline-flex; align-items: baseline; gap: 8px; flex: none; font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
 .dsh-bk-r b { font-size: 13px; font-weight: 500; }
-.dsh-bk-h { margin: 8px 4px 0; font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
-.dsh-bk-note { margin: 4px 4px 0; font-size: 12px; line-height: 1.45; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
+.dsh-bk-h { margin: 8px 0 0; font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
+.dsh-bk-note { margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
 
 /* 窄屏：卡片下面一排快捷按钮（平仓 / 保本 / 平一半 / 管理）/ narrow: the quick row under each card */
 .dsh-tp-qk { display: flex; gap: 6px; padding: 0 16px 14px; }

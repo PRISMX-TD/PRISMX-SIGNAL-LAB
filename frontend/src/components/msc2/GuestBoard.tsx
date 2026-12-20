@@ -23,7 +23,7 @@ import LockedPx from '../signals/LockedPx'
 import FocusChart from '../dash2/FocusChart'
 import { Ttl, TfStrip, WhyList, WhyRing, cls as dirCls, useFactors } from '../dash2/FocusHero'
 import Ic, { DirIc } from '../dash2/Ic'
-import { GrowBody, useGrow } from '../dash2/Grow'
+import { GrowBody, PICK_GLASS, useGrow } from '../dash2/Grow'
 import { ShellIc } from '../dash2/Shell'
 import WinrateTile from '../dash2/WinrateTile'
 import { fmtPct } from '../charts/useDayChange'
@@ -87,7 +87,7 @@ const PickRow = memo(function PickRow({ sym, on, onPick }: { sym: string; on: bo
 
 function GuestPicker({ symbol, symbols, onPick }: { symbol: string; symbols: string[]; onPick: (s: string) => void }) {
   const { t } = useTranslation()
-  const pop = useGrow({ label: t('dash2.rail.title'), cls: 'v2-pp-lq', radius: 28, width: 380 })
+  const pop = useGrow({ label: t('dash2.rail.title'), cls: 'v2-pp-lq', radius: 28, width: 380, ...PICK_GLASS })
   const name = t(`signals.symbolNames.${symbol}`, { defaultValue: '' })
   const list = symbols.includes(symbol) ? symbols : [symbol, ...symbols]
   return (

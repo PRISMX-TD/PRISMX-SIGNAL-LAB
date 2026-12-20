@@ -956,6 +956,32 @@
       for (var i = n.attributes.length - 1; i >= 0; i--) { var a = n.attributes[i].name; if (a === 'id' || a === 'tabindex' || (a.indexOf('data-') === 0 && a !== 'data-tone')) n.removeAttribute(a); }
     });
   }
+  /* 弹窗标题栏对齐：关闭钮的右边和下面内容块（行、卡片、输入框）的右边对齐；标题和内容左边差几个像素也对上。
+     每个弹窗内容的内边距不一样，所以量出来再对，不写死 / align a popup's close button with the right edge of the content
+     boxes under it (and nudge the title onto their left edge when it is a few px off); measured, since insets differ */
+  function alignHead(inner) {
+    var pp = inner.querySelector('.pp, .v2-pp'), head = pp && pp.querySelector('.pp-head, .v2-pp-head'), x = head && head.querySelector('.xbtn, .v2-pp-x');
+    if (!x || !pp.offsetWidth) return;
+    var h2 = head.querySelector('h2');
+    x.style.marginRight = ''; if (h2) h2.style.marginLeft = '';
+    var R = pp.getBoundingClientRect(), k = R.width / pp.offsetWidth || 1;
+    function ins(e) { var b = e.getBoundingClientRect(); return { l: (b.left - R.left) / k, r: (R.right - b.right) / k, t: (b.top - R.top) / k, b: (b.bottom - R.top) / k }; }
+    var xi = ins(x), hb = ins(head), best = null, all = pp.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i];
+      if (head.contains(e) || e.offsetWidth < pp.offsetWidth * 0.5 || !e.offsetHeight) continue;
+      var c = ins(e); if (c.t < hb.b - 2 || c.t > hb.b + 220) continue;
+      var cs = getComputedStyle(e), bg = cs.backgroundColor;
+      var boxy = !/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(bg) || cs.backgroundImage !== 'none' || /inset/.test(cs.boxShadow) || (parseFloat(cs.borderLeftWidth) > 0 && parseFloat(cs.borderRightWidth) > 0) || e.tagName === 'INPUT';   // 只有上边线的是分隔线，不算
+      if (!boxy || c.r < 2) continue;   // 贴满两边的（分隔带、整条底色）不当内容边 / full-bleed bands are not a content edge
+      if (!best || c.r < best.r - 0.5) best = c;
+    }
+    if (!best || best.r > 48) return;
+    var d = best.r - xi.r;
+    if (Math.abs(d) > 0.75) x.style.marginRight = ((parseFloat(getComputedStyle(x).marginRight) || 0) + d).toFixed(1) + 'px';
+    if (h2) { var rg = doc.createRange(); rg.selectNodeContents(h2); var tb = rg.getBoundingClientRect(); var tl = (tb.left - R.left) / k, dl = best.l - tl; if (tb.width && Math.abs(dl) > 0.75 && Math.abs(dl) <= 5) h2.style.marginLeft = dl.toFixed(1) + 'px'; }
+  }
+
   function Pop(o) {
     var self = this;
     this.o = o; this.state = 0;   // 0 关着，1 正在开 / 开着，2 正在关
@@ -966,12 +992,17 @@
     if (o.label) p.setAttribute('aria-label', o.label);
     if (o.modal) p.setAttribute('aria-modal', 'true');
     p.setAttribute('data-lq', o.variant || 'panel');
+    /* 单个面板改玻璃参数（例：盖在忙乱图表上的列表，边缘弯得窄一点、浅一点）：o.lq = { bezel, depth, ... } 写成 data-lq-* */
+    if (o.lq) Object.keys(o.lq).forEach(function (k) { p.setAttribute('data-lq-' + k, String(o.lq[k])); });
     var inn = this.inner = doc.createElement('div');
     inn.className = 'lq-pop-in';
     var gh = this.ghost = doc.createElement('div');
     gh.className = 'lq-pop-ghost' + (o.ghostCls ? ' ' + o.ghostCls : ''); gh.setAttribute('aria-hidden', 'true');
     if ('inert' in gh) gh.inert = true;
     p.appendChild(inn); p.appendChild(gh);
+    /* 内容换了（React 晚一拍画进来、列表多了一行）：再对一次标题栏；跳动的价格只换文字，不算 */
+    var alignQ = 0; this.align = function () { if (alignQ) return; alignQ = g.requestAnimationFrame(function () { alignQ = 0; if (self.state === 1) alignHead(inn); }); };
+    if (g.MutationObserver) new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var a = ms[i].addedNodes, r = ms[i].removedNodes, j; for (j = 0; j < a.length; j++) if (a[j].nodeType === 1) return self.align(); for (j = 0; j < r.length; j++) if (r[j].nodeType === 1) return self.align(); } }).observe(inn, { childList: true, subtree: true });
     doc.body.appendChild(p);
     var st = apply(p);
     this.px = new Spring(0, 15, 0.74, 0.0008); this.py = new Spring(0, 12.5, 0.66, 0.0008); this.oy = new Spring(0, 18, 0.8, 0.05);
@@ -1094,6 +1125,7 @@
       if (o.render) o.render(this.inner, this);
       ghostify(this.ghost, o.ghost === false ? '' : (typeof o.ghost === 'function' ? o.ghost(tr) : tr.innerHTML));
       this.place();
+      alignHead(this.inner);   // place() 把里面定成最终宽度之后才量 / after place() fixes the final width
       this.px.snap(0); this.py.snap(0); this.oy.snap(0); this.tx.snap(0); this.ty.snap(0); this.hx.snap(0);
       if (this.mid) this.inner.style.transformOrigin = '0 0';
       if (!val(o.keep)) tr.style.visibility = 'hidden';   // keep：触发它的按钮留在原地（下拉菜单），不跟着变形
@@ -1114,6 +1146,7 @@
     this.paint();
     run(this.tick);
     if (o.onOpen) o.onOpen(this);
+    this.align();
     var f = val(o.focus) ? p.querySelector(val(o.focus)) : null;
     try { (f || p).focus({ preventScroll: true }); } catch (e) { (f || p).focus(); }
   };

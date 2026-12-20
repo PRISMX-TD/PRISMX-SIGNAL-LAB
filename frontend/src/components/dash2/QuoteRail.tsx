@@ -14,7 +14,7 @@ import { displaySymbol } from '../../api/utils'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { calcDayChange, fmtPct, type useDayRefs } from '../charts/useDayChange'
 import { digitsOf, fmtPrice } from './data'
-import { GrowBody, useGrow } from './Grow'
+import { GrowBody, PICK_GLASS, useGrow } from './Grow'
 import { ShellIc } from './Shell'
 import Ic from './Ic'
 
@@ -64,7 +64,7 @@ export default function FocusPicker({ symbol, symbols, sparks, refs, onPick }: {
   onPick: (s: string) => void
 }) {
   const { t } = useTranslation()
-  const pop = useGrow({ label: t('dash2.rail.title'), cls: 'v2-pp-lq', radius: 28, width: 380 })
+  const pop = useGrow({ label: t('dash2.rail.title'), cls: 'v2-pp-lq', radius: 28, width: 380, ...PICK_GLASS })
   const name = t(`signals.symbolNames.${symbol}`, { defaultValue: '' })
   // 当前焦点不在自选里（从搜索选来的）也排进列表最前面，让人看得到自己选的是哪个
   // A focus outside the watchlist (picked via search) is listed first so the selection stays visible

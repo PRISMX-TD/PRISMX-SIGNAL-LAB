@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import LQ from '../../lib/liquid/liquid.js'
-import type { LqPop, LqPopAnchor } from '../../lib/liquid/liquid.js'
+import type { LqPop, LqPopAnchor, LqPopLook, LqPopOpts } from '../../lib/liquid/liquid.js'
 import { useBackToClose } from '../../utils/useBackToClose'
 import { GLASS, matOf, type Mat } from '../pops/GlassPop'
 
@@ -30,6 +30,10 @@ export interface GrowOpts {
   ghostCls?: string
   /** 起步材质：glass = 玻璃钮；不给就看钮自己 / starting material; read from the button by default */
   from?: 'glass' | Mat
+  /** 开到底的材质（不给 = 引擎默认的磨砂）/ the fully-open material (engine default when omitted) */
+  to?: LqPopLook
+  /** 这块面板的玻璃参数（边缘弯曲宽度、深度…）/ glass overrides for this panel */
+  lq?: LqPopOpts['lq']
   focus?: string
   /** 返回 false 拦住关闭 / return false to keep it open */
   guard?: () => boolean
@@ -51,6 +55,10 @@ export interface Grow {
   host: HTMLDivElement | null
 }
 
+/** 选品种面板常常盖在 K 线上：边缘弯曲窄一点、浅一点，底色厚一点，边缘才干净（样稿 v4.js fxPop）
+ *  The symbol picker often sits over the chart: a thinner, gentler bezel and a denser tint keep its edge clean */
+export const PICK_GLASS: Pick<GrowOpts, 'lq' | 'to'> = { lq: { bezel: 10, depth: 8 }, to: { blur: 24, dim: 0.5, tint: [22, 22, 28, 0.74] } }
+
 export function useGrow(opts: GrowOpts): Grow {
   const btn = useRef<HTMLButtonElement>(null)
   const [open, setOpenS] = useState(false)
@@ -65,6 +73,8 @@ export function useGrow(opts: GrowOpts): Grow {
     const p = LQ.pop({
       cls: 'menu dsh-grow' + (o.current.cls ? ' ' + o.current.cls : ''),
       label: o.current.label,
+      ...(o.current.lq ? { lq: o.current.lq } : {}),
+      ...(o.current.to ? { to: o.current.to } : {}),
       radius: () => o.current.radius ?? 28,
       margin: (vw: number) => { const m = o.current.margin; return typeof m === 'function' ? m(vw) : m ?? 12 },
       anchor: (vw: number) => {

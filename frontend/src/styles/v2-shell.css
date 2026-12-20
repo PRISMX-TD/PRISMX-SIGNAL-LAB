@@ -392,7 +392,13 @@
    里面的页签、列表、推送开关照旧（announcements.css）。
    Notification panel in the sample's .pp shape: glass, 348 wide, radius 28, its top-right on the bell's,
    a 17px title and a close button. Tabs, list and push switches inside are unchanged. */
-.nb-lqp .nb-head { align-items: center; min-height: 44px; padding: 0 0 0 14px; }
+/* 标题、关闭钮、页签、每一行和推送开关，左右都在 20px 这条线上 / one 20px line on both sides for title, close, tabs, rows and push */
+.nb-lqp.v2-pp { padding: 6px 0 0; }
+.nb-lqp .nb-head { align-items: center; min-height: 44px; padding: 0 20px; }
+.nb-lqp .nb-head .nb-x { margin-right: 0; }
+.nb-lqp .nb-tabs-row { padding: 0 20px 10px; }
+.nb-lqp .nb-list { scrollbar-width: none; }
+.nb-lqp .nb-list::-webkit-scrollbar { display: none; }
 .nb-lqp .nb-head h3 { font-size: 17px; font-weight: 500; }
 .nb-lqp .nb-head .nb-x { margin-left: auto; }
 .nb-lqp .nb-head .nb-readall + .nb-x { margin-left: 4px; }
