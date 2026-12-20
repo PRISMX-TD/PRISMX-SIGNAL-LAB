@@ -534,3 +534,13 @@ html.v2-has-dock footer.clears-tabbar { padding-bottom: calc(var(--app-tabbar, c
 .v2-dock-in.is-bare .v2-dock-x-btn { margin-right: -10px; }
 @media (max-width: 1023.98px) { .v2-dock-x-btn { display: none; } }
 .lq-pop-ghost .v2-dock-x-btn { display: none; }
+
+/* 手机底栏旁的搜索圆钮（12-21）：导航展开时不出现，底栏铺满整排；往下滑、导航收成左边一颗圆钮时，搜索才从右边浮出来
+   Phone search button: hidden while the tab bar is expanded (the bar spans the full row); it fades in once the
+   bar collapses into its round button. */
+@media (max-width: 1023.98px) {
+  .lg-tabbar { right: 16px; }
+  .v2-sfab { opacity: 0; scale: 0.6; pointer-events: none; visibility: hidden; transition: opacity 0.22s linear, scale 0.5s cubic-bezier(0.3, 1.25, 0.5, 1), visibility 0s linear 0.22s; }
+  html.v2-tb-min .v2-sfab { opacity: 1; scale: 1; pointer-events: auto; visibility: visible; transition: opacity 0.22s linear 0.12s, scale 0.5s cubic-bezier(0.3, 1.25, 0.5, 1) 0.12s, visibility 0s; }
+}
+html.lq-calm .v2-sfab { transition: none !important; }
