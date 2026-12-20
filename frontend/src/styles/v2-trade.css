@@ -1226,3 +1226,24 @@
 @media (max-width: 760px) {
   .dsh-tp .dsh-tp-st, .dsh-tp .dsh-tp-ax.dsh-is-flat .dsh-tp-st { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; gap: 8px 10px; padding-top: 12px; }
 }
+
+/* 手机上账户卡可以折叠（12-21）：默认折叠，只留净值和浮动一行；右上角一颗圆钮展开 / 收起，选择记在本机 */
+.dsh-tp-fold { display: none; }
+@media (max-width: 760px) {
+  .dsh-tp .dsh-tp-ax { position: relative; }
+  .dsh-tp-fold { display: grid; place-items: center; position: absolute; top: 12px; right: 12px; z-index: 1; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.07); color: var(--ink-2); transition: background 0.15s; }
+  .dsh-tp-fold:active { background: rgba(255, 255, 255, 0.14); }
+  .dsh-tp-fold svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform: rotate(180deg); transition: transform 0.3s var(--ease-out); }
+  .dsh-tp-ax.dsh-is-fold .dsh-tp-fold svg { transform: none; }
+  .dsh-tp .dsh-tp-ax.dsh-is-fold { gap: 0; padding-bottom: 14px; }
+  .dsh-tp-ax.dsh-is-fold .dsh-tp-rule, .dsh-tp-ax.dsh-is-fold .dsh-tp-fl, .dsh-tp-ax.dsh-is-fold .dsh-tp-st > div:nth-child(2) { display: none; }
+  /* 折叠后照样列结余、已用预付款、可用预付款、预付款比例、浮动盈亏（净值就是上面的大数字），三个一排、更紧 */
+  .dsh-tp .dsh-tp-ax.dsh-is-fold { gap: 10px; }
+  .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-st { padding-top: 10px; gap: 6px 10px; }
+  .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-st dt { font-size: 10.5px; }
+  .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-st dd { font-size: 12.5px; }
+  .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-big { font-size: 30px; }
+  .dsh-tp-ax:not(.dsh-is-fold) .dsh-tp-rule { animation: dsh-ax-in 0.32s var(--ease-out); }
+  html.lq-calm .dsh-tp-ax .dsh-tp-rule, html.lq-calm .dsh-tp-ax .dsh-tp-st { animation: none; }
+  @keyframes dsh-ax-in { from { opacity: 0; transform: translateY(-6px); } }
+}

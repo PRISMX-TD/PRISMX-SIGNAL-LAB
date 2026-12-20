@@ -36,6 +36,7 @@ import SigKChart, { K_TFS, type KLevels, type KTf } from '../sig2/SigKChart'
 import { nextOf } from './Risk2'
 import { GrowBody, useGrow } from '../dash2/Grow'
 import { ShellIc } from '../dash2/Shell'
+import { readStorage, writeStorage } from '../../utils/safeStorage'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 type Toast = (msg: string, kind?: 'success' | 'error' | 'info') => void
@@ -122,6 +123,10 @@ function AcctRisk({ account, equity, positions, selKey, onSelect }: {
   const pct = (v: number) => (account.balance ? fmtSignedPct((v / account.balance) * 100, 1) : '')
   // 照样稿按图例真实的宽度算：零线离头不到 104px 时藏起那一头的「全部打到…」，别和「保本」叠字（手机上很窄）
   // Like the sample, measure the legend's real width: hide an end label when the zero line is within 104px of it
+  // 手机上账户卡可以折叠（12-21）：默认折叠，只留净值和浮动；展开 / 折叠记在本机，下次打开照旧（电脑上不折叠）
+  // Phones can fold the card (folded by default); the choice is kept on this device. Desktop never folds.
+  const [axOpen, setAxOpen] = useState(() => readStorage('sl-trade-ax') === '1')
+  const toggleAx = () => setAxOpen((o) => { writeStorage('sl-trade-ax', o ? '0' : '1'); return !o })
   const legRef = useRef<HTMLDivElement>(null)
   const [lw, setLw] = useState(600)
   useLayoutEffect(() => {
@@ -136,7 +141,10 @@ function AcctRisk({ account, equity, positions, selKey, onSelect }: {
   }, [rule != null])
 
   return (
-    <article className={cls('dsh-tp-ax', !rule && 'dsh-is-flat')} aria-label={t('tr2.acctAria')}>
+    <article className={cls('dsh-tp-ax', !rule && 'dsh-is-flat', !axOpen && 'dsh-is-fold')} aria-label={t('tr2.acctAria')}>
+      <button type="button" className="dsh-tp-fold" onClick={toggleAx} aria-expanded={axOpen} aria-label={t('tr2.acctMore')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></svg>
+      </button>
       <div className="dsh-tp-eq">
         <p className="dsh-eyebrow">{t('tr2.equity', { cur })}</p>
         <p className="dsh-tp-big num">
