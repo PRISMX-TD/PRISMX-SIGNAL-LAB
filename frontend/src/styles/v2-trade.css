@@ -1169,6 +1169,16 @@
 .dsh-pd.dsh-is-compact .dsh-cl-b { flex-direction: row; align-items: center; gap: 12px; margin-top: 10px; }
 .dsh-pd.dsh-is-compact .dsh-cl-sl { flex: 1; }
 .dsh-pd.dsh-is-compact .dsh-cl-go { width: auto; min-width: 0; flex: none; height: 44px; padding: 0 16px; font-size: 14px; }
+/* 部分平仓自己填手数的格子（样稿 trade.css 的 .cl-in）：底色 + 细边，悬停边更亮，聚焦紫框，超范围红框；手机上不出（卡片上的「部分平仓」面板能填）
+   The typed-lots box (the sample's .cl-in): fill + hairline, brighter on hover, violet ring on focus, red when invalid; hidden on phones */
+.dsh-cl-in { flex: none; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); cursor: text; transition: box-shadow 0.15s, background 0.15s; }
+@media (hover: hover) { .dsh-cl-in:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34); } }
+.dsh-cl-in:focus-within { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
+.dsh-cl-in.dsh-is-bad { box-shadow: inset 0 0 0 1.5px var(--down); }
+.dsh-cl-in input { width: 64px; height: 44px; border: 0; outline: none; background: none; padding: 0; font: inherit; font-size: 15px; font-weight: 500; text-align: right; color: var(--ink); }
+.dsh-cl-in b { font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.dsh-cl-b .dsh-cl-go { margin-left: 0; }
+@media (max-width: 760px) { .dsh-cl-in { display: none; } }
 @media (max-width: 760px) {
   .dsh-tp-qh .dsh-tp-bulk .dsh-tbtn { padding: 0 12px; }
 }

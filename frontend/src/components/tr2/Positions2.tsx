@@ -795,6 +795,22 @@ function Detail({ item, actions, externalClosing, auto, onRisk, compact }: { ite
                   onChange={(v) => { setArmed(false); setPart(String(roundLots(v))) }} />
               </div>
             )}
+            {/* 自己填手数（电脑版，样稿 .cl-in）：和滑杆、比例、「平掉 x 手」同一个值；超范围或不在步长上标红，回车 / 离开时吸附到步长、夹在 [最小手数, 整笔]
+                Typed lots (desktop, the sample's .cl-in): same value as the slider / ratios / button; red when out of range or off-step,
+                snapped and clamped on Enter or blur */}
+            {vol - minLot(sym) >= step - 1e-9 && <label className={cls('dsh-cl-in', !partOk && part.trim() !== '' && 'dsh-is-bad')}>
+              <input className="num" inputMode="decimal" autoComplete="off" aria-label={t('tr2.volAria')}
+                value={part === '' ? fmtLots(vol) : part}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => { setArmed(false); setPart(e.target.value.replace(/[^\d.]/g, '')) }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+                onBlur={() => setPart((s) => {
+                  const v = Number(s)
+                  if (s.trim() === '' || !Number.isFinite(v) || v <= 0) return ''
+                  return String(Math.min(roundLots(vol), Math.max(minLot(sym), snapLot(v, sym))))
+                })} />
+              <b aria-hidden="true">{t('charts.dock.mgUnit')}</b>
+            </label>}
             <button className={cls('dsh-tbtn dsh-cl-go num', armed && 'dsh-is-arm')} type="button" disabled={!partOk || actions.busy || closing} onClick={goPart}>
               {armed ? t('tr2.confirmLots', { n: fmtLots(partV) }) : t('charts.dock.closeLots', { lots: fmtLots(partV) })}
               {!armed && pos && vol > 0 && Number.isFinite(partV) && <span className={toneOf(p!.profit * partV / vol)}>{fmtMoney(p!.profit * partV / vol, true)}</span>}
