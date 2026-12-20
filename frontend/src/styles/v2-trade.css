@@ -1174,9 +1174,9 @@
 }
 /* 止损、止盈并排两格（挂单三格时仍一格一行）/ SL and TP side by side (pending orders with three fields stay stacked) */
 .dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s { grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 2px; }
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s { grid-template-columns: 30px minmax(0, 1fr) 30px; gap: 2px; }
 .dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s button,
 .dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s input { height: 40px; }
-.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s input { font-size: 16px; padding: 0; }
+.dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s input { font-size: 14px; letter-spacing: -0.02em; padding: 0; }
 .dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-h b { font-size: 13px; }
 .dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed.dsh-is-bad .dsh-ed-n { white-space: normal; }
