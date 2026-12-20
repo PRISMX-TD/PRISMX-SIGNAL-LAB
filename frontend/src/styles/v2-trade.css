@@ -1247,3 +1247,10 @@
   html.lq-calm .dsh-tp-ax .dsh-tp-rule, html.lq-calm .dsh-tp-ax .dsh-tp-st { animation: none; }
   @keyframes dsh-ax-in { from { opacity: 0; transform: translateY(-6px); } }
 }
+
+/* 折叠后（12-21 二改）：结余挪到净值右边（折叠钮左边），剩下四项排成一行 */
+@media (max-width: 760px) {
+  .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-st { grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; gap: 0 8px; }
+  .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-st > div:first-child { position: absolute; top: 36px; right: 60px; text-align: right; }
+  .dsh-tp .dsh-tp-ax.dsh-is-fold .dsh-tp-st > div:first-child dd { margin-top: 2px; font-size: 14px; }
+}
