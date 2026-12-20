@@ -227,7 +227,7 @@ export function Slide({ label, value, min, max, step, hard, dp, unit, fmt, onCha
     <div className="dsh-rk-s">
       <p>
         <span>{label}</span>
-        <span className="dsh-rk-in">
+        <label className="dsh-rk-in">
           <input
             className="num"
             type="text"
@@ -246,7 +246,7 @@ export function Slide({ label, value, min, max, step, hard, dp, unit, fmt, onCha
             }}
           />
           <b aria-hidden="true">{unit}</b>
-        </span>
+        </label>
       </p>
       <LqSlider
         className="dsh-rk-range"
