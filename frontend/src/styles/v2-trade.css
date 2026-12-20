@@ -1190,3 +1190,39 @@
 .dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-s input { font-size: 14px; letter-spacing: -0.02em; padding: 0; }
 .dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed-h b { font-size: 13px; }
 .dsh-pd.dsh-is-compact .dsh-pd-edit:not(.dsh-is-3) .dsh-ed.dsh-is-bad .dsh-ed-n { white-space: normal; }
+
+/* 账号选择（12-21）：一颗按钮显示当前账号，点开是账户列表；五个页签都在 */
+.dsh-tp-accts { overflow: visible; }
+.dsh-tp-accsel { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 10px 0 14px; border-radius: 17px; background: var(--tile); font-size: 13px; color: var(--ink); white-space: nowrap; transition: background 0.15s; }
+.dsh-tp-accsel:hover, .dsh-tp-accsel[aria-expanded="true"] { background: var(--tile-3); }
+.dsh-tp-accsel b { font-weight: 500; }
+.dsh-tp-accsel small { font-size: 12px; color: var(--ink-3); }
+.dsh-tp-accsel-dn { width: 15px; height: 15px; fill: none; stroke: var(--ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s var(--ease-out); }
+.dsh-tp-accsel[aria-expanded="true"] .dsh-tp-accsel-dn { transform: rotate(180deg); }
+
+/* 手机上的账户卡压扁（12-21）：净值小一号、风险尺横条矮一点且不超出卡片、四个保证金数字排成一行 */
+@media (max-width: 760px) {
+  .dsh-tp .dsh-tp-ax { gap: 14px; padding: 16px 18px; margin-bottom: 14px; border-radius: 24px; }
+  .dsh-tp .dsh-tp-big { font-size: 34px; }
+  .dsh-tp .dsh-tp-big small { font-size: 19px; }
+  .dsh-tp .dsh-tp-fl { margin-top: 4px; font-size: 13px; }
+  .dsh-tp .dsh-tp-ends { margin: 2px 0 6px; font-size: 15px; }
+  .dsh-tp .dsh-tp-rbar { height: 28px; }
+  .dsh-tp .dsh-tp-segs { width: 100%; overflow: hidden; border-radius: 12px; }
+  .dsh-tp .dsh-tp-sg { flex: 0 1 auto; }
+  .dsh-tp .dsh-tp-pill { height: 22px; font-size: 12px; }
+  .dsh-tp .dsh-tp-legs { margin-top: 6px; font-size: 11px; }
+  .dsh-tp .dsh-tp-st, .dsh-tp .dsh-tp-ax.dsh-is-flat .dsh-tp-st { grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; gap: 0 8px; padding-top: 12px; }
+  .dsh-tp .dsh-tp-st > div { display: block; min-width: 0; }
+  .dsh-tp .dsh-tp-st dt { font-size: 11px; }
+  .dsh-tp .dsh-tp-st dd { font-size: 13px; }
+}
+
+/* 账户卡的数字（12-21）：结余、净值、已用预付款、可用预付款、预付款比例、浮动盈亏，三个一排、字小一号 */
+.dsh-tp-st, .dsh-tp-ax.dsh-is-flat .dsh-tp-st { grid-template-columns: repeat(3, auto); gap: 8px 24px; }
+.dsh-tp-st dt { font-size: 11px; }
+.dsh-tp-st dd { font-size: 13px; }
+@media (min-width: 761px) { .dsh-tp-st > div { display: block; } }
+@media (max-width: 760px) {
+  .dsh-tp .dsh-tp-st, .dsh-tp .dsh-tp-ax.dsh-is-flat .dsh-tp-st { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; gap: 8px 10px; padding-top: 12px; }
+}

@@ -186,10 +186,13 @@ function AcctRisk({ account, equity, positions, selKey, onSelect }: {
         </div>
       )}
       <dl className="dsh-tp-st num">
-        <div><dt>{t('tr2.free')}</dt><dd>{fmtMoney(free)}</dd></div>
-        <div><dt>{t('tr2.used')}</dt><dd>{fmtMoney(account.margin)}</dd></div>
-        <div><dt>{t('account.marginLevel')}</dt><dd>{fig.level == null ? EMPTY : `${Math.round(fig.level).toLocaleString('en-US')}%`}</dd></div>
-        <div><dt>{t('account.leverage')}</dt><dd>{account.leverage ? `1:${account.leverage}` : EMPTY}</dd></div>
+        {/* 12-21：按 MT5 的顺序列六项，三个一排 / six figures in MT5's order, three per row */}
+        <div><dt>{t('tr2.stBal')}</dt><dd>{fmtMoney(account.balance)}</dd></div>
+        <div><dt>{t('tr2.stEq')}</dt><dd>{fmtMoney(equity)}</dd></div>
+        <div><dt>{t('tr2.stUsed')}</dt><dd>{fmtMoney(account.margin)}</dd></div>
+        <div><dt>{t('tr2.stFree')}</dt><dd>{fmtMoney(free)}</dd></div>
+        <div><dt>{t('tr2.stLevel')}</dt><dd>{fig.level == null ? EMPTY : `${Math.round(fig.level).toLocaleString('en-US')}%`}</dd></div>
+        <div><dt>{t('tr2.stFloat')}</dt><dd className={toneOf(floating)}>{fmtMoney(floating, true)}</dd></div>
       </dl>
     </article>
   )

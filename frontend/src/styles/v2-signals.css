@@ -630,3 +630,10 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 .dsh-pp-check .dsh-i { width: 18px; height: 18px; stroke-width: 2.2; }
 .dsh-pp-row[aria-pressed="true"] .dsh-pp-check { visibility: visible; }
 
+
+/* 手机页头（12-21）：日期不再单独占一排，挪到大标题右边，和标题底线对齐（信号、交易） */
+@media (max-width: 760px) {
+  .dsh-sg-mhead { display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .dsh-sg-mhead .dsh-sg-mdate { flex: none; white-space: nowrap; }
+  .dsh-sg-mhead h1 { min-width: 0; white-space: nowrap; }
+}

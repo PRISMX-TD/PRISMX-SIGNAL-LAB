@@ -48,6 +48,7 @@ import type { PositionRow } from '../components/ClosedTradesList'
 import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
 import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard } from '../components/share/cardData'
 import Risk2 from '../components/tr2/Risk2'
+import AcctPick from '../components/tr2/AcctPick'
 import OnboardingCard from '../components/OnboardingCard'
 import { usePartnerBroker } from '../components/PartnerBrokerCard'
 import { readStorage, writeStorage } from '../utils/safeStorage'
@@ -791,22 +792,7 @@ export default function OrdersPage() {
       <div className={tab === 'persona' ? 'dsh-tp-tools dsh-is-up' : 'dsh-tp-tools'} id="dsh-tp-tools" />
       {/* 账号：两个以上才能切；手机上其余页签还有账户抬头可以切 / accounts: switchable with two or more */}
       {accounts.length > 1 && (
-        <div className="dsh-tp-accts" role="tablist" onKeyDown={onRovingKeyDown}>
-          {accounts.map((a) => (
-            <button
-              key={a.login}
-              type="button"
-              role="tab"
-              aria-selected={a.login === selectedLogin}
-              tabIndex={a.login === selectedLogin ? 0 : -1}
-              onClick={() => chooseLogin(a.login)}
-              className={a.login === selectedLogin ? 'dsh-on' : ''}
-            >
-              <i className={a.online ? 'dsh-lamp' : 'dsh-lamp dsh-off'} />
-              <span className="num">{a.login}</span>
-            </button>
-          ))}
-        </div>
+        <AcctPick accounts={accounts} selected={selectedLogin} onChoose={chooseLogin} />
       )}
     </div>
   )
