@@ -353,6 +353,23 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-ot-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 16px; background: var(--tile-2); }
 .dsh-ot-sum dt { font-size: 11px; line-height: 1.45; color: var(--ink-3); white-space: nowrap; }
 .dsh-ot-sum dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 排序照 v1（手数一行、加减器一行、止损止盈并排、四行账本），样式沿用 2.0。/ v1 order, 2.0 look */
+.dsh-ot-vol { margin-top: 8px; }
+.dsh-ot-full { width: 100%; }
+.dsh-ot-full input, .dsh-ot-lots.dsh-ot-full input { flex: 1 1 auto; width: auto; min-width: 0; }
+.dsh-ot-vol .dsh-ot-rl { width: 100%; box-sizing: border-box; }
+.dsh-ot-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.dsh-ot-two .dsh-ot-lv, .dsh-ot-two .dsh-ot-lv + .dsh-ot-lv { margin-top: 0; min-width: 0; }
+.dsh-ot-lvh { display: flex; gap: 10px; margin-bottom: 6px; }
+.dsh-ot-two .dsh-ot-stp button { width: 32px; }
+.dsh-ot-two .dsh-ot-sub { text-align: left; }
+.dsh-ot .dsh-ot-sum { display: block; padding: 4px 14px; }
+.dsh-ot-sum > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 0; }
+.dsh-ot-sum > div + div { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.dsh-ot-sum > div dt { font-size: 12px; }
+.dsh-ot-sum > div dd { margin: 0; display: inline-flex; align-items: baseline; gap: 6px; }
+.dsh-ot-sum dd small { font-size: 11px; font-weight: 400; color: var(--ink-3); }
+.dsh-ot-sum > div.em dt { color: var(--ink); font-weight: 500; }
 .dsh-ot-warn { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--warn-wash); font-size: 12px; line-height: 1.45; color: var(--warn); }
 .dsh-ot .dsh-ot-go { width: 100%; height: 52px; margin-top: 12px; font-size: 15px; }
 .dsh-ot .dsh-ot-go:disabled { cursor: not-allowed; opacity: 0.55; }

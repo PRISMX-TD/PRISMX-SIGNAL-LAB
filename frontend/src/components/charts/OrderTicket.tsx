@@ -286,16 +286,14 @@ function OrderTicket({
       const id = `tk-${f}-${popup ? 'p' : 'd'}`
       return (
         <div className="dsh-ot-lv">
-          <div className="dsh-ot-row tight">
-            <span className="dsh-ot-l">
-              <label htmlFor={id}>{name}</label>
-              {num != null && <button type="button" className="dsh-ot-clr" onClick={() => set('')} aria-label={tt('chv2.tk.clearX', { name })}>{tt('chv2.tk.clear')}</button>}
-            </span>
-            <div className={`dsh-ot-stp${bad ? ' bad' : ''}`}>
+          <span className="dsh-ot-l dsh-ot-lvh">
+            <label htmlFor={id}>{name}</label>
+            {num != null && <button type="button" className="dsh-ot-clr" onClick={() => set('')} aria-label={tt('chv2.tk.clearX', { name })}>{tt('chv2.tk.clear')}</button>}
+          </span>
+          <div className={`dsh-ot-stp dsh-ot-full${bad ? ' bad' : ''}`}>
               <button type="button" aria-label={tt('chv2.tk.dec', { name })} onClick={() => bump(val, -1, set)}>−</button>
               <input id={id} className="num" value={val} inputMode="decimal" placeholder={tt('chv2.tk.none')} autoComplete="off" spellCheck={false} onChange={(e) => set(e.target.value.replace(/[^0-9.]/g, ''))} />
               <button type="button" aria-label={tt('chv2.tk.inc', { name })} onClick={() => bump(val, 1, set)}>+</button>
-            </div>
           </div>
           <p className={`dsh-ot-sub${num == null && isSl ? ' is-warn' : ''}`}>
             {num == null ? tt(isSl ? 'chv2.tk.noSl' : 'chv2.tk.noTp') : bad ? null : (
@@ -366,13 +364,18 @@ function OrderTicket({
         )}
         {form.priceError && <p className="dsh-ot-warn">{t(form.priceError, { price: marketRef != null ? marketRef.toFixed(digits) : EMPTY })}</p>}
 
+        {/* 排序照 v1：「手数」标题和计算方式一行，加减器单独一行，下面是快捷手数 / 风险档。
+            Ordered as v1: the volume label and size mode on one row, the stepper on its own row, the presets below. */}
         <div className="dsh-ot-row">
+          <span className="dsh-ot-l">{t('charts.ticket.volume')}</span>
           <div className="dsh-sgm dsh-sm" role="group" aria-label={tt('chv2.tk.sizeBy')}>
             <button type="button" aria-pressed={form.sizeMode === 'quick'} onClick={() => form.setSizeMode('quick')}>{t('chv2.tk.byLots')}</button>
             <button type="button" aria-pressed={form.sizeMode === 'risk'} onClick={() => form.setSizeMode('risk')}>{t('chv2.tk.byRisk')}</button>
           </div>
+        </div>
+        <div className="dsh-ot-vol">
           {form.sizeMode === 'quick' ? (
-            <div className="dsh-ot-stp dsh-ot-lots">
+            <div className="dsh-ot-stp dsh-ot-full dsh-ot-lots">
               <button type="button" aria-label={tt('order.volumeDec')} onClick={() => form.stepLot(-1)}>−</button>
               <input className="num" value={form.volume} inputMode="decimal" aria-label={tt('charts.ticket.volume')} onChange={(e) => form.typeVolume(e.target.value)} onBlur={form.blurVolume} />
               <button type="button" aria-label={tt('order.volumeInc')} onClick={() => form.stepLot(1)}>+</button>
@@ -403,14 +406,19 @@ function OrderTicket({
         {form.riskUnsupported && <p className="dsh-ot-warn">{t('order.riskUnsupportedPair')}</p>}
         {form.riskBelowMinLot && <p className="dsh-ot-warn">{t('order.riskBelowMinLot')}</p>}
 
-        {lv('sl')}
-        {lv('tp')}
+        <div className="dsh-ot-two">
+          {lv('sl')}
+          {lv('tp')}
+        </div>
         {form.slTpInvalid && <p className="dsh-ot-warn">{t('charts.ticket.slTpWrong')}</p>}
 
+        {/* 账本照 v1：风险金额、潜在盈利、所需保证金，盈亏比收尾。风险金额后面带上占净值的比例（2.0 的「最多亏」）。
+            The ledger as v1: risk, potential profit, margin, then R:R; the risk carries its share of equity (2.0's max loss). */}
         <dl className="dsh-ot-sum">
-          <div><dt>{t('charts.ticket.rr')}</dt><dd className="num">{rr?.rr != null ? `1 : ${rr.rr.toFixed(2)}` : EMPTY}</dd></div>
-          <div><dt>{t('chv2.tk.maxLoss')}</dt><dd className="num">{form.slNum == null ? t('chv2.tk.noLimit') : rr?.riskUsd != null && eq ? `${(rr.riskUsd / eq * 100).toFixed(2)}%` : EMPTY}</dd></div>
-          <div><dt>{t('chv2.tk.margin')}</dt><dd className="num">{form.estMargin != null ? fmtCash(form.estMargin, ccy) : EMPTY}</dd></div>
+          <div><dt>{t('charts.ticket.riskAmount')}</dt><dd className="num">{form.slNum == null ? t('chv2.tk.noLimit') : rr?.riskUsd != null ? <><span className="dsh-is-down">{fmtCash(-rr.riskUsd, ccy, true)}</span>{eq ? <small>{(rr.riskUsd / eq * 100).toFixed(2)}%</small> : null}</> : EMPTY}</dd></div>
+          <div><dt>{t('charts.ticket.potentialProfit')}</dt><dd className="num">{rr?.rewardUsd != null ? <span className="dsh-is-up">{fmtCash(rr.rewardUsd, ccy, true)}</span> : EMPTY}</dd></div>
+          <div><dt>{t('charts.ticket.requiredMargin')}</dt><dd className="num">{form.estMargin != null ? `≈ ${fmtCash(form.estMargin, ccy)}` : EMPTY}</dd></div>
+          <div className="em"><dt>{t('charts.ticket.rr')}</dt><dd className="num">{rr?.rr != null ? `1 : ${rr.rr.toFixed(2)}` : EMPTY}</dd></div>
         </dl>
 
         {!form.hasAccounts && (
