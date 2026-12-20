@@ -358,7 +358,8 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       /* 分段页签：当前项左上一颗星芒（挂在页签条上，跟着当前项走） */
       if (t.seg && t.segOn) {
         var seg = t.seg, on = t.segOn, st = pput(seg, starSVG(), '', 'width:15px;height:15px');
-        pagePl.push(function () { var m = rel(on, seg); box(st, m.x + Math.min(12, m.w * 0.18) - 7.5, m.y - 7); });
+        /* 星芒中心正好落在胶囊左肩的弧线上 */
+        pagePl.push(function () { var m = rel(on, seg), r0 = Math.min(radius(on), m.h / 2, m.w / 2), cx = Math.min(12, m.w * 0.18), d = Math.max(0, r0 - cx), ey = r0 - Math.sqrt(Math.max(0, r0 * r0 - d * d)); box(st, m.x + cx - 7.5, m.y + ey - 7.5); });
       }
       /* 面板：第一块上两角金边；第二块左上金角 + 顶边金线；第三块只有顶边金线。图表面板只给顶边金线 */
       var L = ph ? 22 : 30;

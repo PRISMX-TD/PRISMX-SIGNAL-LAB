@@ -1377,8 +1377,10 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         var segs = Array.prototype.filter.call(doc.querySelectorAll('main .dsh-sgm'), function (s) { return visible(s) && s.getBoundingClientRect().height >= 34; });
         var s = segs.filter(function (x) { return x.classList.contains('dsh-lg'); })[0] || segs[0]; if (!s) return null;
         var a = s.querySelector('[aria-pressed="true"],[aria-selected="true"],.dsh-is-on,.dsh-on,.is-on,.on'); if (!a || !visible(a)) return null;
-        var b = dr(a), mx = b.r - 16, my = b.y - 6;
-        if (hitsBox(mx, my, 13, 13)) { my = b.y + 2; mx = b.r - 15; if (hitsBox(mx, my, 13, 13)) return null; }
+        /* 月牙落在右肩的弧上：取右端圆弧 42° 那一点，沿法线往外挪一个月亮半径，月亮下沿刚好靠在边上 */
+        var b = dr(a), r0 = Math.min(rad(a), b.h / 2, b.w / 2), ang = 0.73, s = 13 / 12, mR = 4 * s + 0.4;
+        var px = b.r - r0 + r0 * Math.sin(ang), py = b.y + r0 - r0 * Math.cos(ang), mx = px + Math.sin(ang) * mR - 6 * s, my = py - Math.cos(ang) * mR - 6.4 * s;
+        if (hitsBox(mx, my, 13, 13)) return null;
         return { x: mx, y: my, w: 13, h: 13, key: 'sg', svg: svgMoon };
       });
       /* 3 前几块面板顶边：冷暖交替的一道细光 */

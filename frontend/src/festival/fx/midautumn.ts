@@ -719,8 +719,10 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         if (seg || sel0) item(svgTabFloret(), P + 'segfl', function (mr) {
           var a = seg ? seg.querySelector(selQ) : sel0;
           if (!vis(a)) return null;
-          var r = a.getBoundingClientRect();
-          return { l: r.right - mr.left - 10, t: r.top - mr.top - 6, w: 13, h: 13 };
+          /* 桂花别在胶囊右肩的弧线上：右端圆弧 46° 那一点当花心，稍往外 1.5px */
+          var r = a.getBoundingClientRect(), r0 = Math.min(parseFloat(getComputedStyle(a).borderTopLeftRadius) || 0, r.height / 2, r.width / 2), an = 0.8;
+          var cx = r.right - r0 + (r0 + 1.5) * Math.sin(an), cy = r.top + r0 - (r0 + 1.5) * Math.cos(an);
+          return { l: cx - mr.left - 6.5, t: cy - mr.top - 6.5, w: 13, h: 13 };
         });
         if (seg && !seg.classList.contains('dsh-sm')) item(svgSprig(), P + 'segsp', function (mr) {
           var r = seg.getBoundingClientRect(); if (!r.width || r.right + 28 > doc.documentElement.clientWidth) return null;

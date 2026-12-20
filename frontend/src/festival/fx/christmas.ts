@@ -877,44 +877,85 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
 
   /* 积雪：压在面板上沿的一层雪，底线 = 面板上沿（SVG 里 y=14）；可以带一串小灯 */
   var CAP_H = 22, CAP_BASE = 14;
-  function snowCap(w, seed, o) {
+  var CAP_PAD = 6;
+  function edgeOf(W, H, rad) {
+    var r = Math.max(0, Math.min(rad, W / 2, H / 2));
+    return function (x) { var d = x < r ? r - x : x > W - r ? x - (W - r) : 0; if (d <= 0) return 0; d = Math.min(d, r); return r - Math.sqrt(r * r - d * d); };
+  }
+  function snowFit(W, H, rad, a, b, seed, o) {
     o = o || {};
-    var r = rnd(seed), id = uid(), th = o.th || 7.5, top = [], x, n = Math.max(4, Math.round(w / 9));
-    for (var i = 0; i <= n; i++) {
-      x = (i / n) * w; var e = Math.max(0, Math.sin(Math.PI * i / n)), env = Math.pow(e, 0.55);
-      top.push([x, CAP_BASE - th * env * (0.72 + 0.28 * Math.sin(i * 1.7 + seed) * 0.5 + r() * 0.28)]);
+    var kind = o.kind || 'drift', r = rnd(seed), id = uid(), E = edgeOf(W, H, rad), pad = CAP_PAD, B = CAP_BASE;
+    /* 雪只停在不太陡的那段弧上：胶囊到 52°、圆钮到 62°、面板角到 40°，再往下就滑掉了 */
+    var rr = Math.max(0, Math.min(rad, W / 2, H / 2)), maxA = kind === 'dome' ? 1.08 : kind === 'pillow' ? 0.9 : 0.7, xa = rr * (1 - Math.sin(maxA));
+    a = Math.max(0, a, xa); b = Math.min(W, b, W - xa); if (b - a < 8) return '';
+    var th = o.th || (kind === 'icicle' ? 3.4 : kind === 'pillow' ? 6 : kind === 'dome' ? 7 : 7.5);
+    var n = Math.max(10, Math.round((b - a) / (kind === 'drift' ? 6 : 3.5))), top = [], base = [], ks = [], i, x;
+    for (i = 0; i <= n; i++) {
+      var u = i / n; x = a + (b - a) * u;
+      var y0 = E(x), sl = E(Math.min(W, x + 0.6)) - E(Math.max(0, x - 0.6)), k = Math.pow(1 / Math.sqrt(1 + sl * sl / 1.44), 0.8);
+      var s = Math.sin(Math.PI * u), env;
+      if (kind === 'pillow') env = Math.pow(s, 0.45) * (0.9 + 0.1 * Math.sin(u * Math.PI * 2.4 + seed));
+      else if (kind === 'dome') env = Math.pow(s, 0.5);
+      else if (kind === 'icicle') env = Math.pow(s, 0.25) * (0.82 + 0.18 * r());
+      else env = Math.pow(s, 0.55) * (0.72 + 0.14 * Math.sin(i * 1.7 + seed) + r() * 0.28);
+      var t = th * env * k;
+      top.push([pad + x, B + y0 - t]); base.push([pad + x, B + y0]); ks.push(k);
     }
-    var d = 'M0 ' + CAP_BASE;
-    for (i = 1; i < top.length; i++) { var p0 = top[i - 1], p1 = top[i]; d += 'Q' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' ' + ((p0[0] + p1[0]) / 2).toFixed(1) + ' ' + ((p0[1] + p1[1]) / 2).toFixed(1); }
-    d += 'L' + w + ' ' + CAP_BASE;
-    /* 底边：贴着面板，偶尔垂一点 */
-    var bot = '', drips = Math.max(1, Math.round(w / 70));
-    for (i = drips; i >= 1; i--) {
-      var dx = (i - 0.5 + (r() - 0.5) * 0.6) / drips * w, dw = 3 + r() * 4, dh = 1.6 + r() * 2.4;
-      bot += 'L' + (dx + dw).toFixed(1) + ' ' + CAP_BASE + 'Q' + (dx + dw * 0.5).toFixed(1) + ' ' + (CAP_BASE + dh * 1.9).toFixed(1) + ' ' + (dx - dw * 0.2).toFixed(1) + ' ' + CAP_BASE;
+    function f(v) { return v.toFixed(1); }
+    /* 顶线：二次曲线过中点，圆滑 */
+    var d = 'M' + f(base[0][0]) + ' ' + f(base[0][1]);
+    for (i = 1; i < top.length; i++) { var p0 = top[i - 1], p1 = top[i]; d += 'Q' + f(p0[0]) + ' ' + f(p0[1]) + ' ' + f((p0[0] + p1[0]) / 2) + ' ' + f((p0[1] + p1[1]) / 2); }
+    d += 'L' + f(base[n][0]) + ' ' + f(base[n][1]);
+    /* 底线：顺着轮廓回去；平的地方偶尔垂一滴 */
+    var drips = {};
+    if (kind === 'drift' || kind === 'pillow') {
+      var nd = kind === 'pillow' ? 1 : Math.max(1, Math.round((b - a) / 70));
+      for (var j = 0; j < nd; j++) { var di = Math.round(n * (0.25 + 0.5 * ((j + 0.3 + r() * 0.4) / nd))); if (ks[di] > 0.9) drips[di] = { w: (kind === 'pillow' ? 2.4 : 3) + r() * 3, h: (kind === 'pillow' ? 1.4 : 1.6) + r() * 2.2 }; }
     }
-    d += bot + 'L0 ' + CAP_BASE + 'Z';
-    var hi = 'M' + top.slice(1, -1).map(function (p) { return p[0].toFixed(1) + ' ' + (p[1] + 0.6).toFixed(1); }).join('L');
-    var s = '<svg width="' + w + '" height="' + CAP_H + '" viewBox="0 0 ' + w + ' ' + CAP_H + '"><defs>'
-      + '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e8edf6"/><stop offset="1" stop-color="#aab6cc"/></linearGradient>'
-      + '<linearGradient id="' + id + 'f" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".12" stop-color="#fff"/><stop offset=".88" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-      + '<mask id="' + id + 'm" maskUnits="userSpaceOnUse" x="-10" y="-10" width="' + (w + 20) + '" height="' + (CAP_H + 20) + '"><rect x="-10" y="-10" width="' + (w + 20) + '" height="' + (CAP_H + 20) + '" fill="url(#' + id + 'f)"/></mask>'
+    for (i = n - 1; i >= 0; i--) {
+      if (drips[i]) { var q = drips[i], bx = base[i][0], by = base[i][1]; d += 'L' + f(bx + q.w) + ' ' + f(by) + 'Q' + f(bx + q.w * 0.5) + ' ' + f(by + q.h * 1.9) + ' ' + f(bx - q.w * 0.2) + ' ' + f(by); }
+      else d += 'L' + f(base[i][0]) + ' ' + f(base[i][1]);
+    }
+    d += 'Z';
+    /* 雪下面的影子、雪面上的亮线：只画雪够厚的那一段 */
+    var sh = '', hi = '', on = false, on2 = false;
+    for (i = 0; i <= n; i++) {
+      var tt = base[i][1] - top[i][1];
+      if (tt > 1.2) { sh += (on ? 'L' : 'M') + f(base[i][0]) + ' ' + f(base[i][1] + 1); on = true; } else on = false;
+      if (tt > 2.2) { hi += (on2 ? 'L' : 'M') + f(top[i][0]) + ' ' + f(top[i][1] + 0.6); on2 = true; } else on2 = false;
+    }
+    var maxY = 0; for (i = 0; i <= n; i++) maxY = Math.max(maxY, base[i][1]);
+    var Hs = Math.ceil(maxY + 14), Ws = W + pad * 2;
+    var s2 = '<svg width="' + Ws + '" height="' + Hs + '" style="width:' + Ws + 'px;height:' + Hs + 'px;max-width:none" viewBox="0 0 ' + Ws + ' ' + Hs + '"><defs>'
+      + '<linearGradient id="' + id + 'v" x1="0" y1="' + f(B - th - 1) + '" x2="0" y2="' + f(maxY) + '" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e8edf6"/><stop offset="1" stop-color="#aab6cc"/></linearGradient>'
+      + '<linearGradient id="' + id + 'i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f8ff" stop-opacity=".95"/><stop offset=".55" stop-color="#cfe0f6" stop-opacity=".7"/><stop offset="1" stop-color="#bcd3f2" stop-opacity="0"/></linearGradient>'
       + (o.lights ? bulbDefs(id) : '') + '</defs>'
-      + '<g mask="url(#' + id + 'm)"><path d="M0 ' + (CAP_BASE + 1.2) + 'L' + w + ' ' + (CAP_BASE + 1.2) + '" stroke="#000" stroke-opacity=".28" stroke-width="2.2"/>'
-      + '<path d="' + d + '" fill="url(#' + id + 's)"/>'
-      + '<path d="' + hi + '" fill="none" stroke="#fff" stroke-width=".8" opacity=".9" stroke-linecap="round"/></g>';
-    var nsp = Math.max(1, Math.round(w / 60));
-    for (i = 0; i < nsp; i++) { var sx = (0.15 + 0.7 * r()) * w, k = Math.round(sx / w * n); s += sparkle(+sx.toFixed(1), +(top[Math.min(n, Math.max(0, k))][1] + 1.2).toFixed(1), 1.6 + r() * 1.2, r); }
-    if (o.lights) {
-      var nb = Math.max(2, Math.round(w / 26)), wire = 'M';
-      for (i = 0; i < nb; i++) {
-        var bx = (i + 0.5) / nb * w, kk = Math.round(bx / w * n), by = top[Math.min(n, kk)][1] + 2.2;
-        wire += (i ? 'L' : '') + bx.toFixed(1) + ' ' + by.toFixed(1);
-        s += bulb(id, bx, by, 0, i % 5 === 2, r, 0.9);
+      + (sh ? '<path d="' + sh + '" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>' : '');
+    /* 冰凌：挂在平的那段 */
+    if (kind === 'icicle') {
+      var ni = Math.max(2, Math.round((b - a) / 15));
+      for (i = 0; i < ni; i++) {
+        var ii = Math.round(n * (0.1 + 0.8 * (i + 0.2 + r() * 0.6) / ni)); if (ks[ii] < 0.92) continue;
+        var ix = base[ii][0], iy = base[ii][1] - 0.4, iw = 1.6 + r() * 1.6, ih = 3.5 + r() * (i % 3 === 1 ? 7 : 4);
+        s2 += '<path d="M' + f(ix - iw) + ' ' + f(iy) + 'Q' + f(ix - iw * 0.3) + ' ' + f(iy + ih * 0.55) + ' ' + f(ix) + ' ' + f(iy + ih) + 'Q' + f(ix + iw * 0.25) + ' ' + f(iy + ih * 0.5) + ' ' + f(ix + iw) + ' ' + f(iy) + 'Z" fill="url(#' + id + 'i)"/>'
+          + '<path d="M' + f(ix - iw * 0.35) + ' ' + f(iy + 0.6) + 'L' + f(ix - iw * 0.05) + ' ' + f(iy + ih * 0.7) + '" stroke="#fff" stroke-width=".5" opacity=".8" stroke-linecap="round"/>';
       }
-      s = s.replace('<g mask', '<path d="' + wire + '" fill="none" stroke="#7a5d2a" stroke-width=".5" opacity=".6"/><g mask');
     }
-    return s + '</svg>';
+    s2 += '<path d="' + d + '" fill="url(#' + id + 'v)"/>'
+      + (hi ? '<path d="' + hi + '" fill="none" stroke="#fff" stroke-width=".8" opacity=".9" stroke-linecap="round"/>' : '');
+    /* 闪光：pillow / dome 一颗在最高处附近，drift 按长度撒几颗 */
+    var nsp = kind === 'drift' ? Math.max(1, Math.round((b - a) / 60)) : kind === 'icicle' ? 0 : 1;
+    for (i = 0; i < nsp; i++) { var si = Math.round(n * (kind === 'drift' ? 0.15 + 0.7 * r() : 0.36 + r() * 0.12)); s2 += sparkle(+f(top[si][0]), +f(top[si][1] + 1.2), kind === 'drift' ? 1.6 + r() * 1.2 : 1.5, r); }
+    if (o.lights) {
+      var nb = Math.max(2, Math.round((b - a) / 26)), wire = 'M', bl = '';
+      for (i = 0; i < nb; i++) { var li = Math.round(n * (i + 0.5) / nb), lx = top[li][0], ly = top[li][1] + 2.2; wire += (i ? 'L' : '') + f(lx) + ' ' + f(ly); bl += bulb(id, lx, ly, 0, i % 5 === 2, r, 0.9); }
+      s2 += '<path d="' + wire + '" fill="none" stroke="#7a5d2a" stroke-width=".5" opacity=".6"/>' + bl;
+    }
+    return s2 + '</svg>';
+  }
+  function radOf(t) {
+    var v = getComputedStyle(t).borderTopLeftRadius, m = Math.min(t.offsetWidth || 0, t.offsetHeight || 0);
+    return /%$/.test(v) ? parseFloat(v) / 100 * m * 2 : parseFloat(v) || 0;
   }
 
   /* 一条冷杉花环（躺在面板上沿，略有起伏），带小灯、红果和几颗小球；高 30，中线 y=15 */
@@ -1073,6 +1114,16 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       var sp = { layer: layer, target: target, box: box, make: make, el: piece(layer, cls), w: -1 };
       specs.push(sp); return sp;
     }
+    /* 贴着元素轮廓的积雪：span(R, t) 给出要盖的那一段 [a, b]（相对元素左边）；雪的底线顺着圆角走 */
+    function capOn(layer, target, span, seed, o) {
+      return follow(layer, target, function (R, t) {
+        var s = span(R, t); if (!s) return null;
+        var rad = o && o.half ? R.w / 2 : radOf(t), W = Math.round(R.w), H = Math.round(R.h);
+        return { x: R.x - CAP_PAD, y: R.y - CAP_BASE, w: W, cap: [W, H, rad, s[0], s[1]], key: [W, H, Math.round(rad), Math.round(s[0]), Math.round(s[1])].join() };
+      }, function (w, b) { var c = b.cap; return snowFit(c[0], c[1], c[2], c[3], c[4], seed, o); });
+    }
+    function full(R) { return [0, R.w]; }
+    function part(f0, f1) { return function (R) { return [R.w * f0, R.w * f1]; }; }
     function rect(el, host) { var a = el.getBoundingClientRect(), b = host.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }; }
     var hooks = [];
     function update() {
@@ -1086,7 +1137,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         sp.el.style.display = '';
         sp.el.style.left = b.x.toFixed(1) + 'px'; sp.el.style.top = b.y.toFixed(1) + 'px';
         var w = b.w == null ? 0 : Math.round(b.w);
-        if (sp.make && (sp.w < 0 || Math.abs(w - sp.w) > 1)) { sp.w = w; sp.el.innerHTML = sp.make(w); }
+        if (sp.make && (b.key != null ? b.key !== sp.k : (sp.w < 0 || Math.abs(w - sp.w) > 1))) { sp.w = w; sp.k = b.key; sp.el.innerHTML = sp.make(w, b); }
         if (b.ww != null) { sp.el.style.width = b.ww + 'px'; sp.el.style.height = b.hh + 'px'; }
       });
     }
@@ -1129,7 +1180,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     follow(hL, function () { var n = q('.v2-navcap'); if (main && main.querySelector('.term-shell.pt')) return null;   /* 专业版终端：花环会垂到图表上 / pro terminal: it would hang over the chart */
       return n && n.getBoundingClientRect().width > 40 ? n : null; }, function (R) { return { x: R.x - 14, y: R.y + R.h - GAR_MID + 1, w: R.w + 28 }; }, navGarland);
     /* 状态胶囊上的积雪 */
-    follow(hL, function () { return q('.v2-status'); }, function (R) { return { x: R.x + 14, y: R.y - CAP_BASE + 1, w: R.w - 28 }; }, function (w) { return snowCap(w, 3, { th: 5 }); });
+    capOn(hL, function () { return q('.v2-status > button') || q('.v2-status'); }, full, 3, { kind: 'pillow', th: 5 });
 
     var isDash = !!(q('section.dsh-hero') || q('nav.dsh-rail'));
     if (isDash) {
@@ -1141,11 +1192,11 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     }, function () { return hangingTrio(); });
     /* 账户卡（手机上是一张卡） */
     if (phone) {
-      follow(mL, function () { return q('section.dsh-acct'); }, function (R) { return { x: R.x + R.w * 0.08, y: R.y - CAP_BASE + 1, w: R.w * 0.4 }; }, function (w) { return snowCap(w, 7); });
+      capOn(mL, function () { return q('section.dsh-acct'); }, part(0.04, 0.46), 7, { kind: 'icicle' });
     }
     /* 选中的行情卡：上沿积雪 + 暖色边光（行情条可以横向滚，跟着滚） */
     function selChip() { return q('nav.dsh-rail .dsh-chip[aria-pressed="true"]'); }
-    follow(mL, selChip, function (R) { var rail = q('nav.dsh-rail'), rb = rail && rect(rail, main); if (rb && (R.x < rb.x - 4 || R.x + R.w > rb.x + rb.w + 4)) return null; return { x: R.x + 18, y: R.y - CAP_BASE + 1, w: R.w - 36 }; }, function (w) { return snowCap(w, 9, { th: 5.5 }); });
+    capOn(mL, selChip, function (R) { var rail = q('nav.dsh-rail'), rb = rail && rect(rail, main); if (rb && (R.x < rb.x - 4 || R.x + R.w > rb.x + rb.w + 4)) return null; return [0, R.w]; }, 9, { kind: 'pillow', th: 5.5 });
     /* 行情主面板上沿：一条冷杉花环（桌面是整块面板，手机是图表卡） */
     follow(mL, function () { return phone ? q('.dsh-hero-chart') : q('section.dsh-hero'); }, function (R) { return { x: R.x + 34, y: R.y - GAR_MID + 1, w: R.w - 68 }; }, function (w) { return garland(w, 13, { amp: 1.8, waves: phone ? 2 : 4 }); });
     /* 各面板：上沿积雪 + 边光 */
@@ -1153,7 +1204,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       ? [['.dsh-hero-why', 0.1, 0.5, 15], ['.dsh-hero-sig', 0.5, 0.9, 17], ['.dsh-cal', 0.08, 0.46, 19], ['.dsh-pos', 0.52, 0.9, 25], ['.dsh-wr', 0.1, 0.45, 27], ['.dsh-perf', 0.5, 0.9, 29]]
       : [['.dsh-wr', 0.06, 0.4, 19], ['.dsh-cal', 0.55, 0.9, 25], ['.dsh-pos', 0.3, 0.62, 27], ['.dsh-perf', 0.12, 0.6, 29]];
     caps.forEach(function (c) {
-      follow(mL, function () { return q(c[0]); }, function (R) { return { x: R.x + R.w * c[1], y: R.y - CAP_BASE + 1, w: R.w * (c[2] - c[1]) }; }, function (w) { return snowCap(w, c[3], { lights: c[3] % 4 === 1 }); });
+      capOn(mL, function () { return q(c[0]); }, part(c[1], c[2]), c[3], c[3] % 4 === 3 ? { kind: 'icicle' } : { kind: 'drift', lights: c[3] % 4 === 1 });
     });
     var rims = phone ? ['section.dsh-acct', '.dsh-hero-chart', '.dsh-hero-why', '.dsh-hero-sig', '.dsh-cal', '.dsh-pos', '.dsh-wr', '.dsh-perf'] : ['section.dsh-hero', '.dsh-wr', '.dsh-cal', '.dsh-pos', '.dsh-perf'];
     rims.forEach(function (s) {
@@ -1257,7 +1308,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       for (var k = 0; k < 3; k++) {
         (function (k) {
           var box = capBox(k);
-          follow(mL, nth(k), box, function (w) { return snowCap(w, 61 + k * 4, { lights: k === 0 }); });
+          capOn(mL, nth(k), function (R, t) { var b = box(R, t); return b && [b.x - R.x, b.x - R.x + b.w]; }, 61 + k * 4, k === 1 ? { kind: 'icicle' } : { kind: 'drift', lights: k === 0 });
           follow(mL, nth(k), function (R) { return R.w < 120 ? null : { x: R.x + 26, y: R.y, w: R.w - 52, ww: R.w - 52, hh: 1 }; }, null, P + 'rim');
         })(k);
       }
@@ -1273,7 +1324,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       /* 幸运轮盘：沿轮盘上半圈拉一串暖灯（指针那里断开，两端落到地平线时淡出），指针顶上一小撮雪，中间的抽奖按钮插一枝冬青 */
       var wheel = function () { var w = main.querySelector('.dsh-lz-w'); return vis(w) ? w : null; };
       follow(mL, wheel, function (R) { var pad = 30; return { x: R.x - pad, y: R.y - pad, w: R.w + pad * 2 }; }, function (W) { return wheelLights(W, 30); });
-      follow(mL, function () { var p = main.querySelector('.dsh-lz-pin'); return vis(p) ? p : null; }, function (R) { return { x: R.x - 5, y: R.y - CAP_BASE + 4, w: R.w + 10 }; }, function (w) { return snowCap(w, 91, { th: 5 }); });
+      capOn(mL, function () { var p = main.querySelector('.dsh-lz-pin'); return vis(p) ? p : null; }, full, 91, { kind: 'dome', th: 4.5, half: true });
       follow(mL, function () { var h = main.querySelector('.dsh-lz-hub'); return vis(h) ? h : null; }, function (R) { return R.w < 80 ? null : { x: R.x + R.w * 0.5 + R.w * 0.36 - 12, y: R.y + R.h * 0.5 - R.h * 0.36 - 14 }; }, function () { return '<span class="' + P + 'hol2">' + HOLLY + '</span>'; });
       /* 主页签：选中的那一格戴一点雪 */
       var actTab = function () {
@@ -1282,14 +1333,14 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         for (var i = 0; i < tracks.length; i++) { var r = tracks[i].getBoundingClientRect(); if (r.width > 2 && r.top < bt && tracks[i].querySelectorAll('button, a, [role="tab"]').length >= 2) { bt = r.top; best = tracks[i]; } }
         return best && best.querySelector('[aria-pressed="true"],[aria-selected="true"],[aria-current],.on,.is-on,.active');
       };
-      follow(mL, actTab, function (R, t) {
+      capOn(mL, actTab, function (R, t) {
         if (R.w < 40) return null;
         if (capMemo.tb !== t) {   /* 页签上面紧贴着字就不放 / skip when text sits right above the tab */
           var tr = t.getBoundingClientRect(); capMemo.tb = t;
           capMemo.tbOk = tr.top < 0 || tr.top > g.innerHeight || clearOf(tr.left + 4, tr.right - 4, tr.top - 11, tr.top - 1);
         }
-        return capMemo.tbOk ? { x: R.x + 4, y: R.y - CAP_BASE + 3, w: R.w - 8 } : null;
-      }, function (w) { return snowCap(w, 81, { th: 7 }); });
+        return capMemo.tbOk ? [0, R.w] : null;
+      }, 81, { kind: 'pillow', th: 6 });
       /* 标题旁一小枝冬青（标题看得见、旁边空着才放） */
       var title = function () {
         if (proOn()) return null;
@@ -1349,11 +1400,11 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     }
     if (tabbar) {
       var tL = layerIn(tabbar);
-      follow(tL, function () { return tabbar; }, function (R) { return R.w < 120 ? null : { x: 28, y: -CAP_BASE + 1, w: R.w - 56 }; }, function (w) { return snowCap(w, 51, { lights: true, th: 5 }); });
+      capOn(tL, function () { return tabbar; }, function (R) { return R.w < 120 ? null : [R.w * 0.07, R.w * 0.93]; }, 51, { kind: 'drift', lights: true, th: 5 });
     }
     if (fab) {
       var fbL = layerIn(fab);
-      follow(fbL, function () { return fab; }, function (R) { return { x: 12, y: -CAP_BASE + 2, w: R.w - 24 }; }, function (w) { return snowCap(w, 53, { th: 5.5 }); });
+      capOn(fbL, function () { return fab; }, full, 53, { kind: 'dome' });
     }
 
     update();
