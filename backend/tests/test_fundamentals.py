@@ -117,15 +117,12 @@ def test_cot_crowding_and_geo_heat_and_gsr():
 
 # ---- 权限 / access ----
 
-def test_hidden_from_users_until_public(db_session):
+def test_open_to_all_signed_in_users(db_session):
+    # 2.0 起不再按 public 开关挡人 / from 2.0 the public switch no longer gates
     user, admin = SimpleNamespace(role="user"), SimpleNamespace(role="admin")
-    with pytest.raises(HTTPException) as exc:
-        router._guard(user, db_session)
-    assert exc.value.status_code == 404
-    router._guard(admin, db_session)                     # 管理员可以 / admins can
-    service.save_settings(db_session, {"public": True})
-    db_session.commit()
-    router._guard(user, db_session)                      # 打开开关后普通用户也可以 / open after launch
+    assert service.get_settings(db_session) == {"public": False}
+    router._guard(user, db_session)
+    router._guard(admin, db_session)
 
 
 def test_settings_ignore_junk(db_session):

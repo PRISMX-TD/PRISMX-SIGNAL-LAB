@@ -16,7 +16,6 @@ import type { FundFactor, FundSymbol, FundamentalsData } from '../../api/types'
 import { localizeApiError, parseTime } from '../../api/utils'
 import { LOCALE_TAG, currentLang } from '../../i18n'
 import { useMediaQuery } from '../../utils/useMediaQuery'
-import Dlg from './Dlg'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 
@@ -172,59 +171,31 @@ function Foot({ s }: { s: FundSymbol }) {
   )
 }
 
-/* ───────── 管理员：公开 / 收回、重新取数 / admin: publish / unpublish, refetch ───────── */
-
-function AdminBar({ data, onChange }: { data: FundamentalsData; onChange: (d: FundamentalsData) => void }) {
+/* ───────── 管理员：重新取数 / admin: refetch ───────── */
+// 2.0 起基本面分析对所有登录用户开放（后台不再按开关挡），「未公开 / 公开给用户」那条横幅去掉；
+// 管理员只留「立即重新取数」，放在页头更新时间旁边。
+// From 2.0 the page is open to every signed-in user (the backend no longer gates it), so the
+// hidden / publish banner is gone; admins keep only "refetch now", beside the update time.
+function AdminRefresh({ data, onChange }: { data: FundamentalsData; onChange: (d: FundamentalsData) => void }) {
   const { t } = useTranslation()
-  const [busy, setBusy] = useState<'pub' | 'refresh' | null>(null)
+  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [ask, setAsk] = useState(false)
-  const pubBtn = useRef<HTMLButtonElement>(null)
-  const togglePublic = async () => {
-    const next = !data.public
-    setAsk(false)
-    setBusy('pub'); setErr(null)
-    try {
-      const s = await fundamentalsApi.saveSettings({ public: next })
-      onChange({ ...data, public: s.public })
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
-    } finally { setBusy(null) }
-  }
   const refresh = async () => {
-    setBusy('refresh'); setErr(null)
+    setBusy(true); setErr(null)
     try {
       const d = await fundamentalsApi.refresh()
       onChange({ ...d, ready: true, public: data.public })
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
-    } finally { setBusy(null) }
+    } finally { setBusy(false) }
   }
   return (
-    <div className={`dsh-fu-ad${data.public ? ' dsh-on' : ''}`}>
-      <span>
-        <b>{t(data.public ? 'inf2.fu.isPublic' : 'inf2.fu.isHidden')}</b>
-        {!data.public && t('inf2.fu.hiddenSub')}
-        {err && <em className="dsh-is-down">{err}</em>}
-      </span>
-      <button type="button" className="dsh-tbtn" disabled={busy !== null} onClick={() => void refresh()}>
-        {busy === 'refresh' ? t('inf2.fu.fetching') : t('fundamentals.admin.refresh')}
+    <>
+      {err && <em className="dsh-is-down">{err}</em>}
+      <button type="button" className="dsh-tbtn dsh-sm" disabled={busy} onClick={() => void refresh()}>
+        {busy ? t('inf2.fu.fetching') : t('fundamentals.admin.refresh')}
       </button>
-      <button ref={pubBtn} type="button" className="dsh-tbtn" disabled={busy !== null} onClick={() => setAsk(true)}>
-        {t(data.public ? 'inf2.fu.btnClose' : 'inf2.fu.btnOpen')}
-      </button>
-      {/* 确认框从「公开 / 收回」那颗钮里长出来，停在屏幕正中间（样稿 fu-ask）/ the confirm grows out of its button, centred */}
-      <Dlg open={ask} onClose={() => setAsk(false)} from={pubBtn.current} label={t(data.public ? 'inf2.fu.askClose' : 'inf2.fu.askOpen')} width={440}>
-        <div className="dsh-fu-ask">
-          <h2>{t(data.public ? 'inf2.fu.askClose' : 'inf2.fu.askOpen')}</h2>
-          <p>{t(data.public ? 'inf2.fu.askCloseSub' : 'inf2.fu.askOpenSub')}</p>
-          <div>
-            <button type="button" className="dsh-tbtn" onClick={() => setAsk(false)}>{t('common.cancel')}</button>
-            <button type="button" className="dsh-tbtn dsh-p" onClick={() => void togglePublic()}>{t(data.public ? 'inf2.fu.doClose' : 'inf2.fu.doOpen')}</button>
-          </div>
-        </div>
-      </Dlg>
-    </div>
+    </>
   )
 }
 
@@ -409,9 +380,11 @@ export default function Fundamentals2({ isAdmin, enabled }: { isAdmin: boolean; 
           <h1>{t('nav.fundamentals')}</h1>
           <p>{t('inf2.fu.sub')}</p>
         </div>
-        {updated && <span className="num">{t('inf2.fu.updated', { t: (updated.toDateString() === new Date().toDateString() ? fmtHm : fmtUp).format(updated) })}</span>}
+        <div className="dsh-fu-hr">
+          {updated && <span className="num">{t('inf2.fu.updated', { t: (updated.toDateString() === new Date().toDateString() ? fmtHm : fmtUp).format(updated) })}</span>}
+          {isAdmin && data && <AdminRefresh data={data} onChange={setData} />}
+        </div>
       </header>
-      {isAdmin && data && <AdminBar data={data} onChange={setData} />}
       {body}
       {data?.ready && (
         <div className="dsh-fu-ft">

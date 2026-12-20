@@ -770,3 +770,8 @@
   .dsh-nt-cv { display: flex; justify-content: center; background: #000; }
   .dsh-nt-cv img { width: auto; max-width: 100%; max-height: 440px; }
 }
+
+/* 页头右边：更新时间 + 管理员的「立即重新取数」（2.0 起没有「未公开」横幅）/ header right: update time + admin refetch (no hidden banner from 2.0) */
+.dsh-fu-hr { display: flex; flex: none; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-2); }
+.dsh-fu-hr em { font-style: normal; font-size: 13px; }
+@media (max-width: 860px) { .dsh-fu-hr { margin-top: 10px; flex-wrap: wrap; } }

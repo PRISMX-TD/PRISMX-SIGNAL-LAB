@@ -31,7 +31,6 @@ from app.models import MT5Account, User, UserPref, UserTask
 # rule must exist exactly once. Re-implementing it here to avoid touching an
 # underscore name is how the three set-password entry points drift apart.
 from app.schemas import PendingCompetitionOut, PhoneRequest, ProfilePatchIn, UserOut, _validate_password_bytes
-from app.services.fundamentals import service as fundamentals_service
 from app.services.gamification.conditions import LEVEL_TITLES, level_of
 from app.services.phone import compose_phone
 from app.services.connection_manager import manager
@@ -230,9 +229,8 @@ def get_account(
             True if current_user.role == "admin"
             else bool(get_gamification_settings(db).get("persona_visible"))
         ),
-        fundamentalsVisible=(
-            True if current_user.role == "admin" else fundamentals_service.get_settings(db)["public"]
-        ),
+        # 基本面分析 2.0 起对所有登录用户开放 / fundamentals open to every signed-in user from 2.0
+        fundamentalsVisible=True,
         nickname=current_user.nickname,
         needsNickname=not (current_user.nickname or "").strip(),
         nicknamePublic=bool(current_user.nickname_public),
