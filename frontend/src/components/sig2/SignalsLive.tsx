@@ -479,15 +479,25 @@ export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTr
               </Ticket>
             )) : empty}
           </ul>
-          {!isFree && shownEnded.length > 0 && (
+          {!isFree && f.hasResolved && (
             <>
               <header className="dsh-q-h"><h2>{t('sig2.endedTitle')}</h2><span className="dsh-meta">{t('sig2.endedMeta')}</span></header>
+              {/* 「刚结束」自己的品种 / 策略选择 / the just-ended list's own symbol and strategy picks */}
+              <div className="dsh-en-tools">
+                <FilterMenu kind="sym" options={f.endedSymOptions} value={f.endedSyms} onChange={f.setEndedSyms} />
+                <FilterMenu kind="strat" options={f.endedStratOptions} value={f.endedStrats} onChange={f.setEndedStrats} />
+              </div>
               <ul className="dsh-ended">
-                {shownEnded.map((s) => (
+                {shownEnded.length ? shownEnded.map((s) => (
                   <EndedRow key={s.id} s={s} sel={sel?.id === s.id} fresh={freshEnded.has(s.id)} onSel={pick}>
                     {stack && sel?.id === s.id ? detail(s) : null}
                   </EndedRow>
-                ))}
+                )) : (
+                  <li className="dsh-en-empty">
+                    <p>{t('signals.noneForFilter')}</p>
+                    {f.endedFiltered && <button className="dsh-btn dsh-ghost" type="button" onClick={f.clearEnded}>{t('signals.clearFilters')}</button>}
+                  </li>
+                )}
               </ul>
             </>
           )}

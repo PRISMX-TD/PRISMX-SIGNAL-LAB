@@ -111,6 +111,10 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 .dsh-q-h .dsh-meta { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 .dsh-ended + .dsh-q-h, .dsh-tk-list + .dsh-q-h { margin-top: 26px; }
 .dsh-q-h[hidden] { display: none; }
+/* 「刚结束」的品种 / 策略选择，在标题下面一行 / the just-ended picks, one row under the heading */
+.dsh-en-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 4px 12px; }
+.dsh-en-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; font-size: 13px; color: var(--ink-2); }
+.dsh-en-empty .dsh-btn { width: auto; height: 36px; margin: 0; }
 
 /* 筛选生效时的提示 */
 .dsh-f-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; padding: 0 6px 0 16px; height: 40px; border-radius: 14px; background: var(--violet-wash); font-size: 13px; color: #c8c0ff; }
