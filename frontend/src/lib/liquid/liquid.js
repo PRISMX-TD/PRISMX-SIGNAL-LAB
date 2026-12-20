@@ -956,30 +956,25 @@
       for (var i = n.attributes.length - 1; i >= 0; i--) { var a = n.attributes[i].name; if (a === 'id' || a === 'tabindex' || (a.indexOf('data-') === 0 && a !== 'data-tone')) n.removeAttribute(a); }
     });
   }
-  /* 弹窗标题栏对齐：关闭钮的右边和下面内容块（行、卡片、输入框）的右边对齐；标题和内容左边差几个像素也对上。
-     每个弹窗内容的内边距不一样，所以量出来再对，不写死 / align a popup's close button with the right edge of the content
-     boxes under it (and nudge the title onto their left edge when it is a few px off); measured, since insets differ */
+  /* 弹窗关闭钮和面板圆角同心：关闭钮离上边多远，离右边就多远（iOS 的做法），不管标题栏怎么排、内容离边多少。
+     量出来再挪，不写死 / the close button sits concentric with the panel's rounded corner: its right gap equals its top gap */
   function alignHead(inner) {
-    var pp = inner.querySelector('.pp, .v2-pp'), head = pp && pp.querySelector('.pp-head, .v2-pp-head'), x = head && head.querySelector('.xbtn, .v2-pp-x');
-    if (!x || !pp.offsetWidth) return;
-    var h2 = head.querySelector('h2');
-    x.style.marginRight = ''; if (h2) h2.style.marginLeft = '';
-    var R = pp.getBoundingClientRect(), k = R.width / pp.offsetWidth || 1;
-    function ins(e) { var b = e.getBoundingClientRect(); return { l: (b.left - R.left) / k, r: (R.right - b.right) / k, t: (b.top - R.top) / k, b: (b.bottom - R.top) / k }; }
-    var xi = ins(x), hb = ins(head), best = null, all = pp.querySelectorAll('*');
-    for (var i = 0; i < all.length; i++) {
-      var e = all[i];
-      if (head.contains(e) || e.offsetWidth < pp.offsetWidth * 0.5 || !e.offsetHeight) continue;
-      var c = ins(e); if (c.t < hb.b - 2 || c.t > hb.b + 220) continue;
-      var cs = getComputedStyle(e), bg = cs.backgroundColor;
-      var boxy = !/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(bg) || cs.backgroundImage !== 'none' || /inset/.test(cs.boxShadow) || (parseFloat(cs.borderLeftWidth) > 0 && parseFloat(cs.borderRightWidth) > 0) || e.tagName === 'INPUT';   // 只有上边线的是分隔线，不算
-      if (!boxy || c.r < 2) continue;   // 贴满两边的（分隔带、整条底色）不当内容边 / full-bleed bands are not a content edge
-      if (!best || c.r < best.r - 0.5) best = c;
+    var w = inner.offsetWidth; if (!w) return;
+    /* 用布局位置量（offsetLeft/Top 一路加到 inner），开场动画的缩放不影响 / layout offsets, immune to the open animation's transforms */
+    function pos(e) { var l = 0, t = 0, n = e; while (n && n !== inner) { l += n.offsetLeft; t += n.offsetTop; var op = n.offsetParent; if (!op || !inner.contains(op) && op !== inner) { if (op !== inner) return null; } n = op; } return n === inner ? { t: t, r: w - l - e.offsetWidth } : null; }
+    /* 右上角那颗圆钮：认类名，也认任何宽高相等、28–44px 的按钮（v2 各页面的关闭钮类名不一样）/ the round top-right button, by class or by shape */
+    var xs = inner.querySelectorAll('.xbtn, .v2-pp-x, [data-pop-close], button'), x = null;
+    for (var i = 0; i < xs.length; i++) {
+      var e = xs[i]; if (!e.offsetWidth) continue;
+      if (!e.matches('.xbtn, .v2-pp-x, [data-pop-close]') && (e.offsetWidth !== e.offsetHeight || e.offsetWidth < 28 || e.offsetWidth > 44)) continue;
+      e.style.marginRight = '';
+      var c = pos(e);
+      if (!c || c.t < 0 || c.t > 32 || c.r < -1 || c.r > 40) continue;   // 只管右上角那一颗 / only the top-right one
+      x = e; break;
     }
-    if (!best || best.r > 48) return;
-    var d = best.r - xi.r;
-    if (Math.abs(d) > 0.75) x.style.marginRight = ((parseFloat(getComputedStyle(x).marginRight) || 0) + d).toFixed(1) + 'px';
-    if (h2) { var rg = doc.createRange(); rg.selectNodeContents(h2); var tb = rg.getBoundingClientRect(); var tl = (tb.left - R.left) / k, dl = best.l - tl; if (tb.width && Math.abs(dl) > 0.75 && Math.abs(dl) <= 5) h2.style.marginLeft = dl.toFixed(1) + 'px'; }
+    if (!x) return;
+    var xi = pos(x), d = xi.t - xi.r;   // 右边空得少就往里挪 / push inward by the shortfall
+    if (Math.abs(d) > 0.5) x.style.marginRight = ((parseFloat(getComputedStyle(x).marginRight) || 0) + d).toFixed(1) + 'px';
   }
 
   function Pop(o) {
