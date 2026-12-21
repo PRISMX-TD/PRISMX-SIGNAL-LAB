@@ -84,13 +84,15 @@ export function MsTagButton({ login, ticket, symbol, onToast, className }: {
   onToast?: (msg: string, kind?: 'success' | 'error') => void
 }) {
   const { t } = useTranslation()
-  const tag = msTagOf(useManualStrategies(), login, ticket)
+  const ms = useManualStrategies()
+  const tag = msTagOf(ms, login, ticket)
   const set = (v: string) => {
     msSetTag(login, ticket, v || null).then(
       () => onToast?.(v ? t('ms2.taggedTo', { name: msGet(v)?.name ?? '' }) : t('ms2.untagged1'), 'success'),
       (e) => onToast?.(e instanceof Error ? localizeApiError(e.message) : t('common.error'), 'error'),
     )
   }
+  if (ms.off) return null
   return (
     <MsPick value={tag?.id ?? ''} onChange={set} symbol={displaySymbol(symbol)} className={cls('dsh-ms-btn', className)}
       label={tag ? t('ms2.changeAria', { name: tag.name }) : t('ms2.pickTitle')}>

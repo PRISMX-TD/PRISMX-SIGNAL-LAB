@@ -879,12 +879,12 @@
       "upN": "{{n}} / {{t}} timeframes up",
       "downN": "{{n}} / {{t}} timeframes down",
       "even": "{{n}} timeframes each way",
-      "tech0": "Strong sell",
-      "tech1": "Sell",
+      "tech0": "Strongly bearish",
+      "tech1": "Bearish",
       "tech2": "Neutral",
-      "tech3": "Buy",
-      "tech4": "Strong buy",
-      "techNote": "Buy {{b}} · Neutral {{n}} · Sell {{s}}",
+      "tech3": "Bullish",
+      "tech4": "Strongly bullish",
+      "techNote": "Bullish {{b}} · Neutral {{n}} · Bearish {{s}}",
       "sentiLong": "{{p}}% long",
       "sentiShort": "{{p}}% short",
       "fundBull": "Bullish",
@@ -1175,7 +1175,11 @@
       "emptyAll": "No closed trades yet",
       "emptyAllHint": "Closed trades will show up here automatically.",
       "older": "Show older trades",
-      "rowAria": "Details for {{sym}}"
+      "rowAria": "Details for {{sym}}",
+      "loadErr": "Couldn't load your closed trades",
+      "loadErrHint": "The connection may have dropped. Your trades are safe; tap Retry to load them again.",
+      "olderRetry": "Retry loading older trades",
+      "olderErr": "Couldn't load older trades. Use the button above to try again."
     },
     "lg": {
       "ms": "{{n}} ms",
@@ -1848,11 +1852,11 @@
           "trend": "Trend",
           "trendV": "5 of 6 timeframes up",
           "tech": "Technicals",
-          "techV": "Buy",
+          "techV": "Bullish",
           "senti": "Sentiment",
           "sentiV": "62% long",
           "fund": "Fundamentals",
-          "fundV": "Leaning up"
+          "fundV": "Bullish"
         },
         "d2": {
           "t": "The hours a strategy works best",

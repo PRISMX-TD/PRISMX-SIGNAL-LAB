@@ -181,7 +181,7 @@ function OrderTicket({
 
   // 手动策略（2026-12-21）：这一笔算哪个手动策略。默认是这个品种上次选的；选了就记住。
   // Manual strategy for this order: defaults to the last one used on this symbol, remembered on pick.
-  useManualStrategies()
+  const msOff = useManualStrategies().off
   const [msPick, setMsPick] = useState<{ sym: string; id: string } | null>(null)
   const msPicked = msPick && msPick.sym === symbol ? msGet(msPick.id) : null
   const msCur = msPick && msPick.sym === symbol ? (msPicked && !msPicked.archived ? msPicked : null) : msGet(msLastFor(symbol))
@@ -426,7 +426,7 @@ function OrderTicket({
         </div>
         {form.slTpInvalid && <p className="dsh-ot-warn">{t('charts.ticket.slTpWrong')}</p>}
 
-        <div className="dsh-ot-row dsh-ot-ms">
+        {!msOff && <div className="dsh-ot-row dsh-ot-ms">
           <span className="dsh-ot-l">{t('ms2.tkLabel')}</span>
           <MsPick
             value={msCur?.id ?? ''}
@@ -438,7 +438,7 @@ function OrderTicket({
             <MsChip s={msCur} empty={t('ms2.noTag')} />
             <svg className="dsh-ms-btn-dn" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></svg>
           </MsPick>
-        </div>
+        </div>}
 
         {/* 账本照 v1：风险金额、潜在盈利、所需保证金，盈亏比收尾。风险金额后面带上占净值的比例（2.0 的「最多亏」）。
             The ledger as v1: risk, potential profit, margin, then R:R; the risk carries its share of equity (2.0's max loss). */}

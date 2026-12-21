@@ -5,7 +5,7 @@
 // Labels only. Tags live on the backend keyed by (MT5 login, position ticket); at order time there is no ticket
 // yet, so the order is tagged by clientOrderId and the backend fills the ticket in.
 import { useEffect, useSyncExternalStore } from 'react'
-import { getToken, manualStrategyApi } from '../api/client'
+import { ApiHttpError, getToken, manualStrategyApi } from '../api/client'
 import type { ManualStrategy, ManualStrategyList } from '../api/types'
 
 export const MS_COLORS = ['#e4be6a', '#62b6ff', '#4fd6dc', '#ff9f55', '#ff86c0', '#a3abc0']
@@ -19,9 +19,14 @@ export interface MsState {
   /** 跟信号 / 自动策略下的单（login:ticket）/ signal & automated-strategy trades */
   auto: Set<string>
   limit: number
+  /** 后端还没有这个功能（列表接口 404 / 405）：前端把手动策略的入口全部藏起来。
+   *  上线时后端比前端晚几分钟到（Vercel 先发好、后端还在跑测试部署），这段时间不该露出一个点了就报错的功能。
+   *  The backend doesn't have this yet (the list endpoint is 404 / 405): hide every manual-strategy entry point.
+   *  On release the backend can land minutes after the frontend; don't show a feature that would only error. */
+  off: boolean
 }
 
-const EMPTY: MsState = { loaded: false, items: [], tags: new Map(), auto: new Set(), limit: 2 }
+const EMPTY: MsState = { loaded: false, items: [], tags: new Map(), auto: new Set(), limit: 2, off: false }
 let st: MsState = EMPTY
 // 这份数据属于哪个登录（token）。换了人 / 登出后读到的一律是空的，再重新拉——不会把上一个人的策略给下一个人看。
 // Which session (token) this data belongs to; after a sign-out or account switch reads come back empty until refetched.
@@ -36,7 +41,7 @@ export const msKey = (login: string | null | undefined, ticket: number | null | 
 
 function apply(r: ManualStrategyList) {
   emit({
-    loaded: true, items: r.items, limit: r.limit,
+    loaded: true, items: r.items, limit: r.limit, off: false,
     tags: new Map(r.tags.map((t) => [msKey(t.login, t.ticket), t.strategyId])),
     auto: new Set((r.auto ?? []).map((a) => msKey(a.login, a.ticket))),
   })
@@ -50,7 +55,12 @@ export function loadManualStrategies(force = false): Promise<void> {
   const who = owner
   inflight = manualStrategyApi.list().then(
     (r) => { if (owner === who) apply(r) },
-    () => { if (owner === who && !st.loaded) emit({ loaded: true }) },
+    (e) => {
+      if (owner !== who) return
+      const off = e instanceof ApiHttpError && (e.status === 404 || e.status === 405)
+      if (off) emit({ loaded: true, off: true, items: [], tags: new Map(), auto: new Set() })
+      else if (!st.loaded) emit({ loaded: true })
+    },
   ).finally(() => { inflight = null })
   return inflight
 }

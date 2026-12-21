@@ -29,6 +29,7 @@ import { GlobeIcon, usePop } from '../msc2/PubChrome'
 import RankCoin from '../badges/RankCoin'
 import { badgeOf } from '../competition/ScoreText'
 import CompetitionDesc from '../competition/CompetitionDesc'
+import { statusTagKey } from '../competition/compClock'
 import { DAY_MS, cdAria, cls, fmtCompPct, pad2, scoreTone, splitMs, useSecond } from './parts'
 import { medalSvg } from '../ar2a/art'
 
@@ -253,6 +254,9 @@ function Rules({ c, t }: { c: PublicCompetition; t: TFunction }) {
       : t('competition.pub.ruleMin', { min: fmtUsd(r.min) })
   return (
     <ul className="dsh-pc-ru">
+      {/* 先说比什么：排名口径、实盘还是模拟、报名还是自动参赛（v1 公开页的状态行有，2.0 一度漏了）
+          What is being compared first: ranking metric, live or demo, sign-up or automatic (v1 showed this; 2.0 had dropped it). */}
+      <li>{t('competition.pub.ruleWhat', { board: t(`leaderboard.boards.${c.metric}`), track: t(`competition.track.${c.track}`), enrollment: t(`competition.enrollment.${c.enrollment}`) })}</li>
       <li>{t('competition.pub.ruleViaApp')}</li>
       <li>{funds}</li>
       <li>{t('competition.pub.ruleNoPreTrade')}</li>
@@ -336,6 +340,11 @@ export function PubView({ c, nowMs, stale, ping }: { c: PublicCompetition; nowMs
               <span>{t('competition.pub.badge')}</span>
               {live && <em><i aria-hidden="true" />{t('competition.status.running')}</em>}
               {over && <em className="is-o">{t(c.status === 'settled' ? 'competition.status.settled' : 'competition.settling')}</em>}
+              {pre && <em className="is-o">{t(`competition.status.${statusTagKey(c, nowMs) === 'regOpen' ? 'regOpen' : 'upcoming'}`)}</em>}
+              {/* 口径 · 参赛方式。赛道不重复写：公开比赛后端只允许模拟账户（_validate_public），徽章已经写了
+                  Metric · enrollment. Track isn't repeated: public competitions are demo-only (backend _validate_public) and the badge says so */}
+              <span>{t(`leaderboard.boards.${c.metric}`)}</span>
+              <span>{t(`competition.enrollment.${c.enrollment}`)}</span>
             </p>
             <h1>{c.name}</h1>
             {c.description && <div className="dsh-pc-ds"><CompetitionDesc title={c.name} text={c.description} t={t} /></div>}

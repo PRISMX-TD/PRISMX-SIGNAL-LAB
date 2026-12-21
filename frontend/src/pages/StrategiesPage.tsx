@@ -209,9 +209,10 @@ export default function StrategiesPage() {
   // 「自动 / 手动」两个页签（手动策略 2026-12-21）：?k=manual 落在手动，别的页面（下单面板的「管理手动策略」）就是这么跳过来的。
   // Auto / Manual tabs; ?k=manual lands on Manual (how the order ticket's "manage" link arrives).
   const [sp, setSp] = useSearchParams()
-  const kind: 'auto' | 'manual' = sp.get('k') === 'manual' ? 'manual' : 'auto'
-  const setKind = (k: 'auto' | 'manual') => setSp(k === 'manual' ? { k: 'manual' } : {}, { replace: true })
   const msState = useManualStrategies()
+  // 后端还没有手动策略时（msState.off）只有「自动」，页签也不画 / with no backend support only Auto exists and no tabs show
+  const kind: 'auto' | 'manual' = sp.get('k') === 'manual' && !msState.off ? 'manual' : 'auto'
+  const setKind = (k: 'auto' | 'manual') => setSp(k === 'manual' ? { k: 'manual' } : {}, { replace: true })
   const msCount = msActive(msState).length
   const { toast: msToast, showToast: msShow } = useToastState()
   const [msNew, setMsNew] = useState(0)
@@ -573,7 +574,7 @@ export default function StrategiesPage() {
   useEffect(() => { if (editorOpen) window.scrollTo({ top: 0 }) }, [editorOpen])
 
   const autoN = strategiesLoaded && isPro && !listError ? strategies.length : 0
-  const kinds = (
+  const kinds = msState.off ? null : (
     <div className="dsh-sgm dsh-ms-kind" role="group" aria-label={t('ms2.kindAria')}>
       <button type="button" aria-pressed={kind === 'auto'} onClick={() => setKind('auto')}>{t('ms2.kAuto')}{autoN > 0 && <span className="num">{autoN}</span>}</button>
       <button type="button" aria-pressed={kind === 'manual'} onClick={() => setKind('manual')}>{t('ms2.kManual')}{msCount > 0 && <span className="num">{msCount}</span>}</button>

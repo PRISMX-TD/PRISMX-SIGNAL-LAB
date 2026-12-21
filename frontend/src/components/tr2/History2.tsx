@@ -90,6 +90,7 @@ function TradeRow({ r, open, onToggle, onShare }: { r: PositionRow; open: boolea
 function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: number; o: number; c: number; rr: number | null; reason: string | null; onShare?: (r: PositionRow) => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const msOff = useManualStrategies().off
   const buy = r.side === 'BUY'
   const when = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toLocaleString(LOCALE_TAG[currentLang()], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : EMPTY)
   const trade = useMemo<KTrade | null>(() => (r.openPrice != null && Number.isFinite(o) && Number.isFinite(c)
@@ -145,7 +146,7 @@ function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: num
           {row(t('orders.closed.net'), <b className={toneOf(r.net)}>{fmtMoney(r.net, true)}</b>)}
           {reason && row(t('orders.closed.reasonLabel'), reason)}
           {r.comment && row(t('orders.closed.comment'), r.comment)}
-          {r.legs[0]?.mt5Login && row(t('ms2.tkLabel'), <MsTagButton login={r.legs[0].mt5Login} ticket={r.positionTicket} symbol={r.symbol} className="dsh-hx-ms" />)}
+          {r.legs[0]?.mt5Login && !msOff && row(t('ms2.tkLabel'), <MsTagButton login={r.legs[0].mt5Login} ticket={r.positionTicket} symbol={r.symbol} className="dsh-hx-ms" />)}
         </dl>
         {r.legs.length > 1 && (
           <div className="dsh-hx-legs num">
@@ -177,11 +178,17 @@ function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: num
 
 /* ───────── 整个历史页签 ───────── */
 
-export default function History2({ trades, hasMore, loadingMore, onLoadMore, onShare, monthButton, resetKey }: {
+export default function History2({ trades, hasMore, loadingMore, onLoadMore, onShare, monthButton, resetKey, error = false, moreFailed = false, onRetry }: {
   trades: ClosedTrade[] | null
   hasMore: boolean
   loadingMore: boolean
-  onLoadMore: () => void
+  /** manual = 用户点了按钮；上次失败后只有 manual 会重试 / manual = a button press; only that retries after a failure */
+  onLoadMore: (manual?: boolean) => void
+  /** 最新一页没取到 / the newest page failed to load */
+  error?: boolean
+  /** 上次取更早的记录失败了 / the last older-page fetch failed */
+  moreFailed?: boolean
+  onRetry?: () => void
   onShare?: (row: PositionRow) => void
   monthButton: ReactNode
   resetKey: string | null
@@ -238,7 +245,9 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
   const dayName = (d: number) => (d === today ? t('tr2.h.today') : d === today - DAY ? t('tr2.h.yesterday') : fmtDayHead.format(new Date(d)))
   const more = () => {
     if (list.length > limit) setLimit((n) => n + PAGE_ROWS)
-    else if (hasMore && !loadingMore) { setLimit((n) => n + PAGE_ROWS); onLoadMore() }
+    // 用户点的：带 manual，上次失败过也会重试（v1 ClosedTradesList 同样传 true）
+    // A press passes manual so it retries after a failure, as v1 did.
+    else if (hasMore && !loadingMore) { setLimit((n) => n + PAGE_ROWS); onLoadMore(true) }
   }
 
   const toolsEl = typeof document !== 'undefined' ? document.getElementById('dsh-tp-tools') : null
@@ -287,7 +296,15 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
   return (
     <section className="dsh-tp-hist">
       {toolsEl && createPortal(tools, toolsEl)}
-      {all.length === 0 ? (
+      {all.length === 0 && error ? (
+        // 取失败 ≠ 没有记录：说清楚并给重试 / a failed load is not "no trades": say so and offer a retry
+        <div className="dsh-tile dsh-tp-empty" role="alert">
+          <span className="dsh-tp-eic" aria-hidden="true"><Ic n="cal" /></span>
+          <p>{t('tr2.h.loadErr')}</p>
+          <small>{t('tr2.h.loadErrHint')}</small>
+          {onRetry && <button className="dsh-tbtn" type="button" onClick={onRetry}>{t('common.retry')}</button>}
+        </div>
+      ) : all.length === 0 ? (
         <div className="dsh-tile dsh-tp-empty">
           <span className="dsh-tp-eic" aria-hidden="true"><Ic n="cal" /></span>
           <p>{t('tr2.h.emptyAll')}</p>
@@ -298,7 +315,7 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
           {ms.items.length > 0 && <MsReport rows={all} hasMore={hasMore} loadingMore={loadingMore} onLoadMore={onLoadMore} resetKey={resetKey}
             onFilter={(id) => { setMsF(id); setRes('all'); setFrom(''); setTo('') }} />}
           {filtered && list.length === 0 && (
-            needOlder || loadingMore
+            (needOlder && !moreFailed) || loadingMore
               ? <p className="dsh-hs-wait">{t('tr2.h.loadingOlder')}</p>
               : (
                 <div className="dsh-tile dsh-tp-empty">
@@ -321,9 +338,10 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
           })}
           {(list.length > limit || hasMore) && (
             <button className="dsh-tbtn dsh-hs-more" type="button" disabled={loadingMore} onClick={more}>
-              {loadingMore ? t('tr2.h.loadingOlder') : list.length > limit ? t('tr2.h.more', { n: Math.min(PAGE_ROWS, list.length - limit) }) : t('tr2.h.older')}
+              {loadingMore ? t('tr2.h.loadingOlder') : list.length > limit ? t('tr2.h.more', { n: Math.min(PAGE_ROWS, list.length - limit) }) : moreFailed ? t('tr2.h.olderRetry') : t('tr2.h.older')}
             </button>
           )}
+          {moreFailed && !loadingMore && list.length <= limit && <p className="dsh-hs-wait" role="status">{t('tr2.h.olderErr')}</p>}
         </>
       )}
     </section>

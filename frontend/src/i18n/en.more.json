@@ -2046,11 +2046,11 @@
         "perf_m6": "6M",
         "perf_ytd": "YTD",
         "perf_y1": "1Y",
-        "tr_strongSell": "Strong sell",
-        "tr_sell": "Sell",
+        "tr_strongSell": "Strongly bearish",
+        "tr_sell": "Bearish",
         "tr_neutral": "Neutral",
-        "tr_buy": "Buy",
-        "tr_strongBuy": "Strong buy",
+        "tr_buy": "Bullish",
+        "tr_strongBuy": "Strongly bullish",
         "fl_src": "Source",
         "fl_intrabar": "Intrabar",
         "fl_synthetic": "Synthetic",
@@ -4000,7 +4000,8 @@
       "nextComp": "See the next competition",
       "joinPlatform": "Join Signal Lab",
       "inAppHint": "You're in an in-app browser, where some features (such as Google sign-in) may not work. Use the menu to choose \"Open in browser\".",
-      "docTitle": "{{name}} · Signal Lab trading competition"
+      "docTitle": "{{name}} · Signal Lab trading competition",
+      "ruleWhat": "Ranked on the {{board}} · {{track}} · Entry: {{enrollment}}"
     },
     "prep": {
       "title": "Entry checklist",

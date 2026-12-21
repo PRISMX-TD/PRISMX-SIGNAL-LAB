@@ -848,6 +848,9 @@ export default function OrdersPage() {
             hasMore={closed.hasMore}
             loadingMore={closed.loadingMore}
             onLoadMore={closed.loadMore}
+            error={closed.error}
+            moreFailed={closed.moreFailed}
+            onRetry={closed.reload}
             onShare={shareTrade}
             resetKey={selectedLogin}
             monthButton={monthVariants.length > 0 ? (
