@@ -365,6 +365,10 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-mg-go:not(:disabled), .dsh-mg-ok:not(:disabled) { background: var(--violet); color: #fff; }
 .dsh-mg-go:hover:not(:disabled), .dsh-mg-ok:hover:not(:disabled) { background: #6a36f5; }
 .dsh-mg-go:not(:disabled) .num { color: rgba(255, 255, 255, 0.78); }
+/* 会跟着行情跳的数字（平掉钮上的浮盈、止损止盈的盈亏估算）先留够宽度：不然宽度每跳一下都变，整块在一行和两行之间来回切，持仓表跟着上下闪（12-21 影片）。
+   Reserve width for the live numbers so the block never flips between one and two rows as the price ticks. */
+.dsh-mg-go { min-width: 200px; }
+.dsh-mg-lv small { min-width: 72px; font-variant-numeric: tabular-nums; }
 @media (max-width: 1023px) {
   .dsh-mg { justify-content: flex-start; }
   .dsh-mg-c button, .dsh-mg-lots, .dsh-mg-lots input { height: 36px; }
@@ -372,6 +376,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-mg-in input { height: 38px; font-size: 16px; }
   .dsh-mg-lv .dsh-mg-in input { width: 100%; }
   .dsh-mg-go, .dsh-mg-ok { height: 40px; border-radius: 20px; }
+  .dsh-mg-go { min-width: 0; }
 }
 /* 管理行两块（12-21，照样稿 charts.css）：止损止盈在前、部分平仓在后。电脑上一行左右排，「止损止盈」标题不出；
    手机 / 平板上下两张小卡，各有一行标题：止损止盈两格并排（名字和盈亏估算在格子上方），部分平仓标题右边是手数，下面四颗比例，最后执行钮。
