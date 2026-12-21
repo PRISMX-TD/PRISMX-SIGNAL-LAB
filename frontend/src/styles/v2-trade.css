@@ -1283,3 +1283,63 @@
 /* 交易历史：「回放这一单」是展开行里的主动作，用紫色 / history: "replay this trade" is the row's main action, in violet */
 .dsh-tbtn.dsh-hx-replay { display: inline-flex; align-items: center; gap: 6px; background: var(--violet); color: #fff; }
 .dsh-tbtn.dsh-hx-replay:hover:not(:disabled) { background: #6b38f6; }
+
+/* ───────── 起止日期 + 自己画的月历（components/tr2/DateRange，「历史」和「日志」共用，12-21）─────────
+   两颗胶囊钮；月历从钮下面长出来：玻璃底、周一开头，起止之间连成一段淡紫，选中的那天紫色实心，今天一圈细环。
+   From–to pills and the hand-drawn month calendar shared by History and Log: glass panel, Monday first,
+   a tinted band between the two dates, the picked day solid violet, today ringed. */
+.dsh-dr { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsh-dr-sep { font-size: 13px; color: var(--ink-3); }
+.dsh-dp { position: relative; display: inline-flex; min-width: 0; }
+.dsh-dp-b { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 12px; border: 0; border-radius: 999px; background: var(--tile); font: 400 13px var(--font-sans); color: var(--ink-3); white-space: nowrap; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.dsh-dp-b .dsh-i { width: 15px; height: 15px; flex: none; color: var(--ink-3); }
+.dsh-dp-b:hover { background: var(--tile-2); color: var(--ink-2); }
+.dsh-dp-b.dsh-dp-set { color: var(--ink); }
+.dsh-dp-b.dsh-dp-set .dsh-i { color: var(--violet-hi); }
+.dsh-dp-b[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--violet-hi); color: var(--ink); }
+.dsh-dp-b:focus-visible { outline: 2px solid var(--violet-hi); outline-offset: 2px; }
+.dsh-dp-pop { position: absolute; top: calc(100% + 8px); z-index: 70; width: 308px; padding: 14px 14px 10px; border-radius: 24px;
+  background: #1e1e24; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  animation: dsh-pop-in 0.26s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+.dsh-dp-left { left: 0; transform-origin: top left; }
+.dsh-dp-right { right: 0; transform-origin: top right; }
+.dsh-dp-pop:not(.dsh-on) { animation: dsh-pop-out 0.16s ease-in both; pointer-events: none; }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .dsh-dp-pop { background: rgba(38, 38, 46, 0.82); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); }
+}
+@media (prefers-reduced-motion: reduce) { .dsh-dp-pop, .dsh-dp-pop:not(.dsh-on) { animation-duration: 0.01s; } }
+.dsh-dp-h { display: flex; align-items: center; gap: 2px; padding: 0 0 8px 6px; }
+.dsh-dp-h b { flex: 1; font-size: 15px; font-weight: 600; color: var(--ink); }
+.dsh-dp-nav { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
+.dsh-dp-nav:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
+.dsh-dp-nav:disabled { opacity: 0.3; cursor: default; }
+.dsh-dp-wk, .dsh-dp-g { display: grid; grid-template-columns: repeat(7, 1fr); }
+.dsh-dp-wk span { height: 26px; line-height: 26px; text-align: center; font-size: 11px; color: var(--ink-3); }
+.dsh-dp-g { row-gap: 2px; }
+.dsh-dp-d { position: relative; display: grid; place-items: center; height: 38px; padding: 0; border: 0; background: none; font: 400 13px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); cursor: pointer; }
+.dsh-dp-d > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; transition: background 0.12s, color 0.12s; }
+.dsh-dp-d:hover:not(:disabled) > span { background: rgba(255, 255, 255, 0.09); }
+.dsh-dp-d:focus-visible { outline: none; }
+.dsh-dp-d:focus-visible > span { box-shadow: 0 0 0 2px var(--violet-hi); }
+.dsh-dp-out { color: var(--ink-3); }
+.dsh-dp-in { background: rgba(146, 132, 255, 0.16); }
+.dsh-dp-lo { background: linear-gradient(to right, transparent 50%, rgba(146, 132, 255, 0.16) 50%); }
+.dsh-dp-hi { background: linear-gradient(to left, transparent 50%, rgba(146, 132, 255, 0.16) 50%); }
+.dsh-dp-td > span { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.dsh-dp-lo > span, .dsh-dp-hi > span { background: rgba(146, 132, 255, 0.34); color: #fff; }
+.dsh-dp-on > span, .dsh-dp-on:hover:not(:disabled) > span { background: var(--violet); box-shadow: none; color: #fff; font-weight: 600; }
+.dsh-dp-d:disabled { color: var(--ink-3); opacity: 0.35; cursor: default; }
+.dsh-dp-f { display: flex; justify-content: space-between; margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.dsh-dp-f button { height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: none; font: 500 13px var(--font-sans); color: var(--violet-hi); transition: background 0.15s; }
+.dsh-dp-f button:hover:not(:disabled) { background: rgba(146, 132, 255, 0.14); }
+.dsh-dp-f button:disabled { color: var(--ink-3); opacity: 0.5; cursor: default; }
+/* 「历史」每一笔的标题行：起止日期 + 清除 + 全部 / 盈利 / 亏损 / History list head */
+.dsh-hs-lf { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.dsh-hs-wait { padding: 28px 4px; font-size: 13px; color: var(--ink-3); }
+@media (max-width: 760px) {
+  .dsh-dr { width: 100%; }
+  .dsh-dp { flex: 1; }
+  .dsh-dp-b { width: 100%; justify-content: center; height: 40px; }
+  .dsh-dp-pop { width: min(320px, calc(100vw - 24px)); }
+  .dsh-hs-lf { width: 100%; justify-content: flex-start; }
+}

@@ -22,6 +22,7 @@ import Ic from '../dash2/Ic'
 import { focusFromRef } from '../charts/trade/focusTrade'
 import SigKChart, { tradeTf, type KTrade } from '../sig2/SigKChart'
 import { fmtDurationText } from '../winrate/shared'
+import DateRange, { isoOf } from './DateRange'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const DAY = 86400000
@@ -184,16 +185,26 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
   const [res, setRes] = useState<Result>('all')
   const [open, setOpen] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE_ROWS)
+  // 平仓日期区间（本地日期，起止两天都算；空 = 不限），照「日志」的起止日期 / close-date range, local days, both ends inclusive
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   useEffect(() => { setOpen(null) }, [resetKey])
-  useEffect(() => { setLimit(PAGE_ROWS) }, [res, resetKey])
+  useEffect(() => { setLimit(PAGE_ROWS) }, [res, resetKey, from, to])
 
   const now = Date.now()
   // 12-21：拿掉了时间段、净盈亏曲线和品种盈亏，这里列出已经拿到的全部平仓，新的在上；
   // 显示完了还有更早的就再翻一页 / every closed trade fetched so far, newest first; older pages load on demand
   const all = useMemo(() => (trades ? groupPositions(trades) : []), [trades])
   const list = useMemo(() => all
+    .filter((r) => { if (!from && !to) return true; const d = isoOf(new Date(msOf(r.closeTime))); return (!from || d >= from) && (!to || d <= to) })
     .filter((r) => res === 'all' || (res === 'win' ? r.net > 0 : r.net < 0))
-    .sort((x, y) => msOf(y.closeTime) - msOf(x.closeTime)), [all, res])
+    .sort((x, y) => msOf(y.closeTime) - msOf(x.closeTime)), [all, res, from, to])
+  // 选了起始日期、已拿到的最早一笔还没早过它：自动往前翻页，直到盖住这段时间（失败了不会原地打转，见 useClosedTrades）
+  // With a start date set, keep loading older pages until the loaded history reaches it.
+  const oldest = useMemo(() => all.reduce((m, r) => Math.min(m, msOf(r.closeTime)), Infinity), [all])
+  const needOlder = !!from && hasMore && !(oldest < new Date(from + 'T00:00:00').getTime())
+  useEffect(() => { if (needOlder && !loadingMore) onLoadMore() }, [needOlder, loadingMore, onLoadMore])
+  const dated = !!from || !!to
   const shown = list.slice(0, limit)
   const groups = useMemo(() => {
     const g: { day: number; rows: PositionRow[] }[] = []
@@ -237,12 +248,27 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
         <>
           <header className="dsh-tp-qh dsh-hs-lh">
             <h2>{t('tr2.h.each')}</h2>
+            <div className="dsh-hs-lf">
+            <DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} fromLabel={t('tr2.h.from')} toLabel={t('tr2.h.to')} />
+            {dated && <button type="button" className="dsh-tbtn dsh-sm" onClick={() => { setFrom(''); setTo('') }}>{t('orders.clearDateFilter')}</button>}
             <div className="dsh-sgm" role="group" aria-label={t('tr2.h.each')}>
               {(['all', 'win', 'loss'] as Result[]).map((k) => (
                 <button key={k} type="button" aria-pressed={res === k} onClick={() => setRes(k)}>{k === 'all' ? t('tr2.all') : k === 'win' ? t('tr2.h.wins') : t('tr2.h.losses')}</button>
               ))}
             </div>
+            </div>
           </header>
+          {dated && list.length === 0 && (
+            needOlder || loadingMore
+              ? <p className="dsh-hs-wait">{t('tr2.h.loadingOlder')}</p>
+              : (
+                <div className="dsh-tile dsh-tp-empty">
+                  <span className="dsh-tp-eic" aria-hidden="true"><Ic n="cal" /></span>
+                  <p>{t('tr2.h.empty')}</p>
+                  <small>{t('tr2.dp.emptyHint')}</small>
+                </div>
+              )
+          )}
           {groups.map((g) => {
             const sum = g.rows.reduce((acc, r) => acc + r.net, 0)
             return (

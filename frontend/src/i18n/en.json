@@ -1429,6 +1429,11 @@
       "half": "Lock half",
       "rr2": "TP 1:2",
       "rr3": "TP 1:3"
+    },
+    "dp": {
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "emptyHint": "Try another period, or clear the dates to see everything."
     }
   },
   "msc2": {

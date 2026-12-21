@@ -1198,6 +1198,11 @@
       "half": "Khóa một nửa",
       "rr2": "TP 1:2",
       "rr3": "TP 1:3"
+    },
+    "dp": {
+      "prevMonth": "Tháng trước",
+      "nextMonth": "Tháng sau",
+      "emptyHint": "Hãy chọn khoảng thời gian khác, hoặc xóa ngày để xem tất cả."
     }
   },
   "msc2": {

@@ -43,6 +43,7 @@ import ConfirmModal from '../components/ConfirmModal'
 import Ic from '../components/dash2/Ic'
 import Positions2 from '../components/tr2/Positions2'
 import History2 from '../components/tr2/History2'
+import DateRange from '../components/tr2/DateRange'
 import { PositionsStaleBanner, hasStalePositions } from '../components/PositionsLinkNotice'
 import type { PositionRow } from '../components/ClosedTradesList'
 import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
@@ -901,25 +902,15 @@ export default function OrdersPage() {
                 disabled={dateFilterActive}
                 className={`input ord-in-sym w-36 ${dateFilterActive ? 'opacity-40' : ''}`}
               />
-              <div className="ord-tb-dates">
-                <input
-                  type="date"
-                  value={sinceF}
-                  max={untilF || undefined}
-                  aria-label={t('orders.filterFrom')}
-                  onChange={(e) => { setSinceF(e.target.value); clearRowFilters(); setPage(0) }}
-                  className="input"
-                />
-                <span className="ord-tb-sep">–</span>
-                <input
-                  type="date"
-                  value={untilF}
-                  min={sinceF || undefined}
-                  aria-label={t('orders.filterTo')}
-                  onChange={(e) => { setUntilF(e.target.value); clearRowFilters(); setPage(0) }}
-                  className="input"
-                />
-              </div>
+              {/* 自己画的月历（components/tr2/DateRange），不用浏览器自带的日期框 / hand-drawn calendar, not the native picker */}
+              <DateRange
+                from={sinceF}
+                to={untilF}
+                fromLabel={t('orders.filterFrom')}
+                toLabel={t('orders.filterTo')}
+                onFrom={(v) => { setSinceF(v); clearRowFilters(); setPage(0) }}
+                onTo={(v) => { setUntilF(v); clearRowFilters(); setPage(0) }}
+              />
               {dateFilterActive && (
                 <button
                   type="button"
