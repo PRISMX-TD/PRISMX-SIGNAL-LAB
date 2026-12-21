@@ -820,14 +820,14 @@
 .dsh-rp-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .dsh-rp-goal { display: flex; flex-direction: column; }
 .dsh-rp-ged { font-size: 14px; }
-.dsh-gl { display: grid; gap: 14px; }
-.dsh-gl p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); }
-.dsh-gl p b { font-weight: 500; color: var(--ink); white-space: nowrap; }
+ul.dsh-gl { display: grid; gap: 14px; }
+ul.dsh-gl p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); }
+ul.dsh-gl p b { font-weight: 500; color: var(--ink); white-space: nowrap; }
 .dsh-gl-b { display: block; height: 6px; margin: 8px 0 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .dsh-gl-b i { display: block; height: 100%; border-radius: 3px; background: var(--violet-hi); }
-.dsh-gl .dsh-no .dsh-gl-b i { background: var(--warn); }
-.dsh-gl small { display: flex; align-items: center; min-height: 18px; font-size: 12px; color: var(--ink-3); }
-.dsh-gl .dsh-no small { color: var(--warn); }
+ul.dsh-gl .dsh-no .dsh-gl-b i { background: var(--warn); }
+ul.dsh-gl small { display: flex; align-items: center; min-height: 18px; font-size: 12px; color: var(--ink-3); }
+ul.dsh-gl .dsh-no small { color: var(--warn); }
 .dsh-gl-e { font-size: 13px; line-height: 1.6; color: var(--ink-2); }
 .dsh-gl-p { padding-top: 14px; border-top: 1px solid var(--hair); }
 .dsh-gl > .dsh-gl-p:first-child { padding-top: 0; border-top: 0; }
@@ -1143,7 +1143,7 @@
 /* 窄屏：卡片下面一排快捷按钮（平仓 / 保本 / 平一半 / 管理）/ narrow: the quick row under each card */
 .dsh-tp-qk { display: flex; gap: 6px; padding: 0 16px 14px; }
 .dsh-tp-qk button { flex: 1; min-width: 0; height: 36px; padding: 0 8px; border-radius: 999px; background: var(--tile-3); font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background 0.15s, color 0.15s; }
-.dsh-tp-qk button:hover:not(:disabled) { background: #3a3a46; }
+@media (hover: hover) { .dsh-tp-qk button:hover:not(:disabled) { background: #3a3a46; } }
 .dsh-tp-qk button:disabled { opacity: 0.4; cursor: default; }
 .dsh-tp-qk button.dsh-is-arm { background: #f4654f; color: #fff; }
 .dsh-tp-qk .dsh-qk-more { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 2px; padding: 0 12px 0 14px; background: none; color: var(--ink-2); }
@@ -1388,3 +1388,30 @@
 .dsh-ca-bt { display: flex; gap: 8px; margin-top: 4px; }
 .dsh-ca-bt .dsh-tbtn { flex: 1; height: 42px; }
 .dsh-rn-acct { font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
+
+/* ───────── 样稿方案 A（12-20）：操作在前，K 线退到详情最下面、默认收起（样稿 trade.css .pd-k）─────────
+   Sample plan A: actions first, the chart at the bottom of the detail, folded by default (the sample's .pd-k) */
+.dsh-pd-head + .dsh-pd-edit { margin-top: 18px; }
+.dsh-pd-k { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.dsh-pd-kh { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.dsh-pd-kt { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 2px; border-radius: 10px; font-size: 13px; color: var(--ink-2); transition: color 0.15s; }
+@media (hover: hover) { .dsh-pd-kt:hover { color: var(--ink); } }
+.dsh-pd-kt .dsh-i { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform 0.2s; }
+.dsh-pd-kt[aria-expanded="true"] .dsh-i { transform: none; }
+.dsh-pd-kin .dsh-pd-kbar { margin-top: 10px; }
+@media (max-width: 1099px) {
+  .dsh-tp-more .dsh-pd-k { margin-top: 10px; }
+  .dsh-tp-more .dsh-pd-edit, .dsh-pd.dsh-is-compact .dsh-pd-head + .dsh-pd-edit { margin-top: 0; }
+  .dsh-tp-more .dsh-pd-kin .dsh-pd-kbar, .dsh-pd.dsh-is-compact .dsh-pd-kin .dsh-pd-kbar { margin-top: 10px; }
+}
+/* 电脑上卡片也有那排快捷按钮（平仓 / 保本 / 部分平仓），不用先选中这一笔；「管理」只在窄屏有（样稿 trade.css ≥1100）
+   Desktop cards carry the quick row too, without Manage (the sample's .t-qk at ≥1100px) */
+@media (min-width: 1100px) {
+  .dsh-tp-qk { padding: 0 18px 14px; }
+  .dsh-tp-qk button { height: 32px; font-size: 12px; }
+  .dsh-tp-qk .dsh-qk-more { display: none; }
+}
+/* 日志的翻页（样稿 trade.css .pager）/ the log pager, as the sample's .pager */
+.dsh-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; font-size: 13px; color: var(--ink-3); }
+.dsh-pager > div { display: flex; gap: 6px; }
+.dsh-pager .dsh-tbtn:disabled { opacity: 0.4; }

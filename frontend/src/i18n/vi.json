@@ -891,6 +891,7 @@
     "close": "Đóng",
     "cancel": "Hủy lệnh",
     "openChart": "Mở trong biểu đồ",
+    "seeOnChart": "Xem lệnh này trên biểu đồ",
     "price": "Giá đặt",
     "lower": "Hạ {{f}}",
     "higher": "Nâng {{f}}",

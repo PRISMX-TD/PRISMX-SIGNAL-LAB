@@ -27,7 +27,7 @@
 
 /* ───── 策略页：页签 / kind tabs ───── */
 .dsh-ms-kind { margin: -8px 0 20px; background: var(--tile); }
-.dsh-ms-kind button { min-width: 96px; height: 36px; font-size: 14px; }
+.dsh-ms-kind button { min-width: 96px; }
 .dsh-ms-kind button span { margin-left: 6px; font-size: 12px; color: var(--ink-3); }
 .dsh-ms-kind button[aria-pressed="true"] span { color: var(--ink-2); }
 .dsh-ms-acct { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -6px 0 16px; font-size: 13px; color: var(--ink-3); }

@@ -43,7 +43,7 @@
 .dsh-cs-head h1 { display: flex; align-items: baseline; gap: 14px; font-size: 34px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; }
 .dsh-cs-head h1 .num { font-size: 17px; font-weight: 400; letter-spacing: 0; color: var(--ink-3); }
 .dsh-cs-head p { margin-top: 6px; color: var(--ink-2); }
-.dsh-cs-head .dsh-tbtn { flex: none; height: 46px; padding: 0 22px 0 16px; }
+.dsh-cs-head .dsh-tbtn, .dsh-cs .dsh-cs-head .dsh-tbtn.dsh-lg { flex: none; height: 46px; padding: 0 22px 0 16px; font-size: 15px; font-weight: 500; }
 .dsh-cs-head .dsh-tbtn .dsh-i { width: 20px; height: 20px; }
 .dsh-cs-note, .dsh-cs-pro { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; padding: 12px 12px 12px 22px; border-radius: 22px; background: var(--tile); font-size: 14px; }
 .dsh-cs-note p { line-height: 1.55; }
@@ -168,11 +168,11 @@
 .dsh-cs-s-r { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 .dsh-cs-s-r small { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
 .dsh-cs-s-r .dsh-tbtn { height: 40px; }
-.dsh-cs-res { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px 0 8px; border-radius: 14px; background: var(--tile-2); font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.dsh-cs-res .dsh-i { width: 15px; height: 15px; }
+.dsh-cs-res { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 26px; padding: 0 10px 0 8px; border-radius: 9px; background: rgba(255, 255, 255, 0.07); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.dsh-cs-res .dsh-i { width: 14px; height: 14px; stroke-width: 2.3; }
 .dsh-cs-res.dsh-tp { background: var(--up-wash); color: var(--up); }
 .dsh-cs-res.dsh-sl { background: var(--down-wash); color: var(--down); }
-.dsh-cs-res.dsh-pend { background: none; color: var(--ink-3); }
+.dsh-cs-res.dsh-pend { background: var(--warn-wash); color: var(--warn); }
 .dsh-cs-ssk i { display: block; height: 52px; margin-top: 8px; border-radius: 14px; background: var(--tile-2); animation: dsh-cs-bl2 1.5s ease-in-out infinite; }
 
 /* ═════════ 弹窗 / dialogs ═════════ */
@@ -500,7 +500,7 @@
   .dsh-cs-head h1 { font-size: 28px; gap: 10px; }
   .dsh-cs-head h1 .num { font-size: 15px; }
   .dsh-cs-head p { font-size: 14px; }
-  .dsh-cs-head .dsh-tbtn { height: 44px; padding: 0 16px 0 12px; font-size: 14px; }
+  .dsh-cs-head .dsh-tbtn, .dsh-cs .dsh-cs-head .dsh-tbtn.dsh-lg { height: 44px; padding: 0 16px 0 12px; font-size: 14px; }
   .dsh-cs-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .dsh-cs-grid > .dsh-cs-slot:nth-child(odd) { grid-column: auto; }
   .dsh-cs-grid > .dsh-cs-slot > div, .dsh-cs-grid > .dsh-cs-slot:nth-child(odd) > div { display: flex; flex-direction: column; align-items: center; max-width: 300px; padding: 24px 18px; margin: 0 auto; text-align: center; }

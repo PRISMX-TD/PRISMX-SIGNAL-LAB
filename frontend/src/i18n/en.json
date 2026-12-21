@@ -1122,6 +1122,7 @@
     "close": "Close",
     "cancel": "Cancel order",
     "openChart": "Open in chart",
+    "seeOnChart": "See this trade on the chart",
     "price": "Order price",
     "lower": "Lower {{f}}",
     "higher": "Raise {{f}}",

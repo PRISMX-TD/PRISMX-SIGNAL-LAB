@@ -1122,6 +1122,7 @@
     "close": "平仓",
     "cancel": "撤单",
     "openChart": "在图表中打开",
+    "seeOnChart": "看这一笔在图上的位置",
     "price": "挂单价",
     "lower": "{{f}}调低",
     "higher": "{{f}}调高",

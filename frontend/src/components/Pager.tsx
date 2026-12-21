@@ -13,13 +13,26 @@ interface Props {
   onNext: () => void
   loading?: boolean
   className?: string
+  /** 2.0 皮肤（样稿 trade.css 的 .pager + .t-btn.sm）/ the 2.0 look: the sample's .pager with small pill buttons */
+  v2?: boolean
 }
 
 const BTN =
   'rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-neutral-300 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-40'
 
-export default function Pager({ page, totalPages, total, onPrev, onNext, loading = false, className = 'mt-3' }: Props) {
+export default function Pager({ page, totalPages, total, onPrev, onNext, loading = false, className = 'mt-3', v2 = false }: Props) {
   const { t } = useTranslation()
+  if (v2) {
+    return (
+      <div className="dsh-pager num">
+        <span>{loading ? t('common.loading') : t('orders.pageInfo', { page: page + 1, totalPages, total })}</span>
+        <div>
+          <button type="button" className="dsh-tbtn dsh-sm" onClick={onPrev} disabled={loading || page === 0}>{t('common.prevPage')}</button>
+          <button type="button" className="dsh-tbtn dsh-sm" onClick={onNext} disabled={loading || page + 1 >= totalPages}>{t('common.nextPage')}</button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className={`flex items-center justify-between text-xs text-neutral-400 ${className}`.trim()}>
       <span>{loading ? t('common.loading') : t('orders.pageInfo', { page: page + 1, totalPages, total })}</span>

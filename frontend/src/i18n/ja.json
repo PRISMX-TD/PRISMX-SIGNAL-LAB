@@ -891,6 +891,7 @@
     "close": "決済",
     "cancel": "注文取消",
     "openChart": "チャートで開く",
+    "seeOnChart": "この取引をチャートで見る",
     "price": "注文価格",
     "lower": "{{f}}を下げる",
     "higher": "{{f}}を上げる",

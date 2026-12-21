@@ -1,14 +1,14 @@
 // 2.0 交易页「持仓」（样稿 03 页面样稿/交易.html）：
 //   上面一张账户卡——净值、浮动、今日已平仓、风险尺（所有持仓一起走到止损 / 止盈，账户会怎样）、保证金；
-//   左边一笔一张卡（持仓、挂单），右边是选中那一笔：K 线 + 开仓 / 止损 / 止盈线、改止损止盈、部分平仓。
+//   左边一笔一张卡（持仓、挂单），右边是选中那一笔：改止损止盈、部分平仓，最下面是默认收起的 K 线（开仓 / 止损 / 止盈线）。
 //   窄屏（≤1099）没有右栏，详情展开在选中的那张卡里。
 // 平仓、改单、撤单发的请求和旧的持仓卡 / 图表持仓栏完全一样（幂等号、平仓中压暗、兜底放开都照旧）。
 //
 // 2.0 trade page "Positions": an account card (equity, floating, closed today, a risk ruler, margin), one
-// card per position / pending order on the left and the selected one on the right (chart with entry / SL /
-// TP lines, SL / TP editing, partial close). At ≤1099px the detail opens inside the selected card.
+// card per position / pending order on the left and the selected one on the right (SL / TP editing, partial close,
+// and a folded-by-default chart with entry / SL / TP lines last). At ≤1099px the detail opens inside the selected card.
 // Close / modify / cancel send exactly the requests the old position card and chart dock send.
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { automationApi, orderApi } from '../../api/client'
@@ -282,6 +282,14 @@ function useFold(out: boolean) {
     el.style.height = '0px'
   }, [out])
   return ref
+}
+
+// 详情最下面的 K 线开 / 收：默认收起，记在本机（样稿 sl-trade-k）/ the detail chart's fold state, folded by default, remembered locally
+const K_KEY = 'sl-trade-k'
+function useKOpen(): [boolean, (v: boolean) => void] {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(K_KEY) === '1' } catch { return false } })
+  const set = useCallback((v: boolean) => { setOpen(v); try { localStorage.setItem(K_KEY, v ? '1' : '0') } catch { /* 存不了就算了 */ } }, [])
+  return [open, set]
 }
 
 const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, quick, fresh, out }: {
@@ -724,6 +732,7 @@ function Detail({ item, actions, externalClosing, auto, onRisk, compact, onToast
     tp: num(pos ? p!.takeProfit : o!.takeProfit),
   }
   const [tf, setTf] = useState<KTf>('M15')
+  const [kOpen, setKOpen] = useKOpen()
   const [draft, setDraft] = useState<Partial<Record<Field, string>>>({})
   const [part, setPart] = useState<string>('')
   const [armed, setArmed] = useState(false)
@@ -857,18 +866,6 @@ function Detail({ item, actions, externalClosing, auto, onRisk, compact, onToast
         </button>
       </header>
 
-      <div className="dsh-pd-kbar">
-        {/* 样稿 #ktf 用的是大透镜参数（6/6/4），所以不挂 dsh-sm（那个登记成小透镜），尺寸在 v2-trade.css 里照 .sgm.sm 给
-            sample #ktf uses the big lens options, so no dsh-sm (registered as the small lens); sizes copied from .sgm.sm */}
-        <div className="dsh-sgm dsh-pd-tf" role="group" aria-label={t('sig2.ktf')}>
-          {K_TFS.map((k) => <button key={k} type="button" aria-pressed={tf === k} onClick={() => setTf(k)}>{k}</button>)}
-        </div>
-        <Link className="dsh-link" to={`/charts?symbol=${encodeURIComponent(sym)}`}>{t('tr2.openChart')}<Ic n="right" /></Link>
-      </div>
-      <div className="dsh-pd-chart">
-        <SigKChart symbol={baseSymbol(sym)} tf={tf} levels={levels} digits={d} onLegend={() => {}} />
-      </div>
-
       <div className={cls('dsh-pd-edit', !pos && 'dsh-is-3')}>
         {fields.map((f) => (
           <div key={f} className={cls('dsh-ed', dirty.includes(f) && 'dsh-is-dirty', bad(f) && 'dsh-is-bad')}>
@@ -955,7 +952,30 @@ function Detail({ item, actions, externalClosing, auto, onRisk, compact, onToast
           {onRisk && <button className="dsh-link" type="button" onClick={onRisk}>{auto.enabled ? t('tr2.pd.adjust') : t('tr2.pd.turnOn')}<Ic n="right" /></button>}
         </p>
       )}
-
+      {/* 样稿方案 A（12-20）：操作在前，K 线退到最下面、默认收起，点开才画；开 / 收记在本机，各笔共用
+          Sample plan A: actions first, the chart sits last and starts folded, drawn only when opened; the choice is remembered */}
+      <div className="dsh-pd-k">
+        <div className="dsh-pd-kh">
+          <button type="button" className="dsh-pd-kt" aria-expanded={kOpen} aria-controls={`tr2-${key}-k`} onClick={() => setKOpen(!kOpen)}>
+            <Ic n="chevd" /><span>{t('tr2.seeOnChart')}</span>
+          </button>
+          <Link className="dsh-link" to={`/charts?symbol=${encodeURIComponent(sym)}`}>{t('tr2.openChart')}<Ic n="right" /></Link>
+        </div>
+        {kOpen && (
+          <div className="dsh-pd-kin" id={`tr2-${key}-k`}>
+            <div className="dsh-pd-kbar">
+              {/* 样稿 #ktf 用的是大透镜参数（6/6/4），所以不挂 dsh-sm（那个登记成小透镜），尺寸在 v2-trade.css 里照 .sgm.sm 给
+                  sample #ktf uses the big lens options, so no dsh-sm (registered as the small lens); sizes copied from .sgm.sm */}
+              <div className="dsh-sgm dsh-pd-tf" role="group" aria-label={t('sig2.ktf')}>
+                {K_TFS.map((k) => <button key={k} type="button" aria-pressed={tf === k} onClick={() => setTf(k)}>{k}</button>)}
+              </div>
+            </div>
+            <div className="dsh-pd-chart">
+              <SigKChart symbol={baseSymbol(sym)} tf={tf} levels={levels} digits={d} onLegend={() => {}} ema={false} />
+            </div>
+          </div>
+        )}
+      </div>
     </article>
   )
 }
@@ -1004,9 +1024,9 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
 
   const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} auto={auto} onRisk={onRisk} compact={stack} onToast={onToast} /> : null
   const more = (k: string) => (stack && k === shownKey ? <div className="dsh-tp-more">{detail}</div> : null)
-  const quickOf = (it: Item, k: string) => (stack
-    ? <QuickRow item={it} actions={actions} open={k === shownKey} closing={actions.closing === k || extClosing(it)} onToggle={() => pick(k)} />
-    : null)
+  // 卡片下面那排快捷按钮：窄屏是「平仓 / 保本 / 部分平仓 / 管理」，电脑上同一排但没有「管理」（样稿 trade.css ≥1100 的 .t-qk）
+  // The quick row under each card: on narrow screens with Manage, on desktop the same row without it (the sample's .t-qk at ≥1100)
+  const quickOf = (it: Item, k: string) => <QuickRow item={it} actions={actions} open={k === shownKey} closing={actions.closing === k || extClosing(it)} onToggle={() => pick(k)} />
 
   return (
     <section className="dsh-tp-posv" aria-label={t('tr2.positions')}>

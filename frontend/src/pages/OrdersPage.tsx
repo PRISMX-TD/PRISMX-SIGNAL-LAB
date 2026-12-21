@@ -984,7 +984,7 @@ export default function OrdersPage() {
               loading={pageLoading}
               onPrev={() => setPage(Math.max(0, safePage - 1))}
               onNext={() => setPage(Math.min(totalPages - 1, safePage + 1))}
-              className="mt-5"
+              v2
             />
           )}
         </>

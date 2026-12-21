@@ -708,7 +708,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-dl-l h1 { font-size: 56px; font-weight: 500; line-height: 1.14; letter-spacing: -0.03em; }
 .dsh-dl-s { margin-top: 14px; font-size: 18px; line-height: 1.6; color: var(--ink-2); }
 .dsh-dl .dsh-sgm.dsh-dl-os { margin-top: 26px; }
-.dsh-dl .dsh-sgm.dsh-dl-os button { min-width: 104px; height: 38px; font-size: 15px; }
+.dsh-dl .dsh-sgm.dsh-dl-os button { min-width: 104px; }
 /* logo 直接放，不垫底板；overflow 只是把图里烧瓶下面那行小字裁掉（样稿 .brand-mark）/ the logo as-is, cropped to the flask (sample .brand-mark) */
 .dsh-dl-mk { display: block; flex: none; width: 40px; height: 40px; overflow: hidden; }
 .dsh-dl-mk img { display: block; width: 150%; height: 150%; max-width: none; margin: -6% 0 0 -25%; }
@@ -719,7 +719,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 /* 引擎接管成紫色玻璃后，底色和按下缩放都交给玻璃和弹簧 / once the engine mounts violet glass, it owns the fill and the press */
 .lq[data-lq-tone="violet"].dsh-dl-cta, .lq[data-lq-tone="violet"].dsh-dl-cta:hover { background: transparent; }
 .lq.dsh-dl-cta:active { transform: none; }
-.dsh-dl-cta.dsh-is-full { display: flex; width: 100%; height: 54px; font-size: 17px; }
+.dsh-dl-cta.dsh-is-full { display: flex; width: 100%; height: 56px; padding: 0 30px; border-radius: 28px; font-size: 17px; }
 .dsh-dl-q { display: flex; align-items: center; margin-top: 20px; }
 .dsh-dl-qr { flex: none; width: 172px; height: 172px; margin-right: 26px; padding: 14px; border-radius: 26px; background: #fff; }
 .dsh-dl-qr svg { display: block; width: 100%; height: 100%; }

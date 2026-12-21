@@ -76,7 +76,7 @@ function useCandles(symbol: string, tf: KTf, beforeSec: number | null): [Candle[
   return [bars, failed]
 }
 
-export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegend, trade = null, onBars, className }: {
+export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegend, trade = null, onBars, className, ema: emaOn = true }: {
   symbol: string
   tf: KTf
   levels: KLevels | null
@@ -87,6 +87,8 @@ export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegen
   /** K 线到手后告诉外面（历史那一笔用来算路上最多浮盈 / 浮亏）/ hands the bars out (MFE / MAE) */
   onBars?: (bars: Candle[]) => void
   className?: string
+  /** 叠不叠 EMA20：信号页叠（样稿 signals.js ma: EMA20），持仓详情不叠（样稿 trade.js 没有 ma）/ EMA20 overlay: on for signals, off for the position detail like the sample */
+  ema?: boolean
 }) {
   // 单笔模式里，开仓 / 止损 / 止盈仍走原来那三条线，区间换成开仓到平仓 / trade mode reuses the three lines
   const levels = useMemo<KLevels | null>(() => (trade
@@ -222,6 +224,8 @@ export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegen
     })
     return () => { ro.disconnect(); sizedRef.current = false; chart.remove(); chartRef.current = null; candleRef.current = null; emaRef.current = null; markRef.current = null; linesRef.current = [] }
   }, [])
+
+  useEffect(() => { emaRef.current?.applyOptions({ visible: emaOn }) }, [emaOn])
 
   const digitsRef = useRef(digits)
   digitsRef.current = digits
