@@ -17,7 +17,9 @@ export const CARD_H = 450
 // 不吃站内 Tailwind preflight（它会把 svg/img 改成 block，排版就和设计稿不一样了）。
 // Templates were designed on a page whose only reset was box-sizing; preview (Shadow DOM) and
 // export share this base so Tailwind's preflight (which makes svg/img block) can't leak in.
-export const BASE_CSS = '*{box-sizing:border-box}'
+// 数字（<b>）各自隔离：阿拉伯文后面紧跟的「20.0%」不然会把 % 拆到另一边；其他语言没有变化。
+// Isolate the bold figures so "20.0%" after Arabic text keeps its % attached; no change in other languages.
+export const BASE_CSS = '*{box-sizing:border-box}b,.scope-n{unicode-bidi:isolate}'
 
 const cache = new Map<string, Promise<string>>()
 function dataUrl(url: string): Promise<string> {
@@ -51,6 +53,9 @@ export async function exportCardPng(css: string, html: string, scale = 3): Promi
   const [fonts, logo] = await Promise.all([fontCss(), dataUrl('/logo-256.png')])
   const host = document.createElement('div')
   host.style.cssText = `width:${CARD_W}px;height:${CARD_H}px`
+  // 卡片模板按从左往右排（大数字从左边起、超宽往右缩），阿拉伯语页面里也固定 ltr，不然量和画都跟着页面变成从右往左，大数字溢出左边。
+  // Card templates are laid out left to right (the hero grows rightward); pin ltr so an Arabic page doesn't push the hero off the left edge.
+  host.dir = 'ltr'
   const st = document.createElement('style')
   // 导出图不要圆角：圆角外的四角是透明像素，相册和聊天软件会把它显示成白边。直角让卡片底色铺满整张图。
   // No rounded corners in the export: the transparent corner pixels show up as white in galleries and chats.

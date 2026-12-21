@@ -35,7 +35,9 @@ html.lq-lock { overflow: hidden; scrollbar-gutter: stable; }   /* 样稿 liquid.
 
 /* 弹窗里的关闭钮 = 样稿 .xbtn：36 圆、白 10% 底、字 74%，悬停 16% / 白 / dialog close = the sample's .xbtn */
 .dsh-gpop .dsh-trd-x, .dsh-gpop .dsh-a2-x { width: 36px; height: 36px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); }
-.dsh-gpop .dsh-trd-x { margin: 4px -2px 4px 0; }
+.dsh-gpop .dsh-trd-x { margin: 4px 4px 4px 0; }
+/* 下单弹窗的关闭钮：离侧边和离顶边一样（14），和 32 的圆角同心 / order popup close: same gap to the side as to the top (14), concentric with the 32px corner */
+.dsh-gpop .dsh-os-x { margin-right: -8px; }
 .dsh-gpop .dsh-a2-x { margin: -4px -6px 0 0; }
 .dsh-gpop .dsh-trd-x:hover, .dsh-gpop .dsh-a2-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
 @media (hover: none) { .dsh-gpop .dsh-trd-x:hover, .dsh-gpop .dsh-a2-x:hover { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); } }

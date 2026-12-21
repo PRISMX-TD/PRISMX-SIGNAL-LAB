@@ -237,7 +237,7 @@
 .dsh-ara-pp { padding: 6px; }
 .dsh-ara-pph { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }
 .dsh-ara-pph h2 { margin: 0; font-size: 17px; font-weight: 500; }
-.dsh-ara-xb { display: grid; flex: none; place-items: center; width: 36px; height: 36px; margin: 4px -2px 4px 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
+.dsh-ara-xb { display: grid; flex: none; place-items: center; width: 36px; height: 36px; margin: 4px 4px 4px 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
 .dsh-ara-xb .dsh-i { width: 18px; height: 18px; }
 @media (hover: hover) { .dsh-ara-xb:hover { background: rgba(255, 255, 255, 0.16); color: #fff; } }
 .dsh-ara-ppn { margin: 0; padding: 6px 14px 12px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.56); }

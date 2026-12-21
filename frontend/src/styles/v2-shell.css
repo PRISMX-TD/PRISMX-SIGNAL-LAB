@@ -328,7 +328,7 @@
 .v2-pp-lq .lq-pop-ghost .lg-tab-label { display: none; }
 .v2-pp-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }
 .v2-pp-head h2 { font-size: 17px; font-weight: 500; line-height: 1.3; }
-.v2-pp-x { width: 36px; height: 36px; margin: 4px -2px 4px 4px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
+.v2-pp-x { width: 36px; height: 36px; margin: 4px 4px 4px 4px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
 .v2-pp-x svg { width: 18px; height: 18px; }
 @media (hover: hover) { .v2-pp-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; } }
 .v2-pp-mail { margin: -2px 0 4px; padding: 0 14px; font-size: 12px; color: rgba(255, 255, 255, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -395,7 +395,7 @@
 /* 标题、关闭钮、页签、每一行和推送开关，左右都在 20px 这条线上 / one 20px line on both sides for title, close, tabs, rows and push */
 .nb-lqp.v2-pp { padding: 6px 0 0; }
 .nb-lqp .nb-head { align-items: center; min-height: 44px; padding: 0 20px; }
-.nb-lqp .nb-head .nb-x { margin-right: 0; }
+.nb-lqp .nb-head .nb-x { margin-right: -10px; }   /* 关闭钮离侧边 10、离顶边 10，和其他弹窗一样贴着圆角 / 10px from side and top, like the other pops */
 .nb-lqp .nb-tabs-row { padding: 0 20px 10px; }
 .nb-lqp .nb-list { scrollbar-width: none; }
 .nb-lqp .nb-list::-webkit-scrollbar { display: none; }
@@ -527,7 +527,8 @@ html.v2-has-dock footer.clears-tabbar { padding-bottom: calc(var(--app-tabbar, c
 /* 信号条的关闭：电脑上一颗小 ×；手机上左右划掉（Dock.tsx），所以不放 ×。
    Dock dismissal: a small × on desktop; phones swipe it away (Dock.tsx), so no × there. */
 .v2-dock { touch-action: pan-y; }
-.v2-dock-x-btn { flex: none; width: 30px; height: 30px; margin-left: -4px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.5); background: transparent; transition: color 0.15s, background-color 0.15s; }
+/* 离胶囊端头 16，和上下一样：圆钮落在圆头正中 / 16px from the pill end, same as top and bottom, so it sits centred in the round cap */
+.v2-dock-x-btn { flex: none; width: 30px; height: 30px; margin-left: -4px; margin-right: 8px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.5); background: transparent; transition: color 0.15s, background-color 0.15s; }
 .v2-dock-x-btn svg { width: 14px; height: 14px; }
 @media (hover: hover) { .v2-dock-x-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.1); } }
 .v2-dock-x-btn:focus-visible { outline: 2px solid #9284ff; outline-offset: 1px; }

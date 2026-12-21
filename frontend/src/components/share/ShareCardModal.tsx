@@ -62,7 +62,8 @@ function CardPreview({ css, html, scale }: { css: string; html: string; scale: n
   }, [css, html])
   return (
     <div style={{ width: CARD_W * scale, height: CARD_H * scale }} className="mx-auto">
-      <div ref={ref} style={{ width: CARD_W, height: CARD_H, transform: `scale(${scale})`, transformOrigin: '0 0' }} />
+      {/* 卡片模板按从左往右排，阿拉伯语页面里也固定 ltr / card templates are laid out ltr, pinned in Arabic too */}
+      <div ref={ref} dir="ltr" style={{ width: CARD_W, height: CARD_H, transform: `scale(${scale})`, transformOrigin: '0 0' }} />
     </div>
   )
 }
@@ -257,7 +258,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
   return (
     <GlassPop open onClose={onClose} from={from} labelledBy={titleId} width={448} radius={32} top className="dsh-shr">
         <button type="button" onClick={onClose} aria-label={t('share.close')}
-          className="absolute right-4 top-3 text-2xl leading-none text-neutral-400 transition hover:text-neutral-200">×</button>
+          className="absolute right-3 top-3 text-2xl leading-none text-neutral-400 transition hover:text-neutral-200">×</button>
         <h3 id={titleId} className="mb-4 pr-8 font-display text-lg font-bold text-white">{title}</h3>
 
         {variants.length > 1 && (

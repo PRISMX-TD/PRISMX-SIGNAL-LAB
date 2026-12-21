@@ -85,11 +85,13 @@ html.lq-flat .lq[data-lq="bar"], html.lq-flat .lq[data-lq="pill"], html.lq-flat 
 :where(.lq-track) { position: relative; }
 .lq-track { touch-action: pan-y; }
 .lq-track > *:not(.lq-thumb):not(.lq-b):not(.lq-s) { position: relative; z-index: 1; -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
+/* 从这里到文件末尾是液态玻璃引擎的部件（选中块、开关、滑条、确认滑块、弹窗外壳），位置都由脚本从左边量起，阿拉伯语下整段不镜像；
+   开始、结束标记都要在大括号外面，写进规则里不会被认，后面整份 CSS 都会跟着关掉镜像。
+   From here to the end: liquid-engine parts placed by script from the left edge; not mirrored in RTL. Keep both markers outside any braces. */
+/*rtl:begin:ignore*/
 /* 选中块的位置由脚本按「离轨道左边多远」算出（translate3d），阿拉伯语下也必须从左边量起，这一条不翻。
    The thumb is placed by script from the track's left edge, so it stays anchored left in RTL too. */
-/*rtl:begin:ignore*/
 .lq-thumb { position: absolute; left: 0; top: 0; z-index: 0; display: block; border-radius: 999px; pointer-events: none; will-change: transform, width; transform-origin: 50% 50%;
-/*rtl:end:ignore*/
   --lq-tint: rgba(255, 255, 255, 0.12); --lq-blur: 0px; --lq-dim: 1; --lq-sat: 1.1; --lq-rim: 0.5; --lq-shadow: 0 0 0 0 rgba(0, 0, 0, 0); transition: opacity 0.2s linear; }
 .lq-thumb > .lq-b { transition: background-color 0.24s linear; }
 /* 停稳时只是一块浅色底，躺在文字下面，不跑滤镜；滑动 / 按住时浮到文字上面，变成一颗透明的透镜 */
@@ -201,3 +203,4 @@ html.lq-calm .dsh-ot-slide .slide-knob-face.lq { transition: none; }
 /* 兜底：玻璃的两层不管外层还有没有 lq 类都不占位置（见 liquid.js keepClass）。
    Fallback: the two glass layers never take up room, lq class or not (see keepClass in liquid.js). */
 [data-lq] > .lq-b, [data-lq] > .lq-s { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none; z-index: -1; }
+/*rtl:end:ignore*/
