@@ -1383,6 +1383,8 @@
 .dsh-ca > div + div { border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .dsh-ca dt { font-size: 13px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); flex: none; }
 .dsh-ca dd { margin: 0; font-size: 14px; color: var(--ink, #fff); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.dsh-ca dd.dsh-is-up { color: var(--up); }
+.dsh-ca dd.dsh-is-down { color: var(--down); }
 .dsh-ca-bt { display: flex; gap: 8px; margin-top: 4px; }
 .dsh-ca-bt .dsh-tbtn { flex: 1; height: 42px; }
 .dsh-rn-acct { font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }

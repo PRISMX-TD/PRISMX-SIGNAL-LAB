@@ -249,6 +249,8 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
               {(zh ? c.watch_zh : c.watch_en) && <div><dt>{t('econ.watch')}</dt><dd>{zh ? c.watch_zh : c.watch_en}</dd></div>}
             </dl>
           )}
+          {/* 弹窗里看不到页脚那句，这里补一行（v1 每个预案面板底部都有）/ the page footer isn't visible inside the dialog */}
+          {inDlg && <p className="dsh-fc-ai">{t('inf2.cal.aiNote')}</p>}
         </>
       ) : (
         <p className="dsh-fc-no">

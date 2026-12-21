@@ -775,3 +775,6 @@
 .dsh-fu-hr { display: flex; flex: none; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-2); }
 .dsh-fu-hr em { font-style: normal; font-size: 13px; }
 @media (max-width: 860px) { .dsh-fu-hr { margin-top: 10px; flex-wrap: wrap; } }
+
+/* 预案弹窗底部的 AI 提示 / the AI note at the foot of the scenario dialog */
+.dsh-fc-ai { margin: 14px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }

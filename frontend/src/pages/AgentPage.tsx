@@ -240,7 +240,9 @@ export default function AgentPage() {
   const total = page?.total ?? 0
 
   return (
-    <div className="agt-page mx-auto max-w-6xl">
+    // 2.0（12-21）：外层挂 dsh（令牌）+ v2g，皮换成黑底液态玻璃，样式在 styles/v2-r-agent.css；结构和逻辑不变。
+    // 2.0 (12-21): dsh (tokens) + v2g on the root; the 2.0 skin lives in styles/v2-r-agent.css, structure and logic unchanged.
+    <div className="dsh v2g agt-page mx-auto max-w-6xl">
       <AgentHero
         team={team}
         teamReady={teamReady}

@@ -53,10 +53,10 @@ export default function DisableUserModal({ email, busy, onConfirm, onCancel }: P
   const reason = normalizeDisableReason(raw)
 
   return createPortal(
-    <div className="fixed inset-0 z-overlay flex items-center justify-center scrim p-6" onClick={onCancel}>
+    <div className="v2ad-scrim fixed inset-0 z-overlay flex items-center justify-center scrim p-6" onClick={onCancel}>
       <div
         ref={sheetRef}
-        className="glass-card w-full max-w-sm p-6"
+        className="dsh v2ad v2ad-dlg w-full max-w-sm"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

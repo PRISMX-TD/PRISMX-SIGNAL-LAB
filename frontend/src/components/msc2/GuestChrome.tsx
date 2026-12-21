@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 import type { CompetitionSummary, Signal } from '../../api/types'
 import { displaySymbol, parseTime } from '../../api/utils'
 import Logo from '../Logo'
-import PublicLanguageToggle from '../PublicLanguageToggle'
+import { PubLangMenu } from './PubChrome'
 import CompetitionNavBadge from '../CompetitionNavBadge'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { useNow } from '../dash2/FocusHero'
@@ -51,7 +51,8 @@ export const GuestTop: FC<{ competition: CompetitionSummary | null; onRegister: 
           </div>
           <div className="v2-top-r">
             {badge && <CompetitionNavBadge preset={badge} />}
-            <span className="dsh-gs-lang" data-guest-allow><PublicLanguageToggle /></span>
+            {/* 2.0 地球钮语言菜单（同说明页 / 条款页的 PubLangMenu）/ the 2.0 globe language menu, as on the public pages */}
+            <span className="dsh-gs-lang" data-guest-allow><PubLangMenu /></span>
             <button type="button" className="dsh-gs-in" data-guest-allow onClick={onLogin}>{t('guest.header.login')}</button>
             <button type="button" className="dsh-gs-reg" data-guest-allow onClick={onRegister}>{t('guest.header.register')}</button>
           </div>

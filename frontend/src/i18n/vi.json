@@ -2309,7 +2309,8 @@
         "BTC": "Bitcoin",
         "ETH": "Ether"
       },
-      "small": "ít ảnh hưởng"
+      "small": "ít ảnh hưởng",
+      "aiNote": "Kịch bản do AI tạo, chỉ để tham khảo, không phải lời khuyên đầu tư"
     },
     "fu": {
       "notEnough": "Dữ liệu chỉ phủ {{n}}%, dưới 40%, nên chưa kết luận.",
@@ -2585,7 +2586,7 @@
   "shell": {
     "noAcct": "Chưa kết nối tài khoản nào",
     "offline": "Ngoại tuyến",
-    "hideSub": "Hiển thị vốn và lãi/lỗ bằng dấu chấm",
+    "hideSub": "Hiện dấu chấm thay cho vốn và lãi/lỗ ở thanh tài khoản",
     "bindRow": "Kết nối hoặc hủy liên kết tài khoản",
     "security": "Tài khoản và bảo mật",
     "tabCharts": "Biểu đồ"

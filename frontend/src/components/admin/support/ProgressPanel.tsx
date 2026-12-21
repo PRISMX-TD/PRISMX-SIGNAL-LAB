@@ -534,8 +534,8 @@ export default function ProgressPanel({ onToast }: { onToast: (kind: 'ok' | 'err
       {/* 批量操作坞 / bulk dock */}
       {selIds.length > 0 &&
         createPortal(
-          <div data-fd-plain className="adm-dock-layer">
-            <div className="adm-dock" role="region" aria-label={t('admin.bulkSelected', { n: selIds.length })}>
+          <div data-fd-plain className="dsh v2ad adm-dock-layer">
+            <div className="adm-dock v2ad-dock" role="region" aria-label={t('admin.bulkSelected', { n: selIds.length })}>
               <div className="adm-dock-count">
                 {t('admin.console.selectedPre') && <span>{t('admin.console.selectedPre')}</span>}
                 <span className="num">{selIds.length}</span>

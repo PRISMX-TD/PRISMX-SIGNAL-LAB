@@ -67,7 +67,9 @@ export default function DashboardPage() {
   // 从别的页面的「搜索品种」过来：路由 state 里带着选中的品种 / arriving from another page's symbol search
   const location = useLocation()
   const [picked, setPicked] = useState<string | null>(() => (location.state as { focusSym?: string } | null)?.focusSym ?? null)
-  const focus = picked && (railSymbols.includes(picked) || activeSymbols.includes(picked))
+  // 信号所在品种也认（「去看最紧急的信号」可能指向不在自选、也不在行情里的品种，以前点了没反应）
+  // A signal's own symbol counts too (the "most urgent signal" jump can point outside favourites and the feed)
+  const focus = picked && (railSymbols.includes(picked) || activeSymbols.includes(picked) || focusEntries.some((e) => e.symbol === picked))
     ? picked
     : (focusEntries.find((e) => e.signal)?.symbol ?? railSymbols[0] ?? activeSymbols[0] ?? null)
   const entry = focus ? focusEntries.find((e) => e.symbol === focus) : undefined

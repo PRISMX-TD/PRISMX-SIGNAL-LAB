@@ -2540,7 +2540,8 @@
         "BTC": "Bitcoin",
         "ETH": "Ether"
       },
-      "small": "little effect"
+      "small": "little effect",
+      "aiNote": "Scenarios are AI-generated, for reference only, not investment advice"
     },
     "fu": {
       "notEnough": "Data coverage is only {{n}}%, below 40%, so no call yet.",
@@ -2816,7 +2817,7 @@
   "shell": {
     "noAcct": "No account connected yet",
     "offline": "Offline",
-    "hideSub": "Show equity and P/L as dots",
+    "hideSub": "Dots instead of equity and P/L in the account bar",
     "bindRow": "Connect or unlink accounts",
     "security": "Account & security",
     "tabCharts": "Charts"

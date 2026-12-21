@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import type { TFunction } from 'i18next'
-import { useDialogA11y } from '../../utils/useDialogA11y'
+import GlassPop from '../pops/GlassPop'
+import Ic from '../dash2/Ic'
 
 // 比赛简介：按后台填写的换行/空行原样显示；超过限高就折叠，底部渐隐 +「查看更多」，
 // 点开弹窗看全文。是否溢出靠实测 scrollHeight，而不是数字数——空行多的短文同样会超高。
@@ -11,6 +11,8 @@ import { useDialogA11y } from '../../utils/useDialogA11y'
 // short text with many blank lines can still overflow.
 export default function CompetitionDesc({ title, text, t }: { title: string; text: string; t: TFunction }) {
   const boxRef = useRef<HTMLParagraphElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
+  const titleId = useId()
   const [overflows, setOverflows] = useState(false)
   const [open, setOpen] = useState(false)
 
@@ -28,56 +30,22 @@ export default function CompetitionDesc({ title, text, t }: { title: string; tex
     <>
       <p ref={boxRef} className={`cmp-desc is-clamped${overflows ? ' is-overflowing' : ''}`}>{text}</p>
       {overflows && (
-        <button type="button" className="cmp-desc-more" onClick={() => setOpen(true)}>
+        <button ref={more} type="button" className="cmp-desc-more" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           {t('competition.readMore')} →
         </button>
       )}
-      {open && <CompetitionDescModal title={title} text={text} onClose={() => setOpen(false)} t={t} />}
+      {/* 全文：2.0 的玻璃弹窗（pops/GlassPop），从「阅读全文」那颗钮里长出来、停在屏幕正中；
+          遮罩、Esc、点外面、Tab 困在里面、锁页面滚动、还焦点都由引擎做。
+          Full text: the 2.0 glass dialog, grown out of the "Read more" button and centred; scrim,
+          Escape, outside click, focus trap, scroll lock and focus return come from the engine. */}
+      <GlassPop open={open} onClose={() => setOpen(false)} from={more.current} labelledBy={titleId} width={600} radius={32}
+        className="dsh-ab-dlg v2p-desc">
+        <header className="dsh-ab-pph">
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" className="dsh-ab-xb" aria-label={t('competition.descClose')} onClick={() => setOpen(false)}><Ic n="x" /></button>
+        </header>
+        <p className="cmp-desc v2p-desc-tx">{text}</p>
+      </GlassPop>
     </>
-  )
-}
-
-function CompetitionDescModal({ title, text, onClose, t }: { title: string; text: string; onClose: () => void; t: TFunction }) {
-  const panel = useRef<HTMLDivElement>(null)
-  const titleId = useId()
-  useDialogA11y(panel, onClose)
-
-  // 弹窗开着时锁住背后页面滚动，免得滚到底把整页带着走。
-  // Lock the page behind while open so scrolling past the end doesn't drag it.
-  useEffect(() => {
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prev
-    }
-  }, [])
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-overlay flex items-center justify-center scrim p-4 sm:p-6"
-      onClick={onClose}
-    >
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="glass-card relative flex max-h-[85vh] w-full max-w-2xl flex-col p-5 outline-none supports-[height:100dvh]:max-h-[85dvh] sm:p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('competition.descClose')}
-          className="absolute right-4 top-4 text-2xl leading-none text-neutral-400 transition hover:text-neutral-200"
-        >
-          ×
-        </button>
-        <h3 id={titleId} className="pr-8 text-lg font-bold text-white">{title}</h3>
-        <p className="cmp-desc mt-4 min-h-0 flex-1 overflow-y-auto pr-1">{text}</p>
-      </div>
-    </div>,
-    document.body
   )
 }

@@ -90,6 +90,10 @@
 @import './v2-account2.css'; /* 账户、连接 MT5、下载 App、客服 */
 @import './v2-misc.css';     /* 自定义策略、登录注册、首页、条款 */
 @import './v2-ms.css';       /* 手动策略：标签、选择面板、策略页手动页签、交易页 */
+@import './v2-r-bits.css';
+@import './v2-r-profile.css';
+@import './v2-r-strat.css';
+@import './v2-r-agent.css';
 @import './v2-liquid.css';  /* 液态玻璃（样稿 liquid.css 移植）*/
 @import './v2-pops.css';    /* 弹窗、菜单、浮层：样稿 LQ.pop 的玻璃与动效 */
 @import './v2-pro.css';     /* 专业版终端 2.0（样稿 专业版终端.html）*/

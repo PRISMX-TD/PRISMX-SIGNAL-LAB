@@ -11,6 +11,7 @@ import { localizeApiError, fmtDate, parseTime } from "../api/utils";
 import type { TrialStatus } from "../api/types";
 import { copyToClipboard } from "../components/Copyable";
 import { EMPTY } from "../utils/format";
+import Ic from "../components/dash2/Ic";
 
 type Plan = { id: string; name: string; price_usd: number; original_price_usd?: number | null; days: number; tag?: string };
 type SaleInfo = { percent: number; badge: string; end_at: string; monthly: number; yearly: number } | null;
@@ -54,7 +55,7 @@ const FEATURES: Array<{ key: string; free: string; pro: string }> = [
 // CheckIcon / DashIcon 内联图标 / inline icons
 function CheckIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="v2s-ic">
       <path d="M20 6L9 17l-5-5" />
     </svg>
   );
@@ -62,7 +63,7 @@ function CheckIcon() {
 
 function DashIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="v2s-ic v2s-sm" aria-hidden>
       <path d="M6 12h12" />
     </svg>
   );
@@ -192,12 +193,12 @@ export default function UpgradePage() {
       setPlanExpiresAt(res.planExpiresAt);
       await refreshUser();
     } catch (e: unknown) {
-      const msg = e instanceof Error ? localizeApiError(e.message) : "Unknown error";
+      const msg = e instanceof Error ? localizeApiError(e.message) : t("common.error");
       setTrialClaimError(msg);
     } finally {
       setClaimingTrial(false);
     }
-  }, [refreshUser]);
+  }, [refreshUser, t]);
 
   useEffect(() => {
     return () => {
@@ -373,12 +374,12 @@ export default function UpgradePage() {
       startCountdown(res.valid_until);
       pollPayment(res.payment_id);
     } catch (e: unknown) {
-      const msg = e instanceof Error ? localizeApiError(e.message) : "Unknown error";
+      const msg = e instanceof Error ? localizeApiError(e.message) : t("common.error");
       setState({ step: "error", msg });
     } finally {
       setLoading(false);
     }
-  }, [chosenPlan, chosenCoin, startCountdown, pollPayment]);
+  }, [chosenPlan, chosenCoin, startCountdown, pollPayment, t]);
 
   const handleRetry = () => {
     if (pollRef.current) clearInterval(pollRef.current);
@@ -423,13 +424,11 @@ export default function UpgradePage() {
   // aurora layers inside it (doubled grid opacity, doubled orbs) against one
   // outside, with the seam tracing the content column's edges.
   return (
-    <div className="relative overflow-x-hidden">
-      <div className="relative mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-        {state.step === "select" && renderSelect()}
-        {state.step === "pay" && renderPay()}
-        {state.step === "done" && renderDone()}
-        {state.step === "error" && renderError()}
-      </div>
+    <div className="dsh v2s-up">
+      {state.step === "select" && renderSelect()}
+      {state.step === "pay" && renderPay()}
+      {state.step === "done" && renderDone()}
+      {state.step === "error" && renderError()}
     </div>
   );
 
@@ -456,52 +455,34 @@ export default function UpgradePage() {
         ? Math.round((1 - yearly.price_usd / (monthly.price_usd * 12)) * 100)
         : null;
     return (
-      <div className="animate-fade-in-up">
+      <div className="v2s-in">
         {/* 标题 / page header
-            改动两处：
-            1. 删掉标题上方那枚「发光脉冲徽章 + 呼吸小圆点 + PRO」。呼吸的小圆点在
-               这套系统里被限定为真实状态语义（在线/推流中），这里它不表示任何状态，
-               只是在标题上方吸引注意；外层的 glow-pulse 更是纯装饰的无限循环。
-               而且下面整页都在讲 PRO，标题上再顶一枚写着 PRO 的药丸是重复的。
-            2. 居中改左对齐。居中标题 + 居中副标 + 下方左对齐的定价卡，视觉轴线在
-               同一屏里换了两次；左对齐后标题与卡片共用同一条左基线。
-            Two changes:
-            1. The glowing pulsing "PRO" badge above the headline is gone. A breathing
-               dot is reserved for genuine live-state semantics in this system
-               (online / streaming); here it indicated no state at all and merely
-               drew the eye, while the surrounding glow-pulse was a purely decorative
-               infinite loop. The whole page is about PRO anyway, so a pill reading
-               PRO above the headline was redundant.
-            2. Centred became left-aligned. A centred headline and subtitle above
-               left-aligned pricing cards switched the visual axis twice within one
-               screen; left-aligned, the headline shares a baseline with the cards. */}
-        <div className="max-w-2xl">
-          <h1 className="font-display-xl text-[clamp(1.9rem,4vw,2.5rem)] text-white">
-            {t("upgrade.title")}
-          </h1>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-neutral-400">
-            {t("upgrade.subtitle")}
-          </p>
-        </div>
+            左对齐、不放 PRO 徽章（下面整页都在讲 PRO）；2.0 起用黑底上的大标题，不放进卡片。
+            Left-aligned with no PRO badge (the whole page is about PRO); in 2.0 the
+            headline sits straight on the black page, not inside a card. */}
+        <header className="v2s-up-head">
+          <h1>{t("upgrade.title")}</h1>
+          <p>{t("upgrade.subtitle")}</p>
+        </header>
 
         {/* 促销横幅 / sale banner */}
         {sale?.badge && (
-          <div className="glass mx-auto mt-8 max-w-md px-5 py-3 text-center">
-            <span className="font-display text-lg font-bold text-prism-300">{sale.badge} · {sale.percent}% OFF</span>
-            {sale.end_at && <div className="mt-0.5 text-xs text-neutral-500">{t("upgrade.saleEnds")}: {sale.end_at.slice(0, 10)}</div>}
+          <div className="v2s-up-sale">
+            <b>{sale.badge} · {sale.percent}% OFF</b>
+            {sale.end_at && <small className="num">{t("upgrade.saleEnds")}: {sale.end_at.slice(0, 10)}</small>}
           </div>
         )}
 
         {/* 计费周期切换 / billing cycle toggle */}
-        <div className="mt-10 flex justify-center">
-          <div className="seg">
-            <button className={chosenPlan === "pro_monthly" ? "on" : ""} onClick={() => setChosenPlan("pro_monthly")}>
+        <div className="v2s-up-cycle">
+          <div className="dsh-sgm dsh-lg" role="group" aria-label={`${t("upgrade.monthly")} / ${t("upgrade.yearly")}`}>
+            <button type="button" aria-pressed={chosenPlan === "pro_monthly"} onClick={() => setChosenPlan("pro_monthly")}>
               {t("upgrade.monthly")}
             </button>
-            <button className={chosenPlan === "pro_yearly" ? "on" : ""} onClick={() => setChosenPlan("pro_yearly")}>
+            <button type="button" aria-pressed={chosenPlan === "pro_yearly"} onClick={() => setChosenPlan("pro_yearly")}>
               {t("upgrade.yearly")}
               {!sale && yearlyDiscountPct != null && yearlyDiscountPct > 0 && (
-                <span className="ml-1.5 text-xs font-bold text-prism-300">-{yearlyDiscountPct}%</span>
+                <span className="v2s-up-off num">-{yearlyDiscountPct}%</span>
               )}
             </button>
           </div>
@@ -510,13 +491,11 @@ export default function UpgradePage() {
         {/* 免费试用横幅：仅当后台开放且该用户从未用过时展示 / free-trial banner,
             shown only while the admin switch is on and this user hasn't claimed yet */}
         {trialStatus?.eligible && !trialClaimedUntil && (
-          <div className="glass mx-auto mt-8 max-w-md p-6 text-center">
-            <h3 className="font-display text-lg font-bold text-prism-200">{t("upgrade.trialTitle")}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-neutral-400">
-              {t("upgrade.trialDesc", { n: trialStatus.days })}
-            </p>
+          <section className="dsh-tile v2s-up-trial">
+            <h3>{t("upgrade.trialTitle")}</h3>
+            <p>{t("upgrade.trialDesc", { n: trialStatus.days })}</p>
             {trialClaimError && (
-              <p className="mt-3 text-xs text-down">{trialClaimError}</p>
+              <p className="v2s-up-err" role="alert">{trialClaimError}</p>
             )}
             {/* 没验证邮箱：领取按钮换成验证引导（后端 /payments/trial/claim 会 403）。
                 trialStatus 只在进页时拉一次；之后在别的标签页验证完，refreshUser 会把
@@ -525,29 +504,31 @@ export default function UpgradePage() {
                 is fetched once on entry; once refreshUser reports verified the
                 button comes back without a reload. */}
             {trialStatus.needsEmailVerification && user?.emailVerified !== true ? (
-              <EmailVerifyInline reason="trial" className="mt-4 text-left" />
+              <EmailVerifyInline reason="trial" className="v2s-up-verify" />
             ) : (
               <button
+                type="button"
                 onClick={handleClaimTrial}
                 disabled={claimingTrial}
-                className="btn-primary mt-4 w-full py-2.5 disabled:opacity-60"
+                aria-busy={claimingTrial}
+                className="dsh-tbtn dsh-go v2s-up-wide"
               >
                 {claimingTrial ? (
-                  <span className="inline-flex items-center justify-center">
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
-                    <span className="ml-2">{t("upgrade.trialClaiming")}</span>
-                  </span>
+                  <>
+                    <i className="dsh-cs-spin" aria-hidden="true" />
+                    {t("upgrade.trialClaiming")}
+                  </>
                 ) : (
                   t("upgrade.trialCta")
                 )}
               </button>
             )}
-          </div>
+          </section>
         )}
         {trialClaimedUntil && (
-          <div className="glass mx-auto mt-8 max-w-md p-6 text-center font-semibold text-up">
+          <p className="dsh-tile v2s-up-ok" role="status">
             {t("upgrade.trialStarted", { date: fmtDate(trialClaimedUntil) })}
-          </div>
+          </p>
         )}
 
         {/* 合作券商开户福利：白拿一个月 PRO 的路径，摆在付费卡之前。
@@ -559,24 +540,21 @@ export default function UpgradePage() {
             what they just bought only makes the purchase look like a mistake.
             Trialing users still see it: they're the conversion target, and opening
             an account is a lower bar than paying. */}
-        {!isPaidPro && <PartnerBrokerCard className="mx-auto mt-8 max-w-4xl" />}
+        {!isPaidPro && <PartnerBrokerCard className="v2s-up-broker" />}
 
         {/* 双卡定价并排 / two pricing cards */}
-        <div className="mx-auto mt-8 grid max-w-4xl grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="v2s-up-plans">
           {/* FREE 卡 */}
-          <div className="glass flex flex-col p-7">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-lg font-bold text-neutral-200">{t("upgrade.planFree")}</span>
-              {!isPro && <span className="tag bg-white/5 text-neutral-400 ring-1 ring-white/10">{t("upgrade.currentPlan")}</span>}
+          <article className="v2s-up-card">
+            <div className="v2s-up-card-h">
+              <h2>{t("upgrade.planFree")}</h2>
+              {!isPro && <span className="v2s-up-pill">{t("upgrade.currentPlan")}</span>}
             </div>
-            <div className="mt-4 h-[70px]">
-              <div className="flex items-baseline gap-1">
-                <span className="font-display text-5xl font-black text-neutral-100">$0</span>
-              </div>
-              <p className="mt-1.5 text-sm text-neutral-500">{t("upgrade.freeTagline")}</p>
+            <div className="v2s-up-price">
+              <p className="num"><b>$0</b></p>
+              <small>{t("upgrade.freeTagline")}</small>
             </div>
-            <div className="my-5 h-px bg-white/10" />
-            <ul className="flex flex-col gap-3">
+            <ul className="v2s-up-feats">
               {/* 2026-11-15 起不支持的项前面是横线图标、整行灰字，不再拼「 — 值」——值本身就是
                   「—」，以前显示成「一键下单 — —」。
                   Since 2026-11-15 an unsupported item gets a dash icon and an all-grey row
@@ -586,97 +564,85 @@ export default function UpgradePage() {
                 const free = t(`upgrade.${f.free}`)
                 const no = free === NOT_IN_FREE
                 return (
-                  <li key={f.key} className="flex items-start gap-3 text-sm">
-                    <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-white/5 text-neutral-500">
-                      {no ? <DashIcon /> : <span className="text-xs">·</span>}
-                    </span>
+                  <li key={f.key} className={no ? "v2s-no" : undefined}>
+                    <span className="v2s-up-dot" aria-hidden="true">{no ? <DashIcon /> : "·"}</span>
                     {no ? (
-                      <span className="text-neutral-500">{t(`upgrade.${f.key}`)}</span>
+                      <span>{t(`upgrade.${f.key}`)}</span>
                     ) : (
-                      <span className="text-neutral-400">
-                        <span className="text-neutral-300">{t(`upgrade.${f.key}`)}</span>
-                        <span className="text-neutral-500"> · {free}</span>
+                      <span>
+                        <b>{t(`upgrade.${f.key}`)}</b>
+                        <em> · {free}</em>
                       </span>
                     )}
                   </li>
                 )
               })}
             </ul>
-          </div>
+          </article>
 
-          {/* PRO 卡：2026-11-15 起是深紫底（#1E1744）+ 半透明紫细线，与落地页定价区同一种材质。
-              之前的整块实色紫让整卡像一块广告，比页面上的主操作还抢眼；深紫底上白字对比度
-              更高，仍一眼认得出是品牌卡。不发光。
-              PRO card: since 2026-11-15 a deep violet fill (#1E1744) with a translucent
-              violet hairline, the same material as the landing page. The old solid violet
-              plane read as an ad and outshouted the primary action; white on the deep fill
-              has more contrast and the card is still recognisably the brand. No glow. */}
-          <div className="relative flex flex-col rounded-card bg-[#1E1744] shadow-[inset_0_0_0_1px_rgba(146,132,255,0.45)] p-7">
-            <div className="relative flex items-center justify-between">
-              <span className="font-display text-lg font-bold text-white">{t("upgrade.planPro")}</span>
-              <span className="tag bg-[rgba(146,132,255,0.24)] text-[#e2dcff]">
+          {/* PRO 卡：深紫底 + 半透明紫细线，与落地页定价区（dsh-hpr-p）同一种材质；不发光。
+              卡内文字全部用白色的不同透明度档位：白 100% 主信息、白 85% 次要。
+              PRO card: deep violet fill with a translucent violet hairline, the same
+              material as the landing pricing (dsh-hpr-p); no glow. Text inside is steps
+              of white (100% primary, 85% secondary). */}
+          <article className="v2s-up-card v2s-up-pro">
+            <div className="v2s-up-card-h">
+              <h2>{t("upgrade.planPro")}</h2>
+              <span className="v2s-up-pill">
                 {isPro ? t("upgrade.currentPlan") : t("upgrade.mostPopular")}
               </span>
             </div>
-            {/* 卡内文字全部用白色的不同透明度档位：白 100% 主信息、白 85% 次要；在深紫底上都过 AA。
-                Text inside the card is steps of white (100% primary, 85% secondary), all AA on the deep fill. */}
-            <div className="relative mt-4 h-[70px]">
-              <div className="flex items-baseline gap-2">
-                <span className="num text-[2.5rem] font-semibold leading-none text-white">${selectedPlan?.price_usd ?? monthly?.price_usd ?? EMPTY}</span>
+            <div className="v2s-up-price">
+              <p className="num">
+                <b>${selectedPlan?.price_usd ?? monthly?.price_usd ?? EMPTY}</b>
                 {selectedPlan?.original_price_usd != null && selectedPlan.original_price_usd !== selectedPlan.price_usd && (
-                  <span className="num text-lg text-white/75 line-through">${selectedPlan.original_price_usd}</span>
+                  <s>${selectedPlan.original_price_usd}</s>
                 )}
-                <span className="text-sm text-white/85">/ {chosenPlan === "pro_yearly" ? t("upgrade.yearly") : t("upgrade.monthly")}</span>
-              </div>
-              <p className="mt-2 text-sm text-white/85">
+                <span>/ {chosenPlan === "pro_yearly" ? t("upgrade.yearly") : t("upgrade.monthly")}</span>
+              </p>
+              <small>
                 {chosenPlan === "pro_yearly" && yearly
                   ? t("upgrade.perMonth", { price: (yearly.price_usd / 12).toFixed(0) })
                   : t("upgrade.proTagline")}
-              </p>
+              </small>
             </div>
-            <div className="relative my-5 h-px bg-[rgba(146,132,255,0.22)]" />
-            <ul className="relative flex flex-col gap-3">
+            <ul className="v2s-up-feats">
               {FEATURES.map((f) => (
-                <li key={f.key} className="flex items-start gap-3 text-sm">
-                  <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-white/20 text-white">
-                    <CheckIcon />
-                  </span>
+                <li key={f.key}>
+                  <span className="v2s-up-dot" aria-hidden="true"><CheckIcon /></span>
                   <span>
-                    <span className="font-medium text-white">{t(`upgrade.${f.key}`)}</span>
-                    <span className="text-white/85"> · {t(`upgrade.${f.pro}`)}</span>
+                    <b>{t(`upgrade.${f.key}`)}</b>
+                    <em> · {t(`upgrade.${f.pro}`)}</em>
                   </span>
                 </li>
               ))}
             </ul>
-          </div>
+          </article>
         </div>
 
         {/* 支付区 / payment area */}
         {isPaidPro ? (
-          <div className="glass mx-auto mt-10 max-w-md px-6 py-5 text-center font-semibold text-up">
-            {t("upgrade.alreadyPro")}
-          </div>
+          <p className="dsh-tile v2s-up-ok">{t("upgrade.alreadyPro")}</p>
         ) : (
-          <div className="glass relative mx-auto mt-12 max-w-2xl overflow-hidden p-7 sm:p-8">
-
+          <section className="dsh-tile v2s-up-pay">
             {/* 试用中提示：订阅后付费时长从付款日起算，不叠加试用剩余天数
                 (与后端 _sync_payment_status 的规则一致) / trial-active notice:
                 subscribing now starts paid time from the payment date, not
                 stacked on top of remaining trial days (matches the backend rule) */}
             {user?.planIsTrial && user?.plan === "PRO" && (
-              <div className="relative mb-6 rounded-lg border border-warn/20 bg-warn/5 p-3.5 text-xs leading-relaxed text-warn/90">
+              <p className="v2s-up-warn">
                 {t("upgrade.trialActiveNotice", { date: fmtDate(planExpiresAt) })}
-              </div>
+              </p>
             )}
 
             {/* 步骤标题 / step label */}
-            <div className="relative flex items-center gap-2.5">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-prism-600/25 text-xs font-bold text-prism-200 ring-1 ring-prism-500/40">1</span>
-              <h3 className="text-sm font-bold text-neutral-200">{t("upgrade.chooseCoin")}</h3>
+            <div className="v2s-up-step">
+              <span className="num" aria-hidden="true">1</span>
+              <h3>{t("upgrade.chooseCoin")}</h3>
             </div>
 
             {/* 币种网格 / coin grid */}
-            <div className="relative mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="v2s-up-coins">
               {currencies.map((code) => {
                 const meta = USDT_META[code] ?? { label: code.toUpperCase(), note: "" };
                 const active = chosenCoin === code;
@@ -684,66 +650,59 @@ export default function UpgradePage() {
                 return (
                   <button
                     key={code}
+                    type="button"
+                    aria-pressed={active}
                     onClick={() => setChosenCoin(code)}
-                    className={`relative flex flex-col items-start rounded-lg border p-3 text-left transition ${
-                      active
-                        ? "border-prism-500/70 bg-prism-600/10 ring-1 ring-prism-500/40"
-                        : "border-line bg-black/20 hover:border-prism-500/40 hover:bg-white/5"
-                    }`}
+                    className="v2s-up-coin"
                   >
                     {active && (
-                      <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-prism-500 text-white">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-2.5 w-2.5"><path d="M20 6L9 17l-5-5" /></svg>
+                      <span className="v2s-up-tick" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
                       </span>
                     )}
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-display text-sm font-bold text-neutral-100">USDT</span>
-                      <span className={`rounded px-1.5 py-0.5 text-xs font-bold ${active ? "bg-prism-600/30 text-prism-200" : "bg-white/5 text-neutral-400"}`}>{meta.label}</span>
-                    </div>
-                    <span className={`mt-1 text-xs ${isTrc ? "text-prism-300" : "text-neutral-500"}`}>{isTrc ? t("upgrade.recommended") : meta.note}</span>
+                    <span className="v2s-up-coin-t">
+                      <b>USDT</b>
+                      <i>{meta.label}</i>
+                    </span>
+                    <small className={isTrc ? "v2s-vi" : undefined}>{isTrc ? t("upgrade.recommended") : meta.note}</small>
                   </button>
                 );
               })}
             </div>
 
-            {/* 分割线 / divider */}
-            <div className="relative my-6 h-px bg-white/10" />
-
             {/* 总价行 / total row */}
-            <div className="relative flex items-end justify-between">
+            <div className="v2s-up-total">
               <div>
-                <div className="text-xs font-medium text-neutral-500">{t("upgrade.totalDue")}</div>
-                <div className="mt-1 text-xs text-neutral-500">
+                <p>{t("upgrade.totalDue")}</p>
+                <small>
                   {chosenPlan === "pro_yearly" ? t("upgrade.yearly") : t("upgrade.monthly")} · USDT {USDT_META[chosenCoin]?.label ?? ""}
-                </div>
+                </small>
               </div>
-              <div className="text-right">
-                <span className="font-display text-3xl font-black text-white">${selectedPlan?.price_usd ?? EMPTY}</span>
-                <span className="ml-1 text-sm text-neutral-400">USDT</span>
-              </div>
+              <p className="num"><b>${selectedPlan?.price_usd ?? EMPTY}</b><span>USDT</span></p>
             </div>
 
             {/* 主按钮 / CTA */}
             <button
+              type="button"
               onClick={handlePay}
               disabled={loading || !selectedPlan}
-              data-fd-plain className="btn-primary relative mt-6 flex w-full items-center justify-center py-3.5 text-base disabled:opacity-60"
+              aria-busy={loading}
+              data-fd-plain className="dsh-tbtn dsh-go v2s-up-wide v2s-up-cta"
             >
               {loading ? (
                 <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
-                  {/* ml-2 而不是靠按钮的 flex gap：gap 在 Chrome 84 以下不生效。 / ml-2, not the button's flex gap (Chrome < 84). */}
-                  <span className="ml-2">{t("upgrade.payCreating")}</span>
+                  <i className="dsh-cs-spin" aria-hidden="true" />
+                  {t("upgrade.payCreating")}
                 </>
               ) : (
                 t("upgrade.payButton", { price: selectedPlan ? `$${selectedPlan.price_usd}` : "" })
               )}
             </button>
-            <p className="relative mt-4 flex items-center justify-center gap-1.5 text-center text-xs leading-relaxed text-neutral-500">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5 flex-none"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+            <p className="v2s-up-secure">
+              <Ic n="lock" />
               {t("upgrade.secureNote")}
             </p>
-          </div>
+          </section>
         )}
       </div>
     );
@@ -754,79 +713,69 @@ export default function UpgradePage() {
     const meta = USDT_META[state.payCurrency] ?? { label: state.payCurrency.toUpperCase(), note: "" };
     const expired = remaining !== null && remaining <= 0;
     return (
-      <div className="mx-auto max-w-lg animate-fade-in-up">
+      <div className="v2s-up-col v2s-in">
         {/* 标题 / header */}
-        <div className="text-center">
-          <h1 className="font-display text-3xl font-black tracking-tight text-neutral-50">{t("upgrade.payTitle")}</h1>
-          <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-neutral-400">{t("upgrade.payHint")}</p>
-        </div>
+        <header className="v2s-up-head v2s-c">
+          <h1>{t("upgrade.payTitle")}</h1>
+          <p>{t("upgrade.payHint")}</p>
+        </header>
 
         {/* 倒计时 / countdown */}
         {remaining !== null && (
-          <div className="mt-6 flex justify-center">
-            <div className={`inline-flex items-center gap-2.5 rounded-control px-4 py-2 ring-1 ${expired ? "bg-down/10 ring-down/40" : "bg-warn/10 ring-warn/30"}`}>
-              <span className="text-xs font-bold text-neutral-400">{t("upgrade.timeLeft")}</span>
-              <span className={`font-mono text-lg font-bold ${expired ? "text-down" : "text-warn"}`}>
-                {expired ? "0:00" : fmtCountdown(remaining)}
-              </span>
-            </div>
-          </div>
+          <p className={`v2s-up-clock${expired ? " v2s-bad" : ""}`}>
+            <span>{t("upgrade.timeLeft")}</span>
+            <b className="num">{expired ? "0:00" : fmtCountdown(remaining)}</b>
+          </p>
         )}
 
         {expired ? (
-          <div className="glass mt-6 p-8 text-center">
-            <p className="text-sm leading-relaxed text-neutral-400">{t("upgrade.expiredRetry")}</p>
-            <button onClick={handleRetry} data-fd-plain className="btn-primary mt-5 px-7 py-2.5">{t("upgrade.retry")}</button>
-          </div>
+          <section className="dsh-tile v2s-up-box v2s-c">
+            <p className="v2s-up-mute">{t("upgrade.expiredRetry")}</p>
+            <button type="button" onClick={handleRetry} data-fd-plain className="dsh-tbtn dsh-go v2s-up-btn">{t("upgrade.retry")}</button>
+          </section>
         ) : (
           <>
             {/* 二维码卡 / QR card */}
-            <div className="glass relative mt-6 overflow-hidden p-7 text-center">
-              <div className="relative mx-auto flex h-52 w-52 items-center justify-center rounded-card bg-white p-4 shadow-glass-lg">
+            <section className="dsh-tile v2s-up-box v2s-c">
+              <div className="v2s-up-qr">
                 <QRCodeSVG value={state.payAddress} size={176} level="M" />
               </div>
-              <div className="relative mt-5 font-medium text-neutral-100">{t("upgrade.scanToPay")}</div>
-              <div className="relative mt-1 text-xs text-neutral-500">{t("upgrade.orCopyManually")}</div>
-            </div>
+              <p className="v2s-up-qr-t">{t("upgrade.scanToPay")}</p>
+              <small className="v2s-up-mute">{t("upgrade.orCopyManually")}</small>
+            </section>
 
             {/* 金额卡 / amount card */}
-            <div className="glass mt-4 p-6 text-center">
-              <div className="text-xs font-bold text-neutral-500">{t("upgrade.sendAmount")}</div>
-              <div className="mt-2 break-all font-display text-3xl font-black text-white">{state.payAmount}</div>
-              <div className="mt-3 inline-flex items-center gap-1.5 rounded-control bg-prism-600/15 px-3 py-1 ring-1 ring-prism-500/30">
-                <span className="text-sm font-bold text-neutral-100">USDT</span>
-                <span className="text-xs font-bold text-prism-300">{meta.label}</span>
-              </div>
-              <div className="mt-3 text-xs text-neutral-500">≈ ${state.amountUsd} USD</div>
-              <div className="mt-2.5 text-xs leading-relaxed text-warn/90">{t("upgrade.amountExact")}</div>
-            </div>
+            <section className="dsh-tile v2s-up-box v2s-c">
+              <p className="v2s-up-lbl">{t("upgrade.sendAmount")}</p>
+              <p className="v2s-up-amt num">{state.payAmount}</p>
+              <span className="v2s-up-net"><b>USDT</b><i>{meta.label}</i></span>
+              <p className="v2s-up-mute num">≈ ${state.amountUsd} USD</p>
+              <p className="v2s-up-exact">{t("upgrade.amountExact")}</p>
+            </section>
 
             {/* 部分到账提示：转账已收到一部分但不够，还没到终态（过期/失败），
                 钱不是凭空消失，补上差额即可完成。/ Partial-payment notice: some
                 funds arrived but not enough, still not terminal (expired/
                 failed) — the funds aren't lost, sending the remainder finishes it. */}
             {actuallyPaid != null && actuallyPaid > 0 && actuallyPaid < state.payAmount && (
-              <div className="glass mt-4 border border-warn/30 bg-warn/5 p-4 text-center">
-                <p className="text-sm font-semibold text-warn">
-                  {t("upgrade.partialPaymentNotice", {
-                    paid: actuallyPaid,
-                    remaining: (state.payAmount - actuallyPaid).toFixed(6).replace(/0+$/, "").replace(/\.$/, ""),
-                  })}
-                </p>
-              </div>
+              <p className="v2s-up-warn v2s-c" role="status">
+                {t("upgrade.partialPaymentNotice", {
+                  paid: actuallyPaid,
+                  remaining: (state.payAmount - actuallyPaid).toFixed(6).replace(/0+$/, "").replace(/\.$/, ""),
+                })}
+              </p>
             )}
 
             {/* 地址卡 / address card */}
-            <div className="glass mt-4 p-6">
-              <div className="text-xs font-bold text-neutral-500">
-                {t("upgrade.sendTo")} · <span className="text-prism-300">{meta.label}</span>
-              </div>
-              <div className="mt-3 break-all rounded-lg border border-line bg-black/20 p-3.5 font-mono text-sm leading-relaxed text-neutral-200">
-                {state.payAddress}
-              </div>
+            <section className="dsh-tile v2s-up-box">
+              <p className="v2s-up-lbl">
+                {t("upgrade.sendTo")} · <span className="v2s-vi">{meta.label}</span>
+              </p>
+              <p className="v2s-up-addr">{state.payAddress}</p>
               <button
+                type="button"
                 onClick={() => copyAddress(state.payAddress)}
-                data-fd-plain className={`btn-ghost mt-3.5 w-full py-2.5 ${copyState === "fail" ? "text-down" : ""}`}
+                data-fd-plain className={`dsh-tbtn v2s-up-wide${copyState === "fail" ? " v2s-bad" : ""}`}
               >
                 {copyState === "ok"
                   ? t("upgrade.copied")
@@ -834,22 +783,22 @@ export default function UpgradePage() {
                     ? t("upgrade.copyFailed")
                     : t("common.copy")}
               </button>
-            </div>
+            </section>
 
             {/* 截图提示 / screenshot tip */}
-            <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-sky-400/20 bg-sky-400/5 p-3.5">
-              <span className="text-base leading-tight">📸</span>
-              <span className="text-xs leading-relaxed text-neutral-400">{t("upgrade.screenshotTip")}</span>
-            </div>
+            <p className="v2s-up-tip">
+              <span aria-hidden="true">📸</span>
+              <span>{t("upgrade.screenshotTip")}</span>
+            </p>
 
             {/* 轮询提示 / polling hint */}
-            <div className="mt-6 flex items-center justify-center gap-2.5 text-sm text-neutral-400">
-              <span className="h-2 w-2 rounded-full bg-warn animate-breathe" />
+            <p className="v2s-up-poll">
+              <i aria-hidden="true" />
               {t("upgrade.pollingHint")}
-            </div>
+            </p>
 
-            <div className="mt-5 text-center">
-              <button onClick={handleRetry} data-fd-plain className="btn-ghost px-6 py-2">{t("common.cancel")}</button>
+            <div className="v2s-c">
+              <button type="button" onClick={handleRetry} data-fd-plain className="dsh-tbtn dsh-line v2s-up-btn">{t("common.cancel")}</button>
             </div>
           </>
         )}
@@ -859,15 +808,15 @@ export default function UpgradePage() {
 
   function renderDone() {
     return (
-      <div className="mx-auto max-w-md animate-fade-in-up py-16 text-center">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-up/10 text-up ring-1 ring-up/40">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-9 w-9">
+      <div className="v2s-up-col v2s-up-end v2s-in">
+        <span className="v2s-up-badge v2s-good" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 6L9 17l-5-5" />
           </svg>
-        </div>
-        <h1 className="mt-6 font-display text-2xl font-black text-neutral-50">{t("upgrade.successTitle")}</h1>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-neutral-400">{t("upgrade.successDesc")}</p>
-        <button onClick={() => { window.location.href = "/dashboard"; }} className="btn-primary mt-7 px-8 py-3">
+        </span>
+        <h1>{t("upgrade.successTitle")}</h1>
+        <p>{t("upgrade.successDesc")}</p>
+        <button type="button" onClick={() => { window.location.href = "/dashboard"; }} className="dsh-tbtn dsh-go v2s-up-btn">
           {t("upgrade.goDashboard")}
         </button>
       </div>
@@ -883,23 +832,19 @@ export default function UpgradePage() {
     // support — instead of letting "retry" read as "pay the full amount again".
     const hasPartial = state.partialAmount != null && state.partialAmount > 0;
     return (
-      <div className="mx-auto max-w-md animate-fade-in-up py-16 text-center">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-down/10 text-down ring-1 ring-down/40">
-          <span className="font-display text-4xl">!</span>
-        </div>
-        <h1 className="mt-6 font-display text-2xl font-black text-neutral-50">{t("upgrade.errorTitle")}</h1>
-        <p className="mx-auto mt-3 max-w-sm break-words text-sm leading-relaxed text-neutral-400">{state.msg}</p>
+      <div className="v2s-up-col v2s-up-end v2s-in">
+        <span className="v2s-up-badge v2s-bad" aria-hidden="true"><b>!</b></span>
+        <h1>{t("upgrade.errorTitle")}</h1>
+        <p className="v2s-break">{state.msg}</p>
         {hasPartial && (
-          <div className="glass mx-auto mt-5 max-w-sm border border-warn/30 bg-warn/5 p-4 text-left">
-            <p className="text-sm leading-relaxed text-warn">
-              {t("upgrade.partialPaymentExpiredNotice", {
-                paid: state.partialAmount,
-                currency: (USDT_META[state.payCurrency ?? ""] ?? { label: (state.payCurrency ?? "").toUpperCase() }).label,
-              })}
-            </p>
-          </div>
+          <p className="v2s-up-warn v2s-l">
+            {t("upgrade.partialPaymentExpiredNotice", {
+              paid: state.partialAmount,
+              currency: (USDT_META[state.payCurrency ?? ""] ?? { label: (state.payCurrency ?? "").toUpperCase() }).label,
+            })}
+          </p>
         )}
-        <button onClick={handleRetry} data-fd-plain className="btn-primary mt-7 px-8 py-3">{t("upgrade.retry")}</button>
+        <button type="button" onClick={handleRetry} data-fd-plain className="dsh-tbtn dsh-go v2s-up-btn">{t("upgrade.retry")}</button>
       </div>
     );
   }

@@ -88,7 +88,9 @@ export function PubLangMenu({ className }: { className?: string }) {
         <GlobeIcon />
       </button>
       <GlassMenuBody menu={m}>
-        <div className="dsh-gmn-pp">
+        {/* 面板挂在 body 下：data-guest-allow 让游客预览的门不拦这几颗钮（别的页面没有门，这个属性不起作用）
+            the panel lives under body: data-guest-allow keeps the guest preview's gate off these rows (no-op elsewhere) */}
+        <div className="dsh-gmn-pp" data-guest-allow>
           <ul>
             {LANGS.map((l) => (
               <li key={l.code}>

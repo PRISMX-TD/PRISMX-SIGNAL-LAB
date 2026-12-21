@@ -18,13 +18,12 @@
 // AdminOnly wrapper + the two isAdmin entry checks — this component itself
 // needs no changes.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import PageHead from '../components/PageHead'
 import { useTranslation } from 'react-i18next'
-import Pager from '../components/Pager'
-import { segBtn } from '../utils/segBtn'
 import { simulateApi } from '../api/client'
 import { displaySymbol, fmtTime, localizeApiError, fmtMoney } from '../api/utils'
-import { SkeletonLine } from '../components/Skeleton'
+import Ic from '../components/dash2/Ic'
+import LqSlider from '../components/lq/LqSlider'
+import { NumRow, cls } from '../components/msc2/StratParts'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { appTitle } from '../utils/routeTitle'
 import type { SimulateResult } from '../api/types'
@@ -41,38 +40,15 @@ const CURVE_H = 240
 // Debounce after a param change: dragging the slider shouldn't fire a request per notch.
 const DEBOUNCE_MS = 300
 
-// 本金输入框：自己维护一份文本缓冲，只在失焦（或回车）时才解析+夹紧+回传。
-// 沿用指标设置弹窗踩过的坑（见《技术架构》§3.2 的偏好写入约定）：每敲一键就解析
-// 夹紧会让用户清空重打时被强制弹回旧值，根本敲不进新数字。
-// Capital input: keeps its own text buffer, parsing/clamping/propagating only
-// on blur (or Enter). Mirrors the fix from the indicator settings modal —
-// parsing on every keystroke bounces the user back to the old value mid-edit.
+// 本金：2.0 的加减号框（msc2 的 Stepper/NumRow）。它自己维护一份文本缓冲，只在失焦（或回车）时
+// 才解析+夹紧（1 … 1e9，取整）+回传。沿用指标设置弹窗踩过的坑（见《技术架构》§3.2 的偏好写入约定）：
+// 每敲一键就解析夹紧会让用户清空重打时被强制弹回旧值，根本敲不进新数字。
+// Capital: the 2.0 stepper (msc2 Stepper/NumRow). It keeps its own text buffer, parsing/clamping
+// (1 … 1e9, rounded)/propagating only on blur (or Enter) — parsing on every keystroke bounces the
+// user back to the old value mid-edit.
 function CapitalField({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const { t } = useTranslation()
-  const [text, setText] = useState(String(value))
-
-  useEffect(() => { setText(String(value)) }, [value])
-
-  const commit = () => {
-    const n = Number(text)
-    const clamped = !Number.isFinite(n) || n <= 0 ? value : Math.min(1e9, Math.max(1, Math.round(n)))
-    setText(String(clamped))
-    if (clamped !== value) onChange(clamped)
-  }
-
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-xs text-neutral-500">{t('simulator.capital')}</span>
-      <input
-        type="number"
-        className="input"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-      />
-    </label>
-  )
+  return <NumRow label={t('simulator.capital')} value={value} min={1} max={1e9} step={1000} unit="USD" onChange={onChange} />
 }
 
 // 净值曲线：纯 SVG，不引图表库——这页不需要缩放/十字准线这类交互。
@@ -98,29 +74,20 @@ function EquityCurve({ points, capital }: { points: Array<{ equity: number }>; c
   const y = (v: number) => CURVE_H - ((v - lo) / span) * CURVE_H
   const x = (i: number) => (i * CURVE_W) / (points.length - 1)
 
-  const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.equity).toFixed(1)}`).join(' ')
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.equity).toFixed(1)}`).join('')
   const final = points[points.length - 1].equity
-  const toneClass = final >= capital ? 'text-up' : 'text-down'
   const baselineY = y(capital)
 
+  // 线色仍按盈亏：最终净值不低于本金为绿，否则为红 / the line stays green/red by the final P/L
   return (
-    <div className={toneClass}>
-      <svg viewBox={`0 0 ${CURVE_W} ${CURVE_H}`} className="w-full" preserveAspectRatio="none" role="img">
+    <div className={cls('dsh-cs-eq v2s-sim-eq', final >= capital ? 'v2s-up' : 'v2s-down')}>
+      <svg viewBox={`0 0 ${CURVE_W} ${CURVE_H}`} preserveAspectRatio="none" role="img" aria-label={t('simulator.equityCurve')}>
         {/* 初始本金基准线 / starting-capital baseline */}
-        <line
-          x1="0" y1={baselineY} x2={CURVE_W} y2={baselineY}
-          stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" strokeDasharray="4 4"
-          className="text-neutral-400"
-        />
-        <polyline
-          fill="none" stroke="currentColor" strokeWidth="2"
-          strokeLinecap="round" strokeLinejoin="round" points={line}
-          vectorEffect="non-scaling-stroke"
-        />
+        <line x1="0" y1={baselineY} x2={CURVE_W} y2={baselineY} className="dsh-cs-eq-base" vectorEffect="non-scaling-stroke" />
+        <path d={`${line}L${CURVE_W},${CURVE_H}L0,${CURVE_H}Z`} className="dsh-cs-eq-f" />
+        <path d={line} className="dsh-cs-eq-l" vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="mt-1 text-right text-xs text-neutral-500">
-        {t('simulator.baseline')}: ${fmtMoney(capital)}
-      </div>
+      <p className="num"><span /><span>{t('simulator.baseline')}: ${fmtMoney(capital)}</span></p>
     </div>
   )
 }
@@ -174,53 +141,56 @@ export default function SimulatorPage() {
   const safePage = Math.min(page, totalPages - 1)
   const pageTrades = trades.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE)
 
+  const dim = loading ? ' v2s-dim' : ''
+
   return (
-    <div>
-      <PageHead
-        as="h1"
-        title={t('simulator.title')}
-        badge={<span className="tag bg-warn/15 text-warn ring-1 ring-warn/30">{t('simulator.adminOnly')}</span>}
-        subtitle={t('simulator.subtitle')}
-      />
+    <div className="dsh dsh-cs v2s-sim">
+      <header className="dsh-cs-head">
+        <div>
+          <h1>{t('simulator.title')}<span className="v2s-tag">{t('simulator.adminOnly')}</span></h1>
+          <p>{t('simulator.subtitle')}</p>
+        </div>
+      </header>
 
       {/* 参数 / parameters */}
-      <section className="glass mb-5 p-5">
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <section className="dsh-tile v2s-sim-par">
+        <div className="v2s-sim-col">
           <CapitalField value={capital} onChange={setCapital} />
+          <div className="dsh-cs-nr">
+            <label id="sim-risk-label">{t('simulator.risk')}</label>
+            <b className="num v2s-sim-rv">{risk.toFixed(1)}%</b>
+          </div>
+          <LqSlider
+            className="dsh-cs-range"
+            min={0.1}
+            max={3}
+            step={0.1}
+            value={risk}
+            onChange={(v) => setRisk(Math.round(v * 10) / 10)}
+            aria-labelledby="sim-risk-label"
+            valueText={(v) => `${v.toFixed(1)}%`}
+          />
+        </div>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs text-neutral-500">
-              {t('simulator.risk')} · <b className="num text-prism-300">{risk.toFixed(1)}%</b>
-            </span>
-            <input
-              type="range"
-              min={0.1}
-              max={3}
-              step={0.1}
-              value={risk}
-              onChange={(e) => setRisk(parseFloat(e.target.value))}
-              className="w-full accent-prism-500"
-            />
-          </label>
-
-          <div className="flex flex-col gap-1.5">
-            <span id="sim-range-label" className="text-xs text-neutral-500">{t('simulator.range')}</span>
-            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="sim-range-label">
+        <div className="v2s-sim-col">
+          <div className="dsh-cs-fld">
+            <span id="sim-range-label">{t('simulator.range')}</span>
+            <div className="dsh-sgm" role="group" aria-labelledby="sim-range-label">
               {DAYS_OPTIONS.map((d) => (
-                <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)} className={segBtn(days === d)}>
+                <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
                   {t(`simulator.days${d}`)}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <span id="sim-mode-label" className="text-xs text-neutral-500">{t('simulator.mode')}</span>
-            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="sim-mode-label">
-              <button type="button" aria-pressed={mode === 'compound'} onClick={() => setMode('compound')} className={segBtn(mode === 'compound')}>
+          <div className="dsh-cs-fld">
+            <span id="sim-mode-label">{t('simulator.mode')}</span>
+            <div className="dsh-sgm" role="group" aria-labelledby="sim-mode-label">
+              <button type="button" aria-pressed={mode === 'compound'} onClick={() => setMode('compound')}>
                 {t('simulator.modeCompound')}
               </button>
-              <button type="button" aria-pressed={mode === 'flat'} onClick={() => setMode('flat')} className={segBtn(mode === 'flat')}>
+              <button type="button" aria-pressed={mode === 'flat'} onClick={() => setMode('flat')}>
                 {t('simulator.modeFlat')}
               </button>
             </div>
@@ -229,129 +199,99 @@ export default function SimulatorPage() {
       </section>
 
       {error ? (
-        <div className="glass mb-5 p-6 text-center text-sm text-down">{error}</div>
+        <div className="dsh-cs-note dsh-bad" role="alert"><p>{error}</p></div>
       ) : loading && !data ? (
-        <div className="flex flex-col gap-3 py-4">
-          <SkeletonLine width="60%" height={16} />
-          <SkeletonLine />
-          <SkeletonLine width="85%" />
-          <SkeletonLine width="70%" />
-        </div>
+        <section className="dsh-tile dsh-cs-run" aria-busy="true">
+          <div className="dsh-cs-scan"><i /></div>
+          <p>{t('common.loading')}</p>
+        </section>
       ) : summary && trades.length === 0 ? (
-        <div className="glass mb-5 p-8 text-center text-sm text-neutral-500">{t('simulator.noData')}</div>
+        <section className="dsh-tile dsh-cs-empty"><p>{t('simulator.noData')}</p></section>
       ) : summary ? (
         <>
           {/* 净值归零横幅 / wipeout banner */}
           {summary.busted && (
-            <div className="mb-5 rounded-lg border border-down/30 bg-down/10 p-3.5 text-sm text-down">
-              {t('simulator.busted')}
-            </div>
+            <div className="dsh-cs-note dsh-bad" role="alert"><p>{t('simulator.busted')}</p></div>
           )}
 
-          {/* 汇总 / summary */}
-          <section className={`glass mb-5 p-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              <div className="rounded-lg bg-white/[0.03] px-3 py-2.5">
-                <div className="text-xs text-neutral-500">{t('simulator.finalEquity')}</div>
-                <div className="num mt-1 text-xl font-bold text-neutral-100">${fmtMoney(summary.finalEquity)}</div>
-              </div>
-              <div className="rounded-lg bg-white/[0.03] px-3 py-2.5">
-                <div className="text-xs text-neutral-500">{t('simulator.returnPct')}</div>
-                <div className={`num mt-1 text-xl font-bold ${summary.returnPct >= 0 ? 'text-up' : 'text-down'}`}>
+          {/* 汇总 + 净值曲线 / summary + equity curve */}
+          <section className={`dsh-tile v2s-sim-sum${dim}`}>
+            {/* 最大回撤与最长连亏永远红色、字号与收益同级——敢把这两个数字
+                摆在跟收益一样显眼的位置，正是这一页的意义所在，不许弱化。
+                Max drawdown and longest losing streak are always red and as
+                prominent as the return — showing them at equal weight is the
+                entire point of this page. Never de-emphasize them. */}
+            <dl className="dsh-cs-m6 num">
+              <div><dt>{t('simulator.finalEquity')}</dt><dd>${fmtMoney(summary.finalEquity)}</dd></div>
+              <div>
+                <dt>{t('simulator.returnPct')}</dt>
+                <dd className={summary.returnPct >= 0 ? 'dsh-is-up' : 'dsh-is-down'}>
                   {summary.returnPct >= 0 ? '+' : ''}{summary.returnPct.toFixed(2)}%
-                </div>
+                </dd>
               </div>
-              {/* 最大回撤与最长连亏永远红色、字号与收益同级——敢把这两个数字
-                  摆在跟收益一样显眼的位置，正是这一页的意义所在，不许弱化。
-                  Max drawdown and longest losing streak are always red and as
-                  prominent as the return — showing them at equal weight is the
-                  entire point of this page. Never de-emphasize them. */}
-              <div className="rounded-lg bg-white/[0.03] px-3 py-2.5">
-                <div className="text-xs text-neutral-500">{t('simulator.maxDrawdown')}</div>
-                <div className="num mt-1 text-xl font-bold text-down">-{summary.maxDrawdownPct.toFixed(2)}%</div>
-              </div>
-              <div className="rounded-lg bg-white/[0.03] px-3 py-2.5">
-                <div className="text-xs text-neutral-500">{t('simulator.maxLossStreak')}</div>
-                <div className="num mt-1 text-xl font-bold text-down">{summary.maxLossStreak}</div>
-              </div>
-              <div className="rounded-lg bg-white/[0.03] px-3 py-2.5">
-                <div className="text-xs text-neutral-500">{t('simulator.winRate')}</div>
-                <div className="num mt-1 text-xl font-bold text-neutral-100">
+              <div><dt>{t('simulator.maxDrawdown')}</dt><dd className="dsh-is-down">-{summary.maxDrawdownPct.toFixed(2)}%</dd></div>
+              <div><dt>{t('simulator.maxLossStreak')}</dt><dd className="dsh-is-down">{summary.maxLossStreak}</dd></div>
+              <div>
+                <dt>{t('simulator.winRate')}</dt>
+                <dd>
                   {summary.winRate == null ? EMPTY : `${Math.round(summary.winRate * 100)}%`}
-                  <span className="ml-1.5 text-xs font-normal text-neutral-500">
-                    {summary.wins}/{summary.wins + summary.losses}
-                  </span>
-                </div>
+                  <i>{summary.wins}/{summary.wins + summary.losses}</i>
+                </dd>
               </div>
-              <div className="rounded-lg bg-white/[0.03] px-3 py-2.5">
-                <div className="text-xs text-neutral-500">{t('simulator.avgRr')}</div>
-                <div className="num mt-1 text-xl font-bold text-neutral-100">
-                  {summary.avgRr == null ? EMPTY : `${summary.avgRr.toFixed(2)}R`}
-                </div>
-              </div>
-            </div>
+              <div><dt>{t('simulator.avgRr')}</dt><dd>{summary.avgRr == null ? EMPTY : `${summary.avgRr.toFixed(2)}R`}</dd></div>
+            </dl>
             {summary.skipped > 0 && (
-              <p className="mt-3 text-xs text-neutral-500">{t('simulator.skipped', { n: summary.skipped })}</p>
+              <p className="dsh-cs-hint">{t('simulator.skipped', { n: summary.skipped })}</p>
             )}
           </section>
 
           {/* 净值曲线 / equity curve */}
-          <section className={`glass mb-5 p-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-            <h3 className="mb-3 font-display text-lg font-semibold text-neutral-100">{t('simulator.equityCurve')}</h3>
+          <section className={`dsh-tile v2s-sim-curve${dim}`}>
+            <header className="dsh-tile-h"><h2>{t('simulator.equityCurve')}</h2></header>
             <EquityCurve points={data!.points} capital={capital} />
           </section>
 
           {/* 逐单明细 / trade-by-trade detail */}
-          <section className={`glass mb-5 p-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-            <h3 className="font-display text-lg font-semibold text-neutral-100">{t('simulator.trades')}</h3>
+          <section className={`dsh-tile v2s-sim-trades${dim}`}>
+            <header className="dsh-tile-h"><h2>{t('simulator.trades')}</h2></header>
 
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-white/10 text-left text-xs text-neutral-500">
-                    <th className="px-3 py-2 font-medium">{t('orders.colTime')}</th>
-                    <th className="px-3 py-2 font-medium">{t('orders.colSymbol')}</th>
-                    <th className="px-3 py-2 font-medium">{t('orders.colSide')}</th>
-                    <th className="px-3 py-2 font-medium">{t('simulator.result')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('simulator.tradeRr')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('simulator.tradePnl')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('simulator.equityAfter')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pageTrades.map((tr) => (
-                    <tr key={tr.id} className="border-b border-white/5">
-                      <td className="whitespace-nowrap px-3 py-2 text-neutral-400">{fmtTime(tr.createdAt)}</td>
-                      <td className="px-3 py-2 font-mono text-neutral-100">{displaySymbol(tr.symbol)}</td>
-                      <td className="px-3 py-2">
-                        <span className={`tag ${tr.side === 'BUY' ? 'bg-up/15 text-up' : 'bg-down/15 text-down'}`}>
-                          {tr.side === 'BUY' ? t('common.buy') : t('common.sell')}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className={`tag ${tr.result === 'HIT_TP' ? 'bg-up/15 text-up' : 'bg-down/15 text-down'}`}>
-                          {t(`winrate.${tr.result === 'HIT_TP' ? 'hitTp' : 'hitSl'}`)}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-neutral-300">{tr.rr.toFixed(2)}R</td>
-                      <td className={`px-3 py-2 text-right font-mono font-semibold ${tr.pnlPct >= 0 ? 'text-up' : 'text-down'}`}>
-                        {tr.pnlPct >= 0 ? '+' : ''}{tr.pnlPct.toFixed(2)}%
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-neutral-200">${fmtMoney(tr.equityAfter)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="dsh-cs-tb v2s-sim-tb num" role="table" aria-label={t('simulator.trades')}>
+              <div className="dsh-h" role="row">
+                <span role="columnheader">{t('orders.colTime')}</span>
+                <span role="columnheader">{t('orders.colSymbol')}</span>
+                <span role="columnheader">{t('orders.colSide')}</span>
+                <span role="columnheader">{t('simulator.result')}</span>
+                <span role="columnheader">{t('simulator.tradeRr')}</span>
+                <span role="columnheader">{t('simulator.tradePnl')}</span>
+                <span role="columnheader">{t('simulator.equityAfter')}</span>
+              </div>
+              {pageTrades.map((tr) => (
+                <div key={tr.id} role="row">
+                  <span role="cell" className="v2s-sim-t">{fmtTime(tr.createdAt)}</span>
+                  <span role="cell" className="v2s-sim-sym">{displaySymbol(tr.symbol)}</span>
+                  <span role="cell">
+                    <span className={cls('dsh-side', tr.side === 'BUY' ? 'dsh-up' : 'dsh-down')}>
+                      {tr.side === 'BUY' ? t('common.buy') : t('common.sell')}
+                    </span>
+                  </span>
+                  <span role="cell" className={tr.result === 'HIT_TP' ? 'dsh-is-up' : 'dsh-is-down'}>
+                    {t(`winrate.${tr.result === 'HIT_TP' ? 'hitTp' : 'hitSl'}`)}
+                  </span>
+                  <span role="cell">{tr.rr.toFixed(2)}R</span>
+                  <span role="cell" className={tr.pnlPct >= 0 ? 'dsh-is-up' : 'dsh-is-down'}>
+                    {tr.pnlPct >= 0 ? '+' : ''}{tr.pnlPct.toFixed(2)}%
+                  </span>
+                  <span role="cell">${fmtMoney(tr.equityAfter)}</span>
+                </div>
+              ))}
             </div>
 
             {totalPages > 1 && (
-              <Pager
-                page={safePage}
-                totalPages={totalPages}
-                total={trades.length}
-                onPrev={() => setPage((p) => Math.max(0, p - 1))}
-                onNext={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              />
+              <div className="dsh-cs-pg">
+                <button type="button" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={safePage === 0} aria-label={t('common.prevPage')}><Ic n="left" /></button>
+                <span className="num">{t('orders.pageInfo', { page: safePage + 1, totalPages, total: trades.length })}</span>
+                <button type="button" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={safePage + 1 >= totalPages} aria-label={t('common.nextPage')}><Ic n="right" /></button>
+              </div>
             )}
           </section>
         </>
@@ -359,7 +299,7 @@ export default function SimulatorPage() {
 
       {/* 合规免责：这条不适用"小字免责"惯例，必须清晰可读。
           Compliance disclaimer: exempt from the fine-print habit — must stay legible. */}
-      <p className="text-xs leading-relaxed text-neutral-500">{t('simulator.disclaimer')}</p>
+      <p className="v2s-disc">{t('simulator.disclaimer')}</p>
     </div>
   )
 }

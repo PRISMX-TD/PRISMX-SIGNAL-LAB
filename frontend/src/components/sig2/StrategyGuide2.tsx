@@ -27,14 +27,26 @@ import { effectiveStatus } from '../signals/SignalView'
 import { resolveWinratePick } from '../winrate/useWinratePick'
 import { pick } from '../strategyGuide'
 
-/* ───────── 数据：一次拉取，列表、详情、页签上的条数共用 / one fetch, shared ───────── */
+/* ───────── 数据：列表、详情、页签上的条数共用 / shared by list, detail and tab count ───────── */
 
+// 先给缓存、再重拉（stale-while-revalidate）：每次挂载（进信号页、切到「策略介绍」、打开详情）
+// 都立刻显示上次拿到的列表，同时在后台重拉一次，后台新发布的策略不用整页刷新就会出现。
+// 同一时刻多处挂载共用一个请求（inflight）；拉到新列表后通知所有正挂着的使用方。
+// Stale-while-revalidate: every mount shows the cached list at once and refetches in the
+// background, so newly published strategies appear without a full reload. Simultaneous mounts
+// share one request (inflight); a fresh list is pushed to every mounted user.
 let cache: PlatformStrategy[] | null = null
 let inflight: Promise<PlatformStrategy[]> | null = null
+const subs = new Set<(x: PlatformStrategy[]) => void>()
 function loadGuides(): Promise<PlatformStrategy[]> {
   if (!inflight) {
     inflight = signalApi.platformStrategies()
-      .then((r) => { cache = [...r.items].sort((a, b) => a.order - b.order); return cache })
+      .then((r) => {
+        const next = [...r.items].sort((a, b) => a.order - b.order)
+        cache = next
+        subs.forEach((f) => f(next))
+        return next
+      })
       .finally(() => { inflight = null })
   }
   return inflight
@@ -44,10 +56,14 @@ export function useGuides() {
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
-    loadGuides().then((x) => { if (alive) setItems(x) }).catch((e: unknown) => {
+    const onFresh = (x: PlatformStrategy[]) => { if (alive) { setItems(x); setError(null) } }
+    subs.add(onFresh)
+    loadGuides().catch((e: unknown) => {
+      // 重拉失败时手上的缓存照常显示；没有缓存才落成空列表 + 原因
+      // A failed refetch keeps showing the cache; only with nothing cached does it fall back to empty + reason
       if (alive) { setError(localizeApiError(e instanceof Error ? e.message : String(e))); setItems((v) => v ?? []) }
     })
-    return () => { alive = false }
+    return () => { alive = false; subs.delete(onFresh) }
   }, [])
   return { items, error }
 }

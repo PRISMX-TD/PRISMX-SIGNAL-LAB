@@ -137,20 +137,22 @@ export default function CompetitionNavBadge({ preset }: { preset?: BadgeData | n
 
   return (
     <>
-      {/* 电脑（xl+）：两行大徽标，带呼吸灯与完整状态词。
-          Desktop (xl+): the full two-line badge with dot and status line. */}
-      <Link to={to} className={`cmp-navlive is-${kind} hidden xl:inline-flex`} aria-label={label} title={label}>
-        <span className="cmp-navlive-top" aria-hidden>
-          <i className="cmp-navlive-dot" />
-          <b>{word}</b>
-        </span>
-        <span className="cmp-navlive-sub" aria-hidden>{sub}</span>
+      {/* 电脑（xl+）：完整徽标，带呼吸灯与完整状态词。
+          Desktop (xl+): the full badge with dot and status line. */}
+      {/* 2.0（v2-r-bits.css 的 .v2b-nl）：顶栏同款玻璃胶囊，圆点 + LIVE / JOIN + 状态词排一行；
+          进行中圆点用绿（真实在跑的状态，同仪表盘的连接灯），报名中用紫（邀请你去做的事）。
+          2.0: a glass pill like the rest of the top bar — dot, LIVE / JOIN and the status in one row;
+          green dot while running (a real live state, like the dashboard's lamp), violet while sign-up is open. */}
+      <Link to={to} className={`v2b-nl gl is-${kind} hidden xl:inline-flex`} aria-label={label} title={label}>
+        <i className="v2b-nl-dot" aria-hidden />
+        <b aria-hidden>{word}</b>
+        <span className="v2b-nl-sub" aria-hidden>{sub}</span>
       </Link>
       {/* 手机 / App（< lg）：同结构的迷你版，下行只放一个短状态词。
           Phone / App (< lg): the mini variant, one short status word below. */}
-      <Link to={to} className={`cmp-navlive is-${kind} is-mini inline-flex lg:hidden`} aria-label={label}>
-        <span className="cmp-navlive-top" aria-hidden><b>{word}</b></span>
-        <span className="cmp-navlive-sub" aria-hidden>{subShort}</span>
+      <Link to={to} className={`v2b-nl gl is-${kind} is-mini inline-flex lg:hidden`} aria-label={label}>
+        <b aria-hidden>{word}</b>
+        <span className="v2b-nl-sub" aria-hidden>{subShort}</span>
       </Link>
     </>
   )

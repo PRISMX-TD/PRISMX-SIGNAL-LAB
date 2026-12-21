@@ -453,8 +453,8 @@ function RestartModal({ kind, budget, onClose, onDone }: {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-overlay flex items-center justify-center scrim p-6" onClick={() => { if (!busy) onClose() }}>
-      <div ref={sheetRef} className="glass-card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}
+    <div className="v2ad-scrim fixed inset-0 z-overlay flex items-center justify-center scrim p-6" onClick={() => { if (!busy) onClose() }}>
+      <div ref={sheetRef} className="dsh v2ad v2ad-dlg w-full max-w-sm" onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <h3 id={titleId} className="text-lg font-bold text-white">{t(`admin.health.actions.${kind}Title`)}</h3>
         <p className="mt-3 text-sm leading-relaxed text-neutral-300">{t(`admin.health.actions.${kind}Message`)}</p>

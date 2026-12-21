@@ -531,7 +531,7 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
               </ol>
             </div>
             {/* 出入金计分说明，本金门槛取本场的 gates（单场可以覆盖全局）/ cash-flow explainer; this competition's own gates */}
-            <div><CashflowRules minBaselineUsd={detail.board.gates.minBaselineUsd} maxBaselineUsd={detail.board.gates.maxBaselineUsd} variant="competition" /></div>
+            <div><CashflowRules minBaselineUsd={detail.board.gates.minBaselineUsd} maxBaselineUsd={detail.board.gates.maxBaselineUsd} variant="competition" plain /></div>
           </div>
         </section>
       </div>

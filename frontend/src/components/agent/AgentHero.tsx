@@ -23,9 +23,11 @@ import { useAuth } from '../../store/auth'
 import { LOGO_SRC, LOGO_SRCSET } from '../Logo'
 import { SkeletonLine } from '../Skeleton'
 import type { AgentLink, AgentTeam } from '../../api/types'
+import { isCalm } from '../../utils/calm'
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// 2.0：动不动听账户偏好（html.lq-calm），不看系统的「减少动态效果」。
+// 2.0: motion follows the account preference (html.lq-calm), not the OS reduced-motion setting.
+const prefersReducedMotion = isCalm
 
 const fmtCount = (n: number) => n.toLocaleString('en-US')
 

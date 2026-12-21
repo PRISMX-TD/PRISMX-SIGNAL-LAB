@@ -99,12 +99,14 @@ export default function PlanDialog<U extends AgentLinkUser>({
     // backdrop (meaning "cancel") would reach the overlay's onClick and dismiss
     // the whole PlanDialog with it.
     <>
+    // 2.0（12-21）：皮换成液态玻璃弹窗（v2g-dlg，styles/v2-r-agent.css）；焦点、返回键、遮罩的行为照旧。
+    // 2.0 (12-21): a liquid-glass skin (v2g-dlg in styles/v2-r-agent.css); focus, back gesture and scrim behave as before.
     <div
-      className="fixed inset-0 z-overlay flex items-center justify-center scrim p-6"
+      className="v2g-scrim fixed inset-0 z-overlay flex items-center justify-center scrim p-6"
       onClick={onClose}
     >
-      <div ref={dlgRef} className="glass-card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-        <h3 id={titleId} className="font-display text-base text-neutral-100">{t('agent.plan.title')}</h3>
+      <div ref={dlgRef} className="dsh v2g-dlg w-full max-w-sm" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+        <h3 id={titleId} className="v2g-dlg-title">{t('agent.plan.title')}</h3>
         <p className="num mt-1 break-all text-xs text-neutral-400">{user.email}</p>
         {/* FREE 没有到期日可言，别把「不限期」那句套上去——那是给管理员手动开的
             不限期 PRO 用的，套在免费用户身上会读成"他是永久会员"。
@@ -131,7 +133,7 @@ export default function PlanDialog<U extends AgentLinkUser>({
               key={days}
               type="button"
               disabled={busy}
-              className="btn-ghost py-2 text-xs disabled:opacity-40"
+              className="dsh-tbtn v2g-dlg-opt"
               onClick={() => void submit({ email: user.email, action: 'extend', days })}
             >
               {t('agent.plan.days', { days })}
@@ -144,12 +146,12 @@ export default function PlanDialog<U extends AgentLinkUser>({
           <button
             type="button"
             disabled={busy || user.plan !== 'PRO'}
-            className="text-xs text-down disabled:opacity-40"
+            className="v2g-dlg-danger text-xs text-down disabled:opacity-40"
             onClick={() => setConfirmDowngrade(true)}
           >
             {t('agent.plan.downgrade')}
           </button>
-          <button type="button" className="btn-ghost px-3 py-1.5 text-xs" onClick={onClose} disabled={busy}>
+          <button type="button" className="dsh-tbtn dsh-sm v2g-dlg-close" onClick={onClose} disabled={busy}>
             {t('common.close')}
           </button>
         </div>
