@@ -980,8 +980,8 @@ export default function UsersPanel({
           Bulk dock: floats at the bottom once ≥1 user is ticked, reachable wherever you scroll. */}
       {selectedIds.size > 0 &&
         createPortal(
-          <div data-fd-plain className="adm-dock-layer">
-            <div className="adm-dock" role="region" aria-label={t('admin.bulkSelected', { n: selectedIds.size })}>
+          <div data-fd-plain className="dsh v2ad adm-dock-layer">
+            <div className="adm-dock v2ad-dock" role="region" aria-label={t('admin.bulkSelected', { n: selectedIds.size })}>
               <div className="adm-dock-count">
                 {t('admin.console.selectedPre') && <span>{t('admin.console.selectedPre')}</span>}
                 <span className="num">{selectedIds.size}</span>

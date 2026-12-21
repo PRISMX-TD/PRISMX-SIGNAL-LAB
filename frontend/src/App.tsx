@@ -107,7 +107,8 @@ function lazyPage<P extends object>(
 // after login are covered by the warm-up/prefetch below, so Layout and the page load
 // in parallel rather than one after the other.
 const Layout = lazyPage(() => import('./components/Layout'), 'Layout', { core: true })
-const LandingPage = lazyPage(() => import('./pages/LandingPage'), 'LandingPage', { core: true })
+// 2.0 首页（游客预览关着时的 / 与 /en，以及 /intro）/ 2.0 home for / and /en while the guest preview is off, and /intro
+const HomePage = lazyPage(() => import('./pages/HomePage'), 'HomePage', { core: true })
 // 游客预览：不是 core——它复用仪表盘卡片，要连同 more 半边的文案一起加载。
 // Guest preview: not core — it reuses dashboard cards, so the "more" locale half loads with it.
 const GuestPreview = lazyPage(() => import('./guest/GuestPreview'), 'GuestPreview')
@@ -163,7 +164,7 @@ type HasPreload = { preload: () => Promise<void> }
 // Prerendered public pages → their components; main.tsx awaits the matching
 // preload before the first render (see lazyPage) so Suspense can't blank them.
 const PUBLIC_PAGE_COMPONENTS: Record<PageId, HasPreload> = {
-  home: LandingPage,
+  home: HomePage,
   terms: LegalPage,
   privacy: LegalPage,
   risk: LegalPage,
@@ -264,14 +265,16 @@ export function bootPreload(pathname: string): Promise<void> {
     return resolveHomeMode()
       .then((m) => {
         if (m === 'landing') releaseHomeHold()
-        return m === 'preview' ? GuestPreview.preload() : LandingPage.preload()
+        return m === 'preview' ? GuestPreview.preload() : HomePage.preload()
       })
       .catch(() => {})
   }
   // 已登录用户打开首页只是个跳板（Home 立刻重定向 /dashboard），不必等落地页。
   // For a signed-in user the home page is only a redirect to /dashboard.
   if (pub && !(pub.page.id === 'home' && authed)) {
-    return PUBLIC_PAGE_COMPONENTS[pub.page.id].preload().catch(() => {})
+    // /intro 也算 home，12-21 起同样是 2.0 首页 / /intro also counts as home and shows the 2.0 home page too
+    const comp = PUBLIC_PAGE_COMPONENTS[pub.page.id]
+    return comp.preload().catch(() => {})
   }
   if (authed) {
     const target = pub ? '/dashboard' : pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
@@ -431,7 +434,7 @@ function Home() {
   const fallBack = useCallback(() => { demoteToLanding(); setMode('landing') }, [])
   if (isAuthed) return <Navigate to="/dashboard" replace />
   if (!mode) return null
-  return mode === 'preview' ? <GuestPreview onUnavailable={fallBack} /> : <LandingPage />
+  return mode === 'preview' ? <GuestPreview onUnavailable={fallBack} /> : <HomePage />
 }
 
 // 懒加载页面切换时的占位（样式与页面 loading 一致）/ suspense fallback
@@ -550,8 +553,10 @@ export default function App() {
           <Routes>
             <Route path="/" element={<PublicShell lang="zh" page="home"><Home /></PublicShell>} />
             <Route path="/en" element={<PublicShell lang="en" page="home"><Home /></PublicShell>} />
-            <Route path="/intro" element={<PublicShell lang="zh" page="home"><LandingPage /></PublicShell>} />
-            <Route path="/en/intro" element={<PublicShell lang="en" page="home"><LandingPage /></PublicShell>} />
+            {/* /intro：游客预览开着时「了解更多」去的地方。12-21 起换成 2.0 新首页（旧落地页 LandingPage 不再用）
+                /intro: where the guest preview's "Learn more" goes; from 12-21 it shows the 2.0 home page instead of the old LandingPage */}
+            <Route path="/intro" element={<PublicShell lang="zh" page="home"><HomePage /></PublicShell>} />
+            <Route path="/en/intro" element={<PublicShell lang="en" page="home"><HomePage /></PublicShell>} />
             <Route path="/login" element={<LoginPage />} />
             {/* 找回密码：两条路径同一个组件，按 ?token= 切换阶段（见该页顶部说明）。
                 必须在 Protected 之外——来这里的人正是登不进去的那批。

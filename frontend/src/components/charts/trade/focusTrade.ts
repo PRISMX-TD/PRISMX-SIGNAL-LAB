@@ -19,6 +19,13 @@ export interface FocusTrade {
   t2: number | null
   p2: number | null
   profit: number | null
+  /** 止损 / 止盈价（交易历史带过来；报告、旧存档没有）/ stop loss and take profit (from history; reports and old archives have none) */
+  sl?: number | null
+  tp?: number | null
+  /** 交易历史点「回放这一单」过来：跳到这一单后直接开始回放 / from history "replay this trade": start the replay right after the jump */
+  autoReplay?: boolean
+  /** 手数（交易历史带过来）/ lots (from history) */
+  volume?: number | null
 }
 
 export interface TradeRefLike {
@@ -30,6 +37,9 @@ export interface TradeRefLike {
   closePrice?: number | null
   profit: number
   unrealized?: boolean
+  sl?: number | null
+  tp?: number | null
+  volume?: number | null
 }
 
 const sec = (iso: string | null | undefined): number | null => {
@@ -55,6 +65,9 @@ export function focusFromRef(x: TradeRefLike): FocusTrade | null {
     t2: open ? null : sec(x.closeAt),
     p2: open ? null : price(x.closePrice),
     profit: Number.isFinite(x.profit) ? x.profit : null,
+    sl: price(x.sl),
+    tp: price(x.tp),
+    volume: price(x.volume),
   }
 }
 
@@ -113,5 +126,9 @@ export function readFocusState(state: unknown): FocusTrade | null {
     t2: num(f.t2),
     p2: price(num(f.p2)),
     profit: num(f.profit),
+    sl: price(num(f.sl)),
+    tp: price(num(f.tp)),
+    ...(f.autoReplay === true ? { autoReplay: true } : {}),
+    volume: price(num(f.volume)),
   }
 }

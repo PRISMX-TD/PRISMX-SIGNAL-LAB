@@ -8,6 +8,8 @@
 // mostly from these apps, so the login page hides the Google button here and points to a real
 // browser. Our own Android app (Capacitor) also carries `; wv)` but has a native Credential
 // Manager bridge and is excluded — same probe as store/netQuality.ts.
+import { ORIGIN } from '../seo/meta'
+
 const IN_APP_UA = /FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|\bLine\/|; wv\)/
 
 export function isInAppBrowserUA(ua: string | null | undefined): boolean {
@@ -27,4 +29,15 @@ export function isNativeApp(): boolean {
 export function isInAppBrowser(): boolean {
   if (typeof navigator === 'undefined' || isNativeApp()) return false
   return isInAppBrowserUA(navigator.userAgent)
+}
+
+// 带 target="_blank" 的站内链接在 App 里不会新开窗口：Capacitor 的 WebView 不开多窗口，同站地址
+// 就在 App 自己的 WebView 里整页换掉（填了一半的表单没了）；站外地址才交给系统浏览器。
+// 所以在 App 里把站内路径补成正式站的完整地址，让它和其他外链一样去系统浏览器打开。
+// Same-site links with target="_blank" don't open a new window in the App: Capacitor's WebView has no
+// multi-window support, so a same-origin URL replaces the App's own page (losing a half-filled form);
+// only off-site URLs go to the system browser. In the App, a site path becomes the public site's full
+// URL so it opens in the system browser like every other external link.
+export function newTabHref(path: string): string {
+  return isNativeApp() && path.startsWith('/') && !path.startsWith('//') ? ORIGIN + path : path
 }

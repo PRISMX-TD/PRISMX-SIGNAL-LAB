@@ -1,0 +1,226 @@
+/* 2.0 restyle (12-21): strat */
+/* 历史信号回放（/simulator）与升级 PRO（/upgrade）换成 2.0：黑底、玻璃色块、紫色只给选中和主操作，绿红只表示盈亏。
+   回放页复用自定义策略回测的那套类（dsh-cs-*，见 v2-misc.css），这里只补差异。
+   Signal replay and Upgrade in 2.0. The replay page reuses the custom-strategy backtest classes (dsh-cs-*, v2-misc.css);
+   only the differences live here. Motion is skipped under html.lq-calm. */
+
+/* ───────── 公用 / shared ───────── */
+.v2s-vi { color: var(--violet-hi); }
+.v2s-c { text-align: center; }
+.v2s-l { text-align: left; }
+.v2s-break { overflow-wrap: anywhere; }
+.v2s-ic { display: block; width: 14px; height: 14px; }
+.v2s-ic.v2s-sm { width: 12px; height: 12px; }
+.v2s-tag { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--warn-wash); color: var(--warn); font-size: 12px; font-weight: 500; letter-spacing: 0; white-space: nowrap; align-self: center; }
+.v2s-disc { margin-top: 22px; font-size: 13px; line-height: 1.65; color: var(--ink-2); }
+.v2s-in { animation: v2s-in 0.42s var(--ease-out) both; }
+@keyframes v2s-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* ───────── 历史信号回放 / simulator ───────── */
+.v2s-sim .dsh-tile + .dsh-tile, .v2s-sim .dsh-tile + .dsh-cs-note, .v2s-sim .dsh-cs-note + .dsh-tile { margin-top: 16px; }
+.v2s-sim .dsh-cs-head h1 { flex-wrap: wrap; row-gap: 6px; }
+.v2s-sim-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; }
+.v2s-sim-par .dsh-cs-nr:first-child { margin-top: 0; }
+.v2s-sim-par .dsh-cs-fld:last-child { margin-bottom: 0; }
+.v2s-sim-rv { font-size: 15px; font-weight: 500; color: var(--violet-hi); }
+.v2s-sim-par .dsh-cs-range { margin-top: 6px; }
+.v2s-sim .dsh-cs-m6 { margin-top: 0; }
+.v2s-sim .dsh-cs-hint { margin-top: 16px; }
+.v2s-sim-eq { margin-top: 0; }
+.v2s-sim-eq p { justify-content: flex-end; }
+.v2s-sim-eq.v2s-up .dsh-cs-eq-l { stroke: var(--up); }
+.v2s-sim-eq.v2s-up .dsh-cs-eq-f { fill: var(--up-wash); opacity: 0.6; }
+.v2s-sim-eq.v2s-down .dsh-cs-eq-l { stroke: var(--down); }
+.v2s-sim-eq.v2s-down .dsh-cs-eq-f { fill: var(--down-wash); opacity: 0.6; }
+.v2s-sim .v2s-sim-tb { margin-top: 4px; }
+.v2s-sim .v2s-sim-tb > div { grid-template-columns: minmax(128px, 1.4fr) minmax(70px, 0.9fr) 0.7fr 0.9fr 0.7fr 0.9fr 1fr; }
+.v2s-sim .v2s-sim-tb > div > :nth-child(n+4) { text-align: left; }
+.v2s-sim .v2s-sim-tb > div > :nth-child(n+5) { text-align: right; }
+.v2s-sim-t { color: var(--ink-2); }
+.v2s-sim-sym { font-weight: 500; }
+.v2s-sim .v2s-dim { opacity: 0.6; transition: opacity 0.2s; }
+.v2s-sim .dsh-tile { transition: opacity 0.2s; }
+
+/* ───────── 升级 PRO / upgrade ───────── */
+.v2s-up { max-width: 960px; margin: 0 auto; padding-bottom: 48px; }
+.v2s-up .dsh-tbtn.dsh-go { background: var(--violet); color: #fff; }
+.v2s-up .dsh-tbtn.dsh-go:hover:not(:disabled) { background: #6b38f6; }
+.v2s-up .dsh-tbtn.dsh-line { background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.v2s-up .dsh-tbtn.dsh-line:hover:not(:disabled) { background: var(--tile-2); }
+.v2s-up .dsh-tbtn.v2s-bad { color: var(--down); }
+.v2s-up .dsh-tbtn:disabled { opacity: 0.55; }
+.v2s-up-wide { width: 100%; height: 48px; font-size: 15px; }
+.v2s-up-btn { height: 46px; padding: 0 26px; margin-top: 22px; font-size: 15px; }
+
+.v2s-up-head { max-width: 640px; margin: 14px 0 26px; }
+.v2s-up-head h1 { font-size: 34px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; }
+.v2s-up-head p { margin-top: 8px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+.v2s-up-head.v2s-c { margin-left: auto; margin-right: auto; }
+
+.v2s-up-sale { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 440px; margin: 0 auto 18px; padding: 12px 22px; border-radius: 22px; background: var(--violet-wash); text-align: center; }
+.v2s-up-sale b { font-size: 17px; font-weight: 500; color: #d9d3ff; }
+.v2s-up-sale small { font-size: 12px; color: var(--ink-2); }
+
+.v2s-up-cycle { display: flex; justify-content: center; margin: 6px 0 20px; }
+.v2s-up-cycle .dsh-sgm button { display: inline-flex; align-items: center; }
+.v2s-up-off { margin-left: 7px; font-size: 12px; font-weight: 500; color: var(--violet-hi); }
+
+.v2s-up-trial { max-width: 460px; margin: 0 auto 18px; text-align: center; }
+.v2s-up-trial h3 { font-size: 18px; font-weight: 500; }
+.v2s-up-trial > p { margin-top: 6px; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.v2s-up-trial .dsh-tbtn { margin-top: 18px; }
+.v2s-up-verify { margin-top: 16px; text-align: left; }
+.v2s-up-err { margin-top: 10px; font-size: 13px; color: var(--down); }
+.v2s-up-ok.dsh-tile { max-width: 460px; margin: 0 auto 18px; padding: 16px 22px; border-radius: 22px; text-align: center; font-weight: 500; color: var(--up); }
+.v2s-up-broker { max-width: 860px; margin: 0 auto 18px; }
+
+.v2s-up-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 860px; margin: 0 auto; }
+.v2s-up-card { display: flex; flex-direction: column; padding: 28px 28px 30px; border-radius: 28px; background: var(--tile); min-width: 0; }
+.v2s-up-card-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.v2s-up-card-h h2 { font-size: 18px; font-weight: 500; }
+.v2s-up-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--tile-3); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.v2s-up-price { min-height: 78px; margin-top: 16px; padding-bottom: 20px; box-shadow: 0 1px 0 var(--hair); }
+.v2s-up-price p { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.v2s-up-price b { font-size: 46px; line-height: 1; font-weight: 500; letter-spacing: -0.035em; }
+.v2s-up-price s { font-size: 18px; color: rgba(255, 255, 255, 0.6); text-decoration-color: rgba(255, 255, 255, 0.45); }
+.v2s-up-price p > span { font-size: 14px; color: var(--ink-2); }
+.v2s-up-price small { display: block; margin-top: 8px; font-size: 14px; color: var(--ink-2); }
+.v2s-up-feats { display: grid; row-gap: 12px; margin-top: 20px; }
+.v2s-up-feats li { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 1.5; }
+.v2s-up-feats b { font-weight: 500; color: var(--ink); }
+.v2s-up-feats em { font-style: normal; color: var(--ink-2); }
+.v2s-up-feats li.v2s-no { color: var(--ink-3); }
+.v2s-up-dot { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--tile-3); color: var(--ink-3); font-size: 13px; line-height: 1; }
+/* PRO 卡：同落地页定价（dsh-hpr-p）的深紫底 + 紫细线，不发光；卡内只用白的不同透明度
+   PRO card: the landing pricing material (deep violet + violet hairline), no glow; text in steps of white */
+.v2s-up-pro { background: linear-gradient(180deg, #1e1c29, #131218 58%); box-shadow: inset 0 0 0 1px rgba(146, 132, 255, 0.36); }
+.v2s-up-pro .v2s-up-pill { background: rgba(146, 132, 255, 0.24); color: #e2dcff; }
+.v2s-up-pro .v2s-up-price { box-shadow: 0 1px 0 rgba(146, 132, 255, 0.22); }
+.v2s-up-pro .v2s-up-price p > span, .v2s-up-pro .v2s-up-price small, .v2s-up-pro .v2s-up-feats em { color: rgba(255, 255, 255, 0.85); }
+.v2s-up-pro .v2s-up-feats b { color: #fff; }
+.v2s-up-pro .v2s-up-dot { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+.v2s-up-pay.dsh-tile { max-width: 640px; margin: 28px auto 0; padding: 26px 28px 24px; }
+.v2s-up-warn { margin-bottom: 18px; padding: 12px 16px; border-radius: 16px; background: var(--warn-wash); color: var(--warn); font-size: 13px; line-height: 1.6; }
+.v2s-up-step { display: flex; align-items: center; gap: 10px; }
+.v2s-up-step > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--violet-wash); color: var(--violet-hi); font-size: 12px; font-weight: 600; }
+.v2s-up-step h3 { font-size: 15px; font-weight: 500; }
+.v2s-up-coins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.v2s-up-coin { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--tile-2); text-align: left; transition: background 0.15s, box-shadow 0.15s; }
+.v2s-up-coin:hover { background: var(--tile-3); }
+.v2s-up-coin[aria-pressed="true"] { background: var(--tile-3); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
+.v2s-up-coin-t { display: flex; align-items: center; gap: 6px; }
+.v2s-up-coin-t b { font-size: 14px; font-weight: 600; }
+.v2s-up-coin-t i { padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); font-size: 12px; font-style: normal; font-weight: 500; color: var(--ink-2); }
+.v2s-up-coin[aria-pressed="true"] .v2s-up-coin-t i { background: var(--violet-wash); color: #d9d3ff; }
+.v2s-up-coin small { font-size: 12px; color: var(--ink-3); }
+.v2s-up-coin small.v2s-vi { color: var(--violet-hi); }
+.v2s-up-tick { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--violet); color: #fff; }
+.v2s-up-tick svg { width: 11px; height: 11px; }
+.v2s-up-total { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 22px; padding-top: 20px; box-shadow: 0 -1px 0 var(--hair); }
+.v2s-up-total > div p { font-size: 13px; color: var(--ink-2); }
+.v2s-up-total > div small { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-3); }
+.v2s-up-total > p b { font-size: 32px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
+.v2s-up-total > p span { margin-left: 6px; font-size: 14px; color: var(--ink-2); }
+.v2s-up-cta { margin-top: 20px; height: 52px; font-size: 16px; }
+.v2s-up-secure { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; font-size: 12px; line-height: 1.6; color: var(--ink-3); text-align: center; }
+.v2s-up-secure .dsh-i { width: 14px; height: 14px; }
+
+/* 付款页、完成、出错 / pay, done, error */
+.v2s-up-col { max-width: 520px; margin: 0 auto; }
+.v2s-up-col > .dsh-tile + .dsh-tile, .v2s-up-col > .v2s-up-warn + .dsh-tile { margin-top: 12px; }
+.v2s-up-col > .dsh-tile + .v2s-up-warn { margin: 12px 0 0; }
+.v2s-up-col .v2s-up-head { margin-bottom: 18px; }
+.v2s-up-clock { display: flex; align-items: center; justify-content: center; gap: 10px; width: max-content; margin: 0 auto 18px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--warn-wash); }
+.v2s-up-clock span { font-size: 13px; color: var(--ink-2); }
+.v2s-up-clock b { font-size: 18px; font-weight: 500; color: var(--warn); }
+.v2s-up-clock.v2s-bad { background: var(--down-wash); }
+.v2s-up-clock.v2s-bad b { color: var(--down); }
+.v2s-up-box.dsh-tile { padding: 24px; }
+.v2s-up-mute { display: block; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.v2s-up-qr { display: grid; place-items: center; width: 208px; height: 208px; margin: 0 auto; padding: 16px; border-radius: 22px; background: #fff; }
+.v2s-up-qr svg { display: block; max-width: 100%; height: auto; }
+.v2s-up-qr-t { margin-top: 16px; font-size: 15px; font-weight: 500; }
+.v2s-up-lbl { font-size: 13px; color: var(--ink-2); }
+.v2s-up-amt { margin-top: 6px; font-size: 32px; line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.v2s-up-net { display: inline-flex; align-items: center; gap: 6px; margin: 12px 0 10px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--violet-wash); }
+.v2s-up-net b { font-size: 13px; font-weight: 600; }
+.v2s-up-net i { font-size: 12px; font-style: normal; font-weight: 500; color: var(--violet-hi); }
+.v2s-up-exact { margin-top: 8px; font-size: 12px; line-height: 1.6; color: var(--warn); }
+.v2s-up-addr { margin: 10px 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--tile-2); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; user-select: all; }
+.v2s-up-tip { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--tile); font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.v2s-up-poll { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 20px; font-size: 14px; color: var(--ink-2); }
+.v2s-up-poll i { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); animation: v2s-breathe 2s ease-in-out infinite; }
+@keyframes v2s-breathe { 50% { opacity: 0.35; } }
+.v2s-up-col .dsh-tbtn.dsh-line.v2s-up-btn { margin-top: 16px; height: 42px; font-size: 14px; }
+.v2s-up-end { padding: 56px 0 24px; text-align: center; }
+.v2s-up-end h1 { margin-top: 22px; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; }
+.v2s-up-end > p { max-width: 380px; margin: 10px auto 0; font-size: 14px; line-height: 1.65; color: var(--ink-2); }
+.v2s-up-end > .v2s-up-warn { margin: 18px auto 0; max-width: 380px; }
+.v2s-up-badge { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto; border-radius: 50%; }
+.v2s-up-badge svg { width: 34px; height: 34px; }
+.v2s-up-badge b { font-size: 34px; font-weight: 500; line-height: 1; }
+.v2s-up-badge.v2s-good { background: var(--up-wash); color: var(--up); }
+.v2s-up-badge.v2s-bad { background: var(--down-wash); color: var(--down); }
+
+/* ───────── 平板 / tablet ───────── */
+@media (max-width: 1179px) {
+  .v2s-sim .v2s-sim-tb > div { grid-template-columns: minmax(118px, 1.3fr) minmax(64px, 0.9fr) 0.7fr 0.9fr 0.7fr 0.9fr 1fr; gap: 10px; font-size: 13px; }
+}
+
+/* ───────── 手机 / phone ───────── */
+@media (max-width: 760px) {
+  .v2s-sim-par { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; border-radius: 24px; }
+  .v2s-sim-par .dsh-cs-fld:first-child { margin-top: 14px; }
+  .v2s-sim-sum.dsh-tile, .v2s-sim-curve.dsh-tile, .v2s-sim-trades.dsh-tile { padding: 18px 16px; border-radius: 24px; }
+  /* 窄屏只留时间、品种、方向、盈亏 / narrow: time, symbol, side, P/L */
+  .v2s-sim .v2s-sim-tb > div { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 44px minmax(0, 0.9fr); gap: 8px; }
+  .v2s-sim .v2s-sim-tb > div > :nth-child(4) , .v2s-sim .v2s-sim-tb > div > :nth-child(5) , .v2s-sim .v2s-sim-tb > div > :nth-child(7) { display: none; }
+  .v2s-sim .v2s-sim-tb > div > :nth-child(6) { display: block; text-align: right; }
+
+  .v2s-up-head { margin: 6px 0 18px; }
+  .v2s-up-head h1 { font-size: 26px; }
+  .v2s-up-plans { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .v2s-up-card { padding: 22px 20px 24px; border-radius: 24px; }
+  .v2s-up-price { min-height: 0; }
+  .v2s-up-price b { font-size: 40px; }
+  .v2s-up-pay.dsh-tile { margin-top: 18px; padding: 20px 16px; border-radius: 24px; }
+  .v2s-up-coins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v2s-up-total > p b { font-size: 28px; }
+  .v2s-up-box.dsh-tile { padding: 20px 16px; border-radius: 24px; }
+  .v2s-up-amt { font-size: 28px; }
+}
+
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */
+html.lq-calm .v2s-in, html.lq-calm .v2s-up-poll i { animation: none; }
+html.lq-calm .v2s-sim .dsh-tile, html.lq-calm .v2s-sim .v2s-dim, html.lq-calm .v2s-up-coin { transition: none; }
+
+/* ───────── 自定义策略 / 策略介绍的小修（12-21）/ custom strategies & strategy guide fixes ───────── */
+
+/* 交易时段：小时选择换成 2.0 玻璃小菜单（dash2/Pop），不再用浏览器原生下拉
+   Session hours: the 2.0 glass pop (dash2/Pop) instead of a native select */
+.dsh-cs-hrf { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: 42px; padding: 0 4px 0 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); font-size: 14px; color: var(--ink-2); }
+.dsh-cs-hrf > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-cs-hrb { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 34px; padding: 0 6px 0 10px; border-radius: 10px; font-size: 14px; color: var(--ink); transition: background 0.15s; }
+.dsh-cs-hrb .dsh-i { width: 16px; height: 16px; color: var(--ink-3); transition: transform 0.2s var(--ease-out); }
+.dsh-cs-hrb[aria-expanded="true"] .dsh-i { transform: rotate(180deg); }
+@media (hover: hover) { .dsh-cs-hrb:hover { background: rgba(255, 255, 255, 0.07); } }
+.dsh-pop.dsh-cs-hrp { width: 100%; min-width: 0; max-height: 264px; padding: 4px; border-radius: 18px; }
+.dsh-cs-hrp .dsh-pop-row { justify-content: center; min-height: 40px; padding: 0 12px; border-radius: 12px; font-size: 15px; }
+html.lq-calm .dsh-cs-hrb, html.lq-calm .dsh-cs-hrb .dsh-i { transition: none; }
+
+/* 回测逐单明细：手机上横向滑着看全六列（以前藏掉「R」和「之后资金」）
+   Backtest trade list: on phones it scrolls sideways to show all six columns (R and equity-after used to be hidden) */
+.dsh-cs-tbx:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; border-radius: 12px; }
+@media (max-width: 760px) {
+  .dsh-cs-tbx { margin: 18px -16px 0; padding: 0 16px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .dsh-cs-tbx .dsh-cs-tb { min-width: 540px; margin-top: 0; }
+  .dsh-cs-tbx .dsh-cs-tb > div { grid-template-columns: 104px 48px minmax(72px, 1fr) 56px 76px minmax(84px, 1fr); }
+  .dsh-cs-tbx .dsh-cs-tb > div > :nth-child(4), .dsh-cs-tbx .dsh-cs-tb > div > :nth-child(6) { display: block; }
+}
+
+/* 策略介绍列表：整张牌子都能点——「了解更多」的 ::after 铺满整张牌，压在牌子里的其他内容上面；焦点环给个能用的颜色（--focus 没定义）
+   Strategy guide list: the whole card is the link — "read more"'s ::after covers the card above everything else in it;
+   the focus ring gets a usable colour (--focus is undefined) */
+.dsh-gc .dsh-gc-go .dsh-link::after { z-index: 1; }
+.dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px solid var(--focus, rgba(255, 255, 255, 0.7)); outline-offset: -3px; }

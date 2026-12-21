@@ -99,6 +99,19 @@ export function resetReplayCaches() { earliestCache.clear() }
 const MAX_HALVINGS = 4
 const RETRY_MS = 5000
 
+// 回放起步 / 退出时把视窗直接放到最右，不用 scrollToRealTime：那个是动画，滑行途中视窗经过最左边会触发往左翻页，
+// 翻页回来按插入量平移视窗，动画就被定在半路，图停在起点前一千多根（2026-12-21 交易历史「回放这一单」复现）。
+// Put the view at the right edge at once on replay start / exit, not with scrollToRealTime: that animates, the
+// view passes the left edge mid-glide and pages older bars in, and the paging shift freezes the animation
+// half-way, leaving the chart ~1000 bars before the start (reproduced 2026-12-21 via history "replay this trade").
+function jumpToEnd(chart: IChartApi | null) {
+  try {
+    const ts = chart?.timeScale()
+    if (!ts) return
+    ts.scrollToPosition(ts.options().rightOffset ?? 0, false)
+  } catch { /* 图表已销毁 / disposed */ }
+}
+
 export class ReplayController {
   private state: ReplayState = REPLAY_IDLE
   private subs = new Set<() => void>()
@@ -306,7 +319,7 @@ export class ReplayController {
     e.renderAll()
     e.recomputeIndicators()
     e.isFollowingLiveRef.current = true
-    try { e.chartRef.current?.timeScale().scrollToRealTime() } catch { /* 图表已销毁 / disposed */ }
+    jumpToEnd(e.chartRef.current)
     this.bind?.onCursor?.(bar)
     this.set({ cursorTime: bar.t, atEnd: false })
   }
@@ -436,7 +449,7 @@ export class ReplayController {
       e.renderAll()
       e.recomputeIndicators()
       e.isFollowingLiveRef.current = true
-      try { e.chartRef.current?.timeScale().scrollToRealTime() } catch { /* disposed */ }
+      jumpToEnd(e.chartRef.current)
     }
     this.live = null
     this.data = null

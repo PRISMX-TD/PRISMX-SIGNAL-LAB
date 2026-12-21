@@ -1,136 +1,139 @@
-// 客服工单：列表 → 表单 → 详情对话，三个视图由 view 状态切换（不走路由）。
-// 2026-09-08 视觉重做，数据流与接口调用不变；样式在 styles/support.css（.sup-*）。
-// 例外是 ?ticket=<id>：站内通知「工单有新回复」要能一步落到那条工单上，而视图
-// 是状态不是路由，所以进页时读一次查询参数把对应工单打开，随即把参数从地址栏
-// 抹掉（replace，不留历史记录）——否则用户在页内退回列表后一刷新又被弹回详情。
-// Support tickets: list → form → thread, switched by the `view` state (not routes).
-// Relaid 2026-09-08 with the data flow and API calls unchanged; styled by
-// styles/support.css (.sup-*). One exception: ?ticket=<id>, so the "new reply on
-// your ticket" notification can land on that thread in one step. Views are state
-// rather than routes, so the param is read once on entry and then stripped from
-// the URL (replace, no history entry) — otherwise backing out to the list and
-// refreshing would bounce the user into the thread again.
-import { useEffect, useState, type FormEvent } from 'react'
-import PageHead from '../components/PageHead'
-import SocialLinks from '../components/SocialLinks'
+// 客服工单（2.0，样稿 03 页面样稿/客服.html，样式在 styles/v2-account2.css 的 .dsh-su-*）。
+// 左边是工单，右边是对话；提交工单是一扇弹窗，从那颗按钮里飞出来，关掉时写到一半的留着。
+// 还没选工单时右边直接从分类开始写。对话按天分段，同一个人连着说的几条并成一串；输入条浮在对话上面，
+// 加图、粘贴截图、拖进来都行（useTicketImages：选中就开始传，发的时候只带对象键）。
+// 手机上一次只看一边：点一张工单整屏推进来，返回键退回列表。
+// 数据流与接口沿用原来那一套：ticketApi.list / get / create / reply；关掉的工单回复即重开（reopen）。
+// ?ticket=<id>：站内通知「工单有新回复」一步落到那条工单上，进页读一次就从地址栏抹掉（replace）。
+//
+// Support tickets (2.0). Tickets on the left, the conversation on the right; "new ticket" is a dialog that
+// flies out of its button and keeps the draft when closed. With no ticket selected the right side starts from
+// the categories. The thread is split by day with runs from the same author grouped; the composer floats over
+// it and takes picked, pasted or dropped images (uploaded on selection). On phones one side at a time: a ticket
+// slides in full screen and Back returns to the list. Data flow and API calls are unchanged; replying to a
+// closed ticket reopens it. ?ticket=<id> opens that thread once and is then stripped from the URL.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import SocialLinks from '../components/SocialLinks'
 import { ticketApi } from '../api/client'
-import Select from '../components/Select'
-import { TicketImageGrid, TicketImagePicker, useTicketImages } from '../components/TicketImages'
-import { fmtDayShort, fmtStamp, parseTime } from '../api/utils'
-import type { Ticket, TicketCategory, TicketListItem, TicketPriority, TicketStatus } from '../api/types'
+import { TicketImageGrid, useTicketImages, MAX_TICKET_IMAGES, type TicketImagesState } from '../components/TicketImages'
+import { fmtStamp, parseTime } from '../api/utils'
+import type { Ticket, TicketCategory, TicketListItem, TicketPriority, TicketReply, TicketStatus } from '../api/types'
+import { useAuth } from '../store/auth'
+import { useLive, usePositions } from '../store/live'
+import { useBackToClose } from '../utils/useBackToClose'
+import Dlg from '../components/acc2/Dlg'
+import Ic from '../components/dash2/Ic'
 
-type View = 'list' | 'form' | { ticket: Ticket }
+type TFn = ReturnType<typeof useTranslation>['t']
+const CATEGORY_OPTIONS: Exclude<TicketCategory, 'follow_up'>[] = ['technical', 'account', 'payment', 'claim', 'feature']
+const NARROW = '(max-width: 900px)'
 
-const CATEGORY_OPTIONS: TicketCategory[] = ['account', 'payment', 'claim', 'technical', 'feature']
-
-// 更新日期：列表里只要「几号」，同一年内省掉年份。改走 api/utils 的 fmtDayShort，
-// 不再本地实现——原来那份用 toLocaleDateString(undefined, …)，渲染在**浏览器本地
-// 时区**里，而全站约定是固定 UTC+8（见 api/utils 头注）。
-// Updated date: day-level in the list, via api/utils' fmtDayShort rather than a
-// local copy — the old one used toLocaleDateString(undefined, …) and rendered in
-// the browser's zone, while the site fixes everything to UTC+8 (api/utils header).
-const fmtDay = fmtDayShort
-
-// 对话气泡上的时刻：要到分钟，所以不能用 fmtDay/fmtDate（前者没有时分，后者带年份
-// 且拼了 UTC+8 后缀，对一串气泡来说太长）。时区仍显式固定成 Asia/Shanghai，与全站
-// 一致——原来这里是 undefined，等于跟着浏览器走。
-// The timestamp on a thread bubble needs minutes, so neither fmtDay (no time) nor
-// fmtDate (carries the year and a UTC+8 suffix, too long on a run of bubbles)
-// fits. The zone is still pinned to Asia/Shanghai like everywhere else; it used
-// to be undefined, i.e. whatever the browser says.
-function fmtBubble(iso: string): string {
-  const d = parseTime(iso)
-  if (!d || Number.isNaN(d.getTime())) return ''
-  return fmtStamp(d, { clock: 'hm' })
+// 分类图标（样稿 sup-data.js）/ category icons from the sample
+const CAT_IC: Record<string, JSX.Element> = {
+  technical: <path d="M14.7 6.3a4 4 0 0 0-5.3 5L4 16.7 7.3 20l5.4-5.4a4 4 0 0 0 5-5.3l-2.4 2.4-2.6-.4-.4-2.6Z" />,
+  account: <><circle cx="12" cy="8.5" r="3.6" /><path d="M4.8 20c.9-3.6 3.7-5.4 7.2-5.4s6.3 1.8 7.2 5.4" /></>,
+  payment: <><rect x="3.5" y="6" width="17" height="12.5" rx="3" /><path d="M3.5 10.5h17M7.5 14.8h3" /></>,
+  claim: <path d="M4.5 11h15v8.5h-15zM3.5 7.5h17V11h-17zM12 7.5v12M12 7.5c-1.2-3.6-5.5-4-5.5-1.5 0 1.5 2.5 1.5 5.5 1.5Zm0 0c1.2-3.6 5.5-4 5.5-1.5 0 1.5-2.5 1.5-5.5 1.5Z" />,
+  feature: <path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.6 10.8c.6.5.9 1 1 1.7h5.2c.1-.7.4-1.2 1-1.7A6 6 0 0 0 12 3.5Z" />,
 }
-function initial(email: string): string {
-  return (email.trim()[0] || '?').toUpperCase()
-}
+const svg = (p: JSX.Element, cls = 'dsh-i') => (
+  <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{p}</svg>
+)
+const PLUS = <path d="M12 5.5v13M5.5 12h13" />
+const UP = <path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5" />
+const PIC = <><rect x="4" y="5" width="16" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.8-4.3 3.2 2.7 3-2.6 4 3.7" /></>
 
-// 状态点 + 状态词：一处渲染，列表行与页头小标签共用。
-// Status dot + word, shared by list rows and the head badge.
-function StatusWord({ status, badge, t }: { status: TicketStatus; badge?: boolean; t: ReturnType<typeof useTranslation>['t'] }) {
-  return (
-    <span className={`sup-status ${status}${badge ? ' badge' : ''}`}>
-      <i aria-hidden="true" />
-      {t(`tickets.status.${status}`)}
-    </span>
-  )
+// 时间都按全站的 UTC+8 走（见 api/utils 头注）/ everything in the site's UTC+8
+const dayKey = (d: Date) => fmtStamp(d, { year: 'always' })
+const hm = (d: Date) => fmtStamp(d, { clock: 'hm', year: 'never' }).slice(-5)
+function dayLabel(d: Date, t: TFn): string {
+  const now = new Date()
+  if (dayKey(d) === dayKey(now)) return t('acc2.su.today')
+  if (dayKey(d) === dayKey(new Date(now.getTime() - 864e5))) return t('acc2.su.yday')
+  return mdOf(d, t)
 }
+// 日期照样稿写成「12 月 18 日」（不是年份的话带上年）；仍按全站的 UTC+8 取年月日
+// Dates read "Dec 18"-style per locale as in the sample (with the year when it isn't this year), still in UTC+8.
+function mdOf(d: Date, t: TFn): string {
+  const parts = fmtStamp(d).split("-").map(Number)
+  const [y, m, dd] = parts.length === 3 ? parts : [0, parts[0], parts[1]]
+  return y ? t("acc2.su.ymd", { y, m, d: dd }) : t("acc2.su.md", { m, d: dd })
+}
+const isStaff = (r: Pick<TicketReply, 'authorRole'>) => r.authorRole !== 'user'
 
-// 分类与优先级小标签：普通优先级不占位——它是默认值，写出来只是噪音。
-// Category and priority chips; "normal" priority is not rendered — it is the default.
-function MetaChips({ category, priority, t }: { category: TicketCategory; priority: TicketPriority; t: ReturnType<typeof useTranslation>['t'] }) {
+// 状态点 + 状态词 / status dot + word
+function Status({ s, t }: { s: TicketStatus; t: TFn }) {
+  return <span className={'dsh-su-s dsh-is-' + s}><i aria-hidden="true" />{t(`tickets.status.${s}`)}</span>
+}
+// 分类与优先级：普通优先级不写（它是默认值）/ category and priority; "normal" isn't shown
+function Tags({ c, p, t }: { c: TicketCategory; p: TicketPriority; t: TFn }) {
   return (
     <>
-      <span className="tag sup-cat">{t(`tickets.category.${category}`)}</span>
-      {priority !== 'normal' && <span className={`tag sup-pri ${priority}`}>{t(`tickets.priority.${priority}`)}</span>}
+      <span className="dsh-su-tag">{t(`tickets.category.${c}`)}</span>
+      {p !== 'normal' && <span className={'dsh-su-tag' + (p === 'urgent' ? ' dsh-is-u' : '')}>{t(`tickets.priority.${p}`)}</span>}
     </>
   )
 }
+const Mark = () => <span className="dsh-su-mk"><img src="/logo-128.png" alt="" /></span>
 
-function Message({ authorEmail, authorRole, body, images, imageCount, createdAt, index, t }: {
-  authorEmail: string
-  authorRole: string
-  body: string
-  images?: string[]
-  imageCount?: number
-  createdAt: string
-  index: number
-  t: ReturnType<typeof useTranslation>['t']
-}) {
-  // 客服与管理员的回复一律只显示「Signal Lab 客服」：用户看不到是哪位客服回的，
-  // 后端也不给用户下发工作人员的邮箱和昵称。
-  // Support and admin replies all read just "Signal Lab Support": users never see which staff
-  // member replied, and the backend sends them neither staff emails nor nicknames.
-  const isAdmin = authorRole !== 'user'
-  const name = isAdmin ? t('tickets.staffLabel') : authorEmail || t('tickets.me')
+// 待发的图：缩略图一排，传着的转圈，点 × 拿掉 / pending images: a row of thumbnails, spinning while uploading
+function Pending({ s }: { s: TicketImagesState }) {
+  const { t } = useTranslation()
+  if (!s.items.length) return null
   return (
-    <div className={`sup-msg-row${isAdmin ? ' staff' : ''}`} style={{ '--i': index } as React.CSSProperties}>
-      <span className="sup-ava" aria-hidden="true">{initial(name)}</span>
-      <div className="min-w-0">
-        <div className="sup-msg-meta">
-          <span className="name">{name}</span>
-          <span className="time num">{fmtBubble(createdAt)}</span>
-        </div>
-        {body && <p className="sup-msg-body selectable">{body}</p>}
-        <TicketImageGrid urls={images} count={imageCount} />
-      </div>
-    </div>
+    <ul className="dsh-su-ps">
+      {s.items.map((p) => (
+        <li key={p.id} className={'dsh-su-p' + (p.key ? '' : ' dsh-is-up')}>
+          <img src={p.preview} alt="" />
+          {!p.key && <span className="sr-only" role="status">{t('tickets.images.uploading')}</span>}
+          <button type="button" onClick={() => s.remove(p.id)} aria-label={t('tickets.images.remove')}><Ic n="x" /></button>
+        </li>
+      ))}
+    </ul>
   )
 }
+// 隐藏的选图框 / the hidden file input
+function useFilePick(s: TicketImagesState) {
+  const ref = useRef<HTMLInputElement>(null)
+  // accept 用 image/*：写死四种 MIME 在部分安卓上会弹文件管理器而不是相册。
+  // accept="image/*": listing four MIME types opens a file manager instead of the gallery on some Android builds.
+  const input = <input ref={ref} type="file" accept="image/*" multiple hidden onChange={(e) => { s.add(Array.from(e.target.files ?? [])); e.target.value = '' }} />
+  return { input, open: () => ref.current?.click() }
+}
+
 
 export default function SupportPage() {
   const { t } = useTranslation()
-  const [view, setView] = useState<View>('list')
+  const { user } = useAuth()
+  const { accounts } = useLive()
+  const positions = usePositions()
   const [tickets, setTickets] = useState<TicketListItem[]>([])
   const [loading, setLoading] = useState(true)
-  // 打开一张工单时记下当时已有几条回复：这几条按顺序错峰进场（封顶第 6 条）；之后发出去或
-  // 刷新进来的新回复直接在末尾淡入，不用排在前面所有回复的错峰后面（以前第 21 条要等 0.8s）。
-  // 在渲染期间按工单 id 变化重设，是 React 文档里「根据 props 调整 state」的写法。
-  // When a ticket opens, remember how many replies it had: those stagger in (capped at
-  // the 6th); replies sent or refreshed in later fade in at the end at once instead of
-  // queueing behind the whole stagger (the 21st used to wait 0.8s). Resetting during
-  // render when the ticket id changes is React's "adjust state on prop change" pattern.
-  const openTicketId = typeof view === 'object' ? view.ticket.id : null
-  const [threadBase, setThreadBase] = useState<{ id: string | null; n: number }>({ id: null, n: 0 })
-  if (openTicketId !== threadBase.id) {
-    setThreadBase({ id: openTicketId, n: typeof view === 'object' ? view.ticket.replies.length : 0 })
+  const [ticket, setTicket] = useState<Ticket | null>(null)
+  const [opening, setOpening] = useState<string | null>(null)
+
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(NARROW).matches)
+  useEffect(() => {
+    const mq = window.matchMedia?.(NARROW)
+    if (!mq) return
+    const on = () => setNarrow(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+
+  // 提示：出错用警告色，成功（提交好了、重开了）用普通色；4 秒后自己消失
+  // Notes: warnings for errors, plain for success; they clear after 4s.
+  const [note, setNote] = useState<{ text: string; warn: boolean } | null>(null)
+  const noteTimer = useRef(0)
+  const say = (text: string, warn = true) => {
+    setNote({ text, warn })
+    window.clearTimeout(noteTimer.current)
+    noteTimer.current = window.setTimeout(() => setNote(null), 4000)
   }
-
-  const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<TicketCategory>('technical')
-  const [body, setBody] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-
-  const [replyText, setReplyText] = useState('')
-  const [replying, setReplying] = useState(false)
-  const [reopening, setReopening] = useState(false)
-
-  const [error, setError] = useState('')
-  const showError = (msg: string) => { setError(msg); setTimeout(() => setError(''), 4000) }
+  useEffect(() => () => window.clearTimeout(noteTimer.current), [])
+  const showError = (msg: string) => say(msg, true)
 
   // 新建表单与回复框各一组附图，互不串 / one set of pending images per composer
   const formImages = useTicketImages(showError)
@@ -145,47 +148,105 @@ export default function SupportPage() {
       setLoading(false)
     }
   }
+  useEffect(() => { void loadTickets() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { loadTickets() }, [])
+  // 列表按最后动静排，最新的在上 / most recent activity first
+  const sorted = tickets.slice().sort((a, b) => (parseTime(b.updatedAt)?.getTime() ?? 0) - (parseTime(a.updatedAt)?.getTime() ?? 0))
 
-  // 通知里的深链：?ticket=<id> 直接打开那条工单。取不到（被删、不是自己的）就
-  // 静静留在列表——从通知点进来发现"工单不存在"的红条没有任何用处。
-  // Deep link from a notification: ?ticket=<id> opens that thread. A miss
-  // (deleted, someone else's) quietly leaves the list up — arriving from a
-  // notification onto a red "ticket not found" banner helps nobody.
+  const open = async (id: string | null) => {
+    // 换一张工单时丢掉回复框里没发的图和字，免得跟着发到另一张去。
+    // Switching tickets drops the unsent reply text and images so they can't ride along into another ticket.
+    if (!id) { replyImages.clear(); setReplyText(''); setTicket(null); return }
+    if (ticket?.id === id) return
+    setOpening(id)
+    try {
+      const tk = await ticketApi.get(id)
+      replyImages.clear()
+      setReplyText('')
+      setTicket(tk)
+    } catch {
+      showError(t('common.error'))
+    } finally {
+      setOpening(null)
+    }
+  }
+
+  // 通知里的深链：?ticket=<id> 直接打开那条工单。取不到（被删、不是自己的）就静静留在列表。
+  // 只删 ticket 这一个键，不清空整个查询串。
+  // Deep link: ?ticket=<id> opens that thread; a miss quietly leaves the list. Only the ticket key is removed.
   const [searchParams, setSearchParams] = useSearchParams()
+  const deep = useRef(searchParams.get('ticket'))
   useEffect(() => {
-    const id = searchParams.get('ticket')
+    const id = deep.current
     if (!id) return
-    // 只删 ticket 这一个键，不是把整个查询串清空。
-    // 原来是 setSearchParams(new URLSearchParams())，从带 ?ref=xxx&ticket=yyy 这类
-    // 链接进来时会把 ref 等其它参数一并抹掉。/support 当前确实没有别的参数，所以
-    // 这是一颗埋着的雷而不是现成的故障；AdminPage 那边的同款逻辑写的就是 delete。
-    // Delete only the ticket key rather than wiping the whole query string. This
-    // used to be setSearchParams(new URLSearchParams()), which also dropped ref
-    // and anything else when arriving from a link like ?ref=xxx&ticket=yyy.
-    // /support carries no other params today, so this is a buried mine rather
-    // than a live failure; the equivalent code in AdminPage already uses delete.
     const next = new URLSearchParams(searchParams)
     next.delete('ticket')
     setSearchParams(next, { replace: true })
-    ticketApi.get(id).then((ticket) => setView({ ticket })).catch(() => {})
-  }, [])
+    ticketApi.get(id).then((tk) => setTicket(tk)).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 宽屏上默认打开最近的那张（读一次详情，不改任何东西）/ wide screens open the most recent ticket (a read only)
+  const auto = useRef(false)
+  useEffect(() => {
+    if (auto.current || loading || narrow || ticket || deep.current || !sorted.length) return
+    auto.current = true
+    void open(sorted[0].id)
+  }) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 回复 / reply ----------
+  const [replyText, setReplyText] = useState('')
+  const [replying, setReplying] = useState(false)
+  const canSendReply = (!!replyText.trim() || replyImages.keys.length > 0) && !replyImages.uploading
+  // 关掉的工单：回复即重开（后端拒绝不带 reopen 的回复）/ closed tickets: replying reopens them
+  const handleReply = async () => {
+    if (!ticket || !canSendReply || replying) return
+    const closed = ticket.status === 'closed'
+    setReplying(true)
+    try {
+      const tk = await ticketApi.reply(ticket.id, replyText.trim(), closed, replyImages.keys)
+      setTicket(tk)
+      setReplyText('')
+      replyImages.clear()
+      if (closed) say(t('acc2.su.reopened'), false)
+      void loadTickets()
+    } catch {
+      showError(t('common.error'))
+    } finally {
+      setReplying(false)
+    }
+  }
+  const onReplyKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // 电脑上回车发送、Shift+回车换行；手机上回车就是换行 / Enter sends on desktop; phones keep Enter as newline
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !narrow) {
+      e.preventDefault()
+      void handleReply()
+    }
+  }
+
+  // ---------- 提交工单 / new ticket ----------
+  const [newFrom, setNewFrom] = useState<HTMLElement | null>(null)
+  const [title, setTitle] = useState('')
+  const [category, setCategory] = useState<TicketCategory>('technical')
+  const [body, setBody] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const draft = !!(title || body || formImages.items.length)
+  const openNew = (el: HTMLElement, c?: TicketCategory) => { if (c) setCategory(c); setNewFrom(el) }
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || (!body.trim() && !formImages.keys.length) || formImages.uploading) return
+    if (!title.trim() || (!body.trim() && !formImages.keys.length) || formImages.uploading || submitting) return
     setSubmitting(true)
     try {
-      const ticket = await ticketApi.create({
-        title: title.trim(),
-        category,
-        body: body.trim(),
-        images: formImages.keys,
-      })
+      const tk = await ticketApi.create({ title: title.trim(), category, body: body.trim(), images: formImages.keys })
       formImages.clear()
-      setView({ ticket })
-      loadTickets()
+      setTitle('')
+      setBody('')
+      setCategory('technical')
+      setNewFrom(null)
+      replyImages.clear()
+      setReplyText('')
+      setTicket(tk)
+      say(t('acc2.su.sent'), false)
+      void loadTickets()
     } catch {
       showError(t('common.error'))
     } finally {
@@ -193,231 +254,245 @@ export default function SupportPage() {
     }
   }
 
-  const canSendReply = (!!replyText.trim() || replyImages.keys.length > 0) && !replyImages.uploading
-
-  const handleReply = async (ticketId: string, reopen = false) => {
-    if (!canSendReply) return
-    setReplying(true)
-    try {
-      const ticket = await ticketApi.reply(ticketId, replyText.trim(), reopen, replyImages.keys)
-      setView({ ticket })
-      setReplyText('')
-      replyImages.clear()
-    } catch {
-      showError(t('common.error'))
-    } finally {
-      setReplying(false)
-    }
+  // 每一类可以一键填进去的现成信息：账户、方案、持仓 / ready-made facts to insert per category
+  const kindWord = (m?: number | null) => t(`acc2.bd.kind.${m === 2 ? 'real' : m === 1 ? 'contest' : 'demo'}`)
+  const acctChips = accounts.slice(0, 2).map((a) => t('acc2.su.acct', {
+    login: a.login, kind: kindWord(a.tradeMode),
+    state: a.needsReverify ? t('acc2.su.needRe') : a.online ? t('acc2.su.connected') : t('acc2.su.offline'),
+  }))
+  const pos = positions[0]
+  const posChip = pos ? t('acc2.su.pos', { sym: pos.symbol, side: pos.side === 'BUY' ? t('acc2.su.buy') : t('acc2.su.sell'), vol: pos.volume.toFixed(2) }) : null
+  const until = parseTime(user?.planExpiresAt ?? null)
+  const planChip = user?.plan ? (until ? t('acc2.su.planUntil', { plan: user.plan, d: fmtStamp(until, { year: 'always' }) }) : t('acc2.su.planNow', { plan: user.plan })) : null
+  const chips: string[] =
+    category === 'technical' ? [...acctChips.slice(0, 1), ...(posChip ? [posChip] : [])]
+      : category === 'account' ? acctChips
+      : category === 'payment' ? (planChip ? [planChip] : [])
+      : []
+  const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const insert = (s: string) => {
+    setBody((b) => (b ? b.replace(/\s*$/, '\n') : '') + s + '\n')
+    bodyRef.current?.focus()
   }
 
-  const handleReopen = async (ticketId: string) => {
-    if (!canSendReply) return
-    setReopening(true)
-    try {
-      const ticket = await ticketApi.reply(ticketId, replyText.trim(), true, replyImages.keys)
-      setView({ ticket })
-      setReplyText('')
-      replyImages.clear()
-    } catch {
-      showError(t('common.error'))
-    } finally {
-      setReopening(false)
-    }
+  // ---------- 对话：滚到底、输入条高度 / thread: scroll to the end, composer height ----------
+  const msRef = useRef<HTMLOListElement>(null)
+  const cRef = useRef<HTMLFormElement>(null)
+  const taRef = useRef<HTMLTextAreaElement>(null)
+  const [scr, setScr] = useState(false)
+  const [ch, setCh] = useState(78)
+  const nReplies = ticket?.replies.length ?? 0
+  useLayoutEffect(() => {
+    const m = msRef.current
+    if (m) m.scrollTop = m.scrollHeight
+  }, [ticket?.id, nReplies])
+  useLayoutEffect(() => {
+    const ta = taRef.current
+    if (ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 148) + 'px' }
+    if (cRef.current) setCh(cRef.current.offsetHeight)
+  }, [replyText, replyImages.items.length, ticket?.id, ticket?.status])
+
+  // 手机上打开一张工单：整屏推进来，锁住背后的页面，返回键退回列表
+  // Phones: the thread slides in full screen, the page behind is locked, Back returns to the list.
+  const full = narrow && !!ticket
+  useBackToClose(full, () => void open(null))
+  useEffect(() => {
+    if (!full) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.body.classList.add('dsh-su-open')
+    return () => { document.body.style.overflow = prev; document.body.classList.remove('dsh-su-open') }
+  }, [full])
+
+  // 对话：按天分段，同一个人一小时内连着说的并成一串，串尾才写时刻
+  // Thread: day separators; consecutive replies by the same side within an hour form a run, time on the last.
+  const thread: JSX.Element[] = []
+  if (ticket) {
+    let prevDay = ''
+    let prevStaff: boolean | null = null
+    ticket.replies.forEach((r, i) => {
+      const d = parseTime(r.createdAt) ?? new Date(NaN)
+      const staff = isStaff(r)
+      const nx = ticket.replies[i + 1]
+      const nd = nx ? parseTime(nx.createdAt) : null
+      const end = !nx || isStaff(nx) !== staff || !nd || nd.getTime() - d.getTime() > 36e5 || dayKey(nd) !== dayKey(d)
+      if (dayKey(d) !== prevDay) {
+        thread.push(<li key={'d' + r.id} className="dsh-su-d num">{dayLabel(d, t)}</li>)
+        prevDay = dayKey(d)
+        prevStaff = null
+      }
+      const cont = prevStaff === staff
+      thread.push(
+        <li key={r.id} className={'dsh-su-m' + (staff ? '' : ' dsh-is-me') + (cont ? ' dsh-is-f' : '')}>
+          {staff && <span className="dsh-su-av" aria-hidden="true">{!cont && <Mark />}</span>}
+          <div>
+            {staff && !cont && <p className="dsh-su-n">{t('tickets.staffLabel')}</p>}
+            {!staff && <span className="sr-only">{t('acc2.su.me')}</span>}
+            {r.body && <p className="dsh-su-b selectable">{r.body}</p>}
+            <TicketImageGrid urls={r.images} count={r.imageCount} />
+            {end && <time className="num" dateTime={r.createdAt}>{hm(d)}</time>}
+          </div>
+        </li>,
+      )
+      prevStaff = staff
+    })
   }
 
-  const errorBanner = error ? <div className="sup-msg err" role="alert">{error}</div> : null
-  // 退回列表时丢掉回复框里没发的图，免得点进另一条工单时被一起发过去。
-  // Leaving the thread drops unsent reply images, so they can't ride along into another ticket.
-  const backToList = { label: t('tickets.backToList'), onClick: () => { replyImages.clear(); setView('list'); loadTickets() } }
+  const closed = ticket?.status === 'closed'
+  const created = ticket ? parseTime(ticket.createdAt) : null
+  const replyPick = useFilePick(replyImages)
+  const formPick = useFilePick(formImages)
 
-  // Form view
-  if (view === 'form') {
-    return (
-      <div className="sup-wrap">
-        {errorBanner}
-        <PageHead as="h1" title={t('tickets.newTicket')} subtitle={t('tickets.form.intro')} back={{ label: t('tickets.backToList'), onClick: () => setView('list') }} />
-        <div className="card glass sup-form-card" {...formImages.dropProps}>
-          <ul className="sup-tips">
-            <li>{t('tickets.form.tip1')}</li>
-            <li>{t('tickets.form.tip2')}</li>
-            <li>{t('tickets.form.tip3')}</li>
-          </ul>
-          <form onSubmit={handleSubmit} className="sup-form">
-            <div className="sup-field">
-              <label htmlFor="ticket-title">{t('tickets.form.title')}</label>
-              <input id="ticket-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)}
-                placeholder={t('tickets.form.titlePlaceholder')} maxLength={200} required />
+  return (
+    <div className="dsh dsh-su">
+      <div className="dsh-su-g">
+        {/* 左：工单 / left: tickets */}
+        <section className="dsh-su-l" aria-label={t('tickets.listTitle')}>
+          <header className="dsh-su-h">
+            <div>
+              <h1>{t('tickets.title')}</h1>
+              {!loading && tickets.length > 0 && <p className="num">{t('acc2.su.count', { count: tickets.length })}</p>}
             </div>
-            {/* 分类用自定义下拉：原生 select 的选项列表在深色主题下是白底黑字，见 Select.tsx 的说明。
-                优先级不在此处提供——由管理员在后台按工单内容判定。
-                Category uses the custom dropdown — a native select's option list renders
-                white-on-black in the dark theme, see Select.tsx. Priority isn't offered
-                here; admins set it in the back office based on the ticket's content. */}
-            <div className="sup-field">
-              <label>{t('tickets.form.category')}</label>
-              <Select
-                className="w-full select-lg"
-                value={category}
-                onChange={(v) => setCategory(v as TicketCategory)}
-                options={CATEGORY_OPTIONS.map((c) => ({ value: c, label: t(`tickets.category.${c}`) }))}
-              />
+            <button type="button" className="dsh-su-new dsh-lq-go" aria-haspopup="dialog" aria-expanded={!!newFrom} onClick={(e) => openNew(e.currentTarget)}>
+              {draft ? t('acc2.su.goOn') : t('tickets.newTicket')}
+            </button>
+          </header>
+          {loading ? (
+            <ul className="dsh-tile dsh-su-ul" aria-busy="true">
+              {[52, 70, 44].map((w) => (
+                <li key={w} className="dsh-su-sk" aria-hidden="true"><span style={{ width: w + '%', height: 17 }} /><span style={{ width: '84%', height: 13 }} /></li>
+              ))}
+            </ul>
+          ) : tickets.length === 0 ? (
+            <div className="dsh-tile dsh-su-0">
+              <span className="dsh-su-0i" aria-hidden="true">{svg(<path d="M6 13h3.5l1.5 3h2l1.5-3H18M6 13v5.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V13l-2.6-7.2A1.5 1.5 0 0 0 14 5h-4a1.5 1.5 0 0 0-1.4.8L6 13Z" />)}</span>
+              <b>{t('tickets.empty')}</b>
+              <p>{t('acc2.su.emptyD')}</p>
             </div>
-            <div className="sup-field">
-              <label htmlFor="ticket-body">{t('tickets.form.content')}</label>
-              {/* 不再 required：只交一张截图也算写了内容（handleSubmit 里查「文字或图片至少一样」）。
-                  No longer required: a lone screenshot counts as content (handleSubmit checks text or images). */}
-              <textarea id="ticket-body" className="input sup-textarea" value={body}
-                onChange={(e) => setBody(e.target.value)} onPaste={formImages.onPaste}
-                placeholder={t('tickets.form.contentPlaceholder')} maxLength={5000} />
-              <TicketImagePicker state={formImages} disabled={submitting} />
+          ) : (
+            <ul className="dsh-tile dsh-su-ul">
+              {sorted.map((x) => {
+                const lr = x.latestReply
+                const at = parseTime(lr?.createdAt ?? x.updatedAt)
+                return (
+                  <li key={x.id}>
+                    <button type="button" className={'dsh-su-r' + (opening === x.id ? ' dsh-is-busy' : '')} aria-current={ticket?.id === x.id ? 'true' : undefined} onClick={() => void open(x.id)}>
+                      <span className="dsh-su-r1">
+                        <b>{x.title}</b>
+                        {at && <time className="num" dateTime={x.updatedAt}>{dayKey(at) === dayKey(new Date()) ? hm(at) : dayLabel(at, t)}</time>}
+                      </span>
+                      {/* 冒号随语言：中文、日文全角，其他半角加空格 / the colon follows the language */}
+                      {lr && <span className="dsh-su-r2">{t('acc2.su.lastFrom', { who: isStaff(lr) ? t('acc2.su.staff') : t('acc2.su.me'), text: lr.body || t('tickets.images.preview') })}</span>}
+                      <span className="dsh-su-r3"><Status s={x.status} t={t} /><Tags c={x.category} p={x.priority} t={t} /></span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {/* 工单之外的联系方式：放在列表下面，工单才是这一页的主路径。
+              Contact routes beyond tickets, below the list: filing a ticket stays the main path. */}
+          <div className="dsh-su-f">
+            <Link className="dsh-su-lk" to="/faq">{t('acc2.su.faq')}<Ic n="right" /></Link>
+            <span>{t('social.findUs')}<SocialLinks size={19} /></span>
+          </div>
+        </section>
+
+        {/* 右：对话；还没选工单就从分类开始 / right: the conversation, or start from a category */}
+        <section className={'dsh-tile dsh-su-t' + (ticket ? '' : ' dsh-is-none') + (scr ? ' dsh-is-scr' : '') + (full ? ' dsh-is-full' : '')} aria-label={t('tickets.thread')}
+          style={{ '--ch': ch + 'px' } as CSSProperties} {...(ticket ? replyImages.dropProps : {})}>
+          {!ticket ? (
+            !loading && (
+              <div className="dsh-su-st">
+                <h2>{t('acc2.su.startT')}</h2>
+                <p>{t('acc2.su.startD')}</p>
+                <div>
+                  {CATEGORY_OPTIONS.map((k) => (
+                    <button key={k} type="button" aria-haspopup="dialog" onClick={(e) => openNew(e.currentTarget, k)}>
+                      {svg(CAT_IC[k])}<b>{t(`tickets.category.${k}`)}</b><small>{t(`acc2.su.hint.${k}`)}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          ) : (
+            <>
+              <header className="dsh-su-th">
+                <button type="button" className="dsh-su-bk dsh-lq-btn" onClick={() => void open(null)} aria-label={t('acc2.su.back')}><Ic n="left" /></button>
+                <div>
+                  <h2>{ticket.title}</h2>
+                  <p>
+                    <Status s={ticket.status} t={t} /><Tags c={ticket.category} p={ticket.priority} t={t} />
+                    {created && <span className="num">{t('tickets.openedAt')} {mdOf(created, t)} {hm(created)}</span>}
+                  </p>
+                </div>
+              </header>
+              <ol ref={msRef} className="dsh-su-ms" tabIndex={0} aria-label={t('acc2.su.msgs')} onScroll={(e) => setScr(e.currentTarget.scrollTop > 6)}>
+                {ticket.replies.length === 0 ? <li className="dsh-su-d">{t('tickets.empty')}</li> : thread}
+              </ol>
+              <form ref={cRef} className="gl dsh-su-c" onSubmit={(e) => { e.preventDefault(); void handleReply() }}>
+                {closed && <p className="dsh-su-cl">{t('acc2.su.closedNote')}</p>}
+                <Pending s={replyImages} />
+                <div className="dsh-su-cr">
+                  <button type="button" className="dsh-su-add" onClick={replyPick.open} disabled={replying || replyImages.items.length >= MAX_TICKET_IMAGES}
+                    aria-label={t('acc2.su.addPic')} title={t('acc2.su.picHint', { max: MAX_TICKET_IMAGES })}>{svg(PLUS)}</button>
+                  {replyPick.input}
+                  <textarea ref={taRef} rows={1} maxLength={5000} value={replyText} placeholder={t('acc2.su.replyPh')} aria-label={t('tickets.reply')}
+                    onChange={(e) => setReplyText(e.target.value)} onPaste={replyImages.onPaste} onKeyDown={onReplyKey} />
+                  <button type="submit" className={'dsh-su-go' + (closed ? ' dsh-is-w' : '') + (replying ? ' dsh-is-b' : '')} disabled={replying || !canSendReply}>
+                    {closed ? t('acc2.su.sendReopen') : <>{svg(UP)}<span className="sr-only">{replyImages.uploading ? t('tickets.images.uploading') : t('acc2.su.send')}</span></>}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+        </section>
+      </div>
+
+      {note && !newFrom && <p className={'gl dsh-su-toast' + (note.warn ? ' dsh-is-w' : '')} role={note.warn ? 'alert' : 'status'}>{note.text}</p>}
+
+      {/* 提交工单：关掉不丢草稿 / new ticket; closing keeps the draft */}
+      <Dlg open={!!newFrom} from={newFrom} onClose={() => setNewFrom(null)} busy={submitting} width={660} label={t('tickets.newTicket')} className="dsh-su-dlg">
+        <div {...formImages.dropProps}>
+          <header className="dsh-su-dh">
+            <h2>{t('tickets.newTicket')}</h2>
+            <button type="button" className="dsh-a2-x" onClick={() => setNewFrom(null)} aria-label={t('acc2.su.closeKeep')}><Ic n="x" /></button>
+          </header>
+          <form className="dsh-su-db" onSubmit={handleSubmit} noValidate>
+            <div className="dsh-su-k" role="group" aria-label={t('acc2.su.catAria')}>
+              {CATEGORY_OPTIONS.map((k) => (
+                <button key={k} type="button" aria-pressed={category === k} onClick={() => setCategory(k)}>{svg(CAT_IC[k])}{t(`tickets.category.${k}`)}</button>
+              ))}
             </div>
-            <button type="submit" className="btn btn-primary sup-submit"
-              disabled={submitting || formImages.uploading || (!body.trim() && !formImages.keys.length)}>
+            <label className="dsh-su-lb" htmlFor="ticket-title">{t('tickets.form.title')}</label>
+            <input id="ticket-title" className="dsh-su-i" value={title} maxLength={200} autoComplete="off" placeholder={t('tickets.form.titlePlaceholder')} onChange={(e) => setTitle(e.target.value)} />
+            <label className="dsh-su-lb" htmlFor="ticket-body">{t('tickets.form.content')}</label>
+            <textarea ref={bodyRef} id="ticket-body" className="dsh-su-i" rows={5} maxLength={5000} value={body}
+              placeholder={category === 'follow_up' ? t('tickets.form.contentPlaceholder') : t(`acc2.su.hint.${category}`)}
+              onChange={(e) => setBody(e.target.value)} onPaste={formImages.onPaste} />
+            {chips.length > 0 && (
+              <div className="dsh-su-chips">
+                {chips.map((s) => <button key={s} type="button" disabled={body.includes(s)} onClick={() => insert(s)}>{svg(PLUS)}{s}</button>)}
+              </div>
+            )}
+            <div className="dsh-su-z">
+              <Pending s={formImages} />
+              {formImages.items.length < MAX_TICKET_IMAGES && (
+                <button type="button" className={'dsh-su-a' + (formImages.items.length ? '' : ' dsh-is-w')} onClick={formPick.open} disabled={submitting} aria-label={t('acc2.su.addPic')}>
+                  {svg(PIC)}
+                  {!formImages.items.length && <span>{t('acc2.su.addPic')}<small>{t('acc2.su.picHint', { max: MAX_TICKET_IMAGES })}</small></span>}
+                </button>
+              )}
+              {formPick.input}
+            </div>
+            <p className="dsh-su-de" role="status">{note?.warn ? note.text : ''}</p>
+            <button type="submit" className="dsh-btn dsh-primary" disabled={submitting || formImages.uploading || !title.trim() || (!body.trim() && !formImages.keys.length)}>
+              {submitting && <i className="dsh-a2-spin" aria-hidden="true" />}
               {submitting ? t('tickets.form.submitting') : formImages.uploading ? t('tickets.images.uploading') : t('tickets.form.submit')}
             </button>
           </form>
         </div>
-      </div>
-    )
-  }
-
-  // Detail view
-  if (typeof view === 'object' && 'ticket' in view) {
-    const ticket = view.ticket
-    const closed = ticket.status === 'closed'
-    const busy = closed ? reopening : replying
-    return (
-      <div className="sup-wrap">
-        {errorBanner}
-        <PageHead
-          as="h1"
-          title={ticket.title}
-          badge={<StatusWord status={ticket.status} badge t={t} />}
-          subtitle={<>{ticket.userEmail} &middot; {t('tickets.openedAt')} <span className="num">{fmtBubble(ticket.createdAt)}</span></>}
-          actions={<div className="sup-head-chips"><MetaChips category={ticket.category} priority={ticket.priority} t={t} /></div>}
-          back={backToList}
-        />
-        <div className="sup-stack">
-          <section className="card glass sup-thread">
-            <div className="sup-thread-head">
-              <h3>{t('tickets.thread')}</h3>
-              <b className="num">{ticket.replies.length}</b>
-              <span>{t('tickets.replyUnit')}</span>
-            </div>
-            {ticket.replies.length === 0 ? (
-              <p className="sup-thread-empty">{t('tickets.empty')}</p>
-            ) : (
-              ticket.replies.map((r, i) => (
-                <Message key={r.id} index={i < threadBase.n ? Math.min(i, 5) : 0} authorEmail={r.authorEmail} authorRole={r.authorRole} body={r.body}
-                  images={r.images} imageCount={r.imageCount} createdAt={r.createdAt} t={t} />
-              ))
-            )}
-          </section>
-
-          <section className="card glass sup-compose" {...replyImages.dropProps}>
-            <textarea className="input sup-textarea" value={replyText}
-              onChange={(e) => setReplyText(e.target.value)} onPaste={replyImages.onPaste}
-              placeholder={t('tickets.replyPlaceholder')} maxLength={5000} aria-label={t('tickets.reply')} />
-            <TicketImagePicker state={replyImages} disabled={busy} />
-            <div className="sup-compose-foot">
-              {closed && <p>{t('tickets.closedWarning')}</p>}
-              <button
-                type="button"
-                onClick={() => (closed ? handleReopen(ticket.id) : handleReply(ticket.id))}
-                className="btn btn-primary"
-                disabled={busy || !canSendReply}
-              >
-                {busy ? '…' : replyImages.uploading ? t('tickets.images.uploading') : closed ? t('tickets.reopen') : t('tickets.reply')}
-              </button>
-            </div>
-          </section>
-        </div>
-      </div>
-    )
-  }
-
-  // List view (default)
-  return (
-    <div className="sup-wrap">
-      {errorBanner}
-      <PageHead
-        as="h1"
-        title={t('tickets.title')}
-        count={loading ? null : tickets.length}
-        countUnit={t('tickets.countUnit')}
-        subtitle={t('tickets.subtitle')}
-        actions={
-          <button onClick={() => setView('form')} className="btn btn-primary">
-            {t('tickets.newTicket')}
-          </button>
-        }
-      />
-
-      <section className="card glass sup-list" aria-busy={loading || undefined}>
-        {loading ? (
-          [0, 1, 2].map((i) => (
-            <div key={i} className="sup-row skel" aria-hidden="true">
-              <span className="skeleton" style={{ width: 64 }} />
-              <span className="sup-main">
-                <span className="skeleton" style={{ width: '46%' }} />
-                <span className="skeleton" style={{ width: '72%', marginTop: 8 }} />
-              </span>
-              <span className="skeleton" style={{ width: 72 }} />
-              <span className="skeleton" style={{ width: 40 }} />
-              <span />
-            </div>
-          ))
-        ) : tickets.length === 0 ? (
-          <div className="sup-empty">
-            <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 22h8l2 4h8l2-4h8" />
-              <path d="M6 22v10a2 2 0 0 0 2 2h24a2 2 0 0 0 2-2V22L29 8H11L6 22z" />
-              <path d="M14 14h12M15 18h10" />
-            </svg>
-            <b>{t('tickets.empty')}</b>
-            <p>{t('tickets.emptyHint')}</p>
-          </div>
-        ) : (
-          tickets.map((ticket, i) => (
-            <button
-              key={ticket.id}
-              type="button"
-              className="sup-row"
-              style={{ '--i': Math.min(i, 5) } as React.CSSProperties}
-              onClick={async () => {
-                try { setView({ ticket: await ticketApi.get(ticket.id) }) } catch { showError(t('common.error')) }
-              }}
-            >
-              <StatusWord status={ticket.status} t={t} />
-              <span className="sup-main">
-                <span className="sup-title">{ticket.title}</span>
-                {ticket.latestReply && (
-                  <span className="sup-last">
-                    <span className="who">{ticket.latestReply.authorRole !== 'user' ? t('tickets.staffLabel') : t('tickets.me')}</span>
-                    {' · '}
-                    {ticket.latestReply.body || t('tickets.images.preview')}
-                  </span>
-                )}
-              </span>
-              <span className="sup-meta"><MetaChips category={ticket.category} priority={ticket.priority} t={t} /></span>
-              <time className="sup-date num" dateTime={ticket.updatedAt}>{fmtDay(ticket.updatedAt)}</time>
-              <svg className="sup-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-            </button>
-          ))
-        )}
-      </section>
-
-      {/* 工单之外的联系方式。放在列表下方而不是页头：工单才是这一页的主路径，
-          社群入口是「这里没解决的话还可以去哪」，抢在提交工单之前出现反而会把
-          人从有记录、可追踪的渠道推到没记录的渠道去。
-          Contact routes beyond tickets. Below the list rather than in the header:
-          filing a ticket is this page's main path, and the community links answer
-          "where else, if that didn't work" — surfacing them first would push
-          people off a tracked channel onto an untracked one. */}
-      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/[0.06] pt-5 text-sm text-neutral-500">
-        <span>{t('social.findUs')}</span>
-        <SocialLinks size={17} />
-      </div>
+      </Dlg>
     </div>
   )
 }

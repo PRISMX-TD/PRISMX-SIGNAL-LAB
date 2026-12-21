@@ -145,14 +145,9 @@ export default function PlanExpiryBanner() {
 
   if (!variant || dismissed === key) return null
 
+  // 2.0：一条玻璃条（v2-r-bits.css 的 .v2b-bar）；急的时候圆点换琥珀色并闪，续费钮是主操作（紫）。
+  // 2.0: a glass strip (.v2b-bar); when urgent the dot turns amber and blinks; renew is the main action (violet).
   const urgent = variant === 'expired' || days <= 2
-  const tone = urgent
-    ? 'border-warn/30 bg-warn/10 text-warn'
-    : 'border-prism-500/25 bg-prism-600/10 text-prism-200'
-  const dot = urgent ? 'bg-warn' : 'bg-prism-400'
-  const btn = urgent
-    ? 'bg-warn/20 text-warn hover:bg-warn/30'
-    : 'bg-prism-500/25 text-prism-100 hover:bg-prism-500/35'
 
   const headline =
     variant === 'expired'
@@ -173,22 +168,22 @@ export default function PlanExpiryBanner() {
   }
 
   return (
-    <div className={`mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6`}>
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border px-4 py-2.5 text-xs ${tone}`}>
-        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot} ${urgent ? 'animate-pulse' : ''}`} />
-        <span className="font-semibold">{headline}</span>
-        <span className="min-w-0 leading-relaxed opacity-80">
-          {variant === 'expired' ? t('planExpiry.expiredBody') : t('planExpiry.body')}
-        </span>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Link to="/upgrade" className={`rounded-lg px-2.5 py-1 font-semibold transition ${btn}`}>
+    <div className="v2-wrap pt-4">
+      <div className={`v2b-bar${urgent ? ' v2b-urgent' : ''}`}>
+        <i className="v2b-dot" aria-hidden="true" />
+        <div className="v2b-bar-tx">
+          <b>{headline}</b>
+          <span>{variant === 'expired' ? t('planExpiry.expiredBody') : t('planExpiry.body')}</span>
+        </div>
+        <div className="v2b-bar-act">
+          <Link to="/upgrade" className="v2b-btn v2b-btn-p">
             {variant === 'expired' ? t('planExpiry.upgrade') : t('planExpiry.renew')}
           </Link>
           <button
             type="button"
             onClick={onDismiss}
             aria-label={t('planExpiry.dismiss')}
-            className="hit-40 inline-flex h-6 w-6 items-center justify-center rounded-lg opacity-60 transition hover:opacity-100"
+            className="v2b-x hit-40"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
               <path d="M18 6L6 18M6 6l12 12" />

@@ -41,8 +41,9 @@ const expectInTitle = (rel, html, needle, label) => {
 
 // [文件, canonical 路径, html lang, 正文标志文案, title 标志文案]
 const PAGES = [
-  ['index.html', '/', 'zh-CN', '从进阶', '信号实验室'],
-  ['en/index.html', '/en', 'en', 'From the climb', 'Trading Signals'],
+  // 首页 2026-12 起换成 2.0（pages/HomePage）：h1 是「一条信号，从发出到平仓」/ 2.0 home since 2026-12: the h1 is "One signal, from call to close"
+  ['index.html', '/', 'zh-CN', '一条信号', '信号实验室'],
+  ['en/index.html', '/en', 'en', 'One signal', 'One signal'],
   ['terms/index.html', '/terms', 'zh-CN', '服务条款', '服务条款'],
   ['en/terms/index.html', '/en/terms', 'en', 'Terms of Service', 'Terms of Service'],
   ['privacy/index.html', '/privacy', 'zh-CN', '隐私政策', '隐私政策'],

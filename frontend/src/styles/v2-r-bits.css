@@ -1,0 +1,222 @@
+/* 2.0 restyle (12-21): bits
+   旧样式的小零件换成 2.0：登录后顶部的提示条（到期、邮箱验证）、仪表盘提示位（通知设备、新手引导、抽奖券）、
+   仪表盘 / 游客页的跑马灯（.dash-tk，旧样式在 dashboard.css，这里覆盖）、顶栏比赛徽标（.v2b-nl）。
+   黑底、玻璃；紫只给主操作，绿只给真实的「在跑」状态，提醒用琥珀。动效只看账户里的「减少动效」（html.lq-calm），
+   不跟系统的 prefers-reduced-motion。
+
+   Small old-style parts moved to 2.0: the signed-in top notices (expiry, email verification), the dashboard hint
+   stack (device push, onboarding, lucky tickets), the dashboard / guest ticker (.dash-tk; old rules live in
+   dashboard.css and are overridden here) and the top-bar competition badge (.v2b-nl). Violet is for the main
+   action only, green for a real live state, amber for notices. Motion follows the account's calm setting
+   (html.lq-calm), never prefers-reduced-motion. */
+
+/* ───────── 令牌：这些零件有的不在 .dsh 里面，自己接一份 / tokens: some of these live outside .dsh ───────── */
+.v2b-bar, .v2b-onb, .v2b-hint, .v2b-nl, .dash-tk {
+  --ink: rgb(var(--text-rgb)); --ink-2: rgba(235, 235, 245, 0.64); --ink-3: rgba(235, 235, 245, 0.46);
+  --violet: #5a22ee; --violet-hi: #9284ff; --violet-wash: rgba(146, 132, 255, 0.15);
+  --warn: rgb(var(--warn-rgb)); --warn-wash: rgba(232, 161, 58, 0.15); --up: rgb(var(--up-rgb));
+  --tile: var(--surface); --tile-2: #19191e; --tile-3: #25252c;
+}
+
+/* ───────── 按钮 / buttons ───────── */
+.v2b-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: var(--ink); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; transition: background 0.15s, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.v2b-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.v2b-btn:active:not(:disabled) { transform: scale(0.97); }
+.v2b-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.v2b-btn-p { background: var(--violet); color: #fff; box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.4); }
+.v2b-btn-p:hover:not(:disabled) { background: #6633f5; }
+.v2b-btn:focus-visible, .v2b-x:focus-visible, .v2b-hint:focus-visible, .v2b-nl:focus-visible, .v2b-onb-ft a:focus-visible { outline: 2px solid var(--violet-hi); outline-offset: 2px; }
+.v2b-x { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--ink-3); transition: background 0.15s, color 0.15s; }
+.v2b-x:hover { background: rgba(255, 255, 255, 0.1); color: var(--ink); }
+
+/* ───────── 提示条（到期、邮箱验证、通知设备）/ notice strip ─────────
+   顶部那两条是玻璃（照 .v2-conn 的材质）；仪表盘里那条是平底卡（.v2b-tile）。 */
+.v2b-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 8px 8px 8px 18px; border-radius: 26px; background: rgba(28, 28, 34, 0.72); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 10px 30px rgba(0, 0, 0, 0.35); font-size: 14px; line-height: 1.4; color: var(--ink); }
+.v2b-bar.v2b-tile { background: var(--tile); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.v2b-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--violet-hi); }
+.v2b-warn .v2b-dot, .v2b-urgent .v2b-dot { background: var(--warn); }
+.v2b-urgent .v2b-dot { animation: v2b-blink 1.4s ease-in-out infinite; }
+.v2b-bar-tx { flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 4px 0; }
+.v2b-bar-tx b { font-weight: 500; }
+.v2b-bar-tx span { min-width: 0; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.v2b-bar-tx .v2b-bar-ink { font-size: 14px; color: var(--ink); line-height: 1.45; }
+.v2b-bar-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.v2b-msg { font-size: 13px; color: var(--ink-2); }
+.v2b-msg.v2b-bad { color: var(--warn); }
+/* 邮箱验证码 / the 6-digit code */
+.v2b-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.v2b-code { width: 136px; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; outline: none; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); font-family: var(--font-mono); font-size: 14px; letter-spacing: 0.3em; color: var(--ink); caret-color: var(--violet-hi); transition: box-shadow 0.15s; }
+.v2b-code::placeholder { font-family: inherit; letter-spacing: 0; color: var(--ink-3); }
+.v2b-code:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.v2b-code:focus { box-shadow: inset 0 0 0 2px var(--violet-hi); }
+.v2b-code:disabled { opacity: 0.6; }
+@keyframes v2b-blink { 50% { opacity: 0.35; } }
+@media (max-width: 760px) {
+  .v2b-bar { padding: 12px 12px 12px 16px; border-radius: 22px; align-items: flex-start; }
+  .v2b-bar > .v2b-dot { margin-top: 10px; }
+  .v2b-bar-act { margin-left: 22px; }
+  .v2b-code { font-size: 16px; }   /* iOS 小于 16px 会放大页面 / iOS zooms into inputs under 16px */
+}
+
+/* ───────── 新手引导卡 / onboarding card ───────── */
+.v2b-onb { margin-bottom: 20px; padding: 22px 24px; border-radius: 28px; background: var(--tile); color: var(--ink); font-size: 15px; line-height: 1.45; }
+.dsh-hints .v2b-onb { margin-bottom: 0; }
+.v2b-onb-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.v2b-onb-h h3 { font-size: 17px; font-weight: 500; }
+.v2b-onb-h p { font-size: 13px; color: var(--ink-2); }
+.v2b-onb-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.v2b-onb-steps li { display: flex; gap: 12px; padding: 14px 16px 16px; border-radius: 20px; background: var(--tile-2); }
+.v2b-onb-n { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--tile-3); font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.v2b-onb-steps b { display: block; font-size: 14px; font-weight: 500; }
+.v2b-onb-steps p { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.v2b-onb-steps .v2b-btn { margin-top: 12px; }
+.v2b-onb-ft { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 13px; color: var(--ink-3); }
+.v2b-onb-ft a { color: var(--violet-hi); text-underline-offset: 2px; }
+.v2b-onb-ft a:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .v2b-onb { padding: 18px 18px 20px; border-radius: 26px; }
+  .v2b-onb-steps { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ───────── 抽奖券提示（同仪表盘的 .dsh-hint 胶囊）/ lucky-ticket nudge, like .dsh-hint ───────── */
+.v2b-hint { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 6px 6px 18px; border-radius: 22px; background: var(--tile); font-size: 14px; color: var(--ink); transition: background 0.15s; }
+.v2b-hint:hover { background: var(--tile-2); }
+.v2b-hint-tx { flex: 1; min-width: 0; }
+.v2b-hint-cta { flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--violet-wash); color: var(--violet-hi); font-size: 13px; white-space: nowrap; }
+
+/* ───────── 顶栏比赛徽标 / top-bar competition badge ─────────
+   玻璃材质来自 .gl（v2-shell.css）。不写 display：显隐交给 Tailwind 的 hidden / xl:inline-flex。
+   Glass from .gl. No display here: visibility stays with Tailwind's hidden / xl:inline-flex. */
+.v2b-nl { flex: none; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 14px; border-radius: 22px; color: var(--ink); line-height: 1; white-space: nowrap; transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.v2b-nl:active { transform: scale(0.96); }
+.v2b-nl > b { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; }
+.v2b-nl-sub { font-size: 13px; color: var(--ink-2); }
+.v2b-nl-dot { position: relative; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--up); }
+.v2b-nl.is-join .v2b-nl-dot { background: var(--violet-hi); }
+.v2b-nl.is-live .v2b-nl-dot::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; border: 1px solid var(--up); opacity: 0; animation: v2b-ping 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.v2b-nl.is-join > b { color: var(--violet-hi); }
+/* 手机迷你版：两行，上 LIVE / JOIN，下一个短状态词 / phone mini: two lines */
+.v2b-nl.is-mini { flex-direction: column; justify-content: center; gap: 3px; height: 40px; padding: 0 10px; border-radius: 20px; }
+.v2b-nl.is-mini > b { font-size: 11px; }
+.v2b-nl.is-mini > b::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 4px 1px 0; border-radius: 50%; background: var(--up); vertical-align: middle; }
+.v2b-nl.is-mini.is-join > b::before { background: var(--violet-hi); }
+.v2b-nl.is-mini .v2b-nl-sub { font-size: 12px; }
+/* 英文用户读得懂 LIVE / JOIN；泰文、越南文的短词放不下——这三种只留上行（完整说明在 aria-label）
+   en readers read LIVE / JOIN; th / vi words don't fit — top line only (full wording stays in aria-label) */
+:lang(en) .v2b-nl.is-mini .v2b-nl-sub, :lang(th) .v2b-nl.is-mini .v2b-nl-sub, :lang(vi) .v2b-nl.is-mini .v2b-nl-sub { display: none; }
+@keyframes v2b-ping { 0% { opacity: 0.8; transform: scale(0.6); } 100% { opacity: 0; transform: scale(1.6); } }
+
+/* ───────── 跑马灯（CompetitionMarquee，覆盖 dashboard.css 的 .dash-tk）/ ticker overrides ─────────
+   一颗和提示位同高的胶囊：左边标签是一颗内嵌小胶囊，右边箭头是圆钮，不再用竖线隔开。
+   A pill as tall as the hint row: the label is an inset chip, the arrow a round button, no divider lines. */
+.dash-tk { height: 48px; margin-bottom: 0; padding: 0 6px; align-items: center; border-radius: 999px; background: var(--tile); }
+.dash-tk-label { height: 36px; padding: 0 14px; border-right: 0; border-radius: 999px; background: var(--tile-2); font-family: inherit; font-size: 13px; letter-spacing: 0; color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  .dash-tk-label:hover { background: var(--tile-3); }
+  .dash-tk-label.is-static:hover { background: var(--tile-2); }
+}
+.dash-tk-track { align-self: stretch; }
+.dash-tk-seg { gap: 12px; padding: 0 24px 0 18px; font-size: 13px; color: var(--ink-3); }
+.dash-tk-seg::after { width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--ink-3); opacity: 0.6; transform: none; }
+.dash-tk-tag { padding: 3px 10px; border-radius: 999px; font-size: 12px; background: rgba(255, 255, 255, 0.07); color: var(--ink-2); }
+.dash-tk-seg.is-running .dash-tk-tag { background: rgba(33, 181, 144, 0.15); color: var(--up); }
+.dash-tk-seg.is-regOpen .dash-tk-tag { background: var(--violet-wash); color: var(--violet-hi); }
+/* 财经高重要度：同仪表盘财经卡的琥珀 / high-impact release: the dashboard calendar's amber */
+.dash-tk-seg.is-econ .dash-tk-tag { background: var(--warn-wash); color: var(--warn); }
+.dash-tk-name { margin-left: -4px; font-family: inherit; font-size: 14px; letter-spacing: 0; color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  .dash-tk-seg:hover .dash-tk-name { color: var(--violet-hi); }
+}
+.dash-tk-seg:focus-visible { outline-color: var(--violet-hi); border-radius: 999px; }
+.dash-tk-time { color: var(--ink-2); }
+.dash-tk-rank > i { font-family: inherit; color: var(--ink-3); }
+.dash-tk-rank.is-first > i { color: var(--ink); }
+.dash-tk-rank > span { color: var(--ink-2); }
+.dash-tk-meta b { color: var(--ink-2); }
+.dash-tk-more { width: 36px; height: 36px; border-left: 0; border-radius: 50%; color: var(--ink-3); }
+@media (hover: hover) and (pointer: fine) {
+  .dash-tk-more:hover { background: var(--tile-2); color: var(--ink); }
+}
+@media (max-width: 767px) {
+  .dash-tk { height: 44px; margin-bottom: 0; }
+  .dash-tk-label { height: 32px; padding: 0 12px; }
+  .dash-tk-seg { gap: 10px; padding: 0 20px 0 14px; }
+  .dash-tk-name { font-size: 14px; }
+}
+/* dashboard.css 在系统「减少动态效果」下停掉了滚动；2.0 只看账户设置，这里在没关动效时放回来。
+   dashboard.css stops the ticker under the OS reduce-motion query; 2.0 follows the account setting only,
+   so it is restored here unless html.lq-calm is set. */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.lq-calm) .dash-tk-track.is-loop { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+  html:not(.lq-calm) .dash-tk-track.is-loop .dash-tk-run { animation-name: dash-tk-tick; animation-duration: 40s; animation-timing-function: linear; animation-iteration-count: infinite; }
+  html:not(.lq-calm) .dash-tk-copy[aria-hidden] { display: flex; }
+  html:not(.lq-calm) .dash-tk-live::after { animation: dash-tk-ping 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  html:not(.lq-calm) .dash-tk-rank > b { animation: dash-tk-flash 1.6s cubic-bezier(0.22, 1, 0.36, 1); }
+  html:not(.lq-calm) .dash-tk-track .dash-tk-run:focus-within,
+  html:not(.lq-calm) .dash-tk.is-offscreen .dash-tk-run,
+  html:not(.lq-calm) .dash-tk.is-offscreen .dash-tk-live::after { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) and (hover: hover) and (pointer: fine) {
+  html:not(.lq-calm) .dash-tk-track:hover .dash-tk-run { animation-play-state: paused; }
+}
+
+/* ───────── 账户里关了动效 / motion off in account prefs (html.lq-calm) ───────── */
+html.lq-calm .v2b-urgent .v2b-dot, html.lq-calm .v2b-nl-dot::after { animation: none; }
+html.lq-calm .v2b-btn:active:not(:disabled), html.lq-calm .v2b-nl:active { transform: none; }
+html.lq-calm .dash-tk-live::after, html.lq-calm .dash-tk-rank > b { animation: none; }
+html.lq-calm .dash-tk-track.is-loop { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+html.lq-calm .dash-tk-track.is-loop .dash-tk-run { animation: none; }
+html.lq-calm .dash-tk-copy[aria-hidden] { display: none; }
+
+/* ───────── 极窄屏顶栏让位 / very narrow header gives way ─────────
+   2.0 的字标在 .v2-brand-row 里（顶栏的兄弟，不在 header 里），competitions.css 那条 header:has(...) 够不着它。
+   375px 以下（典型 360px 安卓）：有比赛迷你徽标时字标收起，只留 Logo；英文、泰文、越南文的连接状态字本身就长，
+   不带徽标也和右边一排挤在一起，所以这三种语言在这个宽度一律只留 Logo。:has() 要 Chrome 105+，更旧的内核只是不收。
+   The 2.0 wordmark lives in .v2-brand-row (a sibling of the header), out of reach of competitions.css's header:has().
+   Below 375px the wordmark folds away while the mini competition badge shows; en / th / vi status words are long
+   enough to collide even without it, so those languages keep the logo only at this width. */
+@media (max-width: 374px) {
+  .v2-brand-row:has(~ .v2-top .v2b-nl.is-mini) .hdr-wordmark,
+  html:not(:lang(zh)):not(:lang(ja)) .v2-brand-row .hdr-wordmark { display: none; }
+}
+
+/* ───────── 仪表盘：行情连接灯（净值那一行，眼睛后面）/ dashboard quote-feed lamp ─────────
+   连着是绿点（真实的「在跑」状态），连接中是空心圈，断了是琥珀圈 + 琥珀字。手机上只留点，断了才把字露出来。
+   Live: a green dot (a real running state); connecting: a hollow ring; offline: amber ring and text. Phones keep
+   the dot only and show the word when it's offline. */
+.v2r-feed { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--tile, #121216); font-size: 12px; line-height: 1; color: var(--ink-2); white-space: nowrap; }
+.v2r-feed > i { width: 6px; height: 6px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.v2r-feed.is-on > i { background: rgb(var(--up-rgb)); box-shadow: none; }
+.v2r-feed.is-off { color: rgb(var(--warn-rgb)); }
+.v2r-feed.is-off > i { box-shadow: inset 0 0 0 1.5px rgb(var(--warn-rgb)); }
+@media (max-width: 760px) {
+  .v2r-feed { background: var(--tile-2, #19191e); }
+  .v2r-feed:not(.is-off) { width: 24px; padding: 0; justify-content: center; }
+  .v2r-feed:not(.is-off) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ───────── 仪表盘财经卡：「预案」小标、「还有 N 条」/ finance card: preview tag, "N more" ─────────
+   小标和日历页的 .dsh-fc-tag 同一个灰（不用紫：它只是说明，不是操作）。
+   The tag uses the calendar page's neutral .dsh-fc-tag grey (not violet: it describes, it isn't an action). */
+.v2r-pv { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 7px; font-size: 11.5px; font-style: normal; font-weight: 400; line-height: 1; color: var(--ink-2); background: rgba(255, 255, 255, 0.07); white-space: nowrap; }
+.dsh-cal-list .dsh-ti.v2r-ti-pv { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsh-cal-list .v2r-ti-pv > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2r-cal-more { margin-top: 10px; }
+
+/* ───────── 首页演示卡上的「示例」/ "Sample" label on the home page's demo cards ───────── */
+.v2r-demo { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 7px; border-radius: 7px; vertical-align: 0.15em; font-size: 11.5px; font-weight: 400; line-height: 1; letter-spacing: 0.02em; color: rgba(235, 235, 245, 0.46); background: rgba(255, 255, 255, 0.07); white-space: nowrap; }
+
+/* ───────── 行内邮箱验证（绑定、桥接、领试用、比赛准备）/ inline email verification ─────────
+   和顶部那条同一套零件（.v2b-dot / .v2b-code / .v2b-btn），只是不浮成玻璃：一块淡淡的底，放在卡片里也不卡套卡。
+   The same parts as the top strip, without the floating glass: a faint wash that sits inside a card. */
+.v2r-ev {
+  --ink: rgb(var(--text-rgb)); --ink-2: rgba(235, 235, 245, 0.64); --ink-3: rgba(235, 235, 245, 0.46);
+  --violet: #5a22ee; --violet-hi: #9284ff; --warn: rgb(var(--warn-rgb));
+  display: flex; gap: 12px; padding: 14px 16px 16px; border-radius: 20px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  font-size: 14px; line-height: 1.45; color: var(--ink); text-align: left;
+}
+.v2r-ev > .v2b-dot { margin-top: 6px; background: var(--warn); }
+.v2r-ev-tx { flex: 1; min-width: 0; }
+.v2r-ev-tx > b { display: block; font-weight: 500; }
+.v2r-ev-tx > p { margin-top: 2px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.v2r-ev-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }

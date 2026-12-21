@@ -36,9 +36,8 @@
 // (components/charts/layout/). Cell 0 still uses the app-wide prefs (symbol, interval, indicators), and a
 // single chart mounts just that cell, exactly as before the split; the page's toolbars, hotkeys and
 // dialogs act on the active cell through ChartPaneHandle.
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type RefObject } from 'react'
 import { lazyRetry } from '../utils/lazyRetry'
-import { useOverflowHint } from '../utils/useOverflowHint'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { usePrefs } from '../store/prefs'
@@ -54,9 +53,9 @@ import { pickDefaultAccount, useLastAccount } from '../utils/useLastAccount'
 import { useMediaQuery } from '../utils/useMediaQuery'
 import type { DrawLayerHandle } from '../components/charts/DrawLayer'
 import Toast from '../components/Toast'
-import Switch from '../components/Switch'
+import Switch from '../components/lq/LqSwitch'
 import SymbolHeader from '../components/charts/SymbolHeader'
-import WatchlistPanel from '../components/charts/WatchlistPanel'
+import WatchlistPanel, { PanelIcon } from '../components/charts/WatchlistPanel'
 import AccountSummary from '../components/charts/AccountSummary'
 import OrderTicket from '../components/charts/OrderTicket'
 import PositionsDock from '../components/charts/PositionsDock'
@@ -68,7 +67,6 @@ import ConfirmModal from '../components/ConfirmModal'
 import { useLastVolume } from '../utils/useLastVolume'
 import { baseSymbol, clientOrderId, localizeApiError, lotDecimals } from '../api/utils'
 import DrawToolsRow from '../components/charts/DrawToolsRow'
-import PositionMarkerToggle from '../components/charts/PositionMarkerToggle'
 import IntervalSeg from '../components/charts/IntervalSeg'
 import { useIndLayout, type IndLayoutUpdate } from '../components/charts/ind/useIndLayout'
 import { MAX_INSTANCES, type IndLayout } from '../components/charts/ind/types'
@@ -76,8 +74,6 @@ import { defOf } from '../components/charts/ind/registry'
 import { MK_KEYS } from '../components/charts/ind/registry3'
 import { addInstance, normalizeLayout, removeInstance, updateInstance } from '../components/charts/ind/store'
 import FullscreenToolbar from '../components/charts/FullscreenToolbar'
-import IntervalMenu from '../components/charts/IntervalMenu'
-import ChartTypeMenu from '../components/charts/ChartTypeMenu'
 import ChartBottomBar, { type RangeKey } from '../components/charts/ChartBottomBar'
 import QuickInput from '../components/charts/QuickInput'
 import ChartLoupe from '../components/charts/ChartLoupe'
@@ -97,7 +93,15 @@ import {
   priceDigits, resolvePriceDigits, INTERVALS,
   normalizeCandleColors, dirColorsOf, type CandleColors,
 } from '../components/charts/chartConfig'
-import { readStorage } from '../utils/safeStorage'
+import { readStorage, writeStorage } from '../utils/safeStorage'
+import ChStrip, { ICO, type MoreRow } from '../components/charts/v2/ChStrip'
+import ChTips from '../components/charts/v2/ChTips'
+import RailGlass from '../components/charts/v2/RailGlass'
+import { ClassicCtx } from '../components/charts/v2/classic'
+import Ic from '../components/dash2/Ic'
+import { LqMenuBody, useLqMenu } from '../components/charts/v2/LqMenu'
+import GlassPop from '../components/pops/GlassPop'
+import { fmtPx } from '../components/charts/v2/fmt'
 // 本页专属样式：跟着本页 chunk 按需加载，不进首屏的全站 CSS（见 styles/index.css 文件头）。
 import '../styles/terminal.css'
 import '../styles/chart-alerts.css'
@@ -119,7 +123,7 @@ import '../styles/chart-tech.css'
 import ProDrawRail from '../components/charts/pro/ProDrawRail'
 import ProCommand, { type ProAction, type ProCommandMode } from '../components/charts/pro/ProCommand'
 import { ProDock, ProIsland, ProTabBar, type IslandEvent, type ProTab } from '../components/charts/pro/ProChrome'
-import { IcBell, IcCamera, IcClassic, IcData, IcDock, IcExpand, IcFocus, IcFx, IcGear, IcKeyboard, IcList, IcPlus, IcSpark, IcTrade, IcCalendar } from '../components/charts/pro/icons'
+import { IcBell, IcCamera, IcClassic, IcDock, IcExpand, IcFocus, IcFx, IcGear, IcKeyboard, IcList, IcPlus, IcTrade, IcCalendar } from '../components/charts/pro/icons'
 // 阶段 6：一格图表 + 多图布局 / phase 6: one chart cell + the multi-chart layout
 import ChartPane, { EMPTY_PANE_INFO, samePaneInfo, useScopedPendingOrders, useScopedPositions, type ChartPaneHandle, type DrawOrderCtx, type DrawOrderReq, type PaneEnv, type PaneInfo } from '../components/charts/ChartPane'
 import type { CompareEntry, PaneState } from '../components/charts/layout/paneState'
@@ -204,18 +208,6 @@ function LiveSymbolHeader(props: Omit<ComponentProps<typeof SymbolHeader>, 'bid'
   return <SymbolHeader {...props} bid={q?.bid ?? null} ask={q?.ask ?? null} />
 }
 
-// 齿轮：打开图表设置弹窗（2026-11-25 起取代 ChartSettingsMenu 的小菜单）。
-// Gear: opens the chart settings dialog (replaces ChartSettingsMenu's popover since 2026-11-25).
-function GearButton({ onClick, label }: { onClick: () => void; label: string }) {
-  return (
-    <button type="button" title={label} aria-label={label} aria-haspopup="dialog" onClick={onClick} className="term-tool-btn">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-      </svg>
-    </button>
-  )
-}
 // 多图里 1–3 号格的指标：格子自己存 {list, panes, mainH}，收藏 / 最近 / 模板 / 默认参数仍跟全局走。
 // 按原始对象缓存洗过的结果，别的格子一变不会让这一格的指标列表换引用（否则引擎会白白重算）。
 // Indicators of cells 1–3: each stores its own {list, panes, mainH}; favourites / recent / templates /
@@ -359,20 +351,14 @@ export default function ChartsPage() {
   // （见 useBackToClose 的说明）。/ All overlays: swiping back on mobile should
   // close them first rather than leaving the page (see useBackToClose).
   useBackToClose(settingsOpen, () => setSettingsOpen(false))
-  useBackToClose(sheet != null, () => setSheet(null))
-  // 手机报价条第二行的「更多」菜单（对比 / 回放 / 数据窗口 / 图表设置 / 专业版）。
-  // Phone tools-row "More" menu (compare / replay / data window / chart settings / pro).
-  const [moreOpen, setMoreOpen] = useState(false)
-  const moreRef = useRef<HTMLDivElement>(null)
-  useBackToClose(moreOpen, () => setMoreOpen(false))
-  useEffect(() => {
-    if (!moreOpen) return
-    const onDown = (e: PointerEvent) => {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMoreOpen(false)
-    }
-    document.addEventListener('pointerdown', onDown, true)
-    return () => document.removeEventListener('pointerdown', onDown, true)
-  }, [moreOpen])
+  // 抽屉的返回手势在下面 chMid 之后挂（中等宽度的下单弹窗由 GlassPop 自己接）/ the sheets' back hook is below, after chMid (GlassPop owns it for the mid-width popup)
+  // 2.0：画线工具条默认收起，由工具条上的「画线」开合（样稿 .ch-rail），记在本机。
+  // 2.0: the draw rail starts hidden and is toggled by the strip's Draw button (the sample's
+  // .ch-rail); remembered on this device.
+  const [railOn, setRailOnState] = useState(() => readStorage('charts.v2.rail') === '1')
+  const setRailOn = useCallback((v: boolean) => { setRailOnState(v); writeStorage('charts.v2.rail', v ? '1' : '0') }, [])
+  // 下单弹窗从哪颗按钮里飞出来（手机 / 平板的买卖条）/ the button the order popup flies out of
+  const [tradeFrom, setTradeFrom] = useState<DOMRect | null>(null)
 
   // 桌面三栏 / 手机「图表 + 抽屉」的分界，与 terminal.css 的 1024px 断点同一条线。
   // 两边互相看不见的部分不再挂载：手机上的左右栏与停靠区，桌面上的交易条与抽屉。
@@ -400,18 +386,23 @@ export default function ChartsPage() {
   const [proPrefs, updatePro] = useProPrefs()
   const [layout, setLayoutState] = useState<ProLayout>('classic')
   const pro = layout === 'pro'
-  // 经典版工具条放不下时横向滚动：右缘渐隐提示，鼠标竖滚轮也能横滑
-  // Classic toolbar scrolls sideways when it doesn't fit: a right-edge fade as the cue, and a vertical wheel scrolls it too
-  const tbHint = useOverflowHint<HTMLDivElement>()
-  const tbRef = useCallback((el: HTMLDivElement | null) => {
-    tbHint(el)
-    if (!el) return
-    el.onwheel = (e) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth + 1) return
-      e.preventDefault()
-      el.scrollLeft += e.deltaY
-    }
-  }, [tbHint])
+  // 2.0 经典版中等宽度（1024–1239，样稿 charts.css @media (max-width: 1239px)）：两侧栏收起来，图和持仓铺满；
+  // 行情列表从报价头的品种钮里长出来，快速下单从底部浮着的买卖条里飞到屏幕正中。专业版不受影响。
+  // Classic 2.0 at mid widths (1024–1239, the sample's max-width 1239 block): the side columns fold away;
+  // the watchlist grows out of the quote header's symbol button and the ticket flies out of a floating
+  // buy / sell bar to the centre. The pro terminal is unaffected.
+  const isWide = useMediaQuery('(min-width: 1240px)')
+  const coarse = useMediaQuery('(pointer: coarse)')
+  const chMid = isDesktop && !isWide && !pro
+  // 2.0 宽屏可以把左边的行情栏收起来，图表往左铺开；记在账户偏好里，换设备也一样。
+  // 中宽与手机本来就没有这一栏，不受影响。/ On 2.0 wide screens the watchlist column folds away and the
+  // chart widens into it; kept in the account prefs. Mid widths and phones have no column anyway.
+  const wlFold = getPref<boolean>('chartv2', 'wlFold', false) === true
+  const wlFolded = isDesktop && isWide && !pro && wlFold
+  const toggleWlFold = useCallback(() => setPref('chartv2', 'wlFold', !wlFold), [setPref, wlFold])
+  const chMidRef = useRef(chMid)
+  chMidRef.current = chMid
+  useBackToClose(sheet != null && !(chMid && sheet === 'trade'), () => setSheet(null))
   const setLayout = useCallback((l: ProLayout) => setLayoutState(l), [])
   const [cmd, setCmd] = useState<ProCommandMode | null>(null)
   const [proDraw, setProDraw] = useState(false)
@@ -441,9 +432,11 @@ export default function ChartsPage() {
   }, [])
   // 视口从手机宽度变到桌面宽度（平板转屏、拖宽窗口）时收起开着的抽屉。
   // Crossing to desktop width (tablet rotation, widening the window) closes an open sheet.
+  // 经典版中等宽度开着的下单弹窗，跨过 1024 / 1240 时也收起（样稿跨到宽屏时关弹窗）。
+  // The mid-width order popup also closes when crossing 1024 / 1240 (the sample closes it on going wide).
   useEffect(() => {
-    if (isDesktop) setSheet(null)
-  }, [isDesktop])
+    if (isDesktop || sheetRef.current === 'trade') setSheet(null)
+  }, [isDesktop, isWide])
 
   // ── 阶段 6：多图布局 / phase 6: multi-chart layout ──
   // cg.panes[0] 只是占位（第 0 格的品种 / 周期 / 指标来自全站偏好，见上），1–3 号格的状态在这里。
@@ -501,7 +494,7 @@ export default function ChartsPage() {
   // exists below and holds the sheet state value.
   const termSheetRef = useRef<HTMLDivElement>(null)
   const termSheetTitleId = 'term-sheet-title'
-  useDialogA11y(termSheetRef, () => setSheet(null), { open: sheet != null && !isFullscreen })
+  useDialogA11y(termSheetRef, () => setSheet(null), { open: sheet != null && !isFullscreen && !isDesktop })
   // 手机抽屉：关闭后多留 240ms 播退场（usePresence，内容按留下来的值渲染，退场途中不会变空）；
   // 打开期间锁页面滚动；把手与抽屉头可下拉关闭，正文不起拖。指标库同样有退场。
   // Phone sheets: kept 240ms after closing for the exit (usePresence; the content renders
@@ -1069,52 +1062,50 @@ export default function ChartsPage() {
     ? <LayoutMenu variant={variant} grid={cg.grid} onGrid={setGrid} sync={cg.sync} onSync={setSync} api={layouts} onToast={showToast} />
     : null
 
-  // 手机报价条第二行：左边是常驻的画线工具横条（左右滑动看全部工具），右边只留最常用的
-  // 「指标」「警报」和一个「更多」——对比、回放、数据窗口、图表设置、专业版收进「更多」菜单。
-  // 以前七个按钮全摆出来，画线横条被挤得只剩一个工具（2026-11-27 负责人截图）。
-  // The mobile quote strip's second row: the always-on draw-tools bar on the left (swipe for every
-  // tool); the right keeps only Indicators, Alerts and a "More" menu holding compare, replay, data
-  // window, chart settings and the pro terminal. Showing all seven used to squeeze the draw bar to one tool.
-  const replayOn = !!info.replay && (info.replay.active || info.replay.selecting)
-  const mobileTools = (
-    <>
-      <div className="term-qs-draw">
-        {drawReady && <DrawToolsRow variant="strip" drawLayerRef={drawLayerRef} bumpDraw={bumpDraw} t={t} />}
-      </div>
-      <div className="term-qs-acts" ref={moreRef}>
-        <button type="button" onClick={() => setSettingsOpen(true)} className="term-tbr-btn" aria-label={String(t('charts.indicators.button'))}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l5-6 4 4 8-9" /><path d="M3 21h18" /></svg>
-          {t('charts.indicators.short')}
-        </button>
-        <button type="button" onClick={() => setAlertMgrOpen(true)} className="term-tbr-btn alert-tb-btn" aria-label={String(t('charts.alert.manager'))}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z" /><path d="M10 21h4" /></svg>
-          {activeAlertCount > 0 && <b>{activeAlertCount}</b>}
-        </button>
-        {/* 回放进行中 / 有对比品种时「更多」上带个点，免得收进菜单后看不出开着 / a dot while replay or compare is on */}
-        <button type="button" onClick={() => setMoreOpen((v) => !v)} className={`term-tbr-btn term-more-btn ${replayOn || activeCompare.length > 0 ? 'dot' : ''}`}
-          aria-haspopup="menu" aria-expanded={moreOpen} aria-label={String(t('charts.ind.ui.more'))} title={String(t('charts.ind.ui.more'))}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>
-        </button>
-        {moreOpen && (
-          <div className="term-more-menu" role="menu" onClick={() => setMoreOpen(false)}>
-            {compareBtn('term-more-it', true)}
-            {replayBtn('term-more-it', true)}
-            <button type="button" role="menuitem" onClick={() => setSheet('data')} className="term-more-it">
-              <IcData size={15} /><span>{t('charts.pro.w.data')}</span>
-            </button>
-            <button type="button" role="menuitem" onClick={() => setChartSetOpen(true)} className="term-more-it">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 15a3 3 0 100-6 3 3 0 000 6z" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>
-              <span>{t('charts.settings.title')}</span>
-            </button>
-            <span className="term-more-sep" />
-            <button type="button" role="menuitem" onClick={() => setLayout('pro')} className="term-more-it pro">
-              <IcSpark size={14} /><span>{t('charts.pro.enter')}</span>
-            </button>
-          </div>
-        )}
-      </div>
-    </>
+  // 2.0 经典版：浮在 K 线左上角的玻璃工具条（components/charts/v2/ChStrip）。以前摆在工具条上的
+  // 持仓标记、截图、警报、对比、回放、专业版，以及手机报价条第二行那排（画线横条、指标、警报、更多），
+  // 都收进它的「更多」；手机上的画线、图表设置、数据窗口、全屏也在那里。
+  // 2.0 classic: the floating glass strip over the chart (components/charts/v2/ChStrip). What used to
+  // sit on the toolbar (markers, screenshot, alerts, compare, replay, pro) and the phone's second
+  // quote row now live in its More menu, plus draw / settings / data window / fullscreen on phones.
+  const L = (k: string, o?: Record<string, unknown>) => String(t(k, o))
+  const moreRows: MoreRow[] = [
+    // 样稿：「图表设置」排第一，桌面工具条上的齿轮是它的快捷方式 / the sample lists chart settings first
+    { id: 'set', icon: ICO.gear, title: L('charts.settings.title'), sub: L('chv2.more.setSub'), onClick: () => setChartSetOpen(true) },
+    { id: 'draw', icon: ICO.pen, title: L(railOn ? 'chv2.more.drawOff' : 'chv2.more.drawOn'), sub: L('chv2.more.drawSub'), onClick: () => setRailOn(!railOn) },
+    { id: 'reset', icon: <Ic n="target" />, title: L('chv2.more.reset'), sub: L('chv2.more.resetSub'), onClick: resetView },
+    { id: 'pos', icon: <Ic n="eye" />, title: L('chv2.more.pos'), sub: L('charts.settings.positionsHint'), pressed: showPositions, onClick: () => setShowPositions((v) => !v) },
+    { id: 'shot', icon: ICO.cam, title: L('charts.shot.save'), sub: 'Ctrl + Alt + S', onClick: () => { void takeShot('save') } },
+    ...(!isDesktop ? [
+      { id: 'data', icon: ICO.data, title: L('charts.pro.w.data'), onClick: () => setSheet('data') },
+      { id: 'fs', icon: ICO.full, title: L('charts.fullscreen.enter'), onClick: enterFullscreen },
+    ] : []),
+    // 经典版「更多」只留常用的（12-21）：警报、对比、回放去专业版终端里用；专业版终端排最后 / classic More keeps the everyday rows; alerts,
+    // compare and replay live in the pro terminal, which is listed last
+    { id: 'pro', icon: <Ic n="layers" />, title: L('charts.pro.enter'), sub: L('chv2.more.proSub'), onClick: () => setLayout('pro') },
+  ]
+  const classicStrip = (
+    <ChStrip
+      interval={activeInterval}
+      onInterval={setActiveInterval}
+      favIntervals={cprefs.favIntervals}
+      onFavIntervals={setFavIntervals}
+      chartType={activeChartType}
+      onChartType={setActiveChartType}
+      layoutMenu={layoutMenu('classic')}
+      indCount={activeInd.list.length}
+      onIndicators={() => setSettingsOpen(true)}
+      railOn={railOn}
+      onRail={() => setRailOn(!railOn)}
+      onSettings={() => setChartSetOpen(true)}
+      more={moreRows}
+      // 回放和对比 12-21 起不在「更多」里了，点也就不亮：免得点开找不到原因（回放有自己的回放条可退出）
+      // Replay and compare left the More menu on 12-21, so no dot: it would point at nothing (replay has its own bar to exit)
+      dot={false}
+      phone={!isDesktop}
+    />
   )
+
 
   // ── 专业版终端：命令面板动作、手机标签栏 / pro terminal: palette actions, phone tab bar ──
   const pickSymbolPro = useCallback((s: string) => { setActiveSymbol(s); focusChart() }, [focusChart, setActiveSymbol])
@@ -1174,12 +1165,44 @@ export default function ChartsPage() {
     if (tab === 'draw') { setProDraw((v) => !v); return }
     if (tab === 'ind') { setSettingsOpen(true); return }
     if (tab === 'pos') { setSheetDockTab('positions'); setSheet('positions'); return }
-    setSheet(tab === 'watch' ? 'watchlist' : 'trade')
+    if (tab === 'trade') {
+      // 专业版手机「下单」：同样是 2.0 下单弹窗，从这颗紫色按钮里长出来 / pro phone: the same 2.0 popup, grown from the violet button
+      setTradeFrom(document.querySelector<HTMLElement>('.dsh-pt-go')?.getBoundingClientRect() ?? null)
+      setSheet('trade')
+      return
+    }
+    setSheet('watchlist')
   }, [])
 
-  const openTrade = useCallback((side: Side) => { setTradeSide(side); setSheet('trade') }, [])
+  // 买卖条：记下点的那颗按钮，下单弹窗从它里面飞出来、关上时缩回去
+  // Trade bar: remember the tapped button so the order popup grows out of it and shrinks back
+  const openTradeFrom = useCallback((side: Side, el?: HTMLElement | null) => {
+    setTradeFrom(el ? el.getBoundingClientRect() : null)
+    setTradeSide(side)
+    setSheet('trade')
+  }, [])
   const openWatchlistSheet = useCallback(() => setSheet('watchlist'), [])
   const pickFromSheet = useCallback((s: string) => { setActiveSymbol(s); setSheet(null) }, [setActiveSymbol])
+  // 中等宽度：行情列表是一块从品种钮里长出来的玻璃（样稿 wlPop：左上角对齐、380 宽、圆角 28、先聚焦搜索框），
+  // 点一个品种 0.14 秒后收回去。下单弹窗从整条买卖条里飞出来（样稿 tkPop 的 trigger 是 .ch-tbar）。
+  // Mid widths: the watchlist is glass grown from the symbol button (sample wlPop: top-left, 380 wide, radius 28,
+  // search focused), closing 0.14s after a pick. The order popup flies out of the whole trade bar (sample tkPop).
+  const wlMenu = useLqMenu({
+    label: String(t('charts.watchlist.title')), width: 380, radius: 28, anchor: 'tl', cls: 'dsh-chm-wl',
+    trigger: () => document.querySelector<HTMLElement>('.dsh-ch .dsh-ch-qh-sym'),
+    focus: '.dsh-chwl-q input',
+  })
+  const closeWl = wlMenu.close
+  const pickFromWl = useCallback((s: string) => { setActiveSymbol(s); window.setTimeout(closeWl, 140) }, [setActiveSymbol, closeWl])
+  useEffect(() => { if (!chMid) closeWl() }, [chMid, closeWl])
+  // 品种钮在中等宽度上会弹出行情列表：读屏要知道 / tell screen readers the symbol button opens a dialog at mid widths
+  useEffect(() => {
+    const b = document.querySelector<HTMLElement>('.dsh-ch .dsh-ch-qh-sym')
+    if (!b) return
+    if (chMid) { b.setAttribute('aria-haspopup', 'dialog'); if (!b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', 'false') }
+    else { b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-expanded') }
+  }, [chMid, isFullscreen])
+  const tbarRef = useRef<HTMLDivElement>(null)
   // 持仓 / 挂单行点品种 → 图表切过去。仓位上的品种名可能与活跃列表大小写或券商后缀不同
   // （XAUUSD.m），先精确、再忽略大小写、再按去后缀的基础名对；都对不上就不切——否则
   // 「当前品种不在活跃列表」的校正会把图表扔到第一个品种。手机抽屉里点完顺手收起抽屉。
@@ -1218,6 +1241,15 @@ export default function ChartsPage() {
         // inline receipt under the ticket, which says why. Switching hides the reason
         // and shows a positions list that gained nothing.
         const settled = placed && (placed.status === 'REJECTED' || placed.status === 'FAILED')
+        // 中等宽度的下单弹窗：持仓就在图下面，不开抽屉；照样稿报一声、0.9 秒后弹窗缩回买卖条
+        // The mid-width popup: the dock is right under the chart, so no sheet; toast and shrink back after 0.9s (sample)
+        if (chMidRef.current) {
+          if (placed && !settled && sheetRef.current === 'trade') {
+            reportPlaced(placed)
+            window.setTimeout(() => { if (sheetRef.current === 'trade' && chMidRef.current) setSheet(null) }, 900)
+          }
+          return placed
+        }
         if (afterPlaceOpen && !settled && sheetRef.current === 'trade') {
           setSheetDockTab(placed?.action === 'PENDING' ? 'orders' : 'positions')
           setSheet('positions')
@@ -1279,7 +1311,7 @@ export default function ChartsPage() {
     const r = (v: number) => (f != null ? Math.round(v * f) / f : v)
     if (!tradeLogin) {
       setTicketPrefill({ nonce: Date.now(), side: o.side, price: r(o.price), sl: r(o.sl), tp: r(o.tp) })
-      if (isDesktop) { if (pro) updatePro({ widget: 'trade', focus: false }) } else { setTradeSide(o.side); setSheet('trade') }
+      if (isDesktop && !chMid) { if (pro) updatePro({ widget: 'trade', focus: false }) } else { setTradeSide(o.side); setSheet('trade') }
       return
     }
     const q = quoteOf(c.symbol)
@@ -1292,7 +1324,7 @@ export default function ChartsPage() {
     const job = { req, symbol: c.symbol, decimals: c.decimals }
     if (cprefs.trading.oneClick) void placeDrawOrder(job)
     else setDrawOrder(job)
-  }, [isFullscreen, tradeLogin, isDesktop, pro, updatePro, quoteOf, lastVolume, cprefs.trading.oneClick, placeDrawOrder])
+  }, [isFullscreen, tradeLogin, isDesktop, chMid, pro, updatePro, quoteOf, lastVolume, cprefs.trading.oneClick, placeDrawOrder])
   const drawOrderMsg = (() => {
     if (!drawOrder) return ''
     const { req, symbol: dSym, decimals: dDec } = drawOrder
@@ -1310,7 +1342,9 @@ export default function ChartsPage() {
   const editInd = useCallback((uid: string) => setEditUid(uid), [])
   const paneEnv = useMemo<PaneEnv>(() => ({
     cprefs, candleColors, dirColors, palette, themeName, lang, markerText, isPro, isDesktop, pro,
-    tradeButtons: cprefs.trading.buttons && (isDesktop || pro),
+    // 图例下的买卖按钮只在专业版有（样稿经典版没有这两颗，负责人说不需要）
+    // Buy / sell buttons under the legend are pro-only (the classic sample has none; the owner dropped them)
+    tradeButtons: cprefs.trading.buttons && pro,
     showPositions, setShowPositions, showCountdown,
     scopeLogin, tradeLogin, accountLogin: activeAccount?.login ?? null,
     balance: activeAccount?.balance ?? null, currency: activeAccount?.accountCurrency ?? '',
@@ -1324,8 +1358,11 @@ export default function ChartsPage() {
 
   // 下单票自己订阅报价（按账户 + 当前品种的全站报价），这里不再传。
   // The ticket subscribes to its own quotes (per account + the symbol's site-wide one).
-  const ticket = (initialSide?: Side) => (
+  const ticket = (initialSide?: Side, popup = false, slide = popup) => (
     <OrderTicket
+      v2={!pro || isDesktop || popup}
+      popup={popup}
+      slide={slide}
       key={initialSide ?? 'desk'}
       symbol={activeSymbol}
       accounts={accounts}
@@ -1348,7 +1385,8 @@ export default function ChartsPage() {
           专业版手机从顶栏「更多」进入全屏，这里只留退出。
           Phone fullscreen toggle; the pro phone layout enters from its top bar's More menu,
           so here it only exits. */}
-      {(!pro || isFullscreen) && <button
+      {/* 经典版 2.0 的「全屏」在工具条「更多」里，这里只在全屏时留退出 / classic 2.0 enters from the strip's More menu */}
+      {isFullscreen && <button
         type="button"
         onClick={isFullscreen ? exitFullscreen : enterFullscreen}
         aria-label={isFullscreen ? t('charts.fullscreen.exit') : t('charts.fullscreen.enter')}
@@ -1415,16 +1453,35 @@ export default function ChartsPage() {
       )}
     </>
   )
+  // 2.0 经典版的下单弹窗：居中（手机贴底）的玻璃面板，从点的那颗买卖按钮里长出来、关上时缩回去（样稿 .tkpop）。
+  // 专业版手机的「下单」也用它（从紫色「下单」钮里长出来）。/ The 2.0 order popup: a glass panel, centred (docked low on
+  // phones), growing out of the tapped button and shrinking back into it — classic trade bar and the pro phone 下单 alike.
+  const tkPop = shownSheet === 'trade'
+  useLayoutEffect(() => {
+    const el = termSheetRef.current
+    if (!tkPop || !el) return
+    const r = el.getBoundingClientRect()
+    const f = tradeFrom
+    const fx = f ? f.left + f.width / 2 - (r.left + r.width / 2) : 0
+    const fy = f ? f.top + f.height / 2 - (r.top + r.height / 2) : r.height / 3
+    const fs = f ? Math.max(0.12, Math.min(0.6, f.width / r.width)) : 0.9
+    el.style.setProperty('--fx', `${fx}px`)
+    el.style.setProperty('--fy', `${fy}px`)
+    el.style.setProperty('--fs', String(fs))
+  }, [tkPop, tradeFrom])
   const tpl = gridTemplate(maxIdx != null && multi ? '1' : cg.grid)
   const treeOpen = pro && isDesktop && !proPrefs.focus && proPrefs.widget === 'tree'
   const dataWin = <LiveDataWindow info={info} timezone={cprefs.timezone} candle={candleColors} />
 
   return (
+    <ClassicCtx.Provider value={!pro}>
     <div
-      className={`term-shell ${pro ? `pt ${isDesktop ? 'pt-d' : 'pt-m'} ${proPrefs.focus && isDesktop ? 'pt-focus' : ''} ${proPrefs.widget && !(proPrefs.focus && isDesktop) ? 'has-panel' : ''}` : ''}`}
+      className={`term-shell ${pro ? `pt ${isDesktop ? 'pt-d' : 'pt-m'} ${proPrefs.focus && isDesktop ? 'pt-focus' : ''} ${proPrefs.widget && !(proPrefs.focus && isDesktop) ? 'has-panel' : ''}` : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
       style={pro ? ({ '--pt-panel-w': `${proPrefs.panelW}px` } as React.CSSProperties) : undefined}
     >
       <h1 className="sr-only">{t('nav.charts')}</h1>
+      {/* 2.0 经典版：带 data-tip 的按钮悬停出一片玻璃提示 / glass hover tips in the 2.0 classic chart */}
+      {!pro && <ChTips />}
       {/* 专业版顶栏（经典版是全站顶栏 + 报价条 + 工具条）/ pro top bar (classic: site header + quote strip + toolbar) */}
       {pro && !isFullscreen && (
         <ProTopBar
@@ -1454,14 +1511,13 @@ export default function ChartsPage() {
           onFullscreen={isDesktop ? toggleDocFs : enterFullscreen}
           onLayout={setLayout}
           layoutMenu={layoutMenu('pro')}
-          tools={<>{compareBtn('pt-icon')}{replayBtn('pt-icon')}</>}
+          tools={<>{compareBtn('pt-icon dsh-pt-tl', isDesktop)}{replayBtn('pt-icon dsh-pt-tl', isDesktop)}</>}
         />
       )}
       {/* 左栏：自选（桌面常驻；手机从报价条的品种名点开抽屉）
           Left column: watchlist (desktop; on mobile it opens as a sheet from the quote strip) */}
-      {isDesktop && !pro && (
+      {isDesktop && isWide && !pro && !wlFold && (
         <aside className="term-col term-col-left">
-          <div className="term-ph"><h3>{t('charts.watchlist.title')}</h3><span>{activeSymbols.length}</span></div>
           <WatchlistPanel
             className="flex min-h-0 flex-1 flex-col"
             symbols={activeSymbols}
@@ -1469,6 +1525,7 @@ export default function ChartsPage() {
             onSelect={setActiveSymbol}
             digitsFor={digitsFor}
             quotesDown={wsDisconnected}
+            onFold={toggleWlFold}
           />
         </aside>
       )}
@@ -1484,12 +1541,17 @@ export default function ChartsPage() {
             fallbackPrice={lastPrice}
             stale={stale}
             quotesDown={wsDisconnected}
-            onSymbolClick={isDesktop ? undefined : openWatchlistSheet}
-            tools={mobileTools}
+            onSymbolClick={chMid ? wlMenu.toggle : isDesktop ? undefined : openWatchlistSheet}
+            onPro={() => setLayout('pro')}
+            lead={wlFolded ? (
+              <button type="button" className="dsh-ch-wlopen" onClick={toggleWlFold} aria-label={String(t('chv2.wlUnfold'))} data-tip={String(t('chv2.wlUnfold'))} aria-expanded="false">
+                <PanelIcon />
+              </button>
+            ) : undefined}
           />
         )}
 
-        <div ref={cvRef} className={`term-cv ${isDesktop && !isFullscreen ? 'has-bb' : ''}`}>
+        <div ref={cvRef} className={`term-cv ${isDesktop && !isFullscreen ? 'has-bb' : ''}${!pro && railOn ? ' rail-on' : ''}`}>
           {/* 画线竖轨（桌面；全屏时换成悬浮工具栏）。引擎就绪前先占位，免得网格跳动。
               Draw rail (desktop; fullscreen uses the floating toolbar). A placeholder
               holds the column before the engine is ready so the grid doesn't jump. */}
@@ -1498,9 +1560,10 @@ export default function ChartsPage() {
               Classic and pro share the TradingView-style draw bar since 2026-11-26 (classic
               used to have DrawToolsRow's rail with colour dots; colour lives in the floating bar).
               With several charts it acts on the active cell. */}
-          {!isFullscreen && (!pro || (isDesktop && !proPrefs.focus)) && (drawReady
+          {!isFullscreen && ((!pro && railOn) || (pro && isDesktop && !proPrefs.focus)) && (drawReady
             ? (
               <ProDrawRail
+                key={pro ? 'pro' : 'classic'}
                 drawLayerRef={drawLayerRef}
                 bumpDraw={bumpDraw}
                 t={t}
@@ -1516,56 +1579,16 @@ export default function ChartsPage() {
                 positionsShown={showPositions}
                 onShowPositions={setShowPositions}
                 onRemoveIndicators={removeAllIndicators}
+                pro={pro}
               />
             )
-            : <div className="term-rail" />)}
+            : pro ? <div className="term-rail" /> : null)}
 
-          {/* 工具条：周期钉左；右侧 持仓（手机）· 画笔（手机）· 持仓标记 · 添加指标
-              Toolbar: intervals left; positions (mobile) · pen (mobile) · markers · indicators right */}
-          {!isFullscreen && !pro && (
-            <div className="term-tb" ref={tbRef}>
-              <IntervalSeg value={activeInterval} onChange={setActiveInterval} codes={cprefs.favIntervals} />
-              <IntervalMenu value={activeInterval} onChange={setActiveInterval} favorites={cprefs.favIntervals} onFavorites={setFavIntervals} />
-              <span className="term-toolbar-divider" aria-hidden />
-              <ChartTypeMenu value={activeChartType} onChange={setActiveChartType} />
-              {/* 多图布局（≥768px）/ multi-chart layout (≥768px) */}
-              {canMulti && <>
-                <span className="term-toolbar-divider" aria-hidden />
-                {layoutMenu('classic')}
-              </>}
-              {/* 对比 / 回放（桌面；手机在报价条第二行）/ compare / replay (desktop; phones use the quote strip's second row) */}
-              {isDesktop && <>
-                {compareBtn('term-tool-btn')}
-                {replayBtn('term-tool-btn')}
-              </>}
-              <div className="term-tbr">
-                <button type="button" className="term-tbr-btn term-tbr-btn--pos lg:hidden" onClick={() => { setSheetDockTab('positions'); setSheet('positions') }}>
-                  {t('charts.openPositions')} <b><PositionsCount scopeLogin={scopeLogin} /></b>
-                </button>
-                {/* 持仓标记 / 设置 / 指标：手机端搬到报价条第二行（mobileTools），这里只在桌面显示。
-                    Markers / settings / indicators: on mobile they move to the quote strip's second
-                    row (mobileTools); here they're desktop-only. */}
-                <div className="hidden lg:contents">
-                  <PositionMarkerToggle on={showPositions} onToggle={() => setShowPositions((v) => !v)} t={t} />
-                  <button type="button" className="term-tool-btn" onClick={() => void takeShot('save')} title={`${t('charts.shot.save')} (Ctrl+Alt+S)`} aria-label={String(t('charts.shot.save'))}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
-                  </button>
-                  <button type="button" className="term-tool-btn alert-tb-btn" onClick={() => setAlertMgrOpen(true)} title={`${t('charts.alert.manager')} (Alt+A)`} aria-label={String(t('charts.alert.manager'))}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z" /><path d="M10 21h4" /></svg>
-                    {activeAlertCount > 0 && <b>{activeAlertCount}</b>}
-                  </button>
-                  <GearButton onClick={() => setChartSetOpen(true)} label={String(t('charts.settings.title'))} />
-                  <button type="button" onClick={() => setSettingsOpen(true)} className="term-tbr-btn">
-                    {t('charts.indicators.button')}
-                  </button>
-                  {/* 切到专业版终端 / switch to the pro terminal */}
-                  <button type="button" onClick={() => setLayout('pro')} className="term-tbr-btn pt-entry" title={String(t('charts.pro.enterTip'))}>
-                    <IcSpark size={13} />{t('charts.pro.enter')}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* 2.0：画线栏底下垫一块玻璃（见 v2/RailGlass）/ the glass under the classic draw rail */}
+          {!isFullscreen && !pro && railOn && drawReady && <RailGlass host={cvRef} />}
+
+          {/* 2.0 浮动工具条（见上方 classicStrip）/ the 2.0 floating strip (see classicStrip above) */}
+          {!isFullscreen && !pro && classicStrip}
 
           {/* 图表网格：单图时只有第 0 格，外观与拆分前一样；多图时 2–4 格，当前格描一圈淡紫。
               每格的 tabIndex / role / 浮层见 ChartPane。第 0 格的 key 永远是 0，换外壳、换网格都不重建。
@@ -1616,7 +1639,8 @@ export default function ChartsPage() {
             {drawReady && <ChartLoupe />}
           </div>
 
-          {isDesktop && !isFullscreen && (
+          {/* 2.0 经典版手机上也有时间范围这一行（样稿 .ch-range）/ classic phones get the range row too in 2.0 */}
+          {(isDesktop || !pro) && !isFullscreen && (
             <ChartBottomBar
               timezone={cprefs.timezone}
               onTimezone={(tz) => updatePrefs({ timezone: tz })}
@@ -1626,6 +1650,7 @@ export default function ChartsPage() {
               onRange={applyRange}
               onGoToDate={() => setGotoOpen(true)}
               busy={info.rangeBusy}
+              live={pro ? undefined : wsDisconnected ? 'down' : stale ? 'stale' : 'live'}
             />
           )}
         </div>
@@ -1633,6 +1658,7 @@ export default function ChartsPage() {
         {chartSetOpen && (
           <Suspense fallback={null}>
             <ChartSettingsDialog
+              classic={!pro}
               prefs={cprefs}
               update={updatePrefs}
               reset={resetPrefs}
@@ -1717,23 +1743,24 @@ export default function ChartsPage() {
           />
         )}
 
-        {/* 持仓 / 挂单停靠（桌面；手机走底部抽屉）/ positions dock (desktop; mobile uses the sheet) */}
-        {isDesktop && !isFullscreen && !pro && (
-          <div className="hidden lg:flex lg:flex-shrink-0 lg:flex-col">
-            <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} onSymbol={pickDockSymbol} />
+        {/* 持仓 / 挂单停靠：2.0 起手机上也直接排在图下面（样稿），不再只在抽屉里
+            Positions dock: since 2.0 phones show it right under the chart too (as in the sample) */}
+        {!isFullscreen && !pro && (
+          <div className="dsh-ch-dockw">
+            <LiveDock v2 scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} onSymbol={pickDockSymbol} />
           </div>
         )}
         {/* 专业版交易面板：可拖高、可从右侧图标栏收起 / pro trading panel: resizable, toggled from the strip */}
         {pro && isDesktop && proPrefs.dockOpen && !proPrefs.focus && (
           <ProDock height={proPrefs.dockH} onHeight={(h) => updatePro({ dockH: h })}>
-            <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} onSymbol={pickDockSymbol} />
+            <LiveDock v2 scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} onSymbol={pickDockSymbol} />
           </ProDock>
         )}
 
         {/* 手机端底部交易条：卖 | 点差 | 买，点开下单票抽屉
             Mobile trade bar: sell | spread | buy, opens the ticket sheet */}
-        {!isDesktop && !isFullscreen && !pro && (
-          <MobileTradeBar symbol={activeSymbol} decimals={decimals} lastPrice={lastPrice} onTrade={openTrade} quotesDown={wsDisconnected} />
+        {(!isDesktop || chMid) && !isFullscreen && !pro && (
+          <MobileTradeBar barRef={tbarRef} symbol={activeSymbol} decimals={decimals} lastPrice={lastPrice} onTrade={openTradeFrom} quotesDown={wsDisconnected} />
         )}
         {pro && !isDesktop && !isFullscreen && (
           <ProTabBar active={proTab} onTab={onProTab} posBadge={<PositionsBadge scopeLogin={scopeLogin} className="pt-tab-badge" />} />
@@ -1751,7 +1778,7 @@ export default function ChartsPage() {
           details={<ProDetails symbol={activeSymbol} digits={decimals} dayStats={dayStats} fallback={lastPrice} stale={stale} down={wsDisconnected} timezone={cprefs.timezone} interval={activeInterval} onTechMore={setTechTf} />}
           data={dataWin}
           tree={<div ref={setTreeHost} className="pt-tree-host" />}
-          trade={<>{ticket()}<AccountSummary account={activeAccount} /></>}
+          trade={<>{ticket()}<AccountSummary account={activeAccount} v2 /></>}
           alerts={(
             <ProAlerts
               symbol={activeSymbol}
@@ -1774,11 +1801,11 @@ export default function ChartsPage() {
       {/* 右栏：下单票 + 账户条（桌面常驻）。票占剩余高度并可内部滚动，账户条钉底。
           Right column: ticket + account strip (desktop). The ticket takes the
           remaining height and scrolls internally; the strip stays pinned at the bottom. */}
-      {isDesktop && !pro && (
+      {isDesktop && isWide && !pro && (
         <aside className="term-col term-col-right">
-          <div className="term-ph"><h3>{t('charts.ticket.title')}</h3><span>{activeSymbol || EMPTY}</span></div>
+          <div className="dsh-ch-tk-h"><h2>{t('charts.ticket.title')}</h2>{activeSymbol && <span className="dsh-ch-chip num">{activeSymbol}</span>}</div>
           {ticket()}
-          <AccountSummary account={activeAccount} />
+          <AccountSummary account={activeAccount} v2 />
         </aside>
       )}
 
@@ -1790,7 +1817,7 @@ export default function ChartsPage() {
       {shownSheet && createPortal(
         <>
           <div ref={termScrimRef} className={`term-scrim${termSheet.closing ? ' closing' : ''}`} onClick={() => setSheet(null)} />
-          <div ref={termSheetRef} className={`term-sheet${termSheet.closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby={termSheetTitleId} tabIndex={-1} {...termDrag}>
+          <div ref={termSheetRef} className={`term-sheet${tkPop ? ' dsh-ch-tkpop' : ''}${termSheet.closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby={termSheetTitleId} tabIndex={-1} {...(tkPop ? {} : termDrag)}>
             {/* 把手：拖拽区的一部分（见 terminal.css .term-sheet-grab）。
                 The handle is part of the drag zone (see .term-sheet-grab in terminal.css). */}
             <div className="term-sheet-grab" aria-hidden="true" />
@@ -1798,10 +1825,17 @@ export default function ChartsPage() {
                 提示，点遮罩关闭对不少用户并不显然。
                 Sheet head: title and meta grouped on the left, a close button on the right —
                 the sheet offers no other visible way out, and tapping the scrim isn't obvious. */}
+            {tkPop ? (
+              <div className="dsh-ch-tkpop-h">
+                <h2 id={termSheetTitleId}>{t('charts.ticket.title')}</h2>
+                <span className="dsh-ch-chip num">{activeSymbol}</span>
+                <button type="button" className="dsh-ch-x" onClick={() => setSheet(null)} aria-label={t('common.close')}><Ic n="x" /></button>
+              </div>
+            ) : (
             <div className="term-ph term-sheet-ph">
               <div className="term-sheet-ttl">
-                <h3 id={termSheetTitleId}>{shownSheet === 'watchlist' ? t('charts.watchlist.title') : shownSheet === 'trade' ? t('charts.sheetTicket') : shownSheet === 'data' ? t('charts.pro.w.data') : t('charts.openPositions')}</h3>
-                <span>{shownSheet === 'watchlist' ? activeSymbols.length : shownSheet === 'trade' ? `${activeSymbol} · ${activeAccount ? `#${activeAccount.login}` : ''}` : shownSheet === 'data' ? activeSymbol : <PositionsCount scopeLogin={scopeLogin} />}</span>
+                <h3 id={termSheetTitleId}>{shownSheet === 'watchlist' ? t('charts.watchlist.title') : shownSheet === 'data' ? t('charts.pro.w.data') : t('charts.openPositions')}</h3>
+                <span>{shownSheet === 'watchlist' ? activeSymbols.length : shownSheet === 'data' ? activeSymbol : <PositionsCount scopeLogin={scopeLogin} />}</span>
               </div>
               {/* 「下单后自动打开」就放在它自己弹出来的这张抽屉的抬头里：嫌它烦的人
                   正好在这儿，不用去设置页里找一个自己都不知道叫什么的开关。
@@ -1818,6 +1852,7 @@ export default function ChartsPage() {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>
             </div>
+            )}
             <div className="term-sheet-body no-sb">
               {/* 手机「行情」抽屉用专业版同一张行情表（品种图标、多周期趋势、分组、列设置），
                   两边不再各长各的 / The phone sheet uses the pro terminal's quote table so the two stay in sync */}
@@ -1835,12 +1870,7 @@ export default function ChartsPage() {
                 />
               )}
               {shownSheet === 'data' && dataWin}
-              {shownSheet === 'trade' && (
-                <>
-                  {ticket(tradeSide)}
-                  <AccountSummary account={activeAccount} />
-                </>
-              )}
+              {shownSheet === 'trade' && ticket(tradeSide, true)}
               {shownSheet === 'positions' && (
                 <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} initialTab={sheetDockTab} onSymbol={pickDockSymbol} />
               )}
@@ -1848,6 +1878,42 @@ export default function ChartsPage() {
           </div>
         </>,
         document.body,
+      )}
+
+      {/* 中等宽度（1024–1239）的经典版：行情列表从品种钮里长出来，下单弹窗从买卖条里飞到正中（样稿 wlPop / tkPop）
+          Classic at mid widths: the watchlist grows from the symbol button, the ticket flies from the trade bar (sample wlPop / tkPop) */}
+      {!pro && (chMid || wlMenu.open) && (
+        <LqMenuBody menu={wlMenu}>
+          <div className="dsh-ch dsh-chwl-pop">
+            <WatchlistPanel
+              className="flex min-h-0 flex-1 flex-col"
+              symbols={activeSymbols}
+              active={activeSymbol}
+              onSelect={pickFromWl}
+              digitsFor={digitsFor}
+              quotesDown={wsDisconnected}
+            />
+            <button type="button" className="dsh-chm-x dsh-chwl-x" data-lq-live="" aria-label={t('common.close')} onClick={wlMenu.close}><Ic n="x" /></button>
+          </div>
+        </LqMenuBody>
+      )}
+      {!pro && isDesktop && (
+        <GlassPop
+          open={chMid && sheet === 'trade' && !isFullscreen}
+          onClose={() => setSheet(null)}
+          from={tbarRef.current}
+          width={420}
+          radius={30}
+          labelledBy="dsh-ch-tkp-t"
+          className="dsh-ch-tkpop dsh-ch-tkp"
+        >
+          <div className="dsh-ch-tkpop-h">
+            <h2 id="dsh-ch-tkp-t">{t('charts.ticket.title')}</h2>
+            <span className="dsh-ch-chip num">{activeSymbol}</span>
+            <button type="button" className="dsh-ch-x" data-lq-live="" onClick={() => setSheet(null)} aria-label={t('common.close')}><Ic n="x" /></button>
+          </div>
+          {ticket(tradeSide, true, coarse)}
+        </GlassPop>
       )}
 
       {indDialog.shown && (
@@ -1916,6 +1982,7 @@ export default function ChartsPage() {
         <Toast key={toast.id} toast={toast} />
       )}
     </div>
+    </ClassicCtx.Provider>
   )
 }
 
@@ -1923,37 +1990,37 @@ export default function ChartsPage() {
 // 手机端底部交易条：卖 | 点差 | 买。自己订阅当前品种的报价，跳价只重画这一条。
 // Mobile trade bar: sell | spread | buy. Subscribes to the active symbol's quote itself,
 // so a tick repaints just this bar.
-function MobileTradeBar({ symbol, decimals, lastPrice, onTrade, quotesDown }: {
+function MobileTradeBar({ barRef, symbol, decimals, lastPrice, onTrade, quotesDown }: {
+  barRef?: RefObject<HTMLDivElement>
   symbol: string
   decimals: number
   lastPrice: number
-  onTrade: (side: Side) => void
+  onTrade: (side: Side, el?: HTMLElement | null) => void
   quotesDown: boolean
 }) {
   const { t } = useTranslation()
   const q = useGlobalQuote(symbol)
-  const px = (v: number | null | undefined) => (v != null ? v.toFixed(decimals) : lastPrice ? lastPrice.toFixed(decimals) : EMPTY)
+  const px = (v: number | null | undefined) => fmtPx(v != null ? v : lastPrice || null, decimals)
   const spreadPts = q && q.ask >= q.bid ? Math.round((q.ask - q.bid) * Math.pow(10, decimals)) : null
+  // 2.0：玻璃买卖条（样稿 .ch-tbar）：卖出 | 点差 | 买入，「卖出 / 买入」和价格在各自的按钮里居中
+  // 2.0: the glass trade bar (the sample's .ch-tbar): sell | spread | buy, centred in each button
   return (
-    <div className={`term-mbar ${quotesDown ? 'quotes-down' : ''}`}>
-      {/* 手机上报价条的状态位是隐藏的（terminal.css 里 .term-qs-live 在 ≤1023px 不显示），断线只能写在这里。
-          The quote strip's status is hidden on phones (.term-qs-live at ≤1023px), so the disconnect is stated here. */}
+    <div ref={barRef} className={`term-mbar dsh-ch-tbar dsh-lq-bar ${quotesDown ? 'quotes-down' : ''}`}>
+      {/* 断线只能写在这里（手机报价头不写状态）/ the disconnect is stated here on phones */}
       {quotesDown && <p className="term-mbar-down">{t('charts.quotesDown')}</p>}
-      <button type="button" className="sell" onClick={() => onTrade('SELL')}>
-        <span className="lab">{t('charts.ticket.sell')}</span>
-        <span className="px"><PipText s={px(q?.bid)} /></span>
-      </button>
-      <div className="sp">{t('charts.ticket.spreadUnit')}<b>{spreadPts ?? EMPTY}</b></div>
-      <button type="button" className="buy" onClick={() => onTrade('BUY')}>
-        <span className="lab">{t('charts.ticket.buy')}</span>
-        <span className="px"><PipText s={px(q?.ask)} /></span>
-      </button>
+      {/* 包一层：中等宽度上整条长成下单弹窗时，引擎把它的内容抄进变形用的影子里，靠这层排版
+          A wrapper: at mid widths the engine copies the bar into the morph ghost, and this layer lays it out there */}
+      <div className="dsh-tb-in">
+        <button type="button" className="sell" data-lq="pill" data-lq-live="" data-lq-refract="0" aria-haspopup="dialog" onClick={(e) => onTrade('SELL', e.currentTarget)}>
+          <small>{t('charts.ticket.sell')}</small>
+          <b className="num">{px(q?.bid)}</b>
+        </button>
+        <div className="sp"><b className="num">{spreadPts ?? EMPTY}</b><small>{t('charts.ticket.spreadUnit')}</small></div>
+        <button type="button" className="buy" data-lq="pill" data-lq-live="" data-lq-refract="0" aria-haspopup="dialog" onClick={(e) => onTrade('BUY', e.currentTarget)}>
+          <small>{t('charts.ticket.buy')}</small>
+          <b className="num">{px(q?.ask)}</b>
+        </button>
+      </div>
     </div>
   )
-}
-
-// 价格末两位加粗（点位）/ bold the last two digits (the pips)
-function PipText({ s }: { s: string }) {
-  if (s.length < 3 || s === EMPTY) return <>{s}</>
-  return <>{s.slice(0, -2)}<b>{s.slice(-2)}</b></>
 }

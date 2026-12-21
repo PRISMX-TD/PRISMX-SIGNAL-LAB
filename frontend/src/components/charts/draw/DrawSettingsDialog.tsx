@@ -5,7 +5,7 @@
 // and only commit (into undo) on OK.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import ChartDialog from '../ChartDialog'
-import Switch from '../../Switch'
+import Switch from '../../lq/LqSwitch'
 import { AlphaColorPicker } from '../ind/ColorPicker'
 import {
   type Drawing, type DrawTemplate, type DrawType, type FibLevel, type VisGroup, PALETTE, LINE_WIDTHS, TOOL_META,

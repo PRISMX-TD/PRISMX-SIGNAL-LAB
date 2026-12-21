@@ -13,7 +13,10 @@
 // Floating P/L and equity come from useAccountFunds() (pushed on the same tick as
 // positions) rather than being derived from the 5s-polled equity column; see the
 // comment at `floating` below.
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import Ic from '../dash2/Ic'
+import { readStorage, writeStorage } from '../../utils/safeStorage'
 import type { MT5Account } from '../../api/types'
 import { useAccountAdj, useAccountFunds } from '../../store/live'
 import { EMPTY } from '../../utils/format'
@@ -21,6 +24,8 @@ import { EMPTY } from '../../utils/format'
 interface Props {
   account: MT5Account | null
   className?: string
+  // 2.0 经典版：贴在下单栏底的账户条，点抬头可收起（样稿 .tk-acct）/ the 2.0 classic account bar, collapsible
+  v2?: boolean
 }
 
 function money(v: number | null | undefined): string {
@@ -28,11 +33,32 @@ function money(v: number | null | undefined): string {
   return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-export default function AccountSummary({ account, className = '' }: Props) {
+// 手机下单弹窗里的实时账户数字（12-21，补回 1.0 抽屉里的账户摘要）：账户行右边的净值 + 下面一行余额 · 浮动盈亏。
+// 各自是小组件，浮盈每跳只重渲染这几个字，不牵动整张下单票；口径和下面的账户条完全一样。
+// Live account figures in the phone order popup (restoring v1's sheet summary): the account row's
+// equity plus a balance · floating P/L line. Small components so each P/L tick re-renders only them,
+// not the memoized ticket; same basis as the account strip below.
+export function AccountLiveEquity({ account, render }: { account: MT5Account | null; render: (v: number | null) => string }) {
+  const { equity } = useAccountFigures(account)
+  return <span className="num">{render(equity)}</span>
+}
+
+export function AccountMini({ account }: { account: MT5Account | null }) {
   const { t } = useTranslation()
+  const { balance, floating } = useAccountFigures(account)
+  if (!account) return null
+  return (
+    <dl className="dsh-ot-af">
+      <div><dt>{t('charts.account.balance')}</dt><dd className="num">{money(balance)}</dd></div>
+      <div><dt>{t('charts.account.floating')}</dt><dd className={`num ${floating == null ? '' : floating >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{floating == null ? EMPTY : `${floating >= 0 ? '+' : '−'}${money(Math.abs(floating))}`}</dd></div>
+    </dl>
+  )
+}
+
+// 余额 / 浮动盈亏 / 净值的同一套口径（账户条和下单弹窗共用）/ one basis, shared by the strip and the popup
+function useAccountFigures(account: MT5Account | null) {
   const funds = useAccountFunds()
   const adjMap = useAccountAdj()
-  const ccy = account?.accountCurrency || 'USD'
   const balance = account?.balance ?? null
 
   // 浮动盈亏优先用推送值：它是当前各持仓 profit 之和，与持仓表同源同拍。
@@ -64,7 +90,36 @@ export default function AccountSummary({ account, className = '' }: Props) {
   const adj = account ? adjMap[account.login] ?? 0 : 0
   const equity =
     balance != null && floating != null ? balance + floating + adj : account?.equity ?? null
+  return { balance, floating, equity }
+}
 
+export default function AccountSummary({ account, className = '', v2 = false }: Props) {
+  const { t } = useTranslation()
+  const ccy = account?.accountCurrency || 'USD'
+  const { balance, floating, equity } = useAccountFigures(account)
+
+  const [open, setOpenState] = useState(() => readStorage('charts.v2.acct') !== '0')
+  const setOpen = (v: boolean) => { setOpenState(v); writeStorage('charts.v2.acct', v ? '1' : '0') }
+  if (v2) {
+    if (!account) return <div className={`dsh-ta ${className}`}><p className="dsh-ta-empty">{t('charts.account.empty')}</p></div>
+    const meta = [account.online ? t('charts.account.onlineK') : t('charts.account.offlineK'), account.server || account.company || '', account.leverage ? `1:${account.leverage}` : ''].filter(Boolean).join(' · ')
+    return (
+      <div className={`dsh-ta ${className}`}>
+        <button type="button" className="dsh-ta-h" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <b className="num">#{account.login}</b>
+          <small className={account.online ? 'ok' : ''}>{meta}</small>
+          <Ic n="chevd" />
+        </button>
+        {open && (
+          <dl className="dsh-ta-dl">
+            <div><dt>{t('charts.account.balance')}</dt><dd className="num">{money(balance)}</dd></div>
+            <div><dt>{t('charts.account.equity')}</dt><dd className="num">{money(equity)}</dd></div>
+            <div><dt>{t('charts.account.floating')}</dt><dd className={`num ${floating == null ? '' : floating >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{floating == null ? EMPTY : `${floating >= 0 ? '+' : '−'}${money(Math.abs(floating))}`}</dd></div>
+          </dl>
+        )}
+      </div>
+    )
+  }
   return (
     <div className={`term-ac ${className}`}>
       <div className="term-ph">

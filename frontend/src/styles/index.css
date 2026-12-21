@@ -79,3 +79,22 @@
 @import './badges.css';   /* V5 铸币勋章：倾斜流光 + 铸造瞬间 */
 @import './account.css';   /* 账户页：身份牌 / 分区账本 / 药丸选择器 / 推送时段小时条 */
 @import './profile.css';   /* 公开主页：陈列台 / 榜单四格 / 交易画像 */
+@import './v2-shell.css';   /* 2.0 外壳：顶栏、手机底栏、玻璃材质（排在最后，盖过旧外壳） */
+@import './v2-dash.css';    /* 2.0 仪表盘内容层（类名带 dsh- 前缀） */
+@import './v2-signals.css';
+@import './v2-charts.css';
+@import './v2-trade.css';
+@import './v2-arena-a.css';  /* 竞技场：等级勋章、排行榜 */
+@import './v2-arena-b.css';  /* 竞技场：交易比赛、幸运轮盘、比赛公开页 */
+@import './v2-info.css';     /* 财经日历、基本面分析、公告 */
+@import './v2-account2.css'; /* 账户、连接 MT5、下载 App、客服 */
+@import './v2-misc.css';     /* 自定义策略、登录注册、首页、条款 */
+@import './v2-ms.css';       /* 手动策略：标签、选择面板、策略页手动页签、交易页 */
+@import './v2-r-bits.css';
+@import './v2-r-profile.css';
+@import './v2-r-strat.css';
+@import './v2-r-agent.css';
+@import './v2-r-trade2.css';
+@import './v2-liquid.css';  /* 液态玻璃（样稿 liquid.css 移植）*/
+@import './v2-pops.css';    /* 弹窗、菜单、浮层：样稿 LQ.pop 的玻璃与动效 */
+@import './v2-pro.css';     /* 专业版终端 2.0（样稿 专业版终端.html）*/

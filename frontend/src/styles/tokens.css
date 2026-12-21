@@ -66,11 +66,17 @@
    Chrome 70 floor.)
    ═══════════════════════════════════════════════════════════════════════════ */
 :root {
+  /* ── Signal Lab 2.0（2026-12）：数值换成新设计（版本四「浮层」）的令牌——纯黑底、
+     更深的卡面、色弱可分的涨跌色、更大的圆角。下面各条旧注释讲的是取值的道理，
+     具体数字以这里为准。
+     Signal Lab 2.0 (2026-12): values moved to the new design's tokens — true black
+     canvas, deeper cards, CVD-safe up/down, larger radii. The older notes below
+     explain the reasoning; the numbers here are current. */
   /* ── 画布 / canvas ──
      中性 zinc 系，与代码里既有的 neutral / zinc 工具类同族，避免冷暖不一。
      Neutral zinc family, matching the neutral/zinc utilities already used
      throughout the codebase so the greys don't fight each other. */
-  --bg-rgb: 9 9 11;
+  --bg-rgb: 0 0 0;
   --bg: rgb(var(--bg-rgb));
   /* 卡面对底色的亮度台阶从 ΔL* 2.2 抬到 7.5。原值几乎完全靠那条 8% 的发丝线
      撑住卡片边界；去掉外轮廓之后（见 .glass）边界必须由面本身承担。
@@ -79,13 +85,13 @@
      Card surface lifted from ΔL* 2.2 to 7.5 above the canvas. The old value
      leaned entirely on the 8% hairline to hold the card edge; with the outline
      gone that job falls to the surface itself. */
-  --surface: #1b1b21;
-  --surface-2: #232329;
+  --surface: #101013;
+  --surface-2: #19191e;
   /* 嵌套卡片的面：卡里再放一张卡（桌面持仓卡 .pos-card）时用，比 --surface 再抬 ΔL* 8.3，
      色相跟着现有灰阶。只此一处使用，起名是为了不让十六进制留在页面样式表里。
      Nested-card surface (the desktop .pos-card), ΔL* 8.3 above --surface. One user;
      named so the hex does not live in a page stylesheet. */
-  --surface-3: #2c2c34;
+  --surface-3: #25252c;
 
   /* 卡片填充：实色而非半透明。半透明 + backdrop-filter 是上一版的默认卡片
      材质，也是「万物玻璃」观感的来源。这里保留变量名（下游 ~2700 行仍在
@@ -94,12 +100,12 @@
      previous default card material and the source of the all-glass look. The
      variable names are kept (the ~2700 lines downstream still reference them)
      but now resolve to opaque raised surfaces. */
-  --card-a: #1b1b21;
-  --card-b: #1b1b21;
+  --card-a: #101013;
+  --card-b: #101013;
   /* 内嵌格跟着面走，保持对卡面约 6 的 ΔL*——对一个有填充的小方块足够。
      Nested tiles track the surface, keeping ~6 ΔL* above it. */
-  --nest: #272730;
-  --nest-hi: #32323c;
+  --nest: #19191e;
+  --nest-hi: #25252c;
 
   /* 发丝线：只用于**卡片内部**的分组（表格行线、分区线、控件描边）。
      卡片的外轮廓已经取消——暗底上那圈线读成白边，卡片挨得近时会连成网格纸。
@@ -108,7 +114,7 @@
      dividers, control strokes). The card outline itself is gone: on a dark
      ground that ring reads as a white edge, and adjacent cards knit into graph
      paper. Layering is carried by surfaces instead. */
-  --line: rgba(255, 255, 255, 0.07);
+  --line: rgba(255, 255, 255, 0.08);
   --line-hi: rgba(255, 255, 255, 0.14);
   /* 控件（输入框、开关这类空着时没有文字的控件）的边界线。WCAG 1.4.11 要求能认出
      控件的视觉边界对相邻色至少 3:1；--line（0.07）叠在 --nest 上只有约 1.4:1，等于
@@ -139,7 +145,7 @@
      edge over dense content such as candles and tables rather than to imply height.
      Raised tiles inside a floating surface use --nest-hi. Dialogs and sheets that
      sit on a scrim keep --surface. */
-  --surface-float: #26262d;
+  --surface-float: #1e1e24;
   --shadow-float: 0 12px 32px rgb(0 0 0 / 0.5);
   /* 遮罩：所有阻断式弹层（确认框、底部抽屉、公告弹窗、注册弹窗）背后同一层。之前
      从 0.42 到 0.80 七种透明度、3 / 4 / 8 / 10px 四种模糊。去掉模糊：全屏
@@ -172,9 +178,9 @@
      (body), not this; use `text-strong` for emphasis. */
   --text-strong-rgb: 255 255 255;
   --text-strong: rgb(var(--text-strong-rgb));
-  --text-rgb: 237 237 240;
-  --text-2-rgb: 212 212 216;
-  --text-3-rgb: 156 156 166;
+  --text-rgb: 245 245 247;
+  --text-2-rgb: 164 164 172;
+  --text-3-rgb: 128 128 136;
   --text: rgb(var(--text-rgb));
   --text-2: rgb(var(--text-2-rgb));
   --text-3: rgb(var(--text-3-rgb));
@@ -258,12 +264,12 @@
      Tailwind values, often sitting in the same rule as var(--up) (a chip filling
      with the new tone and stroking with the old one). All rewritten to
      rgb(var(--up-rgb) / a). */
-  --up-rgb: 58 213 132;
+  --up-rgb: 33 181 144;
   --up: rgb(var(--up-rgb));
   --up-bg: rgb(var(--up-rgb) / 0.13);
   /* 跌色同样跟着面抬一档：#F04D63 在新面上的芯片底（14% 红）上只有 4.1。
      Down tone lifted with the surface for the same reason as --purple-hi. */
-  --down-rgb: 255 100 120;
+  --down-rgb: 244 101 79;
   --down: rgb(var(--down-rgb));
   --down-bg: rgb(var(--down-rgb) / 0.13);
   /* 浅红：压在红色半透明底上的红字（退出登录按钮、桌面持仓卡里的跌色）。--down 在
@@ -272,7 +278,7 @@
      Light red for red text on a red tint (logout, the desktop position card).
      --down scores 4.62 on a 12% red tint over --surface-2, right on the AA line;
      this scores 5.50. On the --surface-3 position card: 4.84 against 5.76. */
-  --down-hi-rgb: 255 128 144;
+  --down-hi-rgb: 250 136 117;
   --down-hi: rgb(var(--down-hi-rgb));
   /* 画布涨跌色：只给 canvas（K 线、图上持仓线、回测图）。比 --up / --down 饱和度高：
      这几条线压在密集的 K 线上，卡片上的数据色在那里会发灰。canvas 的 fillStyle 解析
@@ -284,15 +290,15 @@
      load by src/components/charts/canvasColors.ts, so keep #rrggbb, not triplets.
      They are also the stored green-up candle preset; changing them turns saved
      presets into "custom". */
-  --up-canvas: #2ee07e;
-  --down-canvas: #ff4d67;
+  --up-canvas: #26c79e;
+  --down-canvas: #f75c44;
   /* 中间档：胜率不上不下（40–50%）。也是**数据**，和涨跌同一等级。亮度按 --up 配平：
      卡面上 8.98、自己 13% 底上 6.96，与绿的 9.00 / 7.02 基本同权，免得橙色读起来比
      绿色"轻一档"。
      The middle band (a 40–50% rate): also data, same rank as up/down. Tuned to
      --up's weight (8.98 on the card surface, 6.96 on its own 13% tint, against
      green's 9.00 / 7.02) so the amber does not read a step lighter. */
-  --mid-rgb: 255 168 92;
+  --mid-rgb: 232 161 58;
   --mid: rgb(var(--mid-rgb));
   --mid-bg: rgb(var(--mid-rgb) / 0.13);
   /* 告警色：提醒、待处理、过期、「注意」。2026-11-15 之前告警有六个来源（Tailwind
@@ -305,7 +311,7 @@
      depending on the page. One token now. It equals --mid today (same "caution"
      meaning, already AA-tuned: 8.98 on the card, 6.96 on its own 13% tint) but is
      named separately so either can move on its own. */
-  --warn-rgb: 255 168 92;
+  --warn-rgb: 232 161 58;
   --warn: rgb(var(--warn-rgb));
   --warn-bg: rgb(var(--warn-rgb) / 0.13);
   /* 金：只给奖牌、名次、收藏星、合作推广这类「荣誉 / 尊享」语义，不再兼任告警。
@@ -344,8 +350,8 @@
      two pairs of names shared a value (--r-xs = --r-tile, --r-xl = --r-lg); both
      merged. Tailwind's key names differ from these (rounded-md is NOT --r-md);
      see the map above borderRadius in tailwind.config.js. */
-  --r-tile: 8px;
-  --r-md: 10px;
+  --r-tile: 14px;
+  --r-md: 12px;
   /* 分段控件里的选中格（滑块）：同心圆角 = 轨道圆角 − 轨道边框 − 轨道内边距。
      标准轨道是 10px 圆角、1px 边、3px 内边距，所以 10 − 1 − 3 = 6。尺寸不同的轨道
      （无边框 3px 内边距 → 7、无边框 2px → 8、1px 边 4px → 5）在各自规则里写算出来的
@@ -354,9 +360,9 @@
      border − track padding. The standard track is 10px radius, 1px border, 3px padding,
      so 10 − 1 − 3 = 6. Tracks with other insets write the computed literal with its
      formula at the rule instead of growing one token per combination. */
-  --r-thumb: 6px;
-  --r-panel: 14px;
-  --r-lg: 24px;
+  --r-thumb: 8px;
+  --r-panel: 22px;
+  --r-lg: 28px;
 
   /* ── 层级刻度 / stacking scale ──
        --z-nav        30  站点顶栏（站内、访客预览、落地页、公开比赛页）

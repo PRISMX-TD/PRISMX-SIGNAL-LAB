@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import ChartDialog from './ChartDialog'
-import Switch from '../Switch'
+import Switch from '../lq/LqSwitch'
 import ColorPicker from './ind/ColorPicker'
 import { CANDLE_COLOR_PRESETS, CANDLE_SCHEMES, candleSchemeOf, dirSchemeOf, type CandleColors, type CandleScheme } from './chartConfig'
 import { COLOR_PRESETS } from './indicatorSettings'
@@ -31,6 +31,9 @@ interface Props {
   afterPlaceOpen: boolean
   onAfterPlaceOpen: (v: boolean) => void
   onClose: () => void
+  // 经典版：不显示「买卖按钮」「一键下单」两个开关——经典版图上没有那两颗买卖按钮（样稿只在专业版有）
+  // Classic: hide the buy / sell buttons and one-click switches — the classic chart has no such buttons
+  classic?: boolean
 }
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -249,12 +252,14 @@ export default function ChartSettingsDialog(p: Props) {
             <Row label={tt('charts.cs.tr.executions')} hint={tt('charts.cs.tr.executionsHint')}>
               <Switch checked={tr.executions} onChange={(v) => setTr({ executions: v })} aria-label={tt('charts.cs.tr.executions')} />
             </Row>
+            {!p.classic && <>
             <Row label={tt('charts.cs.tr.buttons')} hint={tt('charts.cs.tr.buttonsHint')}>
               <Switch checked={tr.buttons} onChange={(v) => setTr({ buttons: v })} aria-label={tt('charts.cs.tr.buttons')} />
             </Row>
             <Row label={tt('charts.cs.tr.oneClick')} hint={tt('charts.cs.tr.oneClickHint')}>
               <Switch checked={tr.oneClick} onChange={(v) => setTr({ oneClick: v })} aria-label={tt('charts.cs.tr.oneClick')} />
             </Row>
+            </>}
             <Row label={tt('charts.cs.tr.sound')}>
               <Switch checked={tr.sound} onChange={(v) => setTr({ sound: v })} aria-label={tt('charts.cs.tr.sound')} />
             </Row>

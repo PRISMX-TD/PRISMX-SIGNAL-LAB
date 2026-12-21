@@ -54,3 +54,14 @@ export const IcHome = (p: P) => <Svg {...p}><path d="M4 11l8-6.5 8 6.5V19a1 1 0 
 export const IcSignal = (p: P) => <Svg {...p}><path d="M4 18v-3M9 18v-6M14 18V9M19 18V6" /></Svg>
 export const IcOrders = (p: P) => <Svg {...p}><rect x="4.5" y="3.5" width="15" height="17" rx="2.5" /><path d="M8.5 8h7M8.5 12h7M8.5 16h4" /></Svg>
 export const IcTrophy = (p: P) => <Svg {...p}><path d="M8 4h8v5a4 4 0 01-8 0z" /><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M10 17h4" /></Svg>
+// 2.0 样稿的几颗：图表设置（两根滑杆）、专注（四个角）、全屏（两头箭头）、自选（星）、画线、指标曲线、持仓（叠层）
+// 2.0 sample glyphs: chart settings (two sliders), focus (four corners), fullscreen, watch (star), draw, indicator curve, positions (layers)
+export const IcSliders = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9" /><circle cx="15.2" cy="7.5" r="2.2" /><circle cx="8.8" cy="16.5" r="2.2" /></Svg>
+export const IcZen = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="M4 9V5.5A1.5 1.5 0 015.5 4H9M15 4h3.5A1.5 1.5 0 0120 5.5V9M20 15v3.5a1.5 1.5 0 01-1.5 1.5H15M9 20H5.5A1.5 1.5 0 014 18.5V15" /></Svg>
+export const IcFull = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="M14 10 20 4M20 4h-5M20 4v5M10 14l-6 6M4 20h5M4 20v-5" /></Svg>
+export const IcShot = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="M4 8.5A1.5 1.5 0 015.5 7H8l1.5-2.5h5L16 7h2.5A1.5 1.5 0 0120 8.5v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 17.5z" /><circle cx="12" cy="13" r="3.4" /></Svg>
+export const IcStar = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="m12 3.8 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8z" /></Svg>
+export const IcDraw = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="m4 20 6-6" /><path d="m14 4 6 6-9.5 9.5H5v-5z" /></Svg>
+export const IcCurve = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="M4 18c3-1 4-9 7-9s3.5 6 6 6 2.5-3 3-4" /><path d="M4 21h16" opacity=".5" /></Svg>
+export const IcLayers = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="m12 4 8 4-8 4-8-4zM4 12.5l8 4 8-4M4 16.5l8 4 8-4" /></Svg>
+export const IcBell2 = (p: P) => <Svg strokeWidth="1.6" {...p}><path d="M6 16v-5a6 6 0 0112 0v5l1.5 2.2h-15L6 16ZM10 20.5a2 2 0 004 0" /></Svg>

@@ -1,0 +1,20 @@
+/* 2.0 补回 1.0 的几处账户 / 成交信息（12-21）/ v1 account & deal facts restored in 2.0 */
+
+/* 手机下单弹窗：账户行下面一行余额 · 浮动盈亏（净值在账户行右边，同一个实时口径）
+   Phone order popup: balance · floating P/L under the account row (equity sits on the row's right) */
+.dsh-ot-af { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin: -4px 0 10px; padding: 0 14px 0 30px; }
+.dsh-ot-af > div { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.dsh-ot-af dt { flex: none; font-size: 12px; color: rgba(255, 255, 255, 0.54); white-space: nowrap; }
+.dsh-ot-af dd { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 500; white-space: nowrap; }
+
+/* 交易页账户卡：在线 / 离线 · 账户名 · 交易商 · 杠杆 / the trade page account card's identity line */
+.dsh-tp-who { display: flex; align-items: center; gap: 7px; min-width: 0; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
+.dsh-tp-who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-tp-who > .dsh-lamp { width: 7px; height: 7px; }
+@media (max-width: 760px) {
+  .dsh-tp-who { margin-top: 4px; }
+  .dsh-tp-ax.dsh-is-fold .dsh-tp-who { display: none; }
+}
+
+/* 历史详情：每条腿的成交单号 / the deal ticket on each leg */
+.dsh-hx-legs i.dsh-hx-deal { white-space: nowrap; }

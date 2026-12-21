@@ -78,7 +78,7 @@ export default function SignalIndicator() {
         aria-label={`${t('netSignal.title')}: ${quality}`}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1.5 transition-colors hover:border-white/20 ${color}`}
+        className={`v2-pill gl ${color}`}
       >
         <Bars level={connecting ? 4 : level} connecting={connecting} />
         {/* 桌面宽屏才显示数字；手机只留格子 / number only on wide screens */}

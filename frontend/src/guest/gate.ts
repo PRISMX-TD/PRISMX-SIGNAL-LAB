@@ -33,6 +33,8 @@ const ALLOW = [
   '.select-picker',
   '.select-menu',
   '.select-backdrop',
+  // 2.0：时段胜率卡的策略 / 品种选择（游客的偏好只存本地）/ 2.0 win-rate pickers (a guest's prefs stay local)
+  '.dsh-wr-pick',
 ].join(',')
 
 const INTERACTIVE = 'a,button,[role="button"],[role="tab"],[role="link"],input,select,textarea,label,summary,[data-gate]'
@@ -47,7 +49,7 @@ function reasonOf(el: Element): GateReason {
   if (el.closest('.view-all-btn')) return { kind: 'nav', page: 'signals' }
   // 今日财经卡的链接也带 dh-link，但不是时段胜率页 / the calendar card's links share dh-link but aren't the analysis page
   if (el.closest('a[href^="/calendar"]')) return { kind: 'generic' }
-  if (el.closest('.dh-link')) return { kind: 'nav', page: 'analysis' }
+  if (el.closest('.dh-link, .dsh-wr-more')) return { kind: 'nav', page: 'analysis' }
   return { kind: 'generic' }
 }
 

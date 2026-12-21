@@ -10,14 +10,10 @@ import { getSharedNotifPrefs } from '../utils/notifPrefsShared'
 import { ensurePushSubscription, pushSupported, reportSubscription } from '../utils/push'
 import { recordDiag } from '../utils/pushDiag'
 import Logo from './Logo'
-import FestivalGreeting from '../festival/FestivalGreeting'
-import { FestivalAmbient, FestivalGarland, FestivalGround, FestivalTopper } from '../festival/FestivalDecor'
+import FestivalFx from '../festival/FestivalFx'
 import SocialLinks from './SocialLinks'
 import PlanExpiryBanner from './PlanExpiryBanner'
 import { EmailVerifyBanner } from './EmailVerifyNotice'
-import LanguageToggle from './LanguageToggle'
-import EAStatusBadge from './EAStatusBadge'
-import SignalIndicator from './SignalIndicator'
 import NotificationBell from './NotificationBell'
 import UserMenu from './UserMenu'
 import AuroraBackground from './AuroraBackground'
@@ -25,14 +21,12 @@ import ConfirmModal from './ConfirmModal'
 import AnnouncementPopup from './AnnouncementPopup'
 import LiveRegions from './LiveRegions'
 import { useBackToClose } from '../utils/useBackToClose'
-import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
-import { useScrollLock } from '../utils/scrollLock'
-import { useSheetDrag } from '../utils/useSheetDrag'
-import { useDialogA11y } from '../utils/useDialogA11y'
 import { reportPageView } from '../utils/pageTracking'
 import { onForeground } from '../utils/appVisibility'
 import CompetitionNavBadge from './CompetitionNavBadge'
+import { MoreGrid, MoreMenu, PpHead, PpPop, ShellIc, StatusPill, usePpMenu, type MoreItem } from './dash2/Shell'
 import { PAGE_OWNED, appTitle, routeTitleKey } from '../utils/routeTitle'
+import SymbolSearch from './dash2/SymbolSearch'
 
 // 桌面主导航项。选中态此前是一条「紫 → 青」的渐变下划线：那条青色是全站唯一
 // 出现青的地方，一个孤立的第二品牌色，而两点渐变在 2px 高、几十像素宽的横条上
@@ -58,31 +52,11 @@ function NavItem({ to, label, match }: { to: string; label: string; match?: stri
     <NavLink
       to={to}
       end={to === '/app'}
-      className={({ isActive }) =>
-        `relative whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors ${
-          isActive || matched ? 'text-white' : 'text-neutral-400 hover:text-neutral-100'
-        }`
-      }
+      // 2.0：选中项是导航胶囊里一颗浅色玻璃块（.v2-nav a.on，见 v2-shell.css），不再画下划线。
+      // 2.0: the current item is a light glass thumb inside the nav capsule (.v2-nav a.on).
+      className={({ isActive }) => (isActive || matched ? 'on' : '')}
     >
-      {({ isActive: routeActive }) => {
-        const isActive = routeActive || matched
-        return (
-        <>
-          {label}
-          {/* 指示线的偏移：-9px 让文字底到线顶足足 14px，那不像下划线、像一条
-              独立的横杠。链接 padding 8px、线高 3px，所以「间距 = 5 − bottom」
-              ——取 -1px 得到 6px：贴住文字，又给英文 locale 的 g/y/p 留出下伸
-              空间。
-              At -9px the gap under the text was 14px, which reads as a detached
-              bar rather than an underline; -1px gives 6px. */}
-          {isActive && (
-            <span className="rule-spectral absolute -bottom-px left-3 right-3">
-              <i />
-            </span>
-          )}
-        </>
-        )
-      }}
+      {label}
     </NavLink>
   )
 }
@@ -94,187 +68,20 @@ const ARENA_PATHS = ['/achievements', '/leaderboard', '/competitions', '/lucky']
 // page-enter comment below for why).
 const INSTANT_ROUTES = ['/app', '/charts', '/dashboard', '/orders', ...ARENA_PATHS]
 
-// 底部 Tab 图标 / bottom tab icons
-function TabIcon({ name }: { name: string }) {
-  const c = 'h-5 w-5'
-  const p = {
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.8,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-  }
-  switch (name) {
-    case 'dashboard':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <rect x="3" y="3" width="7" height="7" rx="1" />
-          <rect x="14" y="3" width="7" height="7" rx="1" />
-          <rect x="3" y="14" width="7" height="7" rx="1" />
-          <rect x="14" y="14" width="7" height="7" rx="1" />
-        </svg>
-      )
-    case 'signals':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M3 17l5-6 4 4 5-7 4 5" />
-        </svg>
-      )
-    case 'charts':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M3 3v18h18" />
-          <rect x="7" y="10" width="3" height="7" rx="0.5" />
-          <rect x="13" y="6" width="3" height="11" rx="0.5" />
-          <path d="M8.5 10V7.5M8.5 17v2M14.5 6V4M14.5 17v2" />
-        </svg>
-      )
-    case 'bind':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8" />
-        </svg>
-      )
-    case 'orders':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M5 3v18l2-1 2 1 2-1 2 1 2-1 2 1V3l-2 1-2-1-2 1-2-1-2 1-2-1z" />
-          <path d="M9 8h6M9 12h6" />
-        </svg>
-      )
-    case 'account':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M5 20a7 7 0 0 1 14 0" />
-        </svg>
-      )
-    case 'calendar':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M3 10h18M8 3v4M16 3v4" />
-        </svg>
-      )
-    case 'fundamentals':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" />
-        </svg>
-      )
-    case 'announcements':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M4 10v4a1 1 0 0 0 1 1h3l8 4V5L8 9H5a1 1 0 0 0-1 1z" />
-          <path d="M19 9.5a4 4 0 0 1 0 5M9 15v4h2" />
-        </svg>
-      )
-    case 'support':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M21 12a9 9 0 1 0-3.6 7.2L21 21l-1.2-3.6" />
-          <path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1 1-1.1 1.7v.3" />
-          <path d="M12 17h.01" />
-        </svg>
-      )
-    case 'strategies':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <line x1="4" y1="6" x2="20" y2="6" />
-          <line x1="4" y1="12" x2="20" y2="12" />
-          <line x1="4" y1="18" x2="20" y2="18" />
-          <circle cx="9" cy="6" r="1.8" fill="currentColor" />
-          <circle cx="16" cy="12" r="1.8" fill="currentColor" />
-          <circle cx="11" cy="18" r="1.8" fill="currentColor" />
-        </svg>
-      )
-    case 'download':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="7 10 12 15 17 10" />
-          <line x1="12" y1="15" x2="12" y2="3" />
-        </svg>
-      )
-    case 'more':
-      return (
-        <svg className={c} viewBox="0 0 24 24" fill="currentColor" stroke="none">
-          <circle cx="5" cy="12" r="1.7" />
-          <circle cx="12" cy="12" r="1.7" />
-          <circle cx="19" cy="12" r="1.7" />
-        </svg>
-      )
-    case 'admin':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
-          <path d="M9.5 12l1.8 1.8L14.5 10" />
-        </svg>
-      )
-    case 'desk':
-      // 耳机：客服台 / headset: support desk
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
-          <rect x="3" y="14" width="4" height="6" rx="1.5" />
-          <rect x="17" y="14" width="4" height="6" rx="1.5" />
-          <path d="M19 20a3 3 0 0 1-3 2h-3" />
-        </svg>
-      )
-    case 'agent':
-      // 两环相扣的链接图标 / interlocked-links icon
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M10 13a5 5 0 0 0 7.1.5l3-3a5 5 0 0 0-7.1-7.1L11.5 5" />
-          <path d="M14 11a5 5 0 0 0-7.1-.5l-3 3a5 5 0 0 0 7.1 7.1L12.5 19" />
-        </svg>
-      )
-    case 'upgrade':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <polygon points="12 2 22 22 2 22" />
-        </svg>
-      )
-    case 'achievements':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-          <path d="M8 5H5.5A1.5 1.5 0 0 0 4 6.5 3.5 3.5 0 0 0 7.5 10M16 5h2.5A1.5 1.5 0 0 1 20 6.5 3.5 3.5 0 0 1 16.5 10" />
-          <path d="M12 13v3M9 20h6M10 20v-2h4v2" />
-        </svg>
-      )
-    case 'leaderboard':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M4 20V11M10 20V4M16 20v-7M22 20H2" />
-        </svg>
-      )
-    case 'competitions':
-      return (
-        <svg className={c} viewBox="0 0 24 24" {...p}>
-          <path d="M5 3v18" />
-          <path d="M5 4h13l-3 4 3 4H5" />
-        </svg>
-      )
-    default:
-      return null
-  }
-}
+// 底部 Tab 与「其他」的图标在 dash2/Shell.tsx（样稿那一套）/ tab and More icons live in dash2/Shell.tsx
 
 // 底部 Tab 项 / bottom tab item
 function TabItem({ to, icon, label }: { to: string; icon: string; label: string }) {
   return (
     <NavLink
       to={to}
-      end={to === '/app'}
+      // 不带 end：/app/strategy/:id 也点亮「信号」/ no end: strategy detail lights Signals too
       className={({ isActive }) => `lg-tab ${isActive ? 'on' : ''}`}
     >
       <span className="lg-ico">
-        <TabIcon name={icon} />
+        <ShellIc n={icon} />
       </span>
       <span className="lg-tab-label leading-none">{label}</span>
-      {/* 只在选中的那个 Tab 上显示（见 festival.css）。/ shown on the active tab only */}
-      <FestivalTopper kind="mini" />
     </NavLink>
   )
 }
@@ -326,32 +133,33 @@ function ConnectionBanner() {
   // pt-[env(...)] below), so this sticky offset must add the same amount back,
   // or on notched/Dynamic-Island devices this banner overlaps the header text
   // instead of sitting right below it.
-  const base =
-    'sticky top-[calc(57px+env(safe-area-inset-top))] z-20 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b px-3 py-1.5 text-xs font-medium sm:top-[calc(65px+env(safe-area-inset-top))]'
+  // 2.0（12-21）：吸在新顶栏（手机 64px、电脑 76px）下面的一颗玻璃胶囊，样式在 v2-shell.css 的 .v2-conn
+  // 2.0: a glass pill stuck under the new top bar (64px phone, 76px desktop); styles are .v2-conn in v2-shell.css
+  const base = 'v2-conn'
 
   if (backendUnreachable) {
     return (
-      <div className={`${base} conn-banner-down border-down/30 text-down`} role="status">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-down" />
+      <div className={`${base} v2-conn-down`} role="status">
+        <p className="v2-conn-p">
+        <i aria-hidden="true" />
         <span>{t('connStatus.backendDown')}</span>
-        <span className="opacity-75">{t('connStatus.backendDownHint')}</span>
+        <span className="v2-conn-h">{t('connStatus.backendDownHint')}</span>
         <button
           type="button"
           onClick={retry}
           disabled={retrying}
-          className="rounded-lg bg-down/20 px-2 py-0.5 font-semibold transition hover:bg-down/30 disabled:opacity-50"
         >
           {retrying ? t('common.loading') : t('connStatus.retry')}
         </button>
+        </p>
       </div>
     )
   }
 
   if (wsDisconnected) {
     return (
-      <div className={`${base} conn-banner-warn border-warn/30 text-warn`} role="status">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warn" />
-        {t('connStatus.reconnecting')}
+      <div className={`${base} v2-conn-warn`} role="status">
+        <p className="v2-conn-p"><i aria-hidden="true" />{t('connStatus.reconnecting')}</p>
       </div>
     )
   }
@@ -369,7 +177,6 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [moreOpen, setMoreOpen] = useState(false)
   // 移动端登出容易误触（图标按钮/滑动面板里的整宽按钮），加一步确认；
   // 桌面端文字按钮误触概率低，不加这道确认以免多余打扰。
   // Mobile logout is easy to fat-finger (an icon-only button / a full-width
@@ -386,6 +193,13 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
     setConfirmLogout(false)
     logout()
     navigate('/', { replace: true })
+  }
+
+  // 头像菜单里的退出：手机上先确认（容易误触），电脑上直接退（原来的做法）。
+  // Log out from the avatar menu: confirm on phones (easy to mis-tap), direct on desktop (as before).
+  const askLogout = () => {
+    if (window.matchMedia('(max-width: 1023.98px)').matches) setConfirmLogout(true)
+    else handleLogout()
   }
 
   const isAdmin = user?.role === 'admin'
@@ -522,92 +336,85 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
   // 手机底部 4 个主入口，其余收进「其他」/ 4 primary mobile tabs, the rest go under "More"
   const mobileTabs = [
     { to: '/app', icon: 'signals', label: t('nav.signals') },
-    { to: '/charts', icon: 'charts', label: t('nav.charts') },
+    { to: '/charts', icon: 'charts', label: t('shell.tabCharts') },
     { to: '/dashboard', icon: 'dashboard', label: t('nav.dashboard') },
     { to: '/orders', icon: 'orders', label: t('nav.orders') },
   ]
-  const moreItems = [
-    { to: '/bind', icon: 'bind', label: t('nav.bind') },
-    { to: '/account', icon: 'account', label: t('nav.account') },
-    { to: '/app-download', icon: 'download', label: t('nav.appDownload') },
-    { to: '/support', icon: 'support', label: t('nav.support') },
-    { to: '/announcements', icon: 'announcements', label: t('nav.announcements') },
+  // 「其他」里的入口，顺序照样稿：竞技场（只在手机上，电脑顶栏已有）、财经日历、基本面、自定义策略、连接 MT5、
+  // 账户、公告、客服、下载 App、升级 PRO，后面是按身份出现的推荐官、客服后台、管理。
+  // "More" entries in the sample's order: arena (phones only; the desktop capsule has it), calendar,
+  // fundamentals, strategies, bind, account, announcements, support, download, upgrade, then the
+  // role-gated agent, support desk and admin.
+  const arenaItem: MoreItem[] = user?.gamificationVisible || user?.leaderboardVisible || user?.competitionsVisible || user?.luckyWheelVisible
+    ? [{
+        // 竞技场：四个内测开关任一打开即露出，落到第一个开着的页 / shown when any arena switch is on
+        to: user?.gamificationVisible ? '/achievements' : user?.leaderboardVisible ? '/leaderboard' : user?.competitionsVisible ? '/competitions' : '/lucky',
+        icon: 'arena',
+        label: t('nav.growth'),
+        match: ARENA_PATHS,
+      }]
+    : []
+  const deskMoreItems: MoreItem[] = [
     { to: '/calendar', icon: 'calendar', label: t('nav.calendar') },
     // 基本面分析（2026-12-10）：正式推出前只有管理员为 true / admin-only until launch
     ...(user?.fundamentalsVisible ? [{ to: '/fundamentals', icon: 'fundamentals', label: t('nav.fundamentals') }] : []),
-    ...(user?.plan !== 'PRO' ? [{ to: '/upgrade', icon: 'upgrade', label: t('nav.upgrade') }] : []),
-    // 自定义策略：已对全体登录用户开放，见 App.tsx 路由处的说明；PRO 门槛在
-    // 页面内/后端接口层生效，导航入口不再需要管理员身份。
-    // Custom strategies: open to all logged-in users now, see the comment at
-    // the App.tsx route; the PRO gate lives in-page/backend, so the nav entry
-    // no longer needs admin status.
+    // 自定义策略：对全体登录用户开放，PRO 门槛在页面内 / open to all; the PRO gate is in-page
     { to: '/strategies', icon: 'strategies', label: t('nav.strategies') },
-    // 竞技场（2026-11-02 起）：等级勋章 / 排行榜 / 交易比赛 / 幸运轮盘合成一个入口，
-    // 与电脑顶栏同一套判断——四个内测开关任一打开即露出，落到第一个开着的页，
-    // 四页之间靠 GrowthHub 的页签切换。直接打 URL 仍能进（各页自己兜底 403）。
-    // Arena (since 2026-11-02): achievements / leaderboard / competitions / lucky
-    // wheel merged into one entry, same checks as the desktop top nav — shown when
-    // any of the four beta switches is on, landing on the first open page; the
-    // GrowthHub tabs switch between them. Direct URLs still work (each page
-    // handles its own 403).
-    ...(user?.gamificationVisible || user?.leaderboardVisible || user?.competitionsVisible || user?.luckyWheelVisible
-      ? [{
-          to: user?.gamificationVisible ? '/achievements' : user?.leaderboardVisible ? '/leaderboard' : user?.competitionsVisible ? '/competitions' : '/lucky',
-          icon: 'achievements',
-          label: t('nav.growth'),
-          match: ARENA_PATHS,
-        }]
-      : []),
-    // 代理页：按 /auth/me 下发的 isAgent 露入口（见 User.isAgent），入口判断先例同上。
-    // Agent view: shown off the isAgent flag from /auth/me; same entry-hiding precedent.
+    { to: '/bind', icon: 'bind', label: t('nav.bind') },
+    { to: '/account', icon: 'account', label: t('nav.account') },
+    { to: '/announcements', icon: 'announcements', label: t('nav.announcements') },
+    { to: '/support', icon: 'support', label: t('nav.support') },
+    { to: '/app-download', icon: 'download', label: t('nav.appDownload') },
+    ...(user?.plan !== 'PRO' ? [{ to: '/upgrade', icon: 'upgrade', label: t('nav.upgrade') }] : []),
+    // 代理页：按 /auth/me 下发的 isAgent 露入口 / agent view, off the isAgent flag
     ...(user?.isAgent ? [{ to: '/agent', icon: 'agent', label: t('nav.agent') }] : []),
     ...(isSupport ? [{ to: '/support-desk', icon: 'desk', label: t('nav.supportDesk') }] : []),
     ...(isAdmin ? [{ to: '/admin', icon: 'admin', label: t('nav.admin') }] : []),
   ]
+  const moreItems: MoreItem[] = [...arenaItem, ...deskMoreItems]
   // 前缀也算：客服后台、管理控制台的子页面都在各自路径之下 / prefix counts too: both consoles have sub-pages
   const isOn = (m: { to: string; match?: string[] }) =>
     (m.match ?? [m.to]).some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))
   const moreActive = moreItems.some(isOn)
+  // 底栏收起时只留「当前那一项」；站在不属于任何一项的页面上（升级、人格报告…）就留「其他」
+  // Collapsed, the bar keeps only the current item; on a page that belongs to none, it keeps More
+  const tabOn = moreActive || mobileTabs.some((m) => location.pathname === m.to || location.pathname.startsWith(`${m.to}/`))
 
-  // 「其他」面板打开时：返回手势关闭面板而非切换页面 / back gesture closes the sheet
-  //
-  // 改用全站共用的 useBackToClose，不再自己 pushState。自己那一份有个漏洞：从面板里
-  // 点一个导航项时，路由先切换 → 下面那个 effect 把 moreOpen 置 false → cleanup 运行，
-  // 但此时 history 顶端已经是 router 写的那条，`__moreSheet` 那条**假条目留在历史里**。
-  // 用户在新页面按一次返回只是退回那条同 URL 的假条目，看起来像"返回失灵了一次"。
-  // useBackToClose 恰好处理了这一情形（cleanup 里核对 history.state 仍是自己压的那条
-  // 才 back()，否则宁可留一条无害的死条目也不撤销用户刚做的导航），并且同时接进
-  // PwaBackGuard 的弹窗栈——面板打开时的返回不会被误判成"用户想彻底退出"。
-  //
-  // Now uses the site-wide useBackToClose instead of a hand-rolled pushState. The
-  // hand-rolled version had a hole: tapping a nav item inside the sheet navigates
-  // first, the effect below sets moreOpen false, and the cleanup runs — but by
-  // then the top of history is the router's entry, so the `__moreSheet` entry is
-  // left behind. One back press on the new page merely returns to that
-  // same-URL phantom, reading as "back didn't work that time". useBackToClose
-  // handles exactly this (its cleanup only calls back() when history.state is
-  // still its own marker, otherwise it leaves a harmless dead entry rather than
-  // undoing the user's navigation) and registers with PwaBackGuard's modal stack,
-  // so a back press while the sheet is open isn't read as "exit the app".
-  useBackToClose(moreOpen, () => setMoreOpen(false))
+  // 手机：往下滚，底栏收成一颗圆钮，仪表盘的信号条落到两颗圆钮中间；往上滚、回到顶上或点一下圆钮再展开
+  // （样稿 v4.js setMin）。状态挂在 html 上（v2-tb-min），信号条、透镜都读它。
+  // Phones: scrolling down collapses the tab bar to one round button and the dashboard dock drops between the two
+  // round buttons; scrolling up, reaching the top or tapping the button expands it (the sample's setMin). The state
+  // lives on <html> (v2-tb-min) so the dock and the lens can read it.
+  const tbMinRef = useRef(false)
+  const setMin = useCallback((v: boolean) => {
+    if (v === tbMinRef.current) return
+    tbMinRef.current = v
+    document.documentElement.classList.toggle('v2-tb-min', v)
+  }, [])
+  useEffect(() => {
+    let lastY = window.pageYOffset || 0, run = 0
+    const onScroll = () => {
+      const y = window.pageYOffset || 0, d = y - lastY
+      lastY = y
+      if (window.innerWidth >= 1024) { setMin(false); return }
+      if ((d > 0) !== (run > 0)) run = 0
+      run += d
+      if (!tbMinRef.current && run > 30 && y > 140) setMin(true)
+      else if (tbMinRef.current && (run < -20 || y < 60)) setMin(false)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { window.removeEventListener('scroll', onScroll); setMin(false) }
+  }, [setMin])
+  // 换页就展开 / expand on navigation
+  useEffect(() => { setMin(false) }, [location.pathname, setMin])
 
-  // 路由切换时自动关闭面板 / close the sheet on navigation
-  useEffect(() => { setMoreOpen(false) }, [location.pathname])
-  // 「更多」抽屉：Esc 关、Tab 困住、焦点进出（utils/useDialogA11y）。它不 portal，渲染在
-  // #root 里，dialogStack 因此不会给 #root 加 aria-hidden。
-  // "More" sheet: Escape, Tab trap, focus in/out. It is not portalled (it lives inside
-  // #root), so dialogStack leaves #root un-hidden.
-  const moreSheetRef = useRef<HTMLDivElement>(null)
-  useDialogA11y(moreSheetRef, () => setMoreOpen(false), { open: moreOpen })
-  // 「其他」面板：关闭后多留 240ms 播退场（usePresence）；打开期间锁页面滚动；把手行可下拉
-  // 关闭（useSheetDrag，遮罩随进度变淡）。
-  // "More" sheet: stays 240ms after closing for the exit (usePresence); page scroll is
-  // locked while open; the handle row drags it down to close (useSheetDrag, the scrim
-  // fading with progress).
-  const moreSheet = usePresence(moreOpen ? true : null, SHEET_EXIT_MS)
-  const moreScrimRef = useRef<HTMLDivElement>(null)
-  const moreDrag = useSheetDrag({ sheetRef: moreSheetRef, scrimRef: moreScrimRef, onDismiss: () => setMoreOpen(false) })
-  useScrollLock(moreOpen)
+  // 手机上的「其他」（样稿 v4.js morePop）：一块玻璃从底栏「其他」那颗钮里长出来，右下角对着钮、左右各留 16，
+  // 不压遮罩；点外面、Esc、划返回、换页都收起（useBackToClose 和「换页就关」在 usePpMenu / useGrow 里）。
+  // 标题行可以往下拉关掉（引擎的 dismiss，原来的 useSheetDrag 那一下）。
+  // Phone "More" (the sample morePop): glass grows out of the tab bar button, bottom-right on it, 16 from
+  // each side, no scrim; outside click, Escape, back and navigation close it; the header drags down to close.
+  const moreM = usePpMenu(t("nav.more"), { phoneWidth: (vw) => vw - 32, anchor: () => "br", margin: () => 16, dismiss: () => true, trap: true })
+  const moreOpen = moreM.open
 
   // 标签页标题：Layout 按 routeTitle.ts 的表给每个路由一个默认标题；表里标成 PAGE_OWNED 的
   // 页面自己调 useDocumentTitle，这里不写。用 useLayoutEffect 而不是 useEffect：同一次提交里
@@ -880,83 +687,34 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
           {t('nav.skipToMain')}
         </a>
         <AuroraBackground />
-        {!isTerminal && <FestivalAmbient />}
-        {/* pt-[env(safe-area-inset-top)]：iOS 的 apple-mobile-web-app-status-bar-style
-            是 black-translucent（见 index.html），意味着状态栏是透明的，页面内容
-            天然延伸到刘海/灵动岛下面——不加这段内边距，logo/导航就会被系统状态栏
-            盖住甚至挡住点击（灵动岛区域系统会截获触摸）。header 背景本身贴着物理
-            顶部（sticky top-0），所以撑开的这段高度用同一层实色背景盖住状态栏，
-            视觉上是连续的一整条，而不是露出一段黑边。
-            pt-[env(safe-area-inset-top)]: iOS's apple-mobile-web-app-status-bar-style
-            is black-translucent (see index.html), meaning the status bar is
-            transparent and page content naturally extends under the notch/Dynamic
-            Island — without this padding the logo/nav sit under the system status
-            bar and can even have taps swallowed by the Dynamic Island's touch
-            capture. The header background itself still hugs the physical top
-            (sticky top-0), so the added height is covered by the same solid
-            background, reading as one continuous bar rather than a bare strip. */}
-        {/* 顶栏是不透明实色（bg-ink-950），不再用背景模糊。原先是 90% 不透明 +
-            backdrop-blur-lg：底下只透出一成，肉眼几乎分不出和实色的差别，代价却是
-            每一帧滚动都要把顶栏下面那条内容重新模糊一遍，安卓低端机上这是滚动掉帧
-            的常见来源。改成 95% 不模糊也不行：剩下那 5% 是清晰的，报价数字会在导航
-            文字后面隐约穿过。全站常驻的模糊现在只剩底栏 .lg-tabbar-inner（按要求保留
-            的唯一例外）。去掉 backdrop-filter 后顶栏不再是 fixed 后代的包含块：
-            <640px 时 .nb-panel 是 position: fixed，改为相对视口定位；顶栏本来就贴着
-            视口顶边、全宽，位置不变。
-            The header is an opaque solid fill (bg-ink-950) with no backdrop blur. It was
-            90% opaque plus backdrop-blur-lg: only a tenth showed through, visually almost
-            indistinguishable from solid, yet every scroll frame re-blurred the strip of
-            content beneath it, a common cause of scroll jank on low-end Android. 95%
-            without blur doesn't work either: the remaining 5% is sharp and the quotes
-            ghost through behind the nav labels. The only persistent blur left is the tab
-            bar's .lg-tabbar-inner (the one exception kept on request). Without
-            backdrop-filter the header is no longer the containing block for fixed
-            descendants: below 640px .nb-panel is position: fixed and now resolves
-            against the viewport; the header already sits flush with the viewport top at
-            full width, so nothing moves. */}
-        <header ref={setHdrRef} className="sticky top-0 z-nav border-b border-white/[0.07] bg-ink-950 pt-[env(safe-area-inset-top)]">
-          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
-            <div className="flex items-center gap-2.5">
-              <Logo size={40} />
-              {/* hdr-wordmark：极窄屏（< 375px）有比赛迷你徽标时由 competitions.css 隐藏，见那里。
-                  hdr-wordmark: hidden by competitions.css on very narrow screens (< 375px)
-                  while the mini competition badge shows; see there. */}
-              <div className="hdr-wordmark leading-tight">
-                {/* 字距从 +0.06em 改为负值：Archivo 在 17px 加粗时字面已经足够开，
-                    正字距会把「Signal Lab」两个词拆散成一串独立字母，读起来像
-                    logotype 而不是产品名。
-                    Tracking flipped from +0.06em to negative: Archivo at 17px bold is
-                    already open enough, and positive tracking scattered "Signal Lab"
-                    into loose individual letters that read as a logotype rather than
-                    a product name. */}
-                <div className="font-display text-lg leading-tight font-bold tracking-[-0.015em] text-white">
-                  Signal Lab
-                </div>
-                <div className="text-xs font-medium text-neutral-500">
-                  by PRISMX
-                </div>
-              </div>
+        {/* 节日特效 2.0：开场、常驻场景、挂饰（festival/fx）。/ festival effects 2.0 */}
+        <FestivalFx />
+        {/* iOS 状态栏是透明的（black-translucent，见 index.html）：顶栏和品牌行都让出 env(safe-area-inset-top)，
+            见 v2-shell.css。/ The iOS status bar is translucent; the header and brand row clear the safe area. */}
+        {/* 2.0 顶栏（版本四「浮层」）：顶栏本身透明、不挡点击，中间一颗玻璃导航胶囊，右边几颗
+            玻璃圆钮；品牌在左上角、跟着页面滚走；后面衬一层黑到透明的渐变。顶栏量出来的高度照旧
+            写进 --app-hdr 给行情终端用。
+            2.0 header: transparent and click-through, a glass nav capsule in the middle and
+            glass buttons on the right; the brand sits top-left and scrolls away; a black-to-
+            clear gradient sits behind. Its measured height still feeds --app-hdr. */}
+        <div className="v2-edge" aria-hidden="true" />
+        <div className="v2-brand-row">
+          <div className="v2-wrap flex items-center">
+            <div className="v2-brand">
+              <Logo size={36} ornament={false} />
+              {/* hdr-wordmark：极窄屏有比赛迷你徽标时由 competitions.css 隐藏。
+                  hdr-wordmark: hidden by competitions.css on very narrow screens with the mini badge. */}
+              <span className="hdr-wordmark">Signal Lab</span>
             </div>
-
-            {/* 主导航只留高频项；账户/升级/管理页这些低频项收进右侧用户
-                菜单——英文标签普遍比中文长，9 项塞不下会在英文下直接溢出屏幕。
-                桌面导航在 sm~lg 之间（约 640–1000px）实测仍然挤不下 5 项 + 右侧
-                一排图标，所以把"桌面/移动布局"的切换点从 sm 整体挪到 lg：这段
-                过渡宽度改用手机的底部 Tab 栏（本来就是为窄屏设计的固定网格，
-                天然不会溢出），比硬挤横向导航更稳妥。
-                Primary nav keeps only the high-frequency items; account/
-                bridge/upgrade/admin (low-frequency) collapse into the user menu
-                on the right — English labels run longer than Chinese, and 9
-                items don't fit without overflowing in English. Measured that
-                even 5 items plus the right-hand icon row still doesn't fit
-                between sm and lg (~640–1000px), so the desktop/mobile layout
-                switch moved from sm to lg entirely: that in-between band now
-                gets the mobile bottom tab bar (a fixed grid built for narrow
-                screens, which just doesn't overflow) instead of a cramped
-                horizontal nav. */}
-            <nav className="hidden flex-1 items-center justify-center gap-1 lg:flex lg:gap-2" aria-label={t('nav.primary')}>
+          </div>
+        </div>
+        <header ref={setHdrRef} className="v2-top">
+          <div className="v2-top-in v2-wrap">
+            <div className="v2-navcap gl">
+              <nav className="v2-nav" aria-label={t('nav.primary')}>
               <NavItem to="/dashboard" label={t('nav.dashboard')} />
-              <NavItem to="/app" label={t('nav.signals')} />
+              {/* 策略详情 /app/strategy/:id 也算在「信号」下 / strategy detail pages count as Signals */}
+              <NavItem to="/app" label={t('nav.signals')} match={['/app']} />
               <NavItem to="/charts" label={t('nav.charts')} />
               <NavItem to="/orders" label={t('nav.orders')} />
               {/* 「成长」：成就 / 排行榜 / 比赛三页的唯一顶栏入口（2026-09-07），
@@ -972,47 +730,30 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
                   match={ARENA_PATHS}
                 />
               )}
-            </nav>
-
-            {/* 手机上图标间距 6px（原 8px）：有比赛时最前面多一枚迷你徽标，360px 宽的屏
-                按 8px 排会把左边「Signal Lab」挤到换行。
-                6px gaps on phones (was 8px): with the mini competition badge in front,
-                8px gaps wrap the "Signal Lab" wordmark on a 360px screen. */}
-            <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
-              {/* 比赛进行中「LIVE」/ 报名中「JOIN」徽标：电脑 xl+ 两行大版、手机迷你版
-                  （自带显隐判断）。
-                  "LIVE" / "JOIN" competition badge: full two-line on desktop xl+, mini
-                  on phones (self-gating). */}
+              {/* 其他：样稿导航胶囊的最后一项，从它里面长出一格一格的入口（竞技场已在胶囊里，不重复）。
+                  More: the last item of the sample's nav capsule; grows a grid of entries (arena is already in the capsule). */}
+              <MoreMenu items={deskMoreItems} isOn={isOn} onOpen={() => onMoreOpen?.(deskMoreItems.map((it) => it.to))} />
+              </nav>
+            </div>
+            <div className="v2-top-r">
               <CompetitionNavBadge />
-              <SignalIndicator />
-              <EAStatusBadge />
+              {/* 连接状态一颗胶囊（原来的信号格 + MT5 徽标合成一颗，见 dash2/Shell.tsx）；语言挪进头像菜单。
+                  One status pill (the old signal bars + MT5 badge merged); language moved into the avatar menu. */}
+              <StatusPill />
+              {/* 搜索品种（电脑上在这里，手机上是底栏旁边那颗）/ symbol search (desktop here; phones get the round one by the tab bar) */}
+              <SymbolSearch />
               <NotificationBell />
-              {/* 手机顶栏只留 信号 / EA / 铃铛 三项：语言与登出都是低频操作，
-                  收进底部「其他」面板（2026-09-23）。
-                  Mobile header keeps only signal / EA / bell: language and
-                  logout are low-frequency and live in the "more" sheet
-                  (2026-09-23). */}
-              <div className="hidden lg:block">
-                <LanguageToggle />
-              </div>
-              {/* 桌面：头像菜单收纳账户/下载/升级/管理/退出 / desktop: avatar menu */}
-              <div className="hidden lg:block">
-                <UserMenu
-                  email={user?.email}
-                  showUpgrade={user?.plan !== 'PRO'}
-                  isAdmin={isAdmin}
-                  isSupport={isSupport}
-                  isAgent={!!user?.isAgent}
-                  gamificationVisible={!!user?.gamificationVisible}
-                  fundamentalsVisible={!!user?.fundamentalsVisible}
-                  gamificationLevel={user?.gamificationLevel}
-                  gamificationTitle={user?.gamificationTitle}
-                  onLogout={handleLogout}
-                />
-              </div>
+              {/* 头像：账户菜单（账户、隐藏金额、语言、连接 MT5、账户与安全、退出），手机上也在顶栏。
+                  Avatar: the account menu, on phones too. */}
+              <UserMenu
+                email={user?.email}
+                gamificationVisible={!!user?.gamificationVisible}
+                gamificationLevel={user?.gamificationLevel}
+                gamificationTitle={user?.gamificationTitle}
+                onLogout={askLogout}
+              />
             </div>
           </div>
-          <FestivalGarland />
         </header>
         <ConnectionBanner />
         {/* 到期提醒放在这里而不是某个页面里：到期影响的是整个产品（实时信号、
@@ -1061,13 +802,12 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
               // footer's job. The footer always renders on non-terminal pages (same
               // !isTerminal condition below) and carries .clears-tabbar itself; a second
               // copy here left two tab bars of empty space above the footer on phones.
-              : `mx-auto ${isWorkspace ? 'max-w-[1600px]' : 'max-w-7xl'} px-4 pt-6 sm:px-6 pb-6`
+              : isWorkspace ? 'mx-auto max-w-[1600px] px-4 pt-6 sm:px-6 pb-6' : 'v2-wrap v2-main'
           }`}
         >
           {/* 节日问候卡：放在路由切换容器之外，换页不重播。行情终端全屏，不放。
               Festival greeting: outside the per-route wrapper so it does not
               replay on navigation; skipped on the full-bleed terminal. */}
-          {!isTerminal && <FestivalGreeting />}
           {/* 懒加载页面切换时导航保持可见 / keep the nav visible while a lazy page loads */}
           <Suspense
             fallback={
@@ -1131,14 +871,13 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
             area included) instead of a hard-coded 96px, which fell short on
             full-screen phones and left the footer's second row under the bar. */}
         {!isTerminal && (
-        <footer className="clears-tabbar mx-auto w-full max-w-7xl px-4 sm:px-6 lg:pb-6">
+        <footer className="clears-tabbar v2-wrap lg:pb-6">
           {/* slate → neutral：slate 是带蓝调的灰，与本设计系统的中性 zinc 灰不同族，
               两者同屏时冷暖不一致。全站统一到 neutral。
               slate → neutral: slate is a blue-tinted grey from a different family than
               this system's neutral zinc greys, and the two read as mismatched
               temperatures side by side. Unified on neutral throughout. */}
           <div className="relative flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-white/[0.06] pt-5 text-xs text-neutral-500">
-            <FestivalGround sit />
             <span>© {new Date().getFullYear()} PRISMX</span>
             {(['terms', 'privacy', 'risk'] as const).map((d) => (
               <NavLink key={d} to={`/${d}`} className="transition-colors hover:text-neutral-300">
@@ -1162,83 +901,56 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
         )}
 
         {/* 移动端底部导航栏 / mobile bottom nav */}
-        <nav ref={setTabbarRef} className="lg-tabbar lg:hidden" aria-label={t('nav.primary')}>
-          <div className="lg-tabbar-inner">
+        <div className="v2-edge-b" aria-hidden="true" />
+        <nav
+          ref={setTabbarRef}
+          className="lg-tabbar lg:hidden"
+          aria-label={t('nav.primary')}
+          // 收起时点哪儿都是展开，不跳页 / collapsed, any tap just expands
+          onClickCapture={(e) => { if (tbMinRef.current) { e.preventDefault(); e.stopPropagation(); setMin(false) } }}
+        >
+          <div className="lg-tabbar-inner gl">
             {mobileTabs.map((tab) => (
               <TabItem key={tab.to} to={tab.to} icon={tab.icon} label={tab.label} />
             ))}
             <button
+              ref={moreM.btnRef}
               type="button"
-              className={`lg-tab ${moreActive ? 'on' : ''}`}
+              className={`lg-tab ${moreActive ? 'on' : ''}${tabOn ? '' : ' v2-tb-keep'}`}
               onClick={() => {
-                setMoreOpen(true)
-                onMoreOpen?.(moreItems.map((it) => it.to))
+                if (!moreM.open) onMoreOpen?.(moreItems.map((it) => it.to))
+                moreM.toggle()
               }}
               aria-label={t('nav.more')}
               aria-haspopup="dialog"
               aria-expanded={moreOpen}
             >
               <span className="lg-ico">
-                <TabIcon name="more" />
+                <ShellIc n="more" />
               </span>
               <span className="lg-tab-label leading-none">{t('nav.more')}</span>
             </button>
           </div>
         </nav>
 
-        {/* 「其他」弹出面板 / "More" bottom sheet
-            遮罩是独立的一层（拖动时单独变淡），只有顶部把手行起拖。
-            The scrim is its own layer (it fades on its own during a drag); only the
-            handle row starts a drag. */}
-        {moreSheet.shown && (
-          <div className={`lg-sheet-overlay lg:hidden${moreSheet.closing ? ' closing' : ''}`}>
-            <div ref={moreScrimRef} className="lg-sheet-scrim" onClick={() => setMoreOpen(false)} />
-            <div
-              ref={moreSheetRef}
-              className="lg-sheet"
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-label={t('nav.more')}
-              tabIndex={-1}
-            >
-              <div className="lg-sheet-grab" {...moreDrag}>
-                <div className="lg-sheet-handle" />
-              </div>
-              <div className="lg-sheet-grid">
-                {moreItems.map((it) => (
-                  <NavLink
-                    key={it.to}
-                    to={it.to}
-                    className={({ isActive }) => `lg-sheet-item ${isActive || ('match' in it && isOn(it)) ? 'on' : ''}`}
-                    // 点的就是当前页：路径不变，上面「路由切换时关闭」不会触发，面板原样挂着，
-                    // 像是点了没反应。直接收起，且不做同址导航（那会 replace 掉面板的返回占位）。
-                    // Tapping the current page: the path doesn't change, so the close-on-navigation
-                    // effect never fires and the sheet just stays — a tap that seems to do nothing.
-                    // Close it, and skip the same-path navigation (it would replace the sheet's
-                    // back placeholder).
-                    onClick={(e) => {
-                      if (location.pathname === it.to || ('match' in it && isOn(it))) {
-                        e.preventDefault()
-                        setMoreOpen(false)
-                      }
-                    }}
-                  >
-                    <TabIcon name={it.icon} />
-                    <span>{it.label}</span>
-                  </NavLink>
-                ))}
-              </div>
-              <div className="mt-3 flex items-center justify-between px-1 text-sm text-neutral-300">
-                <span>{t('netSignal.language')}</span>
-                <LanguageToggle placement="up" />
-              </div>
-              <button type="button" className="lg-sheet-logout" onClick={() => setConfirmLogout(true)}>
-                {t('nav.logout')}
-              </button>
-            </div>
+        {/* 手机底栏右边单独一颗搜索钮（样稿 .searchfab）/ the phone's separate search button (sample .searchfab) */}
+        <SymbolSearch fab />
+
+        <PpPop m={moreM} className="v2-more-sheet">
+          <div data-pop-grab="">
+            <PpHead title={t("nav.more")} onClose={moreM.close} closeLabel={t("common.close")} />
           </div>
-        )}
+          <MoreGrid
+            items={moreItems}
+            isOn={isOn}
+            // 点的就是当前页：路径不变，「换页就关」不会触发，直接收起，且不做同址导航。
+            // Tapping the current page: close directly and skip the same-path navigation.
+            onPick={(e, it) => {
+              if (isOn(it)) e.preventDefault()
+              moreM.close()
+            }}
+          />
+        </PpPop>
 
         {confirmLogout && (
           <ConfirmModal

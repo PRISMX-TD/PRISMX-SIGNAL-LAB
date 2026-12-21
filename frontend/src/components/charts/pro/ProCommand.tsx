@@ -42,6 +42,15 @@ interface Item { key: string; group: Group; label: string; sub?: string; icon: R
 const norm = (s: string) => s.toLowerCase().replace(/[\s._/-]+/g, '')
 
 export default function ProCommand(p: Props) {
+  // 专业版外壳在的时候给 <html> 挂 is-pro（样稿同名）：挂到 body 上的菜单、弹层（ChartPopover 等）据此换成 2.0 玻璃样式。
+  // 本组件只要专业版在就一直挂着（开没开面板都在），所以由它来管。
+  // While the pro shell is mounted, <html> gets is-pro (as in the sample) so menus portalled to body
+  // (ChartPopover etc.) take the 2.0 glass look. This component stays mounted for as long as pro is on.
+  useEffect(() => {
+    const el = document.documentElement
+    el.classList.add('is-pro')
+    return () => el.classList.remove('is-pro')
+  }, [])
   if (!p.open) return null
   return createPortal(<Palette {...p} />, document.body)
 }

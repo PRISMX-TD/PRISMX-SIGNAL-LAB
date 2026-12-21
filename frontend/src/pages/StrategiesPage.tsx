@@ -20,14 +20,12 @@
 // which adding a condition editor plus cost/out-of-sample views would have made
 // unmanageable.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import PageHead from '../components/PageHead'
 import { useTranslation } from 'react-i18next'
-import { segBtn } from '../utils/segBtn'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
-import { strategyApi } from '../api/client'
-import { displaySymbol, localizeApiError } from '../api/utils'
+import { ApiHttpError, strategyApi } from '../api/client'
+import { localizeApiError } from '../api/utils'
 import type {
   StopLossMethod,
   StrategyBacktestResult,
@@ -41,16 +39,14 @@ import type {
 } from '../api/types'
 import ChartOrderModal from '../components/ChartOrderModal'
 import ConfirmModal from '../components/ConfirmModal'
-import BacktestPanel from '../components/strategies/BacktestPanel'
-import ConditionList from '../components/strategies/ConditionList'
-import PresetPicker from '../components/strategies/PresetPicker'
-import SessionFilterField from '../components/strategies/SessionFilterField'
-import StrategyCard from '../components/strategies/StrategyCard'
-import StrategySignalList from '../components/strategies/StrategySignalList'
-import { NumberField } from '../components/strategies/NumberField'
+import Ic from '../components/dash2/Ic'
+import StratCard, { StratHow, StratSkeleton, StratSlot } from '../components/msc2/StratCard'
+import StratEditor from '../components/msc2/StratEditor'
+import { PLUS } from '../components/msc2/StratParts'
+import StratPresets from '../components/msc2/StratPresets'
+import StratSignals from '../components/msc2/StratSignals'
 import {
   defaultParams,
-  intervalLabel,
   type ConditionPayload,
   type UsageCatalog,
 } from '../components/strategies/conditionTypes'
@@ -62,8 +58,10 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { appTitle } from '../utils/routeTitle'
 import { TEMPLATE_LABEL_KEYS } from '../utils/strategyTemplates'
 import Toast from '../components/Toast'
-// 本页专属样式：跟着本页 chunk 按需加载，不进首屏的全站 CSS（见 styles/index.css 文件头）。
-import '../styles/strategies.css'
+import MsManual from '../components/ms2/MsManual'
+import { msActive, useManualStrategies } from '../utils/manualStrategies'
+import { useToastState } from '../utils/useToastState'
+import { learnStrategyLimit, readStrategyLimit } from '../utils/strategyLimit'
 
 // 每个预设的一句话说明。这些文案 i18n 里一直有（templateXxxDesc），但自从模板
 // 参数表单被条件编辑器取代后就没有出口了——预设选择器只显示名字，"MACD 金叉死叉"
@@ -204,600 +202,21 @@ function cloneEnvelope(payload: ConditionPayload): ConditionPayload {
   return JSON.parse(JSON.stringify(payload)) as ConditionPayload
 }
 
-interface StrategyEditorProps {
-  draft: Draft
-  // 有报价在推的品种。未接入的品种在下拉里置灰并标注原因（spec 验收标准第 4 条）。
-  // Symbols with a live feed. Unfed ones grey out in the dropdown with the reason
-  // stated (spec acceptance criterion 4).
-  activeSymbols: string[]
-  // 全部候选品种（含未接入的）：来自 /strategies/symbols，语义是"有历史数据、能
-  // 回测"，刻意比 activeSymbols 更宽，让用户看到"这个品种存在但没接入"，而不是
-  // 干脆看不到它。两者同源的话置灰永不生效。
-  // Every candidate symbol including unfed ones, from /strategies/symbols, meaning
-  // "has history, can be backtested" — deliberately wider than activeSymbols so the
-  // user sees "this symbol exists but isn't fed" rather than not seeing it at all.
-  // Were the two the same source, nothing would ever grey out.
-  allSymbols: string[]
-  // 指标与用法目录：可选周期、条件数上限、指标清单全部来自它，前端不带副本。
-  // The indicator/usage catalogue: selectable intervals, the condition cap and the
-  // indicator list all come from it; the frontend keeps no copy.
-  catalog: UsageCatalog
-  onChange: (d: Draft) => void
-  onCancel: () => void
-  onSaved: (s: UserStrategy) => void
-  onBacktestResult: (strategyId: string | null, result: StrategyBacktestResult) => void
-}
-
-function StrategyEditor({
-  draft, activeSymbols, allSymbols, catalog, onChange, onCancel, onSaved, onBacktestResult,
-}: StrategyEditorProps) {
-  const { t } = useTranslation()
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
-  // 分步向导：4 步只切换显示，草稿始终是同一份对象——每一步的改动立刻写进 draft，
-  // 不做"分步暂存、最后合并"，否则往回退一步就会丢掉刚填的东西。
-  // A 4-step wizard that only switches what's visible: the draft stays one
-  // object and every edit lands in it immediately. No per-step staging with a
-  // merge at the end — that loses what you just typed the moment you step back.
-  const [step, setStep] = useState(0)
-  // 「下一步」被条件为空挡住时的说明。不显示原因的禁用按钮就是个坏掉的按钮。
-  // Why "next" refused. A disabled button with no reason is a broken button.
-  const [stepError, setStepError] = useState<string | null>(null)
-  // 超时平仓 / 每日上限 / 冷却 / 交易时段四项默认收起：它们都可以留空，摊开会让
-  // 风险这一步看起来有八个必填项。
-  // Timeout / daily cap / cooldown / session start collapsed: all four are
-  // optional, and unfolded they make the risk step look like eight required
-  // fields.
-  const [showAdvanced, setShowAdvanced] = useState(false)
-  // 编辑已有策略时四步全部解锁：这份配置早就是完整的，逼着人从第 1 步点到第 4 步
-  // 只为了改一个止损数字，是把新手引导变成所有人的过路费。
-  // Editing an existing strategy unlocks all four steps: that config is already
-  // complete, and walking from step 1 to step 4 just to change one stop-loss value
-  // would turn beginner guidance into a toll everyone pays.
-  const editing = draft.id != null
-
-  const canSave = draft.rules.conditions.length > 0 && draft.symbol !== '' && draft.interval !== ''
-
-  // 品种与周期各改三处：顶层两个字段 + rules 里那一份。后端要求两处完全相等，
-  // 只改顶层会在保存时 400。
-  // Changing the symbol or interval touches three places: the two top-level
-  // fields plus the copy inside `rules`. The backend requires them to be equal,
-  // so updating only the top level would 400 on save.
-  const pickSymbol = (symbol: string) => {
-    onChange({ ...draft, symbol, rules: { ...draft.rules, symbol } })
-  }
-
-  const pickInterval = (interval: string) => {
-    onChange({ ...draft, interval, rules: { ...draft.rules, interval } })
-  }
-
-  const save = async (enabled: boolean) => {
-    setSaving(true)
-    setSaveError(null)
-    try {
-      const payload = {
-        name: draft.name.trim() || null,
-        rules: draft.rules,
-        symbol: draft.symbol,
-        interval: draft.interval,
-        stopLossMethod: draft.stopLossMethod,
-        stopLossValue: draft.stopLossValue,
-        takeProfitMethod: draft.takeProfitMethod,
-        takeProfitValue: draft.takeProfitValue,
-        oneTradeAtATime: draft.oneTradeAtATime,
-        exitTimeoutBars: draft.exitTimeoutBars,
-        dailySignalCap: draft.dailySignalCap,
-        cooldownMinutes: draft.cooldownMinutes,
-        // 恒定传出（含 null）：后端 update_strategy 用 model_fields_set 判断，
-        // 显式 null 才能把已设的时段过滤清回不限制。
-        // Always sent (null included): the backend's update_strategy keys off
-        // model_fields_set, so an explicit null is what clears a set session.
-        sessionFilter: draft.sessionFilter,
-      }
-      let saved: UserStrategy
-      if (draft.id) {
-        saved = await strategyApi.update(draft.id, { ...payload, enabled })
-      } else {
-        saved = await strategyApi.create({ ...payload, template: draft.template })
-        if (enabled) saved = await strategyApi.update(saved.id, { enabled: true })
-      }
-      onSaved(saved)
-    } catch (e) {
-      setSaveError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const steps = [
-    { key: 'stepBasics', hint: 'stepBasicsHint' },
-    { key: 'stepConditions', hint: 'stepConditionsHint' },
-    { key: 'stepRisk', hint: 'stepRiskHint' },
-    { key: 'stepReview', hint: 'stepReviewHint' },
-  ] as const
-
-  // 只有「条件为空」会挡住前进：品种与周期在新草稿里就有值（emptyDraft 给的），
-  // 挡不住也没必要挡；条件是唯一能被用户删空、且删空必然导致保存 400 的一项。
-  // Only an empty condition list blocks progress: the symbol and interval always
-  // arrive filled from emptyDraft, while conditions are the one thing a user can
-  // empty — and emptying them guarantees a 400 on save.
-  const goNext = () => {
-    if (step === 1 && draft.rules.conditions.length === 0) {
-      setStepError(t('strategy.stepNeedConditions'))
-      return
-    }
-    setStepError(null)
-    setStep((s) => Math.min(steps.length - 1, s + 1))
-  }
-
-  const riskSummary = `${
-    draft.stopLossMethod === 'percent'
-      ? `${draft.stopLossValue}%`
-      : draft.stopLossMethod === 'steps'
-        ? `${draft.stopLossValue}p`
-        : `${draft.stopLossValue}×ATR`
-  } / ${
-    draft.takeProfitMethod === 'rr'
-      ? `${draft.takeProfitValue}R`
-      : draft.takeProfitMethod === 'percent'
-        ? `${draft.takeProfitValue}%`
-        : draft.takeProfitMethod === 'steps'
-          ? `${draft.takeProfitValue}p`
-          : `${draft.takeProfitValue}×ATR`
-  }`
-
-  return (
-    <section className="card glass stg-editor">
-      {/* 步骤条：既是进度，也是导航——已经走过的步骤可以点回去改，没走到的不能跳，
-          否则会跳过那一步的说明文字（新手唯一的解释来源）。
-          The stepper is progress and navigation both: visited steps are clickable
-          for edits, unvisited ones aren't, since jumping ahead skips that step's
-          explanatory copy — a beginner's only source of it. */}
-      <ol className="stg-stepper">
-        {steps.map((s, i) => {
-          const done = i < step
-          const current = i === step
-          const reachable = editing || i <= step
-          return (
-            <li key={s.key}>
-              <button
-                type="button"
-                onClick={() => { if (reachable) { setStepError(null); setStep(i) } }}
-                disabled={!reachable}
-                aria-current={current ? 'step' : undefined}
-                className={`stg-stepbtn${current ? ' current' : done ? ' done' : reachable ? '' : ' locked'}`}
-              >
-                <span className="n num" aria-hidden="true">{done ? '✓' : i + 1}</span>
-                {t(`strategy.${s.key}`)}
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-
-      <div className="stg-step-head">
-        <p className="cap">{t('strategy.stepOf', { n: step + 1, total: steps.length })}</p>
-        <h4 className="font-display">{t(`strategy.${steps[step].key}`)}</h4>
-        <p>{t(`strategy.${steps[step].hint}`)}</p>
-      </div>
-
-      {/* 第 1 步 · 选市场：命名 + 品种（单选）+ 周期（单选）
-          Step 1 · market: name, symbol (single), interval (single) */}
-      <div className={step === 0 ? 'mt-5' : 'hidden'}>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs text-neutral-500">{t('strategy.name')}</span>
-          <input
-            type="text"
-            className="input"
-            maxLength={60}
-            placeholder={draft.template ? t(TEMPLATE_LABEL_KEYS[draft.template]) : t('strategy.nameplaceholderCustom')}
-            value={draft.name}
-            onChange={(e) => onChange({ ...draft, name: e.target.value })}
-          />
-        </label>
-        {/* 从预设起步的新草稿：说清规则已经载入且完全可改，预设不是黑盒。
-            A new draft started from a preset: state that the rules are loaded and
-            fully editable — a preset isn't an opaque box. */}
-        {!draft.id && draft.template && (
-          <p className="mt-1.5 text-xs text-prism-200/80">{t('strategy.presetLoaded')}</p>
-        )}
-
-        {/* 一条策略只盯一个组合，所以品种与周期都是单选。说清这一点，用户才知道
-            "想覆盖更多组合" 的做法是多建几条而不是在这里多选。
-            One strategy watches one pair, so both pickers are single-select. Saying
-            so is what tells the user that covering more pairs means creating more
-            strategies rather than multi-selecting here. */}
-        <p className="mt-3 text-xs leading-relaxed text-neutral-500">{t('strategy.singlePairHint')}</p>
-
-        <div className="mt-4 flex flex-col gap-1.5">
-          <span className="text-xs text-neutral-500" id="draft-symbol-label">
-            {t('strategy.symbolLabel')}
-          </span>
-          {/* 一组互斥选项用 radiogroup 语义，读屏能播报"n 项中的第 m 项"以及当前选中
-              的是哪一个，而不是把它们读成一堆孤立按钮。
-              A mutually exclusive set gets radiogroup semantics so a screen reader
-              announces "m of n" and which one is selected, rather than reading a
-              pile of unrelated buttons. */}
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="draft-symbol-label">
-            {/* 未接入行情的品种置灰并标注原因（spec 验收标准第 4 条）：此前用户能选
-                中它，然后只得到一个没有解释的 insufficientData。
-                Symbols without a live feed grey out with the reason stated (spec
-                acceptance criterion 4): they used to be selectable, yielding only an
-                unexplained insufficientData later. */}
-            {allSymbols.map((sym) => {
-              const fed = activeSymbols.includes(sym)
-              const on = draft.symbol === sym
-              return (
-                <button
-                  key={sym}
-                  type="button"
-                  role="radio"
-                  disabled={!fed}
-                  title={fed ? undefined : t('strategy.symbolNotFed')}
-                  aria-checked={on}
-                  onClick={() => pickSymbol(sym)}
-                  className={segBtn(on, !fed)}
-                >
-                  {displaySymbol(sym)}
-                  {!fed && <span className="ml-1 text-xs">· {t('strategy.symbolNotFedShort')}</span>}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-1.5">
-          <span className="text-xs text-neutral-500" id="draft-interval-label">
-            {t('strategy.intervalLabel')}
-          </span>
-          {/* 可选周期来自 usages 目录，不是前端常量：后端加减一档周期时这里跟着变。
-              The selectable intervals come from the usages catalogue rather than a
-              frontend constant, so adding or dropping one backend-side lands here. */}
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="draft-interval-label">
-            {catalog.intervals.map((code) => (
-              <button
-                key={code}
-                type="button"
-                role="radio"
-                aria-checked={draft.interval === code}
-                onClick={() => pickInterval(code)}
-                className={segBtn(draft.interval === code)}
-              >
-                {intervalLabel(code)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 第 2 步 · 设条件：只编辑做多方向的一列条件。做空侧由后端按每个用法登记的
-          镜像用法推出，这里没有对应的编辑区，所以必须明说，否则用户会以为漏了一半。
-          Step 2 · conditions: only the long direction's list is edited here. The
-          short side is derived from each usage's registered mirror, and since
-          there's no editor for it, that has to be stated or users assume half is
-          missing. */}
-      <div className={step === 1 ? 'mt-5' : 'hidden'}>
-        {/* 当前盯的市场回显：条件这一步看不到第 1 步的选择，而「上穿均线」在
-            XAUUSD 5 分钟和 EURUSD 日线上是完全不同的两回事。
-            Echo the market being watched: step 2 hides step 1's choice, and "cross
-            above the MA" means two different things on XAUUSD 5m and EURUSD 1d. */}
-        <p className="text-xs text-neutral-500">
-          {t('strategy.reviewMarket')}:{' '}
-          <span className="text-neutral-300">{displaySymbol(draft.symbol)} · {intervalLabel(draft.interval)}</span>
-        </p>
-        {/* 旧结构策略的条件已被换成初始值，不说清楚的话用户会以为自己原来的条件
-            还在，保存后才发现被替换了。
-            A legacy strategy's conditions were replaced with a starting value;
-            unsaid, the user assumes their original conditions survived and only
-            finds out after saving. */}
-        {draft.legacyRules && (
-          <p className="mt-2 rounded-lg border border-warn/20 bg-warn/5 px-3 py-2 text-xs text-warn/90">
-            {t('strategy.legacyRulesReset')}
-          </p>
-        )}
-        <div className="mt-3">
-          <ConditionList
-            logic={draft.rules.logic}
-            conditions={draft.rules.conditions}
-            indicators={catalog.indicators}
-            maxConditions={catalog.maxConditions}
-            onChange={({ logic, conditions }) => onChange({ ...draft, rules: { ...draft.rules, logic, conditions } })}
-          />
-        </div>
-        <p className="mt-2 text-xs leading-relaxed text-neutral-500">{t('strategy.condShortHint')}</p>
-      </div>
-
-      {/* 第 3 步 · 管风险：止损 / 止盈各一张卡，方式与数值紧挨着，各带一句人话解释
-          Step 3 · risk: one card each for SL and TP, method next to its value,
-          each with a plain-language line under it */}
-      <div className={step === 2 ? 'mt-5' : 'hidden'}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
-            <span className="text-xs text-neutral-500">{t('strategy.stopLossMethod')}</span>
-            <div className="mt-1.5 flex flex-wrap gap-2">
-              {(['percent', 'steps', 'atr'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={draft.stopLossMethod === m}
-                  onClick={() => onChange({ ...draft, stopLossMethod: m })}
-                  className={segBtn(draft.stopLossMethod === m)}
-                >
-                  {t(m === 'percent' ? 'strategy.methodPercent' : m === 'steps' ? 'strategy.methodSteps' : 'strategy.methodAtr')}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3">
-              <NumberField
-                label={
-                  draft.stopLossMethod === 'percent'
-                    ? t('strategy.stopLossPct')
-                    : draft.stopLossMethod === 'steps'
-                      ? t('strategy.stopLossSteps')
-                      : t('strategy.stopLossAtr')
-                }
-                value={draft.stopLossValue}
-                min={draft.stopLossMethod === 'steps' ? 1 : 0.1}
-                max={draft.stopLossMethod === 'steps' ? 1000000 : 10}
-                isFloat={draft.stopLossMethod !== 'steps'}
-                onChange={(v) => onChange({ ...draft, stopLossValue: v })}
-              />
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-neutral-500">{t('strategy.stopLossHint')}</p>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
-            <span className="text-xs text-neutral-500">{t('strategy.takeProfitMethod')}</span>
-            <div className="mt-1.5 flex flex-wrap gap-2">
-              {(['rr', 'percent', 'steps', 'atr'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={draft.takeProfitMethod === m}
-                  onClick={() => onChange({ ...draft, takeProfitMethod: m })}
-                  className={segBtn(draft.takeProfitMethod === m)}
-                >
-                  {t(
-                    m === 'rr'
-                      ? 'strategy.methodRR'
-                      : m === 'percent'
-                        ? 'strategy.methodPercent'
-                        : m === 'steps'
-                          ? 'strategy.methodSteps'
-                          : 'strategy.methodAtr'
-                  )}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3">
-              <NumberField
-                label={
-                  draft.takeProfitMethod === 'rr'
-                    ? t('strategy.takeProfitR')
-                    : draft.takeProfitMethod === 'percent'
-                      ? t('strategy.takeProfitPct')
-                      : draft.takeProfitMethod === 'steps'
-                        ? t('strategy.takeProfitSteps')
-                        : t('strategy.takeProfitAtr')
-                }
-                value={draft.takeProfitValue}
-                min={draft.takeProfitMethod === 'steps' ? 1 : draft.takeProfitMethod === 'rr' ? 0.5 : 0.1}
-                max={draft.takeProfitMethod === 'steps' ? 1000000 : draft.takeProfitMethod === 'percent' ? 50 : 10}
-                isFloat={draft.takeProfitMethod !== 'steps'}
-                onChange={(v) => onChange({ ...draft, takeProfitValue: v })}
-              />
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-neutral-500">{t('strategy.takeProfitHint')}</p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-1.5">
-          <span className="text-xs text-neutral-500">{t('strategy.oneTradeAtATime')}</span>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              aria-pressed={draft.oneTradeAtATime}
-              onClick={() => onChange({ ...draft, oneTradeAtATime: true })}
-              className={segBtn(draft.oneTradeAtATime)}
-            >
-              {t('strategy.oneTradeAtATimeOn')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={!draft.oneTradeAtATime}
-              onClick={() => onChange({ ...draft, oneTradeAtATime: false })}
-              className={segBtn(!draft.oneTradeAtATime)}
-            >
-              {t('strategy.oneTradeAtATimeOff')}
-            </button>
-          </div>
-          <p className="text-xs leading-relaxed text-neutral-500">
-            {draft.oneTradeAtATime ? t('strategy.oneTradeAtATimeOnHint') : t('strategy.oneTradeAtATimeOffHint')}
-          </p>
-          <p className="text-xs leading-relaxed text-prism-200/70">{t('strategy.oneTradeHint')}</p>
-        </div>
-
-        {/* 高级设置默认收起：超时平仓 / 每日上限 / 冷却 / 交易时段这四项全部可空，
-            但摊在必填项旁边会被当成"还有四个要填的"。折叠不改变提交内容——收起时
-            照样按当前值提交，只是不占视觉预算。
-            The advanced group is collapsed by default: timeout / daily cap /
-            cooldown / session are all nullable, yet sitting beside required fields
-            they read as four more things to fill in. Collapsing changes nothing
-            about what is submitted; it only stops them spending visual budget. */}
-        <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.02]">
-          <button
-            type="button"
-            onClick={() => setShowAdvanced((v) => !v)}
-            aria-expanded={showAdvanced}
-            className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left"
-          >
-            <span>
-              <span className="text-sm text-neutral-200">{t('strategy.advancedToggle')}</span>
-              {!showAdvanced && (
-                <span className="mt-0.5 block text-xs leading-relaxed text-neutral-500">{t('strategy.advancedHint')}</span>
-              )}
-            </span>
-            <span aria-hidden className={`shrink-0 text-xs text-neutral-400 transition ${showAdvanced ? 'rotate-180' : ''}`}>▾</span>
-          </button>
-
-          <div className={showAdvanced ? 'border-t border-white/10 p-3' : 'hidden'}>
-            {/* 超时平仓 / 每日上限 / 冷却：三个可空设定，0 视为不启用（写 null）
-                Timeout exit / daily cap / cooldown: three nullable settings, where
-                0 means "off" and is sent as null */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <NumberField
-                label={t('strategy.exitTimeoutBars')}
-                value={draft.exitTimeoutBars ?? 0}
-                min={0}
-                max={1000}
-                isFloat={false}
-                onChange={(v) => onChange({ ...draft, exitTimeoutBars: v > 0 ? v : null })}
-              />
-              <NumberField
-                label={t('strategy.dailySignalCap')}
-                value={draft.dailySignalCap ?? 0}
-                min={0}
-                max={100}
-                isFloat={false}
-                onChange={(v) => onChange({ ...draft, dailySignalCap: v > 0 ? v : null })}
-              />
-              <NumberField
-                label={t('strategy.cooldownMinutes')}
-                value={draft.cooldownMinutes ?? 0}
-                min={0}
-                max={1440}
-                isFloat={false}
-                onChange={(v) => onChange({ ...draft, cooldownMinutes: v > 0 ? v : null })}
-              />
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-neutral-500">{t('strategy.optionalZeroHint')}</p>
-
-            {/* 交易时段过滤：与每日上限、冷却同属"什么时候允许入场"这一组约束。
-                Session filter: same "when may we enter" group as the daily cap and
-                cooldown. */}
-            <div className="mt-4 border-t border-white/10 pt-4">
-              <SessionFilterField
-                value={draft.sessionFilter}
-                onChange={(sessionFilter) => onChange({ ...draft, sessionFilter })}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 第 4 步 · 回测并启用：先把前三步的选择摊成一句可核对的摘要，再是回测面板。
-          回测跑的是这份摘要，摘要对不上就没必要跑。
-          Step 4 · backtest and enable: the first three steps' choices condensed
-          into one checkable summary, then the backtest panel. The run uses exactly
-          this summary, so a wrong summary means there's nothing worth running. */}
-      <div className={step === 3 ? 'mt-5' : 'hidden'}>
-        <div className="rounded-lg border border-prism-500/20 bg-prism-600/5 p-3.5">
-          <p className="text-sm font-medium text-neutral-200">{t('strategy.reviewTitle')}</p>
-          <dl className="mt-2.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
-            <div>
-              <dt className="text-neutral-500">{t('strategy.reviewMarket')}</dt>
-              <dd className="mt-0.5 font-mono text-neutral-100">
-                {displaySymbol(draft.symbol)} · {intervalLabel(draft.interval)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">{t('strategy.reviewConditions')}</dt>
-              <dd className="mt-0.5 text-neutral-100">
-                {t('strategy.reviewConditionsValue', {
-                  count: draft.rules.conditions.length,
-                  logic: draft.rules.logic === 'OR' ? t('strategy.condLogicOr') : t('strategy.condLogicAnd'),
-                })}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">{t('strategy.reviewRisk')}</dt>
-              <dd className="mt-0.5 font-mono text-neutral-100">{riskSummary}</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="mt-5">
-          <BacktestPanel
-            rules={draft.rules}
-            symbol={draft.symbol}
-            interval={draft.interval}
-            stopLossMethod={draft.stopLossMethod}
-            stopLossValue={draft.stopLossValue}
-            takeProfitMethod={draft.takeProfitMethod}
-            takeProfitValue={draft.takeProfitValue}
-            oneTradeAtATime={draft.oneTradeAtATime}
-            exitTimeoutBars={draft.exitTimeoutBars}
-            onResult={(res) => onBacktestResult(draft.id ?? null, res)}
-          />
-        </div>
-      </div>
-
-      {stepError && <p className="mt-3 text-sm text-warn" role="alert">{stepError}</p>}
-      {saveError && <p className="mt-3 text-sm text-down" role="alert">{saveError}</p>}
-
-      {/* 导航条：前三步只有"下一步"，保存按钮只在最后一步出现——中途就能保存会让
-          "先回测再启用"这条主张失去约束力。取消始终在最右，位置不随步骤移动。
-          The nav bar: the first three steps only offer "next", and the save buttons
-          appear only on the last one — a mid-flow save would strip all force from
-          "backtest before you enable". Cancel stays far right at every step. */}
-      <div className="stg-editor-foot">
-        {step > 0 && (
-          <button
-            type="button"
-            onClick={() => { setStepError(null); setStep((s) => s - 1) }}
-            disabled={saving}
-            className="btn btn-ghost"
-          >
-            {t('strategy.stepPrev')}
-          </button>
-        )}
-        {step < steps.length - 1 && (
-          <button
-            type="button"
-            onClick={goNext}
-            className={editing ? 'btn btn-ghost' : 'btn btn-primary'}
-          >
-            {t('strategy.stepNext')}
-          </button>
-        )}
-        {/* 保存按钮：新建时只在最后一步出现（先回测再启用），编辑时每一步都在
-            ——改一个数字就得走到第 4 步才能存，是在惩罚会用的人。
-            The save buttons appear only on the last step when creating (backtest
-            before you enable), but on every step when editing: making someone walk
-            to step 4 to save one changed number punishes the users who know how
-            this works. */}
-        {(editing || step === steps.length - 1) && (
-          <>
-            <button type="button" onClick={() => save(true)} disabled={saving || !canSave} className="btn btn-primary">
-              {t('strategy.saveAndEnable')}
-            </button>
-            <button
-              type="button"
-              onClick={() => save(false)}
-              disabled={saving || !canSave}
-              className="btn btn-secondary"
-            >
-              {t('strategy.saveOnly')}
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={saving}
-          className="btn btn-ghost end"
-        >
-          {t('common.cancel')}
-        </button>
-      </div>
-    </section>
-  )
-}
-
 export default function StrategiesPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const { accounts, activeSymbols, refreshAll, wsConnected } = useLive()
   const { toast, placeStrategyOrder } = useOrderPlacement()
+  // 「自动 / 手动」两个页签（手动策略 2026-12-21）：?k=manual 落在手动，别的页面（下单面板的「管理手动策略」）就是这么跳过来的。
+  // Auto / Manual tabs; ?k=manual lands on Manual (how the order ticket's "manage" link arrives).
+  const [sp, setSp] = useSearchParams()
+  const msState = useManualStrategies()
+  // 后端还没有手动策略时（msState.off）只有「自动」，页签也不画 / with no backend support only Auto exists and no tabs show
+  const kind: 'auto' | 'manual' = sp.get('k') === 'manual' && !msState.off ? 'manual' : 'auto'
+  const setKind = (k: 'auto' | 'manual') => setSp(k === 'manual' ? { k: 'manual' } : {}, { replace: true })
+  const msCount = msActive(msState).length
+  const { toast: msToast, showToast: msShow } = useToastState()
+  const [msNew, setMsNew] = useState(0)
 
   const [strategies, setStrategies] = useState<UserStrategy[]>([])
   const [signals, setSignals] = useState<StrategySignal[]>([])
@@ -864,7 +283,8 @@ export default function StrategiesPage() {
   const [now, setNow] = useState(() => Date.now())
 
   useBackToClose(draft != null, () => setDraft(null))
-  useBackToClose(picking, () => setPicking(false))
+  // 预设弹窗不在这里挂：它的底层 GlassPop 自己挂了返回键，两处都挂会压两条历史、返回一次关不掉
+  // The preset picker's back gesture is owned by its GlassPop; registering here too pushed a second entry
   useBackToClose(deleteTarget != null, () => setDeleteTarget(null))
   useBackToClose(orderTarget != null, () => setOrderTarget(null))
   // 下单弹窗关闭后多留 240ms 播退场。/ The order sheet stays 240ms after closing for its exit.
@@ -873,6 +293,18 @@ export default function StrategiesPage() {
   useBackToClose(confirmClearSignals, () => setConfirmClearSignals(false))
 
   const isPro = user?.plan === 'PRO'
+  // 后台「仅 PRO」开关（pro_only）普通用户读不到，但 /strategies/symbols 受同一个开关管：免费用户拿到 200 = 开关关着，
+  // 403 = 只给 PRO。页面本来就要拉这个接口，顺手记下结果；没判出来之前照旧按 PRO 处理。
+  // The admin pro_only switch isn't readable by users, but /strategies/symbols sits behind the same gate: a 200 for a
+  // free user means the switch is off, a 403 means PRO only. The page fetches it anyway; until known, PRO-only as before.
+  const [openToAll, setOpenToAll] = useState<boolean | null>(null)
+  const canUse = isPro || openToAll === true
+  // 每人策略数上限：策略列表直接带（maxStrategies）。老后端不带时，退回从保存被拒的原文里认（见 utils/strategyLimit）
+  // The per-user cap comes with the strategy list (maxStrategies); an older backend without it falls back to learning
+  // it from a create refusal (utils/strategyLimit)
+  const [limit, setLimit] = useState<number | null>(() => readStrategyLimit(user?.id))
+  useEffect(() => { setLimit(readStrategyLimit(user?.id)) }, [user?.id])
+  const onCreateError = (raw: string) => { if (learnStrategyLimit(user?.id, raw)) setLimit(readStrategyLimit(user?.id)) }
 
   const load = useCallback(async () => {
     // 每个请求自己落地、自己报错、自己结束加载态。不用 Promise.all 的返回值：
@@ -886,10 +318,11 @@ export default function StrategiesPage() {
       .list()
       .then((r) => {
         setStrategies(r.strategies)
+        if (typeof r.maxStrategies === 'number' && r.maxStrategies > 0) setLimit(r.maxStrategies)
         setListError(null)
       })
       .catch((e) => {
-        setListError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+        setListError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
       })
       .finally(() => setStrategiesLoaded(true))
 
@@ -900,7 +333,7 @@ export default function StrategiesPage() {
         setSignalsError(null)
       })
       .catch((e) => {
-        setSignalsError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+        setSignalsError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
       })
       .finally(() => setSignalsLoaded(true))
 
@@ -920,13 +353,14 @@ export default function StrategiesPage() {
         // disconnected one is in the table but not pushing, which is exactly
         // what gets greyed out.
         setAllSymbols(Array.from(new Set([...r.symbols, ...r.activeSymbols])))
+        setOpenToAll(true)
       })
       // 名单拿不到只影响编辑器里的品种按钮，页面其余部分照常。编辑器那边有
       // activeSymbols 兜底（见渲染处的 allSymbols.length > 0 判断）。
       // A missing list only affects the editor's symbol buttons; the rest of the
       // page carries on. The editor falls back to activeSymbols (see the
       // allSymbols.length > 0 check at the render site).
-      .catch(() => {})
+      .catch((e) => { if (e instanceof ApiHttpError && e.status === 403) setOpenToAll(false) })
 
     // 预设与目录各自 catch，语义与此前一致：预设拿不到不该让整页失败，目录拿不到
     // 只该挡住编辑器。
@@ -940,7 +374,7 @@ export default function StrategiesPage() {
         setPresetError(null)
       })
       .catch((e) => {
-        setPresetError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+        setPresetError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
       })
 
     const usages = strategyApi
@@ -950,7 +384,7 @@ export default function StrategiesPage() {
         setCatalogError(null)
       })
       .catch((e) => {
-        setCatalogError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+        setCatalogError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
       })
 
     await Promise.all([list, signals, symbols, templates, usages])
@@ -1008,6 +442,7 @@ export default function StrategiesPage() {
   )
 
   const openNewDraft = () => {
+    if (full) return
     setPresetError(null)
     setPicking(true)
   }
@@ -1148,131 +583,178 @@ export default function StrategiesPage() {
     await placeStrategyOrder(orderTarget.symbol, orderTarget.side, volume, mt5Login, stopLoss, takeProfit, clientOrderId)
   }
 
-  // 新建按钮上移到页头：目录拿不到时禁用——新草稿的第一条条件必须由目录给出，
-  // 放进去只会得到一个编不出合法条件的空编辑器。
-  // The new-strategy button lives in the head; disabled without the catalogue,
-  // since a new draft's first condition has to come from it.
-  const newButton = isPro && !draft ? (
-    <button type="button" onClick={openNewDraft} disabled={!catalog} className="btn btn-primary">
-      {t('strategy.newStrategy')}
-    </button>
-  ) : undefined
+  const src = draft?.id ? strategies.find((s) => s.id === draft.id) ?? null : null
+  // 已经满了（上限已知时）：新建入口直接拦住并说明，不让用户走完四步才在保存时被拒
+  // Full (when the cap is known): stop at the entry with the reason instead of a refusal after four steps
+  const full = limit != null && strategiesLoaded && !listError && strategies.length >= limit
+  const canNew = canUse && catalog != null && !full
+
+  // 编辑器换掉列表整页显示，打开时回到顶上 / the editor replaces the list, so open it at the top
+  const editorOpen = draft != null
+  useEffect(() => { if (editorOpen) window.scrollTo({ top: 0 }) }, [editorOpen])
+
+  const autoN = strategiesLoaded && canUse && !listError ? strategies.length : 0
+  const kinds = msState.off ? null : (
+    <div className="dsh-sgm dsh-ms-kind" role="group" aria-label={t('ms2.kindAria')}>
+      <button type="button" aria-pressed={kind === 'auto'} onClick={() => setKind('auto')}>{t('ms2.kAuto')}{autoN > 0 && <span className="num">{autoN}</span>}</button>
+      <button type="button" aria-pressed={kind === 'manual'} onClick={() => setKind('manual')}>{t('ms2.kManual')}{msCount > 0 && <span className="num">{msCount}</span>}</button>
+    </div>
+  )
 
   return (
-    <div className="stg-stack">
-      <PageHead
-        as="h1"
-        title={t('strategy.title')}
-        count={strategiesLoaded && isPro ? strategies.length : null}
-        countUnit={t('strategy.countUnit')}
-        subtitle={t('strategy.subtitle')}
-        actions={newButton}
-        className="!mb-0"
-      />
-
-      {!isPro && (
-        <div className="card glass stg-callout">
-          <span>{t('strategy.proOnlyHint')}</span>
-          <Link to="/upgrade">{t('winrate.viewDetail')} →</Link>
-        </div>
-      )}
-
-      {/* 三步流程说明：这一页的核心误解是"建好就等着赚钱"，而实际流程是挑条件 →
-          回测验证 → 才启用。所以说明只在还没有任何策略、或者正在新建时出现——已经
-          有在跑的策略的用户不需要每次进来都被讲一遍。
-          The three-step explainer: the standing misconception on this page is
-          "build it and wait for money", when the real flow is pick → backtest →
-          only then enable. It shows only when no strategy exists yet or one is
-          being created; a user with running strategies doesn't need the lecture on
-          every visit. */}
-      {isPro && (strategies.length === 0 || draft != null || picking) && (
-        <section className="card glass stg-flow">
-          <div className="stg-flow-lead">
-            <h3 className="font-display">{t('strategy.flowTitle')}</h3>
-            <p>{t('strategy.flowLead')}</p>
-          </div>
-          <ol className="stg-steps">
-            {([
-              ['flowStep1', 'flowStep1Desc'],
-              ['flowStep2', 'flowStep2Desc'],
-              ['flowStep3', 'flowStep3Desc'],
-            ] as const).map(([label, desc], i) => (
-              <li key={label} className="stg-step">
-                <span className="n num" aria-hidden="true">{i + 1}</span>
-                <span className="min-w-0">
-                  <b>{t(`strategy.${label}`)}</b>
-                  <p>{t(`strategy.${desc}`)}</p>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {/* 目录拉不到时新建与编辑都开不了，必须把原因摆在页面上。此前是静默失败，
-          用户看到的是「按钮点了没反应」，无从判断是自己点错还是服务出问题。
-          Without the catalogue neither creating nor editing can open, so the reason
-          belongs on the page. This used to fail silently, leaving the user with
-          buttons that do nothing and no way to tell a misclick from an outage. */}
-      {catalogError && (
-        <div className="stg-msg warn" role="alert">
-          {t('strategy.catalogUnavailable')} {catalogError}
-        </div>
-      )}
-
-      {/* 我的策略列表 / my strategies */}
-      <section className="card glass stg-sec" aria-busy={!strategiesLoaded || undefined}>
-        <div className="stg-sec-head">
-          <h3>{t('strategy.myStrategies')}</h3>
-          {strategiesLoaded && !listError && <b className="num">{strategies.length}</b>}
-        </div>
-        {toggleErr && (
-          <div className="stg-msg err stg-msgrow" role="alert">
-            {toggleErr}
-          </div>
-        )}
-
-        {/* 四态而非两态：未加载显示骨架，失败说明原因，加载完为空才说"还没有策略"。
-            把"未加载"与"空"合并会让新用户先看到一次误报的空状态。
-            Four states, not two: a skeleton while loading, the reason on failure,
-            and "no strategies" only once loaded and actually empty. Merging
-            "loading" with "empty" flashes a false empty state at new users. */}
-        {!strategiesLoaded ? (
-          [0, 1].map((i) => (
-            <div key={i} className="stg-skel" aria-hidden="true">
-              <span className="skeleton ava" />
-              <span>
-                <span className="skeleton" style={{ display: 'block', width: '38%', height: 14 }} />
-                <span className="skeleton" style={{ display: 'block', width: '58%', height: 10, marginTop: 10 }} />
-              </span>
-              <span className="skeleton" style={{ display: 'block', height: 12 }} />
-            </div>
-          ))
-        ) : listError ? (
-          <div className="stg-msg warn stg-msgrow" role="alert">
-            {t('strategy.listUnavailable')} {listError}
-          </div>
-        ) : strategies.length === 0 ? (
-          <div className="stg-empty"><p>{t('strategy.noStrategies')}</p></div>
+    <div className="dsh dsh-cs">
+      {draft ? (
+        // 目录未到手（拉取失败）时不渲染编辑器：指标清单、可选周期、条件数上限全靠它。
+        // No editor without the catalogue: the indicator list, intervals and condition cap all come from it.
+        catalog ? (
+          <StratEditor
+            draft={draft}
+            src={src}
+            tplLabel={draft.template ? t(TEMPLATE_LABEL_KEYS[draft.template]) : null}
+            activeSymbols={activeSymbols}
+            allSymbols={allSymbols.length > 0 ? allSymbols : activeSymbols}
+            catalog={catalog}
+            onChange={setDraft}
+            onCancel={() => setDraft(null)}
+            onSaved={onSaved}
+            onBacktestResult={onBacktestResult}
+            onCreateError={onCreateError}
+          />
         ) : (
-          strategies.map((s, i) => (
-            <StrategyCard
-              key={s.id}
-              index={i}
-              strategy={s}
-              performance={performance[s.id] ?? null}
-              backtestWinRate={backtestWinRates[s.id] ?? null}
-              fallbackName={fallbackNameOf(s)}
-              onEdit={() => openEditDraft(s)}
-              onToggle={() => toggleEnabled(s)}
-              onDelete={() => { setDeleteErr(null); setDeleteTarget(s) }}
-            />
-          ))
-        )}
-      </section>
+          <section className="dsh-tile dsh-cs-empty dsh-lg">{t('common.loading')}</section>
+        )
+      ) : (
+        kind === 'manual' ? (
+          <>
+            <header className="dsh-cs-head">
+              <div>
+                <h1>{t('strategy.title')}{msCount > 0 && <span className="num">{msCount}</span>}</h1>
+                <p>{t('ms2.sub')}</p>
+              </div>
+              {msCount > 0 && (
+                <button className="dsh-tbtn dsh-go dsh-lg" type="button" aria-haspopup="dialog"
+                  onClick={() => setMsNew((n) => n + 1)}>
+                  {PLUS}{t('ms2.newTitle')}
+                </button>
+              )}
+            </header>
+            {kinds}
+            <MsManual accounts={accounts} isPro={isPro} notify={msShow} newReq={msNew} />
+          </>
+        ) : (
+        <>
+          <header className="dsh-cs-head">
+            <div>
+              <h1>{t('strategy.title')}{strategiesLoaded && canUse && !listError && (
+                <span className="num">
+                  {limit != null ? `${strategies.length} / ${limit}` : strategies.length}
+                </span>
+              )}</h1>
+              <p>{t('msc2.strat.sub')}</p>
+            </div>
+            {/* 新建按钮：目录拿不到时禁用——新草稿的第一条条件必须由目录给出
+                Disabled without the catalogue, since a new draft's first condition has to come from it */}
+            {canUse && strategiesLoaded && strategies.length > 0 && (
+              <button className="dsh-tbtn dsh-go dsh-lg" type="button" onClick={openNewDraft} disabled={!catalog || full} aria-haspopup="dialog">
+                {PLUS}{t('strategy.newStrategy').replace(/^\+\s*/, '')}
+              </button>
+            )}
+          </header>
+          {kinds}
+
+          {!canUse && (
+            <div className="dsh-tile dsh-cs-pro">
+              <span className="dsh-tp-eic" aria-hidden="true"><Ic n="lock" /></span>
+              <p>{t('strategy.proOnlyHint')}</p>
+              <Link className="dsh-tbtn dsh-go" to="/upgrade">{t('winrate.viewDetail')}</Link>
+            </div>
+          )}
+
+          {/* 目录拉不到时新建与编辑都开不了，原因要摆出来（此前静默失败，按钮点了没反应）
+              Without the catalogue nothing can open, so say why (it used to fail silently) */}
+          {catalogError && (
+            <div className="dsh-cs-note dsh-warn" role="alert">
+              <p>{t('strategy.catalogUnavailable')} {catalogError}</p>
+              <button className="dsh-tbtn dsh-sm" type="button" onClick={() => { void load() }}>{t('common.retry')}</button>
+            </div>
+          )}
+          {full && (
+            <div className="dsh-cs-note dsh-warn" role="status">
+              <p>{t('msc2.strat.limitFull', { max: limit })}</p>
+            </div>
+          )}
+          {toggleErr && (
+            <div className="dsh-cs-note dsh-bad" role="alert">
+              <p>{toggleErr}</p>
+              <button className="dsh-cs-x" type="button" onClick={() => setToggleErr(null)} aria-label={t('common.close')}><Ic n="x" /></button>
+            </div>
+          )}
+
+          {/* 四态：未加载骨架、失败说原因、加载完为空才说没有策略、有就列出来
+              Four states: skeleton, the reason on failure, empty only once loaded, else the list */}
+          {!strategiesLoaded ? (
+            <div className="dsh-cs-grid" aria-busy="true">{[0, 1, 2].map((i) => <StratSkeleton key={i} />)}</div>
+          ) : listError ? (
+            <div className="dsh-tile dsh-cs-empty" role="alert">
+              <p>{t('msc2.strat.listErr')}</p>
+              <small>{t('strategy.listUnavailable')} {listError}</small>
+              <button className="dsh-tbtn" type="button" onClick={() => { void load() }}>{t('common.retry')}</button>
+            </div>
+          ) : strategies.length === 0 ? (
+            canUse ? (
+              <>
+                {/* 还没有策略：先讲清楚流程是「挑条件 → 回测 → 才启用」，而不是「建好就等着赚钱」
+                    No strategy yet: explain pick → backtest → only then enable, not "build it and wait" */}
+                <StratHow />
+                <div className="dsh-cs-start">
+                  <button className="dsh-tbtn dsh-go dsh-lg" type="button" onClick={openNewDraft} disabled={!canNew} aria-haspopup="dialog">{t('msc2.strat.startPresets')}</button>
+                  <button className="dsh-tbtn dsh-lg dsh-line" type="button" onClick={() => startFromPreset(null)} disabled={!canNew}>{t('msc2.strat.startBlank')}</button>
+                </div>
+              </>
+            ) : (
+              <div className="dsh-tile dsh-cs-empty"><p>{t('strategy.noStrategies')}</p></div>
+            )
+          ) : (
+            <div className="dsh-cs-grid">
+              {strategies.map((s, i) => (
+                <StratCard
+                  key={s.id}
+                  index={i}
+                  s={s}
+                  perf={performance[s.id] ?? null}
+                  bt={backtestWinRates[s.id] ?? null}
+                  name={fallbackNameOf(s)}
+                  catalog={catalog}
+                  signals={signals}
+                  legacy={isLegacyRules(s.rules)}
+                  onEdit={catalog ? () => openEditDraft(s) : null}
+                  onToggle={() => toggleEnabled(s)}
+                  onDelete={() => { setDeleteErr(null); setDeleteTarget(s) }}
+                />
+              ))}
+              {canUse && !full && <StratSlot onPick={openNewDraft} onBlank={() => startFromPreset(null)} disabled={!canNew} />}
+            </div>
+          )}
+
+          <StratSignals
+            signals={signals}
+            loaded={signalsLoaded}
+            error={signalsError}
+            strategies={strategies}
+            nameOf={(s) => s.name?.trim() || fallbackNameOf(s)}
+            now={now}
+            onOrder={setOrderTarget}
+            onClear={() => setConfirmClearSignals(true)}
+            onRetry={() => { void load() }}
+          />
+        </>
+        )
+      )}
+
+      <p className="dsh-cs-disc">{kind === 'manual' ? t('ms2.disc') : t('strategy.disclaimer')}</p>
 
       {picking && (
-        <PresetPicker
+        <StratPresets
           options={
             presets
               ? (Object.keys(presets) as StrategyTemplateKey[]).map((key) => ({
@@ -1282,67 +764,15 @@ export default function StrategiesPage() {
                 }))
               : []
           }
+          presets={presets}
+          symbols={activeSymbols}
+          catalog={catalog}
           loading={presets == null && presetError == null}
           error={presetError}
           onStart={startFromPreset}
           onCancel={() => setPicking(false)}
         />
       )}
-
-      {/* 目录未到手（拉取失败）时不渲染编辑器：指标清单、可选周期、条件数上限全靠
-          它，缺了只能编出必然被后端拒掉的条件。这里显示加载态而不是空白编辑器。
-          No editor without the catalogue (i.e. its fetch failed): the indicator
-          list, selectable intervals and condition cap all come from it, and without
-          them the only thing editable is a payload the backend will reject. Show a
-          loading state rather than an empty editor. */}
-      {draft && !catalog && (
-        <section className="card glass stg-empty" style={{ borderTop: 0 }}>{t('common.loading')}</section>
-      )}
-
-      {draft && catalog && (
-        <StrategyEditor
-          draft={draft}
-          activeSymbols={activeSymbols}
-          allSymbols={allSymbols.length > 0 ? allSymbols : activeSymbols}
-          catalog={catalog}
-          onChange={setDraft}
-          onCancel={() => setDraft(null)}
-          onSaved={onSaved}
-          onBacktestResult={onBacktestResult}
-        />
-      )}
-
-      {/* 我的策略信号 / my strategy signals */}
-      <section className="card glass stg-sec" aria-busy={!signalsLoaded || undefined}>
-        <div className="stg-sec-head">
-          <h3>{t('strategy.mySignals')}</h3>
-          {signalsLoaded && !signalsError && signals.length > 0 && <b className="num">{signals.length}</b>}
-          {signals.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setConfirmClearSignals(true)}
-              className="stg-act danger aux"
-            >
-              {t('strategy.clearSignals')}
-            </button>
-          )}
-        </div>
-        {!signalsLoaded ? (
-          <div className="stg-skel" aria-hidden="true">
-            <span className="skeleton ava" />
-            <span className="skeleton" style={{ display: 'block', width: '40%', height: 14 }} />
-            <span className="skeleton" style={{ display: 'block', height: 12 }} />
-          </div>
-        ) : signalsError ? (
-          <div className="stg-msg warn stg-msgrow" role="alert">
-            {t('strategy.signalsUnavailable')} {signalsError}
-          </div>
-        ) : (
-          <StrategySignalList signals={signals} now={now} onOrder={setOrderTarget} />
-        )}
-      </section>
-
-      <p className="stg-disclaimer">{t('strategy.disclaimer')}</p>
 
       {confirmClearSignals && (
         <ConfirmModal
@@ -1364,7 +794,7 @@ export default function StrategiesPage() {
           onConfirm={confirmDelete}
           onCancel={() => setDeleteTarget(null)}
         >
-          {deleteErr && <p className="mt-3 text-sm text-down" role="alert">{deleteErr}</p>}
+          {deleteErr && <p className="dsh-cs-err" role="alert">{deleteErr}</p>}
         </ConfirmModal>
       )}
 
@@ -1386,6 +816,7 @@ export default function StrategiesPage() {
       {toast && (
         <Toast key={toast.id} toast={toast} />
       )}
+      {msToast && <Toast key={msToast.id} toast={msToast} />}
     </div>
   )
 }

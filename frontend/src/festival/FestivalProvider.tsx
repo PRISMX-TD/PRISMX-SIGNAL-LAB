@@ -61,6 +61,7 @@ const Ctx = createContext<FestivalContextValue | null>(null)
 // Kept once the heavy chunk has loaded: when the festival ends (or decorations
 // are switched off) it clears the button-charm variables.
 let charmModule: FestivalHeavy | null = null
+const LEGACY_CHARM = false
 
 function readDemo(): DemoState {
   if (!FESTIVAL_DEMO) return DEMO_DEFAULT
@@ -199,6 +200,9 @@ export function FestivalProvider({ children }: { children: ReactNode }) {
       if (charmModule) charmModule.applyCharm(null)
       return
     }
+    // 2.0 起按钮小饰换成 festival/fx 里各节日自己的挂饰，这里不再给按钮加旧的小饰。
+    // From 2.0 the button charms are replaced by each festival's own ornaments (festival/fx).
+    if (!LEGACY_CHARM) return
     let alive = true
     let stopGuard: (() => void) | null = null
     loadFestivalHeavy()

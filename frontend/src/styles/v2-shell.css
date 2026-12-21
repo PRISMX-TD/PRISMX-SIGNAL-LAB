@@ -1,0 +1,561 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   Signal Lab 2.0 · 外壳（顶栏、手机底栏）与玻璃材质
+   设计稿：桌面「Signal Lab 全新UI设计」版本四「浮层」。
+
+   玻璃（.gl）先做「平替」那一档：模糊 + 提饱和 + 压暗 + 一圈跟着光源的亮边。
+   真折射（SVG 位移贴图）只有 Chromium 认，之后作为加强件叠上去；这一档在
+   Safari、Firefox、旧安卓 WebView 上都是同一个样子。连 backdrop-filter 都不认的
+   内核（Chrome 76 以前）退成实色面。
+   Signal Lab 2.0 shell (header, phone tab bar) and the glass material. The glass
+   here is the portable tier: blur + saturate + dim + a light-following rim. True
+   refraction (SVG displacement) is Chromium-only and will be layered on later.
+   Engines without backdrop-filter fall back to a solid face.
+   ══════════════════════════════════════════════════════════════════════════ */
+/* 数字的字距：样稿的 .num 只用等宽数字、不收字距；layer-base 的 .num 带 -0.01em。放在所有 2.0 样式表最前面、
+   只用一个类的权重：盖得过 layer-base，又让后面每个页面自己写的大数字字距（同权重、排在后面）照样生效。
+   Number tracking: the sample's .num only switches on tabular figures (tracking inherits); layer-base's .num adds -0.01em.
+   Placed ahead of every 2.0 stylesheet at single-class weight, so it beats layer-base while each page's
+   own tight big figures (same weight, later) still win. */
+.num { letter-spacing: inherit; }
+
+:root {
+  --gl-tint: rgba(255, 255, 255, 0.07);
+  --gl-solid: #17171c;
+  --gl-blur: 14px;
+  --gl-sat: 1.7;
+  --gl-dim: 0.78;
+  --gl-rim: 0.5;
+  --gl-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+/* ── 材质 / material ── */
+.gl {
+  position: relative;
+  isolation: isolate;
+  background: var(--gl-solid);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--gl-shadow);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .gl {
+    background: var(--gl-tint);
+    -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-dim));
+    backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-dim));
+  }
+}
+/* 亮边：上沿偏左一团亮、下沿偏右一团回声，其余一圈很淡。用遮罩挖空中间，只留 1.2px 的边。
+   Rim: a bright patch on the top edge, a dimmer echo on the bottom, a faint ring elsewhere. */
+.gl::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1.2px;
+  pointer-events: none;
+  background:
+    radial-gradient(62% 150% at 24% 0%, rgba(255, 255, 255, var(--gl-rim)) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(54% 150% at 76% 100%, rgba(255, 255, 255, calc(var(--gl-rim) * 0.62)) 0%, rgba(255, 255, 255, 0) 70%),
+    rgba(255, 255, 255, calc(var(--gl-rim) * 0.16));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* 厚度：贴边一圈内光，上亮下暗 / thickness: inner light along the edge */
+.gl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.18), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.07), inset 0 0 12px rgba(255, 255, 255, 0.04);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .gl { background: var(--gl-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ── 顶栏 / header ──
+   顶栏本身透明、不挡点击；能点的只有中间那颗导航胶囊和右边几颗圆钮。品牌在左上角，
+   跟着页面滚走。后面衬一层从黑到透明的渐变（.v2-edge），滚过去的内容在顶上渐隐。
+   The header itself is transparent and click-through; only the nav capsule and the
+   round buttons take pointer events. The brand sits top-left and scrolls away. */
+.v2-edge {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(104px + env(safe-area-inset-top, 0px));
+  z-index: calc(var(--z-nav) - 1);
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.46) 46%, rgba(0, 0, 0, 0) 100%);
+}
+.v2-top {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-nav);
+  padding-top: env(safe-area-inset-top, 0px);
+  pointer-events: none;
+}
+/* 三栏：左栏空着给品牌（品牌在另一层、会滚走），胶囊在中栏，右边一排在右栏。地方够时胶囊正好居中；
+   右边一排变宽（英文、比赛徽标、多账户）时胶囊往左让，但不会压到品牌。
+   Three columns: the left one stays empty for the brand (on its own layer), the capsule in the
+   middle, the right cluster on the right. With room the capsule is dead centre; when the right
+   cluster grows the capsule yields leftwards but never under the brand. */
+.v2-top-in {
+  position: relative;
+  height: 76px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  column-gap: 12px;
+}
+.v2-top-in > * { pointer-events: auto; }
+.v2-brand-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: env(safe-area-inset-top, 0px);
+  z-index: calc(var(--z-nav) + 1);
+  height: 76px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.v2-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  pointer-events: auto;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+
+/* 导航胶囊 / nav capsule */
+.v2-navcap {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 5px;
+  border-radius: 26px;
+}
+.v2-nav { display: flex; align-items: center; height: 42px; }
+.v2-nav a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 21px;
+  font-size: 15px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.7);
+  transition: color var(--dur-fast) var(--ease-out), background-color 0.25s var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .v2-nav a:hover { color: #fff; }
+}
+/* 选中：一颗浅色的玻璃块（透镜那一档之后再加）/ current: a light glass thumb */
+.v2-nav a.on {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.3), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 1180px) { .v2-nav a { padding: 0 11px; } }
+
+/* 右边一排 / right cluster */
+.v2-top-r { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; }
+.v2-gbtn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.88);
+  transition: transform 0.2s var(--ease-out);
+}
+.v2-gbtn:active { transform: scale(0.94); }
+.v2-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+/* ── 手机 / phone ── */
+@media (max-width: 1023.98px) {
+  .v2-edge { height: calc(86px + env(safe-area-inset-top, 0px)); }
+  .v2-top-in, .v2-brand-row { height: 64px; }
+  .v2-top-in { grid-template-columns: minmax(0, 1fr) auto; }
+  .v2-top-r { grid-column: 2; }
+  .v2-brand { font-size: 16px; }
+  .v2-gbtn { width: 40px; height: 40px; }
+  .v2-pill { height: 40px; padding: 0 14px; border-radius: 20px; }
+  .v2-top-r { gap: 6px; }
+  /* 底下也衬一层渐变：内容在底栏后面渐隐 / fade under the tab bar too */
+  .v2-edge-b {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(110px + env(safe-area-inset-bottom, 0px));
+    z-index: calc(var(--z-sticky) - 1);
+    pointer-events: none;
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.34) 48%, rgba(0, 0, 0, 0) 100%);
+  }
+
+  /* 底栏：一条玻璃胶囊 / tab bar: one glass capsule */
+  .lg-tabbar { left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 14px); }
+  .lg-tabbar-inner,
+  .lg-tabbar-inner.gl {
+    gap: 0;
+    height: 62px;
+    padding: 0 6px;
+    align-items: center;
+    border: 0;
+    border-radius: 31px;
+  }
+  .lg-tab {
+    height: 50px;
+    padding: 0;
+    gap: 3px;
+    border: 0;
+    border-radius: 25px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.62);
+  }
+  .lg-tab .lg-ico { height: 24px; }
+  .lg-tab.on {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.3), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.08);
+  }
+  .lg-tab.on .lg-ico { color: var(--purple-hi); }
+}
+@media (min-width: 1024px) { .v2-edge-b { display: none; } }
+
+/* 顶栏右边沿用旧组件，只换外形：铃铛是 .nb-btn，在这里变成玻璃圆钮。
+   The bell keeps its own component (.nb-btn); here it becomes a glass round button. */
+.v2-top-r .nb-btn {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.88);
+}
+.v2-top-r .nb-btn.open { background: rgba(255, 255, 255, 0.16); }
+@media (max-width: 1023.98px) {
+  .v2-navcap { display: none; }
+  .v2-top-r .nb-btn { width: 40px; height: 40px; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   细节对齐样稿（v1.css / v4.css）/ detail pass against the sample
+   ══════════════════════════════════════════════════════════════════════════ */
+/* 内容栅栏：样稿 .wrap 最宽 1440、左右 40；1240 以下 24，手机 16。顶栏、品牌行、主区、页脚共用。
+   Content wrap from the sample's .wrap: 1440 max, 40px sides; 24 below 1240, 16 on phones. */
+.v2-wrap { width: 100%; max-width: 1440px; margin-left: auto; margin-right: auto; padding-left: 40px; padding-right: 40px; }
+@media (max-width: 1240px) { .v2-wrap { padding-left: 24px; padding-right: 24px; } }
+@media (max-width: 760px) { .v2-wrap { padding-left: 16px; padding-right: 16px; } }
+/* 主区：样稿 .v4 .page 顶上只留 6px（手机 4px），下面接页脚 / main: 6px on top like the sample's page */
+.v2-main { padding-top: 6px; padding-bottom: 24px; }
+@media (max-width: 760px) { .v2-main { padding-top: 4px; } }
+
+/* 品牌：样稿把 logo 放大 1.5 倍、裁掉烧瓶下面那行小字（.brand-mark img）。用 transform + clip-path
+   做同样的裁切，logo 的方框不变，节日挂件照旧对齐。
+   Brand: the sample enlarges the logo 1.5× and crops the caption under the flask; done here with
+   transform + clip-path so the logo box (and its festival ornament) stays put. */
+.v2-brand img { transform-origin: 0 0; transform: translate(-25%, -6%) scale(1.5); -webkit-clip-path: inset(4% 16.67% 29.33% 16.67%); clip-path: inset(4% 16.67% 29.33% 16.67%); }
+@media (max-width: 1100px) and (min-width: 1024px) { .v2-brand .hdr-wordmark { display: none; } }
+@media (max-width: 1023.98px) { .v2-brand > span:first-child { width: 32px !important; height: 32px !important; } }
+
+/* 导航胶囊里的「其他」是一颗按钮，长得和链接一样 / the nav's "More" is a button styled like the links */
+.v2-nav .v2-more-anchor > button {
+  position: relative; display: grid; place-items: center; height: 42px; padding: 0 16px; border-radius: 21px;
+  font-size: 15px; white-space: nowrap; color: rgba(255, 255, 255, 0.7); transition: color var(--dur-fast) var(--ease-out), background-color 0.25s var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) { .v2-nav .v2-more-anchor > button:hover { color: #fff; } }
+.v2-nav .v2-more-anchor > button.on, .v2-nav .v2-more-anchor > button[aria-expanded="true"] { color: #fff; }
+.v2-nav .v2-more-anchor > button.on { background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.3), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.08); }
+@media (max-width: 1240px) { .v2-nav a, .v2-nav .v2-more-anchor > button { padding: 0 11px; } }
+
+/* 连接状态：一颗玻璃胶囊「● 已连接 · 42 ms」（样稿 .status）/ status pill from the sample */
+.v2-status { position: relative; }
+.v2-status > button { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 13px; color: rgba(255, 255, 255, 0.84); white-space: nowrap; }
+.v2-status .v2-lamp { width: 8px; height: 8px; border-radius: 50%; flex: none; background: rgb(var(--up-rgb)); }
+.v2-status .v2-lamp.is-re { background: rgb(var(--warn-rgb)); }
+.v2-status .v2-lamp.is-out { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.v2-status .v2-ms { color: rgba(255, 255, 255, 0.56); }
+@media (max-width: 1060px) { .v2-status .v2-ms { display: none; } }
+@media (max-width: 1023.98px) { .v2-status > button { height: 40px; padding: 0 14px; border-radius: 20px; } }
+
+/* 顶栏右边的圆钮：图标 20px（样稿 .gbtn .i），通知有未读时一颗紫色小圆点
+   Round header buttons: 20px icons; unread notifications show a violet dot */
+.v2-gbtn svg, .v2-top-r .nb-btn > svg { width: 20px; height: 20px; }
+.v2-top-r .nb-btn { background: transparent; }
+.v2-badge-dot { position: absolute; top: 11px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: #9284ff; pointer-events: none; }
+.v2-top-r .nb-dot { top: 11px; right: 12px; width: 8px; height: 8px; border: 0; }
+@media (max-width: 1023.98px) { .v2-badge-dot, .v2-top-r .nb-dot { top: 9px; right: 10px; } }
+.v2-gbtn[aria-expanded="true"], .v2-top-r .nb-btn.open { background: rgba(255, 255, 255, 0.16); }
+
+/* ── 从按钮里长出来的菜单（样稿 .pp：通知、账户、其他）──
+   右上角贴着按钮的右上角，盖住按钮；手机上左右各留 12。材质是样稿的 panel 玻璃。
+   Menus that grow out of their button (the sample's .pp). Top-right corner on the button's
+   top-right, covering it; 12px side margins on phones. Panel glass from the sample. */
+/* 面板本身是引擎的 .lq-pop（liquid.js 的 LQ.pop，材质是样稿的 panel 玻璃）；这里只管里面的排版
+   The panel itself is the engine .lq-pop (LQ.pop, the sample panel glass); this only lays out the inside */
+.v2-pp { padding: 6px; color: #f5f5f7; text-align: left; font-size: 15px; line-height: 1.4; }
+.v2-pp-lq button { cursor: pointer; }
+/* 长出来那一下里按钮的拷贝：玻璃圆钮的图标、状态胶囊的灯和字、「其他」的字、底栏的图标（样稿 .lq-pop-ghost）
+   The ghost copy of the button while the panel grows: icon, status lamp and text, the More label, the tab icon */
+.v2-pp-lq .lq-pop-ghost svg { width: 20px; height: 20px; fill: none; stroke: currentColor; }
+.v2-pp-lq .lq-pop-ghost .fd-topper, .v2-pp-lq .lq-pop-ghost .v2-badge-dot, .v2-pp-lq .lq-pop-ghost .nb-dot { display: none; }
+.v2-pp-lq .lq-pop-ghost .v2-lamp { width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: rgb(var(--up-rgb)); }
+.v2-pp-lq .lq-pop-ghost .v2-lamp.is-re { background: rgb(var(--warn-rgb)); }
+.v2-pp-lq .lq-pop-ghost .v2-lamp.is-out { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.v2-pp-lq .lq-pop-ghost .v2-ms { margin-left: 6px; color: rgba(255, 255, 255, 0.56); }
+.lq-pop-ghost.v2-g-status { display: flex; justify-content: center; font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.84); }
+.v2-pp-lq .lq-pop-ghost .lg-tab-label { display: none; }
+.v2-pp-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }
+.v2-pp-head h2 { font-size: 17px; font-weight: 500; line-height: 1.3; }
+.v2-pp-x { width: 36px; height: 36px; margin: 4px -2px 4px 4px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
+.v2-pp-x svg { width: 18px; height: 18px; }
+@media (hover: hover) { .v2-pp-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; } }
+.v2-pp-mail { margin: -2px 0 4px; padding: 0 14px; font-size: 12px; color: rgba(255, 255, 255, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-pp-mail a { margin-left: 8px; padding: 1px 7px; border-radius: 6px; font-size: 11px; color: #c8c0ff; background: rgba(146, 132, 255, 0.2); }
+.v2-pp-list { margin-top: 2px; }
+.v2-pp-none { padding: 10px 14px 14px; font-size: 14px; color: rgba(255, 255, 255, 0.64); }
+.v2-pp-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border-radius: 20px; text-align: left; color: #f5f5f7; transition: background 0.15s; }
+@media (hover: hover) { .v2-pp-row:hover { background: rgba(255, 255, 255, 0.08); } }
+.v2-pp-row[aria-checked="true"], .v2-pp-row[aria-expanded="true"] { background: rgba(255, 255, 255, 0.08); }
+.v2-pp-ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.84); }
+.v2-pp-ic svg { width: 18px; height: 18px; }
+.v2-pp-ic .v2-lamp { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--up-rgb)); }
+.v2-pp-ic .v2-lamp.is-out { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.v2-pp-t { flex: 1; min-width: 0; }
+.v2-pp-t b { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-pp-t small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, 0.62); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-pp-v { font-size: 15px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v2-pp-v.is-dim { font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.62); }
+.v2-pp-go { width: 16px; height: 16px; flex: none; color: rgba(255, 255, 255, 0.42); transition: transform 0.2s var(--ease-out); }
+.v2-pp-row[aria-expanded="true"] .v2-pp-go { transform: rotate(90deg); }
+.v2-pp-check { width: 18px; height: 18px; flex: none; color: #9284ff; visibility: hidden; }
+.v2-pp-row[aria-checked="true"] .v2-pp-check { visibility: visible; }
+.v2-pp-sec { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.v2-pp-sw { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; padding: 8px 10px 8px 14px; }
+.v2-pp-sw .v2-pp-t small { white-space: normal; }
+.v2-pp-sub { padding: 0 0 4px 48px; }
+.v2-pp-sub .v2-pp-row { min-height: 44px; padding: 6px 12px; border-radius: 16px; font-size: 14px; }
+/* 开关：样稿的 60×30 / the sample's 60×30 switch */
+.v2-sw { position: relative; width: 60px; height: 30px; flex: none; border-radius: 999px; background: rgba(255, 255, 255, 0.17); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3); transition: background 0.25s; }
+.v2-sw[aria-checked="true"] { background: #6a3df5; }
+.v2-sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 36px; height: 26px; border-radius: 999px; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32); transition: transform 0.36s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.v2-sw[aria-checked="true"]::after { transform: translateX(20px); }
+/* 「其他」：一格一个入口（样稿 .mo-g）/ "More": one cell per entry */
+.v2-mo-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 2px 4px 8px; }
+.v2-mo-g > * { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 2px 11px; border-radius: 20px; font-size: 13px; text-align: center; color: #f5f5f7; transition: background 0.15s; }
+.v2-mo-g b { font-weight: 400; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.v2-mo-g .v2-pp-ic { width: 46px; height: 46px; }
+.v2-mo-g .v2-pp-ic svg { width: 22px; height: 22px; }
+.v2-mo-g [aria-current] { background: rgba(255, 255, 255, 0.1); }
+@media (hover: hover) { .v2-mo-g > *:hover { background: rgba(255, 255, 255, 0.08); } }
+@media (max-width: 760px) { .v2-mo-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* 手机「其他」：从底栏「其他」那颗钮里长出来，左右各留 16，盖住底栏
+   Phone "More": grows out of the tab bar's More button, 16px sides, covering the bar */
+.v2-more-sheet [data-pop-grab] { touch-action: none; }
+
+/* 底栏图标 22px、选中的图标是紫的（样稿 v1 .tabbar）/ tab bar icons 22px, current icon violet */
+@media (max-width: 1023.98px) {
+  .lg-tab .lg-ico svg { width: 22px; height: 22px; }
+  .lg-tab .lg-ico { height: 24px; }
+  .lg-tab.on .lg-ico { color: #9284ff; }
+}
+.v2-more-anchor { position: relative; }
+.v2-pp-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 7px 14px; font-size: 14px; }
+.v2-pp-kv span { color: rgba(255, 255, 255, 0.62); }
+.v2-pp-kv b { font-weight: 500; }
+.v2-pp-kv-h { padding-top: 10px; }
+.v2-pp-kv-h span { color: #f5f5f7; font-size: 15px; font-weight: 500; }
+.v2-pp-foot { padding: 8px 14px 10px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.5); }
+
+/* 通知面板：换成样稿 .pp 的外形——玻璃、宽 348、圆角 28，右上角贴着铃铛的右上角盖住它，标题 17px，右边一颗关闭钮。
+   里面的页签、列表、推送开关照旧（announcements.css）。
+   Notification panel in the sample's .pp shape: glass, 348 wide, radius 28, its top-right on the bell's,
+   a 17px title and a close button. Tabs, list and push switches inside are unchanged. */
+/* 标题、关闭钮、页签、每一行和推送开关，左右都在 20px 这条线上 / one 20px line on both sides for title, close, tabs, rows and push */
+.nb-lqp.v2-pp { padding: 6px 0 0; }
+.nb-lqp .nb-head { align-items: center; min-height: 44px; padding: 0 20px; }
+.nb-lqp .nb-head .nb-x { margin-right: 0; }
+.nb-lqp .nb-tabs-row { padding: 0 20px 10px; }
+.nb-lqp .nb-list { scrollbar-width: none; }
+.nb-lqp .nb-list::-webkit-scrollbar { display: none; }
+.nb-lqp .nb-head h3 { font-size: 17px; font-weight: 500; }
+.nb-lqp .nb-head .nb-x { margin-left: auto; }
+.nb-lqp .nb-head .nb-readall + .nb-x { margin-left: 4px; }
+/* 电脑上「其他」的面板在导航胶囊里面：把胶囊链接的样式（高 42、横排）撤掉
+   The desktop More panel sits inside the nav capsule: undo the capsule link styles */
+.v2-pp .v2-mo-g > a { display: flex; height: auto; padding: 12px 2px 11px; border-radius: 20px; font-size: 13px; color: #f5f5f7; background: none; box-shadow: none; }
+.v2-pp .v2-mo-g > a[aria-current] { background: rgba(255, 255, 255, 0.1); }
+@media (hover: hover) { .v2-pp .v2-mo-g > a:hover { background: rgba(255, 255, 255, 0.08); color: #f5f5f7; } }
+/* 数字用正文字体的等宽数字，不用产品 .num 的等宽字体（样稿同）/ numbers: sans with tabular figures, as in the sample */
+.v2-pp .num, .v2-status .num { font-family: inherit; font-variant-numeric: tabular-nums; }
+/* 品牌行和顶栏同一层，顶栏在 DOM 后面所以压在上面：从顶栏钮里长出来的菜单（手机上铺满一行）才盖得住品牌。
+   顶栏本身不挡点击，品牌照样点得到。
+   Brand row on the header's layer; the header comes later in the DOM so it paints on top, letting
+   menus grown from header buttons cover the brand. The header is click-through, so the brand still works. */
+.v2-brand-row { z-index: var(--z-nav); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   底部这一层（样稿 v4.css .tabbar / .searchfab / .dock，v4.js setMin / rDock / searchPop）
+   手机（底栏出现的宽度，< 1024）：底栏左 16、右 86，右边单独一颗 62 的搜索圆钮；往下滚，底栏收成一颗只剩当前那一项的
+   圆钮（html.v2-tb-min），仪表盘的信号条落到两颗圆钮中间。电脑：信号条居中、离底 22、高 62，宽度跟着内容走弹簧。
+   The bottom layer from the sample. Phones (< 1024, where the tab bar shows): tab bar 16 / 86, a separate 62px search
+   button on the right; scrolling down collapses the bar to one round button with only the current item
+   (html.v2-tb-min) and the dashboard dock drops between the two round buttons. Desktop: the dock is centred,
+   22 from the bottom, 62 tall, its width springing to the content.
+   ══════════════════════════════════════════════════════════════════════════ */
+.v2-sfab { display: none; }
+.v2-sbtn svg { width: 20px; height: 20px; }
+@media (max-width: 1023.98px) {
+  .v2-sbtn { display: none; }
+  .lg-tabbar { right: 86px; transition: right 0.62s cubic-bezier(0.3, 1.25, 0.5, 1); --lq-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3); }
+  .lg-tabbar-inner, .lg-tabbar-inner.gl { transition: padding 0.62s cubic-bezier(0.3, 1.25, 0.5, 1); }
+  .lg-tab { flex: 1 1 0; overflow: hidden; transition: flex-grow 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s linear, color 0.2s; }
+  html.v2-tb-min .lg-tabbar { right: calc(100% - 78px); }
+  html.v2-tb-min .lg-tabbar-inner, html.v2-tb-min .lg-tabbar-inner.gl { padding: 0; }
+  html.v2-tb-min .lg-tab { height: 62px; }
+  html.v2-tb-min .lg-tab:not(.on):not(.v2-tb-keep) { flex-grow: 0.0001; opacity: 0; pointer-events: none; }
+  html.v2-tb-min .lg-tab .lg-tab-label, html.v2-tb-min .lg-tab .fd-topper { display: none; }
+  html.v2-tb-min .lg-tabbar .lq-thumb { opacity: 0 !important; }
+
+  /* 搜索圆钮：和底栏同一种玻璃 / the search button, same glass as the tab bar */
+  .v2-sfab { display: grid; place-items: center; position: fixed; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-sticky); width: 62px; height: 62px; border-radius: 50%; color: rgba(255, 255, 255, 0.88); --lq-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3); }
+  .v2-sfab svg { width: 23px; height: 23px; }
+}
+html.lq-calm .lg-tabbar, html.lq-calm .lg-tabbar-inner, html.lq-calm .lg-tab, html.lq-calm .v2-dock { transition: none !important; }
+
+/* ── 搜索面板（样稿 .sp）/ the search panel ── */
+.v2-sp { position: relative; padding: 6px; color: #f5f5f7; text-align: left; }
+.v2-sp-field { display: flex; align-items: center; gap: 10px; height: 44px; padding-left: 14px; }
+.v2-sp-field > svg { width: 20px; height: 20px; flex: none; color: rgba(255, 255, 255, 0.6); }
+.v2-sp-q { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; outline: none; background: none; font: inherit; font-size: 16px; color: #fff; caret-color: #9284ff; }
+.v2-sp-q::placeholder { color: rgba(255, 255, 255, 0.46); }
+.v2-sp .v2-sp-q:focus, .v2-sp .v2-sp-q:focus-visible { outline: none; }   /* 输入框本身就是焦点所在，不再描紫边（样稿同）/ the field is the focus itself, no ring (as in the sample) */
+.v2-sp-field .v2-pp-x { margin: 4px -2px 4px 0; }
+.v2-sp-list { height: 336px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.1); overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.v2-sp-list::-webkit-scrollbar { display: none; }
+.v2-sp-row { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 64px; align-items: center; gap: 12px; height: 54px; padding: 0 12px; border-radius: 18px; text-align: left; color: #f5f5f7; transition: background 0.12s; }
+.v2-sp-row.is-active { background: rgba(255, 255, 255, 0.08); }
+@media (hover: hover) { .v2-sp-row:hover { background: rgba(255, 255, 255, 0.08); } }
+.v2-sp-id { min-width: 0; }
+.v2-sp-id b { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; }
+.v2-sp-id b em { margin-left: 8px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 400; font-style: normal; color: #c8c0ff; background: rgba(146, 132, 255, 0.2); vertical-align: 1px; }
+.v2-sp-id small { display: block; font-size: 12px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-sp-px { font-size: 15px; font-weight: 500; }
+.v2-sp-chg { text-align: right; font-size: 13px; }
+.v2-sp .num { font-family: inherit; font-variant-numeric: tabular-nums; }
+.v2-sp .dsh-is-up { color: rgb(var(--up-rgb)); } .v2-sp .dsh-is-down { color: rgb(var(--down-rgb)); }
+.v2-sp-empty { position: absolute; left: 0; right: 0; top: 150px; text-align: center; font-size: 14px; color: rgba(255, 255, 255, 0.56); }
+
+/* ── 信号条（样稿 .dock）/ the dock ── */
+.v2-dock { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 45; height: 62px; border-radius: 31px; overflow: hidden; overflow: clip; color: #f5f5f7;
+  transform: translate(-50%, 130px); visibility: hidden; transition: transform 0.78s cubic-bezier(0.3, 1.36, 0.5, 1), visibility 0s;
+  --lq-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3); }
+.v2-dock[data-in] { transform: translate(-50%, 0); visibility: visible; }
+.v2-dock-in { display: flex; align-items: center; gap: 12px; width: max-content; height: 100%; padding: 0 8px 0 16px; white-space: nowrap; }
+.v2-dock-txt { display: flex; align-items: center; gap: 12px; }
+.v2-dock-ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.11); color: rgba(255, 255, 255, 0.82); }
+.v2-dock-ic svg { width: 16px; height: 16px; }
+.v2-dock-id { display: flex; flex-direction: column; margin-right: 6px; line-height: 1.25; min-width: 0; }
+.v2-dock-id b { font-size: 15px; font-weight: 500; }
+.v2-dock-id small { font-size: 12px; color: rgba(255, 255, 255, 0.68); }
+.v2-dock-id small i { display: inline-block; width: 1px; height: 9px; margin: 0 7px; background: rgba(255, 255, 255, 0.24); }
+.v2-dock .num { font-family: inherit; font-variant-numeric: tabular-nums; }
+.v2-dock .dsh-is-warn { color: rgb(var(--warn-rgb)); }
+.v2-dock-nx { display: none; }
+.v2-dock-go { flex: none; height: 46px; padding: 0 24px; border-radius: 23px; font-size: 15px; font-weight: 500; color: #fff; }
+/* 换品种时：字先糊一下再清楚（样稿 dock-swap）/ on a change the text blurs in */
+@keyframes v2-dock-swap { from { opacity: 0; filter: blur(5px); transform: translateY(5px); } }
+.v2-dock-txt.swap > * { animation: v2-dock-swap 0.44s var(--ease-out) both; }
+.v2-dock-txt.swap > *:nth-child(2) { animation-delay: 0.05s; }
+html.lq-calm .v2-dock-txt.swap > * { animation: none; }
+/* 弹窗从信号条里长出来那一下里，条的拷贝（样稿 .lq-pop-ghost .dock-go）/ the dock's ghost while the order popup grows */
+.lq-pop-ghost .v2-dock-in { color: #f5f5f7; font-weight: 400; }
+.lq-pop-ghost .v2-dock-go { display: grid; place-items: center; background: rgba(255, 255, 255, 0.12); }
+.lq-pop-ghost .v2-dock-in.is-violet .v2-dock-go { background: #5c28f0; }
+.lq-pop-ghost .v2-dock-id { text-align: left; }
+/* 页面底下留出信号条的位置 / pages leave room for the dock */
+html.v2-has-dock footer.clears-tabbar { padding-bottom: calc(var(--app-tabbar, calc(env(safe-area-inset-bottom, 0px) + 90px)) + 80px); }
+@media (min-width: 1024px) { html.v2-has-dock footer.clears-tabbar { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 1023.98px) {
+  .v2-dock { left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: auto !important; height: 56px; border-radius: 28px; transform: translateY(170px);
+    transition: transform 0.72s cubic-bezier(0.3, 1.3, 0.5, 1), left 0.62s cubic-bezier(0.3, 1.25, 0.5, 1), right 0.62s cubic-bezier(0.3, 1.25, 0.5, 1), bottom 0.62s cubic-bezier(0.3, 1.25, 0.5, 1), visibility 0s; }
+  .v2-dock[data-in] { transform: none; }
+  .v2-dock-in { width: 100%; padding: 0 6px 0 14px; }
+  .v2-dock-txt { min-width: 0; }
+  .v2-dock-id b, .v2-dock-id small { overflow: hidden; text-overflow: ellipsis; }
+  .v2-dock-go { height: 44px; margin-left: auto; padding: 0 22px; border-radius: 22px; }
+  .v2-dock-pre { display: none; }
+  html.v2-tb-min .v2-dock { left: 86px; right: 86px; bottom: calc(17px + env(safe-area-inset-bottom, 0px)); }
+  html.v2-tb-min .v2-dock-rr, html.v2-tb-min .v2-dock-x, html.v2-tb-min .v2-dock-ic { display: none; }
+  html.v2-tb-min .v2-dock-nx { display: inline; }
+  html.v2-tb-min .v2-dock-in { gap: 6px; padding: 0 6px 0 11px; }
+  html.v2-tb-min .v2-dock-txt { gap: 8px; }
+  html.v2-tb-min .v2-dock-id { margin-right: 0; }
+  html.v2-tb-min .v2-dock-go { padding: 0 15px; }
+}
+/* 哪个品种都没有信号时没有钮：右边留出和左边一样的空 / no button when nothing has a signal: pad the right like the left */
+.v2-dock-in.is-bare { padding-right: 20px; }
+@media (max-width: 1023.98px) { .v2-dock-in.is-bare { padding-right: 14px; } }
+
+/* 节日小挂饰的定位放在常驻样式里：festival.css 跟着节日那一块晚一步载入，
+   在那之前挂饰占着位置，会把铃铛、账户按钮里的图标挤偏（看着像跑位）。
+   The festival topper's placement lives in always-loaded CSS: festival.css arrives later
+   with the festival chunk, and until then the topper took up room and pushed the icon off centre. */
+.fd-topper { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+
+/* 信号条的关闭：电脑上一颗小 ×；手机上左右划掉（Dock.tsx），所以不放 ×。
+   Dock dismissal: a small × on desktop; phones swipe it away (Dock.tsx), so no × there. */
+.v2-dock { touch-action: pan-y; }
+.v2-dock-x-btn { flex: none; width: 30px; height: 30px; margin-left: -4px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.5); background: transparent; transition: color 0.15s, background-color 0.15s; }
+.v2-dock-x-btn svg { width: 14px; height: 14px; }
+@media (hover: hover) { .v2-dock-x-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.1); } }
+.v2-dock-x-btn:focus-visible { outline: 2px solid #9284ff; outline-offset: 1px; }
+.v2-dock-in.is-bare .v2-dock-x-btn { margin-right: -10px; }
+@media (max-width: 1023.98px) { .v2-dock-x-btn { display: none; } }
+.lq-pop-ghost .v2-dock-x-btn { display: none; }
+
+/* 手机底栏旁的搜索圆钮（12-21）：导航展开时不出现，底栏铺满整排；往下滑、导航收成左边一颗圆钮时，搜索才从右边浮出来
+   Phone search button: hidden while the tab bar is expanded (the bar spans the full row); it fades in once the
+   bar collapses into its round button. */
+@media (max-width: 1023.98px) {
+  .lg-tabbar { right: 16px; }
+  .v2-sfab { opacity: 0; scale: 0.6; pointer-events: none; visibility: hidden; transition: opacity 0.22s linear, scale 0.5s cubic-bezier(0.3, 1.25, 0.5, 1), visibility 0s linear 0.22s; }
+  html.v2-tb-min .v2-sfab { opacity: 1; scale: 1; pointer-events: auto; visibility: visible; transition: opacity 0.22s linear 0.12s, scale 0.5s cubic-bezier(0.3, 1.25, 0.5, 1) 0.12s, visibility 0s; }
+}
+html.lq-calm .v2-sfab { transition: none !important; }
+
+/* 连接状态横幅（重连中 / 后端连不上）：顶栏下面居中一颗玻璃胶囊（12-21 从旧的整条横幅换过来）
+   Connection status: a centred glass pill under the top bar (replacing the old full-width strip) */
+.v2-conn { position: sticky; top: calc(64px + env(safe-area-inset-top, 0px)); z-index: var(--z-nav); display: flex; justify-content: center; align-items: flex-start; height: 0; overflow: visible; pointer-events: none; }
+.v2-conn-p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; max-width: calc(100vw - 24px); margin: 6px 0 0; padding: 8px 14px; border-radius: 999px; background: rgba(28, 28, 34, 0.88); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 13px; line-height: 1.35; color: var(--ink, #fff); pointer-events: auto; }
+.v2-conn-p > i { width: 7px; height: 7px; border-radius: 50%; flex: none; animation: v2-conn-bl 1.4s ease-in-out infinite; }
+.v2-conn-warn .v2-conn-p > i { background: #f5b94a; }
+.v2-conn-down .v2-conn-p > i { background: #f4654f; }
+.v2-conn-h { color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
+.v2-conn-p button { height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: var(--ink, #fff); font-size: 13px; font-weight: 500; transition: background 0.15s; }
+.v2-conn-p button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.v2-conn-p button:disabled { opacity: 0.5; }
+@keyframes v2-conn-bl { 50% { opacity: 0.35; } }
+html.lq-calm .v2-conn-p > i { animation: none; }
+@media (min-width: 1024px) { .v2-conn { top: calc(76px + env(safe-area-inset-top, 0px)); } }

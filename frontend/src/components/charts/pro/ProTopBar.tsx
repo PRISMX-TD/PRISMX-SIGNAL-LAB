@@ -1,13 +1,13 @@
-// 专业版终端顶栏。桌面一行（TradingView 式扁平工具栏）：导航 ┊ 品种（点开命令面板搜品种）┊
-// 常用周期 · 更多周期 ┊ 图表类型 ┊ 指标 · 警报 ……… 搜索 ┊ 设置 · 截图 · 专注 · 全屏 ┊ 经典版。
-// 手机两行（iOS 导航栏）：第一行 导航 · 品种与价格 · 警报 · 更多；第二行周期分段可横滑 + 图表类型 + 指标。
+// 专业版终端顶栏（2.0 照样稿「专业版终端」）。桌面一行，一组按钮一颗玻璃胶囊：导航 ┊ 品种（点开命令面板搜品种）┊
+// 常用周期 · 更多周期 ┊ 图表类型 · 布局 · 对比 · 回放 ┊ 指标 · 警报 ……… 搜索 ┊ 设置 · 截图 · 专注 · 全屏 ┊ 经典版。
+// 手机两行：第一行 导航 · 品种与价格 · 警报 · 更多；第二行周期分段 + 图表类型 · 布局 · 对比 · 回放。
 // 跳价只重渲染价格那一小块（ProPrice 自己订阅当前品种报价）。
-// Pro terminal top bar. Desktop, one row (a TradingView-style flat toolbar): nav ┊ symbol
-// (opens the command palette on symbols) ┊ favourite intervals · more ┊ chart type ┊
-// indicators · alerts ……… search ┊ settings · screenshot · focus · fullscreen ┊ classic.
-// Phone, two rows (iOS nav bar): nav · symbol & price · alerts · more; then a sideways-
-// scrolling interval control + chart type + indicators. A tick repaints only ProPrice.
-import { useMemo, useRef, useState } from 'react'
+// Pro terminal top bar (2.0, after the pro-terminal sample). Desktop is one row with one glass capsule per
+// group: nav ┊ symbol (opens the command palette on symbols) ┊ favourite intervals · more ┊ chart type ·
+// layout · compare · replay ┊ indicators · alerts ……… search ┊ settings · screenshot · focus · fullscreen ┊
+// classic. Phone, two rows: nav · symbol & price · alerts · more; then the interval segment + chart type ·
+// layout · compare · replay. A tick repaints only ProPrice.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../store/auth'
@@ -21,11 +21,12 @@ import ChartTypeMenu from '../ChartTypeMenu'
 import { intervalLabel } from '../intervals'
 import type { ChartType } from '../chartPrefs'
 import type { DayStats } from '../SymbolHeader'
-import ProSegmented from './ProSegmented'
+import LQ from '../../../lib/liquid/liquid.js'
+import { LOGO_SRC, LOGO_SRCSET } from '../../Logo'
 import type { ProLayout } from './proPrefs'
 import {
-  IcApps, IcBell, IcCalendar, IcCamera, IcChevron, IcClassic, IcCollapse, IcExpand, IcFocus, IcFx, IcGear,
-  IcHome, IcKeyboard, IcMore, IcOrders, IcSearch, IcSignal, IcTrophy,
+  IcBell2, IcCalendar, IcChevron, IcClassic, IcCollapse, IcFull, IcFx, IcHome, IcKeyboard, IcMore, IcOrders,
+  IcSearch, IcShot, IcSignal, IcSliders, IcTrophy, IcZen,
 } from './icons'
 
 interface Props {
@@ -62,6 +63,30 @@ interface Props {
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
+// 2.0（样稿「专业版终端」）：一组按钮一颗玻璃胶囊（代替 TradingView 的竖分隔线），胶囊用液态玻璃引擎的 bar。
+// 周期是一条带透镜选中块的分段，选中块在按钮之间弹簧滑动（LQ.lens）。
+// 2.0 (the pro-terminal sample): one glass capsule per button group (instead of TradingView's rules), mounted by
+// the liquid-glass engine as bars. The intervals are a segmented row whose lens thumb springs between buttons.
+const GLASS = { 'data-lq': 'bar', 'data-lq-refract': '0' } as const
+
+function TfSeg({ value, options, onChange, label }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; label: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || el.classList.contains('lq-track')) return
+    LQ.lens(el, { items: 'button', bar: el.closest('[data-lq]') || el, growX: 4, growY: 4, barGrow: 3 })
+  }, [])
+  return (
+    <div ref={ref} className="pt-ivs dsh-pt-tfs no-sb" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className={o.value === value ? 'on' : undefined} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default function ProTopBar(p: Props) {
   const { t } = useTranslation()
   const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
@@ -71,63 +96,66 @@ export default function ProTopBar(p: Props) {
   }, [p.favIntervals, p.interval])
   if (!p.desktop) return <MobileBar {...p} ivOptions={ivOptions} />
 
-  // 桌面：TradingView 式的扁平工具栏——每组之间一条竖线，按钮无底色、悬停才出底，
-  // 选中的周期用品牌紫实底。实时价不放顶栏（图上图例和右侧详情卡都有）。
-  // Desktop: a TradingView-style flat toolbar — a rule between groups, buttons without a
-  // fill until hovered, the selected interval filled violet. No live price up here (the
-  // chart legend and the detail card both show it).
+  // 桌面（照样稿）：菜单 ┊ 品种 ┊ 周期 · 更多周期 ┊ 图表类型 · 布局 · 对比 · 回放 ┊ 指标 · 警报 …… 搜索 ┊ 设置 · 截图 · 专注 · 全屏 ┊ 经典版。
+  // 实时价不放顶栏（图上图例和右侧详情卡都有）。
+  // Desktop (as the sample): menu ┊ symbol ┊ intervals · more ┊ chart type · layout · compare · replay ┊
+  // indicators · alerts …… search ┊ settings · screenshot · focus · fullscreen ┊ classic. No live price up here.
   return (
-    <header className="pt-top">
-      <AppMenu onLayout={p.onLayout} onKeys={p.onKeys} />
-      <span className="pt-sep" aria-hidden />
-      <button type="button" className="pt-sym" onClick={p.onSymbol} title={tt('charts.pro.cmd.symbolTip')}>
-        <IcSearch size={15} />
-        <span className="pt-sym-name">{p.symbol || EMPTY}</span>
-      </button>
-      <span className="pt-sep" aria-hidden />
-      <div className="pt-ivs no-sb" role="radiogroup" aria-label={tt('charts.pro.interval')}>
-        {ivOptions.map((o) => (
-          <button key={o.value} type="button" role="radio" aria-checked={o.value === p.interval} className={o.value === p.interval ? 'on' : undefined} onClick={() => p.onInterval(o.value)}>
-            {o.label}
+    <header className="pt-top dsh-pt-top">
+      <div className="dsh-pt-g dsh-pt-gid">
+        <AppMenu onLayout={p.onLayout} onKeys={p.onKeys} />
+      </div>
+      <div className="dsh-pt-g dsh-pt-gs" {...GLASS}>
+        <button type="button" className="pt-sym dsh-pt-sym" onClick={p.onSymbol} title={tt('charts.pro.cmd.symbolTip')} aria-haspopup="dialog">
+          {p.symbol && <SymbolLogo symbol={p.symbol} size={20} className="dsh-pt-glyph" />}
+          <b className="pt-sym-name">{p.symbol || EMPTY}</b>
+          <IcChevron size={13} className="dsh-pt-dn" />
+        </button>
+      </div>
+      <div className="dsh-pt-strip no-sb" role="toolbar" aria-label={tt('charts.pro.toolbar')}>
+        <div className="dsh-pt-g dsh-pt-tf" {...GLASS}>
+          <TfSeg value={p.interval} options={ivOptions} onChange={p.onInterval} label={tt('charts.pro.interval')} />
+          <IntervalMenu value={p.interval} onChange={p.onInterval} favorites={p.favIntervals} onFavorites={p.onFavIntervals} />
+        </div>
+        <div className="dsh-pt-g dsh-pt-ch" {...GLASS}>
+          <ChartTypeMenu value={p.chartType} onChange={p.onChartType} />
+          {p.layoutMenu}
+          {p.tools}
+        </div>
+        <div className="dsh-pt-g dsh-pt-in" {...GLASS}>
+          <button type="button" className="pt-btn dsh-pt-tl" onClick={p.onIndicators} title={tt('charts.indicators.button')}>
+            <span className="dsh-pt-fx" aria-hidden>ƒx</span><span className="dsh-pt-w">{tt('charts.indicators.short')}</span>
           </button>
-        ))}
+          <button type="button" className="pt-btn dsh-pt-tl" onClick={p.onAlerts} title={`${tt('charts.alert.manager')} (Alt+A)`}>
+            <IcBell2 size={18} /><span className="dsh-pt-w">{tt('charts.pro.alerts')}</span>
+            {p.alertCount > 0 && <b className="pt-count dsh-pt-n num">{p.alertCount}</b>}
+          </button>
+        </div>
       </div>
-      <IntervalMenu value={p.interval} onChange={p.onInterval} favorites={p.favIntervals} onFavorites={p.onFavIntervals} />
-      <span className="pt-sep" aria-hidden />
-      <ChartTypeMenu value={p.chartType} onChange={p.onChartType} />
-      {p.layoutMenu}
-      {p.tools}
-      <span className="pt-sep" aria-hidden />
-      <button type="button" className="pt-btn" onClick={p.onIndicators}>
-        <IcFx size={16} /><span>{tt('charts.indicators.short')}</span>
+      <button type="button" className="dsh-pt-g dsh-pt-q" {...GLASS} data-lq-live="" onClick={p.onCommand} title={`${tt('charts.pro.cmd.open')} (${isMac ? '⌘' : 'Ctrl'}+K)`} aria-label={tt('charts.pro.cmd.open')} aria-haspopup="dialog">
+        <IcSearch size={16} />
+        <span>{tt('charts.pro.cmd.open')}</span>
+        <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
-      <button type="button" className="pt-btn" onClick={p.onAlerts} title={`${tt('charts.alert.manager')} (Alt+A)`}>
-        <IcBell size={16} /><span>{tt('charts.pro.alerts')}</span>
-        {p.alertCount > 0 && <b className="pt-count">{p.alertCount}</b>}
-      </button>
-
-      <div className="pt-top-r">
-        <button type="button" className="pt-search" onClick={p.onCommand} title={`${tt('charts.pro.cmd.open')} (${isMac ? '⌘' : 'Ctrl'}+K)`}>
-          <IcSearch size={14} />
-          <span>{tt('charts.pro.cmd.open')}</span>
-          <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
-        </button>
-        <span className="pt-sep" aria-hidden />
-        <button type="button" className="pt-icon" onClick={p.onSettings} title={tt('charts.settings.title')} aria-label={tt('charts.settings.title')}><IcGear /></button>
-        <button type="button" className="pt-icon" onClick={p.onShot} title={`${tt('charts.shot.save')} (Ctrl+Alt+S)`} aria-label={tt('charts.shot.save')}><IcCamera /></button>
-        <button type="button" className={`pt-icon ${p.focus ? 'on' : ''}`} onClick={p.onFocus} aria-pressed={p.focus} title={tt(p.focus ? 'charts.pro.focusOff' : 'charts.pro.focusOn')} aria-label={tt('charts.pro.focus')}><IcFocus /></button>
-        <button type="button" className="pt-icon" onClick={p.onFullscreen} title={tt(p.fullscreen ? 'charts.fullscreen.exit' : 'charts.fullscreen.enter')} aria-label={tt(p.fullscreen ? 'charts.fullscreen.exit' : 'charts.fullscreen.enter')}>
-          {p.fullscreen ? <IcCollapse /> : <IcExpand />}
-        </button>
-        <span className="pt-sep" aria-hidden />
-        <button type="button" className="pt-btn pt-classic" onClick={() => p.onLayout('classic')} title={tt('charts.pro.toClassic')}>
-          <IcClassic size={15} /><span>{tt('charts.pro.classic')}</span>
+      <div className="dsh-pt-g dsh-pt-act" {...GLASS}>
+        <button type="button" className="dsh-pt-i" onClick={p.onSettings} title={tt('charts.settings.title')} aria-label={tt('charts.settings.title')} aria-haspopup="dialog"><IcSliders size={18} /></button>
+        <button type="button" className="dsh-pt-i" onClick={p.onShot} title={`${tt('charts.shot.save')} (Ctrl+Alt+S)`} aria-label={tt('charts.shot.save')}><IcShot size={18} /></button>
+        <button type="button" className={`dsh-pt-i ${p.focus ? 'on' : ''}`} onClick={p.onFocus} aria-pressed={p.focus} title={tt(p.focus ? 'charts.pro.focusOff' : 'charts.pro.focusOn')} aria-label={tt('charts.pro.focus')}><IcZen size={18} /></button>
+        <button type="button" className="dsh-pt-i" onClick={p.onFullscreen} aria-pressed={p.fullscreen} title={tt(p.fullscreen ? 'charts.fullscreen.exit' : 'charts.fullscreen.enter')} aria-label={tt(p.fullscreen ? 'charts.fullscreen.exit' : 'charts.fullscreen.enter')}>
+          {p.fullscreen ? <IcCollapse size={18} /> : <IcFull size={18} />}
         </button>
       </div>
+      <button type="button" className="dsh-pt-g dsh-pt-c" {...GLASS} data-lq-live="" onClick={() => p.onLayout('classic')} title={tt('charts.pro.toClassic')}>
+        {tt('charts.pro.classic')}
+      </button>
     </header>
   )
 }
 
+// 手机（照样稿）：第一行 菜单 ┊ 品种 + 现价 + 涨跌 ┊ 警报 · 更多；第二行 周期分段（透镜）· 更多周期 ┊ 图表类型 · 布局 · 对比 · 回放。
+// 指标在底部玻璃栏（「指标」），顶栏不再重复。
+// Phone (as the sample): menu ┊ symbol + price + change ┊ alerts · more; then the interval segment (lens) ·
+// more intervals ┊ chart type · layout · compare · replay. Indicators live in the bottom glass bar.
 function MobileBar(p: Props & { ivOptions: { value: string; label: string }[] }) {
   const { t } = useTranslation()
   const tt = (k: string) => String(t(k))
@@ -135,53 +163,58 @@ function MobileBar(p: Props & { ivOptions: { value: string; label: string }[] })
   const [more, setMore] = useState(false)
   const pick = (fn: () => void) => () => { setMore(false); fn() }
   return (
-    <header className="pt-top pt-top--m">
-      <div className="pt-top-row">
-        <AppMenu onLayout={p.onLayout} onKeys={null} />
-        <button type="button" className="pt-sym" onClick={p.onSymbol}>
-          <SymAvatar symbol={p.symbol} />
-          <span className="pt-sym-col">
-            <span className="pt-sym-name">{p.symbol || EMPTY}<IcChevron size={12} /></span>
+    <header className="pt-top pt-top--m dsh-pt-top dsh-pt-topm">
+      <div className="pt-top-row dsh-pt-row">
+        <div className="dsh-pt-g dsh-pt-gid">
+          <AppMenu onLayout={p.onLayout} onKeys={null} />
+        </div>
+        <div className="dsh-pt-g dsh-pt-gs" {...GLASS}>
+          <button type="button" className="pt-sym dsh-pt-sym" onClick={p.onSymbol} aria-haspopup="dialog">
+            {p.symbol && <SymbolLogo symbol={p.symbol} size={26} className="dsh-pt-glyph" />}
+            <b className="pt-sym-name">{p.symbol || EMPTY}</b>
             <ProPrice symbol={p.symbol} digits={p.digits} dayStats={p.dayStats} fallback={p.fallbackPrice} down={p.quotesDown} compact />
-          </span>
-        </button>
-        <div className="pt-top-r">
-          <button type="button" className="pt-icon" onClick={p.onAlerts} aria-label={tt('charts.alert.manager')}>
-            <IcBell size={18} />
-            {p.alertCount > 0 && <b className="pt-dot-count">{p.alertCount}</b>}
+            <IcChevron size={13} className="dsh-pt-dn" />
           </button>
-          <button ref={moreRef} type="button" className={`pt-icon ${more ? 'on' : ''}`} onClick={() => setMore((v) => !v)} aria-label={tt('charts.pro.more')} aria-haspopup="menu" aria-expanded={more}>
-            <IcMore size={18} />
-          </button>
-          <ChartPopover open={more} onClose={() => setMore(false)} anchorRef={moreRef} width={232} align="end" label={tt('charts.pro.more')} className="pt-menu">
-            <div className="pt-menu-list" role="menu">
-              <MenuItem icon={<IcSearch />} label={tt('charts.pro.cmd.open')} onClick={pick(p.onCommand)} />
-              <MenuItem icon={<IcCamera />} label={tt('charts.shot.save')} onClick={pick(p.onShot)} />
-              <MenuItem icon={<IcGear />} label={tt('charts.settings.title')} onClick={pick(p.onSettings)} />
-              <MenuItem icon={<IcExpand />} label={tt('charts.fullscreen.enter')} onClick={pick(p.onFullscreen)} />
-              <hr />
-              <MenuItem icon={<IcClassic />} label={tt('charts.pro.toClassic')} onClick={pick(() => p.onLayout('classic'))} />
-            </div>
-          </ChartPopover>
         </div>
+        <div className="dsh-pt-g dsh-pt-act" {...GLASS}>
+          <button type="button" className="dsh-pt-i" onClick={p.onAlerts} aria-label={tt('charts.alert.manager')}>
+            <IcBell2 size={20} />
+            {p.alertCount > 0 && <b className="pt-dot-count dsh-pt-badge num">{p.alertCount}</b>}
+          </button>
+          <button ref={moreRef} type="button" className={`dsh-pt-i ${more ? 'on' : ''}`} onClick={() => setMore((v) => !v)} aria-label={tt('charts.pro.more')} aria-haspopup="menu" aria-expanded={more}>
+            <IcMore size={20} />
+          </button>
+        </div>
+        <ChartPopover open={more} onClose={() => setMore(false)} anchorRef={moreRef} width={232} align="end" label={tt('charts.pro.more')} className="pt-menu">
+          <div className="pt-menu-list" role="menu">
+            <MenuItem icon={<IcSearch />} label={tt('charts.pro.cmd.open')} onClick={pick(p.onCommand)} />
+            <MenuItem icon={<IcShot />} label={tt('charts.shot.save')} onClick={pick(p.onShot)} />
+            <MenuItem icon={<IcSliders />} label={tt('charts.settings.title')} onClick={pick(p.onSettings)} />
+            <MenuItem icon={<IcFull />} label={tt('charts.fullscreen.enter')} onClick={pick(p.onFullscreen)} />
+            <hr />
+            <MenuItem icon={<IcClassic />} label={tt('charts.pro.toClassic')} onClick={pick(() => p.onLayout('classic'))} />
+          </div>
+        </ChartPopover>
       </div>
-      <div className="pt-top-row pt-top-row--tools">
-        <div className="pt-iv-scroll no-sb">
-          <ProSegmented value={p.interval} options={p.ivOptions} onChange={p.onInterval} ariaLabel={tt('charts.pro.interval')} size="sm" className="pt-iv" />
+      <div className="pt-top-row pt-top-row--tools dsh-pt-row dsh-pt-strip">
+        <div className="dsh-pt-g dsh-pt-tf" {...GLASS}>
+          <TfSeg value={p.interval} options={p.ivOptions} onChange={p.onInterval} label={tt('charts.pro.interval')} />
+          <IntervalMenu value={p.interval} onChange={p.onInterval} favorites={p.favIntervals} onFavorites={p.onFavIntervals} />
         </div>
-        <IntervalMenu value={p.interval} onChange={p.onInterval} favorites={p.favIntervals} onFavorites={p.onFavIntervals} />
-        <ChartTypeMenu value={p.chartType} onChange={p.onChartType} />
-        {p.layoutMenu}
-        {p.tools}
-        <button type="button" className="pt-icon" onClick={p.onIndicators} aria-label={tt('charts.indicators.button')}><IcFx size={17} /></button>
+        <div className="dsh-pt-g dsh-pt-ch" {...GLASS}>
+          <ChartTypeMenu value={p.chartType} onChange={p.onChartType} />
+          {p.layoutMenu}
+          {p.tools}
+          <button type="button" className="pt-icon dsh-pt-fxi" onClick={p.onIndicators} aria-label={tt('charts.indicators.button')}><IcFx size={17} /></button>
+        </div>
       </div>
     </header>
   )
 }
 
-// 左上角导航：回到站内其它页面，或切回经典版。专业版盖住了全站顶栏，这里是出口。
-// Top-left navigation: the way back to the app's other pages or the classic layout. The pro
-// terminal covers the site header, so this is the exit.
+// 左上角导航：回到站内其它页面，或切回经典版。专业版盖住了全站顶栏，这里是出口。2.0 按钮是品牌标 + 小箭头（样稿 .cap-app）。
+// Top-left navigation: the way back to the app's other pages or the classic layout. The pro terminal covers
+// the site header, so this is the exit. In 2.0 the button is the brand mark + a chevron (the sample's .cap-app).
 function AppMenu({ onLayout, onKeys }: { onLayout: (l: ProLayout) => void; onKeys: (() => void) | null }) {
   const { t } = useTranslation()
   const tt = (k: string) => String(t(k))
@@ -193,8 +226,9 @@ function AppMenu({ onLayout, onKeys }: { onLayout: (l: ProLayout) => void; onKey
   const go = (to: string) => () => { setOpen(false); nav(to) }
   return (
     <>
-      <button ref={ref} type="button" className={`pt-icon pt-apps ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} aria-label={tt('charts.pro.menu')} aria-haspopup="menu" aria-expanded={open}>
-        <IcApps size={17} />
+      <button ref={ref} type="button" className={`pt-apps dsh-pt-app ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} aria-label={tt('charts.pro.menu')} aria-haspopup="menu" aria-expanded={open}>
+        <span className="dsh-pt-mark" aria-hidden><img src={LOGO_SRC} srcSet={LOGO_SRCSET} sizes="40px" alt="" draggable={false} /></span>
+        <IcChevron size={13} className="dsh-pt-dn" />
       </button>
       <ChartPopover open={open} onClose={() => setOpen(false)} anchorRef={ref} width={236} label={tt('charts.pro.menu')} className="pt-menu">
         <div className="pt-menu-list" role="menu">

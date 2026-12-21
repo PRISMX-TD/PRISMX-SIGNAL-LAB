@@ -4,6 +4,7 @@ import type { OpsStatus } from './types'
 import type { Signal, Order, OrderEntryType, CloseAllResult, User, MT5Account, Trend, PersonalWinRate, ClosedTrade, AdminUser, AdminPageStats, AdminNetQuality, AdminSystemStatus, AdminOverview, AdminPotentialCustomers, AdminTraderLevels, AdminTraderLevelUsers, AdminStrategyWinRate, AdminEmailGateSettings, AdminGuestPreview, AdminPricingSettings, AdminSocialSettings, AdminTrialSettings, AdminCandleSettings, AdminStrategySettings, AdminWinrateSettings, PlatformStrategy, TrialStatus, SimulateResult, UserRole, UserPlan, BrokerLock, AdminBrokerSettings, AutoManageSettings, Candle, SentimentRatio, Quote, StrategyPresets, UserStrategy, StrategyBacktestResult, StrategySignal, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategyCoverageResponse, StrategyPerformance, StrategySessionFilter, Ticket, TicketListItem, TicketCategory, TicketPriority, TicketStatus, InviteLink, InviteLinkCreate, InviteLinkPatch, InviteLinkListParams, PublicCompetitionPayload, CompetitionFunnel, CompetitionIntegrity, GamificationMe, GamificationWinRateSummary, ProfilePatch, ProfileOut, LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory, PublicProfile, GamificationSettings, GamificationSettingsPatch, CompetitionListGrouped, CompetitionDetail, CompetitionRegisterResult, CompetitionAdminRow, CompetitionCreate, CompetitionPatch, ParticipantAdminRow, ParticipantPatch, CompetitionSettleResult, AgentLink, AgentLinkUser, AgentLinkUsers, AgentOverview, AgentPlanChange, SocialLinks, StatsRangeQuery, GeoScope, AdminGeoDistribution, AdminUserIp, AdminIpUser } from './types'
 import type { PendingCompetition } from './types'
 import type { MarketStatus } from './types'
+import type { ManualStrategy, ManualStrategyList } from './types'
 import type { FundBias, FundamentalsData } from './types'
 import type { ChartAlert, ChartAlertIn, ChartAlertLogItem, ChartDrawingSymbol, ChartDrawingsOut, ChartDrawingsSaved } from './types'
 import type { ChartBatchOut, ChartDayRef, ChartLayout, ChartRangeOut, ChartSessions, ChartSymbolSpec } from './types'
@@ -999,6 +1000,14 @@ export const orderApi = {
       body: JSON.stringify(payload),
       idempotent: true,
     }),
+  // 批量平仓：只平 tickets 里的那几笔（盈利的 / 亏损的 / 买单 / 卖单 / 某个品种）。单独的接口：
+  // 旧后端上是 404，不会退化成「全部平仓」/ close only these tickets; 404s on an old backend
+  closeBatch: (payload: { clientOrderId: string; mt5Login?: string | null; tickets: number[] }) =>
+    request<CloseAllResult>('/orders/close-batch', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      idempotent: true,
+    }),
   modify: (payload: {
     clientOrderId: string
     ticket: number
@@ -1052,7 +1061,8 @@ export const strategyApi = {
   // indicator picker and param forms entirely; the frontend keeps no copy, since
   // two copies mean adding a usage takes two edits.
   usages: () => request<UsageCatalog>('/strategies/usages'),
-  list: () => request<{ strategies: UserStrategy[] }>('/strategies'),
+  // maxStrategies: per-user cap; absent on a backend older than 2026-12-21
+  list: () => request<{ strategies: UserStrategy[]; maxStrategies?: number }>('/strategies'),
   // 不传参即查"当前有报价的全部品种 × 六档周期"。回测之前调用，用来显示实际
   // 可用范围并把未接入品种置灰。
   // With no arguments this covers every currently quoted symbol across all six
@@ -2584,4 +2594,21 @@ export const adminSupportApi = {
   patchTemplate: (id: string, tpl: { title?: string; body?: string; lang?: string | null }) =>
     request<{ template: SupportTemplate }>(`/admin/support/templates/${sid(id)}`, { method: 'PATCH', body: JSON.stringify(tpl) }),
   deleteTemplate: (id: string) => request<{ ok: boolean }>(`/admin/support/templates/${sid(id)}`, { method: 'DELETE' }),
+}
+
+// 手动策略（2026-12-21）：用户给自己的手动打法起名字，下单时贴在单子上，交易报告按策略看成绩。只是标签，不出信号。
+// Manual strategies: names for the user's own manual setups, tagged onto trades so the report can split by them.
+export const manualStrategyApi = {
+  list: () => request<ManualStrategyList>('/manual-strategies'),
+  create: (p: { name: string; color: string; rules?: string | null }) =>
+    request<ManualStrategy>('/manual-strategies', { method: 'POST', body: JSON.stringify(p) }),
+  update: (id: string, p: { name?: string; color?: string; rules?: string; archived?: boolean }) =>
+    request<ManualStrategy>(`/manual-strategies/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(p) }),
+  remove: (id: string) => request<{ ok: boolean; untagged: number }>(`/manual-strategies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  // 持仓 / 已平仓的一笔：贴、换、取消（strategyId 为 null）/ tag, retag or untag one position
+  tag: (mt5Login: string, ticket: number, strategyId: string | null) =>
+    request<{ ok: boolean }>('/manual-strategies/tags', { method: 'PUT', body: JSON.stringify({ mt5Login, ticket, strategyId }) }),
+  // 刚下的单还没单号，按 clientOrderId 记下 / a just-placed order, by clientOrderId
+  tagOrder: (clientOrderId: string, strategyId: string) =>
+    request<{ ok: boolean }>('/manual-strategies/tags/order', { method: 'PUT', body: JSON.stringify({ clientOrderId, strategyId }) }),
 }

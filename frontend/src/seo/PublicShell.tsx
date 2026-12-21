@@ -9,6 +9,7 @@ import { useAuth } from '../store/auth'
 import { isAppLang, syncLanguage } from '../i18n'
 import { readStorage } from '../utils/safeStorage'
 import { langFromPath, pageById, ORIGIN, type PageId, type PublicLang } from './meta'
+import { PublicFrame } from '../components/msc2/PubChrome'
 
 export default function PublicShell({ lang, page, children }: { lang: PublicLang; page: PageId; children: ReactNode }) {
   // useAuth 在这里是安全的：PublicShell 只在客户端路由树（AuthProvider 之内）
@@ -41,7 +42,12 @@ export default function PublicShell({ lang, page, children }: { lang: PublicLang
     document.querySelector('link[rel="canonical"]')?.setAttribute('href', ORIGIN + def.path[lang])
   }, [page, lang])
 
-  return <>{children}</>
+  // 2.0：条款和常见问题套公开页框（页头、页脚）；首页（含 /intro 的旧落地页）有自己的页头页脚。
+  // 预渲染不经过这里，entry-server 用同一个 PublicFrame 包。
+  // 2.0: legal and FAQ pages get the public frame; the home pages carry their own. The prerender
+  // skips this component and wraps with the same PublicFrame in entry-server.
+  if (page === 'home') return <>{children}</>
+  return <PublicFrame authed={isAuthed}>{children}</PublicFrame>
 }
 
 // 当前公开页的语言（从 URL 推导）。放这里而不是 meta.ts：要用 react-router 的 hook。

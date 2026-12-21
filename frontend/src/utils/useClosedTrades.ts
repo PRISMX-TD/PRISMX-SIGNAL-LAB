@@ -43,6 +43,8 @@ interface Loaded {
   total: number | null
   /** 取更早一页用的游标；null = 已经到头 / cursor for the next older page; null at the end */
   cursor: string | null
+  /** 最新一页没取到、手上也没有这个账号的数据 / the newest page failed and nothing is loaded for this account */
+  error?: boolean
 }
 
 export interface ClosedTradesState {
@@ -57,6 +59,12 @@ export interface ClosedTradesState {
    *  Fetch the next older page. After a failure only a manual call retries, so the
    *  automatic prefetch can't spin while offline. */
   loadMore: (manual?: boolean) => void
+  /** 最新一页取失败、没有任何数据（别显示成「没有记录」）/ the first page failed with nothing loaded */
+  error: boolean
+  /** 上一次取更早一页失败了 / the last older-page fetch failed */
+  moreFailed: boolean
+  /** 立刻重取最新一页 / refetch the newest page now */
+  reload: () => void
 }
 
 export function useClosedTrades(
@@ -69,6 +77,10 @@ export function useClosedTrades(
   // 正在取更早一页的账号（null = 没在取）。带上账号，切账号后旧请求的「加载中」不会串过来。
   // The account whose older page is in flight; keyed so it can't leak across an account switch.
   const [moreKey, setMoreKey] = useState<string | null>(null)
+  // 取更早一页失败的账号；手动重试开始时清掉 / account whose older-page fetch failed; cleared on retry
+  const [moreFailKey, setMoreFailKey] = useState<string | null>(null)
+  // 「重试」按钮：变一下 deps，usePollWhileVisible 马上重拉 / bumping this refetches immediately
+  const [nonce, setNonce] = useState(0)
 
   const keyRef = useRef(key)
   keyRef.current = key
@@ -93,17 +105,18 @@ export function useClosedTrades(
               // 已经往前翻过就沿用现有游标：它指向已加载内容的末尾，最新一页的游标会倒退回去。
               // Keep the existing cursor once set — it marks the end of what is loaded.
               cursor: same ? prev.cursor : (r.nextCursor ?? null),
+              error: false,
             }
           })
         })
         .catch((e) => {
-          if (isCurrent()) setLoaded((prev) => (prev?.key === key ? prev : { key, trades: [], total: null, cursor: null }))
+          if (isCurrent()) setLoaded((prev) => (prev?.key === key && !prev.error ? prev : { key, trades: [], total: null, cursor: null, error: true }))
           throw e
         }),
     () => winratePollMs(wsConnected),
     // tick 变化 = 后端刚记下新平仓，立刻重拉（不受 2 秒回前台去重影响）。
     // A bumped tick means a new close just landed — refetch now.
-    [tick, key],
+    [tick, key, nonce],
     { enabled },
   )
 
@@ -116,13 +129,14 @@ export function useClosedTrades(
     st.failed = false
     const forKey = st.key
     setMoreKey(forKey)
+    setMoreFailKey((k) => (k === forKey ? null : k))
     orderApi.closedTrades({ login: forKey || undefined, cursor: cur.cursor })
       .then((r) => {
         setLoaded((prev) => (prev?.key === forKey
           ? { ...prev, trades: mergeClosedLegs(r.trades, prev.trades), cursor: r.nextCursor ?? null }
           : prev))
       })
-      .catch(() => { st.failed = true })
+      .catch(() => { st.failed = true; setMoreFailKey(forKey) })
       .finally(() => {
         st.loading = false
         setMoreKey((k) => (k === forKey ? null : k))
@@ -136,5 +150,8 @@ export function useClosedTrades(
     hasMore: !!cur?.cursor,
     loadingMore: moreKey === key,
     loadMore,
+    error: !!cur?.error,
+    moreFailed: moreFailKey === key,
+    reload: useCallback(() => setNonce((n) => n + 1), []),
   }
 }

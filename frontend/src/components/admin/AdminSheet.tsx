@@ -40,10 +40,10 @@ export default function AdminSheet({
   useDialogA11y(ref, onClose)
 
   return createPortal(
-    <div className="slide-overlay" onClick={onClose}>
+    <div className="slide-overlay v2ad-overlay" onClick={onClose}>
       <div
         ref={ref}
-        className={`slide-sheet ${widthClass}`}
+        className={`dsh v2ad v2ad-sheet slide-sheet ${widthClass}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -52,7 +52,7 @@ export default function AdminSheet({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h3 id={titleId} className="text-lg font-bold text-white">
+            <h3 id={titleId} className="v2ad-sheet-title text-lg font-bold text-white">
               {title}
             </h3>
             {badge}
@@ -61,7 +61,7 @@ export default function AdminSheet({
             type="button"
             onClick={onClose}
             aria-label={t('common.close')}
-            className="-mr-1 shrink-0 rounded-lg px-2 py-1 text-lg leading-none text-neutral-500 transition hover:bg-white/5 hover:text-neutral-200"
+            className="v2ad-x -mr-1 shrink-0 rounded-lg px-2 py-1 text-lg leading-none text-neutral-500 transition hover:bg-white/5 hover:text-neutral-200"
           >
             ×
           </button>

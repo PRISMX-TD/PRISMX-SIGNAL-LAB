@@ -310,7 +310,7 @@ function AdminConsole({ section }: { section: AdminSection }) {
   return (
     // 后台是内部工具，不加节日按钮小饰。/ admin is an internal tool: no festival button charms
     <UserDrawerContext.Provider value={drawerActions}>
-    <div data-fd-plain className="adm">
+    <div data-fd-plain className="dsh v2ad adm">
       <div className="adm-shell">
         <aside className="adm-rail" aria-label={t('admin.console.title')}>
           <div className="adm-rail-id">
@@ -414,7 +414,7 @@ function AdminConsole({ section }: { section: AdminSection }) {
       {toast &&
         createPortal(
           <div className="pointer-events-none fixed inset-x-0 z-toast flex justify-center px-4" style={{ top: 'calc(var(--app-hdr, 65px) + 12px)' }}>
-            <div role="status" className={`adm-toast pointer-events-auto ${toast.kind === 'err' ? 'is-err' : 'is-ok'}`}>
+            <div role="status" className={`dsh v2ad-toast adm-toast pointer-events-auto ${toast.kind === 'err' ? 'is-err' : 'is-ok'}`}>
               {toast.text}
             </div>
           </div>,

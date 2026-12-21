@@ -564,6 +564,8 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
   const focusDoneRef = useRef<string | null>(null)
   const focusTriesRef = useRef(0)
   const [focusTick, setFocusTick] = useState(0)
+  // 跳到这一单已经落位的 id（自动回放要等它）/ id of the trade whose jump has landed (auto-replay waits for it)
+  const [focusLanded, setFocusLanded] = useState<string | null>(null)
   useEffect(() => {
     if (!focus || focusDoneRef.current === focus.id) return
     const ready = chartRef.current && interval === focus.interval
@@ -575,7 +577,8 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
     }
     focusDoneRef.current = focus.id
     focusTriesRef.current = 0
-    void goToTime(focus.t1)
+    const id = focus.id
+    void goToTime(focus.t1).finally(() => setFocusLanded(id))
   }, [focus, focusTick, symbol, interval, hasData, chartRef, engine.candlesRef, goToTime])
 
   // 「回放这一单」：从开仓前两根开始回放（选中的那根是最后一根可见的），之后用户自己点播放 / 单步。
@@ -598,6 +601,15 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
     void replay.start(startT)
   }, [focus, getBarTimes, replay])
   const focusReplaying = replayActive && !!focus && focusReplayId === focus.id
+  // 交易历史点「回放这一单」过来：跳过去落位后自动开始，每个 id 只一次。价格类图表、没有价位的单不回放。
+  // From history "replay this trade": start once the jump has landed, once per id. Not on price-based charts or trades without prices.
+  const autoReplayRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focus?.autoReplay || focusLanded !== focus.id || autoReplayRef.current === focus.id) return
+    autoReplayRef.current = focus.id
+    if (priceBased || focus.p1 == null || replayActive) return
+    startFocusReplay()
+  }, [focus, focusLanded, priceBased, replayActive, startFocusReplay])
 
   // 截图 / screenshot
   const takeShot = useCallback(async (mode: 'save' | 'copy') => {
@@ -800,7 +812,7 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
       {!hasData && <div className="term-chart-empty">{t('charts.empty')}</div>}
 
       {/* 主图状态行：品种 · 周期 · OHLC · 涨跌（多图时品种名就是这一格的标题）/ main status line (the cell's title in a multi-chart grid) */}
-      <ChartLegend store={engine.ohlcStore} symbol={symbol} interval={interval} chartType={chartType} decimals={decimals} legend={legend} colors={env.dirColors} />
+      <ChartLegend store={engine.ohlcStore} symbol={symbol} interval={interval} chartType={chartType} decimals={decimals} legend={legend} colors={env.dirColors} latin={!env.pro} />
       {/* 对比品种的图例行（主图状态行下面；pane 模式的在自己窗格顶上）/ compare legend rows */}
       <CompareLegend compare={compare} boxes={paneBoxes} onToggle={cmpToggle} onRemove={cmpRemove} onSettings={cmpSettings} />
       {/* 买卖按钮（桌面，或手机全屏横屏时）/ buy & sell buttons (desktop, or phone fullscreen) */}

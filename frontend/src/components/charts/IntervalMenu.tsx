@@ -109,12 +109,12 @@ export default function IntervalMenu({ value, onChange, favorites, onFavorites }
 }
 
 // 「5 分钟」「2 小时」这类长名字 / long names like "5 minutes", "2 hours"
-function longKey(code: string): 'min' | 'hour' | 'day' | 'week' | 'month' {
+export function longKey(code: string): 'min' | 'hour' | 'day' | 'week' | 'month' {
   if (/^\d+$/.test(code)) return Number(code) % 60 === 0 ? 'hour' : 'min'
   const u = code.slice(-1)
   return u === 'D' ? 'day' : u === 'W' ? 'week' : 'month'
 }
-function longN(code: string): number {
+export function longN(code: string): number {
   if (/^\d+$/.test(code)) { const n = Number(code); return n % 60 === 0 ? n / 60 : n }
   const n = code.slice(0, -1)
   return n ? Number(n) : 1

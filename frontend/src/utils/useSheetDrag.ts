@@ -10,6 +10,7 @@
 // native vertical scrolling. The browser sends pointercancel the moment it takes the pan,
 // and claiming it would need touch-action: none on the body, which stops it scrolling.
 import { useEffect, useRef, type PointerEvent as RPointerEvent, type RefObject } from 'react'
+import { isCalm } from './calm'
 
 // 起拖阈值：先走出 10px 才算拖，点一下把手、✕、开关都不会让弹层抖。
 // Drag threshold: 10px before anything moves, so a tap on the handle, ✕ or a switch never jiggles the sheet.
@@ -63,7 +64,7 @@ export function releaseVelocity(samples: DragSample[]): number {
 }
 
 function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return isCalm()
 }
 
 // 弹层此刻的竖向位移（归位过渡中途是插值后的矩阵）。

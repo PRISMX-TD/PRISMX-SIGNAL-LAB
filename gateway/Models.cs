@@ -44,6 +44,8 @@ namespace Prismx.Mt5Gateway
         public double StopLoss;
         public double TakeProfit;
         public double Profit;
+        // 持仓累计的隔夜利息（MT5 的 Storage），Profit 不含它 / swap accrued on the open position; Profit excludes it
+        public double Storage;
         public string Comment = "";
     }
 

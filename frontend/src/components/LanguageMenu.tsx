@@ -50,7 +50,7 @@ export default function LanguageMenu({ value, onChoose, placement = 'down' }: {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Language / 语言: ${cur.label}`}
-        className="rounded-lg border border-white/10 px-2.5 py-1.5 text-sm font-medium text-neutral-300 transition-colors hover:border-white/20 hover:text-neutral-100"
+        className={placement === 'up' ? 'rounded-lg border border-white/10 px-2.5 py-1.5 text-sm font-medium text-neutral-300 transition-colors hover:border-white/20 hover:text-neutral-100' : 'v2-pill gl'}
       >
         {cur.short}
       </button>

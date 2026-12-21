@@ -58,6 +58,8 @@ interface Props {
   // 点行首的品种（图标 + 名字）把图表切到该品种；不传则品种只是文字。
   // Clicking a row's symbol (logo + name) switches the chart to it; omitted = plain text.
   onSymbol?: (symbol: string) => void
+  // 2.0 经典版：分段页签 + 表头一行（样稿 .ch-dock）；专业版不传 / the 2.0 classic look; pro leaves it off
+  v2?: boolean
 }
 
 type Tab = 'positions' | 'orders' | 'history'
@@ -100,7 +102,7 @@ const FRESH_GRACE_MS = 3000
 // Sentinel busyId for the in-flight close-all (other values are p-<ticket> / o-<id>).
 const CLOSE_ALL_ID = 'close-all'
 
-function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, className = '', mt5Login = null, accountLabel = '', initialTab = 'positions', onSymbol }: Props) {
+function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, className = '', mt5Login = null, accountLabel = '', initialTab = 'positions', onSymbol, v2 = false }: Props) {
   const { t } = useTranslation()
   // 首帧持仓还没到时显示骨架而不是「暂无持仓」，见 live.tsx 的 positionsLoaded。
   // Skeleton rather than "no positions" until the first frame; see positionsLoaded.
@@ -240,6 +242,13 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
   )
   const pnlSum = positions.reduce((s, p) => s + p.profit, 0)
 
+  // 部分平仓的比例换成手数：按品种步长向下取整，不低于最小手数、不超过持仓量；100 % 就是整仓。
+  // A partial-close percentage as lots: floored to the symbol's step, at least the minimum lot, at most the size.
+  const pctLots = (p: Position, pct: number) => (pct >= 100 ? p.volume
+    : Math.min(p.volume, Math.max(minLot(p.symbol), snapLot(p.volume * pct / 100, p.symbol))))
+  // 带正负号的美元金额（− 用真减号）/ signed dollars with a true minus
+  const usd = (n: number) => `${n > 0.005 ? '+' : n < -0.005 ? '−' : ''}${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
   const toggleExpand = (p: Position) => {
     if (!p.ticket) return
     if (expanded === p.ticket) {
@@ -248,7 +257,10 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
     }
     setExpanded(p.ticket)
     const next = { vol: String(p.volume), sl: p.stopLoss ? String(p.stopLoss) : '', tp: p.takeProfit ? String(p.takeProfit) : '' }
-    setForm(next)
+    // 2.0 的管理行默认选「50%」（样稿 mgRow）；半仓不到最小手数时就是整仓。formInit 仍记整仓，
+    // 推送同步那段逻辑不受影响。/ 2.0 opens at 50 % (the sample's mgRow), or the whole size when half is
+    // under the minimum lot. formInit still records the full size, so the push sync is unaffected.
+    setForm(v2 ? { ...next, vol: String(pctLots(p, 50)) } : next)
     setFormInit(next)
   }
 
@@ -497,7 +509,10 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
     )
   }
 
-  const fmt = (n: number | null | undefined, digits: number) => (n == null ? EMPTY : n.toFixed(digits))
+  // 隔夜利息：正负号照盈亏的写法（− 用真减号），0 就写 0.00。/ Signed like P&L; zero reads 0.00.
+  const fmtSwap = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? EMPTY
+    : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+  const fmt = (n: number | null | undefined, digits: number) => (n == null ? EMPTY : v2 ? n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : n.toFixed(digits))
   const Cell = ({ k, v, tone, area }: { k: string; v: string; tone?: 'up' | 'down'; area: string }) => (
     <div className={area}>
       <div className="k">{k}</div>
@@ -506,28 +521,28 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
   )
 
   return (
-    <div className={`term-dock ${className}`}>
+    <div className={`term-dock${v2 ? ' dsh-dk' : ''} ${className}`}>
       <div className="term-dk-tabs">
         {/* 两个页签单独包一层 tablist：右边的浮动盈亏合计和「全部平仓」不是页签，ARIA 规定
             tablist 只能装 tab，按钮混在里面会被读屏当成页签组的一部分念。
             The two tabs get their own tablist: the P&L sum and close-all on the right are
             not tabs; ARIA lets a tablist own only tabs, and a button inside it is read as
             part of the tab group. */}
-        <div className="term-dk-tablist" role="tablist" onKeyDown={onRovingKeyDown}>
-          <button type="button" role="tab" aria-selected={tab === 'positions'} tabIndex={tab === 'positions' ? 0 : -1} className={`term-dk-tab ${tab === 'positions' ? 'on' : ''}`} onClick={() => setTab('positions')}>
+        <div className={`term-dk-tablist${v2 ? ' dsh-sgm dsh-sm' : ''}`} role="tablist" onKeyDown={onRovingKeyDown}>
+          <button type="button" role="tab" aria-selected={tab === 'positions'} aria-pressed={v2 ? tab === 'positions' : undefined} tabIndex={tab === 'positions' ? 0 : -1} className={`term-dk-tab ${tab === 'positions' ? 'on' : ''}`} onClick={() => setTab('positions')}>
             {t('charts.dock.positions')} <b>{positions.length}</b>
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'orders'} tabIndex={tab === 'orders' ? 0 : -1} className={`term-dk-tab ${tab === 'orders' ? 'on' : ''}`} onClick={() => setTab('orders')}>
+          <button type="button" role="tab" aria-selected={tab === 'orders'} aria-pressed={v2 ? tab === 'orders' : undefined} tabIndex={tab === 'orders' ? 0 : -1} className={`term-dk-tab ${tab === 'orders' ? 'on' : ''}`} onClick={() => setTab('orders')}>
             {t('charts.dock.orders')} <b>{pendingOrders.length + inFlight.length}</b>
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'history'} tabIndex={tab === 'history' ? 0 : -1} className={`term-dk-tab ${tab === 'history' ? 'on' : ''}`} onClick={() => setTab('history')}>
+          <button type="button" role="tab" aria-selected={tab === 'history'} aria-pressed={v2 ? tab === 'history' : undefined} tabIndex={tab === 'history' ? 0 : -1} className={`term-dk-tab ${tab === 'history' ? 'on' : ''}`} onClick={() => setTab('history')}>
             {t('charts.dock.history')}
           </button>
         </div>
         {tab !== 'history' && positions.length > 0 && (
           <span className="term-dk-sum">
             {t('charts.dock.colPnl')}
-            <b className={pnlSum >= 0 ? 'up' : 'down'}>{pnlSum >= 0 ? '+' : ''}{pnlSum.toFixed(2)}</b>
+            <b className={`num ${pnlSum >= 0 ? 'up' : 'down'}`}>{pnlSum >= 0 ? '+' : '−'}{v2 ? Math.abs(pnlSum).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.abs(pnlSum).toFixed(2)}</b>
           </span>
         )}
         {/* 全部平仓：只在持仓页签且有仓时出现。文案与订单页共用 orders.closeAll.*，
@@ -577,6 +592,20 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
             <>
             {(positionsUnavailable || hasStalePositions(positions)) && (
               <PositionsStaleBanner className="mx-3 my-2" />
+            )}
+            {v2 && (
+              // 表头（样稿的 .dk-t thead）；手机上每行是一张小卡，表头不显示
+              // Column heads (the sample's table head); hidden on phones where rows become cards
+              <div className="term-pr dsh-dk-th" aria-hidden="true">
+                <div className="term-pr-id">{t('chv2.dock.sym')}</div>
+                <div className="c-e">{t('charts.dock.colEntry')}</div>
+                <div className="c-c">{t('charts.dock.colCurrent')}</div>
+                <div className="c-sl">{t('charts.dock.colSl')}</div>
+                <div className="c-tp">{t('charts.dock.colTp')}</div>
+                <div className="c-sw">{t('charts.dock.colSwap')}</div>
+                <div className="term-pnl">{t('charts.dock.colPnl')}</div>
+                <div className="term-pa" />
+              </div>
             )}
             {positions.map((p, i) => {
               const d = digitsFor(p.symbol)
@@ -635,7 +664,10 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                     <Cell area="c-c" k={String(t('charts.dock.colCurrent'))} v={fmt(p.currentPrice, d)} />
                     <Cell area="c-sl" k={String(t('charts.dock.colSl'))} v={p.stopLoss ? fmt(p.stopLoss, d) : EMPTY} tone={p.stopLoss ? 'down' : undefined} />
                     <Cell area="c-tp" k={String(t('charts.dock.colTp'))} v={p.takeProfit ? fmt(p.takeProfit, d) : EMPTY} tone={p.takeProfit ? 'up' : undefined} />
-                    <div className={`term-pnl pnl ${up ? 'up' : 'down'}`}>{up ? '+' : ''}{p.profit.toFixed(2)}</div>
+                    {/* 隔夜利息只在 2.0 表格里（旧版网格没有这一列）；网关还没带这个数时显示破折号 /
+                        swap is a 2.0 column only; a dash until the gateway sends it */}
+                    {v2 && <Cell area="c-sw" k={String(t('charts.dock.colSwap'))} v={fmtSwap(p.swap)} />}
+                    <div className={`term-pnl pnl ${up ? 'up' : 'down'}`}>{up ? '+' : '−'}{v2 ? Math.abs(p.profit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.abs(p.profit).toFixed(2)}</div>
                     <div className="term-pa">
                       {isClosing ? (
                         <span className="term-closing" role="status"><i aria-hidden="true" />{t('charts.dock.closing')}</span>
@@ -651,7 +683,94 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                       )}
                     </div>
                   </div>
-                  {isOpen && (
+                  {isOpen && v2 && (() => {
+                    // 2.0 管理行（照样稿 mgRow）：先止损 / 止盈输入，后面是打到那里的盈亏估算，改了才能保存；再部分平仓 = 25 / 50 / 75 / 全部
+                    // 四颗 + 自己输入手数 + 平掉按钮（带这几手的浮动盈亏）。
+                    // 平仓照旧走确认队列，清掉已有止损止盈照旧先问。
+                    // The 2.0 manage row (the sample's mgRow): partial close as 25 / 50 / 75 / all chips plus a typed
+                    // lot size and a close button carrying those lots' floating P&L; SL / TP inputs with the P&L at
+                    // that level, saved only when changed. Closing still goes through the confirm queue, and
+                    // clearing an existing SL/TP still asks first.
+                    const entry = p.entryPrice ?? 0
+                    const cur = p.currentPrice ?? 0
+                    // 每 1 个价格单位的盈亏（整仓）：拿现在的浮盈反推，未计手续费与隔夜利息 /
+                    // P&L per price unit for the whole size, derived from the floating P&L (fees and swap aside)
+                    const perPx = entry > 0 && cur > 0 && Math.abs(cur - entry) > 1e-9 ? p.profit / (cur - entry) : null
+                    const at = (lv: number | null) => (perPx == null || lv == null || !(lv > 0) ? null : perPx * (lv - entry))
+                    const slAt = slBad ? null : at(slN)
+                    const tpAt = tpBad ? null : at(tpN)
+                    const unchanged = modSl === (p.stopLoss || 0) && modTp === (p.takeProfit || 0)
+                    const pctOn = (pct: number) => !volBad && Math.abs(volNum - pctLots(p, pct)) < 1e-9
+                    return (
+                      <div className="dsh-mg">
+                        {/* 止损止盈在前、部分平仓在后（12-21）/ SL·TP first, then partial close */}
+                        <div className="dsh-mg-p dsh-mg-sltp">
+                          <span className="dsh-mg-k dsh-mg-h">{t('charts.dock.mgSlTp')}</span>
+                          <label className={`dsh-mg-lv ${slBad ? 'bad' : ''}`}>
+                            <span className="dsh-mg-k">{t('charts.ticket.sl')}</span>
+                            <span className="dsh-mg-in">
+                              <input value={form.sl} inputMode="decimal" autoComplete="off" placeholder={String(t('charts.dock.mgNone'))}
+                                aria-label={String(t('charts.ticket.sl'))}
+                                onChange={(e) => setForm((f) => ({ ...f, sl: e.target.value.replace(/[^0-9.]/g, '') }))} />
+                            </span>
+                            <small className={`num ${slAt == null ? '' : slAt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{slAt == null ? '' : usd(slAt)}</small>
+                          </label>
+                          <label className={`dsh-mg-lv ${tpBad ? 'bad' : ''}`}>
+                            <span className="dsh-mg-k">{t('charts.ticket.tp')}</span>
+                            <span className="dsh-mg-in">
+                              <input value={form.tp} inputMode="decimal" autoComplete="off" placeholder={String(t('charts.dock.mgNone'))}
+                                aria-label={String(t('charts.ticket.tp'))}
+                                onChange={(e) => setForm((f) => ({ ...f, tp: e.target.value.replace(/[^0-9.]/g, '') }))} />
+                            </span>
+                            <small className={`num ${tpAt == null ? '' : tpAt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{tpAt == null ? '' : usd(tpAt)}</small>
+                          </label>
+                          <button
+                            type="button"
+                            className="dsh-mg-ok"
+                            disabled={busy || slBad || tpBad || unchanged}
+                            onClick={() => (wouldClear
+                              ? setPending({ kind: 'clearSlTp', position: p, sl: modSl, tp: modTp })
+                              : modifyPosition(p, modSl, modTp))}
+                          >
+                            {t('charts.dock.mgSave')}
+                          </button>
+                        </div>
+                        <div className="dsh-mg-p dsh-mg-part">
+                          <span className="dsh-mg-k">{t('charts.dock.mgPartial')}</span>
+                          <div className="dsh-mg-c" role="group" aria-label={String(t('charts.dock.mgPartial'))}>
+                            {[25, 50, 75, 100].map((pct) => (
+                              <button key={pct} type="button" aria-pressed={pctOn(pct)} disabled={busy}
+                                onClick={() => setForm((f) => ({ ...f, vol: String(pctLots(p, pct)) }))}>
+                                {pct === 100 ? t('charts.dock.mgAll') : `${pct}%`}
+                              </button>
+                            ))}
+                          </div>
+                          {/* 自己输入手数：失焦吸附到步长，范围 [最小手数, 持仓量] / typed lots: snapped on blur */}
+                          <label className={`dsh-mg-in dsh-mg-lots ${volBad ? 'bad' : ''}`} title={String(t('positions.lotStepHint', { step: pStep, min: pMinVol }))}>
+                            <input
+                              value={form.vol}
+                              inputMode="decimal"
+                              autoComplete="off"
+                              aria-label={String(t('charts.dock.mgLots', { max: p.volume }))}
+                              onFocus={(e) => e.currentTarget.select()}
+                              onBlur={() => setForm((f) => {
+                                const v = parseFloat(f.vol)
+                                if (!Number.isFinite(v) || v <= 0) return f
+                                return { ...f, vol: String(Math.min(p.volume, snapLot(v, p.symbol))) }
+                              })}
+                              onChange={(e) => setForm((f) => ({ ...f, vol: limitLotInput(e.target.value, p.symbol) }))}
+                            />
+                            <b aria-hidden="true">{t('charts.dock.mgUnit')}</b>
+                          </label>
+                          <button type="button" className="dsh-mg-go" disabled={busy || volBad} onClick={() => setPending({ kind: 'partial', position: p, volume: volNum })}>
+                            {volBad ? t('charts.dock.closeLots', { lots: '' }) : <>{t('charts.dock.closeLots', { lots: volNum })}<span className="num"> · {usd(p.profit * volNum / p.volume)}</span></>}
+                          </button>
+                        </div>
+                        {(slBad || tpBad) && <span className="dsh-mg-warn">{t('charts.dock.slTpWrong')}</span>}
+                      </div>
+                    )
+                  })()}
+                  {isOpen && !v2 && (
                     <div className="term-pr-x">
                       <div className="term-pr-xg">
                         <span className="term-pr-xk">{t('charts.dock.partialClose', { max: p.volume })}</span>

@@ -28,12 +28,13 @@ import { detectPushEnv, deviceNotifHint } from "../utils/pushEnv"
 import { useDeviceSubState } from "../utils/pushDeviceState"
 import { disableNotifications, enableNotifications, ENABLE_ERROR_KEYS, NotifEnableError } from "../utils/notifications"
 import { useBackToClose } from "../utils/useBackToClose"
-import { usePopoverEscape } from "../utils/usePopoverEscape"
 import { getSharedNotifPrefs, invalidateSharedNotifPrefs, updateSharedNotifPrefs } from "../utils/notifPrefsShared"
-import Switch from "./Switch"
-import { FestivalEmptyMini, FestivalTopper } from "../festival/FestivalDecor"
+import Switch from "./lq/LqSwitch"
+import { FestivalEmptyMini } from "../festival/FestivalDecor"
 import { onRovingKeyDown } from "../utils/rovingTabs"
 import ConfirmModal from "./ConfirmModal"
+import { ShellIc } from "./dash2/Shell"
+import { GrowBody, useGrow } from "./dash2/Grow"
 
 type Status = "off" | "on" | "attention"
 // 面板分「消息 / 公告」两页，每页可见约 3 条，其余在列表里下滑（.nb-list 限高）。
@@ -58,7 +59,16 @@ export default function NotificationBell() {
   // 后台内容只存中英两份：非中文界面一律取英文 / zh + en only: non-zh UIs read en
   const isZh = !!i18n.language?.startsWith("zh")
   const { announcementTick, notificationTick } = useLive()
-  const [open, setOpen] = useState(false)
+  // 面板从铃铛里长出来（样稿 v4.js bellPop：LQ.pop，宽 348、圆角 28、右上角贴着铃铛）。
+  // 点外面、Esc、划返回由 useGrow / 引擎处理；清空确认框开着时拦住关闭（guard）——
+  // 确认框打开时引擎会把别的面板收起来，Esc、点确认框也不能把面板带走。
+  // The panel grows out of the bell (the sample bellPop: LQ.pop, 348 wide, radius 28, top-right on the bell).
+  // Outside click, Escape and back are handled by useGrow / the engine; while the clear-confirm is up the
+  // guard keeps the panel open (the engine would otherwise close other panels when the confirm opens).
+  const confirmUp = useRef(false)
+  const g = useGrow({ label: t("notifPanel.title"), cls: "v2-pp-lq", radius: 28, width: 348, anchor: () => "tr", from: "glass", guard: () => !confirmUp.current })
+  const open = g.open
+  const setOpen = (v: boolean | ((was: boolean) => boolean)) => g.setOpen(typeof v === "function" ? v(g.open) : v)
   const [tab, setTab] = useState<Tab>("messages")
   // 弹层不是全屏遮罩，理论上打开时还能点穿到别的导航链接——useBackToClose
   // 内部已经对"打开期间发生了别的真实导航"这种情况做了防护（不会误把那次
@@ -67,7 +77,6 @@ export default function NotificationBell() {
   // still be clicked while it's open — useBackToClose already guards against
   // "a real navigation happened while open", so swiping back closes the panel
   // first rather than leaving the page.
-  useBackToClose(open, () => setOpen(false))
   const [enabled, setEnabled] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -88,10 +97,9 @@ export default function NotificationBell() {
   // 一键已读 / 清空失败回滚时的一行说明。/ One-line note when mark-all-read / clear rolls back.
   const [actionErr, setActionErr] = useState<string | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
+  confirmUp.current = confirmClear
   const [readingAll, setReadingAll] = useState(false)
   const [clearing, setClearing] = useState(false)
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  const btnRef = useRef<HTMLButtonElement | null>(null)
 
   // 共享读取：挂载时与 Layout / NotifDeviceBanner 的同一请求合并（utils/notifPrefsShared）。
   // Shared read, deduped with Layout's and NotifDeviceBanner's on mount.
@@ -177,29 +185,9 @@ export default function NotificationBell() {
     }
   }, [open])
 
-  // 面板打开时：点击外部关闭 / close on outside click while the panel is open
-  // 清空确认框开着时不挂这个监听：确认框 portal 在 body 上，点它会被当成「点了外部」把面板关掉。
-  // Not while the clear-confirm dialog is up: it is portalled to body, so tapping it would
-  // count as an outside click and close the panel.
-  useEffect(() => {
-    if (!open || confirmClear) return
-    const onClick = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener("mousedown", onClick)
-    return () => document.removeEventListener("mousedown", onClick)
-  }, [open, confirmClear])
   // 手机划返回先关确认框，再关面板（openStack 后开的先关，见 useBackToClose）。
   // A back swipe closes the confirm first, then the panel (see useBackToClose's openStack).
   useBackToClose(confirmClear, () => setConfirmClear(false))
-  // Esc 收起并把焦点还给铃铛（见 utils/usePopoverEscape）。确认框开着时让开：这个监听在捕获阶段
-  // 并拦下事件，不让开的话 Esc 会关掉面板、确认框却留在屏幕上；让开后 Esc 由确认框自己的
-  // useDialogA11y 处理，先关确认框，再按一次才关面板。
-  // Escape closes and refocuses the bell (see utils/usePopoverEscape). Stands aside while the
-  // confirm is up: this listener runs in the capture phase and stops the event, so it would
-  // close the panel and leave the confirm on screen; the confirm's own useDialogA11y handles
-  // that Escape, and the next one closes the panel.
-  usePopoverEscape(open && !confirmClear, () => setOpen(false), btnRef, rootRef)
 
   const env = detectPushEnv()
   const deviceState = useDeviceSubState()
@@ -343,9 +331,9 @@ export default function NotificationBell() {
   const totalUnread = unread + feedUnread
 
   return (
-    <div ref={rootRef} className="nb">
+    <div className="nb">
       <button
-        ref={btnRef}
+        ref={g.btn}
         type="button"
         onClick={() => setOpen((v) => !v)}
         // 有未读时名字里带上数量：aria-label 会整个替换按钮内容，下面那个数字读屏念不到。
@@ -354,22 +342,21 @@ export default function NotificationBell() {
         aria-label={totalUnread > 0 ? t("notifPanel.bellLabel", { n: totalUnread }) : t("notifPanel.title")}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`nb-btn ${status}${open ? " open" : ""}`}
+        className={`nb-btn gl ${status}${open ? " open" : ""}`}
+        data-fx-a="bell"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-        </svg>
+        {/* 2.0：样稿的铃铛；有未读时一颗紫色小圆点（数量在 aria-label 和面板标题里）。
+            2.0: the sample's bell; unread shows a violet dot (the count is in the label and the panel head). */}
+        <ShellIc n="bell" />
         {totalUnread > 0 ? (
-          <span className="nb-count num" aria-hidden="true">{totalUnread > 9 ? "9+" : totalUnread}</span>
+          <i className="v2-badge-dot" aria-hidden="true" />
         ) : (
           status !== "off" && <i className="nb-dot" aria-hidden="true" />
         )}
-        <FestivalTopper kind="mini" />
       </button>
 
-      {open && (
-        <div className="nb-panel" role="dialog" aria-label={t("notifPanel.title")}>
+      <GrowBody g={g}>
+        <div className="nb-lqp v2-pp">
           <div className="nb-head">
             <h3>{t("notifPanel.title")}</h3>
             {totalUnread > 0 && (
@@ -383,6 +370,9 @@ export default function NotificationBell() {
                 {t("notifPanel.markAllRead")}
               </button>
             )}
+            <button type="button" className="v2-pp-x nb-x" onClick={() => setOpen(false)} aria-label={t("common.close")}>
+              <ShellIc n="x" />
+            </button>
           </div>
           {actionErr && <p className="nb-act-err" role="alert">{actionErr}</p>}
 
@@ -543,7 +533,7 @@ export default function NotificationBell() {
             {note && !deviceHint && <p className="warn">{note}</p>}
           </section>
         </div>
-      )}
+      </GrowBody>
       {confirmClear && (
         <ConfirmModal
           title={t("notifPanel.clearTitle")}

@@ -21,8 +21,8 @@ export const PUBLIC_PAGES: PageDef[] = [
     id: 'home',
     path: { zh: '/', en: '/en' },
     title: {
-      zh: 'Signal Lab · 信号实验室 · 从进阶到加冕 · by PRISMX',
-      en: 'Signal Lab · Trading Signals & Trader Ranks · by PRISMX',
+      zh: 'Signal Lab · 信号实验室 · 一条信号，从发出到平仓',
+      en: 'Signal Lab · One signal, from call to close',
     },
     description: {
       zh: '聚合智能信号、数据复盘与竞技排位于一体的交易员赋能平台。每一笔经平台下的实盘单，都在为你的等级、勋章和名次记账。资金始终在你自己的券商账户。',

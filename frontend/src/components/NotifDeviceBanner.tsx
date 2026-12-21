@@ -99,35 +99,34 @@ export default function NotifDeviceBanner() {
   // to sit beside the text, folding Chinese into 7 lines and Vietnamese into one
   // word per line.
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-panel border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text-2)]">
-      <div className="flex min-w-0 flex-[1_1_100%] items-start gap-2 sm:flex-[1_1_0%]">
-        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-warn" />
-        <span className="leading-relaxed">
+    // 2.0：仪表盘提示位里的一张平底卡（v2-r-bits.css 的 .v2b-bar.v2b-tile），琥珀圆点；「在这台设备上开启」是主操作（紫）。
+    // 2.0: a flat tile in the dashboard hint stack with an amber dot; "enable here" is the main action (violet).
+    <div className="v2b-bar v2b-tile v2b-warn">
+      <i className="v2b-dot" aria-hidden="true" />
+      <div className="v2b-bar-tx">
+        <span className="v2b-bar-ink">
           {t(deviceHint?.key ?? PUSH_ENV_HINT_KEYS[env] ?? "account.notifUnsupported")}
         </span>
       </div>
-      <div className="flex shrink-0 items-center gap-2 pl-3.5 sm:pl-0">
+      <div className="v2b-bar-act">
         {deviceHint?.action && (
           <button
             type="button"
             onClick={onFix}
             disabled={busy}
-            className="rounded-lg bg-[var(--purple)] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[var(--purple-vivid)] disabled:opacity-50"
+            className="v2b-btn v2b-btn-p"
           >
             {t(deviceHint.action === "enable" ? "account.notifEnableHere" : "account.notifRetryHere")}
           </button>
         )}
-        <Link
-          to="/account#notifications"
-          className="rounded-lg bg-[var(--nest)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition hover:bg-[var(--nest-hi)]"
-        >
+        <Link to="/account#notifications" className="v2b-btn">
           {t("notifPanel.fullSettings")}
         </Link>
         <button
           type="button"
           onClick={onDismiss}
           aria-label={t("common.close")}
-          className="ml-1 text-[var(--text-3)] hover:text-[var(--text)]"
+          className="v2b-x hit-40"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
             <path d="M18 6L6 18M6 6l12 12" />

@@ -67,34 +67,31 @@ export default function OnboardingCard() {
     { title: t('onboarding.s3Title'), desc: t('onboarding.s3Desc') },
   ]
 
-  const ctaClass =
-    'mt-2 inline-block rounded-lg border border-prism-500/40 bg-prism-600/15 px-2.5 py-1 text-xs font-medium text-prism-200 transition hover:bg-prism-600/25'
-
+  // 2.0（v2-r-bits.css 的 .v2b-onb）：一张仪表盘同款的平底圆角卡；「连接 MT5」是主操作（紫），开户链接是次要钮。
+  // 2.0: a dashboard-style flat tile; "Connect MT5" is the main action (violet), the signup link is secondary.
   return (
-    <section className="glass mb-5 border-prism-500/20 bg-prism-600/[0.06] p-5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="font-display text-base font-semibold text-neutral-100">
-          {t('onboarding.title')}
-        </h3>
-        <p className="text-xs text-neutral-400">{t('onboarding.subtitle')}</p>
+    <section className="v2b-onb">
+      <div className="v2b-onb-h">
+        <h3>{t('onboarding.title')}</h3>
+        <p>{t('onboarding.subtitle')}</p>
       </div>
 
-      <ol className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
+      <ol className="v2b-onb-steps">
         {steps.map((s, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-prism-500/40 bg-prism-600/15 font-mono text-xs font-semibold text-prism-200">
+          <li key={i}>
+            <span className="v2b-onb-n num" aria-hidden="true">
               {i + 1}
             </span>
             <div className="min-w-0">
-              <span className="block text-sm font-medium text-neutral-100">{s.title}</span>
-              <span className="mt-1 block text-xs leading-relaxed text-neutral-400">{s.desc}</span>
+              <b>{s.title}</b>
+              <p>{s.desc}</p>
               {s.href && (
-                <a href={s.href} target="_blank" rel="noopener noreferrer nofollow sponsored" className={ctaClass}>
+                <a href={s.href} target="_blank" rel="noopener noreferrer nofollow sponsored" className="v2b-btn">
                   {s.cta} →
                 </a>
               )}
               {s.to && (
-                <Link to={s.to} className={ctaClass}>
+                <Link to={s.to} className="v2b-btn v2b-btn-p">
                   {s.cta} →
                 </Link>
               )}
@@ -107,9 +104,9 @@ export default function OnboardingCard() {
           The bridge keeps one line for non-partner-broker users, but no longer
           occupies a numbered step. */}
       {BRIDGE_OPEN && (
-      <p className="mt-4 border-t border-white/10 pt-3 text-xs leading-relaxed text-neutral-500">
+      <p className="v2b-onb-ft">
         {t('onboarding.bridgeNote', { name: brokerName })}{' '}
-        <Link to="/download" className="text-prism-300 underline-offset-2 transition hover:underline">
+        <Link to="/download">
           {t('onboarding.bridgeCta')} →
         </Link>
       </p>

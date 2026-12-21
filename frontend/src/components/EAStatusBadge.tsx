@@ -16,9 +16,7 @@ export default function EAStatusBadge() {
   // era's "every card gets a blur" habit; removed.
   return (
     <div
-      className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-sm sm:px-3 ${
-        online ? 'border-up/40 bg-up/10 text-up' : 'border-white/10 text-neutral-400'
-      }`}
+      className={`v2-pill gl ${online ? '' : 'text-neutral-400'}`}
       title={online ? t('connStatus.online') : t('connStatus.offline')}
     >
       {/* 在线实心绿点、离线空心圈：窄屏上只剩这个点，形状不同才不靠红绿区分。

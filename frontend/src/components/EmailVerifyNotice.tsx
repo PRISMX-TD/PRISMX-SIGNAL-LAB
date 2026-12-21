@@ -67,7 +67,9 @@ function useResend() {
 // 成功后刷新登录态，提示条与各处「先验证」引导随之消失。
 // 6-digit code entry: digits only, paste-friendly, auto-submits at 6 digits;
 // on success refreshes the session so every "verify first" prompt disappears.
-function CodeForm() {
+// v2：2.0 的样式（v2-r-bits.css），顶部那条和行内那一种都用。
+// v2: the 2.0 glass-strip styling (v2-r-bits.css); used by the top banner and the inline variant.
+function CodeForm({ v2 = false }: { v2?: boolean }) {
   const { t } = useTranslation()
   const { refreshUser } = useAuth()
   const [code, setCode] = useState('')
@@ -95,7 +97,7 @@ function CodeForm() {
 
   return (
     <form
-      className="flex flex-wrap items-center gap-2"
+      className={v2 ? 'v2b-form' : 'flex flex-wrap items-center gap-2'}
       onSubmit={(e) => {
         e.preventDefault()
         submit(code)
@@ -113,16 +115,28 @@ function CodeForm() {
         placeholder={t('emailVerify.codePlaceholder')}
         aria-label={t('emailVerify.codePlaceholder')}
         disabled={busy}
-        className="w-32 rounded-lg border border-warn/30 bg-black/20 px-2.5 py-1 font-mono tracking-[0.3em] text-neutral-100 placeholder:tracking-normal placeholder:text-neutral-500 focus:border-warn/60 focus:outline-none"
+        className={
+          v2
+            ? 'v2b-code'
+            : 'w-32 rounded-lg border border-warn/30 bg-black/20 px-2.5 py-1 font-mono tracking-[0.3em] text-neutral-100 placeholder:tracking-normal placeholder:text-neutral-500 focus:border-warn/60 focus:outline-none'
+        }
       />
       <button
         type="submit"
         disabled={busy || code.length !== 6}
-        className="rounded-lg bg-warn px-2.5 py-1 font-semibold text-black transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className={
+          v2
+            ? 'v2b-btn v2b-btn-p'
+            : 'rounded-lg bg-warn px-2.5 py-1 font-semibold text-black transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+        }
       >
         {busy ? t('emailVerify.codeChecking') : t('emailVerify.codeSubmit')}
       </button>
-      {msg && <span className={msg.ok ? 'text-up' : 'text-down'} aria-live="polite">{msg.text}</span>}
+      {msg && (
+        <span className={v2 ? `v2b-msg${msg.ok ? '' : ' v2b-bad'}` : msg.ok ? 'text-up' : 'text-down'} aria-live="polite">
+          {msg.text}
+        </span>
+      )}
     </form>
   )
 }
@@ -151,22 +165,19 @@ export function EmailVerifyBanner() {
   if (!unverified) return null
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-warn/30 bg-warn/10 px-4 py-2.5 text-xs text-warn">
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn" />
-        <span className="font-semibold">{t('emailVerify.bannerTitle')}</span>
-        <span className="min-w-0 break-words leading-relaxed opacity-80">
-          {t('emailVerify.bannerBody', { email: user?.email ?? '' })}
-        </span>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <CodeForm />
-          {msg && <span className={msg.ok ? 'text-up' : 'text-down'} aria-live="polite">{msg.text}</span>}
-          <button
-            type="button"
-            onClick={resend}
-            disabled={disabled}
-            className="rounded-lg bg-warn/20 px-2.5 py-1 font-semibold text-warn transition hover:bg-warn/30 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+    <div className="v2-wrap pt-4">
+      {/* 2.0 玻璃条（v2-r-bits.css）：琥珀圆点说明「还差一步」，填码提交是主操作（紫），重新发送是次要钮。
+          2.0 glass strip: the amber dot marks the unfinished step; submitting the code is the main action. */}
+      <div className="v2b-bar v2b-warn">
+        <i className="v2b-dot" aria-hidden="true" />
+        <div className="v2b-bar-tx">
+          <b>{t('emailVerify.bannerTitle')}</b>
+          <span>{t('emailVerify.bannerBody', { email: user?.email ?? '' })}</span>
+        </div>
+        <div className="v2b-bar-act">
+          <CodeForm v2 />
+          {msg && <span className={`v2b-msg${msg.ok ? '' : ' v2b-bad'}`} aria-live="polite">{msg.text}</span>}
+          <button type="button" onClick={resend} disabled={disabled} className="v2b-btn">
             {label}
           </button>
         </div>
@@ -181,25 +192,23 @@ export function EmailVerifyInline({ reason, className = '' }: { reason: 'bind' |
   const { user } = useAuth()
   const { resend, msg, label, disabled } = useResend()
 
+  // 2.0（v2-r-bits.css 的 .v2r-ev）：和顶部那条同一套零件——琥珀圆点说明「还差一步」，填码提交是主操作（紫），
+  // 重新发送是次要钮；不画底色框，放在卡片里也不会卡套卡。
+  // 2.0 (.v2r-ev in v2-r-bits.css): the same parts as the top strip — amber dot for the unfinished step, the code
+  // submit as the main action, resend as the secondary button; a soft wash instead of a boxed panel.
   return (
-    <div className={`rounded-panel border border-warn/30 bg-warn/10 px-4 py-3 text-xs leading-relaxed text-warn ${className}`}>
-      <p className="font-semibold">
-        {reason === 'bind' ? t('emailVerify.inlineBind') : t('emailVerify.inlineTrial')}
-      </p>
-      <p className="mt-1 break-words opacity-80">{t('emailVerify.inlineBody', { email: user?.email ?? '' })}</p>
-      <div className="mt-2.5">
-        <CodeForm />
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={resend}
-          disabled={disabled}
-          className="rounded-lg bg-warn/20 px-2.5 py-1 font-semibold text-warn transition hover:bg-warn/30 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {label}
-        </button>
-        {msg && <span className={msg.ok ? 'text-up' : 'text-down'} aria-live="polite">{msg.text}</span>}
+    <div className={`v2r-ev${className ? ' ' + className : ''}`}>
+      <i className="v2b-dot" aria-hidden="true" />
+      <div className="v2r-ev-tx">
+        <b>{reason === 'bind' ? t('emailVerify.inlineBind') : t('emailVerify.inlineTrial')}</b>
+        <p>{t('emailVerify.inlineBody', { email: user?.email ?? '' })}</p>
+        <div className="v2r-ev-act">
+          <CodeForm v2 />
+          <button type="button" onClick={resend} disabled={disabled} className="v2b-btn">
+            {label}
+          </button>
+          {msg && <span className={`v2b-msg${msg.ok ? '' : ' v2b-bad'}`} aria-live="polite">{msg.text}</span>}
+        </div>
       </div>
     </div>
   )

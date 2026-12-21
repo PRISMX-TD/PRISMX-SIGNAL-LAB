@@ -1,0 +1,199 @@
+/* 液态玻璃材质与控件：样稿 liquid.css 移植（版本四「浮层」），配合 src/lib/liquid/liquid.js
+   Liquid-glass material and controls, ported from the sample. */
+/* ══════════════════════════════════════════════════════════════════════════
+   液态玻璃 · 第三轮的材质与控件样式（配合 liquid.js，版本四用）
+
+   一块玻璃 = 三层：
+     .lq-b  玻璃体：把背后的画面轻微柔化、折射、提饱和，再压一层很淡的色
+     .lq-s  高光：边缘一圈亮线（左上最亮、右下有回声，跟着光源走）、内侧的厚度感、按下时落点的光
+     内容   照常写在 .lq 里面
+   控件的规矩：平时是实心的（不跑滤镜），按住才浮起来变成透镜。
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --lq-a: 0deg;                                   /* 光源偏转（角度），liquid.js 跟着鼠标、滚动、手机倾斜更新 */
+  --lq-x: 0;                                      /* 同一个量换算成「亮点沿上边缘挪了百分之几」 */
+  --lq-tint: rgba(255, 255, 255, 0.07);           /* 玻璃本身的颜色 */
+  --lq-solid: #17171c;                            /* 连模糊都不支持的旧内核用的实色 */
+  --lq-blur: 8px;
+  --lq-sat: 1.7;
+  --lq-dim: 0.78;                                 /* 背后的画面压暗多少，保证玻璃上的字读得清 */
+  --lq-rim: 0.56;                                 /* 边缘高光的强度 */
+  --lq-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+/* 最外面那一圈半个像素的深色线：玻璃压在浅色内容上时，边界依然利落 */
+.lq { isolation: isolate; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--lq-shadow); }
+:where(.lq) { position: relative; }   /* 不抢元素自己的定位方式（固定、绝对定位的玻璃件照旧） */
+.lq > .lq-b, .lq > .lq-s { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none; z-index: -1; }
+.lq > .lq-b { background: var(--lq-solid); }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .lq > .lq-b {
+    background: var(--lq-tint);
+    -webkit-backdrop-filter: blur(var(--lq-blur)) saturate(var(--lq-sat)) brightness(var(--lq-dim));
+    backdrop-filter: blur(var(--lq-blur)) saturate(var(--lq-sat)) brightness(var(--lq-dim));
+  }
+}
+
+/* 边缘高光：一团亮在上边缘偏左，一团稍暗的回声在下边缘偏右，其余是很淡的一整圈。
+   位置按宽度的百分比算，所以长条、圆钮、大面板上都落在「左上角 / 右下角」；--lq-x 一变，两团光就沿着边反向挪动 */
+.lq > .lq-s::before {
+  content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; padding: 1.2px;
+  background:
+    radial-gradient(62% 150% at calc(24% + var(--lq-x) * 1%) 0%, rgba(255, 255, 255, var(--lq-rim)) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(54% 150% at calc(76% - var(--lq-x) * 1%) 100%, rgba(255, 255, 255, calc(var(--lq-rim) * 0.62)) 0%, rgba(255, 255, 255, 0) 70%),
+    rgba(255, 255, 255, calc(var(--lq-rim) * 0.16));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* 厚度感：贴着边的一圈内发光，上沿亮一点、下沿暗一点 */
+.lq > .lq-s { box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.18), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.07), inset 0 0 12px rgba(255, 255, 255, 0.04); }
+/* 落点光：指针 / 手指所在的位置泛起的一团光，平时不画 */
+.lq > .lq-s::after {
+  content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit;
+  background: radial-gradient(var(--lq-glow, 130px) circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 72%) no-repeat;
+  background-size: 0 0;
+}
+
+/* 能按的玻璃：悬停时落点微亮，按下时更亮。鼓起、拉伸、回弹由 liquid.js 的弹簧来做（不是 CSS 过渡） */
+.lq[data-lq-live] { --lq-glow: 130px; }
+.lq[data-lq-live] > .lq-s { overflow: hidden; }
+.lq[data-lq-live] > .lq-s::after { background-size: 100% 100%; opacity: 0.001; transition: opacity 0.5s ease-out; }
+@media (hover: hover) { .lq[data-lq-live]:hover > .lq-s::after { opacity: 0.5; } }
+.lq[data-lq-live].is-press > .lq-s::after { opacity: 1; transition-duration: 0.08s; }
+[data-lq-live] { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+
+/* 上了色的玻璃（主要动作）：颜色溶在玻璃里，上半截有一层反光 */
+.lq[data-lq-tone="violet"] { --lq-tint: rgba(92, 40, 240, 0.8); --lq-dim: 1; --lq-rim: 0.7; --lq-solid: #5a22ee; --lq-shadow: 0 10px 30px rgba(70, 30, 200, 0.34), 0 2px 8px rgba(0, 0, 0, 0.3); }
+.lq[data-lq-tone="violet"] > .lq-b { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 52%); background-color: var(--lq-tint); }
+
+/* 压在别的玻璃上、或压在不透明内容上的小件：不必折射（背后没东西可折），只留一层色和高光。苹果的说法是「玻璃上面不再叠玻璃」 */
+.lq[data-lq-refract="0"] { --lq-tint: rgba(255, 255, 255, 0.12); --lq-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+.lq[data-lq-refract="0"] > .lq-b { -webkit-backdrop-filter: none; backdrop-filter: none; transition: background-color 0.3s linear; }
+.lq[data-lq-refract="0"][data-lq-tone="violet"] { --lq-tint: rgb(92, 40, 240); --lq-shadow: 0 10px 26px rgba(70, 30, 200, 0.3); }
+
+/* 各类玻璃件的默认手感：导航、按钮这类浮层只做很轻的柔化——背后的内容要认得出形状，边缘的弯折才看得见 */
+.lq[data-lq="bar"] { --lq-blur: 3.5px; --lq-dim: 0.68; }
+.lq[data-lq="pill"] { --lq-blur: 3px; --lq-dim: 0.7; }
+.lq[data-lq="tip"] { --lq-blur: 2.5px; --lq-dim: 0.6; --lq-tint: rgba(48, 48, 60, 0.4); --lq-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
+.lq[data-lq="panel"] { --lq-blur: 20px; --lq-dim: 0.6; --lq-tint: rgba(26, 26, 33, 0.56); --lq-rim: 0.62; }
+.lq[data-lq="knob"], .lq[data-lq="nub"] { --lq-blur: 0px; --lq-dim: 1.05; --lq-sat: 1.3; --lq-tint: rgba(255, 255, 255, 0.05); --lq-rim: 0.9; }
+/* 不支持折射的浏览器：清玻璃没有了边缘的弯折就只是一块透明片，改成磨砂的 */
+html.lq-flat .lq[data-lq="bar"], html.lq-flat .lq[data-lq="pill"], html.lq-flat .lq[data-lq="tip"] { --lq-blur: 18px; --lq-dim: 0.62; }
+
+/* ───────── 透镜选中块 ───────── */
+:where(.lq-track) { position: relative; }
+.lq-track { touch-action: pan-y; }
+.lq-track > *:not(.lq-thumb):not(.lq-b):not(.lq-s) { position: relative; z-index: 1; -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
+.lq-thumb { position: absolute; left: 0; top: 0; z-index: 0; display: block; border-radius: 999px; pointer-events: none; will-change: transform, width; transform-origin: 50% 50%;
+  --lq-tint: rgba(255, 255, 255, 0.12); --lq-blur: 0px; --lq-dim: 1; --lq-sat: 1.1; --lq-rim: 0.5; --lq-shadow: 0 0 0 0 rgba(0, 0, 0, 0); transition: opacity 0.2s linear; }
+.lq-thumb > .lq-b { transition: background-color 0.24s linear; }
+/* 停稳时只是一块浅色底，躺在文字下面，不跑滤镜；滑动 / 按住时浮到文字上面，变成一颗透明的透镜 */
+.lq-thumb:not(.is-up) > .lq-b { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.lq-thumb.is-up { z-index: 2; --lq-tint: rgba(255, 255, 255, 0.03); --lq-blur: 0px; --lq-rim: 0.95; --lq-shadow: 0 10px 24px rgba(0, 0, 0, 0.38); }   /* 一点都不糊：实测哪怕半个像素的模糊，叠上放大之后字就发虚了 */
+.lq-thumb.is-up > .lq-s { box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.34), inset 0 -7px 10px -7px rgba(0, 0, 0, 0.34), inset 0 5px 9px -5px rgba(255, 255, 255, 0.22); }
+/* 落下的那一下，边缘亮一圈 */
+@keyframes lq-land { 0% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 0 16px rgba(255, 255, 255, 0.26); } 100% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0), inset 0 0 16px rgba(255, 255, 255, 0); } }
+.lq-thumb.is-land:not(.is-up) > .lq-s { animation: lq-land 0.55s ease-out; }
+
+/* ───────── 开关 ───────── */
+.lq-switch { position: relative; display: inline-block; flex: none; width: 60px; height: 30px; border-radius: 999px; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; --p: 0; }
+.lq-sw-track { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; overflow: hidden; background: rgba(255, 255, 255, 0.17); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3); }
+.lq-sw-track::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #6a3df5; opacity: var(--p); }
+.lq-sw-thumb, .lq-sl-thumb { position: absolute; display: block; border-radius: 999px; will-change: transform; --solid: 1; --lq-shadow: 0 2px 6px rgba(0, 0, 0, 0.32); }
+.lq-sw-thumb { left: 2px; top: 2px; width: 36px; height: 26px; }
+/* 实心的白：按住时褪掉，底下的东西从透镜里透出来 */
+.lq-sw-thumb::before, .lq-sl-thumb::before { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; background: #fff; opacity: var(--solid); z-index: -1; }
+.lq-sw-thumb:not(.is-up) > .lq-b, .lq-sl-thumb:not(.is-up) > .lq-b { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.lq-sw-thumb.is-up, .lq-sl-thumb.is-up { --lq-shadow: 0 8px 18px rgba(0, 0, 0, 0.42); }
+.lq-sw-thumb.is-up > .lq-s, .lq-sl-thumb.is-up > .lq-s { box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.4), inset 0 -5px 8px -5px rgba(0, 0, 0, 0.3), inset 0 4px 7px -4px rgba(255, 255, 255, 0.26); }
+
+/* ───────── 滑杆 ───────── */
+.lq-slider { position: relative; display: block; height: 32px; border-radius: 16px; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.lq-sl-track { position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.15); }
+.lq-sl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #7c62ff; }
+.lq-sl-thumb { left: 0; top: 50%; width: 38px; height: 24px; margin-top: -12px; }
+
+/* ───────── 滑动确认 ───────── */
+.lq-confirm { position: relative; display: block; height: 58px; border-radius: 999px; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; --f: 0; --x: 0px; }
+.lq-confirm:active { cursor: grabbing; }
+.lq-cf-well { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.26); }
+.lq-cf-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--x) + 58px); border-radius: 999px; background: linear-gradient(90deg, rgba(106, 61, 245, 0.16), rgba(106, 61, 245, 0.62)); }
+.lq-cf-text { position: relative; padding-left: 46px; font-size: 15px; color: rgba(255, 255, 255, 0.74); opacity: calc(1 - var(--f) * 1.5); }
+.lq-cf-knob { position: absolute; left: 4px; top: 4px; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; color: #fff; will-change: transform; }
+.lq-cf-knob > .lq-b { transition: background-color 0.2s linear; }
+.lq-cf-knob:not(.is-up) { --lq-tint: rgb(92, 40, 240); }   /* 平时是实心的一颗紫钮，不跑滤镜 */
+.lq-cf-knob:not(.is-up) > .lq-b { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.lq-cf-knob.is-up { --lq-tint: rgba(92, 40, 240, 0.58); }   /* 按住时颜色变淡：经过的字从它里面透出来、被放大 */
+.lq-cf-knob .ok, .lq-confirm.is-done .lq-cf-knob .go { display: none; }
+.lq-confirm.is-done .lq-cf-knob .ok { display: block; }
+.lq-confirm.is-done { cursor: default; }
+
+/* ───────── 从触发它的那块玻璃里长出来的面板 ───────── */
+.lq-pop { position: fixed; left: 0; top: 0; z-index: 70; overflow: hidden; overflow: clip; outline: none; color: #f5f5f7; }   /* clip：只裁切、不变成可滚动的容器（不然浏览器为了露出焦点会把里面的东西滚偏） */
+.lq-pop-in { position: absolute; left: 0; top: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.lq-pop-in::-webkit-scrollbar { display: none; }
+.lq-pop-ghost { position: absolute; left: 0; top: 0; display: grid; place-items: center; pointer-events: none; white-space: nowrap; }
+.lq-pop.is-closing { pointer-events: none; }
+.lq-scrim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 60; background: rgba(0, 0, 0, 0.5); opacity: 0; visibility: hidden; transition: opacity 0.3s linear, visibility 0s 0.3s; }
+.lq-scrim.on { opacity: 1; visibility: visible; transition: opacity 0.3s linear, visibility 0s; }
+[data-pop-grab] { -webkit-user-select: none; user-select: none; }   /* 用鼠标拖的时候不要把字选中 */
+
+/* 玻璃体的取样范围比可见形状大一圈（见 liquid.js），那一圈看不见，但别让它把页面撑出横向滚动 */
+html.lq-refract { overflow-x: hidden; }
+html.lq-refract body { overflow-x: clip; }
+
+
+/* ───────── 接进产品：旧的静态玻璃 .gl 被引擎接管后，底色和亮边交给 .lq-b / .lq-s 画，自己不再画一遍 ─────────
+   Product glue: once the engine claims a static .gl element, .lq-b / .lq-s draw it instead. */
+.gl.lq { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.gl.lq::before, .gl.lq::after { content: none !important; }
+/* 主要动作的紫色交给玻璃画 / the violet of the main action is drawn by the glass */
+.lq[data-lq-tone="violet"].dsh-btn, .lq[data-lq-tone="violet"].dsh-gs-go { background: transparent !important; }
+/* 透镜接管选中块之后，原来画在选中项上的底色拿掉，免得一块玻璃叠两层 / drop the old selected fill under a lens */
+.lq-track > [aria-pressed="true"], .lq-track > [aria-checked="true"], .lq-track > [aria-selected="true"], .lq-track > [aria-current],
+.lq-track > .on, .lq-track > .is-on, .lq-track .v2-more-anchor > button.on { background: transparent !important; box-shadow: none !important; }
+.lq-track > [aria-pressed="true"]::before, .lq-track > [aria-pressed="true"]::after,
+.lq-track > [aria-selected="true"]::before, .lq-track > [aria-selected="true"]::after { content: none !important; }
+/* 手机买卖条的两颗钮做成玻璃后，原来的半透明底交给玻璃画 / the trade bar buttons' own fill is drawn by the glass */
+.dsh-ch-tbar button.lq { background: transparent !important; }
+
+/* ───────── 产品的开关、滑杆（src/components/lq/LqSwitch、LqSlider）─────────
+   Product switch / slider wrappers. */
+.lq-switch { padding: 0; border: 0; background: none; vertical-align: middle; }
+.lq-switch:focus { outline: none; }
+.lq-switch:focus-visible { outline: 2px solid var(--violet-hi, #9886ff); outline-offset: 2px; border-radius: 999px; }
+.lq-switch:disabled { cursor: default; opacity: 0.4; }
+.lq-switch.is-busy { opacity: 1; cursor: progress; }
+/* 专业版终端里的小号（样稿 .tk-sw）/ the pro terminal's small size (sample .tk-sw) */
+.lq-switch.lq-switch-sm { width: 42px; height: 24px; }
+.lq-switch.lq-switch-sm .lq-sw-thumb { width: 24px; height: 20px; }
+/* 请求进行中：钮里转一圈 / in flight: a spinner in the knob */
+@keyframes lq-spin { to { transform: rotate(360deg); } }
+.lq-switch.is-busy .lq-sw-thumb::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid rgba(106, 61, 245, 0.35); border-top-color: #6a3df5; animation: lq-spin 0.8s linear infinite; }
+.lq-slider:focus { outline: none; }
+.lq-slider:focus-visible { outline: 2px solid var(--violet-hi, #9886ff); outline-offset: 2px; }
+.lq-slider.is-disabled { opacity: 0.4; pointer-events: none; }
+
+/* ───────── 下单弹窗的滑动确认（产品的 SlideToConfirm）：钮是一颗紫色玻璃，按住变淡、鼓起来、变成透镜，成交后换成对勾 ─────────
+   The order popups' swipe confirm (product SlideToConfirm): a violet glass knob that lightens, swells and turns into
+   a lens while held (sample .lq-cf-knob), and shows a check once done. The glass is wired in wire.ts. */
+.slide-knob-ok { display: none; }
+.dsh-ot-slide .slide-track.done .slide-knob-ok { display: block; }
+.dsh-ot-slide .slide-track.done .slide-knob-go { display: none; }
+.dsh-ot-slide .slide-knob-face.lq { background: transparent; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--lq-shadow); --lq-tint: rgb(92, 40, 240); --lq-shadow: 0 6px 18px rgba(92, 40, 240, 0.35); transition: transform 0.42s cubic-bezier(0.3, 1.45, 0.5, 1); }
+.dsh-ot-slide .slide-knob-face.lq > .lq-b { transition: background-color 0.2s linear; }
+.dsh-ot-slide .slide-track:not(.dragging) .slide-knob-face.lq > .lq-b { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.dsh-ot-slide .slide-track.dragging .slide-knob-face.lq { --lq-tint: rgba(92, 40, 240, 0.58); --lq-shadow: 0 10px 24px rgba(40, 20, 120, 0.45); transform: scale(1.12); }
+.dsh-ot-slide .slide-track.dragging .slide-knob-face.lq > .lq-s { box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.4), inset 0 -5px 8px -5px rgba(0, 0, 0, 0.3), inset 0 4px 7px -4px rgba(255, 255, 255, 0.26); }
+.dsh-ot-slide .slide-track.done .slide-knob-face.lq { --lq-tint: rgb(92, 40, 240); transform: none; }
+.dsh-ot-slide .slide-knob:disabled .slide-knob-face.lq { --lq-tint: #3a3a44; --lq-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+html.lq-calm .dsh-ot-slide .slide-knob-face.lq { transition: none; }
+.ind-ed-hd .lq-switch { margin-top: 4px; }
+/* 成交后轨道仍是紫色（样稿 .lq-confirm.is-done），不变绿 / the done track stays violet like the sample, not green */
+.dsh-ot-slide .slide-track.done { border: 0; }
+.dsh-ot-slide .slide-track.done .slide-track-fill { background: linear-gradient(90deg, rgba(106, 61, 245, 0.16), rgba(106, 61, 245, 0.62)); }
+
+/* 兜底：玻璃的两层不管外层还有没有 lq 类都不占位置（见 liquid.js keepClass）。
+   Fallback: the two glass layers never take up room, lq class or not (see keepClass in liquid.js). */
+[data-lq] > .lq-b, [data-lq] > .lq-s { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none; z-index: -1; }

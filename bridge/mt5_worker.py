@@ -854,6 +854,9 @@ def _positions_payload() -> list:
             "stopLoss": float(p.sl),
             "takeProfit": float(p.tp),
             "login": login,
+            # 隔夜利息：取不到（旧终端、测试替身）按 0，不能让整份持仓回报失败
+            # Swap: missing (older terminal, test fakes) counts as 0 rather than failing the whole payload
+            "swap": float(getattr(p, "swap", 0) or 0),
         })
     return out
 

@@ -1212,6 +1212,7 @@ namespace Prismx.Mt5Gateway
                     .Field("stopLoss", p.StopLoss)
                     .Field("takeProfit", p.TakeProfit)
                     .Field("profit", p.Profit)
+                    .Field("swap", p.Storage)
                     .Field("comment", p.Comment)
                  .EndObject();
             }
@@ -1533,6 +1534,7 @@ namespace Prismx.Mt5Gateway
                         .Field("stopLoss", p.StopLoss)
                         .Field("takeProfit", p.TakeProfit)
                         .Field("profit", p.Profit)
+                        .Field("swap", p.Storage)
                         .Field("comment", p.Comment)
                      .EndObject();
                 }
@@ -2452,6 +2454,7 @@ namespace Prismx.Mt5Gateway
                         .Field("stopLoss", p.StopLoss)
                         .Field("takeProfit", p.TakeProfit)
                         .Field("profit", p.Profit)
+                        .Field("swap", p.Storage)
                         .Field("comment", p.Comment)
                      .EndObject();
                 }

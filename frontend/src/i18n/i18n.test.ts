@@ -201,7 +201,7 @@ describe('locale core + on-demand split', () => {
     expect(onDemandPageFiles.size).toBeGreaterThanOrEqual(15)
     expect(coreFiles.size).toBeGreaterThan(50)
     expect(coreFiles.has('/src/components/Layout.tsx')).toBe(true)
-    expect(coreFiles.has('/src/pages/LandingPage.tsx')).toBe(true)
+    expect(coreFiles.has('/src/pages/HomePage.tsx')).toBe(true)
     expect(coreFiles.has('/src/pages/AdminPage.tsx')).toBe(false)
   })
 
