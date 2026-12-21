@@ -279,7 +279,7 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
       }
       onSaved(saved)
     } catch (e) {
-      setSaveError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+      setSaveError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
     } finally {
       setSaving(false)
     }

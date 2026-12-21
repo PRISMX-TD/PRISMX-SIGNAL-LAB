@@ -15,6 +15,7 @@ import type {
   Candle, StopLossMethod, StrategyBacktestResult, StrategyBacktestSummary, StrategyCoverage, TakeProfitMethod,
 } from '../../api/types'
 import { displaySymbol, fmtDate, localizeApiError } from '../../api/utils'
+import i18n from '../../i18n'
 import { EMPTY } from '../../utils/format'
 import Ic from '../dash2/Ic'
 import { BacktestChart } from '../strategies/BacktestPanel'
@@ -89,7 +90,7 @@ export function useBacktest(p: BtInput, onResult?: (r: StrategyBacktestResult) =
       }
     } catch (e) {
       if (id !== runId.current) return
-      setError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+      setError(e instanceof Error ? localizeApiError(e.message) : String(i18n.t('common.error')))
     } finally {
       if (id === runId.current) setRunning(false)
     }

@@ -495,7 +495,7 @@
 .dsh-fu-b i.dsh-down { background: var(--down); transform-origin: 100% 50%; }
 .dsh-fu-b i.dsh-zero { background: rgba(255, 255, 255, 0.5); }
 @keyframes dsh-fu-g { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .dsh-fu-b i { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-fu-b i { animation: none; } 
 .dsh-fu-b u { position: absolute; z-index: 1; top: calc(50% + 13px); height: calc(100% - 26px); width: 1px; background: rgba(255, 255, 255, 0.36); }
 .dsh-fu-w li:nth-last-child(2) .dsh-fu-b u { height: 50%; }
 .dsh-fu-w li:last-child:not(.dsh-fu-t) .dsh-fu-b u { display: none; }

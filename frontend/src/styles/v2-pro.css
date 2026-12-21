@@ -308,7 +308,7 @@ html.is-pro .chart-pop, html.is-pro .ptr-fly {
 }
 html.is-pro .chart-pop > *, html.is-pro .ptr-fly > *, html.is-pro .pt-cmd > * { animation: dsh-pt-in 0.22s linear 0.06s both; }
 html.is-pro .ptr-fly { transform-origin: 0 20px; }
-@media (prefers-reduced-motion: reduce) { html.is-pro .chart-pop, html.is-pro .ptr-fly, html.is-pro .chart-pop > *, html.is-pro .ptr-fly > *, html.is-pro .pt-cmd > * { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm.is-pro .chart-pop, html.lq-calm.is-pro .ptr-fly, html.lq-calm.is-pro .chart-pop > *, html.lq-calm.is-pro .ptr-fly > *, html.lq-calm.is-pro .pt-cmd > * { animation: none; } 
 html.is-pro .chart-pop .chart-pop-body { max-height: min(560px, calc(100vh - 120px)); }
 /* 一行菜单项（样稿 .mi）/ a menu row (the sample's .mi) */
 html.is-pro .chart-pop .pt-menu-item, html.is-pro .chart-pop .chart-pop-item, html.is-pro .ptr-fly .ptr-item {
@@ -350,7 +350,7 @@ html.is-pro .pt-cmd-item { min-height: 42px; border-radius: 12px; font-family: v
 html.is-pro .pt-cmd-item.on { background: rgba(146, 132, 255, 0.24); }
 html.is-pro .pt-cmd-tx b { font: 400 13px var(--font-sans); }
 html.is-pro .pt-cmd-tx small { font: 400 11px var(--font-sans); color: rgba(255, 255, 255, 0.5); }
-@media (prefers-reduced-motion: reduce) { html.is-pro .pt-cmd { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm.is-pro .pt-cmd { animation: none; } 
 
 /* ───────── 专注模式 / focus mode ───────── */
 .term-shell.pt.pt-focus .term-bb { display: none; }

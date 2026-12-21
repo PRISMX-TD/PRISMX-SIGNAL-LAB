@@ -842,7 +842,11 @@
     "fNote": "Có thể chọn nhiều mục, chọn là áp dụng ngay. Bộ lọc gắn với tài khoản, đổi thiết bị vẫn còn.",
     "noSigNow": "Hiện chưa có tín hiệu",
     "myStratSub": "Tín hiệu từ chiến lược bạn tự kết nối",
-    "closeFilter": "Đóng bộ lọc"
+    "closeFilter": "Đóng bộ lọc",
+    "kl": {
+      "fail": "Không tải được biểu đồ. Sẽ tự thử lại sau ít phút.",
+      "none": "Không có dữ liệu giá trong khoảng này"
+    }
   },
   "tr2": {
     "equity": "Giá trị ròng tài khoản · {{cur}}",
@@ -1215,6 +1219,15 @@
       "left": "Đang giữ {{v}} lot · còn {{r}} lot sau khi đóng",
       "bad": "Nhập khối lượng từ {{min}} đến {{max}} lot",
       "all": "Đóng toàn bộ {{n}} lot"
+    },
+    "ca": {
+      "t": "Đóng tất cả {{n}} lệnh?",
+      "n": "Số lệnh",
+      "lots": "lot",
+      "syms": "Mã",
+      "pl": "Tổng lãi/lỗ thả nổi",
+      "note": "Đóng tất cả theo giá thị trường một lần. Giá khớp có thể khác và không thể hoàn tác.",
+      "go": "Xác nhận đóng tất cả"
     }
   },
   "msc2": {
@@ -2193,6 +2206,10 @@
       "md": "{{d}}/{{m}}",
       "ymd": "{{d}}/{{m}}/{{y}}",
       "replyPh": "Nhập nội dung trả lời"
+    },
+    "bye": {
+      "t": "Đăng xuất?",
+      "d": "Bạn sẽ cần nhập lại email và mật khẩu để quay lại. Tài khoản, chiến lược và lịch sử vẫn được giữ nguyên."
     }
   },
   "inf2": {
@@ -2347,7 +2364,8 @@
       "zoom": "Xem ảnh lớn",
       "others": "Thông báo khác",
       "unreadB": "<b>{{n}}</b> chưa đọc",
-      "popX": "Đóng, để sau"
+      "popX": "Đóng, để sau",
+      "copyFail": "Không sao chép được. Hãy sao chép từ thanh địa chỉ."
     }
   },
   "ar2a": {

@@ -307,7 +307,7 @@ export default function StrategiesPage() {
         setListError(null)
       })
       .catch((e) => {
-        setListError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+        setListError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
       })
       .finally(() => setStrategiesLoaded(true))
 
@@ -318,7 +318,7 @@ export default function StrategiesPage() {
         setSignalsError(null)
       })
       .catch((e) => {
-        setSignalsError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+        setSignalsError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
       })
       .finally(() => setSignalsLoaded(true))
 
@@ -358,7 +358,7 @@ export default function StrategiesPage() {
         setPresetError(null)
       })
       .catch((e) => {
-        setPresetError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+        setPresetError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
       })
 
     const usages = strategyApi
@@ -368,7 +368,7 @@ export default function StrategiesPage() {
         setCatalogError(null)
       })
       .catch((e) => {
-        setCatalogError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+        setCatalogError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
       })
 
     await Promise.all([list, signals, symbols, templates, usages])
@@ -763,7 +763,7 @@ export default function StrategiesPage() {
           onConfirm={confirmDelete}
           onCancel={() => setDeleteTarget(null)}
         >
-          {deleteErr && <p className="mt-3 text-sm text-down" role="alert">{deleteErr}</p>}
+          {deleteErr && <p className="dsh-cs-err" role="alert">{deleteErr}</p>}
         </ConfirmModal>
       )}
 

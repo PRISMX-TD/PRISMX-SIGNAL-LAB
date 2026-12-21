@@ -14,6 +14,7 @@ import Ic from '../dash2/Ic'
 import { setLanguage } from '../../i18n'
 import { counterpartPath, langFromPath, localePath, type PublicLang } from '../../seo/meta'
 import { usePopoverEscape } from '../../utils/usePopoverEscape'
+import { useBackToClose } from '../../utils/useBackToClose'
 import { GlassMenuBody, useGlassMenu } from './GlassMenu'
 
 // 同 seo/PublicShell 的 usePublicLang；放这里免得两个文件互相 import / same as usePublicLang, kept here to avoid an import cycle
@@ -54,6 +55,8 @@ export function usePop() {
   const btn = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
   usePopoverEscape(open, () => setOpen(false), btn, box)
+  // 手机返回键先关菜单，不离开页面（12-21）/ the phone back button closes the menu instead of leaving the page
+  useBackToClose(open, () => setOpen(false))
   useEffect(() => {
     if (!open) return
     const onDown = (e: Event) => {

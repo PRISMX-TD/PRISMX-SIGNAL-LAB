@@ -573,7 +573,7 @@ export default function BacktestPanel({
       }
     } catch (e) {
       if (runId !== runIdRef.current) return
-      setError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+      setError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
     } finally {
       if (runId === runIdRef.current) setRunning(false)
     }

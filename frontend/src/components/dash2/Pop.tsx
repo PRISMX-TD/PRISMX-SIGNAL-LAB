@@ -6,10 +6,13 @@
 // button with transform-origin at the button's corner; closes on outside click or Escape and
 // returns focus to the button.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useBackToClose } from '../../utils/useBackToClose'
 
 export function usePop() {
   const [open, setOpen] = useState(false)
   const btn = useRef<HTMLButtonElement>(null)
+  // 手机返回键先关菜单，不离开页面（12-21）/ the phone back button closes the menu instead of leaving the page
+  useBackToClose(open, () => setOpen(false))
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return

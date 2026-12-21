@@ -587,6 +587,43 @@ function PartPop({ p, actions, disabled, onOpen }: { p: Position; actions: Actio
 /* ───────── 「全部平仓」旁边：更多平仓（盈利的 / 亏损的 / 买单 / 卖单 / 某个品种）─────────
    一次请求平掉挑出来的那几笔（/orders/close-batch）；同样点两下才动。
    Next to "Close all": close just the winners / losers / buys / sells / one symbol, in one request. */
+// 全部平仓：点一下先弹出确认面板，写明几笔、几个品种、浮动盈亏合计（12-21 补回 v1 的确认框），再点「确认」才平。
+// Close all: the first click opens a confirm panel stating the count, symbols and total floating P/L; only its confirm closes.
+function CloseAllBtn({ positions, busy, onClose }: { positions: Position[]; busy: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const pop = useGrow({ label: t('orders.closeAll.btn'), cls: 'v2-pp-lq', radius: 28, width: 340 })
+  const pl = positions.reduce((a, p) => a + (p.profit || 0), 0)
+  const syms = [...new Set(positions.map((p) => displaySymbol(p.symbol)))]
+  const lots = positions.reduce((a, p) => a + (p.volume || 0), 0)
+  return (
+    <>
+      <button ref={pop.btn} className="dsh-tbtn dsh-sm" type="button" disabled={busy} aria-busy={busy || undefined} aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
+        {busy ? `${t('charts.dock.closing')}…` : t('orders.closeAll.btn')}
+      </button>
+      <GrowBody g={pop}>
+        <div className="v2-pp">
+          <header className="v2-pp-head">
+            <h2>{t('tr2.ca.t', { n: positions.length })}</h2>
+            <button type="button" className="v2-pp-x" data-lq-live="" onClick={pop.close} aria-label={t('common.close')}><ShellIc n="x" /></button>
+          </header>
+          <div className="dsh-bk">
+            <dl className="dsh-ca">
+              <div><dt>{t('tr2.ca.n')}</dt><dd className="num">{t('tr2.bulk.n', { n: positions.length })} · {fmtLots(lots)} {t('tr2.ca.lots')}</dd></div>
+              <div><dt>{t('tr2.ca.syms')}</dt><dd>{syms.join(' · ')}</dd></div>
+              <div><dt>{t('tr2.ca.pl')}</dt><dd className={cls('num', toneOf(pl))}>{fmtMoney(pl, true)}</dd></div>
+            </dl>
+            <p className="dsh-bk-note">{t('tr2.ca.note')}</p>
+            <div className="dsh-ca-bt">
+              <button type="button" className="dsh-tbtn" onClick={pop.close}>{t('common.cancel')}</button>
+              <button type="button" className="dsh-tbtn dsh-is-arm" disabled={busy} onClick={() => { pop.close(); onClose() }}>{t('tr2.ca.go')}</button>
+            </div>
+          </div>
+        </div>
+      </GrowBody>
+    </>
+  )
+}
+
 function BulkClose({ positions, disabled, onClose }: { positions: Position[]; disabled: boolean; onClose: (tickets: number[]) => void }) {
   const { t } = useTranslation()
   const pop = useGrow({ label: t('tr2.bulk.title'), cls: 'v2-pp-lq', radius: 28, width: 340 })
@@ -933,7 +970,6 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   // 智能风控的规则：只读一次，详情底下写这一笔下一步会被哪条规则动到（样稿 pd-auto）
   // Smart-risk rules, read once, so the detail can say which rule moves this trade next (sample pd-auto)
   const [auto, setAuto] = useState<AutoManageSettings | null>(null)
-  const [allArm, setAllArm] = useArm()
   const hasPos = positions.length > 0
   useEffect(() => { if (hasPos && !auto) automationApi.getSettings().then(setAuto).catch(() => {}) }, [hasPos, auto])
   const items: Item[] = useMemo(() => [
@@ -970,10 +1006,7 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
               {positions.length > 1 && (
                 <span className="dsh-tp-bulk">
                 <BulkClose positions={positions} disabled={closingAll} onClose={(tk) => onCloseAll(tk)} />
-                <button className={cls('dsh-tbtn dsh-sm', allArm && 'dsh-is-arm')} type="button" disabled={closingAll} aria-busy={closingAll || undefined}
-                  onClick={() => { if (!allArm) { setAllArm(true); return } setAllArm(false); onCloseAll() }}>
-                  {closingAll ? `${t('charts.dock.closing')}…` : allArm ? t('tr2.armCloseAll', { n: positions.length }) : t('orders.closeAll.btn')}
-                </button>
+                <CloseAllBtn positions={positions} busy={closingAll} onClose={() => onCloseAll()} />
                 </span>
               )}
             </header>

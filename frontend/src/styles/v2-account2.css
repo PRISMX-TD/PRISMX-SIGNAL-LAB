@@ -336,10 +336,10 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-ac-dl.dsh-is-done { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 34px; }
 .dsh-ac-dl.dsh-is-done .dsh-tbtn { width: 100%; margin-top: 22px; }
 .dsh-ac-dl.dsh-is-done svg { width: 56px; height: 56px; padding: 13px; margin-bottom: 14px; border-radius: 50%; background: rgba(33, 181, 144, 0.2); fill: none; stroke: #3fd3ad; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-reduced-motion: no-preference) {
-  .dsh-ac-dl.dsh-is-done svg path { stroke-dasharray: 24; animation: dsh-ac-tick 0.5s 0.12s var(--ease-out) both; }
-  .dsh-ac-dg li { animation: dsh-ac-li 0.36s calc(0.14s + var(--i) * 0.07s) var(--ease-out) both; }
-}
+/* 动效开着（默认）/ motion on (default) */
+  html:not(.lq-calm) .dsh-ac-dl.dsh-is-done svg path { stroke-dasharray: 24; animation: dsh-ac-tick 0.5s 0.12s var(--ease-out) both; }
+  html:not(.lq-calm) .dsh-ac-dg li { animation: dsh-ac-li 0.36s calc(0.14s + var(--i) * 0.07s) var(--ease-out) both; }
+
 @keyframes dsh-ac-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
 @keyframes dsh-ac-li { from { opacity: 0; transform: translateY(8px); } }
 /* 逐项检查：一条链 / the push check chain */
@@ -394,7 +394,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
   .dsh-ac-err { padding: 24px 20px; }
 }
 @media (max-width: 374px) { .dsh-ac-cs button { padding: 0 13px; } }
-@media (prefers-reduced-motion: reduce) { .dsh-ac-pass, .dsh-ic { transition: none !important; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-ac-pass, html.lq-calm .dsh-ic { transition: none !important; } 
 
 /* ═════════ 连接 MT5 / Connect MT5 ═════════ */
 .dsh-bd { padding-bottom: 56px; }
@@ -478,21 +478,21 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-bd-edge { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; border-radius: inherit; padding: 2px; opacity: 0; pointer-events: none; background: conic-gradient(from var(--dsh-bd-r, 0deg), rgba(179, 168, 255, 0) 0 62%, rgba(179, 168, 255, 0.9) 90%, #fff 97%, rgba(255, 255, 255, 0) 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); transition: opacity 0.3s; }
 .dsh-is-busy .dsh-bd-edge { opacity: 1; }
-@media (prefers-reduced-motion: no-preference) { .dsh-is-busy .dsh-bd-edge { animation: dsh-bd-run 1.9s linear infinite; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-is-busy .dsh-bd-edge { animation: dsh-bd-run 1.9s linear infinite; } 
 @keyframes dsh-bd-run { to { --dsh-bd-r: 360deg; } }
 .dsh-is-busy .dsh-bd-fs { opacity: 0.66; }
 .dsh-is-done .dsh-bd-fs { opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .dsh-is-done .dsh-bd-face > * { animation: dsh-bd-up 0.6s var(--ease-out) both; }
-  .dsh-is-done .dsh-bd-face > :nth-child(n+4) { animation-delay: 0.08s; }
-  .dsh-is-done .dsh-bd-face > :nth-child(n+5) { animation-delay: 0.16s; }
-}
+/* 动效开着（默认）/ motion on (default) */
+  html:not(.lq-calm) .dsh-is-done .dsh-bd-face > * { animation: dsh-bd-up 0.6s var(--ease-out) both; }
+  html:not(.lq-calm) .dsh-is-done .dsh-bd-face > :nth-child(n+4) { animation-delay: 0.08s; }
+  html:not(.lq-calm) .dsh-is-done .dsh-bd-face > :nth-child(n+5) { animation-delay: 0.16s; }
+
 @keyframes dsh-bd-up { from { opacity: 0; transform: translateY(10px); } }
 .dsh-bd-verify { margin-top: 14px; }
 
 /* 卡片下面那一行话 / the line under the card */
 .dsh-bd-msg { font-size: 14px; line-height: 1.6; color: var(--ink-2); }
-@media (prefers-reduced-motion: no-preference) { .dsh-bd-msg > * { animation: dsh-a2-fade 0.26s ease-out; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-bd-msg > * { animation: dsh-a2-fade 0.26s ease-out; } 
 .dsh-bd-f .dsh-bd-msg { min-height: 22px; margin: 14px 4px 18px; }
 .dsh-bd-msg b { display: block; font-weight: 500; }
 .dsh-bd-msg .dsh-is-warn { color: var(--ink-2); }
@@ -506,7 +506,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-bd-f .dsh-btn.dsh-primary:disabled { opacity: 0.45; cursor: default; }
 .dsh-bd-ok { display: flex; align-items: center; min-height: 50px; }
 .dsh-bd-ok svg { flex: none; width: 44px; height: 44px; margin-right: 14px; padding: 10px; border-radius: 50%; background: var(--up-wash); fill: none; stroke: var(--up); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-reduced-motion: no-preference) { .dsh-bd-ok path { stroke-dasharray: 24; animation: dsh-ac-tick 0.5s 0.1s var(--ease-out) both; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-bd-ok path { stroke-dasharray: 24; animation: dsh-ac-tick 0.5s 0.1s var(--ease-out) both; } 
 .dsh-bd-ok b { font-size: 17px; color: var(--ink); }
 
 /* 密码走的路 / where the password goes */
@@ -518,7 +518,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-bd-way[data-way="1"] li:nth-child(1) i, .dsh-bd-way[data-way="2"] li:nth-child(-n+2) i, .dsh-bd-way[data-way="3"] li i { background: var(--violet-hi); }
 .dsh-bd-way[data-way="1"] li:nth-child(1), .dsh-bd-way[data-way="2"] li:nth-child(2), .dsh-bd-way[data-way="3"] li:nth-child(3) { color: var(--ink); }
 .dsh-bd-way[data-way="2"] li:nth-child(2)::after, .dsh-bd-way[data-way="3"] li::after { transform: none; }
-@media (prefers-reduced-motion: no-preference) { .dsh-bd-way[data-way="2"] li:nth-child(2) i { animation: dsh-bd-bl 1.2s ease-in-out infinite; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-bd-way[data-way="2"] li:nth-child(2) i { animation: dsh-bd-bl 1.2s ease-in-out infinite; } 
 @keyframes dsh-bd-bl { 50% { opacity: 0.35; } }
 
 /* 手机：已经有账户时，表单先收成一行 / phone: the form folds to one row once you have accounts */
@@ -544,7 +544,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-bd-d footer { display: flex; align-items: center; margin: auto -12px -6px 0; padding-top: 12px; }
 .dsh-bd-st { display: inline-flex; align-items: center; margin-right: auto; font-size: 13px; color: var(--ink-2); }
 .dsh-bd-st i { width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--up); }
-@media (prefers-reduced-motion: no-preference) { .dsh-bd-a:not(.dsh-is-off) .dsh-bd-st i { animation: dsh-bd-bl 2.4s ease-in-out infinite; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-bd-a:not(.dsh-is-off) .dsh-bd-st i { animation: dsh-bd-bl 2.4s ease-in-out infinite; } 
 .dsh-is-off .dsh-bd-st i { background: none; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
 .dsh-bd-a.dsh-is-off .dsh-bd-eq b, .dsh-bd-a.dsh-is-off dd { color: var(--ink-2); }
 .dsh-bd-go, .dsh-bd-un { display: inline-flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 14px; font-size: 14px; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
@@ -559,7 +559,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-bd-re + .dsh-bd-msg:empty { margin: 0; }
 .dsh-bd-a.dsh-is-dead footer { justify-content: flex-end; padding-top: 4px; }
 .dsh-bd-a.dsh-is-dead .dsh-bd-un:hover { background: rgba(255, 255, 255, 0.06); }
-@media (prefers-reduced-motion: no-preference) { .dsh-bd-a.dsh-is-pt { animation: dsh-bd-pt 1.2s var(--ease-out); } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-bd-a.dsh-is-pt { animation: dsh-bd-pt 1.2s var(--ease-out); } 
 @keyframes dsh-bd-pt { 0%, 60% { box-shadow: inset 0 0 0 2px var(--violet-hi); } 100% { box-shadow: inset 0 0 0 2px rgba(146, 132, 255, 0); } }
 
 /* ── 一个账户都没有 / no accounts yet ── */
@@ -761,7 +761,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-dl-go i { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: var(--violet); transform-origin: 0 50%; transition: transform 0.16s linear; }
 .dsh-dl-go.dsh-is-busy { background: rgba(255, 255, 255, 0.12); cursor: default; }
 .dsh-dl-go.dsh-is-ind i { transform: scaleX(0.33) !important; }
-@media (prefers-reduced-motion: no-preference) { .dsh-dl-go.dsh-is-ind i { animation: dsh-bd-bl 1.2s ease-in-out infinite; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-dl-go.dsh-is-ind i { animation: dsh-bd-bl 1.2s ease-in-out infinite; } 
 .dsh-dl-go span { position: relative; }
 .dsh-dl-m { min-height: 24px; margin-top: 14px; font-size: 15px; line-height: 1.65; color: var(--ink-2); }
 .dsh-dl-m.dsh-is-w { color: var(--warn); }
@@ -843,25 +843,25 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-dl-sheet li { display: flex; align-items: center; justify-content: space-between; height: 58px; padding: 0 18px; border-radius: 20px; font-size: 17px; color: #d9d8e0; }
 .dsh-dl-sheet .dsh-dl-pick { background: var(--violet); color: #fff; }
 /* 打开 App 那一屏没动画时直接停在打开后的样子 / without motion the open screen is simply shown */
-@media (prefers-reduced-motion: reduce) { .dsh-dl-open { opacity: 1; } .dsh-dl-note .dsh-t1 { display: none; } }
-@media (prefers-reduced-motion: no-preference) {
-  .dsh-dl-sc { animation: dsh-dl-in 0.42s var(--ease-out); }
-  .dsh-dl-note { animation: dsh-dl-drop 0.6s 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
-  .dsh-dl-note u { animation: dsh-dl-fill 2.2s 1s cubic-bezier(0.4, 0.1, 0.3, 1) both; }
-  .dsh-dl-note .dsh-t1 { animation: dsh-dl-shown 0.2s 3.2s reverse both; }
-  .dsh-dl-note .dsh-t2 { animation: dsh-dl-on 0.2s 3.42s both; }
-  .dsh-dl-sw { animation: dsh-dl-swb 0.3s 1.1s both; }
-  .dsh-dl-sw i { animation: dsh-dl-kn 0.36s 1.1s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
-  .dsh-dl-tap { animation: dsh-dl-tap 0.6s 0.85s both; }
-  .dsh-dl-ask { animation: dsh-dl-rise 0.6s 1.9s cubic-bezier(0.3, 1.2, 0.5, 1) both; }
-  .dsh-dl-app .dsh-dl-mk { animation: dsh-dl-press 0.5s 0.9s; }
-  .dsh-dl-open { animation: dsh-dl-open 0.62s 1.35s cubic-bezier(0.3, 1.02, 0.4, 1) both; }
-  .dsh-dl-open img { animation: dsh-dl-on 0.3s 1.4s both; }
-  .dsh-dl-push { animation: dsh-dl-drop 0.6s 2.5s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
-  .dsh-dl-sc-i0 .dsh-dl-hot::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; box-shadow: 0 0 0 3px #9284ff; animation: dsh-dl-ring 1.3s 0.6s 3 both; }
-  .dsh-dl-sheet { animation: dsh-dl-rise 0.6s 0.2s cubic-bezier(0.3, 1.1, 0.5, 1) both; }
-  .dsh-dl-pick { animation: dsh-dl-pk 0.3s 1.2s both; }
-}
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-dl-open { opacity: 1; } html.lq-calm .dsh-dl-note .dsh-t1 { display: none; } 
+/* 动效开着（默认）/ motion on (default) */
+  html:not(.lq-calm) .dsh-dl-sc { animation: dsh-dl-in 0.42s var(--ease-out); }
+  html:not(.lq-calm) .dsh-dl-note { animation: dsh-dl-drop 0.6s 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+  html:not(.lq-calm) .dsh-dl-note u { animation: dsh-dl-fill 2.2s 1s cubic-bezier(0.4, 0.1, 0.3, 1) both; }
+  html:not(.lq-calm) .dsh-dl-note .dsh-t1 { animation: dsh-dl-shown 0.2s 3.2s reverse both; }
+  html:not(.lq-calm) .dsh-dl-note .dsh-t2 { animation: dsh-dl-on 0.2s 3.42s both; }
+  html:not(.lq-calm) .dsh-dl-sw { animation: dsh-dl-swb 0.3s 1.1s both; }
+  html:not(.lq-calm) .dsh-dl-sw i { animation: dsh-dl-kn 0.36s 1.1s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  html:not(.lq-calm) .dsh-dl-tap { animation: dsh-dl-tap 0.6s 0.85s both; }
+  html:not(.lq-calm) .dsh-dl-ask { animation: dsh-dl-rise 0.6s 1.9s cubic-bezier(0.3, 1.2, 0.5, 1) both; }
+  html:not(.lq-calm) .dsh-dl-app .dsh-dl-mk { animation: dsh-dl-press 0.5s 0.9s; }
+  html:not(.lq-calm) .dsh-dl-open { animation: dsh-dl-open 0.62s 1.35s cubic-bezier(0.3, 1.02, 0.4, 1) both; }
+  html:not(.lq-calm) .dsh-dl-open img { animation: dsh-dl-on 0.3s 1.4s both; }
+  html:not(.lq-calm) .dsh-dl-push { animation: dsh-dl-drop 0.6s 2.5s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+  html:not(.lq-calm) .dsh-dl-sc-i0 .dsh-dl-hot::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; box-shadow: 0 0 0 3px #9284ff; animation: dsh-dl-ring 1.3s 0.6s 3 both; }
+  html:not(.lq-calm) .dsh-dl-sheet { animation: dsh-dl-rise 0.6s 0.2s cubic-bezier(0.3, 1.1, 0.5, 1) both; }
+  html:not(.lq-calm) .dsh-dl-pick { animation: dsh-dl-pk 0.3s 1.2s both; }
+
 @keyframes dsh-dl-in { from { opacity: 0; transform: translateX(36px); } }
 @keyframes dsh-dl-drop { from { transform: translateY(-160px); } }
 @keyframes dsh-dl-fill { from { transform: scaleX(0); } }
@@ -952,7 +952,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-su-sk { padding: 18px 16px; }
 .dsh-su-sk span { display: block; border-radius: 9px; background: var(--tile-2); }
 .dsh-su-sk span + span { margin-top: 10px; }
-@media (prefers-reduced-motion: no-preference) { .dsh-su-sk span { animation: dsh-su-sk 1.2s ease-in-out infinite alternate; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-su-sk span { animation: dsh-su-sk 1.2s ease-in-out infinite alternate; } 
 @keyframes dsh-su-sk { to { opacity: 0.5; } }
 
 /* ── 右 / right ── */
@@ -1010,7 +1010,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-su-go:hover { background: #6a35f5; }
 .dsh-su-go:disabled { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.5); cursor: default; }
 .dsh-su-go.dsh-is-w { width: auto; padding: 0 18px; font-size: 14px; font-weight: 500; white-space: nowrap; }
-@media (prefers-reduced-motion: no-preference) { .dsh-su-go.dsh-is-b > * { animation: dsh-su-sk 0.6s linear infinite alternate; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-su-go.dsh-is-b > * { animation: dsh-su-sk 0.6s linear infinite alternate; } 
 .dsh-su-cl { padding: 7px 14px 8px; font-size: 13px; color: rgba(255, 255, 255, 0.72); }
 .dsh-su-ps { display: flex; flex-wrap: wrap; padding: 6px 6px 2px; list-style: none; }
 .dsh-su-ps li { margin: 0 8px 8px 0; }
@@ -1036,7 +1036,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 /* 提示条 / the toast */
 .dsh-su-toast.gl { --gl-tint: rgba(38, 38, 46, 0.7); --gl-solid: #26262e; position: fixed; left: 50%; bottom: 120px; z-index: 72; max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 22px; font-size: 14px; color: #fff; transform: translateX(-50%); }
 .dsh-su-toast.dsh-is-w { color: #f0b65e; }
-@media (prefers-reduced-motion: no-preference) { .dsh-su-toast { animation: dsh-su-tin 0.4s var(--ease-out); } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-su-toast { animation: dsh-su-tin 0.4s var(--ease-out); } 
 @keyframes dsh-su-tin { from { opacity: 0; transform: translate(-50%, 12px); } }
 
 /* ── 提交工单弹窗 / new-ticket dialog ── */
@@ -1102,7 +1102,8 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
   .dsh-su-c.gl { left: 12px; right: 12px; bottom: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .dsh-su .sup-imgs { grid-template-columns: repeat(3, 88px); }
 }
-@media (max-width: 900px) and (prefers-reduced-motion: no-preference) { .dsh-su-t.dsh-is-full { animation: dsh-su-in 0.42s cubic-bezier(0.22, 1, 0.36, 1); } }
+@media (max-width: 900px) {
+  /* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-su-t.dsh-is-full { animation: dsh-su-in 0.42s cubic-bezier(0.22, 1, 0.36, 1); } }
 @keyframes dsh-su-in { from { transform: translateX(100%); } }
 @media (max-width: 760px) {
   .dsh-su-k { grid-template-columns: repeat(6, minmax(0, 1fr)); }

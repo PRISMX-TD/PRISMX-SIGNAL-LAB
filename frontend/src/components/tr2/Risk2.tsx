@@ -160,6 +160,9 @@ export function nextOf(p: Position, c: AutoManageSettings | null, t: (k: string,
 function Now({ cfg, dirty, locked }: { cfg: AutoManageSettings | null; dirty: boolean; locked: boolean }) {
   const { t } = useTranslation()
   const positions = usePositions()
+  // 规则对全部账号生效，所以这里列全部账号的持仓；多个账号时每笔标上账号，免得以为是当前选的那个
+  // Rules apply to every account, so every account's positions are listed; with several accounts each row names its account
+  const multi = new Set(positions.map((p) => p.login)).size > 1
   const ticks = cfg?.enabled ? [cfg.beEnabled && cfg.beTriggerR, cfg.ptpEnabled && cfg.ptpTriggerR, cfg.trailEnabled && cfg.trailTriggerR].filter((x): x is number => typeof x === 'number') : []
   return (
     <article className="dsh-tile dsh-rk-now">
@@ -180,6 +183,7 @@ function Now({ cfg, dirty, locked }: { cfg: AutoManageSettings | null; dirty: bo
                     <b>{displaySymbol(p.symbol)}</b>
                     <span className={cls('dsh-hx-sd', p.side === 'BUY' ? 'dsh-up' : 'dsh-down')}>{p.side === 'BUY' ? t('common.buy') : t('common.sell')}</span>
                     {n.r != null && <span className={cls('num', tone(n.r))}>{rTxt(n.r)}</span>}
+                    {multi && p.login && <span className="dsh-rn-acct">#{p.login}</span>}
                   </p>
                   <small>{n.text}</small>
                   {n.r != null && (
@@ -329,7 +333,7 @@ export default function Risk2({ isPro, scopeHint }: { isPro: boolean; scopeHint:
         )}
         {isPro && !cfg && loadFailed ? (
           <article className="dsh-tile dsh-rk-m" role="alert">
-            <p className="dsh-is-down">{t('admin.loadError')}</p>
+            <p className="dsh-is-down">{t('common.loadFailed')}</p>
             <button type="button" className="dsh-tbtn dsh-sm" onClick={load}>{t('connStatus.retry')}</button>
           </article>
         ) : isPro && !cfg ? (

@@ -1,23 +1,18 @@
 // 竞技场 2.0（等级勋章 / 排行榜）共用的小工具。
 // Small helpers shared by the arena 2.0 badge and board tabs.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { TFunction } from 'i18next'
 import type { GamificationBadge } from '../../api/types'
 import { fmtDay } from '../../api/utils'
+import { isCalm } from '../../utils/calm'
 import { materialOf } from '../badges/medal'
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
-// 系统要求减少动效时不做进场、数数、翻转动画 / no entrance, counting or spin under reduced motion
+// 账户里关了动效（lq-calm）时不做进场、数数、翻转动画；不看系统设置（2.0 约定）
+// No entrance, counting or spin when motion is off in account prefs (lq-calm); the OS setting isn't consulted
 export function useMotion(): boolean {
-  const [ok, setOk] = useState(() => typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  useEffect(() => {
-    if (!window.matchMedia) return
-    const q = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const on = () => setOk(!q.matches)
-    q.addEventListener?.('change', on)
-    return () => q.removeEventListener?.('change', on)
-  }, [])
+  const [ok] = useState(() => !isCalm())
   return ok
 }
 

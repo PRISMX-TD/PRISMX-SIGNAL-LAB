@@ -15,6 +15,8 @@ import { EXPIRING_THRESHOLD_MS, SIGNAL_LIFESPAN_MS, TREND_TFS, fmtIssueClock, pr
 import LockedPx from '../signals/LockedPx'
 import FocusChart from './FocusChart'
 import Ic, { DirIc } from './Ic'
+import { useFocusSwipe } from './useFocusSwipe'
+import { useMarketStatus } from '../order/useMarketStatus'
 import { RANGES, digitsOf, fmtPrice, type HourRate, type RangeKey } from './data'
 
 export const cls = (d: number) => (d > 0 ? 'dsh-up' : d < 0 ? 'dsh-down' : 'dsh-flat')
@@ -48,6 +50,11 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
   why?: ReactNode
 }) {
   const { t } = useTranslation()
+  // 手机上左右滑主卡换品种（v1 的手势，12-21 补回）/ swipe the card to change symbol on touch screens (restored from v1)
+  const { ref: swipeRef, ...swipe } = useFocusSwipe(onPrev, onNext)
+  // 休市小牌（v1 报价表每行都有，12-21 补到主卡上）：问的是下单弹窗同一个接口
+  // The market-closed tag (v1 had it on every quote row; restored on the main card), from the order form's endpoint
+  const mkt = useMarketStatus(symbol)
   const digits = digitsOf(quote, signal ? priceDecimals(signal.entry, signal.stopLoss, signal.takeProfit) : 2)
   const px = quote?.bid ?? null
   const dc = calcDayChange(px, refs[symbol])
@@ -59,7 +66,7 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
     entry: t('dash2.sig.entry'), sl: t('dash2.sig.sl'), tp: t('dash2.sig.tp'), high: t('dash2.hero.high'), low: t('dash2.hero.low'),
   }), [t])
   return (
-    <div className="dsh-tile dsh-hero-chart">
+    <div ref={swipeRef} className="dsh-tile dsh-hero-chart" {...swipe}>
       {picker}
       <div className="dsh-seg" role="group" aria-label={t('dash2.hero.range')}>
         {(Object.keys(RANGES) as RangeKey[]).map((r) => (
@@ -81,6 +88,7 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
             </>
           ) : <span>—</span>}
           <span className="dsh-dim">{t('dash2.hero.today')}</span>
+          {mkt.closed && <span className="dsh-fx-closed" title={mkt.reopenText ? t('order.marketClosedUntil', { time: mkt.reopenText }) : t('order.marketClosed')}>{t('signals.focus.marketClosed')}</span>}
         </span>
       </div>
       {why}

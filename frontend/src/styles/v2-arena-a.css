@@ -38,7 +38,7 @@
 .dsh-xp circle { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 2; }
 .dsh-xp circle + circle { stroke: #a79bff; stroke-linecap: round; }
 .dsh-xd-num, .dsh-lbx-metal { color: transparent; background: linear-gradient(105deg, #4d4d56 0%, #c3c3cc 17%, #fbfbfd 25%, #8a8a94 35%, #2f2f36 49%, #9a9aa4 63%, #f2f2f6 73%, #686872 87%, #43434b 100%); background-size: 230% 100% ; background-position: 8% 0; -webkit-background-clip: text; background-clip: text; }
-@media (prefers-reduced-motion: no-preference) { .dsh-xd-num, .dsh-lbx-metal { animation: dsh-ara-sheen 10s ease-in-out infinite alternate; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-xd-num, html:not(.lq-calm) .dsh-lbx-metal { animation: dsh-ara-sheen 10s ease-in-out infinite alternate; } 
 @keyframes dsh-ara-sheen { to { background-position: 92% 0; } }
 .dsh-xd-sv b:not(.dsh-is-w), .dsh-xd-ls b, .dsh-xd-win b, .dsh-xd-gh h2 .num, .dsh-lbx-gn { padding-right: 0.08em; margin-right: -0.08em; color: transparent; background: linear-gradient(180deg, #fff 38%, rgba(255, 255, 255, 0.5)); -webkit-background-clip: text; background-clip: text; }
 
@@ -232,7 +232,7 @@
 .dsh-ara-dlg::-webkit-scrollbar { display: none; }
 @keyframes dsh-ara-fade { from { opacity: 0; } }
 @keyframes dsh-ara-fly { from { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.2); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .dsh-ara-scrim, .dsh-ara-dlg { animation-duration: 0.01s !important; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-ara-scrim, html.lq-calm .dsh-ara-dlg { animation-duration: 0.01s !important; } 
 /* 小窗的版式（样稿 .pp / .pp-head / .xbtn / .wv-*）/ small dialog layout (sample pp and winView) */
 .dsh-ara-pp { padding: 6px; }
 .dsh-ara-pph { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }

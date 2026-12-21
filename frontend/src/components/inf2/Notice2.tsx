@@ -21,6 +21,7 @@ import { useDelayedFlag } from '../../utils/useDelayedFlag'
 import type { Announcement } from '../../api/types'
 import Ic from '../dash2/Ic'
 import Dlg, { XBtn } from './Dlg'
+import { copyToClipboard } from '../Copyable'
 import { NtEmptyIcon, usePick } from './Notices2'
 
 function fmtStamp(iso: string | null, clock = true): string {
@@ -39,7 +40,8 @@ export default function Notice2({ isAuthed }: { isAuthed: boolean }) {
   const [list, setList] = useState<Announcement[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  // 复制结果：成功打勾、失败说明一句（以前失败也显示「已复制」）/ copy result: tick on success, a note on failure (it used to claim success)
+  const [copied, setCopied] = useState<false | 'ok' | 'fail'>(false)
   const [tall, setTall] = useState(false)
   const [ratio, setRatio] = useState(1)
   const [zoom, setZoom] = useState(false)
@@ -128,9 +130,7 @@ export default function Notice2({ isAuthed }: { isAuthed: boolean }) {
 
   const copy = () => {
     const url = window.location.href
-    const done = () => setCopied(true)
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, done)
-    else done()
+    void copyToClipboard(url).then((ok) => setCopied(ok ? 'ok' : 'fail'))
   }
 
   return (
@@ -141,9 +141,9 @@ export default function Notice2({ isAuthed }: { isAuthed: boolean }) {
         <p className="dsh-nt-m">
           {item.pinned && <span className="dsh-nt-pin">{t('announcements.pinned')}</span>}
           <span>{t('announcements.publishedAt')} <time className="num" dateTime={item.publishedAt ?? undefined}>{fmtStamp(item.publishedAt ?? item.createdAt)}</time></span>
-          <button type="button" className={`dsh-nt-cp${copied ? ' dsh-ok' : ''}`} onClick={copy}>
-            <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={copied ? 'M5 12.5l4.5 4.5L19 7.5' : LINK_PATH} /></svg>
-            <span aria-live="polite">{copied ? t('inf2.nt.copied') : t('inf2.nt.copy')}</span>
+          <button type="button" className={`dsh-nt-cp${copied === 'ok' ? ' dsh-ok' : ''}`} onClick={copy}>
+            <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={copied === 'ok' ? 'M5 12.5l4.5 4.5L19 7.5' : LINK_PATH} /></svg>
+            <span aria-live="polite">{copied === 'ok' ? t('inf2.nt.copied') : copied === 'fail' ? t('inf2.nt.copyFail') : t('inf2.nt.copy')}</span>
           </button>
         </p>
         {summary && <p className="dsh-nt-s">{summary}</p>}

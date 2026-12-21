@@ -448,10 +448,10 @@
 .dsh-cs-pg button:disabled { opacity: 0.35; cursor: default; }
 .dsh-cs-pg .dsh-i { width: 18px; height: 18px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .dsh-cs-c.dsh-tile, .dsh-cs-dlg, .dsh-cs-scrim { animation: none; }
-  .dsh-cs-now i, .dsh-cs-scan i, .dsh-cs-sk i, .dsh-cs-ssk i, .dsh-cs-minisk, .dsh-cs-klsk { animation: none; }
-}
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */
+  html.lq-calm .dsh-cs-c.dsh-tile, html.lq-calm .dsh-cs-dlg, html.lq-calm .dsh-cs-scrim { animation: none; }
+  html.lq-calm .dsh-cs-now i, html.lq-calm .dsh-cs-scan i, html.lq-calm .dsh-cs-sk i, html.lq-calm .dsh-cs-ssk i, html.lq-calm .dsh-cs-minisk, html.lq-calm .dsh-cs-klsk { animation: none; }
+
 
 /* ═════════ 平板 / tablet ═════════ */
 @media (max-width: 1279px) {
@@ -699,7 +699,7 @@
 .dsh-au-x.dsh-on { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 0.42s var(--ease-out), opacity 0.34s 0.06s, visibility 0s; }
 .dsh-au-x > div { min-height: 0; overflow: hidden; margin: 0 -4px; padding: 0 4px; }
 .dsh-au-x .dsh-au-f1 { padding-top: 18px; }
-@media (prefers-reduced-motion: reduce) { .dsh-au-x, .dsh-au-x.dsh-on { transition: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-au-x, html.lq-calm .dsh-au-x.dsh-on { transition: none; } 
 
 /* 出错、提示都写在那一格下面，用人话，并且给一个能按的 / messages under the field, with something to press */
 .dsh-au-e p { margin: 9px 4px 0; font-size: 14px; line-height: 1.6; color: #f3bb66; }
@@ -756,7 +756,7 @@
 .dsh-au-ok { display: block; width: 60px; height: 60px; padding: 14px; margin-bottom: 18px; border-radius: 50%; background: rgba(33, 181, 144, 0.22); fill: none; stroke: #3fd3ad; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .dsh-au-ok path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: dsh-au-tick 0.5s 0.2s var(--ease-out) forwards; }
 @keyframes dsh-au-tick { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .dsh-au-ok path { animation: none; stroke-dashoffset: 0; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-au-ok path { animation: none; stroke-dashoffset: 0; } 
 .dsh-au-ok.dsh-no { background: rgba(232, 161, 58, 0.2); stroke: #f3bb66; }
 .dsh-au-why { margin-top: 18px; padding: 14px 18px; border-radius: 18px; background: rgba(8, 8, 12, 0.5); font-size: 15px; line-height: 1.6; }
 .dsh-au-why small { display: block; margin-bottom: 2px; font-size: 13px; color: rgba(255, 255, 255, 0.6); }
@@ -828,7 +828,7 @@
 @media (max-width: 760px) and (max-height: 779px) { .dsh-au { --band: 258px; } }
 @media (min-width: 761px) and (max-width: 1000px) and (min-height: 1041px) { .dsh-au { --band: 474px; } }
 @media (max-width: 380px) { .dsh-au-pw { grid-template-columns: repeat(4, 28px) 1fr; } }
-@media (prefers-reduced-motion: reduce) { .dsh-au-sp { animation-duration: 1.6s; } .dsh-au-v.dsh-in, .dsh-au-hv { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-au-sp { animation-duration: 1.6s; } html.lq-calm .dsh-au-v.dsh-in, html.lq-calm .dsh-au-hv { animation: none; } 
 
 /* ══════════════════════════════════════════════════════════════════════════
    2.0 公开页：首页（样稿 03 页面样稿/首页.html：home.css + home-rest.css）、公开页外壳（pub.css）、
@@ -1462,7 +1462,7 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 .dsh-gs-live { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
 .dsh-gs-live .dsh-lamp { animation: dsh-gs-breathe 2.4s ease-in-out infinite; }
 @keyframes dsh-gs-breathe { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .dsh-gs-live .dsh-lamp { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-gs-live .dsh-lamp { animation: none; } 
 .dsh-gs-cv { grid-area: chart; align-self: stretch; position: relative; display: flex; flex-direction: column; min-height: 0; }
 .dsh-gs-cv .dsh-chart { flex: 1; min-height: 0; }
 /* 图左上角一行：演示走势，点了开「行情图表」那扇门 / top-left line: demo walk, opens the charts gate */
@@ -1511,7 +1511,7 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 .dsh-gs-tx { position: absolute; right: 10px; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.56); }
 .dsh-gs-tx:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
 .dsh-gs-tx .dsh-i { width: 15px; height: 15px; }
-@media (prefers-reduced-motion: reduce) { .dsh-gs-dock, .dsh-gs-tip { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-gs-dock, html.lq-calm .dsh-gs-tip { animation: none; } 
 
 /* ── 门 / the gate ── */
 /* 门 = 样稿的 LQ.pop（cls gate）：玻璃面板归引擎（pops/GlassPop），这里只排里面 / the glass panel is the engine's; this lays out the inside */
@@ -1607,3 +1607,6 @@ a.dsh-har-c:hover { background: var(--tile-2); }
   .dsh-gs-x { top: 26px; right: 26px; }
   .dsh-gs-gt-pic .dsh-gs-x { top: 18px; right: 18px; }   /* 截图、勋章那种：按钮照桌面位置（样稿只给小票挪到 26）/ only the ticket moves it to 26 */
 }
+
+/* 删除失败的提示（换掉旧的 tailwind 红字）/ delete-failed line, replacing the old tailwind text */
+.dsh-cs-err { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--down, #f4654f); }

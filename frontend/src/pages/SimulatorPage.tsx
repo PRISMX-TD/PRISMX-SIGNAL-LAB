@@ -154,7 +154,7 @@ export default function SimulatorPage() {
       setError(null)
     } catch (e: unknown) {
       if (id !== reqIdRef.current) return
-      setError(e instanceof Error ? localizeApiError(e.message) : 'Unknown error')
+      setError(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
     } finally {
       if (id === reqIdRef.current) setLoading(false)
     }

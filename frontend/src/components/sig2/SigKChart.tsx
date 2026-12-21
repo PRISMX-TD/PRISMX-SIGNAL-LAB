@@ -56,18 +56,24 @@ export function tradeTf(x: Pick<KTrade, 'openMs' | 'closeMs'>): KTf {
 }
 
 // beforeSec：只取这一刻之前的 K 线（一笔旧单），不轮询 / only bars before this second (an old trade), no polling
-function useCandles(symbol: string, tf: KTf, beforeSec: number | null): Candle[] | null {
+// 第二个值：最近一次取数失败了（空图上要说「没加载出来」而不是什么都不写）
+// The second value: the last fetch failed (the empty chart then says so instead of showing nothing)
+function useCandles(symbol: string, tf: KTf, beforeSec: number | null): [Candle[] | null, boolean] {
   const [bars, setBars] = useState<Candle[] | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     let alive = true
     setBars(null)
-    const load = () => chartApi.history(symbol, INTERVAL[tf].iv, beforeSec == null ? 240 : 300, beforeSec ?? undefined).then((r) => { if (alive) setBars(r.bars ?? []) }).catch(() => { if (alive) setBars((b) => b ?? []) })
+    setFailed(false)
+    const load = () => chartApi.history(symbol, INTERVAL[tf].iv, beforeSec == null ? 240 : 300, beforeSec ?? undefined)
+      .then((r) => { if (alive) { setBars(r.bars ?? []); setFailed(false) } })
+      .catch(() => { if (alive) { setBars((b) => b ?? []); setFailed(true) } })
     void load()
     if (beforeSec != null) return () => { alive = false }
     const id = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 30_000)
     return () => { alive = false; window.clearInterval(id) }
   }, [symbol, tf, beforeSec])
-  return bars
+  return [bars, failed]
 }
 
 export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegend, trade = null, onBars, className }: {
@@ -161,7 +167,7 @@ export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegen
   }
   legendRef.current = onLegend
   const beforeSec = trade ? Math.floor(trade.closeMs / 1000) + INTERVAL[tf].sec * 40 : null
-  const bars = useCandles(symbol, tf, beforeSec)
+  const [bars, barsFailed] = useCandles(symbol, tf, beforeSec)
   const q = useGlobalQuote(symbol)
 
   const sizedRef = useRef(false)
@@ -320,6 +326,7 @@ export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegen
       <span className="dsh-kl-name dsh-kl-ln" ref={nameEn} aria-hidden="true">{t('dash2.sig.entry')}</span>
       <span className="dsh-kl-name dsh-down dsh-kl-ln" ref={nameSl} aria-hidden="true">{t('dash2.sig.sl')}</span>
       {bars == null && <span className="dsh-kl-wait">{t('common.loading')}</span>}
+      {bars != null && bars.length === 0 && <span className="dsh-kl-wait" role="status">{barsFailed ? t('sig2.kl.fail') : t('sig2.kl.none')}</span>}
     </div>
   )
 }

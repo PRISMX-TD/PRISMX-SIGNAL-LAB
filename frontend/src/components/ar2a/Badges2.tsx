@@ -29,6 +29,7 @@ import { Acts, DRAG, FLIP, Tiers, engrave } from './parts'
 import { bestBadge, cls, countUp, dotDay, matKey, matWord, nearBadge, nextProg, useMotion } from './shared'
 import ShareSheet, { type ShareSpec } from '../share/ShareSheet'
 import { badgeCard } from '../share/cardData'
+import { isCalm } from '../../utils/calm'
 
 // 与后端 LEVEL_TITLES 同序 / same order as the backend's LEVEL_TITLES
 const LEVEL_KEYS = ['novice', 'junior', 'elite', 'senior', 'chief', 'legend'] as const
@@ -265,7 +266,7 @@ function useGyro(target: React.RefObject<HTMLElement>, medal: React.RefObject<Me
   useEffect(() => {
     if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) { setG('off'); return }
     const coarse = window.matchMedia('(pointer: coarse)').matches
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = isCalm()
     if (!coarse || reduced) { setG('off'); return }
     setG(typeof (DeviceOrientationEvent as DOEWithPermission).requestPermission === 'function' ? 'ask' : 'on')
   }, [])

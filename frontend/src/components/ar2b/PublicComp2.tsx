@@ -102,7 +102,12 @@ function PubLang({ lang, onLang }: { lang: AppLang; onLang: (l: AppLang) => void
         <div ref={p.box} className="dsh-pbm gl" role="menu" aria-label={t('msc2.pub.pb.lang')}>
           {APP_LANGS.map((l) => (
             <button key={l.code} type="button" role="menuitemradio" aria-checked={l.code === lang} lang={l.code} className="dsh-pbm-row"
-              onClick={() => { p.setOpen(false); if (l.code !== lang) onLang(l.code) }}>
+              onClick={() => {
+                p.setOpen(false)
+                // 先收菜单（会撤掉返回键那条历史），稍后再改 ?lang=，免得改到要被撤掉的那条上
+                // close first (which pops the back-button history entry), then change ?lang= so it lands on the right entry
+                if (l.code !== lang) window.setTimeout(() => onLang(l.code), 250)
+              }}>
               <b>{l.label}</b>
               {l.code === lang && <Ic n="check" />}
             </button>

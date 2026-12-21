@@ -529,7 +529,7 @@
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .dsh-pop { background: rgba(38, 38, 46, 0.78); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); }
 }
-@media (prefers-reduced-motion: reduce) { .dsh-pop, .dsh-pop:not(.dsh-on) { animation-duration: 0.01s; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-pop, html.lq-calm .dsh-pop:not(.dsh-on) { animation-duration: 0.01s; } 
 .dsh-pop-h { padding: 8px 12px 6px; font-size: 12px; color: var(--ink-3); }
 .dsh-pop-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 16px; text-align: left; color: var(--ink); transition: background 0.15s; }
 .dsh-pop-row:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
@@ -672,3 +672,6 @@
   .dsh .dsh-fx-why .dsh-ring-box { width: 120px; height: 120px; }
   .dsh .dsh-fx-why .dsh-verdict { font-size: 26px; }
 }
+
+/* 主卡上的休市小牌 / the market-closed tag on the main card */
+.dsh-fx-closed { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: var(--ink-2, rgba(255, 255, 255, 0.72)); font-size: 12px; line-height: 1; white-space: nowrap; }

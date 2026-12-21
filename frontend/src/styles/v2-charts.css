@@ -224,7 +224,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-ch-fly .ptr-item:not(:disabled):hover { background: rgba(255, 255, 255, 0.08); }
   .dsh-ch-fly .ptr-row.on .ptr-item:hover { background: rgba(255, 255, 255, 0.12); }
 }
-@media (prefers-reduced-motion: reduce) { .ptr-fly.dsh-ch-fly { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .ptr-fly.dsh-ch-fly { animation: none; } 
 
 /* 收藏画线条（底部浮着）、选中画线的快捷条：2.0 经典版是两条玻璃（ClassicCtx）/ the favourites bar and the drawing quick bar wear glass */
 .dsh-ch .draw-favs.lq, .dsh-ch .draw-fbar.lq { border-radius: 22px; background: none; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--lq-shadow); }
@@ -600,7 +600,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .lq-pop-ghost .dsh-tb-in .sp small { font-size: 10px; color: rgba(255, 255, 255, 0.5); }
 .lq-pop-ghost .term-mbar-down { display: none; }
 @keyframes dsh-ch-tbar-in { from { transform: translateY(130px); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .term-mbar.dsh-ch-tbar { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .term-mbar.dsh-ch-tbar { animation: none; } 
 
 /* ───────── 中等宽度的行情列表：从品种钮里长出来的玻璃（样稿 wlPop + .lq-pop .wl*）─────────
    380 宽、圆角 28，面板高度照样稿（最多 727，矮屏贴着上下各留 12）；标题行下来 24，关闭钮离上 22、离右 16。
@@ -732,9 +732,9 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .term-sheet.dsh-ch-tkpop.closing { animation: dsh-ot-out 0.24s cubic-bezier(0.4, 0, 1, 1) both; transition: none; transform: none; }
 @keyframes dsh-ot-in { from { opacity: 0.4; transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 0.9)); } to { opacity: 1; transform: none; } }
 @keyframes dsh-ot-out { to { opacity: 0; transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 0.9)); } }
-@media (prefers-reduced-motion: reduce) {
-  .term-sheet.dsh-ch-tkpop, .term-sheet.dsh-ch-tkpop.closing { animation-duration: 0.01s; }
-}
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */
+  html.lq-calm .term-sheet.dsh-ch-tkpop, html.lq-calm .term-sheet.dsh-ch-tkpop.closing { animation-duration: 0.01s; }
+
 @media (min-width: 640px) {   /* 平板：在屏幕正中 / tablets: centred */
   .term-sheet.dsh-ch-tkpop { left: 50%; right: auto; top: 50%; bottom: auto; width: 400px; max-height: calc(100% - 40px); margin: 0 0 0 -200px; translate: 0 -50%; }
 }

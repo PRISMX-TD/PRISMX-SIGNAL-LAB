@@ -394,7 +394,7 @@
 .dsh-lg-st small { margin-top: 1px; font-size: 12px; color: var(--ink-3); }
 .dsh-lg-x { color: #ff907d; }
 @keyframes dsh-lg-land { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .dsh-lg-r.is-in, .dsh-lg-st b.dsh-land { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-lg-r.is-in, html.lq-calm .dsh-lg-st b.dsh-land { animation: none; } 
 .dsh-tp .pager, .dsh-tp [data-pager] { font-family: inherit; }
 
 @media (max-width: 760px) {
@@ -586,7 +586,7 @@
 .dsh-is-voxel > .dsh-ps-top .dsh-ps-art img { width: 372px; height: 428px; -webkit-mask-image: radial-gradient(ellipse 51% 52% at 50% 50%, #000 66%, transparent 100%); mask-image: radial-gradient(ellipse 51% 52% at 50% 50%, #000 66%, transparent 100%); }
 .dsh-is-poster > .dsh-ps-top .dsh-ps-art { margin: -34px -14px 0 0; }
 .dsh-is-poster > .dsh-ps-top .dsh-ps-art img { width: 280px; height: 322px; border-radius: 24px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 50px -18px rgba(0, 0, 0, 0.9); }
-@media (prefers-reduced-motion: no-preference) { .dsh-ps-art img { animation: dsh-ps-in 0.7s var(--ease-out) both; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-ps-art img { animation: dsh-ps-in 0.7s var(--ease-out) both; } 
 @keyframes dsh-ps-in { from { opacity: 0; transform: translateY(14px) scale(0.965); } }
 .dsh-ps .dsh-ps-sty { position: absolute; left: calc(50% + 7px); bottom: 20px; transform: translateX(-50%); background: rgba(0, 0, 0, 0.42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
 .dsh-ps .dsh-ps-sty button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.16); }
@@ -680,7 +680,7 @@
 .dsh-trd-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border-radius: 30px; color: #f5f5f7; outline: none; scrollbar-width: none; }
 .dsh-trd-dlg::-webkit-scrollbar { display: none; }
 .dsh-trd-dlg.gl { --gl-tint: rgba(38, 38, 46, 0.62); --gl-solid: #202027; }
-@media (prefers-reduced-motion: no-preference) { .dsh-trd-dlg { animation: dsh-trd-fly 0.46s cubic-bezier(0.3, 1.2, 0.45, 1) both; } }
+/* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-trd-dlg { animation: dsh-trd-fly 0.46s cubic-bezier(0.3, 1.2, 0.45, 1) both; } 
 @keyframes dsh-trd-fly { from { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.2); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
 @keyframes dsh-trd-fade { from { opacity: 0; } }
 .dsh-trd-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: rgba(255, 255, 255, 0.66); transition: background 0.15s, color 0.15s; }
@@ -1307,7 +1307,7 @@
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .dsh-dp-pop { background: rgba(38, 38, 46, 0.82); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); }
 }
-@media (prefers-reduced-motion: reduce) { .dsh-dp-pop, .dsh-dp-pop:not(.dsh-on) { animation-duration: 0.01s; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-dp-pop, html.lq-calm .dsh-dp-pop:not(.dsh-on) { animation-duration: 0.01s; } 
 .dsh-dp-h { display: flex; align-items: center; gap: 2px; padding: 0 0 8px 6px; }
 .dsh-dp-h b { flex: 1; font-size: 15px; font-weight: 600; color: var(--ink); }
 .dsh-dp-nav { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
@@ -1376,3 +1376,13 @@
 .dsh-pq-go:hover:not(:disabled) { filter: brightness(1.08); }
 .dsh-pq-go:disabled { opacity: 0.4; cursor: default; }
 .dsh-pq-go span { color: #fff; font-weight: 400; opacity: 0.9; }
+
+/* 全部平仓确认面板 / close-all confirm panel */
+.dsh-ca { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 4px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); }
+.dsh-ca > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; }
+.dsh-ca > div + div { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.dsh-ca dt { font-size: 13px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); flex: none; }
+.dsh-ca dd { margin: 0; font-size: 14px; color: var(--ink, #fff); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.dsh-ca-bt { display: flex; gap: 8px; margin-top: 4px; }
+.dsh-ca-bt .dsh-tbtn { flex: 1; height: 42px; }
+.dsh-rn-acct { font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }

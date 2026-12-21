@@ -7,6 +7,7 @@
 // from luminance, the outline is extruded into a metal rim, and the back is the same silhouette engraved
 // with a few lines. Drag to turn (with inertia), double-click / flip() to turn over. Calm under reduced
 // motion. Without WebGL2 mount() returns null and the caller keeps the flat SVG.
+import { isCalm } from '../../utils/calm'
 
 export interface MedalBack { name?: string; line?: string; who?: string; foot?: string }
 export interface MedalOpts {
@@ -39,8 +40,8 @@ export interface MedalApi {
 }
 
 const doc = typeof document !== 'undefined' ? document : (null as unknown as Document)
-const calmQ = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
-const calm = () => !!calmQ && calmQ.matches
+// 动不动听账户偏好（lq-calm），不看系统设置 / motion follows the account preference, not the OS
+const calm = isCalm
 const HEAD = '#version 300 es\nprecision highp float;\n'
 const N = 512, TEX = 1024, T = 0.085 // 法线贴图分辨率、颜色贴图分辨率、半厚度 / normal-map size, colour-map size, half thickness
 

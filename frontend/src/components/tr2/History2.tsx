@@ -250,7 +250,10 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
     else if (hasMore && !loadingMore) { setLimit((n) => n + PAGE_ROWS); onLoadMore(true) }
   }
 
-  const toolsEl = typeof document !== 'undefined' ? document.getElementById('dsh-tp-tools') : null
+  // 页签条右边的工具位：等页面画好再取（渲染时取，第一次进页签常常还没有这个节点，筛选按钮就不出来）
+  // The tools slot beside the tabs: read it after commit (during render it often doesn't exist yet on first entry)
+  const [toolsEl, setToolsEl] = useState<HTMLElement | null>(null)
+  useEffect(() => { setToolsEl(document.getElementById('dsh-tp-tools')) }, [])
   // 12-21：筛选都放在页签那一行的右边（起止日期 · 清除 · 全部 / 盈利 / 亏损 · 月度成绩单），不再单独占一行标题
   // All filters sit on the tab row (dates · clear · all / wins / losses · monthly card); no separate heading row.
   useEffect(() => {

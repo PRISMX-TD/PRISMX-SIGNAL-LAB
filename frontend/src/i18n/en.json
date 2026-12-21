@@ -1073,7 +1073,11 @@
     "fNote": "Pick as many as you like; each takes effect right away. Your filters follow your account to other devices.",
     "noSigNow": "No signals right now",
     "myStratSub": "Signals from strategies you connected yourself",
-    "closeFilter": "Close filter"
+    "closeFilter": "Close filter",
+    "kl": {
+      "fail": "Couldn't load the chart. It will try again shortly.",
+      "none": "No price data for this period"
+    }
   },
   "tr2": {
     "equity": "Account equity · {{cur}}",
@@ -1446,6 +1450,15 @@
       "left": "Holding {{v}} lots · {{r}} lots left after",
       "bad": "Enter a size between {{min}} and {{max}} lots",
       "all": "Close all {{n}} lots"
+    },
+    "ca": {
+      "t": "Close all {{n}} positions?",
+      "n": "Positions",
+      "lots": "lots",
+      "syms": "Symbols",
+      "pl": "Total floating P/L",
+      "note": "All close at market in one go. Fill prices may differ, and this can't be undone.",
+      "go": "Close all"
     }
   },
   "msc2": {
@@ -2424,6 +2437,10 @@
       "md": "{{m}}/{{d}}",
       "ymd": "{{m}}/{{d}}/{{y}}",
       "replyPh": "Write a reply"
+    },
+    "bye": {
+      "t": "Sign out?",
+      "d": "You'll need your email and password to get back in. Your accounts, strategies and records stay as they are."
     }
   },
   "inf2": {
@@ -2578,7 +2595,8 @@
       "zoom": "View full size",
       "others": "Other announcements",
       "unreadB": "<b>{{n}}</b> unread",
-      "popX": "Close, not now"
+      "popX": "Close, not now",
+      "copyFail": "Couldn't copy. Copy it from the address bar."
     }
   },
   "ar2a": {

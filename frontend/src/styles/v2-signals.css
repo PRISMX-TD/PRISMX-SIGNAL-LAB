@@ -569,7 +569,7 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 .dsh-gd-text > .dsh-gd-run:first-child > :first-child { margin-top: 0; }
 .dsh-sk { min-height: 220px; background: var(--tile); animation: dsh-sk-pulse 1.6s ease-in-out infinite; }
 @keyframes dsh-sk-pulse { 50% { opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { .dsh-sk { animation: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-sk { animation: none; } 
 .dsh-st-empty, .dsh-st-miss { padding: 56px 16px; text-align: center; font-size: 14px; color: var(--ink-2); }
 .dsh-st-miss .dsh-btn { margin-top: 18px; }
 /* 「看细节 / 收起」改成跟着语言走的文字，不再写死在样式里 */

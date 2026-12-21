@@ -435,10 +435,9 @@
   .dsh-cz-desk .dsh-cz-pod { margin-top: 28px; }
   .dsh-cz-clk { margin-top: 30px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .dsh-ab-metal b, b.dsh-ab-metal, .dsh-cz-tick > div, .dsh-ab-k .dsh-lamp, .dsh-cz-bug .dsh-lamp, .dsh-cz-live .dsh-lamp, .dsh-ab-s.is-live i,
-  .dsh-cz.is-in .dsh-cz-pc, .dsh-cz-front.is-in .dsh-cz-pc { animation: none; }
-}
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */
+  html.lq-calm .dsh-ab-metal b, html.lq-calm b.dsh-ab-metal, html.lq-calm .dsh-cz-tick > div, html.lq-calm .dsh-ab-k .dsh-lamp, html.lq-calm .dsh-cz-bug .dsh-lamp, html.lq-calm .dsh-cz-live .dsh-lamp, html.lq-calm .dsh-ab-s.is-live i, html.lq-calm .dsh-cz.is-in .dsh-cz-pc, html.lq-calm .dsh-cz-front.is-in .dsh-cz-pc { animation: none; }
+
 
 /* ───────── 幸运轮盘「D 地平线」/ lucky wheel ─────────
    转盘半径 --R（页面最宽 1100，桌面 390），圆心压在地平线上，只露出上半圈；圆顶按钮半径 --hr = 0.25R。
@@ -702,9 +701,9 @@
 }
 /* 小平板竖屏（iPad mini 744 宽）：铺满一整行券会被拉成一长条，680 起还是两栏 */
 @media (min-width: 680px) and (max-width: 760px) { .dsh-lz-g { display: grid; align-items: start; gap: 32px; } }
-@media (prefers-reduced-motion: reduce) {
-  .dsh-lz-hub.is-invite, .dsh-lz-st.is-win .dsh-lz-hb, .dsh-lz-dim, .dsh-lz-ch, .dsh-lz-sn.is-pop, .dsh-lz-skel i, .dsh-lz-mp-skel i { animation: none; }
-}
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */
+  html.lq-calm .dsh-lz-hub.is-invite, html.lq-calm .dsh-lz-st.is-win .dsh-lz-hb, html.lq-calm .dsh-lz-dim, html.lq-calm .dsh-lz-ch, html.lq-calm .dsh-lz-sn.is-pop, html.lq-calm .dsh-lz-skel i, html.lq-calm .dsh-lz-mp-skel i { animation: none; }
+
 
 /* ───────── 比赛公开页 / public competition page ─────────
    领奖台是这一页唯一的重头戏，金银铜只出现在名次上；紫色只给「注册并参赛」这一个主按钮。 */
@@ -907,10 +906,10 @@
   .dsh-pc-pd.is-0 { --w: 86px; padding-top: 0; }
   .dsh-pc-0 .dsh-pc-a { width: 100%; max-width: 320px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .dsh-pc-h .dsh-pc-c, .dsh-pc-h .dsh-pc-m svg, .dsh-pc-bd em i, .dsh-pc-sk { animation: none; }
-  .dsh-pc-fx { transition: none; }
-}
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */
+  html.lq-calm .dsh-pc-h .dsh-pc-c, html.lq-calm .dsh-pc-h .dsh-pc-m svg, html.lq-calm .dsh-pc-bd em i, html.lq-calm .dsh-pc-sk { animation: none; }
+  html.lq-calm .dsh-pc-fx { transition: none; }
+
 
 /* 没有进行中 / 即将开始的比赛时的占位 / idle placeholder when nothing is running or upcoming */
 .dsh-cz-idle { padding: 64px 24px; }
@@ -964,7 +963,7 @@
 .dsh-lz-cf { position: absolute; left: 0; right: 0; top: 0; height: 0; z-index: 3; pointer-events: none; }
 .dsh-lz-bit { position: absolute; left: 50%; top: 110px; border-radius: 1px; opacity: 0; animation: dsh-lz-bit 2s cubic-bezier(0.15, 0.6, 0.3, 1) both; }
 @keyframes dsh-lz-bit { 0% { opacity: 1; transform: translate(0, 0) scale(0.3); } 40% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(calc(var(--r) * 0.5)); } 100% { opacity: 0; transform: translate(calc(var(--x) * 1.08), calc(var(--y) + 170px)) rotate(var(--r)); } }
-@media (prefers-reduced-motion: reduce) { .dsh-lz-card, .dsh-lz-card-sh, .dsh-lz-rv-gift, .dsh-lz-rv-tk, .dsh-lz-chip { animation: none; } .dsh-lz-cf { display: none; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-lz-card, html.lq-calm .dsh-lz-card-sh, html.lq-calm .dsh-lz-rv-gift, html.lq-calm .dsh-lz-rv-tk, html.lq-calm .dsh-lz-chip { animation: none; } html.lq-calm .dsh-lz-cf { display: none; } 
 
 /* 公开比赛页的主按钮、手机底部报名条：引擎接管后玻璃归引擎画（样稿 data-lq="pill" 紫色 / data-lq="bar"），自己那层假玻璃让掉
    public page main button and phone join bar: once the engine mounts (sample violet pill / bar), drop the CSS stand-in glass */

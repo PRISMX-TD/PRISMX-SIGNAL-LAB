@@ -1068,7 +1068,6 @@ export default function ChartsPage() {
   // 2.0 classic: the floating glass strip over the chart (components/charts/v2/ChStrip). What used to
   // sit on the toolbar (markers, screenshot, alerts, compare, replay, pro) and the phone's second
   // quote row now live in its More menu, plus draw / settings / data window / fullscreen on phones.
-  const replayOn = !!info.replay && (info.replay.active || info.replay.selecting)
   const L = (k: string, o?: Record<string, unknown>) => String(t(k, o))
   const moreRows: MoreRow[] = [
     // 样稿：「图表设置」排第一，桌面工具条上的齿轮是它的快捷方式 / the sample lists chart settings first
@@ -1100,7 +1099,9 @@ export default function ChartsPage() {
       onRail={() => setRailOn(!railOn)}
       onSettings={() => setChartSetOpen(true)}
       more={moreRows}
-      dot={replayOn || activeCompare.length > 0}
+      // 回放和对比 12-21 起不在「更多」里了，点也就不亮：免得点开找不到原因（回放有自己的回放条可退出）
+      // Replay and compare left the More menu on 12-21, so no dot: it would point at nothing (replay has its own bar to exit)
+      dot={false}
       phone={!isDesktop}
     />
   )

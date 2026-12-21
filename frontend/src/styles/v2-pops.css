@@ -77,11 +77,9 @@ html.lq-lock { overflow: hidden; scrollbar-gutter: stable; }   /* 样稿 liquid.
 .dsh-au-pop, .dsh-pbm, .dsh-lgl-p { animation-name: dsh-lqm-rise, dsh-lqm-frost; }
 @keyframes dsh-lqm-rise { from { transform: translateY(-6px) scale(0.94); } to { transform: none; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .v2-pp-pop, .v2-top-r .nb-panel, .dsh-au-pop, .dsh-pbm, .dsh-lgl-p, .v2-pp-pop.is-closing,
-  .v2-pp-pop > :not(.lq-b):not(.lq-s), .v2-top-r .nb-panel > :not(.lq-b):not(.lq-s), .dsh-au-pop > :not(.lq-b):not(.lq-s),
-  .dsh-pbm > :not(.lq-b):not(.lq-s), .dsh-lgl-p > :not(.lq-b):not(.lq-s), .v2-pp-pop.is-closing > :not(.lq-b):not(.lq-s) { animation-duration: 0.01s; }
-}
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */
+  html.lq-calm .v2-pp-pop, html.lq-calm .v2-top-r .nb-panel, html.lq-calm .dsh-au-pop, html.lq-calm .dsh-pbm, html.lq-calm .dsh-lgl-p, html.lq-calm .v2-pp-pop.is-closing, html.lq-calm .v2-pp-pop > :not(.lq-b):not(.lq-s), html.lq-calm .v2-top-r .nb-panel > :not(.lq-b):not(.lq-s), html.lq-calm .dsh-au-pop > :not(.lq-b):not(.lq-s), html.lq-calm .dsh-pbm > :not(.lq-b):not(.lq-s), html.lq-calm .dsh-lgl-p > :not(.lq-b):not(.lq-s), html.lq-calm .v2-pp-pop.is-closing > :not(.lq-b):not(.lq-s) { animation-duration: 0.01s; }
+
 /* 浮起来的面板影子要深（样稿 Pop 画到最后是 0 30 84 · 0.62）/ the sample's deep floating shadow */
 .v2-pp-pop.lq, .v2-top-r .nb-panel.lq, .dsh-au-pop.lq, .dsh-pbm.lq, .dsh-lgl-p.lq { --lq-shadow: 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3); }
 
@@ -124,4 +122,4 @@ html.dsh-gpop-top-on .lq-scrim { z-index: 86; }
 .dsh-pop:not(.dsh-on) { animation: dsh-lqm-shrink 0.16s cubic-bezier(0.4, 0, 0.7, 0.4) both, dsh-lqm-thin 0.16s linear both; }
 .dsh-pop:not(.dsh-on) > :not(.lq-b):not(.lq-s) { animation: dsh-lqm-out 0.16s linear both; }
 .dsh-pop .dsh-pop-row[aria-checked="true"] { background: rgba(255, 255, 255, 0.08); }
-@media (prefers-reduced-motion: reduce) { .dsh-pop, .dsh-pop > :not(.lq-b):not(.lq-s), .dsh-pop:not(.dsh-on), .dsh-pop:not(.dsh-on) > :not(.lq-b):not(.lq-s) { animation-duration: 0.01s; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-pop, html.lq-calm .dsh-pop > :not(.lq-b):not(.lq-s), html.lq-calm .dsh-pop:not(.dsh-on), html.lq-calm .dsh-pop:not(.dsh-on) > :not(.lq-b):not(.lq-s) { animation-duration: 0.01s; } 

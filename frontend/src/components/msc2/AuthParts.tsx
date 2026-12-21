@@ -14,6 +14,7 @@ import { LOGO_SRC, LOGO_SRCSET } from '../Logo'
 import Ic from '../dash2/Ic'
 import AuthStage, { type AuthHero, type AuthStageHandle } from './AuthStage'
 import LQ from '../../lib/liquid/liquid.js'
+import { useBackToClose } from '../../utils/useBackToClose'
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
@@ -203,6 +204,8 @@ function Pop({ anchor, align, width, center, label, onClose, children }: {
 }) {
   const [pos, setPos] = useState<CSSProperties | null>(null)
   const panel = useRef<HTMLDivElement>(null)
+  // 手机返回键先关弹层，不离开页面（12-21）/ the phone back button closes the popover instead of leaving the page
+  useBackToClose(true, onClose)
   useLayoutEffect(() => {
     const place = () => {
       const vw = window.innerWidth

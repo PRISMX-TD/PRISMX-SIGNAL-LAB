@@ -23,9 +23,11 @@ import { KIND_GLYPH, STROKE_GLYPH, bulbCount, fitLabel, labelInk, labelMetrics, 
 import './lucky.css'
 
 export { PALETTE } from './wheelArt'
+import { isCalm } from '../../utils/calm'
 
 export function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  // 听账户偏好（lq-calm），不看系统设置 / follows the account preference, not the OS
+  return isCalm()
 }
 
 export interface LuckyWheelHandle {

@@ -75,7 +75,7 @@ export default function AccountPage() {
 
   // 弹窗：改密码 / 退出所有设备 / 检查推送，记下是哪颗按钮打开的（弹窗从它里面飞出来）
   // Dialogs: password / log out everywhere / push check, plus the button that opened them (they fly out of it).
-  const [dlg, setDlg] = useState<{ k: "pw" | "all" | "diag"; from: HTMLElement } | null>(null)
+  const [dlg, setDlg] = useState<{ k: "pw" | "all" | "diag" | "bye"; from: HTMLElement } | null>(null)
   const closeDlg = () => { setDlg(null); setPwMsg(null); setOldPw(""); setNewPw(""); setLogoutAllErr(null) }
 
   // 游戏化个人资料：昵称 + 退榜开关（设计 §6/§11）。草稿值只在
@@ -896,7 +896,7 @@ export default function AccountPage() {
             </div>
           </section>
 
-          <button type="button" className="dsh-tile dsh-ac-bye" onClick={() => { logout(); navigate("/", { replace: true }) }}>{t("acc2.logout")}</button>
+          <button type="button" className="dsh-tile dsh-ac-bye" onClick={(e) => setDlg({ k: "bye", from: e.currentTarget })}>{t("acc2.logout")}</button>
         </div>
       </div>
 
@@ -948,6 +948,18 @@ export default function AccountPage() {
           <div className="dsh-ac-bt">
             <button type="button" className="dsh-tbtn" onClick={closeDlg} disabled={logoutAllBusy}>{t("common.cancel")}</button>
             <button type="button" className="dsh-tbtn dsh-ac-danger" onClick={() => void handleLogoutAll()} disabled={logoutAllBusy}>{logoutAllBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{t("acc2.sec.allBtn")}</button>
+          </div>
+        </div>
+      </Dlg>
+
+      {/* 退出登录先确认一次（手机上底部这颗容易误点）/ confirm sign-out first (easy to hit by accident on a phone) */}
+      <Dlg open={dlg?.k === "bye"} from={dlg?.from} onClose={closeDlg} label={t("acc2.logout")}>
+        <div className="dsh-ac-dl">
+          <h2>{t("acc2.bye.t")}</h2>
+          <p>{t("acc2.bye.d")}</p>
+          <div className="dsh-ac-bt">
+            <button type="button" className="dsh-tbtn" onClick={closeDlg}>{t("common.cancel")}</button>
+            <button type="button" className="dsh-tbtn dsh-ac-danger" onClick={() => { setDlg(null); logout(); navigate("/", { replace: true }) }}>{t("acc2.logout")}</button>
           </div>
         </div>
       </Dlg>

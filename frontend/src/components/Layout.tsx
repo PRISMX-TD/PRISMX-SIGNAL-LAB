@@ -133,32 +133,33 @@ function ConnectionBanner() {
   // pt-[env(...)] below), so this sticky offset must add the same amount back,
   // or on notched/Dynamic-Island devices this banner overlaps the header text
   // instead of sitting right below it.
-  const base =
-    'sticky top-[calc(57px+env(safe-area-inset-top))] z-20 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b px-3 py-1.5 text-xs font-medium sm:top-[calc(65px+env(safe-area-inset-top))]'
+  // 2.0（12-21）：吸在新顶栏（手机 64px、电脑 76px）下面的一颗玻璃胶囊，样式在 v2-shell.css 的 .v2-conn
+  // 2.0: a glass pill stuck under the new top bar (64px phone, 76px desktop); styles are .v2-conn in v2-shell.css
+  const base = 'v2-conn'
 
   if (backendUnreachable) {
     return (
-      <div className={`${base} conn-banner-down border-down/30 text-down`} role="status">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-down" />
+      <div className={`${base} v2-conn-down`} role="status">
+        <p className="v2-conn-p">
+        <i aria-hidden="true" />
         <span>{t('connStatus.backendDown')}</span>
-        <span className="opacity-75">{t('connStatus.backendDownHint')}</span>
+        <span className="v2-conn-h">{t('connStatus.backendDownHint')}</span>
         <button
           type="button"
           onClick={retry}
           disabled={retrying}
-          className="rounded-lg bg-down/20 px-2 py-0.5 font-semibold transition hover:bg-down/30 disabled:opacity-50"
         >
           {retrying ? t('common.loading') : t('connStatus.retry')}
         </button>
+        </p>
       </div>
     )
   }
 
   if (wsDisconnected) {
     return (
-      <div className={`${base} conn-banner-warn border-warn/30 text-warn`} role="status">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warn" />
-        {t('connStatus.reconnecting')}
+      <div className={`${base} v2-conn-warn`} role="status">
+        <p className="v2-conn-p"><i aria-hidden="true" />{t('connStatus.reconnecting')}</p>
       </div>
     )
   }
