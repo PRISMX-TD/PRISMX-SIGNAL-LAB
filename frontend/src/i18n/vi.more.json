@@ -4946,12 +4946,6 @@
       "gsr": "Tỷ lệ vàng/bạc {{r}} (z một năm = {{z}}; càng cao bạc càng rẻ)"
     },
     "admin": {
-      "isHidden": "🔒 Chưa công khai: chỉ quản trị viên xem được",
-      "isPublic": "✅ Đã mở cho mọi người dùng đã đăng nhập",
-      "open": "Công khai cho người dùng",
-      "close": "Thu hồi (chỉ quản trị viên)",
-      "confirmOpen": "Công khai trang này cho mọi người dùng đã đăng nhập?",
-      "confirmClose": "Thu hồi? Người dùng thường sẽ không thấy trang này nữa.",
       "refresh": "Lấy lại dữ liệu",
       "refreshing": "Đang lấy…"
     },

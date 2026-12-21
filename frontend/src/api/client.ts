@@ -2249,14 +2249,11 @@ export const econApi = {
     ),
 }
 
-// 经济数据面（2026-12-10）：正式推出前只有管理员拿得到（其他人 404），见后端 routers/fundamentals.py。
-// Economic-data panel: admin-only (404 for others) until the public switch is on.
+// 基本面分析（2026-12-10 起；2.0 起对所有登录用户开放，后台不再有「对外开放」开关），见后端 routers/fundamentals.py。
+// Fundamentals: open to every signed-in user from 2.0 (no admin publish switch any more); see backend routers/fundamentals.py.
 export const fundamentalsApi = {
   get: () => request<FundamentalsData>('/fundamentals'),
   history: (days = 60) => request<{ days: Record<string, Record<string, [number | null, FundBias]>> }>(`/fundamentals/history?days=${days}`),
-  settings: () => request<{ public: boolean }>('/admin/fundamentals/settings'),
-  saveSettings: (body: { public: boolean }) =>
-    request<{ public: boolean }>('/admin/fundamentals/settings', { method: 'PUT', body: JSON.stringify(body) }),
   refresh: () => request<FundamentalsData>('/admin/fundamentals/refresh', { method: 'POST' }),
 }
 

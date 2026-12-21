@@ -5079,12 +5079,6 @@
       "gsr": "Gold/silver ratio {{r}} (1-year z = {{z}}; higher = silver cheaper)"
     },
     "admin": {
-      "isHidden": "🔒 Not public: only admins can see this page",
-      "isPublic": "✅ Public to all signed-in users",
-      "open": "Publish to users",
-      "close": "Unpublish (admins only)",
-      "confirmOpen": "Publish the fundamental analysis to all signed-in users?",
-      "confirmClose": "Unpublish? Regular users will no longer see this page.",
       "refresh": "Refetch now",
       "refreshing": "Fetching…"
     },
