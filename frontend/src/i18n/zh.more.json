@@ -801,6 +801,7 @@
       "openChart": "查看 {{symbol}} 图表",
       "noOrdersHint": "在下单票的入场方式里选「限价」或「止损」即可挂单。",
       "colEntry": "开仓价",
+      "colEntryShort": "开仓",
       "colCurrent": "现价",
       "colSl": "止损",
       "colTp": "止盈",
@@ -842,7 +843,13 @@
       "modifyPendingHead": "改触发价 / 止损 / 止盈（止损止盈留空即清除）",
       "pendingModified": "挂单已修改",
       "pendingModifySent": "改挂单指令已发出",
-      "cancelPendingMsg": "确认撤销 {{symbol}} {{type}} {{volume}} 手 @ {{price}}？撤销后不可恢复。"
+      "cancelPendingMsg": "确认撤销 {{symbol}} {{type}} {{volume}} 手 @ {{price}}？撤销后不可恢复。",
+      "armClose": "确认平仓",
+      "armCloseAll": "确认全部平仓",
+      "armCancel": "确认撤单",
+      "armPartial": "确认平掉 {{lots}} 手",
+      "colExitShort": "平仓",
+      "closedToday": "今日已平仓"
     },
     "autoOpenAfterPlace": "下单后自动打开",
     "settings": {

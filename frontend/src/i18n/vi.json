@@ -2672,6 +2672,9 @@
   "charts": {
     "pro": {
       "toolbar": "Công cụ biểu đồ"
+    },
+    "v2": {
+      "lots": "{{n}} lot"
     }
   },
   "os2": {

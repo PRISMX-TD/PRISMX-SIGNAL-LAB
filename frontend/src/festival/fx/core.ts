@@ -333,30 +333,55 @@ let stillCand: HTMLElement[] = []
 let stillAt = 0
 let stillRaf = 0
 let stillTimer = 0
+// 只算真正的小挂饰：节日脚本也会把 fxchristmas-hold、fxmidautumn-show 这类状态类挂在 <html> 上，
+// <html> 当然压着玻璃——12-22 那一版就因此把整页动画（弹窗长大、开关滑动）全停住了。
+// 所以 <html>、<body>、整屏的图层（面积超过半屏）、里面包着玻璃的容器，一律不算。
+// Only real ornaments count. Festival scripts also put state classes (fxchristmas-hold, fxmidautumn-show) on
+// <html>, which of course overlaps the glass: the 12-22 build froze every animation on the page that way.
+// <html>, <body>, full-screen layers (over half the viewport) and containers holding glass never count.
+const stillMarked = new Set<HTMLElement>()
+function stillOk(n: Element): n is HTMLElement {
+  if (!(n instanceof HTMLElement) || n === doc.documentElement || n === doc.body) return false
+  if (n.querySelector('.lq')) return false
+  return true
+}
 function stillCollect(): HTMLElement[] {
   const sel = '.fx-piece, [class*="fd-"]' + (cur ? ', [class*="fx' + cur + '-"]' : '')
   const out: HTMLElement[] = []
-  doc.querySelectorAll(sel).forEach((n) => { if (n instanceof HTMLElement && out.length < 400) out.push(n) })
+  doc.querySelectorAll(sel).forEach((n) => { if (out.length < 400 && stillOk(n)) out.push(n) })
   return out
+}
+function stillMark(el: HTMLElement, on: boolean) {
+  if (on) { el.classList.add('fx-still'); stillMarked.add(el) } else { el.classList.remove('fx-still'); stillMarked.delete(el) }
 }
 function stillPass() {
   stillRaf = 0
-  if (!cur || calm()) return
+  if (!cur || calm()) { stillClear(); return }
   const now = performance.now()
   if (now - stillAt > 1500) { stillAt = now; stillCand = stillCollect() }
-  const vh = window.innerHeight
+  const vw = window.innerWidth, vh = window.innerHeight
   const glass: DOMRect[] = []
   doc.querySelectorAll<HTMLElement>('.lq:not([data-lq-refract="0"])').forEach((e) => {
     const r = e.getBoundingClientRect()
     if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh) glass.push(r)
   })
+  const keep = new Set<HTMLElement>()
   for (const el of stillCand) {
     if (!el.isConnected) continue
     const r = el.getBoundingClientRect()
+    if (r.width * r.height > vw * vh * 0.5) continue   // 整屏的图层不算 / a full-screen layer is not an ornament
     let over = false
     if (r.width > 0 && r.height > 0) for (const g of glass) { if (r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top) { over = true; break } }
-    if (el.classList.contains('fx-still') !== over) el.classList.toggle('fx-still', over)
+    if (over) keep.add(el)
   }
+  // 上一轮停住、这一轮不再算数的（换了类名、离开玻璃、被移走）一律放开
+  // Anything held last pass that no longer qualifies (class changed, moved clear, removed) is released.
+  stillMarked.forEach((el) => { if (!keep.has(el)) stillMark(el, false) })
+  keep.forEach((el) => { if (!stillMarked.has(el)) stillMark(el, true) })
+}
+function stillClear() {
+  stillMarked.forEach((el) => el.classList.remove('fx-still'))
+  stillMarked.clear()
 }
 function stillQueue() { if (!stillRaf) stillRaf = requestAnimationFrame(stillPass) }
 function stillStart() {
@@ -373,6 +398,7 @@ function stillStop() {
   if (stillRaf) cancelAnimationFrame(stillRaf)
   stillRaf = 0
   stillCand = []
+  stillClear()
   doc.querySelectorAll('.fx-still').forEach((n) => n.classList.remove('fx-still'))
 }
 

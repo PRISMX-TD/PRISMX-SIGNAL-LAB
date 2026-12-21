@@ -2903,6 +2903,9 @@
   "charts": {
     "pro": {
       "toolbar": "Chart tools"
+    },
+    "v2": {
+      "lots": "{{n}} lots"
     }
   },
   "os2": {

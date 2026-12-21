@@ -295,6 +295,16 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-dk .term-tag { height: 22px; padding: 0 7px; border-radius: 7px; font: 500 12px var(--font-sans); }
 .dsh-dk .term-tag.buy { background: var(--up-wash); color: var(--up); }
 .dsh-dk .term-tag.sell { background: var(--down-wash); color: var(--down); }
+.dsh-dk .dsh-dk-side { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; font: 400 12px var(--font-sans); color: var(--ink); }
+.dsh-dk .dsh-dk-side .term-tag { display: inline-flex; align-items: center; }
+/* 2.0 历史行（宽屏）：品种 · 开仓 · 平仓 · 时间 · 盈亏，价位带小标签 / 2.0 history row (wide): symbol · entry · exit · time · P&L, prices labelled */
+.dsh-dk .term-pr.hist:not(.pend) { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) minmax(0, 1fr); }
+.dsh-dk .term-pr.hist .k { display: inline; margin-right: 6px; font: 400 12px var(--font-sans); color: var(--ink-3); }
+.dsh-dk .term-pr.hist .k + .v { display: inline; }
+.dsh-dk .term-pr.hist > div .v { color: var(--ink); }
+.dsh-dk .term-pr.hist .c-t { font: 400 12px var(--font-sans); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 「再点一次确认」的按钮：变红（样稿 .dk-x.is-arm）/ the armed tap-again button turns red (sample .dk-x.is-arm) */
+.dsh-dk button.dsh-is-arm, .dsh-dk button.dsh-is-arm:hover { background: var(--down) !important; color: #fff !important; }
 .dsh-dk .term-pnl { font: 500 13px var(--font-sans); text-align: right; }
 .dsh-dk .term-pa { gap: 4px; }
 .dsh-dk .term-pa button { height: 30px; padding: 0 12px; border-radius: 15px; background: var(--tile-2); font: 400 12px var(--font-sans); color: var(--ink-2); transition: background 0.15s, color 0.15s; }
@@ -684,6 +694,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-dk .term-pr > div:not(.term-pr-id):not(.term-pa) { text-align: left; }
   .dsh-dk .term-pr .k { display: inline; margin: 0 6px 0 0; font: 400 12px var(--font-sans); color: var(--ink-3); }
   .dsh-dk .term-pr .k + .v { display: inline; font-size: 12px; }
+  .dsh-dk .term-pr > :is(.c-e, .c-c, .c-sl, .c-tp, .c-sw), .dsh-dk .term-pr > :is(.c-e, .c-c, .c-sl, .c-tp, .c-sw) > * { line-height: 17px; }   /* 一行 17px，和样稿一样紧 / 17px rows, as tight as the sample */
   .dsh-dk .term-pr .term-pnl { grid-column: 3; grid-row: 1; font-size: 15px; text-align: right; }
   .dsh-dk .term-pr .term-pa { grid-column: 3; grid-row: 2 / 4; }
   /* 旧版窄屏的命名网格（id id id pnl / e c sl tp / pa…）会漏进来，把止损止盈压到操作按钮底下；
@@ -693,6 +704,11 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-dk .term-pr:not(.pend) { grid-template-areas: none; }
   .dsh-dk .term-pr:not(.pend) > :is(.c-e, .c-c, .c-sl, .c-tp, .c-sw) { grid-area: auto; }
   .dsh-dk .term-pr:not(.pend) > .term-pr-id { grid-row: 1; }
+  /* 历史行（样稿）：第一行 品种 · 盈亏，第二行 开仓 · 平仓 · 时间 / history rows (sample): symbol · P&L, then entry · exit · time */
+  .dsh-dk .term-pr.hist:not(.pend) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .dsh-dk .term-pr.hist:not(.pend) > .c-e { grid-column: 1; grid-row: 2; }
+  .dsh-dk .term-pr.hist:not(.pend) > .c-c { grid-column: 2; grid-row: 2; }
+  .dsh-dk .term-pr.hist:not(.pend) > .c-t { grid-column: 3; grid-row: 2; text-align: right; }
   .dsh-dk .term-pa button { height: 36px; padding: 0 14px; border-radius: 18px; }
   .dsh-dk .term-dk-closeall { height: 36px; border-radius: 18px; }
 
@@ -709,7 +725,14 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .term-mbar.dsh-ch-tbar .sp b { font-size: 12px; font-weight: 400; color: inherit; }
   .term-mbar.dsh-ch-tbar .sp small { font-size: 10px; color: rgba(255, 255, 255, 0.5); }
   .term-mbar.dsh-ch-tbar .term-mbar-down { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); }
+  /* 往下滚、底栏收成左边一颗圆钮时，买卖条落到两颗圆钮中间（样稿 .v4.is-min .dock），点差先收起来
+     When the tab bar collapses on scroll the trade bar drops between the two round buttons (sample .v4.is-min .dock); the spread hides */
+  .term-mbar.dsh-ch-tbar { transition: left 0.62s cubic-bezier(0.3, 1.25, 0.5, 1), right 0.62s cubic-bezier(0.3, 1.25, 0.5, 1), bottom 0.62s cubic-bezier(0.3, 1.25, 0.5, 1); }
+  html.v2-tb-min .term-mbar.dsh-ch-tbar { left: 86px; right: 86px; bottom: calc(17px + env(safe-area-inset-bottom, 0px)); }
+  html.v2-tb-min .term-mbar.dsh-ch-tbar .sp { display: none; }
+  html.v2-tb-min .term-mbar.dsh-ch-tbar button { padding: 0 8px; }
 }
+html.lq-calm .term-mbar.dsh-ch-tbar { transition: none; }
 @media (max-width: 360px) { .term-mbar.dsh-ch-tbar .sp { display: none; } .term-mbar.dsh-ch-tbar b { font-size: 14px; } }
 
 /* ───────── 下单弹窗：从按钮里长出来（portal 到 body，不在 .dsh-ch 下）/ the order popup ───────── */

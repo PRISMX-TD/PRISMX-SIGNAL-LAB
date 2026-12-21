@@ -801,6 +801,7 @@
       "openChart": "Mở biểu đồ {{symbol}}",
       "noOrdersHint": "Chọn Limit hoặc Stop ở Kiểu vào lệnh trên phiếu lệnh để đặt lệnh chờ.",
       "colEntry": "Giá vào",
+      "colEntryShort": "Mở",
       "colCurrent": "Hiện tại",
       "colSl": "SL",
       "colTp": "TP",
@@ -842,7 +843,13 @@
       "modifyPendingHead": "Sửa giá kích hoạt / SL / TP (để trống SL hoặc TP để xóa)",
       "pendingModified": "Đã sửa lệnh chờ",
       "pendingModifySent": "Đã gửi yêu cầu sửa lệnh chờ",
-      "cancelPendingMsg": "Hủy {{symbol}} {{type}} {{volume}} lot @ {{price}}? Không thể hoàn tác."
+      "cancelPendingMsg": "Hủy {{symbol}} {{type}} {{volume}} lot @ {{price}}? Không thể hoàn tác.",
+      "armClose": "Xác nhận đóng",
+      "armCloseAll": "Xác nhận đóng tất cả",
+      "armCancel": "Xác nhận hủy",
+      "armPartial": "Xác nhận đóng {{lots}} lot",
+      "colExitShort": "Đóng",
+      "closedToday": "Đã đóng hôm nay"
     },
     "autoOpenAfterPlace": "Mở sau khi đặt lệnh",
     "settings": {

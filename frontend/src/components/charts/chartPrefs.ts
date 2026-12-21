@@ -130,7 +130,7 @@ export const DEFAULT_CHART_PREFS: ChartPrefs = {
   canvas: { bg: null, grid: 'both', crosshair: 'normal', crossStyle: 'dashed', watermark: false, rightOffset: 8 },
   transform: { renkoBox: 0, renkoWicks: false, lineBreak: 3, kagiReversal: 0, pnfBox: 0, pnfReversal: 3, pnfSource: 'close' },
   templates: [],
-  trading: { pnl: false, pnlUnit: 'money', lineButtons: false, pending: true, executions: true, buttons: true, oneClick: false, align: 'right', labels: 'full', sound: false },
+  trading: { pnl: true, pnlUnit: 'money', lineButtons: false, pending: true, executions: true, buttons: true, oneClick: false, align: 'right', labels: 'full', sound: false },
   events: { econ: true, minImp: 2 },
 }
 

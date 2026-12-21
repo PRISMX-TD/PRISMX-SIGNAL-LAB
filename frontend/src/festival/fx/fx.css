@@ -17,4 +17,4 @@ html.fx-amb-on:not(.is-pro) main, html.fx-amb-on footer.v2-wrap { position: rela
 html.lq-calm .fx-intro, html.lq-calm .fx-dim { transition: none; }
 /* 压在折射玻璃上的挂饰先停（见 core.ts stillPass）：它每动一帧，底下 / 上面那块玻璃就得整块重算一次模糊和折射。
    Ornaments over refracting glass hold still (core.ts stillPass): each frame they move makes that glass re-blur and re-refract. */
-.fx-still, .fx-still * { animation-play-state: paused !important; }
+.fx-still:not(html):not(body), .fx-still:not(html):not(body) * { animation-play-state: paused !important; }

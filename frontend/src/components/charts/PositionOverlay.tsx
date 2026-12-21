@@ -116,14 +116,16 @@ const LABEL_RIGHT_MARGIN = 10
  * Find a horizontal slot that does not overlap the labels already drawn: hop right from
  * the left edge, or left from the right edge; with no room, fall back to the first slot.
  */
-function placeLabel(taken: LabelBox[], top: number, bottom: number, w: number, bw: number, align: 'left' | 'right'): { x: number; dy: number } {
-  const first = align === 'left' ? LABEL_X0 : Math.max(LABEL_X0, w - LABEL_RIGHT_MARGIN - bw)
+function placeLabel(taken: LabelBox[], top: number, bottom: number, w: number, bw: number, align: 'left' | 'right', x0 = LABEL_X0, stack = false): { x: number; dy: number } {
+  const first = align === 'left' ? x0 : Math.max(x0, w - LABEL_RIGHT_MARGIN - bw)
   const hitAt = (x: number, dy = 0) => taken.find((b) => top + dy < b.bottom && bottom + dy > b.top && x < b.x + b.w && x + bw > b.x)
   if (!hitAt(first)) return { x: first, dy: 0 }
   // 靠右：撞了就在右边上下错开叠放（交替往下 / 往上），不往左挤进 K 线。
   // Right-aligned: on a collision stack the plate below / above at the right edge instead of
   // pushing it left over the candles.
-  if (align === 'right') {
+  // 2.0 画法（stack）靠左也一样上下错开：几笔价位挨着的持仓，牌子一颗颗排开，不往右挤进 K 线。
+  // The 2.0 look (stack) stacks vertically on the left too, so close-together positions list down instead of across.
+  if (align === 'right' || stack) {
     const step = bottom - top + 2
     for (let i = 1; i <= 6; i++) {
       for (const dy of [step * i, -step * i]) if (!hitAt(first, dy)) return { x: first, dy }
@@ -184,6 +186,8 @@ interface LineSpec {
   label: string
   extra: { text: string; color: string } | null
   buttons: BtnSpec[]
+  /** 2.0 画法用的色调（专业版不看）/ the tone for the 2.0 look (ignored by pro) */
+  tone: Tone
 }
 interface BtnHit { id: string; tip: string; x: number; y: number; w: number; h: number }
 interface Readout { price: number; text: string; color: string }
@@ -197,9 +201,64 @@ interface RenderModel {
   align: 'left' | 'right'
   labels: 'full' | 'line'
   legendBox: () => LabelBox | null
+  look: 'pro' | 'v2'
+  digits: number
 }
 
 const FONT = '10px ui-monospace, SFMono-Regular, Menlo, monospace'
+
+// ── 2.0 经典图表的画法（照样稿「行情图表」）──
+// 标签是线左端一颗圆角小牌：持仓「买 0.01  +$1.19」、止损「止损  −$3.96」、止盈「止盈  +$8.12」；
+// 入场实线、止损止盈虚线、挂单点线；右边价格轴上挂一颗同色的价格牌。专业版终端照 TradingView，不走这里。
+// The 2.0 classic look (per the mockup): a rounded chip at the line's left end, a solid entry line,
+// dashed SL / TP, dotted pending, and a matching tag on the price axis. The pro terminal keeps its own look.
+type Tone = 'pos' | 'up' | 'down' | 'warn' | 'draft'
+const V2_FAMILY = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", system-ui, sans-serif'
+const V2_FONT = `11px ${V2_FAMILY}`
+const V2_FONT_B = `600 11px ${V2_FAMILY}`
+const V2_H = 22
+const V2_R = 7
+const V2_PAD = 8
+const V2_GAP = 6
+const V2_X0 = 10
+const V2_BTN = 22
+const V2_WARN = '#e8a13a'
+const V2_LINE: Record<Tone, string> = { pos: 'rgba(255, 255, 255, 0.5)', up: UP_COLOR, down: DOWN_COLOR, warn: V2_WARN, draft: DRAFT_COLOR }
+const V2_TEXT: Record<Tone, string> = { pos: '#ffffff', up: '#5addbb', down: '#ff907d', warn: '#f0b65e', draft: '#c3bbff' }
+const V2_PLATE: Record<Tone, string> = { pos: '#1e1e24', up: '#101013', down: '#101013', warn: '#101013', draft: '#101013' }
+const V2_TAG_BG: Record<Tone, string> = { pos: '#1e1e24', up: '#12382f', down: '#45211b', warn: '#44330f', draft: '#2b2460' }
+const V2_TAG_FG: Record<Tone, string> = { pos: 'rgba(255, 255, 255, 0.8)', up: '#5addbb', down: '#ff907d', warn: '#f0b65e', draft: '#c3bbff' }
+const V2_DASH_LEVEL = [6, 4]
+const V2_DASH_PENDING = [2, 4]
+
+function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, h / 2, w / 2)
+  ctx.beginPath()
+  ctx.moveTo(x + rr, y)
+  ctx.arcTo(x + w, y, x + w, y + h, rr)
+  ctx.arcTo(x + w, y + h, x, y + h, rr)
+  ctx.arcTo(x, y + h, x, y, rr)
+  ctx.arcTo(x, y, x + w, y, rr)
+  ctx.closePath()
+}
+
+// 「+$812.00」「−$396.00」：美元账户用 $，其它币种把代码写在后面 / $ for USD accounts, the code after otherwise
+function moneyV2(n: number, currency: string): string {
+  const abs = Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  const sign = n > 0 ? '+' : n < 0 ? '\u2212' : ''
+  return !currency || currency === 'USD' ? `${sign}$${abs}` : `${sign}${abs} ${currency}`
+}
+
+// 价格轴上的那颗牌（lightweight-charts 的 ISeriesPrimitiveAxisView）/ the price-axis tag
+class V2AxisTag {
+  constructor(private _y: () => number, private _text: string, private _tone: Tone) {}
+  coordinate() { return this._y() }
+  text() { return this._text }
+  textColor() { return V2_TAG_FG[this._tone] }
+  backColor() { return V2_TAG_BG[this._tone] }
+  visible() { return true }
+  tickVisible() { return false }
+}
 const FONT_BTN = 'bold 8px ui-monospace, SFMono-Regular, Menlo, monospace'
 
 function drawGlyph(ctx: CanvasRenderingContext2D, g: Glyph, cx: number, cy: number, color: string) {
@@ -259,7 +318,18 @@ class PosPrimitive {
   }
 
   paneViews(): readonly IPrimitivePaneView[] { return [this._pv] }
-  updateAllViews() { /* 渲染器每帧直接读实时状态 / renderer reads live state */ }
+  private _axis: V2AxisTag[] = []
+  priceAxisViews(): readonly V2AxisTag[] { return this._axis }
+  // 渲染器每帧直接读实时状态；这里只按 2.0 画法重建价格轴上的牌（专业版不挂）。
+  // The renderer reads live state; this only rebuilds the 2.0 price-axis tags (none in pro).
+  updateAllViews() {
+    const m = this._get()
+    const series = this._series
+    if (m.look !== 'v2' || !series) { this._axis = []; return }
+    this._axis = m.lines.map((l) => new V2AxisTag(
+      () => (series.priceToCoordinate(l.price) as number | null) ?? -1000, l.price.toFixed(m.digits), l.tone,
+    ))
+  }
   // 不参与价格轴自动缩放：远处的止损会把价格范围撑大、把 K 线压扁。
   // Opt out of autoscale: a far-away SL would stretch the range and squash the candles.
   autoscaleInfo(_s: Logical, _e: Logical): AutoscaleInfo | null { return null }
@@ -275,6 +345,10 @@ class PosPrimitive {
     if (legend) taken.push(legend)
     for (const spec of m.lines) {
       const k = spec.key
+      if (m.look === 'v2') {
+        this._lineV2(ctx, w, h, series, spec, k != null && m.hovered === k, k != null && m.dragging === k, m.hoveredBtn, taken, hits, m.labels)
+        continue
+      }
       this._line(ctx, w, h, series, spec, k != null && m.hovered === k, k != null && m.dragging === k, m.hoveredBtn, taken, m.align, hits, m.labels)
     }
     if (m.readout) this._readout(ctx, w, h, series, m.readout)
@@ -368,6 +442,97 @@ class PosPrimitive {
     ctx.restore()
   }
 
+  // 2.0 画法：线 + 左端圆角小牌（按钮跟在牌子里）/ the 2.0 look: line + a rounded chip at the left, buttons inside it
+  private _lineV2(
+    ctx: CanvasRenderingContext2D, w: number, h: number, series: MainSeriesApi, spec: LineSpec,
+    hovered: boolean, dragging: boolean, hoveredBtn: string | null, taken: LabelBox[], hits: BtnHit[], labels: 'full' | 'line',
+  ) {
+    const y = series.priceToCoordinate(spec.price) as number | null
+    if (y == null || y < 0 || y > h) return
+    const active = hovered || dragging
+    const tone = spec.tone
+    const ink = V2_TEXT[tone]
+    ctx.save()
+    ctx.strokeStyle = spec.color
+    ctx.globalAlpha = active ? 1 : 0.9
+    ctx.lineWidth = tone === 'pos' || active ? 1.5 : 1
+    ctx.setLineDash(spec.dash)
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(w, y)
+    ctx.stroke()
+    ctx.setLineDash([])
+    if (labels === 'line') { ctx.restore(); return }
+
+    ctx.textBaseline = 'middle'
+    ctx.font = V2_FONT_B
+    const tw = ctx.measureText(spec.label).width
+    ctx.font = V2_FONT
+    const ew = spec.extra ? ctx.measureText(spec.extra.text).width : 0
+    const textW = V2_PAD + tw + (spec.extra ? V2_GAP + ew : 0) + V2_PAD
+    const bh = V2_H, bw = textW + spec.buttons.length * V2_BTN
+    const at = placeLabel(taken, y - bh / 2, y + bh / 2, w, bw, 'left', V2_X0, true)
+    const bx = at.x
+    const ly = y + at.dy
+    const top = ly - bh / 2
+    taken.push({ x: bx, w: bw, top, bottom: top + bh })
+    ctx.globalAlpha = 1
+    roundRectPath(ctx, bx, top, bw, bh, V2_R)
+    ctx.fillStyle = V2_PLATE[tone]
+    ctx.fill()
+    if (active) {
+      ctx.strokeStyle = spec.color
+      ctx.lineWidth = 1
+      roundRectPath(ctx, bx + 0.5, top + 0.5, bw - 1, bh - 1, V2_R)
+      ctx.stroke()
+    }
+    ctx.font = V2_FONT_B
+    ctx.fillStyle = ink
+    ctx.fillText(spec.label, bx + V2_PAD, ly + 0.5)
+    if (spec.extra) {
+      ctx.font = V2_FONT
+      ctx.fillStyle = spec.extra.color
+      ctx.fillText(spec.extra.text, bx + V2_PAD + tw + V2_GAP, ly + 0.5)
+    }
+    spec.buttons.forEach((b, i) => {
+      const x0 = bx + textW + i * V2_BTN
+      if (hoveredBtn === b.id) {
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(x0, top, V2_BTN, bh)
+        ctx.clip()
+        roundRectPath(ctx, bx, top, bw, bh, V2_R)
+        ctx.fillStyle = ink
+        ctx.globalAlpha = 0.16
+        ctx.fill()
+        ctx.restore()
+      }
+      ctx.strokeStyle = ink
+      ctx.globalAlpha = 0.18
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(x0 + 0.5, top + 5)
+      ctx.lineTo(x0 + 0.5, top + bh - 5)
+      ctx.stroke()
+      ctx.globalAlpha = 1
+      drawGlyph(ctx, b.glyph, x0 + V2_BTN / 2 + 0.5, ly, b.glyph === 'close' || b.glyph === 'x' ? 'rgba(255, 255, 255, 0.72)' : ink)
+      hits.push({ id: b.id, tip: b.tip, x: x0, y: top, w: V2_BTN, h: bh })
+    })
+    if (at.dy !== 0) {
+      ctx.strokeStyle = spec.color
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(bx + 12.5, y)
+      ctx.lineTo(bx + 12.5, at.dy > 0 ? top : top + bh)
+      ctx.stroke()
+    }
+    if (spec.key && active) {
+      ctx.fillStyle = spec.color
+      for (let i = 0; i < 3; i++) ctx.fillRect(w - 16 + i * 4, y - 4, 2, 8)
+    }
+    ctx.restore()
+  }
+
   // 拖动读数：画在线上方居中，顶到边上就翻到下方。/ Drag readout above the line, flipped below near the top.
   private _readout(ctx: CanvasRenderingContext2D, w: number, h: number, series: MainSeriesApi, r: Readout) {
     const y = series.priceToCoordinate(r.price) as number | null
@@ -451,12 +616,15 @@ interface Props {
   quote: () => { bid: number | null; ask: number | null }
   onPlace?: ChartPlace
   draftRequest?: DraftRequest | null
+  /** 'v2' = 2.0 经典图表照样稿画；'pro' = 专业版终端（TradingView 风格）/ 'v2' = the 2.0 classic look, 'pro' = the terminal */
+  look?: 'pro' | 'v2'
 }
 
 export default function PositionOverlay({
   chart, series, positions, pendingOrders, symbol, digits, exactDigits, refPrice, visible, onToast,
-  trading, spec, balance = null, currency = '', login, quote, onPlace, draftRequest,
+  trading, spec, balance = null, currency = '', login, quote, onPlace, draftRequest, look = 'pro',
 }: Props) {
+  const v2 = look === 'v2'
   const { t } = useTranslation()
   const tt = useCallback((k: string, o?: Record<string, unknown>) => String(t(k, o)), [t])
   const actions = useTradeActions(onToast, onPlace)
@@ -645,9 +813,15 @@ export default function PositionOverlay({
   const legExtra = useCallback((side: 'BUY' | 'SELL', volume: number, entry: number, price: number) => {
     if (!trading.pnl) return null
     const r = moveReadout({ symbol, side, volume, entry, price, digits: dg, spec, balance })
+    if (v2) {
+      if (unit === 'money' && r.money == null) return null
+      const n = r.money ?? r.points
+      const text = unit === 'money' ? moneyV2(n, currency) : pnlText(r)
+      return text ? { text, color: V2_TEXT[n >= 0 ? 'up' : 'down'] } : null
+    }
     const text = pnlText(r)
     return text ? { text, color: signColor(r.money ?? r.points) } : null
-  }, [trading.pnl, symbol, dg, spec, balance, pnlText])
+  }, [trading.pnl, symbol, dg, spec, balance, pnlText, v2, unit, currency])
 
   // ── 全部线的画法规格（画序：挂单 → 投影单 → 持仓，持仓压在最上面）──
   // Every line's paint spec. Order: pending → draft → positions (positions end up on top).
@@ -671,9 +845,15 @@ export default function PositionOverlay({
     for (const q of symPending) {
       const o = q.order
       const b: BtnSpec[] = btns ? [...addBtns('ord', q.ticket, q.tp != null, q.sl != null), { id: `ord:${q.ticket}:cancel`, glyph: 'close', tip: tt('charts.trade.tipCancel') }] : []
-      out.push({ key: keyOf('ord', q.ticket, 'price'), price: q.price, color: PENDING_COLOR, dash: DASH_PENDING, label: q.label, extra: null, buttons: b })
-      if (q.sl != null) out.push({ key: keyOf('ord', q.ticket, 'sl'), price: q.sl, color: PENDING_DOWN_COLOR, dash: DASH_PENDING, label: `SL ${q.sl.toFixed(digits)}`, extra: legExtra(o.side, o.volume, q.price, q.sl), buttons: legBtns('ord', q.ticket, 'sl') })
-      if (q.tp != null) out.push({ key: keyOf('ord', q.ticket, 'tp'), price: q.tp, color: PENDING_UP_COLOR, dash: DASH_PENDING, label: `TP ${q.tp.toFixed(digits)}`, extra: legExtra(o.side, o.volume, q.price, q.tp), buttons: legBtns('ord', q.ticket, 'tp') })
+      if (v2) {
+        out.push({ key: keyOf('ord', q.ticket, 'price'), price: q.price, color: V2_LINE.warn, dash: V2_DASH_PENDING, label: o.type.replace('_', ' '), extra: { text: tt('charts.v2.lots', { n: o.volume.toFixed(2) }), color: V2_TEXT.warn }, buttons: b, tone: 'warn' })
+        if (q.sl != null) out.push({ key: keyOf('ord', q.ticket, 'sl'), price: q.sl, color: V2_LINE.down, dash: V2_DASH_PENDING, label: tt('dash2.sig.sl'), extra: legExtra(o.side, o.volume, q.price, q.sl), buttons: legBtns('ord', q.ticket, 'sl'), tone: 'down' })
+        if (q.tp != null) out.push({ key: keyOf('ord', q.ticket, 'tp'), price: q.tp, color: V2_LINE.up, dash: V2_DASH_PENDING, label: tt('dash2.sig.tp'), extra: legExtra(o.side, o.volume, q.price, q.tp), buttons: legBtns('ord', q.ticket, 'tp'), tone: 'up' })
+        continue
+      }
+      out.push({ key: keyOf('ord', q.ticket, 'price'), price: q.price, color: PENDING_COLOR, dash: DASH_PENDING, label: q.label, extra: null, buttons: b, tone: 'warn' })
+      if (q.sl != null) out.push({ key: keyOf('ord', q.ticket, 'sl'), price: q.sl, color: PENDING_DOWN_COLOR, dash: DASH_PENDING, label: `SL ${q.sl.toFixed(digits)}`, extra: legExtra(o.side, o.volume, q.price, q.sl), buttons: legBtns('ord', q.ticket, 'sl'), tone: 'down' })
+      if (q.tp != null) out.push({ key: keyOf('ord', q.ticket, 'tp'), price: q.tp, color: PENDING_UP_COLOR, dash: DASH_PENDING, label: `TP ${q.tp.toFixed(digits)}`, extra: legExtra(o.side, o.volume, q.price, q.tp), buttons: legBtns('ord', q.ticket, 'tp'), tone: 'up' })
     }
 
     if (draftView) {
@@ -683,11 +863,11 @@ export default function PositionOverlay({
       const vol = parseFloat(d.volume) || 0
       out.push({
         key: keyOf('draft', 0, 'price'), price: d.price, color: DRAFT_COLOR, dash: DASH_DRAFT,
-        label: `${d.side} ${type} ${vol.toFixed(lotDecimals(symbol))} @ ${d.price.toFixed(digits)}`, extra: null,
-        buttons: [...addBtns('draft', 0, d.tp != null, d.sl != null), { id: 'draft:0:discard', glyph: 'close', tip: tt('charts.trade.discard') }],
+        label: v2 ? `${d.side} ${type} ${vol.toFixed(lotDecimals(symbol))}` : `${d.side} ${type} ${vol.toFixed(lotDecimals(symbol))} @ ${d.price.toFixed(digits)}`, extra: null,
+        buttons: [...addBtns('draft', 0, d.tp != null, d.sl != null), { id: 'draft:0:discard', glyph: 'close', tip: tt('charts.trade.discard') }], tone: 'draft',
       })
-      if (d.sl != null) out.push({ key: keyOf('draft', 0, 'sl'), price: d.sl, color: PENDING_DOWN_COLOR, dash: DASH_DRAFT, label: `SL ${d.sl.toFixed(digits)}`, extra: legExtra(d.side, vol, d.price, d.sl), buttons: legBtns('draft', 0, 'sl') })
-      if (d.tp != null) out.push({ key: keyOf('draft', 0, 'tp'), price: d.tp, color: PENDING_UP_COLOR, dash: DASH_DRAFT, label: `TP ${d.tp.toFixed(digits)}`, extra: legExtra(d.side, vol, d.price, d.tp), buttons: legBtns('draft', 0, 'tp') })
+      if (d.sl != null) out.push({ key: keyOf('draft', 0, 'sl'), price: d.sl, color: v2 ? V2_LINE.down : PENDING_DOWN_COLOR, dash: DASH_DRAFT, label: v2 ? tt('dash2.sig.sl') : `SL ${d.sl.toFixed(digits)}`, extra: legExtra(d.side, vol, d.price, d.sl), buttons: legBtns('draft', 0, 'sl'), tone: 'down' })
+      if (d.tp != null) out.push({ key: keyOf('draft', 0, 'tp'), price: d.tp, color: v2 ? V2_LINE.up : PENDING_UP_COLOR, dash: DASH_DRAFT, label: v2 ? tt('dash2.sig.tp') : `TP ${d.tp.toFixed(digits)}`, extra: legExtra(d.side, vol, d.price, d.tp), buttons: legBtns('draft', 0, 'tp'), tone: 'up' })
     }
 
     for (const m of markers) {
@@ -701,7 +881,8 @@ export default function PositionOverlay({
           ? `${fmtSigned(money)}${currency ? ` ${currency}` : ''}`
           : unit === 'pct' ? (balance && balance > 0 ? `${fmtSigned((money / balance) * 100)}%` : null)
             : r ? `${fmtSigned(r.points, 0)} ${tt('charts.trade.pts')}` : null
-        if (text) extra = { text, color: signColor(money) }
+        if (v2 && unit === 'money') extra = { text: moneyV2(money, currency), color: V2_TEXT[money >= 0 ? 'up' : 'down'] }
+        else if (text) extra = { text, color: v2 ? V2_TEXT[money >= 0 ? 'up' : 'down'] : signColor(money) }
       }
       const b: BtnSpec[] = []
       if (btns) {
@@ -712,12 +893,18 @@ export default function PositionOverlay({
         if (onPlace) b.push({ id: `pos:${m.ticket}:rev`, glyph: 'rev', tip: tt('charts.trade.tipReverse') })
         b.push({ id: `pos:${m.ticket}:close`, glyph: 'close', tip: tt('charts.trade.tipClose') })
       }
-      out.push({ key: null, price: m.entry, color: ENTRY_COLOR, dash: DASH_ENTRY, label: `${p.side} ${p.volume.toFixed(2)} @ ${m.entry.toFixed(digits)}`, extra, buttons: b })
-      if (m.sl != null) out.push({ key: keyOf('pos', m.ticket, 'sl'), price: m.sl, color: DOWN_COLOR, dash: DASH_LEVEL, label: `SL ${m.sl.toFixed(digits)}`, extra: legExtra(p.side, p.volume, m.entry, m.sl), buttons: legBtns('pos', m.ticket, 'sl') })
-      if (m.tp != null) out.push({ key: keyOf('pos', m.ticket, 'tp'), price: m.tp, color: UP_COLOR, dash: DASH_LEVEL, label: `TP ${m.tp.toFixed(digits)}`, extra: legExtra(p.side, p.volume, m.entry, m.tp), buttons: legBtns('pos', m.ticket, 'tp') })
+      if (v2) {
+        out.push({ key: null, price: m.entry, color: V2_LINE.pos, dash: [], label: `${tt(p.side === 'BUY' ? 'dock.buy' : 'dock.sell')} ${p.volume.toFixed(2)}`, extra, buttons: b, tone: 'pos' })
+        if (m.sl != null) out.push({ key: keyOf('pos', m.ticket, 'sl'), price: m.sl, color: V2_LINE.down, dash: V2_DASH_LEVEL, label: tt('dash2.sig.sl'), extra: legExtra(p.side, p.volume, m.entry, m.sl), buttons: legBtns('pos', m.ticket, 'sl'), tone: 'down' })
+        if (m.tp != null) out.push({ key: keyOf('pos', m.ticket, 'tp'), price: m.tp, color: V2_LINE.up, dash: V2_DASH_LEVEL, label: tt('dash2.sig.tp'), extra: legExtra(p.side, p.volume, m.entry, m.tp), buttons: legBtns('pos', m.ticket, 'tp'), tone: 'up' })
+        continue
+      }
+      out.push({ key: null, price: m.entry, color: ENTRY_COLOR, dash: DASH_ENTRY, label: `${p.side} ${p.volume.toFixed(2)} @ ${m.entry.toFixed(digits)}`, extra, buttons: b, tone: 'pos' })
+      if (m.sl != null) out.push({ key: keyOf('pos', m.ticket, 'sl'), price: m.sl, color: DOWN_COLOR, dash: DASH_LEVEL, label: `SL ${m.sl.toFixed(digits)}`, extra: legExtra(p.side, p.volume, m.entry, m.sl), buttons: legBtns('pos', m.ticket, 'sl'), tone: 'down' })
+      if (m.tp != null) out.push({ key: keyOf('pos', m.ticket, 'tp'), price: m.tp, color: UP_COLOR, dash: DASH_LEVEL, label: `TP ${m.tp.toFixed(digits)}`, extra: legExtra(p.side, p.volume, m.entry, m.tp), buttons: legBtns('pos', m.ticket, 'tp'), tone: 'up' })
     }
     return out
-  }, [symPending, draftView, markers, staged, trading.lineButtons, trading.pnl, unit, currency, balance, spec, digits, dg, symbol, legExtra, quote, onPlace, tt])
+  }, [symPending, draftView, markers, staged, trading.lineButtons, trading.pnl, unit, currency, balance, spec, digits, dg, symbol, legExtra, quote, onPlace, tt, v2])
 
   // ── 拖动读数 / drag readout ──
   const readout = useMemo<Readout | null>(() => {
@@ -755,8 +942,9 @@ export default function PositionOverlay({
   // primitive 每帧读这份快照 / the primitive reads this snapshot each frame
   // 「隐藏」：整组订单线都不画，也不能拖 / 'off': no order lines at all, nothing draggable
   const lines = useMemo(() => (trading.labels === 'off' ? [] : allLines), [allLines, trading.labels])
-  const modelRef = useRef<RenderModel>({ lines, hovered, hoveredBtn: hoveredBtn?.id ?? null, dragging: dragKey, readout, align: trading.align, labels: trading.labels === 'line' ? 'line' : 'full', legendBox: readLegendBox })
-  modelRef.current = { lines, hovered, hoveredBtn: hoveredBtn?.id ?? null, dragging: dragKey, readout, align: trading.align, labels: trading.labels === 'line' ? 'line' : 'full', legendBox: readLegendBox }
+  const model: RenderModel = { lines, hovered, hoveredBtn: hoveredBtn?.id ?? null, dragging: dragKey, readout, align: trading.align, labels: trading.labels === 'line' ? 'line' : 'full', legendBox: readLegendBox, look, digits }
+  const modelRef = useRef<RenderModel>(model)
+  modelRef.current = model
 
   const primRef = useRef<PosPrimitive | null>(null)
 
@@ -778,7 +966,7 @@ export default function PositionOverlay({
 
   useEffect(() => {
     primRef.current?.requestUpdate()
-  }, [lines, hovered, hoveredBtn, dragKey, readout, trading.align, trading.labels])
+  }, [lines, hovered, hoveredBtn, dragKey, readout, trading.align, trading.labels, look, digits])
 
   useEffect(() => {
     if (!visible || typeof ResizeObserver === 'undefined') return

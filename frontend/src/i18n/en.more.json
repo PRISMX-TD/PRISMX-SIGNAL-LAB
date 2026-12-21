@@ -801,6 +801,7 @@
       "openChart": "Open {{symbol}} chart",
       "noOrdersHint": "Pick Limit or Stop as the entry on the ticket to place a pending order.",
       "colEntry": "Entry",
+      "colEntryShort": "Entry",
       "colCurrent": "Current",
       "colSl": "SL",
       "colTp": "TP",
@@ -842,7 +843,13 @@
       "modifyPendingHead": "Edit trigger / SL / TP (blank SL or TP clears it)",
       "pendingModified": "Pending order updated",
       "pendingModifySent": "Pending-order change sent",
-      "cancelPendingMsg": "Cancel {{symbol}} {{type}} {{volume}} lots @ {{price}}? This cannot be undone."
+      "cancelPendingMsg": "Cancel {{symbol}} {{type}} {{volume}} lots @ {{price}}? This cannot be undone.",
+      "armClose": "Confirm close",
+      "armCloseAll": "Confirm close all",
+      "armCancel": "Confirm cancel",
+      "armPartial": "Confirm closing {{lots}} lots",
+      "colExitShort": "Exit",
+      "closedToday": "Closed today"
     },
     "autoOpenAfterPlace": "Open after placing",
     "settings": {

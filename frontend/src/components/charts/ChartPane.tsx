@@ -760,6 +760,7 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
           quote={quoteNow}
           onPlace={chartPlace}
           draftRequest={draftReq}
+          look={env.pro ? 'pro' : 'v2'}
         />
       )}
       {ready && cprefs.trading.executions && !priceBased && !replayActive && (

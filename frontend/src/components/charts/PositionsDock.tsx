@@ -113,9 +113,31 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
   const [tab, setTab] = useState<Tab>(initialTab)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
+  // 历史页签右上角「今日已平仓」合计（2.0）/ "closed today" total on the history tab (2.0)
+  const [histToday, setHistToday] = useState<number | null>(null)
   // 平仓 / 全部平仓 / 撤单确认接返回手势：返回 = 取消，不越过它收起抽屉
   // The close / close-all / cancel confirm claims back: back = keep, not past it to the sheet
   useBackToClose(pending != null, () => setPending(null))
+  // 2.0：平仓 / 部分平仓 / 全部平仓 / 撤单照样稿「再点一次确认」——第一下按钮变红写「确认平仓」，3.2 秒内再点才发，
+  // 过时自己弹回去（样稿 armBtn）。清掉止损止盈仍弹确认框。旧版照旧弹框。
+  // 2.0: close / partial / close-all / cancel confirm in place as in the sample: the first tap turns the button red
+  // ("confirm close"), a second tap within 3.2s sends, otherwise it reverts (sample armBtn). Clearing SL / TP still
+  // asks in a dialog; the legacy dock keeps the dialog for everything.
+  // 「已武装」的按钮同时记在 ref 里：判断第二下读 ref，不读渲染时闭包里可能过期的值
+  // The armed key also lives in a ref: the second tap reads the ref, never a possibly stale render closure
+  const [armed, setArmedState] = useState<string | null>(null)
+  const armedRef = useRef<string | null>(null)
+  const setArmed = (k: string | null) => { armedRef.current = k; setArmedState(k) }
+  const armTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(armTimer.current), [])
+  const ask = (act: Pending, key: string) => {
+    if (!v2) { setPending(act); return }
+    window.clearTimeout(armTimer.current)
+    if (armedRef.current === key) { setArmed(null); runAct(act); return }
+    setArmed(key)
+    armTimer.current = window.setTimeout(() => setArmed(null), 3200)
+  }
+  const armCls = (key: string) => (armed === key ? ' dsh-is-arm' : '')
   // 展开做部分平仓 / 改止损止盈的仓位 ticket，及其表单值 / expanded position for
   // partial-close / modify, plus its form values
   const [expanded, setExpanded] = useState<number | null>(null)
@@ -246,8 +268,18 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
   // A partial-close percentage as lots: floored to the symbol's step, at least the minimum lot, at most the size.
   const pctLots = (p: Position, pct: number) => (pct >= 100 ? p.volume
     : Math.min(p.volume, Math.max(minLot(p.symbol), snapLot(p.volume * pct / 100, p.symbol))))
-  // 带正负号的美元金额（− 用真减号）/ signed dollars with a true minus
-  const usd = (n: number) => `${n > 0.005 ? '+' : n < -0.005 ? '−' : ''}${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  // 带正负号的美元金额（− 用真减号，照样稿写成 +$12.34 / −$12.34）/ signed dollars with a true minus, +$12.34 / −$12.34 as in the sample
+  const usd = (n: number) => `${n > 0.005 ? '+' : n < -0.005 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+  // 确认过的动作真正发出去（确认框和「再点一次」共用）/ run a confirmed action (shared by the dialog and tap-again)
+  function runAct(act: Pending) {
+    if (act.kind === 'closeAll') void closeAllPositions()
+    else if (act.kind === 'close') void closePosition(act.position)
+    else if (act.kind === 'partial') void closePosition(act.position, act.volume)
+    else if (act.kind === 'cancel') void cancelOrder(act.order)
+    else if (act.kind === 'cancelPending') void cancelPendingOrder(act.order)
+    else void modifyPosition(act.position, act.sl, act.tp)
+  }
 
   const toggleExpand = (p: Position) => {
     if (!p.ticket) return
@@ -539,6 +571,12 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
             {t('charts.dock.history')}
           </button>
         </div>
+        {v2 && tab === 'history' && histToday != null && (
+          <span className="term-dk-sum">
+            {t('charts.dock.closedToday')}
+            <b className={`num ${histToday >= 0 ? 'up' : 'down'}`}>{histToday > 0.005 ? '+' : histToday < -0.005 ? '−' : ''}{Math.abs(histToday).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>
+          </span>
+        )}
         {tab !== 'history' && positions.length > 0 && (
           <span className="term-dk-sum">
             {t('charts.dock.colPnl')}
@@ -553,18 +591,18 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
         {tab === 'positions' && positions.length > 0 && (
           <button
             type="button"
-            className="term-dk-closeall"
+            className={`term-dk-closeall${armCls('all')}`}
             disabled={busyId === CLOSE_ALL_ID}
-            onClick={() => setPending({ kind: 'closeAll' })}
+            onClick={() => ask({ kind: 'closeAll' }, 'all')}
           >
-            {t('orders.closeAll.btn')}
+            {armed === 'all' ? t('charts.dock.armCloseAll') : t('orders.closeAll.btn')}
           </button>
         )}
       </div>
 
       <div className="term-dk-body no-sb">
         {tab === 'history' ? (
-          <DockHistory login={mt5Login} digitsFor={digitsFor} />
+          <DockHistory login={mt5Login} digitsFor={digitsFor} v2={v2} onToday={v2 ? setHistToday : undefined} />
         ) : tab === 'positions' ? (
           positions.length === 0 && !positionsLoaded ? (
             // 首帧持仓未到：两行骨架，形状贴近持仓行 / first frame pending: row-shaped skeletons
@@ -658,12 +696,18 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                   <div className={`term-pr${rowReveal ? ' is-in' : ''} ${isOpen ? 'open' : ''} ${isClosing ? 'closing' : ''} ${isFresh ? 'fresh' : ''}`} style={rowReveal ? { animationDelay: `${Math.min(i, 5) * 30}ms` } : undefined}>
                     <div className="term-pr-id">
                       {symId(p.symbol)}
-                      <span className={`term-tag ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? t('charts.dock.buy') : t('charts.dock.sell')} {p.volume.toFixed(2)}</span>
+                      {/* 2.0：方向一颗小牌，手数跟在牌子外面（样稿 dk-side）/ 2.0: a side chip with the lots beside it (sample dk-side) */}
+                      {v2 ? (
+                        <span className="dsh-dk-side"><span className={`term-tag ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? t('charts.dock.buy') : t('charts.dock.sell')}</span> <span className="num">{p.volume.toFixed(2)}</span></span>
+                      ) : (
+                        <span className={`term-tag ${isBuy ? 'buy' : 'sell'}`}>{isBuy ? t('charts.dock.buy') : t('charts.dock.sell')} {p.volume.toFixed(2)}</span>
+                      )}
                     </div>
-                    <Cell area="c-e" k={String(t('charts.dock.colEntry'))} v={fmt(p.entryPrice, d)} />
+                    {/* 手机卡片上的小标签照样稿写「开仓」；2.0 的止损止盈数字不上色 / phone card label per the sample; 2.0 leaves SL / TP uncoloured */}
+                    <Cell area="c-e" k={String(t(v2 ? 'charts.dock.colEntryShort' : 'charts.dock.colEntry'))} v={fmt(p.entryPrice, d)} />
                     <Cell area="c-c" k={String(t('charts.dock.colCurrent'))} v={fmt(p.currentPrice, d)} />
-                    <Cell area="c-sl" k={String(t('charts.dock.colSl'))} v={p.stopLoss ? fmt(p.stopLoss, d) : EMPTY} tone={p.stopLoss ? 'down' : undefined} />
-                    <Cell area="c-tp" k={String(t('charts.dock.colTp'))} v={p.takeProfit ? fmt(p.takeProfit, d) : EMPTY} tone={p.takeProfit ? 'up' : undefined} />
+                    <Cell area="c-sl" k={String(t('charts.dock.colSl'))} v={p.stopLoss ? fmt(p.stopLoss, d) : EMPTY} tone={p.stopLoss && !v2 ? 'down' : undefined} />
+                    <Cell area="c-tp" k={String(t('charts.dock.colTp'))} v={p.takeProfit ? fmt(p.takeProfit, d) : EMPTY} tone={p.takeProfit && !v2 ? 'up' : undefined} />
                     {/* 隔夜利息只在 2.0 表格里（旧版网格没有这一列）；网关还没带这个数时显示破折号 /
                         swap is a 2.0 column only; a dash until the gateway sends it */}
                     {v2 && <Cell area="c-sw" k={String(t('charts.dock.colSwap'))} v={fmtSwap(p.swap)} />}
@@ -673,8 +717,8 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                         <span className="term-closing" role="status"><i aria-hidden="true" />{t('charts.dock.closing')}</span>
                       ) : (
                         <>
-                          <button type="button" className="warn" disabled={!p.ticket || busy} onClick={() => setPending({ kind: 'close', position: p })}>
-                            {t('charts.dock.close')}
+                          <button type="button" className={`warn${armCls(`c:${p.ticket}`)}`} disabled={!p.ticket || busy} onClick={() => ask({ kind: 'close', position: p }, `c:${p.ticket}`)}>
+                            {armed === `c:${p.ticket}` ? t('charts.dock.armClose') : t('charts.dock.close')}
                           </button>
                           <button type="button" className={isOpen ? 'on' : ''} aria-expanded={isOpen} disabled={!p.ticket || busy} onClick={() => toggleExpand(p)}>
                             {t('charts.dock.manage')}
@@ -762,8 +806,8 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                             />
                             <b aria-hidden="true">{t('charts.dock.mgUnit')}</b>
                           </label>
-                          <button type="button" className="dsh-mg-go" disabled={busy || volBad} onClick={() => setPending({ kind: 'partial', position: p, volume: volNum })}>
-                            {volBad ? t('charts.dock.closeLots', { lots: '' }) : <>{t('charts.dock.closeLots', { lots: volNum })}<span className="num"> · {usd(p.profit * volNum / p.volume)}</span></>}
+                          <button type="button" className={`dsh-mg-go${armCls(`p:${p.ticket}`)}`} disabled={busy || volBad} onClick={() => ask({ kind: 'partial', position: p, volume: volNum }, `p:${p.ticket}`)}>
+                            {armed === `p:${p.ticket}` ? t('charts.dock.armPartial', { lots: volNum }) : volBad ? t('charts.dock.closeLots', { lots: '' }) : <>{t('charts.dock.closeLots', { lots: volNum })}<span className="num"> · {usd(p.profit * volNum / p.volume)}</span></>}
                           </button>
                         </div>
                         {(slBad || tpBad) && <span className="dsh-mg-warn">{t('charts.dock.slTpWrong')}</span>}
@@ -867,8 +911,8 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                   <Cell k={String(t('charts.ticket.sl'))} v={o.stopLoss ? fmt(o.stopLoss, d) : EMPTY} area="c-sl" />
                   <Cell k={String(t('charts.ticket.tp'))} v={o.takeProfit ? fmt(o.takeProfit, d) : EMPTY} area="c-tp" />
                   <div className="term-pa">
-                    <button type="button" className="warn" disabled={qBusy} onClick={() => setPending({ kind: 'cancelPending', order: o })}>
-                      {t('charts.dock.cancel')}
+                    <button type="button" className={`warn${armCls(`q:${o.ticket}`)}`} disabled={qBusy} onClick={() => ask({ kind: 'cancelPending', order: o }, `q:${o.ticket}`)}>
+                      {armed === `q:${o.ticket}` ? t('charts.dock.armCancel') : t('charts.dock.cancel')}
                     </button>
                     <button type="button" className={qOpen ? 'on' : ''} aria-expanded={qOpen} disabled={qBusy} onClick={() => setExpandedQ(qOpen ? null : o.ticket)}>
                       {t('charts.dock.manage')}
@@ -904,8 +948,8 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                   </div>
                   <div className="c-st"><span className="term-tag pending">{t('charts.dock.pending')}</span></div>
                   <div className="term-pa">
-                    <button type="button" className="warn" disabled={busyId === `o-${o.id}`} onClick={() => setPending({ kind: 'cancel', order: o })}>
-                      {t('charts.dock.cancel')}
+                    <button type="button" className={`warn${armCls(`o:${o.id}`)}`} disabled={busyId === `o-${o.id}`} onClick={() => ask({ kind: 'cancel', order: o }, `o:${o.id}`)}>
+                      {armed === `o:${o.id}` ? t('charts.dock.armCancel') : t('charts.dock.cancel')}
                     </button>
                   </div>
                 </div>
@@ -1019,12 +1063,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
             onConfirm={() => {
               const act = pending
               setPending(null)
-              if (act.kind === 'closeAll') void closeAllPositions()
-              else if (act.kind === 'close') void closePosition(act.position)
-              else if (act.kind === 'partial') void closePosition(act.position, act.volume)
-              else if (act.kind === 'cancel') void cancelOrder(act.order)
-              else if (act.kind === 'cancelPending') void cancelPendingOrder(act.order)
-              else void modifyPosition(act.position, act.sl, act.tp)
+              runAct(act)
             }}
             onCancel={() => setPending(null)}
           />

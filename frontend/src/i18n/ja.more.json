@@ -801,6 +801,7 @@
       "openChart": "{{symbol}} のチャートを開く",
       "noOrdersHint": "注文画面の執行方法で「指値」か「逆指値」を選ぶと予約注文を出せます。",
       "colEntry": "建値",
+      "colEntryShort": "建値",
       "colCurrent": "現在値",
       "colSl": "SL",
       "colTp": "TP",
@@ -842,7 +843,13 @@
       "modifyPendingHead": "トリガー価格・SL・TPを変更（SL/TPは空欄で解除）",
       "pendingModified": "予約注文を変更しました",
       "pendingModifySent": "予約注文の変更を送信しました",
-      "cancelPendingMsg": "{{symbol}} {{type}} {{volume}} ロット @ {{price}} を取消しますか？この操作は元に戻せません。"
+      "cancelPendingMsg": "{{symbol}} {{type}} {{volume}} ロット @ {{price}} を取消しますか？この操作は元に戻せません。",
+      "armClose": "決済を確定",
+      "armCloseAll": "全決済を確定",
+      "armCancel": "取消を確定",
+      "armPartial": "{{lots}} ロット決済を確定",
+      "colExitShort": "決済",
+      "closedToday": "本日の決済"
     },
     "autoOpenAfterPlace": "発注後に開く",
     "settings": {

@@ -801,6 +801,7 @@
       "openChart": "เปิดกราฟ {{symbol}}",
       "noOrdersHint": "เลือก Limit หรือ Stop ที่วิธีเข้าในหน้าส่งออเดอร์เพื่อตั้งออเดอร์รอ",
       "colEntry": "ราคาเปิด",
+      "colEntryShort": "เปิด",
       "colCurrent": "ราคาปัจจุบัน",
       "colSl": "SL",
       "colTp": "TP",
@@ -842,7 +843,13 @@
       "modifyPendingHead": "แก้ราคาทริกเกอร์ / SL / TP (เว้นว่าง SL หรือ TP เพื่อล้าง)",
       "pendingModified": "แก้ไขออเดอร์รอแล้ว",
       "pendingModifySent": "ส่งคำขอแก้ไขออเดอร์รอแล้ว",
-      "cancelPendingMsg": "ยกเลิก {{symbol}} {{type}} {{volume}} ล็อต @ {{price}} หรือไม่ การดำเนินการนี้ย้อนกลับไม่ได้"
+      "cancelPendingMsg": "ยกเลิก {{symbol}} {{type}} {{volume}} ล็อต @ {{price}} หรือไม่ การดำเนินการนี้ย้อนกลับไม่ได้",
+      "armClose": "ยืนยันปิด",
+      "armCloseAll": "ยืนยันปิดทั้งหมด",
+      "armCancel": "ยืนยันยกเลิก",
+      "armPartial": "ยืนยันปิด {{lots}} ล็อต",
+      "colExitShort": "ปิด",
+      "closedToday": "ปิดวันนี้"
     },
     "autoOpenAfterPlace": "เปิดหลังส่งออเดอร์",
     "settings": {

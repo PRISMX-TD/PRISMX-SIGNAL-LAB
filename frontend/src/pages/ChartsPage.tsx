@@ -402,6 +402,10 @@ export default function ChartsPage() {
   const toggleWlFold = useCallback(() => setPref('chartv2', 'wlFold', !wlFold), [setPref, wlFold])
   const chMidRef = useRef(chMid)
   chMidRef.current = chMid
+  // 经典版的下单弹窗（中等宽度和手机）成交后都照样稿：报一声、0.9 秒后缩回买卖条；专业版手机仍按「下单后打开持仓」开关走
+  // Classic order popups (mid width and phones) toast and shrink back after 0.9s as in the sample; the pro phone keeps its switch
+  const classicPopRef = useRef(false)
+  classicPopRef.current = !pro && !isDesktop
   useBackToClose(sheet != null && !(chMid && sheet === 'trade'), () => setSheet(null))
   const setLayout = useCallback((l: ProLayout) => setLayoutState(l), [])
   const [cmd, setCmd] = useState<ProCommandMode | null>(null)
@@ -1243,10 +1247,10 @@ export default function ChartsPage() {
         const settled = placed && (placed.status === 'REJECTED' || placed.status === 'FAILED')
         // 中等宽度的下单弹窗：持仓就在图下面，不开抽屉；照样稿报一声、0.9 秒后弹窗缩回买卖条
         // The mid-width popup: the dock is right under the chart, so no sheet; toast and shrink back after 0.9s (sample)
-        if (chMidRef.current) {
+        if (chMidRef.current || classicPopRef.current) {
           if (placed && !settled && sheetRef.current === 'trade') {
             reportPlaced(placed)
-            window.setTimeout(() => { if (sheetRef.current === 'trade' && chMidRef.current) setSheet(null) }, 900)
+            window.setTimeout(() => { if (sheetRef.current === 'trade' && (chMidRef.current || classicPopRef.current)) setSheet(null) }, 900)
           }
           return placed
         }
