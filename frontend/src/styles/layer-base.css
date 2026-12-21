@@ -133,18 +133,51 @@
     letter-spacing: -0.01em;
   }
 
-  /* 阿拉伯语（从右往左）下，数字自成一段、从左往右排：不然 +14.07 会显示成 14.07+、
-     -2.54% 会显示成 2.54%-（币安阿拉伯语版就有这个毛病）。只挂行内元素与单个格子，
-     不挂 dl / ul / table 这类容器（会把里面的版面翻回去）。块级的靠右对齐，跟周围从右往左
-     的文字一致；写了 text-align 的组件规则优先级更高，照它自己的。:where 把优先级压成 0。
-     In RTL, numbers form their own left-to-right run, otherwise +14.07 renders as 14.07+.
-     Inline elements and single cells only (not dl / ul / table containers, which would flip
-     their layout back). Block-level ones align right like the surrounding RTL text; any
-     component rule that sets text-align still wins. :where keeps specificity at zero. */
+  /* 阿拉伯语（从右往左）下的数字：
+     - 行内的（span、b……）前面垫一个看不见的「从左往右」标记（U+200E）。这样 +14.07、-2.54% 的
+       正负号留在数字前面（不会变成 14.07+，币安阿拉伯语版就有这个毛病），紧跟在后面另起元素的
+       单位（<small>%</small>）也照样贴在数字右边，显示成 36% 而不是 %36。不用 isolate：
+       隔离会把数字和后面的单位拆开。
+     - 块级的（p、dd、td……）每段按内容定方向（纯数字从左往右），靠右对齐，跟周围从右往左的文字一致。
+     不挂 dl / ul / table 这类容器（会把里面的版面翻回去）。:where 把优先级压成 0，组件自己写了
+     ::before 或 text-align 的照它自己的。
+     Numbers in RTL: inline ones get an invisible left-to-right mark (U+200E) in front, so the sign of
+     +14.07 / -2.54% stays in front and a unit in a sibling element (<small>%</small>) still follows
+     on the right (36%, not %36); isolate is avoided because it splits the number from its unit.
+     Block ones take each paragraph's direction from its content and align right. Containers (dl / ul / table) are left alone. */
   /*rtl:begin:ignore*/
-  :where([dir=rtl]) :where(span, b, i, em, small, strong, time, input, p, dd, dt, div, td, th, li, h1, h2, h3, h4).num {
-    direction: ltr;
-    unicode-bidi: isolate;
+  /* 只垫在最里层（没有子元素）的数字元素上，包括 .num 里面的子元素：数字容器常是横排的
+     （flex + gap），在容器上垫会多出一个空格子。/ Only on innermost elements (the .num itself
+     or inside it): a .num container is often flex with a gap, where the mark would add an empty slot. */
+  :where([dir=rtl]) :where(span, b, i, em, small, strong, time).num:not(:has(*))::before,
+  :where([dir=rtl] .num) :where(span, b, i, em, small, strong, time):not(:has(*))::before {
+    content: '\200E';
+    /* 不单独成块：数字放在 grid / flex 里居中时（月历日期），标记若自成一格会把数字挤偏。
+       display: contents keeps the mark in the same text run, so a centred grid/flex cell
+       (the calendar's day number) is not pushed off-centre by an extra item. */
+    display: contents;
+  }
+  /* 里面还套着元素的行内数字容器（<span class="num"><small>R:R</small>1 : 2.00</span>）：自己的那段字
+     按内容定方向——纯数字从左往右，带阿拉伯字的从右往左；不改横排顺序。
+     Inline .num containers with children: their own text takes its direction from its content
+     (digits LTR, Arabic RTL) without touching the flex order. */
+  :where([dir=rtl]) :where(span, b, i, em, small, strong, time).num:has(*),
+  :where([dir=rtl] .num) :where(small):has(*) {
+    unicode-bidi: plaintext;
+  }
+  /* 「数字 + <small>单位</small>」包在一个 b / strong 里（竞技场的 36.4%）：按内容定方向，单位不跑到前面
+     A number with its <small> unit inside one b / strong (the arena's 36.4%) takes its direction from content */
+  :where([dir=rtl] .num) :where(b, strong):has(> small)::before {
+    content: '\200E';
+    display: contents;
+  }
+  :where([dir=rtl] .num) :where(b, strong):has(> small) {
+    unicode-bidi: plaintext;
+  }
+  /* 块级的不用 direction: ltr：里面的边距、横排已经被镜像，强制从左往右会让两者打架（标签和数字挤在一起）。
+     Block ones avoid direction: ltr: their margins / flex are already mirrored and would fight it. */
+  :where([dir=rtl]) :where(p, dd, dt, div, td, th, li, h1, h2, h3, h4).num {
+    unicode-bidi: plaintext;
   }
   :where([dir=rtl]) :where(p, dd, dt, div, td, th, li, h1, h2, h3, h4).num {
     text-align: right;
@@ -169,6 +202,15 @@
   :where([dir='rtl']) svg:has(> path[d='M6 3.5 10.5 8 6 12.5']),
   :where([dir='rtl']) svg:has(> path[d='M1 1l4 4-4 4']) {
     transform: scaleX(-1);
+  }
+  /* 后台给的原文（策略介绍、策略说明全文）：阿拉伯语界面下多半还是英文。每段按内容定方向，
+     英文句子的句号就不会跑到句首；对齐仍跟页面一致（靠右）。以后别处的后台原文也挂 .rtl-auto。
+     Backend prose (strategy intros and guides) is often still English in the Arabic UI: each paragraph
+     takes its direction from its content so an English full stop stays at the end; alignment follows
+     the page. Mark other backend prose with .rtl-auto. */
+  :where([dir=rtl]) :where(.rtl-auto, .rtl-auto :is(p, li, h2, h3, h4, blockquote), .dsh-gc h2, .dsh-gc-tag, .dsh-gc-sum, .dsh-gd-text :is(p, li, h2, h3, h4, blockquote)) {
+    unicode-bidi: plaintext;
+    text-align: right;
   }
   /*rtl:end:ignore*/
 

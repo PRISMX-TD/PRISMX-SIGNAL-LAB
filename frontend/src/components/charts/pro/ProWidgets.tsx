@@ -10,6 +10,7 @@
 // collapses the panel and widens the chart; the width is saved on release only.
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isRtl } from '../../../i18n'
 import type { ChartAlert } from '../../../api/types'
 import { useGlobalQuote } from '../../../store/live'
 import { displaySymbol, localizeApiError } from '../../../api/utils'
@@ -54,8 +55,10 @@ const ORDER: { id: ProWidget; icon: ReactNode }[] = [
 ]
 
 export default function ProWidgets({ widget, onWidget, width, onWidth, watch, details, trade, alerts, data, tree, alertCount, onKeys, dockOpen, onDock, posBadge }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const tt = (k: string) => String(t(k))
+  // 阿拉伯语：外框照 TradingView 不镜像（dir=ltr），这一块的文字恢复从右往左 / Arabic: the frame stays LTR like TradingView's; this block's text goes back to RTL
+  const uiDir = isRtl(i18n.language) ? 'rtl' : 'ltr'
   const panelRef = useRef<HTMLElement>(null)
   // 2.0：右侧竖条的选中块，一小片白玻璃在面板按钮之间滑（样稿 Glide）/ 2.0: the strip's white glass thumb slides between panel buttons
   const stripRef = useRef<HTMLElement>(null)
@@ -85,8 +88,9 @@ export default function ProWidgets({ widget, onWidget, width, onWidth, watch, de
   return (
     <>
       {widget && (
-        <aside ref={panelRef} className="pt-panel" aria-label={tt(`charts.pro.w.${widget}`)}>
+        <aside ref={panelRef} className="pt-panel" dir={uiDir} aria-label={tt(`charts.pro.w.${widget}`)}>
           <div
+            dir="ltr"
             className={`pt-resize-x ${dragging ? 'on' : ''}`}
             role="separator"
             aria-orientation="vertical"

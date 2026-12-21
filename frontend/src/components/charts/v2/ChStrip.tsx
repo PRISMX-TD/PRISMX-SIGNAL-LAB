@@ -8,6 +8,7 @@
 // grow out of their button like the sample's (LqMenu = LQ.pop).
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isRtl } from '../../../i18n'
 import LQ from '../../../lib/liquid/liquid.js'
 import IntervalSeg, { intervalSortKey } from '../IntervalSeg'
 import { Star, longKey, longN } from '../IntervalMenu'
@@ -160,7 +161,9 @@ export default function ChStrip({
   dot: boolean
   phone: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // 图表区是从左往右的；工具栏照 TradingView 阿拉伯版，文字回到从右往左 / the chart area is LTR; the toolbar goes back to RTL like TradingView's
+  const uiDir = isRtl(i18n.language) ? 'rtl' : 'ltr'
   const moreLabel = String(t('charts.ind.ui.more'))
   const mm = useLqMenu({ label: moreLabel, width: 340 })
   const root = useRef<HTMLDivElement>(null)
@@ -209,7 +212,7 @@ export default function ChStrip({
   }, [interval, favIntervals])
 
   return (
-    <div ref={root} className="dsh-ch-strip gl" role="toolbar" aria-label={String(t('chv2.strip'))}>
+    <div ref={root} dir={uiDir} className="dsh-ch-strip gl" role="toolbar" aria-label={String(t('chv2.strip'))}>
       <div className="dsh-ch-strip-in">
         <div ref={tfs} className="dsh-ch-tfs">
           <IntervalSeg value={interval} onChange={onInterval} codes={favIntervals} />

@@ -159,7 +159,7 @@
 .dsh-lv div + div { border-top: 1px solid var(--hair); }
 .dsh-lv dt { font-size: 14px; color: var(--ink-2); }
 .dsh-lv dd { font-size: 16px; font-weight: 500; }
-.dsh-lv dd small { margin-right: 10px; font-size: 12px; font-weight: 400; }
+.dsh-lv dd small { /* 数字行在阿拉伯语里也从左往右排，差价始终在价格左边 / the number row stays LTR in Arabic, so the delta is always left of the price */ /*rtl:ignore*/ margin-right: 10px; font-size: 12px; font-weight: 400; }
 .dsh-track-box { display: block; --p: 0.5; --e: 0.33; }
 .dsh-hero-sig .dsh-track-box { margin-top: 16px; }
 .dsh-track { position: relative; display: block; height: 6px; }

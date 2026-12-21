@@ -47,12 +47,41 @@ const rtlRootFix = () => ({
 })
 rtlRootFix.postcss = true
 
+// 「[dir="rtl"] .x」改写成「.x:where(:dir(rtl))」：看元素自己最近的 dir，而不是整页。这样页面里某一块写上
+// dir="ltr"（K 线图、专业版终端的版面，照 TradingView 阿拉伯版），那一块就整块不镜像；块里再写
+// dir="rtl" 又恢复镜像。以 html / :root 开头的（上面已挂到 html 自己身上）不动。
+// 包在 :where() 里，权重和原规则一样：镜像规则紧跟在原规则后面，后写的（如手机版 @media）照常能盖过它，
+// 和从左往右时的层叠一模一样；不然 [dir] 多出的权重会压住后面的 @media（手机图表工具条就被它撑出了卡片）。
+// Wrapped in :where() so it weighs the same as the original rule: later rules (phone @media) still win, the
+// cascade matches LTR exactly; otherwise the extra [dir] weight beats later media rules.
+// Rewrites "[dir=rtl] .x" to ".x:where(:dir(rtl))" so the nearest dir attribute decides, not the page: a subtree
+// marked dir="ltr" (charts, the pro terminal's frame, as TradingView's Arabic UI does) stays unmirrored,
+// and a dir="rtl" inside it mirrors again. Selectors already on html / :root are left alone.
+const rtlNearestDir = () => ({
+  postcssPlugin: 'rtl-nearest-dir',
+  Rule(r) {
+    if (!r.selector.includes('[dir="')) return
+    r.selectors = r.selectors.map((s) => {
+      const m = /^\[dir="(rtl|ltr)"\]\s+(?![>+~])/.exec(s)
+      if (!m) return s
+      const rest = s.slice(m[0].length)
+      if (/^(html|:root)\b/.test(rest)) return s
+      // :dir() 放在最后一个复合选择器上、伪元素之前 / before any trailing pseudo-element
+      const pe = /(::?(?:before|after|placeholder|selection|marker|first-line|first-letter|backdrop|file-selector-button)|::[-\w]+(?:\([^)]*\))?)+$/.exec(rest)
+      const at = pe ? pe.index : rest.length
+      return rest.slice(0, at) + ':where(:dir(' + m[1] + '))' + rest.slice(at)
+    })
+  },
+})
+rtlNearestDir.postcss = true
+
 export default {
   plugins: [
     (await import('tailwindcss')).default(),
     calmMotion(),
     (await import('postcss-rtlcss')).default({ mode: 'override', rtlPrefix: '[dir="rtl"]', ltrPrefix: '[dir="ltr"]' }),
     rtlRootFix(),
+    rtlNearestDir(),
     (await import('autoprefixer')).default(),
   ],
 }

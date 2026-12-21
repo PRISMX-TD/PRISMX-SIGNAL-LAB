@@ -1493,6 +1493,9 @@ export default function ChartsPage() {
     <div
       className={`term-shell ${pro ? `pt ${isDesktop ? 'pt-d' : 'pt-m'} ${proPrefs.focus && isDesktop ? 'pt-focus' : ''} ${proPrefs.widget && !(proPrefs.focus && isDesktop) ? 'has-panel' : ''}` : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
       style={pro ? ({ '--pt-panel-w': `${proPrefs.panelW}px` } as React.CSSProperties) : undefined}
+      // 阿拉伯语：专业版桌面终端照 TradingView，画线栏在左、面板在右不换边（顶栏、面板、底栏里的文字各自回到右到左）
+      // Arabic: the desktop pro terminal keeps TradingView's frame (draw bar left, panels right); its bars and panels set dir back to rtl
+      dir={pro && isDesktop ? 'ltr' : undefined}
     >
       <h1 className="sr-only">{t('nav.charts')}</h1>
       {/* 2.0 经典版：带 data-tip 的按钮悬停出一片玻璃提示 / glass hover tips in the 2.0 classic chart */}
@@ -1566,7 +1569,8 @@ export default function ChartsPage() {
           />
         )}
 
-        <div ref={cvRef} className={`term-cv ${isDesktop && !isFullscreen ? 'has-bb' : ''}${!pro && railOn ? ' rail-on' : ''}`}>
+        {/* 图表区永远从左往右（K 线、图例、画线栏、图上的买卖按钮），照 TradingView 阿拉伯版 / the chart area is always LTR, as in TradingView's Arabic UI */}
+        <div ref={cvRef} dir="ltr" className={`term-cv ${isDesktop && !isFullscreen ? 'has-bb' : ''}${!pro && railOn ? ' rail-on' : ''}`}>
           {/* 画线竖轨（桌面；全屏时换成悬浮工具栏）。引擎就绪前先占位，免得网格跳动。
               Draw rail (desktop; fullscreen uses the floating toolbar). A placeholder
               holds the column before the engine is ready so the grid doesn't jump. */}

@@ -7,6 +7,7 @@
 // ChartsPage.applyRange.
 import { memo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isRtl } from '../../i18n'
 import ChartPopover from './ChartPopover'
 import { TIMEZONES, offsetLabel, tzCity } from './chartTime'
 import type { ScaleMode } from './chartPrefs'
@@ -59,15 +60,17 @@ interface Props {
 }
 
 function ChartBottomBar({ timezone, onTimezone, scaleMode, onScaleMode, onAutoScale, onRange, onGoToDate, busy, live }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const tt = (k: string) => String(t(k))
+  // 阿拉伯语：外框照 TradingView 不镜像（dir=ltr），这一块的文字恢复从右往左 / Arabic: the frame stays LTR like TradingView's; this block's text goes back to RTL
+  const uiDir = isRtl(i18n.language) ? 'rtl' : 'ltr'
   const [tzOpen, setTzOpen] = useState(false)
   const tzRef = useRef<HTMLButtonElement>(null)
   // 时钟里显示的偏移：每次渲染算一次即可（换时区 / 跨夏令时才会变）。
   // The offset shown next to the zone; computing it per render is enough.
   const off = offsetLabel(timezone)
   return (
-    <div className="term-bb">
+    <div className="term-bb" dir={uiDir}>
       <div className="term-bb-l">
         {RANGES.map((k) => (
           <button key={k} type="button" className="term-bb-btn" disabled={busy} onClick={() => onRange(k)} title={tt(`charts.range.${k}`)}>

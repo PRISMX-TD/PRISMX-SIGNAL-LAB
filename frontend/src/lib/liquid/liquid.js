@@ -794,7 +794,10 @@
     var x = (clientX - b.left) / sc - this.track.clientLeft, bx = this.box(this.near(x));
     var first = this.box(list[0]), last = this.box(list[list.length - 1]);
     this.W.to = bx.w;
-    this.X.to = clamp(x - bx.w / 2, first.x, Math.max(first.x, last.x + last.w - bx.w));
+    /* 两头取左右最小 / 最大，不假定第一项在左边：阿拉伯语（从右往左）里第一项在最右，原来的写法会把镜片钉死在第一项上，点哪一项都回到它。
+       Edges are the min / max of both ends, not first-left / last-right: in RTL the first item is rightmost and the old clamp pinned the lens to it. */
+    var lo = Math.min(first.x, last.x), hi = Math.max(first.x + first.w, last.x + last.w);
+    this.X.to = clamp(x - bx.w / 2, lo, Math.max(lo, hi - bx.w));
     if (!this.shown) { this.place(bx); this.X.snap(this.X.to); this.W.snap(bx.w); this.thumb.style.opacity = '1'; this.shown = true; }
   };
   /* 滑到某一项；如果它不是真正的「当前项」（样稿里其余页面没做），停一下再弹回来 */
@@ -870,7 +873,7 @@
     this.tick = function (dt) { var a = self.P.step(dt), b = self.K.step(dt); self.paint(); return a || b || !!self.down; };
     el.addEventListener('pointerdown', function (e) {
       if (e.button || el.disabled) return;
-      self.down = { id: e.pointerId, x: e.clientX, p0: self.P.x, moved: false, hist: [{ t: now(), x: e.clientX }] };
+      self.down = { id: e.pointerId, x: e.clientX, p0: self.P.x, moved: false, hist: [{ t: now(), x: e.clientX * self.sign() }] };
       try { el.setPointerCapture(e.pointerId); } catch (err) {}
       self.K.to = 1; self.P.tune(40, 1);
       run(self.tick);
@@ -878,9 +881,9 @@
     el.addEventListener('pointermove', function (e) {
       var d = self.down;
       if (!d || d.id !== e.pointerId) return;
-      var dx = e.clientX - d.x, tr = self.travel(), raw = d.p0 + dx / tr;
+      var dx = (e.clientX - d.x) * self.sign(), tr = self.travel(), raw = d.p0 + dx / tr;
       if (Math.abs(dx) > 3) d.moved = true;
-      d.hist.push({ t: now(), x: e.clientX }); if (d.hist.length > 12) d.hist.shift();
+      d.hist.push({ t: now(), x: e.clientX * self.sign() }); if (d.hist.length > 12) d.hist.shift();
       self.P.to = raw < 0 ? -band(-raw * tr, 12) / tr : raw > 1 ? 1 + band((raw - 1) * tr, 12) / tr : raw;
       run(self.tick);
     });
@@ -900,6 +903,8 @@
     if (g.ResizeObserver) new ResizeObserver(function () { self.paint(); }).observe(el);   // 面板还没展开时量到的宽度是 0，展开后要重画
     this.paint();
   }
+  // 从右往左的界面（阿拉伯语）：关在右、开在左，拖动方向也反过来 / RTL: off sits on the right, on on the left, and drags invert
+  Toggle.prototype.sign = function () { return g.getComputedStyle && g.getComputedStyle(this.el).direction === 'rtl' ? -1 : 1; };
   Toggle.prototype.travel = function () { return Math.max(1, this.el.clientWidth - this.thumb.offsetWidth - 4); };
   Toggle.prototype.set = function (v, user) {
     var changed = v !== this.on;
@@ -912,7 +917,8 @@
     var p = this.P.x, k = clamp(this.K.x, 0, 1.2), up = k > 0.05;
     this.el.style.setProperty('--p', clamp(p, 0, 1).toFixed(3));
     this.thumb.style.setProperty('--solid', clamp(1 - 1.4 * k, 0, 1).toFixed(3));
-    this.thumb.style.transform = 'translate3d(' + (p * this.travel()).toFixed(2) + 'px,0,0) scale(' + (1 + 0.5 * k).toFixed(4) + ')';
+    var tr = this.travel(), x = this.sign() < 0 ? (1 - p) * tr : p * tr;
+    this.thumb.style.transform = 'translate3d(' + x.toFixed(2) + 'px,0,0) scale(' + (1 + 0.5 * k).toFixed(4) + ')';
     if (up !== this.up) { this.up = up; this.thumb.classList.toggle('is-up', up); }
   };
 

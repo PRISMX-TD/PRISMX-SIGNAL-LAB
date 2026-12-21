@@ -7,6 +7,9 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ───────── K 线图 ───────── */
+/* 图表连同上面的价格标签、线名、时间标记永远从左往右，阿拉伯语也不翻。/ The chart and its overlays stay LTR in Arabic too. */
+/*rtl:begin:ignore*/
+[dir="rtl"] .dsh-kl { direction: ltr; }
 .dsh-kl { position: relative; width: 100%; overflow: hidden; border-radius: 10px; cursor: crosshair; touch-action: pan-y; font-family: var(--font-sans); -webkit-user-select: none; user-select: none;
   --kl-surface: var(--tile); --kl-grid: rgba(255, 255, 255, 0.05); --kl-axis: rgba(235, 235, 245, 0.46); --kl-cross: rgba(255, 255, 255, 0.34); --kl-last: #9284ff; --kl-line: #9284ff;
   --kl-ma1: #e7c36a; --kl-ma2: #6fb1ff; --kl-ma3: #d48cf0; --kl-vol-up: rgba(33, 181, 144, 0.3); --kl-vol-down: rgba(244, 101, 79, 0.3); }
@@ -44,6 +47,7 @@
 .dsh-kl-ev.dsh-warn { background: #3d2e10; color: #f0b65e; }
 .dsh-kl-ev.dsh-up { background: #12382f; color: #5addbb; }
 .dsh-kl-ev.dsh-down { background: #45211b; color: #ff907d; }
+/*rtl:end:ignore*/
 
 /* ───────── 分段控件：选中底是一颗透镜（liquid.js 的 LQ.lens），所以这里不给选中项画底色 ─────────
    不叫 .seg：仪表盘那颗 .seg 带着它自己版式里的定位规则，而且外壳脚本会把页面上第一颗 .seg 当成「走势范围」来接 */
@@ -192,7 +196,9 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 .dsh-sd-ttl .dsh-res { height: 30px; font-size: 13px; }
 .dsh-sd-kbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
 .dsh-sd-leg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 12px; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--ink-3); white-space: nowrap; }
-.dsh-sd-leg b { margin-left: 4px; font-weight: 400; color: var(--ink-2); }
+/* 名字和数值之间用 gap 而不是 margin-left：阿拉伯语里「EMA20 + 数字」会连成一段从左往右的字，margin 翻到另一边就贴住了 */
+.dsh-sd-leg > span { display: inline-flex; align-items: baseline; gap: 4px; }
+.dsh-sd-leg b { font-weight: 400; color: var(--ink-2); }
 .dsh-sd-leg .dsh-ma { color: #e7c36a; }
 .dsh-sd-chart { height: clamp(220px, calc(100vh - 560px), 360px); margin-top: 8px; }
 .dsh-sd-lv { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 12px; border-radius: 18px; background: var(--tile-2); }

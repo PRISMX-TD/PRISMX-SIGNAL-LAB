@@ -561,3 +561,14 @@ html.lq-calm .v2-sfab { transition: none !important; }
 html.lq-calm .v2-conn-p > i { animation: none; }
 @media (min-width: 1024px) { .v2-conn { top: calc(76px + env(safe-area-inset-top, 0px)); } }
 
+/* 阿拉伯语（右到左）手机底栏：上面只写了 right，镜像后变成「left 16px、right 不限」，底栏缩成内容宽、
+   标签被截断。这里两边都写明：展开时铺满整排；收起时收成右边一颗圆钮（和从左往右时左右对调），宽度动画改走 left。
+   Arabic (RTL) phone tab bar: the rules above only set right, which mirrors to "left 16px, right auto" and
+   shrinks the bar to its content. Set both sides: full row when expanded, a round button on the right when
+   collapsed (mirror of LTR), animating left instead of right. */
+/*rtl:begin:ignore*/
+@media (max-width: 1023.98px) {
+  html[dir="rtl"] .lg-tabbar { left: 16px; right: 16px; transition: left 0.62s cubic-bezier(0.3, 1.25, 0.5, 1); }
+  html.v2-tb-min[dir="rtl"] .lg-tabbar { left: calc(100% - 78px); right: 16px; }
+}
+/*rtl:end:ignore*/

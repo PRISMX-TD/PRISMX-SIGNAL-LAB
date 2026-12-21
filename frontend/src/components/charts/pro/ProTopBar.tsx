@@ -9,6 +9,7 @@
 // layout · compare · replay. A tick repaints only ProPrice.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isRtl } from '../../../i18n'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../store/auth'
 import { useGlobalQuote } from '../../../store/live'
@@ -88,8 +89,10 @@ function TfSeg({ value, options, onChange, label }: { value: string; options: { 
 }
 
 export default function ProTopBar(p: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
+  // 阿拉伯语：外框照 TradingView 不镜像（dir=ltr），这一块的文字恢复从右往左 / Arabic: the frame stays LTR like TradingView's; this block's text goes back to RTL
+  const uiDir = isRtl(i18n.language) ? 'rtl' : 'ltr'
   const ivOptions = useMemo(() => {
     const codes = p.favIntervals.includes(p.interval) ? p.favIntervals : [...p.favIntervals, p.interval]
     return codes.map((c) => ({ value: c, label: intervalLabel(c) }))
@@ -101,7 +104,7 @@ export default function ProTopBar(p: Props) {
   // Desktop (as the sample): menu ┊ symbol ┊ intervals · more ┊ chart type · layout · compare · replay ┊
   // indicators · alerts …… search ┊ settings · screenshot · focus · fullscreen ┊ classic. No live price up here.
   return (
-    <header className="pt-top dsh-pt-top">
+    <header className="pt-top dsh-pt-top" dir={uiDir}>
       <div className="dsh-pt-g dsh-pt-gid">
         <AppMenu onLayout={p.onLayout} onKeys={p.onKeys} />
       </div>
