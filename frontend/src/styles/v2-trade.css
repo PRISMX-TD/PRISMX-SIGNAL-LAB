@@ -1348,4 +1348,9 @@
   .dsh-is-hist > .dsh-hs-mb > * { order: 3; margin-left: auto; }
   .dsh-is-hist > .dsh-dr { order: 4; flex: 1 1 0; min-width: 60%; }   /* 至少六成宽：挤不进上一行，清除日期还能跟在旁边 */
   .dsh-is-hist > .dsh-tbtn { order: 5; height: 40px; }
+  /* 有账号按钮时：账号左、成绩单右一行，全部 / 盈利 / 亏损单独一行占满 / with an account chip: chip + card, then a full-width result row */
+  .dsh-tp-bar:has(> .dsh-tp-accts) > .dsh-tp-accts { order: 0; }
+  .dsh-tp-bar:has(> .dsh-tp-accts) .dsh-is-hist > .dsh-hs-mb > * { order: 1; }
+  .dsh-tp-bar:has(> .dsh-tp-accts) .dsh-is-hist > .dsh-sgm { flex: 1 1 100%; }
+  .dsh-tp-bar:has(> .dsh-tp-accts) .dsh-is-hist > .dsh-sgm button { flex: 1; }
 }
