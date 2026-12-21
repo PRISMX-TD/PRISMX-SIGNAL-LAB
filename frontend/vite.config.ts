@@ -2,7 +2,40 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import localeGap from './scripts/locale-gap-plugin.mjs'
 
-export default defineConfig({
+// App 专用备用入口（2026-12-21 Rex 定）：以后新买的备用域名只进安卓 App 的自动切换列表，
+// 网页 / iOS PWA 不带——它们的代码和 CSP 谁都看得到，写进去等于公开。只有 App 打包
+// （APP Pack 的 apppack.config.json → source.env）设 APP_ONLY_API_ENTRIES（逗号分隔的
+// https 基址，如 https://api.example.com）；Vercel 上不设，设了就拒绝构建。值编码后才进产物，
+// 搜明文找不到。只在 build 时替换：vitest 里这个标识符不存在，测试用 stubGlobal 注入。
+// App-only backup entries (2026-12-21, Rex): new backup domains go only into the Android App's
+// failover list, never the web / iOS PWA, whose code and CSP anyone can read. Only the App build
+// (APP Pack apppack.config.json → source.env) sets APP_ONLY_API_ENTRIES (comma-separated https
+// bases); a Vercel build refuses it. Encoded in the output so a plain-text search misses it.
+// Replaced at build time only; under vitest the identifier is absent and tests inject it.
+// 没装 @types/node，经 globalThis 读环境变量。/ No @types/node here, so read env via globalThis.
+const buildEnv: Record<string, string | undefined> =
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
+
+function appOnlyEntriesDefine(): string {
+  const raw = (buildEnv.APP_ONLY_API_ENTRIES ?? '').trim()
+  if (!raw) return JSON.stringify('')
+  if (buildEnv.VERCEL) {
+    throw new Error('APP_ONLY_API_ENTRIES must not be set on Vercel: it would publish the App-only entries on the website')
+  }
+  const list = raw.split(',').map((s) => s.trim()).filter(Boolean)
+  for (const item of list) {
+    if (!/^https:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)*$/.test(item)) {
+      throw new Error(`APP_ONLY_API_ENTRIES: not an https base without trailing slash: ${item}`)
+    }
+  }
+  // 反转后 base64（全是 ASCII）；apiBase.ts 的 appOnlyEntries() 反过来解。
+  // Reversed then base64 (all ASCII); apiBase.ts appOnlyEntries() undoes it.
+  const encoded = btoa([...JSON.stringify(list)].reverse().join(''))
+  return JSON.stringify(encoded)
+}
+
+export default defineConfig(({ command }) => ({
+  define: command === 'build' ? { __APP_ONLY_ENTRIES__: appOnlyEntriesDefine() } : {},
   // localeGap：ja/th/vi 只下载缺的英文键，见 scripts/locale-gap-plugin.mjs
   // localeGap: ja/th/vi download only the English keys they lack (see that file).
   plugins: [react(), localeGap()],
@@ -121,4 +154,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))
