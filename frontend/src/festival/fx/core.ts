@@ -322,7 +322,62 @@ function decorApi(): DecorApi {
 }
 // add() 为了定位改成 relative 的宿主，收尾时还原。/ hosts add() made relative, restored on cleanup
 const raised = new Map<HTMLElement, string>()
+// ── 压在玻璃上的挂饰先停 / ornaments over glass hold still ──
+// 挂饰（小灯闪、星星转、球晃）每动一帧，跟它叠在一起的折射玻璃（顶栏、底栏、下单条、浮钮、图表工具条）就要整块重算一次，
+// 图表页上这样一闪一闪能把帧率拖到三十几。叠在玻璃上的那几件先停住（亮着、不闪），滚开了再接着动；
+// 主按钮那种不折射的玻璃（data-lq-refract=0）不算，按钮上的流光照旧。
+// Each frame an ornament animates, any refracting glass it overlaps (header, tab bar, order bar, FAB, chart toolbars)
+// re-renders whole; on the chart page that held the page in the 30s fps. Pieces overlapping such glass pause (lit, not
+// blinking) and resume once they scroll clear. Non-refracting glass (primary buttons, data-lq-refract=0) keeps its shimmer.
+let stillCand: HTMLElement[] = []
+let stillAt = 0
+let stillRaf = 0
+let stillTimer = 0
+function stillCollect(): HTMLElement[] {
+  const sel = '.fx-piece, [class*="fd-"]' + (cur ? ', [class*="fx' + cur + '-"]' : '')
+  const out: HTMLElement[] = []
+  doc.querySelectorAll(sel).forEach((n) => { if (n instanceof HTMLElement && out.length < 400) out.push(n) })
+  return out
+}
+function stillPass() {
+  stillRaf = 0
+  if (!cur || calm()) return
+  const now = performance.now()
+  if (now - stillAt > 1500) { stillAt = now; stillCand = stillCollect() }
+  const vh = window.innerHeight
+  const glass: DOMRect[] = []
+  doc.querySelectorAll<HTMLElement>('.lq:not([data-lq-refract="0"])').forEach((e) => {
+    const r = e.getBoundingClientRect()
+    if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh) glass.push(r)
+  })
+  for (const el of stillCand) {
+    if (!el.isConnected) continue
+    const r = el.getBoundingClientRect()
+    let over = false
+    if (r.width > 0 && r.height > 0) for (const g of glass) { if (r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top) { over = true; break } }
+    if (el.classList.contains('fx-still') !== over) el.classList.toggle('fx-still', over)
+  }
+}
+function stillQueue() { if (!stillRaf) stillRaf = requestAnimationFrame(stillPass) }
+function stillStart() {
+  stillStop()
+  stillAt = 0
+  window.addEventListener('scroll', stillQueue, { passive: true })
+  stillTimer = window.setInterval(() => { if (!doc.hidden) stillQueue() }, 1000)
+  window.setTimeout(stillQueue, 120)   // 挂饰刚摆好 / right after the ornaments are placed
+}
+function stillStop() {
+  window.removeEventListener('scroll', stillQueue)
+  window.clearInterval(stillTimer)
+  stillTimer = 0
+  if (stillRaf) cancelAnimationFrame(stillRaf)
+  stillRaf = 0
+  stillCand = []
+  doc.querySelectorAll('.fx-still').forEach((n) => n.classList.remove('fx-still'))
+}
+
 function clearDecor() {
+  stillStop()
   if (decorStop) {
     try {
       decorStop()
@@ -344,7 +399,9 @@ function startDecor() {
     decorStop = def.decor(decorApi()) || null
   } catch {
     clearDecor()
+    return
   }
+  stillStart()
 }
 
 export interface StartOpts {

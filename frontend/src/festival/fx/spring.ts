@@ -686,6 +686,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     function loop(now) {
       if (stopped) return;
       raf = g.requestAnimationFrame(loop);
+      if ((g.LQ && g.LQ.busy && g.LQ.busy())) { last = now; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
       acc += dt;
       if (acc < 1 / 31) return;          /* 30 fps 就够了 */

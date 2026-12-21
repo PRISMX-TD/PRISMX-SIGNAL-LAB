@@ -1215,7 +1215,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     function loop(now) {
       if (dead) return;
       raf = requestAnimationFrame(loop);
-      if (doc.hidden) { prev = now; return; }
+      if (doc.hidden || (g.LQ && g.LQ.busy && g.LQ.busy())) { prev = now; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
       var dt = Math.min(0.1, (now - prev) / 1000); prev = now;
       for (var k = 0; k < petals.length; k++) { var p = petals[k]; p.y += p.vy * dt; p.x += p.vx * dt * (0.6 + 0.4 * Math.sin(now / 3000 + p.ph)); if (p.y > H + 24 || p.x > W + 30) petals[k] = newPetal(false); }
       if (now - lastDraw < 32) return;

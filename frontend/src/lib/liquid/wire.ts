@@ -14,6 +14,11 @@ let wired = false
 export function wireLiquid(): void {
   if (wired || typeof document === 'undefined') return
   wired = true
+  // 用 CSS 动画长出来 / 收回的玻璃弹窗（dsh-lqm-grow / shrink 一族），动的这一下也让节日常驻动画先停（见 liquid.js hold）。
+  // CSS-animated glass popups (the dsh-lqm-grow / shrink family) also hold the festival ambient scene while they move.
+  document.addEventListener('animationstart', (e) => {
+    if (/^dsh-lqm-(grow|shrink)/.test(e.animationName)) LQ.hold(e.animationName === 'dsh-lqm-grow' ? 480 : 260)
+  }, true)
   const live = { 'data-lq-live': '' }
   const flatLive = { 'data-lq-live': '', 'data-lq-refract': '0' }
   // 弹窗、面板：厚一点的磨砂，字读得清 / dialogs and panels: thicker frost so the text reads

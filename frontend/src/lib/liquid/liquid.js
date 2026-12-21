@@ -88,6 +88,14 @@
     }
     if (tasks.length) rafId = g.requestAnimationFrame(frame); else lastT = 0;
   }
+  /* 弹窗长大 / 收回的这半秒多，节日常驻动画（雪、花瓣、烟花）先停一下：它们每画一帧，上面所有玻璃（包括正在长大的弹窗）都要重算一次模糊，
+     弹窗就一卡一卡的。雪落得很慢，停半秒看不出来。LQ.hold(ms) 给其它自己做动画的弹窗用，LQ.busy() 给节日动画查。
+     While a popup grows or shrinks (~0.5 s) the festival ambient scene holds still: each frame it draws makes every glass above it,
+     the growing popup included, re-blur, and the popup stutters. Slow snow pausing for half a second is not visible.
+     LQ.hold(ms) is for popups that animate themselves; LQ.busy() is what the ambient loops check. */
+  var holdUntil = 0;
+  function hold(ms) { var t = now() + (ms || 500); if (t > holdUntil) holdUntil = t; }
+  function busy() { return now() < holdUntil; }
   function run(fn) { if (tasks.indexOf(fn) < 0) tasks.push(fn); if (!rafId) rafId = g.requestAnimationFrame(frame); }
 
   /* 弹簧：w 是快慢（弧度 / 秒），z 是阻尼比（1 = 不回弹，越小弹得越多）。用解析解算，掉帧也不会炸 */
@@ -145,10 +153,16 @@
     ctx.putImageData(img, 0, 0);
     return c.toDataURL('image/png');
   }
+  /* 载入过的零件图留着：定形以后要把它们画到一张画布上（见 bake）/ keep the loaded tile images: bake() draws them onto one canvas */
+  var IMGS = {};
+  function imgOf(u) { var im = IMGS[u]; if (!im) { im = IMGS[u] = new Image(); im.src = u; } return im; }
   function preload(urls, done) {
     var left = urls.length;
     function one() { if (--left === 0) done(); }
-    urls.forEach(function (u) { var im = new Image(); im.onload = im.onerror = one; im.src = u; });
+    urls.forEach(function (u) {
+      var im = imgOf(u);
+      if (im.complete && im.naturalWidth) one(); else { im.addEventListener('load', one); im.addEventListener('error', one); }
+    });
   }
   function makeTiles(r, b, curve) {
     curve = curve || CURVE;
@@ -229,11 +243,12 @@
     var o = st.o, split = o.disp > 0, n = split ? 3 : 1, i;
     st.id = 'lq-' + (++seq);
     var f = st.filter = sv('filter', { id: st.id, 'color-interpolation-filters': 'sRGB', filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', x: 0, y: 0, width: 1, height: 1 });
-    sv('feFlood', { 'flood-color': '#808080', 'flood-opacity': 1, result: 'n' }, f);
+    var fl = sv('feFlood', { 'flood-color': '#808080', 'flood-opacity': 1, result: 'n' }, f);
     st.imgs = NAMES.map(function (nm) { return sv('feImage', { preserveAspectRatio: 'none', result: nm, x: 0, y: 0, width: 1, height: 1 }, f); });
     var mg = sv('feMerge', { result: 'map' }, f);
     sv('feMergeNode', { 'in': 'n' }, mg);
     NAMES.forEach(function (nm) { sv('feMergeNode', { 'in': nm }, mg); });
+    st.live = [fl].concat(st.imgs, [mg]);   // 拼位移图的十个节点；烤好以后换成一张图（见 bake）/ the ten nodes that build the map, swapped for one image once baked
     if (o.mag) {
       st.rx = sv('feImage', { preserveAspectRatio: 'none', result: 'rx', x: 0, y: 0, width: 1, height: 1 }, f);
       st.ry = sv('feImage', { preserveAspectRatio: 'none', result: 'ry', x: 0, y: 0, width: 1, height: 1 }, f);
@@ -249,6 +264,8 @@
     if (split) {   /* 色散：红、绿、蓝各弯一次（蓝弯得最多），再叠回去，边缘就有一圈很细的彩边 */
       sv('feBlend', { 'in': 'c0', in2: 'c1', mode: 'screen', result: 'rg' }, f);
       sv('feBlend', { 'in': 'rg', in2: 'c2', mode: 'screen', result: 'out' }, f);
+      /* 出口：平时接色散后的 out；滚动中改接 d1（中间那一道，弯折量正好 1 倍），见 motion() / the exit: 'out' normally, 'd1' while scrolling */
+      st.tail = sv('feOffset', { 'in': 'out', dx: 0, dy: 0, result: 'fin' }, f);
     }
     if (o.tone) sv('feColorMatrix', { type: 'matrix', values: o.tone[0] + ' 0 0 0 0 0 ' + o.tone[1] + ' 0 0 0 0 0 ' + o.tone[2] + ' 0 0 0 0 0 1 0' }, f);
     svg.appendChild(f);
@@ -268,6 +285,8 @@
     if (!(k > 0)) k = 1;
     k = Math.min(k, hw / T.c, hh / T.c);   // 玻璃比角块还小的时候整体缩一缩，四个角才不会叠在一起
     var cs = T.n * k, bs = T.b * k, W = w + 2 * P, H = h + 2 * P, I = st.imgs;
+    st.key = W.toFixed(2) + '|' + H.toFixed(2) + '|' + r.toFixed(2) + '|' + T.key;
+    if (st.baked && st.bakedKey !== st.key) unbake(st);
     st.filter.setAttribute('width', W.toFixed(2)); st.filter.setAttribute('height', H.toFixed(2));
     put(I[0], P, P, w, bs); put(I[1], P, P + h - bs, w, bs); put(I[2], P, P, bs, h); put(I[3], P + w - bs, P, bs, h);
     put(I[4], P, P, cs, cs); put(I[5], P + w - cs, P, cs, cs); put(I[6], P, P + h - cs, cs, cs); put(I[7], P + w - cs, P + h - cs, cs, cs);
@@ -294,6 +313,61 @@
       bs.webkitClipPath = bs.clipPath = 'none'; bs.boxSizing = 'border-box'; bs.padding = P + 'px';
       ['webkitMask', 'mask'].forEach(function (k) { bs[k + 'Image'] = mi; bs[k + 'Position'] = 'left top,right top,left bottom,right bottom,center,center'; bs[k + 'Size'] = mz; bs[k + 'Repeat'] = 'no-repeat'; bs[k + 'Origin'] = 'content-box'; bs[k + 'Clip'] = 'content-box'; });
     }
+    if (!st.lock) wantBake(st);
+  }
+  /* ───────── 定形以后把位移图烤成一张图 ─────────
+     八块零件 + 合并，浏览器每次重画玻璃都要重新拼一遍；页面上有一点东西在动（节日小灯、报价、弹窗长大），
+     十来块玻璃就跟着每帧重拼，一帧拖到三四十毫秒。玻璃停在一个尺寸上 0.4 秒以后，在空闲时把拼好的图画到一张画布上，
+     滤镜改成只读这一张；尺寸再变（按下、展开）时 layout() 先换回八块零件，动完再烤。看起来一模一样。
+     Bake the map once a glass holds its size: the eight tiles + merge are re-composited on every repaint of the glass,
+     so anything animating on the page (festival bulbs, quotes, a popup growing) made a dozen glasses re-merge every frame
+     (30–40 ms frames). After 0.4 s at one size, draw the merged map onto one canvas when idle and point the filter at it;
+     layout() swaps the tiles back in when the size changes again. Pixel-identical. */
+  var BAKE = !!doc.createElement('canvas').getContext;
+  function idle(fn) { if (g.requestIdleCallback) g.requestIdleCallback(fn, { timeout: 1200 }); else setTimeout(fn, 60); }
+  function wantBake(st) {
+    if (!BAKE || (st.baked && st.bakedKey === st.key)) return;
+    clearTimeout(st.bt);
+    st.bt = setTimeout(function () { st.bt = 0; idle(function () { bake(st); }); }, 400);
+  }
+  function bake(st) {
+    var T = st.tile, f = st.filter, key = st.key, i;
+    if (!T || !T.ready || st.lock || !f || !st.el.isConnected || (st.baked && st.bakedKey === key)) return;
+    var W = parseFloat(f.getAttribute('width')), H = parseFloat(f.getAttribute('height'));
+    if (!(W > 0) || !(H > 0)) return;
+    var R = Math.min(2, g.devicePixelRatio || 1), c = doc.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(W * R)); c.height = Math.max(1, Math.ceil(H * R));
+    var x = c.getContext('2d');
+    if (!x) return;
+    x.scale(R, R); x.fillStyle = '#808080'; x.fillRect(0, 0, W, H);
+    for (i = 0; i < NAMES.length; i++) {
+      var im = imgOf(T.url[NAMES[i]]), n = st.imgs[i];
+      if (!im.complete || !im.naturalWidth) return;
+      x.drawImage(im, +n.getAttribute('x'), +n.getAttribute('y'), +n.getAttribute('width'), +n.getAttribute('height'));
+    }
+    var url;
+    try { url = c.toDataURL('image/png'); } catch (e) { return; }
+    var pre = new Image();
+    pre.onload = function () {
+      if (st.key !== key || st.lock || !st.filter || !st.el.isConnected) return;
+      if (!st.bakeEl) st.bakeEl = sv('feImage', { preserveAspectRatio: 'none', result: 'map', x: 0, y: 0 });
+      href(st.bakeEl, url);
+      st.bakeEl.setAttribute('width', W.toFixed(2)); st.bakeEl.setAttribute('height', H.toFixed(2));
+      if (!st.baked) {
+        f.insertBefore(st.bakeEl, st.live[0]);
+        st.live.forEach(function (nd) { if (nd.parentNode) nd.parentNode.removeChild(nd); });
+        st.baked = true;
+      }
+      st.bakedKey = key;
+    };
+    pre.src = url;
+  }
+  function unbake(st) {
+    if (!st.baked) return;
+    var f = st.filter, b = st.bakeEl;
+    st.live.forEach(function (nd) { f.insertBefore(nd, b); });
+    f.removeChild(b);
+    st.baked = false; st.bakedKey = '';
   }
   /* 圆角或弧面宽度变了才需要换一套零件（很小的几张图）；换好之前先把旧的缩放着用 */
   function retile(st, r, b) {
@@ -364,6 +438,7 @@
     body.className = 'lq-b'; spec.className = 'lq-s';
     body.setAttribute('aria-hidden', 'true'); spec.setAttribute('aria-hidden', 'true');
     el.insertBefore(spec, el.firstChild); el.insertBefore(body, spec);
+    if (light && light.cur) lightPaint(spec);
     st = { el: el, body: body, spec: spec, o: optsOf(el), w: 0, h: 0, r: 0, cr: -1, pad: 0, tile: null, want: null, on: false, lock: false, timer: 0, filter: null };
     if (byEl) byEl.set(el, st);
     items.push(st);
@@ -489,12 +564,34 @@
     retile(st, Math.max(1, Math.round(r)), Math.max(1, Math.round(Math.min(st.o.bezel, w / 2, h / 2))));
   }
 
+  /* ───────── 滚动中先不做色散 ─────────
+     色散要把折射算三遍（红、绿、蓝各一遍）。内容在玻璃底下滚动时，每块玻璃每帧都要重算，图表页十几块玻璃一起算，
+     滚起来只剩三十来帧。滚动中只算中间那一遍（看起来就是少了那圈很细的彩边，动着的时候看不出来），停下 0.2 秒再接回去。
+     Chromatic split renders the refraction three times (R, G, B). While content scrolls under the glass every glass re-renders
+     every frame, and a dozen of them on the chart page held scrolling near 30 fps. While scrolling only the middle pass runs
+     (the hair-thin colour fringe is what goes, invisible in motion); it comes back 0.2 s after scrolling stops. */
+  var moving = false, moveT = 0;
+  function motion(on) {
+    moving = on;
+    for (var i = 0; i < items.length; i++) if (items[i].tail) items[i].tail.setAttribute('in', on ? 'd1' : 'out');
+  }
+  function onMove() {
+    if (!moving) motion(true);
+    clearTimeout(moveT);
+    moveT = setTimeout(function () { motion(false); }, 200);
+  }
+  if (REFRACT) doc.addEventListener('scroll', onMove, { capture: true, passive: true });
+
   /* ───────── 高光：鼠标移动、页面滚动、手机倾斜时，边缘的亮点跟着慢慢走 ───────── */
   var light = { cur: 0, to: 0, px: 0, sc: 0, tilt: 0, on: false };
+  /* 只写到每块玻璃自己的高光层上（--lq-x 只有 .lq > .lq-s::before 在用）。以前写在 <html> 上：自定义属性会继承，
+     滚动时每一帧整页两千多个元素都要重算样式，一帧三十多毫秒。
+     Written onto each glass's own highlight layer (only .lq > .lq-s::before reads --lq-x). It used to go on <html>,
+     and an inherited custom property there restyled the whole page (2,000+ elements, 30+ ms) on every scroll frame. */
+  function lightPaint(sp) { sp.style.setProperty('--lq-x', (light.cur * 0.72).toFixed(2)); }
   function lightTick() {
     light.cur += (light.to - light.cur) * 0.12;
-    root.style.setProperty('--lq-a', light.cur.toFixed(2) + 'deg');
-    root.style.setProperty('--lq-x', (light.cur * 0.72).toFixed(2));
+    for (var i = 0; i < items.length; i++) if (items[i].el.isConnected) lightPaint(items[i].spec);
     if (Math.abs(light.to - light.cur) > 0.15) return true;
     light.on = false;
     return false;
@@ -1112,6 +1209,7 @@
   Pop.prototype.open = function () {
     var o = this.o, p = this.panel;
     if (this.state === 1) return;
+    hold(700);
     closeAll(this);
     if (this.state === 0) {
       var tr = val(o.trigger);
@@ -1151,6 +1249,7 @@
   };
   Pop.prototype.close = function () {
     if (this.state !== 1 || (this.o.guard && !this.o.guard(this))) return;
+    hold(450);
     this.state = 2;
     this.panel.classList.remove('is-open'); this.panel.classList.add('is-closing');
     this.px.tune(20, 1); this.py.tune(22, 1);
@@ -1248,6 +1347,7 @@
     confirm: function (el, o) { return el ? new Confirm(el, o) : null; },
     pop: function (o) { return new Pop(o); },
     closeAll: closeAll,
+    hold: hold, busy: busy,
     slow: function (n) { if (n != null) SLOW = clamp(Number(n) || 1, 1, 20); return SLOW; },
     state: function (el) { return byEl ? byEl.get(el) : null; }
   };

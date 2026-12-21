@@ -898,7 +898,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     function frame(now) {
       if (stopped) return;
       raf = g.requestAnimationFrame(frame);
-      if (doc.hidden) { last = 0; return; }
+      if (doc.hidden || (g.LQ && g.LQ.busy && g.LQ.busy())) { last = 0; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
       acc += dt; if (acc < (bats.length ? 1 / 30 : 1 / 12)) return;
       var step = acc; acc = 0; t += step;

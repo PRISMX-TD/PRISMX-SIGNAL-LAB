@@ -127,6 +127,10 @@ export interface LqApi {
   confirm(el: Element | null, o?: LqConfirmOpts): LqConfirm | null
   pop(o: LqPopOpts): LqPop
   closeAll(except?: LqPop): void
+  /** 接下来 ms 毫秒算「弹窗正在动」，节日常驻动画先停 / treat the next ms as a popup animating: festival ambient holds still */
+  hold(ms?: number): void
+  /** 有弹窗正在长大或收回 / a popup is growing or shrinking right now */
+  busy(): boolean
   mark(sel: string, attrs: Record<string, string>): void
   watch(): void
   refresh(): void

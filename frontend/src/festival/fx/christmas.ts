@@ -786,6 +786,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     }
     function loop(now) {
       raf = requestAnimationFrame(loop);
+      if ((g.LQ && g.LQ.busy && g.LQ.busy())) { last = now; return; }   /* 弹窗正在长大：先停一下，见 liquid.js hold / a popup is animating: hold */
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now; acc += dt;
       if (acc < 1 / 31) return;
       t += acc; step(acc); acc = 0; draw();
