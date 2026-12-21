@@ -1434,6 +1434,14 @@
       "prevMonth": "Previous month",
       "nextMonth": "Next month",
       "emptyHint": "Try another period, or clear the dates to see everything."
+    },
+    "pq": {
+      "howMany": "Lots to close",
+      "less": "Decrease by {{n}} lots",
+      "more": "Increase by {{n}} lots",
+      "left": "Holding {{v}} lots · {{r}} lots left after",
+      "bad": "Enter a size between {{min}} and {{max}} lots",
+      "all": "Close all {{n}} lots"
     }
   },
   "msc2": {

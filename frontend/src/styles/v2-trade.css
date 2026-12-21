@@ -1354,3 +1354,25 @@
   .dsh-tp-bar:has(> .dsh-tp-accts) .dsh-is-hist > .dsh-sgm { flex: 1 1 100%; }
   .dsh-tp-bar:has(> .dsh-tp-accts) .dsh-is-hist > .dsh-sgm button { flex: 1; }
 }
+
+/* ───────── 卡片上的「部分平仓」面板（12-21，照样稿 .pq；屏幕中间长出来）/ the card's partial-close panel ───────── */
+.dsh-pq-pp .v2-pp-head h2 small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.dsh-pq { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 14px; }
+.dsh-pq-l { font-size: 12px; color: var(--ink-3); }
+.dsh-pq-s { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); transition: box-shadow 0.15s; }
+.dsh-pq-s:focus-within { box-shadow: inset 0 0 0 1.5px rgba(146, 132, 255, 0.8); }
+.dsh-pq-s.dsh-is-bad { box-shadow: inset 0 0 0 1.5px var(--down); }
+.dsh-pq-s button { height: 44px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.08); font-size: 20px; line-height: 1; color: var(--ink); transition: background 0.15s; }
+.dsh-pq-s button:hover { background: rgba(255, 255, 255, 0.14); }
+.dsh-pq-s input { width: 100%; min-width: 0; height: 44px; border: 0; background: none; color: var(--ink); text-align: center; font: 500 22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.dsh-pq-s input:focus { outline: none; }
+.dsh-pq-q { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dsh-pq-q button { height: 36px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.05); font-size: 13px; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
+.dsh-pq-q button:hover { background: rgba(255, 255, 255, 0.1); color: var(--ink); }
+.dsh-pq-q button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); color: var(--ink); }
+.dsh-pq-n { margin: 0; font-size: 12px; color: var(--ink-3); }
+.dsh-pq-n.dsh-is-bad { color: var(--down); }
+.dsh-pq-go { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border: 0; border-radius: 999px; background: #f4654f; color: #fff; font-size: 15px; font-weight: 500; transition: opacity 0.15s, filter 0.15s; }
+.dsh-pq-go:hover:not(:disabled) { filter: brightness(1.08); }
+.dsh-pq-go:disabled { opacity: 0.4; cursor: default; }
+.dsh-pq-go span { color: #fff; font-weight: 400; opacity: 0.9; }

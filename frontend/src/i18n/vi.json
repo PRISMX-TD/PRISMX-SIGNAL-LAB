@@ -1203,6 +1203,14 @@
       "prevMonth": "Tháng trước",
       "nextMonth": "Tháng sau",
       "emptyHint": "Hãy chọn khoảng thời gian khác, hoặc xóa ngày để xem tất cả."
+    },
+    "pq": {
+      "howMany": "Số lot cần đóng",
+      "less": "Giảm {{n}} lot",
+      "more": "Tăng {{n}} lot",
+      "left": "Đang giữ {{v}} lot · còn {{r}} lot sau khi đóng",
+      "bad": "Nhập khối lượng từ {{min}} đến {{max}} lot",
+      "all": "Đóng toàn bộ {{n}} lot"
     }
   },
   "msc2": {

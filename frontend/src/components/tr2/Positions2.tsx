@@ -497,8 +497,8 @@ function QuickRow({ item, actions, open, closing, onToggle }: { item: Item; acti
   const sl = num(p.stopLoss), tp = num(p.takeProfit)
   const inProfit = entry != null && cur != null && (cur - entry) * dirOf(p.side) > 0
   const atBe = entry != null && sl != null && Math.abs(sl - entry) < Math.abs(entry) * 1e-7
-  const half = Math.max(minLot(p.symbol), snapLot(p.volume / 2, p.symbol))
-  const canHalf = p.volume - minLot(p.symbol) >= lotStep(p.symbol) - 1e-9 && half < p.volume - 1e-9
+  // 能分开平：至少比最小手数多一个步长 / the trade can be split
+  const canPart = p.volume - minLot(p.symbol) >= lotStep(p.symbol) - 1e-9
   return (
     <div className="dsh-tp-qk">
       <button type="button" className={cls('dsh-qk-x', arm === 'x' && 'dsh-is-arm')} disabled={busy || !p.ticket} onClick={() => go('x', () => void actions.close(p, null))}>
@@ -508,13 +508,76 @@ function QuickRow({ item, actions, open, closing, onToggle }: { item: Item; acti
         onClick={() => go('be', () => void actions.modify(p, entry, tp))}>
         {arm === 'be' ? t('tr2.qk.armBe') : t('tr2.qk.be')}
       </button>
-      {canHalf && (
-        <button type="button" className={cls(arm === 'h' && 'dsh-is-arm')} disabled={busy || !p.ticket} onClick={() => go('h', () => void actions.close(p, roundLots(half)))}>
-          {arm === 'h' ? t('tr2.qk.armHalf', { n: fmtLots(half) }) : t('tr2.qk.half')}
-        </button>
-      )}
+      {canPart && <PartPop p={p} actions={actions} disabled={busy || !p.ticket} onOpen={() => setArmRaw(null)} />}
       {fold}
     </div>
+  )
+}
+
+/* ───────── 卡片上的「部分平仓」（12-21，照样稿 trade.js pq）─────────
+   点开是屏幕中间一张小面板：自己填平多少手（− / + 一次一个步长），25 / 50 / 75% 快捷，下面写持仓和平掉后还剩多少，
+   按「平掉 x 手 ±$」才执行（这张面板本身就是第二步，所以不再要点两下）。窄屏「管理」里因此不再重复部分平仓。
+   The card's partial close: a small centred panel with a lot stepper, 25 / 50 / 75 % chips, what's left after,
+   and a "close x lots" button that runs it (the panel is the confirm step). The narrow detail no longer repeats it. */
+function PartPop({ p, actions, disabled, onOpen }: { p: Position; actions: Actions; disabled: boolean; onOpen: () => void }) {
+  const { t } = useTranslation()
+  const sym = p.symbol
+  const step = lotStep(sym), min = minLot(sym), vol = p.volume
+  const atPct = (f: number) => Math.max(min, snapLot(vol * f, sym))
+  const [raw, setRaw] = useState('')
+  const pop = useGrow({
+    label: t('tr2.partClose'), cls: 'v2-pp-lq', radius: 28, width: (vw) => Math.min(340, vw - 24), anchor: () => 'center',
+    onOpen: () => { onOpen(); setRaw(fmtLots(atPct(0.5))) },
+  })
+  const v = Number(raw)
+  const ok = raw.trim() !== '' && Number.isFinite(v) && v >= min - 1e-9 && v <= vol + 1e-9 && isLotOnStep(v, sym)
+  const lots = ok ? roundLots(v) : 0
+  const all = ok && lots >= vol - 1e-9
+  const pl = ok && vol > 0 ? p.profit * lots / vol : 0
+  const bump = (n: number) => {
+    const base = Number.isFinite(v) && v > 0 ? v : atPct(0.5)
+    setRaw(fmtLots(Math.min(roundLots(vol), Math.max(min, snapLot(base + n * step, sym)))))
+  }
+  const run = () => {
+    if (!ok || actions.busy) return
+    pop.close()
+    void actions.close(p, all ? null : lots)
+  }
+  return (
+    <>
+      <button ref={pop.btn} type="button" disabled={disabled} aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>{t('tr2.partClose')}</button>
+      <GrowBody g={pop}>
+        <div className="v2-pp dsh-pq-pp">
+          <header className="v2-pp-head">
+            <h2>{t('tr2.partClose')}<small>{displaySymbol(sym)}</small></h2>
+            <button type="button" className="v2-pp-x" data-lq-live="" onClick={pop.close} aria-label={t('common.close')}><ShellIc n="x" /></button>
+          </header>
+          <div className="dsh-pq">
+            <label className="dsh-pq-l" htmlFor={`pq-${p.ticket ?? sym}`}>{t('tr2.pq.howMany')}</label>
+            <div className={cls('dsh-pq-s', !ok && 'dsh-is-bad')}>
+              <button type="button" onClick={() => bump(-1)} aria-label={t('tr2.pq.less', { n: fmtLots(step) })}>−</button>
+              <input id={`pq-${p.ticket ?? sym}`} className="num" inputMode="decimal" autoComplete="off" value={raw}
+                onChange={(e) => setRaw(e.target.value.replace(/[^\d.]/g, ''))}
+                onBlur={() => { if (Number.isFinite(v) && v > 0) setRaw(fmtLots(Math.min(roundLots(vol), Math.max(min, snapLot(v, sym))))) }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); run() } }} />
+              <button type="button" onClick={() => bump(1)} aria-label={t('tr2.pq.more', { n: fmtLots(step) })}>+</button>
+            </div>
+            <div className="dsh-pq-q" role="group" aria-label={t('tr2.partAria')}>
+              {[0.25, 0.5, 0.75].map((f) => (
+                <button key={f} type="button" aria-pressed={ok && Math.abs(lots - atPct(f)) < step / 2} onClick={() => setRaw(fmtLots(atPct(f)))}>{f * 100}%</button>
+              ))}
+            </div>
+            <p className={cls('dsh-pq-n num', !ok && 'dsh-is-bad')}>
+              {ok ? t('tr2.pq.left', { v: fmtLots(vol), r: fmtLots(Math.max(0, roundLots(vol - lots))) }) : t('tr2.pq.bad', { min: fmtLots(min), max: fmtLots(vol) })}
+            </p>
+            <button type="button" className="dsh-pq-go num" disabled={!ok || actions.busy} onClick={run}>
+              {ok ? (all ? t('tr2.pq.all', { n: fmtLots(lots) }) : t('charts.dock.closeLots', { lots: fmtLots(lots) })) : t('tr2.close')}
+              {ok && <span>{fmtMoney(pl, true)}</span>}
+            </button>
+          </div>
+        </div>
+      </GrowBody>
+    </>
   )
 }
 
@@ -786,7 +849,8 @@ function Detail({ item, actions, externalClosing, auto, onRisk, compact }: { ite
         </div>
       )}
 
-      {pos && (
+      {/* 窄屏卡片上已经有「部分平仓」（PartPop），这里不重复 / narrow cards already carry partial close */}
+      {pos && !compact && (
         <div className="dsh-pd-close">
           <div className="dsh-cl-h">
             <b>{t('tr2.partClose')}</b>
