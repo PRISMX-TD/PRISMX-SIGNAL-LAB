@@ -224,7 +224,29 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
   }
 
   const toolsEl = typeof document !== 'undefined' ? document.getElementById('dsh-tp-tools') : null
-  const tools = <>{monthButton}</>
+  // 12-21：筛选都放在页签那一行的右边（起止日期 · 清除 · 全部 / 盈利 / 亏损 · 月度成绩单），不再单独占一行标题
+  // All filters sit on the tab row (dates · clear · all / wins / losses · monthly card); no separate heading row.
+  useEffect(() => {
+    if (!toolsEl) return
+    toolsEl.classList.add('dsh-is-hist')
+    return () => toolsEl.classList.remove('dsh-is-hist')
+  }, [toolsEl])
+  const tools = (
+    <>
+      {trades && trades.length > 0 && (
+        <>
+          <DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} fromLabel={t('tr2.h.from')} toLabel={t('tr2.h.to')} />
+          {dated && <button type="button" className="dsh-tbtn dsh-sm" onClick={() => { setFrom(''); setTo('') }}>{t('orders.clearDateFilter')}</button>}
+          <div className="dsh-sgm" role="group" aria-label={t('tr2.h.each')}>
+            {(['all', 'win', 'loss'] as Result[]).map((k) => (
+              <button key={k} type="button" aria-pressed={res === k} onClick={() => setRes(k)}>{k === 'all' ? t('tr2.all') : k === 'win' ? t('tr2.h.wins') : t('tr2.h.losses')}</button>
+            ))}
+          </div>
+        </>
+      )}
+      {monthButton && <span className="dsh-hs-mb">{monthButton}</span>}
+    </>
+  )
 
   if (!trades) {
     return (
@@ -246,18 +268,6 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
         </div>
       ) : (
         <>
-          <header className="dsh-tp-qh dsh-hs-lh">
-            <h2>{t('tr2.h.each')}</h2>
-            <div className="dsh-hs-lf">
-            <DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} fromLabel={t('tr2.h.from')} toLabel={t('tr2.h.to')} />
-            {dated && <button type="button" className="dsh-tbtn dsh-sm" onClick={() => { setFrom(''); setTo('') }}>{t('orders.clearDateFilter')}</button>}
-            <div className="dsh-sgm" role="group" aria-label={t('tr2.h.each')}>
-              {(['all', 'win', 'loss'] as Result[]).map((k) => (
-                <button key={k} type="button" aria-pressed={res === k} onClick={() => setRes(k)}>{k === 'all' ? t('tr2.all') : k === 'win' ? t('tr2.h.wins') : t('tr2.h.losses')}</button>
-              ))}
-            </div>
-            </div>
-          </header>
           {dated && list.length === 0 && (
             needOlder || loadingMore
               ? <p className="dsh-hs-wait">{t('tr2.h.loadingOlder')}</p>

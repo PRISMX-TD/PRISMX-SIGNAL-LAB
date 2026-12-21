@@ -1333,13 +1333,19 @@
 .dsh-dp-f button { height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: none; font: 500 13px var(--font-sans); color: var(--violet-hi); transition: background 0.15s; }
 .dsh-dp-f button:hover:not(:disabled) { background: rgba(146, 132, 255, 0.14); }
 .dsh-dp-f button:disabled { color: var(--ink-3); opacity: 0.5; cursor: default; }
-/* 「历史」每一笔的标题行：起止日期 + 清除 + 全部 / 盈利 / 亏损 / History list head */
-.dsh-hs-lf { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+/* 「历史」的筛选放在页签那一行右边（12-21）：起止日期 · 清除日期 · 全部 / 盈利 / 亏损 · 月度成绩单 / History filters on the tab row */
+.dsh-tp-tools.dsh-is-hist { flex-wrap: wrap; justify-content: flex-end; gap: 8px 10px; }
+.dsh-hs-mb { display: contents; }
 .dsh-hs-wait { padding: 28px 4px; font-size: 13px; color: var(--ink-3); }
 @media (max-width: 760px) {
   .dsh-dr { width: 100%; }
   .dsh-dp { flex: 1; }
   .dsh-dp-b { width: 100%; justify-content: center; height: 40px; }
   .dsh-dp-pop { width: min(320px, calc(100vw - 24px)); }
-  .dsh-hs-lf { width: 100%; justify-content: flex-start; }
+  /* 手机：（账号）· 全部 / 盈利 / 亏损 · 月度成绩单 一行，起止日期 + 清除日期 下一行 / phone: (accounts) · result · card, then dates + clear */
+  .dsh-tp-bar > .dsh-tp-tools.dsh-is-hist { display: contents; }
+  .dsh-is-hist > .dsh-sgm { order: 3; }
+  .dsh-is-hist > .dsh-hs-mb > * { order: 3; margin-left: auto; }
+  .dsh-is-hist > .dsh-dr { order: 4; flex: 1 1 0; min-width: 60%; }   /* 至少六成宽：挤不进上一行，清除日期还能跟在旁边 */
+  .dsh-is-hist > .dsh-tbtn { order: 5; height: 40px; }
 }
