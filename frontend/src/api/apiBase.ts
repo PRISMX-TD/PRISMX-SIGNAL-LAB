@@ -6,7 +6,11 @@
 //   · 备用域名 api.pmxsl.com —— 也经香港，防的是「主域名被拉黑」；
 //   · 第三域名 api.ljlhxhsys.com —— 也经香港，名字与平台毫无关联。2026-11-11 泉州（电信 / 移动）
 //     按域名拉黑了前两个——连同它们的所有子域名，指向哪台服务器都一样；同一台服务器换个无关的
-//     名字就能打开。以后再被拉黑，就再买一个新域名加在这里。
+//     名字就能打开。
+//   · **以后新买的备用域名不要加在这里**（2026-12-21 Rex 定）：这里的入口和 vercel.json 的 CSP
+//     谁打开网站都看得到，2026-12 已有脚本照着这份清单逐个探测、注册假号。新域名只进安卓 App：
+//     APP Pack 的 apppack.config.json → source.env 设 APP_ONLY_API_ENTRIES（见 vite.config.ts 与
+//     下面的 appOnlyEntries），网页 / iOS PWA 用户由我们人工发新网址。
 //   · 第四、第五域名 api.xhljlh.com、api.shbywz.com（2026-12-09）—— 同样经香港，接在第三域名后面；
 //     第五个先当冷备，不对外发。
 //   · 直连入口 api2.prismxsignallab.com、api2.pmxsl.com —— 不经香港、直接解析到新加坡源站，
@@ -59,7 +63,10 @@
 //   · third api.ljlhxhsys.com — also via HK, a name unrelated to the product. On 2026-11-11
 //     Quanzhou (China Telecom / Mobile) blacklisted the first two by name, every subdomain included,
 //     whatever server they point at; the same server under an unrelated name opened fine. If this
-//     one is blacklisted too, buy another domain and add it here.
+//     one is blacklisted too, buy another domain — but do NOT add it here (2026-12-21, Rex): this
+//     list and the vercel.json CSP are readable by anyone, and in 2026-12 a script walked it to
+//     probe every domain. New domains go only into the Android App via APP_ONLY_API_ENTRIES (see
+//     vite.config.ts and appOnlyEntries below); web / iOS PWA users get new addresses from us by hand.
 //   · direct api2.prismxsignallab.com and api2.pmxsl.com — straight to the SG origin, no HK; cover
 //     "the HK edge IP is blocked"; Quanzhou turned out to block by name (these names too, not the
 //     HK IP), so they help only where just the old names are blocked. Slower; after every HK entry.
@@ -103,6 +110,22 @@ const FIFTH_DOMAIN = 'shbywz.com'
 // Backup domains served via HK, in priority order (the main one, `configured`, always leads).
 const HK_DOMAINS = [BACKUP_DOMAIN, THIRD_DOMAIN, FOURTH_DOMAIN, FIFTH_DOMAIN]
 const hkBase = (domain: string) => `https://api.${domain}`
+
+// 构建时由 vite.config.ts 注入（只有 App 打包有值）；vitest 里不存在。
+// Injected by vite.config.ts at build time (non-empty only in the App build); absent under vitest.
+declare const __APP_ONLY_ENTRIES__: string | undefined
+
+// App 专用入口：编码过的列表解出来再过 sanitizeEntries，坏了就当没有（绝不影响内置入口）。
+// App-only entries: decode, then sanitizeEntries; anything malformed yields none (built-ins unaffected).
+function appOnlyEntries(): string[] {
+  const encoded = typeof __APP_ONLY_ENTRIES__ === 'string' ? __APP_ONLY_ENTRIES__ : ''
+  if (!encoded) return []
+  try {
+    return sanitizeEntries(JSON.parse([...atob(encoded)].reverse().join('')))
+  } catch {
+    return []
+  }
+}
 // 两个直连入口都解析到新加坡源站，名字分属两个域名。
 // Both direct entries resolve to the SG origin, under different domains.
 const DIRECT_MAIN_BASE = `https://api2.${MAIN_DOMAIN}`
@@ -190,7 +213,10 @@ function writeEntries(entries: string[]) {
 
 function candidateOrder(): string[] {
   const direct = [DIRECT_MAIN_BASE, DIRECT_BACKUP_BASE]
-  const hk = [configured, ...HK_DOMAINS.map(hkBase)]
+  // App 专用入口紧跟主域名：主域名能用照旧用它；被封时先试这些还没暴露的新域名。
+  // App-only entries right after the main one: main stays first while it works; when it is
+  // blocked these not-yet-exposed domains are tried before the old backups.
+  const hk = [configured, ...appOnlyEntries(), ...HK_DOMAINS.map(hkBase)]
   const ips = [HK_IP_BASE, IP_BASE]
   if (pageHost() === HK_IP) return [HK_IP_BASE, IP_BASE, ...hk, ...direct]
   if (pageHost() === SG_IP) return [IP_BASE, HK_IP_BASE, ...hk, ...direct]

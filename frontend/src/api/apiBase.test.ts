@@ -355,3 +355,59 @@ describe('admin entry list', () => {
     expect(m.sanitizeEntries('nope')).toEqual([])
   })
 })
+
+// App 专用入口（vite.config.ts 构建时注入 __APP_ONLY_ENTRIES__，网页构建为空）。
+// App-only entries (vite.config.ts injects __APP_ONLY_ENTRIES__ at build time; empty on the web).
+describe('apiBase App-only entries', () => {
+  const NEW1 = 'https://api.newspare-one.com'
+  const NEW2 = 'https://api.newspare-two.net'
+  // 与 vite.config.ts 同一种编码：JSON → 反转 → base64。/ Same encoding as vite.config.ts.
+  const encode = (list: string[]) => btoa([...JSON.stringify(list)].reverse().join(''))
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_BASE', MAIN)
+    vi.stubGlobal('location', { hostname: 'localhost' })
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('web build (no define): candidates are exactly the built-ins', async () => {
+    stubStorage()
+    const m = await load()
+    expect(m.API_CANDIDATES).toEqual([MAIN, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT, HK_IP, IP])
+  })
+
+  it('App build: new entries go right after the main domain, built-ins kept', async () => {
+    stubStorage()
+    vi.stubGlobal('__APP_ONLY_ENTRIES__', encode([NEW1, NEW2]))
+    const m = await load()
+    expect(m.API_BASE).toBe(MAIN)
+    expect(m.API_CANDIDATES).toEqual([MAIN, NEW1, NEW2, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT, HK_IP, IP])
+  })
+
+  it('the encoded value does not contain the domain in plain text', () => {
+    const enc = encode([NEW1])
+    expect(enc).not.toContain('newspare')
+    expect(atob(enc)).not.toContain('newspare-one')
+  })
+
+  it('fails over to an App-only entry when main and old backups are blocked', async () => {
+    stubStorage()
+    vi.stubGlobal('__APP_ONLY_ENTRIES__', encode([NEW1]))
+    stubFetch([NEW1, IP])
+    const m = await load()
+    await m.reportApiFailure()
+    expect(m.API_BASE).toBe(NEW1)
+  })
+
+  it('malformed or non-https values are ignored without losing built-ins', async () => {
+    for (const bad of ['not-base64!!', encode(['http://plain.example.com']), btoa('{oops')]) {
+      stubStorage()
+      vi.stubGlobal('__APP_ONLY_ENTRIES__', bad)
+      const m = await load()
+      expect(m.API_CANDIDATES).toEqual([MAIN, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT, HK_IP, IP])
+    }
+  })
+})
