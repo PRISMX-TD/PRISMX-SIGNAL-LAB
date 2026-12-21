@@ -618,7 +618,12 @@
       "contest": "Thi đấu",
       "closedMonth": "Đã đóng tháng này",
       "winRate": "Tỷ lệ thắng",
-      "winRateTip": "Mọi tài khoản, {{days}} ngày qua: thắng {{w}}, thua {{l}}"
+      "winRateTip": "Mọi tài khoản, {{days}} ngày qua: thắng {{w}}, thua {{l}}",
+      "feedLive": "Giá trực tiếp",
+      "feedOff": "Mất kết nối giá",
+      "feedWait": "Đang kết nối giá…",
+      "feedLiveTip": "Giá đang được cập nhật trực tiếp",
+      "feedOffTip": "Mất kết nối giá, đang kết nối lại. Giá và vị thế có thể chưa cập nhật"
     },
     "rail": {
       "label": "Danh sách theo dõi, chọn để đổi mã trọng tâm",
@@ -725,7 +730,9 @@
       "allDone": "Dữ liệu hôm nay đã công bố hết",
       "ahead": "Hôm nay đã công bố hết. Tiếp theo: {{d}}",
       "nextOn": "Tiếp theo · {{d}} {{t}}",
-      "ended": "Đã kết thúc"
+      "ended": "Đã kết thúc",
+      "pvTip": "Sự kiện này có kịch bản AI. Mở để xem từng kết quả có thể diễn biến ra sao",
+      "more": "Còn {{n}} mục"
     },
     "pos": {
       "title": "Vị thế đang mở",
@@ -819,7 +826,8 @@
       "toc": "Mục lục",
       "seeLive": "Xem tín hiệu đang chạy",
       "seeHours": "Xem tỷ lệ thắng theo giờ",
-      "more": "Chiến lược khác"
+      "more": "Chiến lược khác",
+      "listSep": ", "
     },
     "an": {
       "perStrategy": "Từng chiến lược",
@@ -1417,7 +1425,9 @@
       "pickTitle": "Bắt đầu từ đâu",
       "pickSub": "Hình là giá vàng khung 1 giờ gần đây cùng các đường chỉ báo bộ đó dùng. Chọn xong vẫn đổi được mã, khung và điều kiện.",
       "blankHint2": "Chọn điều kiện thẳng từ sáu chỉ báo",
-      "saveShort": "Chỉ lưu"
+      "saveShort": "Chỉ lưu",
+      "presetUseAria": "{{use}}: {{name}}",
+      "limitFull": "Bạn đã tạo đủ {{max}} chiến lược. Hãy xoá một chiến lược để tạo mới."
     },
     "auth": {
       "home": "Signal Lab · Trang chủ",
@@ -1731,7 +1741,8 @@
         "qa8a": "FREE luôn miễn phí. PRO đăng ký theo tháng hoặc năm với giá ở trên, thanh toán bằng USDT. Điều chỉnh giá sẽ được báo trước.",
         "qa9q": "Theo tín hiệu có kiếm được tiền không?",
         "qa9a": "Không ai đảm bảo được. Tỷ lệ thắng trong quá khứ không nói chắc điều gì về tương lai, và lệnh nào cũng có thể lỗ. Chúng tôi đưa ra kế hoạch đầy đủ và ghi chép trung thực. Có giao dịch hay không, bao nhiêu, là quyết định và rủi ro của bạn.",
-        "riskT": "Cảnh báo rủi ro: giao dịch ngoại hối, kim loại quý và tài sản mã hóa có rủi ro cao, có thể mất vốn. Kết quả tín hiệu trong quá khứ không dự báo kết quả tương lai. Hạng, huy hiệu và bảng xếp hạng chỉ phản ánh lịch sử giao dịch đã đối chiếu trên nền tảng này, không đo năng lực hay hứa hẹn lợi nhuận. PRISMX chỉ cung cấp tín hiệu kỹ thuật và công cụ khớp lệnh, không phải lời khuyên đầu tư. Giao dịch hay không, và giao dịch thế nào, là quyết định của bạn."
+        "riskT": "Cảnh báo rủi ro: giao dịch ngoại hối, kim loại quý và tài sản mã hóa có rủi ro cao, có thể mất vốn. Kết quả tín hiệu trong quá khứ không dự báo kết quả tương lai. Hạng, huy hiệu và bảng xếp hạng chỉ phản ánh lịch sử giao dịch đã đối chiếu trên nền tảng này, không đo năng lực hay hứa hẹn lợi nhuận. PRISMX chỉ cung cấp tín hiệu kỹ thuật và công cụ khớp lệnh, không phải lời khuyên đầu tư. Giao dịch hay không, và giao dịch thế nào, là quyết định của bạn.",
+        "sample": "Ví dụ"
       },
       "pb": {
         "login": "Đăng nhập",
@@ -2205,7 +2216,8 @@
       },
       "md": "{{d}}/{{m}}",
       "ymd": "{{d}}/{{m}}/{{y}}",
-      "replyPh": "Nhập nội dung trả lời"
+      "replyPh": "Nhập nội dung trả lời",
+      "lastFrom": "{{who}}: {{text}}"
     },
     "bye": {
       "t": "Đăng xuất?",
@@ -2403,7 +2415,8 @@
       "flip": "Xem mặt sau",
       "unflip": "Xem mặt trước",
       "drag": "Kéo để xoay",
-      "backHint": "Mặt sau khắc tên bạn"
+      "backHint": "Mặt sau khắc tên bạn",
+      "swipe": "Vuốt hai bên huy chương để đổi"
     },
     "act": {
       "auto": "Tự động trao khi đạt điều kiện",

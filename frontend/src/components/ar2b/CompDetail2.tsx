@@ -340,6 +340,27 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
     <button type="button" onClick={openPicker} className="dsh-tbtn">{t('competition.registerMore')}</button>
   )
 
+  // 其他参赛账户：每个账户的名次、成绩、笔数和计分起点（全部被取消资格时也照样列出）
+  // The other entered accounts: rank, score, trade count and scoring start each (listed even when all are disqualified)
+  const othersList = others.length > 0 && (
+    <ul className="dsh-cz-oth">
+      {others.map((e) => {
+        const r = rankOf(e)
+        const s = scoreOf(e)
+        return (
+          <li key={e.login} className={e.disqualified ? 'is-dq' : ''}>
+            <span className="num">{e.login}</span>
+            <span className="num">{e.disqualified ? t('competition.disqualified') : r != null ? `#${r}` : t('ar2b.c.pendingShort')}</span>
+            <span className={cls('num', s != null && scoreTone(detail.metric, s))}>{s != null && !e.disqualified ? fmtCompPct(detail.metric, s, true) : ''}</span>
+            {!isOver && !e.disqualified && <small className="num">{t('competition.closedCount', { x: e.sample ?? 0, n: gates.minTrades })}</small>}
+            {!isOver && !e.disqualified && e.scoringFrom && <small className="num">{t('competition.scoringFrom')} {fmtDate(e.scoringFrom)}</small>}
+            {shareBtn(e)}
+          </li>
+        )
+      })}
+    </ul>
+  )
+
   let you: JSX.Element
   let mine = false
   if (main && main.disqualified && live.length === 0) {
@@ -349,6 +370,8 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
         <p className="dsh-ab-k is-you num">{t('ar2b.c.you')} · {main.login}</p>
         <h3 className="dsh-cz-yh is-dq">{t('competition.disqualified')}</h3>
         <p className="dsh-cz-yd">{t('ar2b.c.dqDesc')}</p>
+        {othersList}
+        {pubSwitches}
         <div className="dsh-cz-acts"><Link to="/support" className="dsh-tbtn">{t('ar2b.c.support')}</Link>{moreBtn}</div>
         {enrollMsgs}
       </>
@@ -377,23 +400,7 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
             {detail.status !== 'running' && <p className="dsh-cz-yd">{t('competition.firstOrderWait')}</p>}
           </>
         )}
-        {others.length > 0 && (
-          <ul className="dsh-cz-oth">
-            {others.map((e) => {
-              const r = rankOf(e)
-              const s = scoreOf(e)
-              return (
-                <li key={e.login} className={e.disqualified ? 'is-dq' : ''}>
-                  <span className="num">{e.login}</span>
-                  <span className="num">{e.disqualified ? t('competition.disqualified') : r != null ? `#${r}` : t('ar2b.c.pendingShort')}</span>
-                  <span className={cls('num', s != null && scoreTone(detail.metric, s))}>{s != null && !e.disqualified ? fmtCompPct(detail.metric, s, true) : ''}</span>
-                  {!isOver && !e.disqualified && <small className="num">{t('competition.closedCount', { x: e.sample ?? 0, n: gates.minTrades })}</small>}
-                  {shareBtn(e)}
-                </li>
-              )
-            })}
-          </ul>
-        )}
+        {othersList}
         {pubSwitches}
         <div className="dsh-cz-acts">
           {detail.status === 'running' && (
@@ -471,7 +478,8 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
         {r.isSelf && <span className="dsh-ab-you">{t('leaderboard.youTag')}</span>}
       </span>
       <span className="dsh-cz-cla num">{r.login}</span>
-      <span className="dsh-cz-clb" aria-hidden="true"><i style={{ width: `${Math.max(2, (Math.max(0, r.score) / maxAbs) * 100)}%` }} /></span>
+      {/* 长条按成绩的绝对值画，亏损的标红 / bar length follows |score|; losses are red */}
+      <span className="dsh-cz-clb" aria-hidden="true"><i className={r.score < 0 ? 'dsh-cz-neg' : undefined} style={{ width: `${Math.max(2, (Math.abs(r.score) / maxAbs) * 100)}%` }} /></span>
       <span className={cls('dsh-cz-cls num', scoreTone(detail.metric, r.score))}>{fmtCompPct(detail.metric, r.score, true)}</span>
     </li>
   )

@@ -10,7 +10,8 @@
 // and a ticker), the upcoming programme, and the hall of champions. Same GET /competitions data; the
 // sample's "your rank" and prize tiers aren't in the list payload, so they are left out.
 import type { TFunction } from 'i18next'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router-dom'
 import { fmtDay, fmtStamp, parseTime, SITE_TZ } from '../../api/utils'
 import type { CompetitionListGrouped, CompetitionSummary } from '../../api/types'
 import { LOCALE_TAG, currentLang } from '../../i18n'
@@ -52,7 +53,11 @@ function Ticker({ c, t }: { c: CompetitionSummary; t: TFunction }) {
     <>
       {top.length > 0
         ? top.map((r, i) => (
-            <span key={`${k}${i}`}>{pad2(i + 1)} <b>{r.displayName}</b> <span className={scoreTone(c.metric, r.score)}>{fmtCompPct(c.metric, r.score, true)}</span></span>
+            <span key={`${k}${i}`}>{pad2(i + 1)} <b>{r.profileId
+              // 跑马灯整条 aria-hidden（内容有两份），链接不进 Tab 顺序；键盘和读屏走小领奖台里同一个人的链接
+              // The ticker is aria-hidden (two copies), so its links stay out of the tab order; the mini podium has the same link
+              ? <Link className="dsh-cz-tka" to={`/u/${encodeURIComponent(r.profileId)}`} tabIndex={-1}>{r.displayName}</Link>
+              : r.displayName}</b> <span className={scoreTone(c.metric, r.score)}>{fmtCompPct(c.metric, r.score, true)}</span></span>
           ))
         : <span key={`${k}e`}>{t('competition.ticker.empty')}</span>}
       {c.participants != null && <span key={`${k}p`}>{t('competition.ticker.participants', { n: c.participants })}</span>}
@@ -69,7 +74,7 @@ function Front({ c, nowMs, onOpen, t }: { c: CompetitionSummary; nowMs: number; 
   useEffect(() => { const id = requestAnimationFrame(() => setInn(true)); return () => cancelAnimationFrame(id) }, [])
   const seats = [0, 1, 2].map((i) => {
     const r = top[i]
-    return r ? { name: r.displayName, score: r.score, badgeId: r.equippedBadge, badgeTier: r.equippedBadgeTier } : null
+    return r ? { name: <ProfileLink profileId={r.profileId}>{r.displayName}</ProfileLink>, score: r.score, badgeId: r.equippedBadge, badgeTier: r.equippedBadgeTier } : null
   })
   const rest = top.slice(3, 5)
   return (
@@ -145,9 +150,36 @@ function Plaque({ c, onOpen, t }: { c: CompetitionSummary; onOpen: () => void; t
   const champ = settled ? c.champion ?? null : null
   const end = parseTime(c.endsAt)
   const ym = end ? fmtStamp(end, { year: 'always' }).slice(0, 7) : EMPTY
+  // 冠军名进公开主页：整块是按钮，按钮里不能套链接，所以链接放在按钮外面，量出名字的位置盖上去
+  // The champion's name opens their profile: the plaque is a button (no links inside), so the link sits
+  // outside it, laid exactly over the name.
+  const pid = champ?.profileId ?? null
+  const btn = useRef<HTMLButtonElement>(null)
+  const nm = useRef<HTMLSpanElement>(null)
+  const [over, setOver] = useState<CSSProperties | null>(null)
+  useLayoutEffect(() => {
+    const b = btn.current
+    const n = nm.current
+    if (!pid || !b || !n) { setOver(null); return }
+    // 量的是相对按钮的位置，按钮悬停时上浮 2px 不影响 / measured against the button, so its hover lift doesn't matter
+    const place = () => {
+      const a = b.getBoundingClientRect()
+      const r = n.getBoundingClientRect()
+      setOver({ left: b.offsetLeft + r.left - a.left, top: b.offsetTop + r.top - a.top, width: r.width, height: r.height })
+    }
+    place()
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(place)
+      ro.observe(b)
+      ro.observe(n)
+      return () => ro.disconnect()
+    }
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [pid, champ?.displayName])
   return (
     <li className={cls('dsh-cz-pq', champ ? 'is-won' : !settled ? 'is-wait' : 'is-none')}>
-      <button type="button" onClick={onOpen} aria-label={c.name}>
+      <button ref={btn} type="button" onClick={onOpen} aria-label={c.name}>
         <span className="dsh-cz-pqm" aria-hidden="true" dangerouslySetInnerHTML={{ __html: podSvg(1, 52, t('ar2b.c.place1')) }} />
         <span className="dsh-cz-pt">
           <small className="num">{c.participants != null ? t('ar2b.c.ym', { ym, n: c.participants }) : ym}</small>
@@ -157,7 +189,7 @@ function Plaque({ c, onOpen, t }: { c: CompetitionSummary; onOpen: () => void; t
           <>
             <span className="dsh-cz-pqc">
               <small>{t('competition.champion')}</small>
-              <span>{badgeOf(champ.equippedBadge, champ.equippedBadgeTier)}<span className="truncate">{champ.displayName}</span></span>
+              <span>{badgeOf(champ.equippedBadge, champ.equippedBadgeTier)}<span ref={nm} className={cls('truncate', pid && 'dsh-cz-pqn')}>{champ.displayName}</span></span>
             </span>
             <em className="num">{fmtCompPct(c.metric, champ.score, true)}</em>
           </>
@@ -168,6 +200,14 @@ function Plaque({ c, onOpen, t }: { c: CompetitionSummary; onOpen: () => void; t
           </span>
         )}
       </button>
+      {pid && champ && (
+        <Link
+          className="dsh-cz-pql"
+          to={`/u/${encodeURIComponent(pid)}`}
+          style={over ?? { display: 'none' }}
+          aria-label={`${t('competition.champion')} · ${champ.displayName}`}
+        />
+      )}
     </li>
   )
 }

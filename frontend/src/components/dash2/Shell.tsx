@@ -69,6 +69,8 @@ export interface PpOpts {
   guard?: () => boolean
   dismiss?: () => boolean
   ghostCls?: string
+  /** 见 GrowOpts.trap / see GrowOpts.trap */
+  trap?: boolean
   onOpen?: () => void
 }
 export function usePpMenu(label: string, opts: PpOpts = {}) {
@@ -83,6 +85,7 @@ export function usePpMenu(label: string, opts: PpOpts = {}) {
     guard: opts.guard,
     dismiss: opts.dismiss,
     ghostCls: opts.ghostCls,
+    trap: opts.trap,
     onOpen: opts.onOpen,
   })
   // 换页就收起 / close on navigation
@@ -198,7 +201,7 @@ export function MoreGrid({ items, isOn, onPick }: { items: MoreItem[]; isOn: (m:
 // 电脑顶栏导航胶囊里的「其他」/ the "More" entry in the desktop nav capsule
 export function MoreMenu({ items, isOn, onOpen }: { items: MoreItem[]; isOn: (m: MoreItem) => boolean; onOpen?: () => void }) {
   const { t } = useTranslation()
-  const m = usePpMenu(t('nav.more'), { width: 372 })
+  const m = usePpMenu(t('nav.more'), { width: 372, trap: true })
   const active = items.some(isOn)
   return (
     <div ref={m.rootRef} className="v2-more-anchor">

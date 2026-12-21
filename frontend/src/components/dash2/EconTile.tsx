@@ -78,7 +78,7 @@ export default function EconTile({ focusSym }: { focusSym: string | null }) {
     const rest = dayList.filter((e) => e !== next)
     // 未公布的排前面（按时间），已公布的排后面 / upcoming first, then released
     rest.sort((a, b) => (a.past ? 1 : 0) - (b.past ? 1 : 0) || (a.past ? (b.g.at ?? '').localeCompare(a.g.at ?? '') : 0))
-    return { next, rest: rest.slice(0, MAX_ROWS), ahead }
+    return { next, rest: rest.slice(0, MAX_ROWS), more: Math.max(0, rest.length - MAX_ROWS), ahead }
   }, [items, now, zh])
 
   if (!view) return null
@@ -90,6 +90,11 @@ export default function EconTile({ focusSym }: { focusSym: string | null }) {
   const ccy = nx ? (nx.g.currency ?? nx.g.country ?? '') : ''
   const affects = !!nx && !!focusSym && !!ccy && focusSym.toUpperCase().includes(ccy.toUpperCase())
   const v = nx?.row.v
+  // 有 AI 预案（还没公布的才标，和日历页的「预案」小标同一个判据）
+  // Has an AI scenario plan: tagged only while unreleased, same test as the calendar page's tag
+  const pvTag = (g: EconGroup) => (g.preview?.status === 'ok' && g.preview.content
+    ? <em className="v2r-pv" title={t('dash2.cal.pvTip')}>{t('econ.previewCol')}</em>
+    : null)
 
   return (
     <section className="dsh-tile dsh-cal" aria-label={t('econ.today.title')}>
@@ -106,6 +111,7 @@ export default function EconTile({ focusSym }: { focusSym: string | null }) {
             <p className="dsh-cal-meta">
               <span className="dsh-ccy">{ccy}</span>
               <Imp n={nx.row.importance} label={t('dash2.cal.imp', { n: nx.row.importance })} />
+              {pvTag(nx.g)}
               {v && (filled(v.consensus) || filled(v.previous)) && (
                 <span>
                   {filled(v.consensus) && t('dash2.cal.fcst', { v: fmtNum(v.consensus, v.unit) })}
@@ -129,7 +135,9 @@ export default function EconTile({ focusSym }: { focusSym: string | null }) {
               <li key={g.key} className={past ? 'dsh-done' : undefined}>
                 <span className="dsh-t num">{clock(g)}</span>
                 <span className="dsh-ccy">{g.currency ?? g.country}</span>
-                <Link className="dsh-ti" to={link(g)}>{row.label}</Link>
+                {!past && pvTag(g)
+                  ? <Link className="dsh-ti v2r-ti-pv" to={link(g)}><span>{row.label}</span>{pvTag(g)}</Link>
+                  : <Link className="dsh-ti" to={link(g)}>{row.label}</Link>}
                 {past ? (
                   rv && filled(rv.actual)
                     ? <span className="dsh-v num">{fmtNum(rv.actual, rv.unit)}{filled(rv.consensus) && <small>{t('dash2.cal.fcst', { v: fmtNum(rv.consensus, rv.unit) })}</small>}</span>
@@ -141,6 +149,10 @@ export default function EconTile({ focusSym }: { focusSym: string | null }) {
             )
           })}
         </ul>
+      )}
+      {/* 多出来的不在这里列，给一个去日历的入口 / the overflow isn't listed here; link to the calendar instead */}
+      {view.more > 0 && (
+        <Link className="dsh-link v2r-cal-more" to={link()}>{t('dash2.cal.more', { n: view.more })}<Ic n="right" /></Link>
       )}
     </section>
   )

@@ -167,3 +167,56 @@ html.lq-calm .dash-tk-live::after, html.lq-calm .dash-tk-rank > b { animation: n
 html.lq-calm .dash-tk-track.is-loop { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
 html.lq-calm .dash-tk-track.is-loop .dash-tk-run { animation: none; }
 html.lq-calm .dash-tk-copy[aria-hidden] { display: none; }
+
+/* ───────── 极窄屏顶栏让位 / very narrow header gives way ─────────
+   2.0 的字标在 .v2-brand-row 里（顶栏的兄弟，不在 header 里），competitions.css 那条 header:has(...) 够不着它。
+   375px 以下（典型 360px 安卓）：有比赛迷你徽标时字标收起，只留 Logo；英文、泰文、越南文的连接状态字本身就长，
+   不带徽标也和右边一排挤在一起，所以这三种语言在这个宽度一律只留 Logo。:has() 要 Chrome 105+，更旧的内核只是不收。
+   The 2.0 wordmark lives in .v2-brand-row (a sibling of the header), out of reach of competitions.css's header:has().
+   Below 375px the wordmark folds away while the mini competition badge shows; en / th / vi status words are long
+   enough to collide even without it, so those languages keep the logo only at this width. */
+@media (max-width: 374px) {
+  .v2-brand-row:has(~ .v2-top .v2b-nl.is-mini) .hdr-wordmark,
+  html:not(:lang(zh)):not(:lang(ja)) .v2-brand-row .hdr-wordmark { display: none; }
+}
+
+/* ───────── 仪表盘：行情连接灯（净值那一行，眼睛后面）/ dashboard quote-feed lamp ─────────
+   连着是绿点（真实的「在跑」状态），连接中是空心圈，断了是琥珀圈 + 琥珀字。手机上只留点，断了才把字露出来。
+   Live: a green dot (a real running state); connecting: a hollow ring; offline: amber ring and text. Phones keep
+   the dot only and show the word when it's offline. */
+.v2r-feed { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--tile, #121216); font-size: 12px; line-height: 1; color: var(--ink-2); white-space: nowrap; }
+.v2r-feed > i { width: 6px; height: 6px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.v2r-feed.is-on > i { background: rgb(var(--up-rgb)); box-shadow: none; }
+.v2r-feed.is-off { color: rgb(var(--warn-rgb)); }
+.v2r-feed.is-off > i { box-shadow: inset 0 0 0 1.5px rgb(var(--warn-rgb)); }
+@media (max-width: 760px) {
+  .v2r-feed { background: var(--tile-2, #19191e); }
+  .v2r-feed:not(.is-off) { width: 24px; padding: 0; justify-content: center; }
+  .v2r-feed:not(.is-off) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ───────── 仪表盘财经卡：「预案」小标、「还有 N 条」/ finance card: preview tag, "N more" ─────────
+   小标和日历页的 .dsh-fc-tag 同一个灰（不用紫：它只是说明，不是操作）。
+   The tag uses the calendar page's neutral .dsh-fc-tag grey (not violet: it describes, it isn't an action). */
+.v2r-pv { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 7px; font-size: 11.5px; font-style: normal; font-weight: 400; line-height: 1; color: var(--ink-2); background: rgba(255, 255, 255, 0.07); white-space: nowrap; }
+.dsh-cal-list .dsh-ti.v2r-ti-pv { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsh-cal-list .v2r-ti-pv > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2r-cal-more { margin-top: 10px; }
+
+/* ───────── 首页演示卡上的「示例」/ "Sample" label on the home page's demo cards ───────── */
+.v2r-demo { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 7px; border-radius: 7px; vertical-align: 0.15em; font-size: 11.5px; font-weight: 400; line-height: 1; letter-spacing: 0.02em; color: rgba(235, 235, 245, 0.46); background: rgba(255, 255, 255, 0.07); white-space: nowrap; }
+
+/* ───────── 行内邮箱验证（绑定、桥接、领试用、比赛准备）/ inline email verification ─────────
+   和顶部那条同一套零件（.v2b-dot / .v2b-code / .v2b-btn），只是不浮成玻璃：一块淡淡的底，放在卡片里也不卡套卡。
+   The same parts as the top strip, without the floating glass: a faint wash that sits inside a card. */
+.v2r-ev {
+  --ink: rgb(var(--text-rgb)); --ink-2: rgba(235, 235, 245, 0.64); --ink-3: rgba(235, 235, 245, 0.46);
+  --violet: #5a22ee; --violet-hi: #9284ff; --warn: rgb(var(--warn-rgb));
+  display: flex; gap: 12px; padding: 14px 16px 16px; border-radius: 20px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  font-size: 14px; line-height: 1.45; color: var(--ink); text-align: left;
+}
+.v2r-ev > .v2b-dot { margin-top: 6px; background: var(--warn); }
+.v2r-ev-tx { flex: 1; min-width: 0; }
+.v2r-ev-tx > b { display: block; font-weight: 500; }
+.v2r-ev-tx > p { margin-top: 2px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.v2r-ev-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }

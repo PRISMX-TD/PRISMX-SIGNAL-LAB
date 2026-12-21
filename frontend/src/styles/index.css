@@ -94,6 +94,7 @@
 @import './v2-r-profile.css';
 @import './v2-r-strat.css';
 @import './v2-r-agent.css';
+@import './v2-r-trade2.css';
 @import './v2-liquid.css';  /* 液态玻璃（样稿 liquid.css 移植）*/
 @import './v2-pops.css';    /* 弹窗、菜单、浮层：样稿 LQ.pop 的玻璃与动效 */
 @import './v2-pro.css';     /* 专业版终端 2.0（样稿 专业版终端.html）*/

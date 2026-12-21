@@ -27,6 +27,7 @@ import { announce } from '../../utils/announce'
 import { EMPTY } from '../../utils/format'
 import { fmtCash, fmtPx, fmtSigned } from './v2/fmt'
 import SlideToConfirm from '../order/SlideToConfirm'
+import { AccountLiveEquity, AccountMini } from './AccountSummary'
 
 interface Props {
   symbol: string
@@ -331,9 +332,11 @@ function OrderTicket({
             <i className="dsh-lamp" aria-hidden="true" />
             <b className="num">{selected.login}</b>
             <small>{[selected.accountName, selected.company || selected.server].filter(Boolean).join(' · ')}</small>
-            <span className="num">{tt('chv2.tk.eq', { v: fmtPx(eq, 2) })}</span>
+            {/* 净值走实时口径（同账户条），下面补一行余额 · 浮动盈亏（1.0 抽屉里的账户摘要）/ live equity, plus balance · floating P/L below */}
+            <AccountLiveEquity account={selected} render={(v) => tt('chv2.tk.eq', { v: fmtPx(v ?? eq, 2) })} />
           </div>
         )}
+        {popup && selected && <AccountMini account={selected} />}
         {onlineAccounts.length > 1 && (
           <Select
             className="term-acct-select dsh-ot-accsel"

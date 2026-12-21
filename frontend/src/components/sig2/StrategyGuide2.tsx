@@ -18,7 +18,7 @@ import type { AdminStrategyWinRate, PlatformStrategy } from '../../api/types'
 import { displaySymbol, localizeApiError } from '../../api/utils'
 import { useLive } from '../../store/live'
 import { usePrefs } from '../../store/prefs'
-import { announcementRichBody, parseRichBody } from '../../utils/richText'
+import { announcementRichBody, imageDims, parseRichBody } from '../../utils/richText'
 import { safeHttpUrl } from '../../utils/safeUrl'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
@@ -68,15 +68,22 @@ export function useGuides() {
   return { items, error }
 }
 
-// 后台的介绍和信号上的策略名不是同一个字段：「AIFT 超级突破系统」对「AIFT」、「棱镜突破」对「棱镜突破策略」。
-// 去掉空格、忽略大小写后一方包含另一方就算同一个策略，有几个都对上取最长的。
-// The write-up's name and the signals' strategy name differ ("AIFT Super…" vs "AIFT"); they match
-// when one contains the other, ignoring spaces and case; the longest match wins.
+// 后台的介绍和信号上的策略名不是同一个字段（介绍里没有信号策略的 id）：「AIFT 超级突破系统」对「AIFT」、「棱镜突破」对「棱镜突破策略」。
+// 先按名字精确对（去掉空格、忽略大小写后相等）；对不上才退回「一方包含另一方」，而且只在两头都唯一时才算：
+// 只有一个信号名对得上这条介绍，且这个信号名不和别的介绍对得上。以前取「包含里最长的」，可能对到别的策略上。
+// The write-up and the signals name strategies separately (the write-up carries no signal-strategy id). An exact name
+// match (ignoring spaces and case) wins; otherwise fall back to one-contains-the-other only when it is unique both ways:
+// one signal name fits this write-up and that name fits no other write-up. It used to take the longest containment,
+// which could land on the wrong strategy.
 const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase()
-export function signalNameOf(s: PlatformStrategy, names: string[]): string | null {
-  const own = [s.nameZh, s.nameEn].map(norm).filter(Boolean)
-  const hit = names.filter((n) => { const k = norm(n); return !!k && own.some((o) => o.includes(k) || k.includes(o)) })
-  return hit.sort((a, b) => b.length - a.length)[0] ?? null
+const ownNames = (s: PlatformStrategy) => [s.nameZh, s.nameEn].map(norm).filter(Boolean)
+const loose = (s: PlatformStrategy, n: string) => { const k = norm(n); return !!k && ownNames(s).some((o) => o.includes(k) || k.includes(o)) }
+export function signalNameOf(s: PlatformStrategy, names: string[], all: PlatformStrategy[] = [s]): string | null {
+  const own = ownNames(s)
+  const exact = names.find((n) => own.includes(norm(n)))
+  if (exact) return exact
+  const hit = names.filter((n) => loose(s, n) && !all.some((g) => g.id !== s.id && loose(g, n)))
+  return hit.length === 1 ? hit[0] : null
 }
 
 /* ───────── 小部件 / pieces ───────── */
@@ -93,7 +100,10 @@ function Pic({ s, name, ext }: { s: PlatformStrategy; name: string; ext?: boolea
   return (
     <div className="dsh-gx" aria-hidden="true">
       {ext && <span className="dsh-gx-x"><img src={src} alt="" loading="lazy" /></span>}
-      <img className="dsh-gx-im" src={src} width={1254} height={1254} alt="" loading={ext ? undefined : 'lazy'} />
+      {/* 宽高用上传时记在地址里的真实尺寸（#w=…&h=…）；没有就不写，占位交给 CSS 定好比例的框，不再假定 1254×1254 正方形
+          Real size from the upload's URL fragment (#w=…&h=…); without one, no attributes and the CSS box keeps its ratio —
+          no more assuming a 1254×1254 square */}
+      <img className="dsh-gx-im" src={src} {...(imageDims(src) ?? {})} alt="" loading={ext ? undefined : 'lazy'} />
     </div>
   )
 }
@@ -125,7 +135,7 @@ function Chips({ s }: { s: PlatformStrategy }) {
   return (
     <div className="dsh-gm">
       {syms.length > 0 && (
-        <span className="dsh-gm-s" role="img" aria-label={t('sig2.g.symsAria', { list: syms.map(displaySymbol).join('、') })}>
+        <span className="dsh-gm-s" role="img" aria-label={t('sig2.g.symsAria', { list: syms.map(displaySymbol).join(t('sig2.g.listSep')) })}>
           {syms.map((c) => <span key={c} title={displaySymbol(c)}><SymbolLogo symbol={c} size={26} /></span>)}
         </span>
       )}
@@ -291,7 +301,7 @@ export function StrategyDetail2({ id }: { id: string }) {
   }
   const name = pick(s.nameZh, s.nameEn, isZh)
   const sum = says(pick(s.summaryZh, s.summaryEn, isZh))
-  const sigName = signalNameOf(s, names.length ? names : (wr?.strategies.map((x) => x.strategy) ?? []))
+  const sigName = signalNameOf(s, names.length ? names : (wr?.strategies.map((x) => x.strategy) ?? []), items)
   const now = Date.now()
   const liveN = sigName ? signals.filter((x) => x.indicator === sigName && effectiveStatus(x, now) !== 'EXPIRED').length : 0
   const wrRow = sigName ? wr?.strategies.find((x) => x.strategy === sigName) : undefined
@@ -330,7 +340,7 @@ export function StrategyDetail2({ id }: { id: string }) {
             <Fact k={t('signals.guide.holdingTime')} v={pick(s.holdingTimeZh, s.holdingTimeEn, isZh)} />
             <Fact k={t('signals.guide.symbols')} v={syms.length ? <span className="dsh-gm-n">{syms.map((c) => <span key={c}><SymbolLogo symbol={c} size={20} />{displaySymbol(c)}</span>)}</span> : null} />
             <Fact k={t('signals.guide.timeframes')} v={tfs.length ? <span className="dsh-gm-t num">{tfs.map((x) => <span key={x}>{x}</span>)}</span> : null} />
-            <Fact k={t('signals.guide.indicators')} v={inds.join('、')} />
+            <Fact k={t('signals.guide.indicators')} v={inds.join(t('sig2.g.listSep'))} />
           </dl>
           {toc.length > 1 && (
             <nav className="dsh-gd-toc" aria-label={t('sig2.g.toc')}>

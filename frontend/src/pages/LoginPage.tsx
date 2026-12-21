@@ -12,7 +12,7 @@ import { useAuth } from '../store/auth'
 import { localizeApiError } from '../api/utils'
 import { inviteApi, readRef } from '../api/client'
 import { postAuthDestination, readCompIntent, resumeCompIntent } from '../utils/compIntent'
-import { isInAppBrowser } from '../utils/inAppBrowser'
+import { isInAppBrowser, newTabHref } from '../utils/inAppBrowser'
 import { suggestEmailFix } from '../utils/emailTypo'
 import GoogleLoginButton from '../components/GoogleLoginButton'
 import Ic from '../components/dash2/Ic'
@@ -304,8 +304,8 @@ export default function LoginPage() {
             <Trans
               i18nKey="msc2.auth.agree"
               components={{
-                a: <a href={legalPath('terms')} target="_blank" rel="noopener noreferrer" />,
-                b: <a href={legalPath('privacy')} target="_blank" rel="noopener noreferrer" />,
+                a: <a href={newTabHref(legalPath('terms'))} target="_blank" rel="noopener noreferrer" />,
+                b: <a href={newTabHref(legalPath('privacy'))} target="_blank" rel="noopener noreferrer" />,
               }}
             />
           </p>

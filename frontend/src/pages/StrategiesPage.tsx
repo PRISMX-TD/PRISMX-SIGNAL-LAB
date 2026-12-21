@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
-import { strategyApi } from '../api/client'
+import { ApiHttpError, strategyApi } from '../api/client'
 import { localizeApiError } from '../api/utils'
 import type {
   StopLossMethod,
@@ -61,6 +61,7 @@ import Toast from '../components/Toast'
 import MsManual from '../components/ms2/MsManual'
 import { msActive, useManualStrategies } from '../utils/manualStrategies'
 import { useToastState } from '../utils/useToastState'
+import { learnStrategyLimit, readStrategyLimit } from '../utils/strategyLimit'
 
 // 每个预设的一句话说明。这些文案 i18n 里一直有（templateXxxDesc），但自从模板
 // 参数表单被条件编辑器取代后就没有出口了——预设选择器只显示名字，"MACD 金叉死叉"
@@ -282,7 +283,8 @@ export default function StrategiesPage() {
   const [now, setNow] = useState(() => Date.now())
 
   useBackToClose(draft != null, () => setDraft(null))
-  useBackToClose(picking, () => setPicking(false))
+  // 预设弹窗不在这里挂：它的底层 GlassPop 自己挂了返回键，两处都挂会压两条历史、返回一次关不掉
+  // The preset picker's back gesture is owned by its GlassPop; registering here too pushed a second entry
   useBackToClose(deleteTarget != null, () => setDeleteTarget(null))
   useBackToClose(orderTarget != null, () => setOrderTarget(null))
   // 下单弹窗关闭后多留 240ms 播退场。/ The order sheet stays 240ms after closing for its exit.
@@ -291,6 +293,17 @@ export default function StrategiesPage() {
   useBackToClose(confirmClearSignals, () => setConfirmClearSignals(false))
 
   const isPro = user?.plan === 'PRO'
+  // 后台「仅 PRO」开关（pro_only）普通用户读不到，但 /strategies/symbols 受同一个开关管：免费用户拿到 200 = 开关关着，
+  // 403 = 只给 PRO。页面本来就要拉这个接口，顺手记下结果；没判出来之前照旧按 PRO 处理。
+  // The admin pro_only switch isn't readable by users, but /strategies/symbols sits behind the same gate: a 200 for a
+  // free user means the switch is off, a 403 means PRO only. The page fetches it anyway; until known, PRO-only as before.
+  const [openToAll, setOpenToAll] = useState<boolean | null>(null)
+  const canUse = isPro || openToAll === true
+  // 每人策略数上限：只能从保存被拒的原文里认出来（见 utils/strategyLimit），认出来之后一开头就显示、满了就拦
+  // The per-user cap is only learnable from a create refusal (utils/strategyLimit); once known it shows up front and blocks
+  const [limit, setLimit] = useState<number | null>(() => readStrategyLimit(user?.id))
+  useEffect(() => { setLimit(readStrategyLimit(user?.id)) }, [user?.id])
+  const onCreateError = (raw: string) => { if (learnStrategyLimit(user?.id, raw)) setLimit(readStrategyLimit(user?.id)) }
 
   const load = useCallback(async () => {
     // 每个请求自己落地、自己报错、自己结束加载态。不用 Promise.all 的返回值：
@@ -338,13 +351,14 @@ export default function StrategiesPage() {
         // disconnected one is in the table but not pushing, which is exactly
         // what gets greyed out.
         setAllSymbols(Array.from(new Set([...r.symbols, ...r.activeSymbols])))
+        setOpenToAll(true)
       })
       // 名单拿不到只影响编辑器里的品种按钮，页面其余部分照常。编辑器那边有
       // activeSymbols 兜底（见渲染处的 allSymbols.length > 0 判断）。
       // A missing list only affects the editor's symbol buttons; the rest of the
       // page carries on. The editor falls back to activeSymbols (see the
       // allSymbols.length > 0 check at the render site).
-      .catch(() => {})
+      .catch((e) => { if (e instanceof ApiHttpError && e.status === 403) setOpenToAll(false) })
 
     // 预设与目录各自 catch，语义与此前一致：预设拿不到不该让整页失败，目录拿不到
     // 只该挡住编辑器。
@@ -426,6 +440,7 @@ export default function StrategiesPage() {
   )
 
   const openNewDraft = () => {
+    if (full) return
     setPresetError(null)
     setPicking(true)
   }
@@ -567,13 +582,16 @@ export default function StrategiesPage() {
   }
 
   const src = draft?.id ? strategies.find((s) => s.id === draft.id) ?? null : null
-  const canNew = isPro && catalog != null
+  // 已经满了（上限已知时）：新建入口直接拦住并说明，不让用户走完四步才在保存时被拒
+  // Full (when the cap is known): stop at the entry with the reason instead of a refusal after four steps
+  const full = limit != null && strategiesLoaded && !listError && strategies.length >= limit
+  const canNew = canUse && catalog != null && !full
 
   // 编辑器换掉列表整页显示，打开时回到顶上 / the editor replaces the list, so open it at the top
   const editorOpen = draft != null
   useEffect(() => { if (editorOpen) window.scrollTo({ top: 0 }) }, [editorOpen])
 
-  const autoN = strategiesLoaded && isPro && !listError ? strategies.length : 0
+  const autoN = strategiesLoaded && canUse && !listError ? strategies.length : 0
   const kinds = msState.off ? null : (
     <div className="dsh-sgm dsh-ms-kind" role="group" aria-label={t('ms2.kindAria')}>
       <button type="button" aria-pressed={kind === 'auto'} onClick={() => setKind('auto')}>{t('ms2.kAuto')}{autoN > 0 && <span className="num">{autoN}</span>}</button>
@@ -598,6 +616,7 @@ export default function StrategiesPage() {
             onCancel={() => setDraft(null)}
             onSaved={onSaved}
             onBacktestResult={onBacktestResult}
+            onCreateError={onCreateError}
           />
         ) : (
           <section className="dsh-tile dsh-cs-empty dsh-lg">{t('common.loading')}</section>
@@ -624,20 +643,24 @@ export default function StrategiesPage() {
         <>
           <header className="dsh-cs-head">
             <div>
-              <h1>{t('strategy.title')}{strategiesLoaded && isPro && !listError && <span className="num">{strategies.length}</span>}</h1>
+              <h1>{t('strategy.title')}{strategiesLoaded && canUse && !listError && (
+                <span className="num">
+                  {limit != null ? `${strategies.length} / ${limit}` : strategies.length}
+                </span>
+              )}</h1>
               <p>{t('msc2.strat.sub')}</p>
             </div>
             {/* 新建按钮：目录拿不到时禁用——新草稿的第一条条件必须由目录给出
                 Disabled without the catalogue, since a new draft's first condition has to come from it */}
-            {isPro && strategiesLoaded && strategies.length > 0 && (
-              <button className="dsh-tbtn dsh-go dsh-lg" type="button" onClick={openNewDraft} disabled={!catalog} aria-haspopup="dialog">
+            {canUse && strategiesLoaded && strategies.length > 0 && (
+              <button className="dsh-tbtn dsh-go dsh-lg" type="button" onClick={openNewDraft} disabled={!catalog || full} aria-haspopup="dialog">
                 {PLUS}{t('strategy.newStrategy').replace(/^\+\s*/, '')}
               </button>
             )}
           </header>
           {kinds}
 
-          {!isPro && (
+          {!canUse && (
             <div className="dsh-tile dsh-cs-pro">
               <span className="dsh-tp-eic" aria-hidden="true"><Ic n="lock" /></span>
               <p>{t('strategy.proOnlyHint')}</p>
@@ -651,6 +674,11 @@ export default function StrategiesPage() {
             <div className="dsh-cs-note dsh-warn" role="alert">
               <p>{t('strategy.catalogUnavailable')} {catalogError}</p>
               <button className="dsh-tbtn dsh-sm" type="button" onClick={() => { void load() }}>{t('common.retry')}</button>
+            </div>
+          )}
+          {full && (
+            <div className="dsh-cs-note dsh-warn" role="status">
+              <p>{t('msc2.strat.limitFull', { max: limit })}</p>
             </div>
           )}
           {toggleErr && (
@@ -671,7 +699,7 @@ export default function StrategiesPage() {
               <button className="dsh-tbtn" type="button" onClick={() => { void load() }}>{t('common.retry')}</button>
             </div>
           ) : strategies.length === 0 ? (
-            isPro ? (
+            canUse ? (
               <>
                 {/* 还没有策略：先讲清楚流程是「挑条件 → 回测 → 才启用」，而不是「建好就等着赚钱」
                     No strategy yet: explain pick → backtest → only then enable, not "build it and wait" */}
@@ -702,7 +730,7 @@ export default function StrategiesPage() {
                   onDelete={() => { setDeleteErr(null); setDeleteTarget(s) }}
                 />
               ))}
-              {isPro && <StratSlot onPick={openNewDraft} onBlank={() => startFromPreset(null)} disabled={!canNew} />}
+              {canUse && !full && <StratSlot onPick={openNewDraft} onBlank={() => startFromPreset(null)} disabled={!canNew} />}
             </div>
           )}
 
@@ -735,6 +763,7 @@ export default function StrategiesPage() {
               : []
           }
           presets={presets}
+          symbols={activeSymbols}
           catalog={catalog}
           loading={presets == null && presetError == null}
           error={presetError}

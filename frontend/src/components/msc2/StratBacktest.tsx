@@ -323,23 +323,26 @@ export function BtResults({ bt, rules, symbol, interval }: { bt: Bt; rules: Cond
           </div>
         )}
         {desc.length > 0 && (
-          <div className="dsh-cs-tb num" role="table" aria-label={t('simulator.trades')}>
-            <div className="dsh-h" role="row">
-              <span role="columnheader">{t('orders.colTime')}</span><span role="columnheader">{t('orders.colSide')}</span><span role="columnheader">{t('simulator.result')}</span>
-              <span role="columnheader">{t('simulator.tradeRr')}</span><span role="columnheader">{t('simulator.tradePnl')}</span><span role="columnheader">{t('simulator.equityAfter')}</span>
-            </div>
-            {desc.slice(page * PAGE, page * PAGE + PAGE).map((x) => (
-              <div key={x.id} role="row">
-                <span role="cell">{whenOf(t, x.entryTime * 1000)}</span>
-                <span role="cell"><span className={cls('dsh-side', x.side === 'BUY' ? 'dsh-up' : 'dsh-down')}>{x.side === 'BUY' ? t('common.buy') : t('common.sell')}</span></span>
-                <span role="cell" className={x.result === 'HIT_TP' ? 'dsh-is-up' : x.result === 'HIT_SL' ? 'dsh-is-down' : undefined}>
-                  {x.result === 'HIT_TP' ? t('winrate.hitTp') : x.result === 'TIMEOUT' ? t('strategy.resultTimeout') : t('winrate.hitSl')}
-                </span>
-                <span role="cell">{x.rr.toFixed(2)}R</span>
-                <span role="cell" className={x.pnlPct >= 0 ? 'dsh-is-up' : 'dsh-is-down'}>{sPct(x.pnlPct, 2)}</span>
-                <span role="cell">{money(x.equityAfter)}</span>
+          // 手机上整张表横向滑着看全六列（以前把「R」和「之后资金」两列藏掉了）/ on phones the table scrolls sideways to show all six columns (R and equity-after used to be hidden)
+          <div className="dsh-cs-tbx" tabIndex={0} role="region" aria-label={t('simulator.trades')}>
+            <div className="dsh-cs-tb num" role="table" aria-label={t('simulator.trades')}>
+              <div className="dsh-h" role="row">
+                <span role="columnheader">{t('orders.colTime')}</span><span role="columnheader">{t('orders.colSide')}</span><span role="columnheader">{t('simulator.result')}</span>
+                <span role="columnheader">{t('simulator.tradeRr')}</span><span role="columnheader">{t('simulator.tradePnl')}</span><span role="columnheader">{t('simulator.equityAfter')}</span>
               </div>
-            ))}
+              {desc.slice(page * PAGE, page * PAGE + PAGE).map((x) => (
+                <div key={x.id} role="row">
+                  <span role="cell">{whenOf(t, x.entryTime * 1000)}</span>
+                  <span role="cell"><span className={cls('dsh-side', x.side === 'BUY' ? 'dsh-up' : 'dsh-down')}>{x.side === 'BUY' ? t('common.buy') : t('common.sell')}</span></span>
+                  <span role="cell" className={x.result === 'HIT_TP' ? 'dsh-is-up' : x.result === 'HIT_SL' ? 'dsh-is-down' : undefined}>
+                    {x.result === 'HIT_TP' ? t('winrate.hitTp') : x.result === 'TIMEOUT' ? t('strategy.resultTimeout') : t('winrate.hitSl')}
+                  </span>
+                  <span role="cell">{x.rr.toFixed(2)}R</span>
+                  <span role="cell" className={x.pnlPct >= 0 ? 'dsh-is-up' : 'dsh-is-down'}>{sPct(x.pnlPct, 2)}</span>
+                  <span role="cell">{money(x.equityAfter)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
         {desc.length > PAGE && (

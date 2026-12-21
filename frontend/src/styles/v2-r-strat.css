@@ -194,3 +194,33 @@
 /* 账户里关了动效（lq-calm）/ motion off in account prefs */
 html.lq-calm .v2s-in, html.lq-calm .v2s-up-poll i { animation: none; }
 html.lq-calm .v2s-sim .dsh-tile, html.lq-calm .v2s-sim .v2s-dim, html.lq-calm .v2s-up-coin { transition: none; }
+
+/* ───────── 自定义策略 / 策略介绍的小修（12-21）/ custom strategies & strategy guide fixes ───────── */
+
+/* 交易时段：小时选择换成 2.0 玻璃小菜单（dash2/Pop），不再用浏览器原生下拉
+   Session hours: the 2.0 glass pop (dash2/Pop) instead of a native select */
+.dsh-cs-hrf { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: 42px; padding: 0 4px 0 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); font-size: 14px; color: var(--ink-2); }
+.dsh-cs-hrf > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-cs-hrb { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 34px; padding: 0 6px 0 10px; border-radius: 10px; font-size: 14px; color: var(--ink); transition: background 0.15s; }
+.dsh-cs-hrb .dsh-i { width: 16px; height: 16px; color: var(--ink-3); transition: transform 0.2s var(--ease-out); }
+.dsh-cs-hrb[aria-expanded="true"] .dsh-i { transform: rotate(180deg); }
+@media (hover: hover) { .dsh-cs-hrb:hover { background: rgba(255, 255, 255, 0.07); } }
+.dsh-pop.dsh-cs-hrp { width: 100%; min-width: 0; max-height: 264px; padding: 4px; border-radius: 18px; }
+.dsh-cs-hrp .dsh-pop-row { justify-content: center; min-height: 40px; padding: 0 12px; border-radius: 12px; font-size: 15px; }
+html.lq-calm .dsh-cs-hrb, html.lq-calm .dsh-cs-hrb .dsh-i { transition: none; }
+
+/* 回测逐单明细：手机上横向滑着看全六列（以前藏掉「R」和「之后资金」）
+   Backtest trade list: on phones it scrolls sideways to show all six columns (R and equity-after used to be hidden) */
+.dsh-cs-tbx:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; border-radius: 12px; }
+@media (max-width: 760px) {
+  .dsh-cs-tbx { margin: 18px -16px 0; padding: 0 16px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .dsh-cs-tbx .dsh-cs-tb { min-width: 540px; margin-top: 0; }
+  .dsh-cs-tbx .dsh-cs-tb > div { grid-template-columns: 104px 48px minmax(72px, 1fr) 56px 76px minmax(84px, 1fr); }
+  .dsh-cs-tbx .dsh-cs-tb > div > :nth-child(4), .dsh-cs-tbx .dsh-cs-tb > div > :nth-child(6) { display: block; }
+}
+
+/* 策略介绍列表：整张牌子都能点——「了解更多」的 ::after 铺满整张牌，压在牌子里的其他内容上面；焦点环给个能用的颜色（--focus 没定义）
+   Strategy guide list: the whole card is the link — "read more"'s ::after covers the card above everything else in it;
+   the focus ring gets a usable colour (--focus is undefined) */
+.dsh-gc .dsh-gc-go .dsh-link::after { z-index: 1; }
+.dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px solid var(--focus, rgba(255, 255, 255, 0.7)); outline-offset: -3px; }

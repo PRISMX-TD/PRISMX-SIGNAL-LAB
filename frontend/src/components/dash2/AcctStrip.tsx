@@ -45,7 +45,7 @@ export default function AcctStrip({ acct, accounts, figs, todayClosed, monthClos
   const { t } = useTranslation()
   // 胜率：原来「我的交易表现」卡里的那个数（全部账户、近 N 天），卡拿掉以后并进这一排
   // The win rate from the former trading-performance card (all accounts, last N days)
-  const { closedTradeTick, wsConnected } = useLive()
+  const { closedTradeTick, wsConnected, wsDisconnected } = useLive()
   const [wr, setWr] = useState<PersonalWinRate | null>(null)
   usePollWhileVisible((cur) => orderApi.winrate().then((r) => { if (cur()) setWr(r) }), () => winratePollMs(wsConnected), [closedTradeTick])
   const wrPct = wr?.winRate != null ? Math.round(wr.winRate * 100) : null
@@ -73,6 +73,17 @@ export default function AcctStrip({ acct, accounts, figs, todayClosed, monthClos
           <button className="dsh-eye" type="button" onClick={toggle} aria-pressed={hidden} aria-label={hidden ? t('dash2.acct.show') : t('dash2.acct.hide')}>
             <Ic n={hidden ? 'eyeoff' : 'eye'} />
           </button>
+          {/* 行情连接灯：这一页的报价推送（WebSocket）通不通。刚打开还没连上算「连接中」，连上过又断了才说离线。
+              Quote-feed lamp: whether this page's price push (WebSocket) is up. Not yet connected reads as
+              connecting; offline only once it dropped (or never came up after the grace period). */}
+          <span
+            className={`v2r-feed${wsConnected ? ' is-on' : wsDisconnected ? ' is-off' : ''}`}
+            role="status"
+            title={t(wsConnected ? 'dash2.acct.feedLiveTip' : wsDisconnected ? 'dash2.acct.feedOffTip' : 'dash2.acct.feedWait')}
+          >
+            <i aria-hidden="true" />
+            <span>{t(wsConnected ? 'dash2.acct.feedLive' : wsDisconnected ? 'dash2.acct.feedOff' : 'dash2.acct.feedWait')}</span>
+          </span>
         </p>
         <p className="dsh-acct-eq num">{eqInt}<small>{eqDec}</small></p>
         <p className="dsh-acct-float">

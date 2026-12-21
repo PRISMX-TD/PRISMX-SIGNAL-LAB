@@ -31,6 +31,17 @@ function candles(symbol: string, interval: string): Promise<Candle[]> {
   return p
 }
 
+/** 按顺序找第一个这个周期有 K 线的品种（预设缩略图用：黄金没在推或没历史时换一个）；都没有就 null。
+ *  走同一份缓存，找到之后 StratMini 不再重拉。
+ *  The first symbol, in order, with candles on this interval (for the preset thumbnails: when gold isn't fed or has no
+ *  history, use another); null if none. Shares the cache, so StratMini doesn't refetch the winner. */
+export async function firstWithBars(symbols: string[], interval: string): Promise<string | null> {
+  for (const s of symbols) {
+    if ((await candles(s, interval)).length >= 2) return s
+  }
+  return null
+}
+
 // 价格那一格能画的指标线（副图类的 RSI / MACD 在小图里不画）/ price-pane lines only (no RSI / MACD panes here)
 export function priceLines(bars: Candle[], conds: StrategyCondition[]): { color: string; vals: (number | null)[]; dash?: boolean }[] {
   const cl = closes(bars), hi = bars.map((b) => b.h), lo = bars.map((b) => b.l)

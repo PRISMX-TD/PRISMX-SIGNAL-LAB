@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import LQ from '../../lib/liquid/liquid.js'
 import type { LqPop, LqPopAnchor, LqPopLook, LqPopOpts } from '../../lib/liquid/liquid.js'
 import { useBackToClose } from '../../utils/useBackToClose'
+import { lockScroll } from '../../utils/scrollLock'
 import { GLASS, matOf, type Mat } from '../pops/GlassPop'
 
 export const isPhone = () => typeof window !== 'undefined' && window.innerWidth <= 760
@@ -39,9 +40,14 @@ export interface GrowOpts {
   guard?: () => boolean
   /** 手机上按住 [data-pop-grab] 往下拖可关（引擎的 dismiss）/ drag [data-pop-grab] down to dismiss */
   dismiss?: () => boolean
+  /** 开着时 Tab 困在面板里、背后的页面不滚（不加遮罩，和引擎的 modal 不同）
+   *  while open: Tab stays inside the panel and the page behind doesn't scroll (no scrim, unlike the engine's modal) */
+  trap?: boolean
   onOpen?: () => void
   onClose?: () => void
 }
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export interface Grow {
   btn: RefObject<HTMLButtonElement>
@@ -138,6 +144,34 @@ export function useGrow(opts: GrowOpts): Grow {
   }, [])
   const refit = useCallback(() => { pop.current?.refit() }, [])
   useBackToClose(open, close)
+  // trap：Tab 在面板里转圈（跳过长出来那一下的钮拷贝）；焦点跑到外面就拉回第一个
+  // trap: Tab cycles inside the panel (skipping the growing ghost); focus that got outside comes back to the first item
+  const trap = !!opts.trap
+  useEffect(() => {
+    if (!open || !trap) return
+    // 锁滚动时滚动条那条留着，页面不横跳（同 v2-pops.css 的 html.lq-lock）/ keep the scrollbar gutter so the page doesn't jump sideways
+    const root = document.documentElement, gutter = root.style.getPropertyValue('scrollbar-gutter')
+    root.style.setProperty('scrollbar-gutter', 'stable')
+    const unlock = lockScroll()
+    const onKey = (e: KeyboardEvent) => {
+      const p = pop.current
+      if (e.key !== 'Tab' || !p || p.state !== 1) return
+      const panel = p.panel
+      const f = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((n) => n.offsetWidth > 0 && !p.ghost.contains(n))
+      if (!f.length) { e.preventDefault(); return }
+      const first = f[0], last = f[f.length - 1], act = document.activeElement
+      if (!act || !panel.contains(act)) { e.preventDefault(); first.focus() }
+      else if (e.shiftKey && (act === first || act === panel)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && act === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      unlock()
+      if (gutter) root.style.setProperty('scrollbar-gutter', gutter)
+      else root.style.removeProperty('scrollbar-gutter')
+    }
+  }, [open, trap])
   return { btn, open, toggle, setOpen, close, closeAfterPick, refit, host }
 }
 

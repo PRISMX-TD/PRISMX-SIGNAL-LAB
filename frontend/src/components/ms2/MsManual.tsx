@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { ManualStrategy, MT5Account } from '../../api/types'
+import { localizeApiError } from '../../api/utils'
 import ConfirmModal from '../ConfirmModal'
 import AcctPick from '../tr2/AcctPick'
 import { useCurrentAccount } from '../dash2/data'
@@ -109,7 +110,7 @@ function Editor({ s, used, onClose }: { s: ManualStrategy | null; used: string[]
       onClose(n)
     } catch (x) {
       const m = x instanceof Error ? x.message : ''
-      setErr(m === 'duplicate_name' ? t('ms2.errDup', { name: n }) : m === 'limit_reached' ? t('ms2.errFull') : m || t('common.error'))
+      setErr(m === 'duplicate_name' ? t('ms2.errDup', { name: n }) : m === 'limit_reached' ? t('ms2.errFull') : m ? localizeApiError(m) : t('common.error'))
       setBusy(false)
     }
   }

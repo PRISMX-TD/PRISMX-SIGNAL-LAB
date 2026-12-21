@@ -12,7 +12,7 @@
 // the prize list and the cross-round My prizes. The backend picks the result; we spin to its slotIndex,
 // then show the reveal card. A festival (the site calendar; users can switch it off) only reskins:
 // bulb / rim / pointer colours, a greeting and the confetti pieces.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { luckyApi } from '../api/client'
@@ -52,6 +52,38 @@ const pad = (n: number) => (n < 10 ? `0${n}` : String(n))
 
 type Reveal = { draw: LuckySpinResult; color: string }
 
+// 奖品说明：最多两行；放不下时点一下展开全文（手机没有悬停，title 看不到），再点收起。桌面悬停仍有 title。
+// A prize's description: up to two lines; when it doesn't fit, a tap expands the full text (phones have no
+// hover for the title) and another tap folds it. Desktop hover keeps the title.
+function PrizeDesc({ text }: { text: string }) {
+  const ref = useRef<HTMLElement>(null)
+  const [open, setOpen] = useState(false)
+  const [cut, setCut] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || open) return
+    const measure = () => setCut(el.scrollHeight > el.clientHeight + 1)
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [text, open])
+  const can = cut || open
+  return (
+    <small
+      ref={ref}
+      className={cls('dsh-lz-pd', open && 'is-open', can && 'is-cut')}
+      title={open ? undefined : text}
+      role={can ? 'button' : undefined}
+      tabIndex={can ? 0 : undefined}
+      aria-expanded={can ? open : undefined}
+      onClick={can ? () => setOpen((v) => !v) : undefined}
+      onKeyDown={can ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } } : undefined}
+    >
+      {text}
+    </small>
+  )
+}
+
 // 2.0（2026-12-18，样稿「D 地平线」）：奖池——每格一行，前面是后台给的颜色，没有框。
 // 2.0 prize pool: one row per slot, led by its admin-set colour, no card.
 function PrizePool({ prizes }: { prizes: LuckyPrizePublic[] }) {
@@ -68,7 +100,7 @@ function PrizePool({ prizes }: { prizes: LuckyPrizePublic[] }) {
             <i className="dsh-lz-dot" aria-hidden="true" />
             <span className="dsh-lz-pl-t">
               <b>{p.name}</b>
-              {p.description && <small title={p.description}>{p.description}</small>}
+              {p.description && <PrizeDesc text={p.description} />}
             </span>
             {(p.kind === 'pro_days' || p.kind === 'custom') && <span className="dsh-lz-tag">{t(`lucky.kindTag.${p.kind}`)}</span>}
           </li>

@@ -31,7 +31,7 @@
 // 2026-12: 2.0 — the tabs are a segmented pill at the top left with the page's secondary actions on the right
 // ("view my public profile" on the badges tab; other tabs can portal tools into #dsh-ar-tools); no 1100px cap.
 // The title is screen-reader-only on desktop (the tabs already say where you are) and visible on phones.
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { userApi } from '../api/client'
@@ -51,7 +51,13 @@ const TABS: { key: GrowthTab; to: string; labelKey: string; flag: 'gamificationV
 // 「查看我的公开主页」要 publicId，登录态里没有，只在等级勋章页取一次；关了公开主页（退出榜单）就不给入口。
 // The public-profile link needs publicId, which the auth store lacks: fetched on the badges tab only,
 // and hidden when the user opted out of the public profile.
-export function useMyProfileId(on: boolean): string | null {
+// 外壳取到的这一份经 context 往下传：页里的等级区（Badges2）也要它，不再各发一次 userApi.me（这个接口还带全部 MT5 账户）。
+// 不在外壳里时（没有 context）才自己取。
+// The shell's copy is shared through context, so the level card (Badges2) doesn't fire a second userApi.me
+// (which also carries every MT5 account); outside the shell (no context) the hook fetches on its own.
+const MyProfileIdCtx = createContext<{ id: string | null } | null>(null)
+
+function useFetchProfileId(on: boolean): string | null {
   const [id, setId] = useState<string | null>(null)
   useEffect(() => {
     if (!on) return
@@ -60,6 +66,13 @@ export function useMyProfileId(on: boolean): string | null {
     return () => { alive = false }
   }, [on])
   return on ? id : null
+}
+
+export function useMyProfileId(on: boolean): string | null {
+  const shared = useContext(MyProfileIdCtx)
+  const own = useFetchProfileId(on && !shared)
+  if (!on) return null
+  return shared ? shared.id : own
 }
 
 export default function GrowthHub({ tab, children }: { tab: GrowthTab; children: ReactNode }) {
@@ -71,7 +84,10 @@ export default function GrowthHub({ tab, children }: { tab: GrowthTab; children:
   // off; otherwise the user is on a page no tab lights up for.
   const visible = TABS.filter((x) => x.key === tab || !!user?.[x.flag])
   const tabsHintRef = useOverflowHint<HTMLDivElement>()
-  const profileId = useMyProfileId(tab === 'achievements')
+  const profileId = useFetchProfileId(tab === 'achievements')
+  // 只在等级勋章页往下传（别的页签没取，不能给下面一个假的 null）/ shared on the badges tab only, where it was fetched
+  const ach = tab === 'achievements'
+  const shared = useMemo(() => (ach ? { id: profileId } : null), [ach, profileId])
 
   return (
     <div className="dsh dsh-ah">
@@ -97,13 +113,15 @@ export default function GrowthHub({ tab, children }: { tab: GrowthTab; children:
           </div>
         )}
         {/* 这一页的次要动作 / the page's secondary actions */}
-        <div className="dsh-ah-tools" id="dsh-ar-tools">
+        {/* 手机上「查看我的公开主页」收进等级那一行（.dsh-xd-me），这里那颗藏起来：用类名，不用 :has()（Chrome 70 / Safari 12 不认）
+            On phones the public-profile link moves into the level row, so this one hides: by class, not :has() (old browsers) */}
+        <div className={profileId ? 'dsh-ah-tools dsh-ah-tools-me' : 'dsh-ah-tools'} id="dsh-ar-tools">
           {profileId && (
             <Link className="dsh-tbtn dsh-sm dsh-ah-me" to={`/u/${encodeURIComponent(profileId)}`}>{t('ar2a.viewMine')}</Link>
           )}
         </div>
       </div>
-      {children}
+      <MyProfileIdCtx.Provider value={shared}>{children}</MyProfileIdCtx.Provider>
     </div>
   )
 }

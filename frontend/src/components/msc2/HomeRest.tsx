@@ -135,6 +135,13 @@ function Fan({ d }: { d: number }) {
   )
 }
 
+// 这几张卡里的数字是写死的演示，卡上标一个小小的「示例」（页脚那句说明离得太远）
+// These cards show hard-coded demo figures; each gets a small "Sample" label (the footer note is too far away)
+function Sample() {
+  const { t } = useTranslation()
+  return <span className="v2r-demo">{t('msc2.pub.hm.sample')}</span>
+}
+
 function Data() {
   const { t } = useTranslation()
   const [ref, seen] = useSeen<HTMLElement>()
@@ -154,14 +161,14 @@ function Data() {
         <h2><Split text={t('msc2.pub.hm.data')} /></h2>
         <div className="dsh-hdt">
           <article className="dsh-hdt-c dsh-a">
-            <h3>{t('msc2.pub.hm.d1.t')}</h3>
+            <h3>{t('msc2.pub.hm.d1.t')}<Sample /></h3>
             <div className="dsh-hd1-h"><SymbolLogo symbol="XAUUSD" size={36} /><b>XAUUSD</b><span className="dsh-hf-s">{t('msc2.pub.hm.d1.v')}</span></div>
             <ul className="dsh-hd1">
               {fac.map((f) => <li key={f}><span>{t(`msc2.pub.hm.fac.${f}`)}</span><i /><b>{t(`msc2.pub.hm.fac.${f}V`)}</b></li>)}
             </ul>
           </article>
           <article className="dsh-hdt-c dsh-b">
-            <h3>{t('msc2.pub.hm.d2.t')}</h3>
+            <h3>{t('msc2.pub.hm.d2.t')}<Sample /></h3>
             <div className="dsh-hd2-h">
               <p>
                 <b className="num">{hour == null ? 67 : HRS[hour]}%</b>
@@ -181,7 +188,7 @@ function Data() {
             <div className="dsh-hd2-x num" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
           </article>
           <article className="dsh-hdt-c dsh-c">
-            <h3>{t('msc2.pub.hm.d3.t')}</h3>
+            <h3>{t('msc2.pub.hm.d3.t')}<Sample /></h3>
             <div className="dsh-hd3-h">
               <div><b>{t('msc2.pub.hm.d3.e')}</b><small>{t('msc2.pub.hm.d3.fc')} 3.1% · {t('msc2.pub.hm.d3.pv')} 3.0%</small></div>
               <p className="num"><b>{cd}</b><small>{t('msc2.pub.hm.d3.left')}</small></p>
@@ -192,7 +199,7 @@ function Data() {
             </ul>
           </article>
           <article className="dsh-hdt-c dsh-d">
-            <h3>{t('msc2.pub.hm.d4.t')}</h3>
+            <h3>{t('msc2.pub.hm.d4.t')}<Sample /></h3>
             <div className="dsh-hd4"><span>{t('msc2.pub.hm.d4.a')}</span><em>{t('msc2.pub.hm.d4.and')}</em><span>{t('msc2.pub.hm.d4.b')}</span></div>
             <svg className="dsh-hd4-g" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true">
               <path className="dsh-f" d={`M${P}L100 50L0 50Z`} />
@@ -265,7 +272,7 @@ function Arena() {
             </ol>
           </article>
           <article className="dsh-har-b">
-            <h3>{t('msc2.pub.hm.board')}<small>{t('msc2.pub.hm.boardP')}</small></h3>
+            <h3>{t('msc2.pub.hm.board')}<Sample /><small>{t('msc2.pub.hm.boardP')}</small></h3>
             <ul>
               {ROWS.map((r, i) => (
                 <li key={r.n}><i className="num">{i + 1}</i><BadgeIcon id={r.b} tier={r.tier} earned size={34} /><span>{r.n}</span><b className="num dsh-is-up">+{r.v.toFixed(2)}%</b></li>

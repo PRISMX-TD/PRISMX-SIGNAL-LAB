@@ -22,6 +22,7 @@ import Switch from '../lq/LqSwitch'
 import LqSlider from '../lq/LqSlider'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
+import { PopPanel, usePop } from '../dash2/Pop'
 import { BacktestChart } from '../strategies/BacktestPanel'
 import { deriveOverlays } from '../strategies/conditionOverlays'
 import {
@@ -29,6 +30,7 @@ import {
   type ConditionPayload, type StrategyCondition, type UsageCatalog, type UsageParamSpec,
 } from '../strategies/conditionTypes'
 import { BtResults, BtSettings, useBacktest } from './StratBacktest'
+import { useMediaQuery } from '../../utils/useMediaQuery'
 import {
   ExitLine, NumRow, PLUS, amtOf, RuleText, StratDialog, cls, condColor, findIndicator, findUsage, ivName, mirrorOf, sayCond, sayParams, splitConds,
   type ExitLike,
@@ -48,6 +50,31 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h)
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
 const DEFAULT_SESSION = { startHour: 15, endHour: 4 }
 
+/* ───────── 交易时段的小时选择 / session hour picker ───────── */
+
+// 以前是浏览器原生下拉，展开后是系统样式；换成 2.0 的玻璃小菜单（dash2/Pop），从按钮里长出来，点外面 / Esc / 返回键关
+// Used to be a native <select> whose open list is system-styled; now the 2.0 glass pop (dash2/Pop) that grows out of
+// the button and closes on outside click / Escape / back
+function HourPick({ label, value, exclude, align, onPick }: { label: string; value: number; exclude: number; align: 'left' | 'right'; onPick: (h: number) => void }) {
+  const pop = usePop()
+  return (
+    <div className="dsh-cs-hrf">
+      <span>{label}</span>
+      <button ref={pop.btn} type="button" className="dsh-cs-hrb num" aria-haspopup="dialog" aria-expanded={pop.open} aria-label={`${label} ${hh(value)}`}
+        onClick={() => pop.setOpen((o) => !o)}>
+        {hh(value)}<Ic n="chevd" />
+      </button>
+      <PopPanel open={pop.open} panel={pop.panel} align={align} label={label} className="dsh-cs-hrp">
+        <div role="radiogroup" aria-label={label}>
+          {HOURS.filter((h) => h !== exclude).map((h) => (
+            <button key={h} type="button" role="radio" aria-checked={h === value} className="dsh-pop-row num" onClick={() => { onPick(h); pop.close() }}>{hh(h)}</button>
+          ))}
+        </div>
+      </PopPanel>
+    </div>
+  )
+}
+
 /* ───────── 右栏：真实 K 线和条件用到的指标 / right column: real candles with the condition indicators ───────── */
 
 function Evidence({ symbol, interval, conds, coverage, onRun }: { symbol: string; interval: string; conds: StrategyCondition[]; coverage: StrategyCoverage | null; onRun: (() => void) | null }) {
@@ -61,7 +88,8 @@ function Evidence({ symbol, interval, conds, coverage, onRun }: { symbol: string
   }, [symbol, interval])
   const ovs = useMemo(() => deriveOverlays(conds), [conds])
   const colorOf = useCallback((id: string) => condColor(Math.max(0, ovs.findIndex((o) => o.id === id))), [ovs])
-  const h = typeof window !== 'undefined' && window.innerWidth < 761 ? 224 : 340
+  // 跟着窗口变：手机横竖屏一转就换高度（以前只在打开时量一次）/ follows the viewport, so rotating a phone re-sizes it (used to be measured once)
+  const h = useMediaQuery('(max-width: 760px)') ? 224 : 340
   return (
     <section className="dsh-tile dsh-cs-ev" aria-label={t('msc2.strat.evAria')}>
       <header>
@@ -198,7 +226,7 @@ function AddCond({ catalog, symbol, interval, onAdd, onClose }: { catalog: Usage
 
 /* ───────── 编辑器 / editor ───────── */
 
-export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSymbols, catalog, onChange, onCancel, onSaved, onBacktestResult }: {
+export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSymbols, catalog, onChange, onCancel, onSaved, onBacktestResult, onCreateError }: {
   draft: StratDraft
   src: UserStrategy | null
   tplLabel: string | null
@@ -209,6 +237,8 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
   onCancel: () => void
   onSaved: (s: UserStrategy) => void
   onBacktestResult: (strategyId: string | null, result: StrategyBacktestResult) => void
+  /** 新建被拒时把后端原文交给页面（页面从里面认出策略数上限）/ hands a create refusal's raw text to the page (it learns the cap from it) */
+  onCreateError?: (raw: string) => void
 }) {
   const { t } = useTranslation()
   const editing = draft.id != null
@@ -274,7 +304,10 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
       if (draft.id) {
         saved = await strategyApi.update(draft.id, { ...payload, enabled })
       } else {
-        saved = await strategyApi.create({ ...payload, template: draft.template })
+        saved = await strategyApi.create({ ...payload, template: draft.template }).catch((e: unknown) => {
+          if (e instanceof Error) onCreateError?.(e.message)
+          throw e
+        })
         if (enabled) saved = await strategyApi.update(saved.id, { enabled: true })
       }
       onSaved(saved)
@@ -531,16 +564,10 @@ export default function StratEditor({ draft, src, tplLabel, activeSymbols, allSy
                         <>
                           <div className="dsh-cs-hr" aria-hidden="true">{HOURS.map((h) => <i key={h} className={inS(h) ? 'dsh-on' : undefined} />)}</div>
                           <div className="dsh-cs-hrs">
-                            <label>{t('strategy.sessionFrom')}
-                              <select value={a} onChange={(e) => onChange({ ...draft, sessionFilter: { startHour: Number(e.target.value), endHour: b } })}>
-                                {HOURS.filter((h) => h !== b).map((h) => <option key={h} value={h}>{hh(h)}</option>)}
-                              </select>
-                            </label>
-                            <label>{t('strategy.sessionTo')}
-                              <select value={b} onChange={(e) => onChange({ ...draft, sessionFilter: { startHour: a, endHour: Number(e.target.value) } })}>
-                                {HOURS.filter((h) => h !== a).map((h) => <option key={h} value={h}>{hh(h)}</option>)}
-                              </select>
-                            </label>
+                            <HourPick label={t('strategy.sessionFrom')} value={a} exclude={b} align="left"
+                              onPick={(h) => onChange({ ...draft, sessionFilter: { startHour: h, endHour: b } })} />
+                            <HourPick label={t('strategy.sessionTo')} value={b} exclude={a} align="right"
+                              onPick={(h) => onChange({ ...draft, sessionFilter: { startHour: a, endHour: h } })} />
                           </div>
                           <p className="dsh-cs-hint">{t('strategy.sessionHours', { count: n })} · {wraps ? t('strategy.sessionWrapHint') : t('strategy.sessionHint')}</p>
                         </>

@@ -8,7 +8,7 @@
 // 2.0 levels & badges ("D hall"): a huge metal level numeral with the six-step track and this stage's tasks;
 // the showcase with the worn medal in 3D, its tiers and how many own it, the three worn slots and actions;
 // then the full badge wall. Data, equipping and the mint animation stay in AchievementsPage.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useMyProfileId } from '../../pages/GrowthHub'
@@ -30,6 +30,8 @@ import { bestBadge, cls, countUp, dotDay, matKey, matWord, nearBadge, nextProg, 
 import ShareSheet, { type ShareSpec } from '../share/ShareSheet'
 import { badgeCard } from '../share/cardData'
 import { isCalm } from '../../utils/calm'
+import { useIsPhone } from '../../utils/useMediaQuery'
+import { swipeCommits, type SwipeRule } from '../../utils/swipe'
 
 // 与后端 LEVEL_TITLES 同序 / same order as the backend's LEVEL_TITLES
 const LEVEL_KEYS = ['novice', 'junior', 'elite', 'senior', 'chief', 'legend'] as const
@@ -118,6 +120,7 @@ function Level({ me, viewLevel, setViewLevel }: {
   const [winFrom, setWinFrom] = useState<HTMLElement | null>(null)
   // 进来时、换关卡时大数字从 0 数上去 / big numbers count up on entry and on a stage switch
   const root = useRef<HTMLElement>(null)
+  // 外壳已经取过，经 context 共用，不再多发一次 / shared from the shell through context, no second request
   const profileId = useMyProfileId(true)
   useEffect(() => {
     if (!anim || !root.current) return
@@ -296,6 +299,9 @@ function useGyro(target: React.RefObject<HTMLElement>, medal: React.RefObject<Me
 
 /* ───────── 展台 / the showcase ───────── */
 
+// 手机上左右滑换台上那枚（同 1.0 陈列台的阈值）/ phones: swipe to switch the showcased badge (v1 pedestal thresholds)
+const HERO_SWIPE: SwipeRule = { distance: 36, flickMin: 10, flickVelocity: 0.3 }
+
 function Hero({ me, sel, setSel, mintIds, busy, msg, onWear, onDefault, onShare }: {
   me: GamificationMe
   sel: GamificationBadge
@@ -320,6 +326,43 @@ function Hero({ me, sel, setSel, mintIds, busy, msg, onWear, onDefault, onShare 
   const gyro = useGyro(box, medal)
   const worn = me.equippedBadges
   const wornBadges = worn.map((id) => me.badges.find((b) => b.id === id)).filter((b): b is GamificationBadge => !!b)
+
+  // 手机上左右滑动换一枚（在佩戴的几枚之间轮）。勋章本身（3D 画布）拖动是转它，所以从画布上起手的不算滑动，
+  // 只认画布以外的地方——名字、数字、佩戴条、空白处都行；没有 3D（退回平面图）时整块都能滑。
+  // 滑过的那一次抬起会带一个 click，在捕获阶段拦掉，免得顺手点中佩戴格或按钮。动画沿用换枚的那套，lq-calm 下不播。
+  // Phones: swipe sideways to cycle through the worn badges. Dragging the 3D medal (its canvas) rotates it, so a
+  // gesture that starts on the canvas is never a swipe; anywhere else on the stage is (all of it when the medal
+  // falls back to a flat image). The click that follows a swipe is swallowed in the capture phase. The switch
+  // reuses the existing swap animation, which lq-calm turns off.
+  const phone = useIsPhone()
+  const canSwipe = phone && wornBadges.length > 0 && !(wornBadges.length === 1 && wornBadges[0].id === sel.id)
+  const sw = useRef<{ x: number; y: number; t: number; id: number } | null>(null)
+  const swiped = useRef(false)
+  const onSwDown = (e: ReactPointerEvent<HTMLElement>) => {
+    sw.current = null
+    if (!canSwipe || !e.isPrimary || e.pointerType === 'mouse') return
+    if ((e.target as Element).closest('canvas')) return
+    sw.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId }
+  }
+  const onSwUp = (e: ReactPointerEvent<HTMLElement>) => {
+    const st = sw.current
+    sw.current = null
+    if (!st || e.pointerId !== st.id) return
+    const dx = e.clientX - st.x
+    if (!swipeCommits(dx, e.clientY - st.y, e.timeStamp - st.t, HERO_SWIPE)) return
+    swiped.current = true
+    const ids = wornBadges.map((b) => b.id)
+    const i = ids.indexOf(sel.id)
+    // 向左滑 = 下一枚 / swipe left = the next badge
+    const next = i < 0 ? (dx < 0 ? ids[0] : ids[ids.length - 1]) : ids[(i + (dx < 0 ? 1 : -1) + ids.length) % ids.length]
+    if (next && next !== sel.id) setSel(next)
+  }
+  const onSwClick = (e: ReactMouseEvent<HTMLElement>) => {
+    if (!swiped.current) return
+    swiped.current = false
+    e.stopPropagation()
+    e.preventDefault()
+  }
 
   // 滚到眼前才进场；新得的那枚顶光亮一下 / enter when scrolled into view
   useEffect(() => {
@@ -361,8 +404,12 @@ function Hero({ me, sel, setSel, mintIds, busy, msg, onWear, onDefault, onShare 
   const len = Array.from(name).length
 
   return (
-    <section ref={box} className={cls('dsh-xd-hero', stage === 'pre' && 'dsh-is-pre', stage === 'in' && 'dsh-is-in', swap > 0 && 'dsh-is-swap', mintIds.has(sel.id) && 'dsh-is-mint')}
-      aria-label={t('ar2a.hero.aria')}>
+    <section ref={box} className={cls('dsh-xd-hero', stage === 'pre' && 'dsh-is-pre', stage === 'in' && 'dsh-is-in', swap > 0 && 'dsh-is-swap', mintIds.has(sel.id) && 'dsh-is-mint', canSwipe && 'dsh-xd-swipe')}
+      aria-label={t('ar2a.hero.aria')}
+      onPointerDown={canSwipe ? onSwDown : undefined}
+      onPointerUp={canSwipe ? onSwUp : undefined}
+      onPointerCancel={canSwipe ? () => { sw.current = null } : undefined}
+      onClickCapture={canSwipe ? onSwClick : undefined}>
       <p className="dsh-xd-word" aria-hidden="true" style={{ '--len': Math.max(3, len) } as CSSProperties}><span>{name}</span></p>
       <i className="dsh-xd-spot" aria-hidden="true" />
       <i className="dsh-xd-floor" aria-hidden="true" />
@@ -419,6 +466,7 @@ function Hero({ me, sel, setSel, mintIds, busy, msg, onWear, onDefault, onShare 
           {gl && <button className="dsh-xd-flip" type="button" onClick={() => setBack(medal.current?.flip() ?? false)}>{FLIP}<span>{back ? t('ar2a.hero.unflip') : t('ar2a.hero.flip')}</span></button>}
           {gl && <p>{DRAG}<span>{back ? t('ar2a.hero.backHint') : t('ar2a.hero.drag')}</span></p>}
           {gyro.ask && <button className="dsh-xd-flip" type="button" onClick={gyro.enable}>{t('gamification.stage.gyroEnable')}</button>}
+          {canSwipe && wornBadges.length > 1 && <p className="dsh-xd-swh">{DRAG}<span>{t('ar2a.hero.swipe')}</span></p>}
         </div>
         <div className="dsh-xd-ac">
           <Acts b={sel} worn={worn} busy={busy} onWear={() => onWear(sel)} onDefault={() => onDefault(sel)} onShare={() => onShare(sel)} />

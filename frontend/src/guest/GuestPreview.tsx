@@ -102,7 +102,9 @@ export default function GuestPreview({ onUnavailable }: { onUnavailable?: () => 
     return () => window.clearTimeout(timer)
   }, [newSig])
 
-  const en = i18n.language === 'en'
+  // 公开页（落地页、FAQ、条款）只有中英两套；ja/th/vi 去英文版，和 utils/publicLang.ts 的 legalLang 同一口径
+  // Public pages exist in zh + en only; ja/th/vi go to English, same rule as legalLang in utils/publicLang.ts
+  const en = !i18n.language.startsWith('zh')
   const intro = en ? '/en/intro' : '/intro'
   const goRegister = useCallback(() => { trackHome('preview', 'cta'); navigate('/login?mode=register') }, [navigate])
   const goLogin = useCallback(() => navigate('/login'), [navigate])

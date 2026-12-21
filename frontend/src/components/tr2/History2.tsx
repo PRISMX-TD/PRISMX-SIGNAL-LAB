@@ -145,6 +145,8 @@ function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: num
           {row(t('orders.closed.swap'), fmtMoney(r.swap, true))}
           {row(t('orders.closed.net'), <b className={toneOf(r.net)}>{fmtMoney(r.net, true)}</b>)}
           {reason && row(t('orders.closed.reasonLabel'), reason)}
+          {/* 12-21：成交单号（1.0 每条腿都有）。只有一条腿时写在这里，多条腿时写在下面每一行 / the deal ticket (v1 had it per leg) */}
+          {r.legs.length === 1 && r.legs[0].dealTicket ? row(t('orders.closed.deal'), `#${r.legs[0].dealTicket}`) : null}
           {r.comment && row(t('orders.closed.comment'), r.comment)}
           {r.legs[0]?.mt5Login && !msOff && row(t('ms2.tkLabel'), <MsTagButton login={r.legs[0].mt5Login} ticket={r.positionTicket} symbol={r.symbol} className="dsh-hx-ms" />)}
         </dl>
@@ -154,6 +156,7 @@ function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: num
             {r.legs.map((l: ClosedTrade) => (
               <span key={l.id}>
                 <i>{when(msOf(l.closedAt))}</i>
+                {l.dealTicket ? <i className="dsh-hx-deal">{t('orders.closed.deal')} #{l.dealTicket}</i> : null}
                 <span>{fmtLots(l.closeVolume)} {t('positions.lots')} @ {px(l.closePrice, d)}</span>
                 <b className={toneOf(l.profit)}>{fmtMoney(l.profit, true)}</b>
               </span>

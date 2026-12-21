@@ -175,3 +175,42 @@ html.lq-calm .dsh-cz-rules .cf-rules.is-plain .chev { transition: none; }
 .dsh-lz[data-fest] .dsh-lz-hz { background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(var(--v2p-fest), 0.42) 22%, rgba(255, 255, 255, 0.58) 50%, rgba(var(--v2p-fest), 0.42) 78%, rgba(255, 255, 255, 0)); }
 .dsh-lz[data-fest] .dsh-lz-jw { fill: var(--jw, rgb(var(--v2p-fest))); }
 .dsh-lz[data-fest] .dsh-lz-gr > span { color: rgba(var(--v2p-fest), 0.86); }
+
+/* ═════════ 12-21 竞技场小修（排行榜、比赛、等级勋章、幸运轮盘）/ arena fixes ═════════ */
+/* 排行榜领奖台：名字旁边那枚佩戴的勋章 / the podium: the worn badge beside the name */
+.dsh-lf-cn { align-items: center; }
+.dsh-lf-cbg { display: inline-flex; flex: none; margin-left: 8px; }
+.dsh-lf-cbg svg { display: block; }
+
+/* 比赛列表：跑马灯里的名字可点（盖在整块按钮之上），鼠标停上去暂停 / the ticker's names are links, the ticker pauses on hover */
+.dsh-cz-front .dsh-cz-tick { z-index: 1; }
+.dsh-cz-tick:hover > div { animation-play-state: paused; }
+.dsh-cz-tka { color: inherit; text-decoration: none; text-underline-offset: 2px; text-decoration-color: rgba(255, 255, 255, 0.3); }
+.dsh-cz-tka:hover { text-decoration: underline; }
+/* 荣誉墙：冠军名上盖一层链接（链接在按钮外面，位置由脚本量出）/ the hall: a link laid over the champion's name */
+.dsh-cz-pq { position: relative; }
+.dsh-cz-pql { position: absolute; z-index: 1; margin: -3px -6px; padding: 3px 6px; border-radius: 8px; box-sizing: content-box; transition: transform 0.2s var(--ease-out), background 0.15s; }
+.dsh-cz-pql:hover { background: rgba(255, 255, 255, 0.06); }
+.dsh-cz-pql:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--violet-hi); }
+.dsh-cz-pq:hover button, .dsh-cz-pq:hover .dsh-cz-pql { transform: translateY(-2px); }
+html.lq-calm .dsh-cz-pql { transition: none; }
+
+/* 比赛详情名次梯：亏损的长条标红 / the ladder: loss bars in the P/L red */
+.dsh-cz-cl.dsh-cz-cl .dsh-cz-clb i.dsh-cz-neg { background: var(--down); opacity: 0.75; }
+
+/* 竞技场外壳：手机上只有「查看我的公开主页」时整条藏起来（它已收进等级那一行）；用类名，不用 :has()
+   The shell: on phones the tools row hides when it only holds the public-profile link; by class, not :has() */
+@media (max-width: 767px) {
+  .dsh-ah-tools.dsh-ah-tools-me { display: none; }
+  /* 等级勋章展台：左右滑换一枚，竖着照样能滚页面 / the showcase: sideways swipes switch, vertical still scrolls */
+  .dsh-xd-hero.dsh-xd-swipe { touch-action: pan-y; }
+}
+
+/* 幸运轮盘奖池：奖品说明最多两行，放不下时点一下看全文 / the prize pool: two lines, tap for the rest */
+.dsh-lz-pl-t small.dsh-lz-pd { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.45; }
+.dsh-lz-pl-t small.dsh-lz-pd.is-cut { cursor: pointer; }
+.dsh-lz-pl-t small.dsh-lz-pd.is-open { display: block; -webkit-line-clamp: unset; }
+.dsh-lz-pl-t small.dsh-lz-pd:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 2px var(--violet-hi); }
+
+/* 我的奖品：日期标题后面的「月-日 星期」/ My prizes: the date heading's subline */
+.dsh-lz-day-sub { margin-left: 8px; font-size: 12.5px; font-weight: 400; color: var(--ink-3); }

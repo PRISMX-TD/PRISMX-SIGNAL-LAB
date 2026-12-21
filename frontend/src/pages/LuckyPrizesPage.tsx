@@ -38,6 +38,8 @@ export default function LuckyPrizesPage() {
   const [err, setErr] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
 
+  // 加载失败时有「重试」：再拉一次（tries 变一下就重跑）/ a failed load offers Retry, which re-runs this effect
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     let alive = true
     luckyApi.draws()
@@ -45,7 +47,8 @@ export default function LuckyPrizesPage() {
       .catch((e) => { if (alive) setErr(e instanceof Error ? localizeApiError(e.message) : t('common.error')) })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [tries])
+  const retry = () => { setErr(''); setDraws(null); setTries((n) => n + 1) }
 
   const won = useMemo(() => (draws ? wonDraws(draws) : []), [draws])
   const counts = useMemo(() => {
@@ -104,7 +107,9 @@ export default function LuckyPrizesPage() {
         )}
       </header>
 
-      {err ? <p className="dsh-lz-err" role="alert">{err}</p> : !draws ? (
+      {err ? (
+        <div className="dsh-ab-err" role="alert"><b>{err}</b><button type="button" className="dsh-tbtn" onClick={retry}>{t('common.retry')}</button></div>
+      ) : !draws ? (
         <div className="dsh-lz-mp-skel" aria-busy="true">{[0, 1, 2].map((i) => <i key={i} />)}</div>
       ) : (
         <>
@@ -128,7 +133,8 @@ export default function LuckyPrizesPage() {
           ) : groups.map((g, gi) => (
             <section key={`${g.key}-${gi}`} className="dsh-lz-day">
               <header>
-                <b>{g.label}</b>
+                {/* 今天 / 昨天后面跟「月-日 星期」，别的日子跟星期（同 1.0）/ today / yesterday get "MM-DD weekday", other days the weekday */}
+                <b>{g.label}{g.sub && <small className="dsh-lz-day-sub num">{g.sub}</small>}</b>
                 <span className="num">{t('lucky.dayCount', { n: g.items.length })}</span>
               </header>
               <ul className="dsh-lz-slips">

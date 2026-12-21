@@ -224,7 +224,13 @@ function Podium({ c }: { c: BoardCtx }) {
                   </>
                 ) : (
                   <>
-                    <div className="dsh-lf-cn"><Who row={r} /></div>
+                    {/* 名字旁边一枚小勋章：他佩戴的那枚（同 1.0 领奖台）/ the worn badge beside the name, as v1 had */}
+                    <div className="dsh-lf-cn">
+                      <Who row={r} />
+                      {r.equippedBadge && (
+                        <span className="dsh-lf-cbg"><BadgeIcon id={r.equippedBadge} tier={r.equippedBadgeTier ?? 0} earned size={k === 1 ? 26 : 22} /></span>
+                      )}
+                    </div>
                     <p className={cls('dsh-lf-cs', 'num')}>{fmtScore(board, r.score)}</p>
                     {k > 1 && prev && (
                       <p className="dsh-lf-cg num">{withBold(t('ar2a.lb.behind', { name: t(`ar2a.lb.${POD[(k - 1) as 1 | 2]}`), gap: MARK }), MARK, fmtGap(board, prev.score - r.score))}</p>

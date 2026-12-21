@@ -656,5 +656,5 @@ html.lq-calm .dsh-lf-bar { transition: none; }
   .dsh-xd-me { display: inline-flex; align-items: center; gap: 2px; flex: none; height: 28px; margin: -6px -4px -6px 0; padding: 0 4px 0 10px; border-radius: 999px; font-size: 12.5px; color: var(--ink-2); text-decoration: none; transition: color 0.15s, background 0.15s; }
   .dsh-xd-me:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
   .dsh-xd-me svg { width: 14px; height: 14px; }
-  .dsh-ah-tools:has(> .dsh-ah-me:only-child) { display: none; }
+  /* 只有「查看我的公开主页」时整条藏起来：GrowthHub 给 .dsh-ah-tools-me，规则在 v2-r-profile.css（不用 :has()）/ hidden by class, see v2-r-profile.css */
 }

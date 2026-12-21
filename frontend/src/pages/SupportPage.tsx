@@ -381,7 +381,8 @@ export default function SupportPage() {
                         <b>{x.title}</b>
                         {at && <time className="num" dateTime={x.updatedAt}>{dayKey(at) === dayKey(new Date()) ? hm(at) : dayLabel(at, t)}</time>}
                       </span>
-                      {lr && <span className="dsh-su-r2">{isStaff(lr) ? t('acc2.su.staff') : t('acc2.su.me')}：{lr.body || t('tickets.images.preview')}</span>}
+                      {/* 冒号随语言：中文、日文全角，其他半角加空格 / the colon follows the language */}
+                      {lr && <span className="dsh-su-r2">{t('acc2.su.lastFrom', { who: isStaff(lr) ? t('acc2.su.staff') : t('acc2.su.me'), text: lr.body || t('tickets.images.preview') })}</span>}
                       <span className="dsh-su-r3"><Status s={x.status} t={t} /><Tags c={x.category} p={x.priority} t={t} /></span>
                     </button>
                   </li>

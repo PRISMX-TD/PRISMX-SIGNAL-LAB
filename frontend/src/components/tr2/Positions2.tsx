@@ -39,6 +39,7 @@ import { nextOf } from './Risk2'
 import { GrowBody, useGrow } from '../dash2/Grow'
 import { ShellIc } from '../dash2/Shell'
 import { readStorage, writeStorage } from '../../utils/safeStorage'
+import { usePartnerBroker } from '../PartnerBrokerCard'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 type Toast = (msg: string, kind?: 'success' | 'error' | 'info') => void
@@ -96,6 +97,7 @@ function AcctRisk({ account, equity, positions, selKey, onSelect }: {
   const { t } = useTranslation()
   const fig = useAcctFigures(account)
   const closed = useClosedSummary(account.login)
+  const { name: brokerName } = usePartnerBroker()
   const floating = positions.reduce((s, p) => s + p.profit, 0)
   const floatPct = account.balance ? (floating / account.balance) * 100 : null
   const free = equity != null && account.margin != null ? equity - account.margin : fig.free
@@ -157,6 +159,17 @@ function AcctRisk({ account, equity, positions, selKey, onSelect }: {
           <span className={toneOf(floating)}>{fmtSignedPct(floatPct)}</span>
           <em>{t('tr2.floating')}</em>
           {closed.today != null && <><span className={toneOf(closed.today)}>{fmtMoney(closed.today, true)}</span><em>{t('tr2.todayClosed')}</em></>}
+        </p>
+        {/* 12-21：补回 1.0 账户条里的身份信息——在线 / 离线、账户名、交易商（网关账号回落到合作商名）、杠杆
+            The v1 strip's identity facts: online state, account name, broker (gateway falls back to the partner), leverage */}
+        <p className="dsh-tp-who">
+          <i className={account.online ? 'dsh-lamp' : 'dsh-lamp dsh-off'} aria-hidden="true" />
+          <span>{[
+            t(account.online ? 'charts.account.onlineK' : 'charts.account.offlineK'),
+            account.accountName,
+            account.company || (account.source === 'gateway' ? brokerName : ''),
+            account.leverage ? `1:${account.leverage}` : '',
+          ].filter(Boolean).join(' · ')}</span>
         </p>
       </div>
       {rule && (
