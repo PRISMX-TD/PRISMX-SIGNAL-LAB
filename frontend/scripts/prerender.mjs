@@ -41,7 +41,7 @@ if (!/<html lang="[^"]*"/.test(template)) {
 //     preloaded by Vite and skipped. The manifest is deleted after reading (it lists
 //     every source path); if it is missing we only warn.
 const PAGE_SOURCES = {
-  home: 'src/pages/LandingPage.tsx',
+  home: 'src/pages/HomePage.tsx',
   terms: 'src/pages/LegalPage.tsx',
   privacy: 'src/pages/LegalPage.tsx',
   risk: 'src/pages/LegalPage.tsx',
