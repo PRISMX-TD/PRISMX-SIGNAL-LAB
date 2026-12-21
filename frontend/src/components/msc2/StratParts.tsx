@@ -217,7 +217,7 @@ export function NumRow({ label, sub, ...p }: Parameters<typeof Stepper>[0] & { s
 
 // 弹窗 = 样稿 sg-dlg 的 LQ.pop（见 pops/GlassPop）：从按下的那颗钮里长出来、停在正中，玻璃从清变厚
 // the dialog is the sample sg-dlg LQ.pop (pops/GlassPop): grows out of the pressed button, settles centred
-export function StratDialog({ title, sub, onClose, wide, children }: { title: string; sub?: ReactNode; onClose: () => void; wide?: boolean; children: ReactNode }) {
+export function StratDialog({ title, sub, onClose, wide, width, children }: { title: string; sub?: ReactNode; onClose: () => void; wide?: boolean; width?: number; children: ReactNode }) {
   const { t } = useTranslation()
   const id = useId()
   const [from] = useState<HTMLElement | null>(() => {
@@ -225,7 +225,7 @@ export function StratDialog({ title, sub, onClose, wide, children }: { title: st
     return el && el !== document.body ? el : null
   })
   return (
-    <GlassPop open onClose={onClose} from={from} labelledBy={id} width={wide ? 880 : 640} radius={30} className={cls('dsh-cs-dlg', wide && 'dsh-wide')}>
+    <GlassPop open onClose={onClose} from={from} labelledBy={id} width={width ?? (wide ? 880 : 640)} radius={30} className={cls('dsh-cs-dlg', wide && 'dsh-wide', width != null && width < 640 && 'dsh-narrow')}>
       <header>
         <div>
           <h2 id={id}>{title}</h2>

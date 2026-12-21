@@ -4,6 +4,7 @@ import type { OpsStatus } from './types'
 import type { Signal, Order, OrderEntryType, CloseAllResult, User, MT5Account, Trend, PersonalWinRate, ClosedTrade, AdminUser, AdminPageStats, AdminNetQuality, AdminSystemStatus, AdminOverview, AdminPotentialCustomers, AdminTraderLevels, AdminTraderLevelUsers, AdminStrategyWinRate, AdminEmailGateSettings, AdminGuestPreview, AdminPricingSettings, AdminSocialSettings, AdminTrialSettings, AdminCandleSettings, AdminStrategySettings, AdminWinrateSettings, PlatformStrategy, TrialStatus, SimulateResult, UserRole, UserPlan, BrokerLock, AdminBrokerSettings, AutoManageSettings, Candle, SentimentRatio, Quote, StrategyPresets, UserStrategy, StrategyBacktestResult, StrategySignal, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategyCoverageResponse, StrategyPerformance, StrategySessionFilter, Ticket, TicketListItem, TicketCategory, TicketPriority, TicketStatus, InviteLink, InviteLinkCreate, InviteLinkPatch, InviteLinkListParams, PublicCompetitionPayload, CompetitionFunnel, CompetitionIntegrity, GamificationMe, GamificationWinRateSummary, ProfilePatch, ProfileOut, LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory, PublicProfile, GamificationSettings, GamificationSettingsPatch, CompetitionListGrouped, CompetitionDetail, CompetitionRegisterResult, CompetitionAdminRow, CompetitionCreate, CompetitionPatch, ParticipantAdminRow, ParticipantPatch, CompetitionSettleResult, AgentLink, AgentLinkUser, AgentLinkUsers, AgentOverview, AgentPlanChange, SocialLinks, StatsRangeQuery, GeoScope, AdminGeoDistribution, AdminUserIp, AdminIpUser } from './types'
 import type { PendingCompetition } from './types'
 import type { MarketStatus } from './types'
+import type { ManualStrategy, ManualStrategyList } from './types'
 import type { FundBias, FundamentalsData } from './types'
 import type { ChartAlert, ChartAlertIn, ChartAlertLogItem, ChartDrawingSymbol, ChartDrawingsOut, ChartDrawingsSaved } from './types'
 import type { ChartBatchOut, ChartDayRef, ChartLayout, ChartRangeOut, ChartSessions, ChartSymbolSpec } from './types'
@@ -2592,4 +2593,21 @@ export const adminSupportApi = {
   patchTemplate: (id: string, tpl: { title?: string; body?: string; lang?: string | null }) =>
     request<{ template: SupportTemplate }>(`/admin/support/templates/${sid(id)}`, { method: 'PATCH', body: JSON.stringify(tpl) }),
   deleteTemplate: (id: string) => request<{ ok: boolean }>(`/admin/support/templates/${sid(id)}`, { method: 'DELETE' }),
+}
+
+// 手动策略（2026-12-21）：用户给自己的手动打法起名字，下单时贴在单子上，交易报告按策略看成绩。只是标签，不出信号。
+// Manual strategies: names for the user's own manual setups, tagged onto trades so the report can split by them.
+export const manualStrategyApi = {
+  list: () => request<ManualStrategyList>('/manual-strategies'),
+  create: (p: { name: string; color: string; rules?: string | null }) =>
+    request<ManualStrategy>('/manual-strategies', { method: 'POST', body: JSON.stringify(p) }),
+  update: (id: string, p: { name?: string; color?: string; rules?: string; archived?: boolean }) =>
+    request<ManualStrategy>(`/manual-strategies/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(p) }),
+  remove: (id: string) => request<{ ok: boolean; untagged: number }>(`/manual-strategies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  // 持仓 / 已平仓的一笔：贴、换、取消（strategyId 为 null）/ tag, retag or untag one position
+  tag: (mt5Login: string, ticket: number, strategyId: string | null) =>
+    request<{ ok: boolean }>('/manual-strategies/tags', { method: 'PUT', body: JSON.stringify({ mt5Login, ticket, strategyId }) }),
+  // 刚下的单还没单号，按 clientOrderId 记下 / a just-placed order, by clientOrderId
+  tagOrder: (clientOrderId: string, strategyId: string) =>
+    request<{ ok: boolean }>('/manual-strategies/tags/order', { method: 'PUT', body: JSON.stringify({ clientOrderId, strategyId }) }),
 }

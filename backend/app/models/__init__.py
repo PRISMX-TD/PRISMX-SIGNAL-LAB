@@ -2756,3 +2756,47 @@ class ChartTechNote(Base):
     model = Column(String, nullable=True)
     prompt_ver = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime, default=_now)
+
+
+class ManualStrategy(Base):
+    """手动策略（rev 61）：用户给自己的一种手动打法起的名字，下单时贴在单子上，交易报告按它分开算成绩。
+    只是标签，不出信号、不下单。归档（archived_at 有值）后下单时不再出现，过去的成绩照算。
+    A manual strategy (rev 61): a name the user gives one of their own manual setups, tagged onto trades so
+    the report can split results by it. A label only — never signals or trades. Archived ones (archived_at
+    set) no longer show when ordering; their past results still count."""
+    __tablename__ = "manual_strategies"
+
+    id = Column(String, primary_key=True, default=_uuid)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    color = Column(String, nullable=False)
+    rules = Column(Text, nullable=True)
+    archived_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=_now)
+    updated_at = Column(DateTime, default=_now, onupdate=_now)
+
+
+class ManualStrategyTag(Base):
+    """一笔单贴的手动策略（rev 61），按 (用户, MT5 账号, 仓位编号) 一行，和 closed_trades 的分组键一致。
+
+    下单那一刻还没有单号：先按 client_order_id 存一行（mt5_login / ticket 为空），读标签时到 orders 表找
+    那张单的 login 和 ticket 补上——不管单子是哪条路成交的都能补到。挂单的单号在 MT5 里就是成交后仓位的编号，
+    所以挂单贴的标签成交后自然跟着仓位走。
+    One tagged trade (rev 61), keyed (user, MT5 login, position ticket) like closed_trades. At order time there
+    is no ticket yet, so a row is first stored by client_order_id and resolved from the orders table when tags
+    are read — whichever path filled it. A pending order's ticket becomes the position id in MT5, so its tag
+    follows the position after it fills."""
+    __tablename__ = "manual_strategy_tags"
+    __table_args__ = (
+        UniqueConstraint("user_id", "mt5_login", "ticket", name="uq_manual_tag_position"),
+        UniqueConstraint("user_id", "client_order_id", name="uq_manual_tag_client_order"),
+    )
+
+    id = Column(String, primary_key=True, default=_uuid)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    strategy_id = Column(String, ForeignKey("manual_strategies.id"), nullable=False, index=True)
+    mt5_login = Column(String, nullable=True)
+    ticket = Column(BigInteger, nullable=True)  # 64 位理由见 Order.ticket / 64-bit, see Order.ticket
+    client_order_id = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_now)
+    updated_at = Column(DateTime, default=_now, onupdate=_now)

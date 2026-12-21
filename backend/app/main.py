@@ -23,7 +23,7 @@ from app.core.rate_limit import limiter
 from app.core.strategy_limits import user_limiter
 from app.services.deps import get_current_user, require_admin, require_staff
 from app.engine.signal_engine import signal_expiry_loop, signal_loop
-from app.routers import account, admin, admin_activity, admin_econ, admin_geo, announcements, auth, automation, bootstrap, bridge, chart, chart_alerts, chart_drawings, chart_layouts, chart_market, competitions, ea, econ, email_automations, emails, fundamentals, gamification, gateway, invite, lucky_wheel, notifications, orders, payments, persona, public_competitions, public_preview, sentiment, share, signals, site, strategies, support, telemetry, tickets, trends, webhook, ws
+from app.routers import account, admin, admin_activity, admin_econ, admin_geo, announcements, auth, automation, bootstrap, bridge, chart, chart_alerts, chart_drawings, chart_layouts, chart_market, competitions, ea, econ, email_automations, emails, fundamentals, gamification, gateway, invite, lucky_wheel, manual_strategies, notifications, orders, payments, persona, public_competitions, public_preview, sentiment, share, signals, site, strategies, support, telemetry, tickets, trends, webhook, ws
 from app.routers import cs_diag
 from app.routers.cs_diag import require_cs_diag
 from app.routers.bridge import offline_monitor_loop
@@ -571,6 +571,7 @@ app.include_router(email_automations.admin_router, prefix=settings.API_PREFIX, d
 app.include_router(lucky_wheel.router, prefix=settings.API_PREFIX)
 app.include_router(lucky_wheel.admin_router, prefix=settings.API_PREFIX, dependencies=[Depends(require_admin)])
 app.include_router(persona.router, prefix=settings.API_PREFIX)
+app.include_router(manual_strategies.router, prefix=settings.API_PREFIX)
 app.include_router(fundamentals.router, prefix=settings.API_PREFIX)
 app.include_router(fundamentals.admin_router, prefix=settings.API_PREFIX)
 # WebSocket 路由 / WebSocket routers

@@ -3061,3 +3061,23 @@ export interface FundamentalsData {
   sourceStatus?: { fred: string | null; cftc: string | null; gdelt: string | null; calendar: boolean; quotes: string[] }
   credits?: { key: FundSource; name: string; url: string | null }[]
 }
+
+// 手动策略（2026-12-21）/ manual strategies
+export interface ManualStrategy {
+  id: string
+  name: string
+  color: string
+  rules: string
+  archived: boolean
+  archivedAt: string | null
+  createdAt: string | null
+}
+export interface ManualStrategyTag { login: string; ticket: number; strategyId: string }
+export interface ManualStrategyList {
+  items: ManualStrategy[]
+  tags: ManualStrategyTag[]
+  /** 近 120 天跟信号 / 自动策略下的单；其余平仓都算手动单 / signal & automated-strategy tickets; the rest are manual */
+  auto?: { login: string; ticket: number }[]
+  limit: number
+  colors: string[]
+}

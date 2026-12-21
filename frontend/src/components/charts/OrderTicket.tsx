@@ -16,7 +16,9 @@ import { useTranslation } from 'react-i18next'
 import Select from '../Select'
 import type { MT5Account, Order, OrderEntryType } from '../../api/types'
 import { useGlobalQuote } from '../../store/live'
-import { localizeApiError, lotDecimals } from '../../api/utils'
+import { displaySymbol, localizeApiError, lotDecimals } from '../../api/utils'
+import MsPick, { MsChip } from '../ms2/MsPick'
+import { msGet, msLastFor, msRemember, msTagOrder, useManualStrategies } from '../../utils/manualStrategies'
 import { quickLots, QUICK_RISK_PCTS, formatMoney } from '../order/orderMath'
 import { useOrderForm, type Side, type DraftFill } from '../order/useOrderForm'
 import { setTicketSizing } from '../order/ticketSizing'
@@ -177,6 +179,13 @@ function OrderTicket({
     && !form.riskBelowMinLot && !market.closed && !form.symbolBlocked
   const ccy = selected?.accountCurrency ?? ''
 
+  // 手动策略（2026-12-21）：这一笔算哪个手动策略。默认是这个品种上次选的；选了就记住。
+  // Manual strategy for this order: defaults to the last one used on this symbol, remembered on pick.
+  useManualStrategies()
+  const [msPick, setMsPick] = useState<{ sym: string; id: string } | null>(null)
+  const msPicked = msPick && msPick.sym === symbol ? msGet(msPick.id) : null
+  const msCur = msPick && msPick.sym === symbol ? (msPicked && !msPicked.archived ? msPicked : null) : msGet(msLastFor(symbol))
+
   const submit = async () => {
     const vol = form.parsedVolume
     if (vol == null) {
@@ -196,12 +205,17 @@ function OrderTicket({
       // key, so a "received but no receipt" retry can't double-place. With a result in hand,
       // only FAILED (unknown, may have executed) keeps it; successes and REJECTED (certainly not
       // executed) rotate. Keeping it on REJECTED made the backend hand back the same REJECTED row.
+      const coid = form.orderId
       const placed = await onPlace(
-        side, vol, form.login || null, form.slNum, form.tpNum, form.orderId,
+        side, vol, form.login || null, form.slNum, form.tpNum, coid,
         form.entryType, form.entryType === 'MARKET' ? null : form.priceNum,
       )
       if (!placed || placed.status !== 'FAILED') form.rotateOrderId()
-      const secs = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`
+      // 下成了（或已受理）才贴手动策略；按 clientOrderId 记，单号回来后后端补上。贴不上不影响下单，事后在交易页能补。
+      // Tag only a placed / accepted order, by clientOrderId; a failed tag never blocks the order and can be fixed later.
+      const tagged = msCur && !(placed && (placed.status === 'REJECTED' || placed.status === 'FAILED')) ? msCur : null
+      if (tagged) void msTagOrder(coid, tagged.id).catch(() => {})
+      const secs = `${((Date.now() - startedAt) / 1000).toFixed(1)}s${tagged ? ` · ${tagged.name}` : ''}`
       // 回执按状态分三种：网关账号当场成交给成交价和耗时；桥接账号后端只是收单，
       // 说"已受理"而不是"已成交"；被拒直接给原因。以前三种情况都是同一句"已提交"。
       // Three receipts by status: a gateway fill shows price and elapsed; a bridge
@@ -411,6 +425,20 @@ function OrderTicket({
           {lv('tp')}
         </div>
         {form.slTpInvalid && <p className="dsh-ot-warn">{t('charts.ticket.slTpWrong')}</p>}
+
+        <div className="dsh-ot-row dsh-ot-ms">
+          <span className="dsh-ot-l">{t('ms2.tkLabel')}</span>
+          <MsPick
+            value={msCur?.id ?? ''}
+            onChange={(v) => { setMsPick({ sym: symbol, id: v }); msRemember(symbol, v) }}
+            symbol={displaySymbol(symbol)}
+            className="dsh-ms-btn"
+            label={msCur ? t('ms2.tkAria', { name: msCur.name }) : t('ms2.pickTitle')}
+          >
+            <MsChip s={msCur} empty={t('ms2.noTag')} />
+            <svg className="dsh-ms-btn-dn" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></svg>
+          </MsPick>
+        </div>
 
         {/* 账本照 v1：风险金额、潜在盈利、所需保证金，盈亏比收尾。风险金额后面带上占净值的比例（2.0 的「最多亏」）。
             The ledger as v1: risk, potential profit, margin, then R:R; the risk carries its share of equity (2.0's max loss). */}

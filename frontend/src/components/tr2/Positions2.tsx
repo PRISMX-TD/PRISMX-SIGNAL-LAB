@@ -18,6 +18,8 @@ import { useGlobalQuote, useLive } from '../../store/live'
 import { createIdempotencyKeys } from '../../utils/idempotencyKeys'
 import { useMediaQuery } from '../../utils/useMediaQuery'
 import { EMPTY } from '../../utils/format'
+import { MsChip, MsTagButton } from '../ms2/MsPick'
+import { msTagOf, useManualStrategies } from '../../utils/manualStrategies'
 /** 样稿 trade.js armed()：第一下变成「再点一下…」，三秒不点就还原 / sample armed(): the first tap arms, 3 s later it resets */
 function useArm(): [boolean, (v: boolean) => void] {
   const [on, setOn] = useState(false)
@@ -281,12 +283,13 @@ const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, quick, 
   const e = has ? Math.min(1, Math.max(0, (p.entryPrice! - sl!) / (tp! - sl!))) : 0
   const at = has && cur != null ? Math.min(1, Math.max(0, (cur - sl!) / (tp! - sl!))) : e
   const r = rOf(p)
+  const msTag = msTagOf(useManualStrategies(), p.login, p.ticket)
   return (
     <li ref={ref} className={cls('dsh-tp-pos', sel && 'dsh-is-sel', closing && 'dsh-is-closing', fresh && 'dsh-is-new', out && 'dsh-is-out')} aria-hidden={out || undefined}>
       <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={onSelect} tabIndex={out ? -1 : undefined}>
         <SymbolLogo symbol={p.symbol} size={38} />
         <span className="dsh-tp-id">
-          <b>{displaySymbol(p.symbol)}<span className={cls('dsh-side', buy ? 'dsh-up' : 'dsh-down')}>{buy ? t('common.buy') : t('common.sell')}</span><span className="dsh-tp-lots num">{t('dash2.pos.lots', { n: fmtLots(p.volume) })}</span></b>
+          <b>{displaySymbol(p.symbol)}<span className={cls('dsh-side', buy ? 'dsh-up' : 'dsh-down')}>{buy ? t('common.buy') : t('common.sell')}</span><span className="dsh-tp-lots num">{t('dash2.pos.lots', { n: fmtLots(p.volume) })}</span>{msTag && <MsChip s={msTag} className="dsh-tp-ms" />}</b>
           <small>
             {closing ? `${t('charts.dock.closing')}…` : <>{t('tr2.openAt', { p: fmtPrice(p.entryPrice, d) })}{p.ticket ? <> · #{p.ticket}</> : null}</>}
             {p.platform === false && <> · <span className="dsh-tp-manual">{t('positions.manualTag')}</span></>}
@@ -652,7 +655,7 @@ function BulkClose({ positions, disabled, onClose }: { positions: Position[]; di
 
 type Field = 'price' | 'sl' | 'tp'
 
-function Detail({ item, actions, externalClosing, auto, onRisk, compact }: { item: Item; actions: Actions; externalClosing: boolean; auto: AutoManageSettings | null; onRisk?: () => void; compact?: boolean }) {
+function Detail({ item, actions, externalClosing, auto, onRisk, compact, onToast }: { item: Item; actions: Actions; externalClosing: boolean; auto: AutoManageSettings | null; onRisk?: () => void; compact?: boolean; onToast: Toast }) {
   const { t } = useTranslation()
   const pos = item.k === 'pos'
   const p = pos ? item.p : null
@@ -790,6 +793,7 @@ function Detail({ item, actions, externalClosing, auto, onRisk, compact }: { ite
             </h2>
             <p className="num">{pos ? t('tr2.openAt', { p: fmtPrice(p!.entryPrice, d) }) : t('tr2.restsAt', { lots: fmtLots(o!.volume), p: fmtPrice(o!.price, d) })}
               {(pos ? p!.ticket : o!.ticket) ? <> · {t('tr2.ticket', { tk: pos ? p!.ticket : o!.ticket })}</> : null}</p>
+            {(() => { const lg = pos ? p!.login : o!.login, tk = pos ? p!.ticket : o!.ticket; return lg && tk ? <MsTagButton login={lg} ticket={tk} symbol={sym} onToast={onToast} className="dsh-pd-ms" /> : null })()}
           </div>
         </div>
         {pos ? (
@@ -949,7 +953,7 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   const ordRows = useLeaving(pending, ordKey)
   const extClosing = (it: Item) => it.k === 'pos' && it.p.ticket != null && bulkClosing.has(it.p.ticket)
 
-  const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} auto={auto} onRisk={onRisk} compact={stack} /> : null
+  const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} auto={auto} onRisk={onRisk} compact={stack} onToast={onToast} /> : null
   const more = (k: string) => (stack && k === shownKey ? <div className="dsh-tp-more">{detail}</div> : null)
   const quickOf = (it: Item, k: string) => (stack
     ? <QuickRow item={it} actions={actions} open={k === shownKey} closing={actions.closing === k || extClosing(it)} onToggle={() => pick(k)} />

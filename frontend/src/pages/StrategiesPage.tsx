@@ -21,7 +21,7 @@
 // unmanageable.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
 import { strategyApi } from '../api/client'
@@ -58,6 +58,9 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { appTitle } from '../utils/routeTitle'
 import { TEMPLATE_LABEL_KEYS } from '../utils/strategyTemplates'
 import Toast from '../components/Toast'
+import MsManual from '../components/ms2/MsManual'
+import { msActive, useManualStrategies } from '../utils/manualStrategies'
+import { useToastState } from '../utils/useToastState'
 
 // 每个预设的一句话说明。这些文案 i18n 里一直有（templateXxxDesc），但自从模板
 // 参数表单被条件编辑器取代后就没有出口了——预设选择器只显示名字，"MACD 金叉死叉"
@@ -203,6 +206,15 @@ export default function StrategiesPage() {
   const { user } = useAuth()
   const { accounts, activeSymbols, refreshAll, wsConnected } = useLive()
   const { toast, placeStrategyOrder } = useOrderPlacement()
+  // 「自动 / 手动」两个页签（手动策略 2026-12-21）：?k=manual 落在手动，别的页面（下单面板的「管理手动策略」）就是这么跳过来的。
+  // Auto / Manual tabs; ?k=manual lands on Manual (how the order ticket's "manage" link arrives).
+  const [sp, setSp] = useSearchParams()
+  const kind: 'auto' | 'manual' = sp.get('k') === 'manual' ? 'manual' : 'auto'
+  const setKind = (k: 'auto' | 'manual') => setSp(k === 'manual' ? { k: 'manual' } : {}, { replace: true })
+  const msState = useManualStrategies()
+  const msCount = msActive(msState).length
+  const { toast: msToast, showToast: msShow } = useToastState()
+  const [msNew, setMsNew] = useState(0)
 
   const [strategies, setStrategies] = useState<UserStrategy[]>([])
   const [signals, setSignals] = useState<StrategySignal[]>([])
@@ -560,6 +572,14 @@ export default function StrategiesPage() {
   const editorOpen = draft != null
   useEffect(() => { if (editorOpen) window.scrollTo({ top: 0 }) }, [editorOpen])
 
+  const autoN = strategiesLoaded && isPro && !listError ? strategies.length : 0
+  const kinds = (
+    <div className="dsh-sgm dsh-ms-kind" role="group" aria-label={t('ms2.kindAria')}>
+      <button type="button" aria-pressed={kind === 'auto'} onClick={() => setKind('auto')}>{t('ms2.kAuto')}{autoN > 0 && <span className="num">{autoN}</span>}</button>
+      <button type="button" aria-pressed={kind === 'manual'} onClick={() => setKind('manual')}>{t('ms2.kManual')}{msCount > 0 && <span className="num">{msCount}</span>}</button>
+    </div>
+  )
+
   return (
     <div className="dsh dsh-cs">
       {draft ? (
@@ -582,6 +602,24 @@ export default function StrategiesPage() {
           <section className="dsh-tile dsh-cs-empty dsh-lg">{t('common.loading')}</section>
         )
       ) : (
+        kind === 'manual' ? (
+          <>
+            <header className="dsh-cs-head">
+              <div>
+                <h1>{t('strategy.title')}{msCount > 0 && <span className="num">{msCount}</span>}</h1>
+                <p>{t('ms2.sub')}</p>
+              </div>
+              {msCount > 0 && (
+                <button className="dsh-tbtn dsh-go dsh-lg" type="button" aria-haspopup="dialog"
+                  onClick={() => setMsNew((n) => n + 1)}>
+                  {PLUS}{t('ms2.newTitle')}
+                </button>
+              )}
+            </header>
+            {kinds}
+            <MsManual accounts={accounts} isPro={isPro} notify={msShow} newReq={msNew} />
+          </>
+        ) : (
         <>
           <header className="dsh-cs-head">
             <div>
@@ -596,6 +634,7 @@ export default function StrategiesPage() {
               </button>
             )}
           </header>
+          {kinds}
 
           {!isPro && (
             <div className="dsh-tile dsh-cs-pro">
@@ -678,9 +717,10 @@ export default function StrategiesPage() {
             onRetry={() => { void load() }}
           />
         </>
+        )
       )}
 
-      <p className="dsh-cs-disc">{t('strategy.disclaimer')}</p>
+      <p className="dsh-cs-disc">{kind === 'manual' ? t('ms2.disc') : t('strategy.disclaimer')}</p>
 
       {picking && (
         <StratPresets
@@ -744,6 +784,7 @@ export default function StrategiesPage() {
       {toast && (
         <Toast key={toast.id} toast={toast} />
       )}
+      {msToast && <Toast key={msToast.id} toast={msToast} />}
     </div>
   )
 }

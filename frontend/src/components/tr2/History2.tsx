@@ -8,7 +8,7 @@
 // stats, P/L by symbol (click to filter), and every trade grouped by close day with MT5 detail, legs and share.
 // Same data as before (utils/useClosedTrades, paged per account); older pages load until the range is covered.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Candle, ClosedTrade } from '../../api/types'
@@ -23,6 +23,9 @@ import { focusFromRef } from '../charts/trade/focusTrade'
 import SigKChart, { tradeTf, type KTrade } from '../sig2/SigKChart'
 import { fmtDurationText } from '../winrate/shared'
 import DateRange, { isoOf } from './DateRange'
+import MsPick, { MsChip, MsTagButton, NONE } from '../ms2/MsPick'
+import MsReport from '../ms2/MsReport'
+import { msGet, msIsManual, msTagOf, useManualStrategies } from '../../utils/manualStrategies'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const DAY = 86400000
@@ -52,8 +55,9 @@ function TradeRow({ r, open, onToggle, onShare }: { r: PositionRow; open: boolea
   const risk = r.openPrice != null && r.sl != null && r.sl !== r.openPrice ? Math.abs(r.openPrice - r.sl) : null
   const rr = risk && r.openPrice != null && r.closePrice != null ? ((r.closePrice - r.openPrice) * (buy ? 1 : -1)) / risk : null
   const reason = r.reason ? t(`orders.closed.reason.${r.reason}`, { defaultValue: r.reason }) : null
+  const msTag = msTagOf(useManualStrategies(), r.legs[0]?.mt5Login, r.positionTicket)
   return (
-    <li className={cls('dsh-hx', open && 'dsh-is-open')}>
+    <li className={cls('dsh-hx', open && 'dsh-is-open', msTag && 'dsh-has-ms')}>
       <button className="dsh-hx-b" type="button" aria-expanded={open} aria-label={t('tr2.h.rowAria', { sym: displaySymbol(r.symbol) })} onClick={onToggle}>
         <SymbolLogo symbol={r.symbol} size={32} />
         <span className="dsh-hx-id">
@@ -64,7 +68,7 @@ function TradeRow({ r, open, onToggle, onShare }: { r: PositionRow; open: boolea
           <b>{px(r.openPrice, d)}<Ic n="right" />{px(r.closePrice, d)}</b>
           <small><span className="dsh-hx-hm">{hm(o)} – {hm(c)}{held ? ' · ' : ''}</span>{held}</small>
         </span>
-        <span className="dsh-hx-r">{reason && <span className="dsh-hx-tag">{reason}</span>}</span>
+        <span className="dsh-hx-r">{msTag && <MsChip s={msTag} />}{reason && <span className="dsh-hx-tag">{reason}</span>}</span>
         {/* 原来这里是一根按盈亏长短的横条，2026-12-20 按用户要求换成 MT5 那样的开仓 / 平仓完整时间
             Used to be a P&L-length bar; now the full open / close times as in MT5 */}
         <span className="dsh-hx-tm num">
@@ -141,6 +145,7 @@ function TradeMore({ r, d, o, c, rr, reason, onShare }: { r: PositionRow; d: num
           {row(t('orders.closed.net'), <b className={toneOf(r.net)}>{fmtMoney(r.net, true)}</b>)}
           {reason && row(t('orders.closed.reasonLabel'), reason)}
           {r.comment && row(t('orders.closed.comment'), r.comment)}
+          {r.legs[0]?.mt5Login && row(t('ms2.tkLabel'), <MsTagButton login={r.legs[0].mt5Login} ticket={r.positionTicket} symbol={r.symbol} className="dsh-hx-ms" />)}
         </dl>
         {r.legs.length > 1 && (
           <div className="dsh-hx-legs num">
@@ -188,8 +193,15 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
   // 平仓日期区间（本地日期，起止两天都算；空 = 不限），照「日志」的起止日期 / close-date range, local days, both ends inclusive
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  // 手动策略筛选：'' 全部 / 策略 id / 'none' 没贴策略的手动单。从策略页「看完整成绩」「去补标」跳来时带着 state.ms。
+  // Manual strategy filter: '' all / an id / 'none' (untagged manual trades); seeded by state.ms from the strategies page.
+  const jumpMs = (useLocation().state as { ms?: string } | null)?.ms ?? ''
+  const [msF, setMsF] = useState(jumpMs)
+  const ms = useManualStrategies()
+  const msFS = msF && msF !== NONE ? msGet(msF) : null
+  useEffect(() => { if (msF && msF !== NONE && ms.loaded && !msFS) setMsF('') }, [msF, ms.loaded, msFS])
   useEffect(() => { setOpen(null) }, [resetKey])
-  useEffect(() => { setLimit(PAGE_ROWS) }, [res, resetKey, from, to])
+  useEffect(() => { setLimit(PAGE_ROWS) }, [res, resetKey, from, to, msF])
 
   const now = Date.now()
   // 12-21：拿掉了时间段、净盈亏曲线和品种盈亏，这里列出已经拿到的全部平仓，新的在上；
@@ -198,13 +210,19 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
   const list = useMemo(() => all
     .filter((r) => { if (!from && !to) return true; const d = isoOf(new Date(msOf(r.closeTime))); return (!from || d >= from) && (!to || d <= to) })
     .filter((r) => res === 'all' || (res === 'win' ? r.net > 0 : r.net < 0))
-    .sort((x, y) => msOf(y.closeTime) - msOf(x.closeTime)), [all, res, from, to])
+    .filter((r) => {
+      if (!msF) return true
+      const tag = msTagOf(ms, r.legs[0]?.mt5Login, r.positionTicket)
+      return msF === NONE ? !tag && msIsManual(ms, r.legs[0]?.mt5Login, r.positionTicket) : tag?.id === msF
+    })
+    .sort((x, y) => msOf(y.closeTime) - msOf(x.closeTime)), [all, res, from, to, msF, ms])
   // 选了起始日期、已拿到的最早一笔还没早过它：自动往前翻页，直到盖住这段时间（失败了不会原地打转，见 useClosedTrades）
   // With a start date set, keep loading older pages until the loaded history reaches it.
   const oldest = useMemo(() => all.reduce((m, r) => Math.min(m, msOf(r.closeTime)), Infinity), [all])
   const needOlder = !!from && hasMore && !(oldest < new Date(from + 'T00:00:00').getTime())
   useEffect(() => { if (needOlder && !loadingMore) onLoadMore() }, [needOlder, loadingMore, onLoadMore])
   const dated = !!from || !!to
+  const filtered = dated || !!msF
   const shown = list.slice(0, limit)
   const groups = useMemo(() => {
     const g: { day: number; rows: PositionRow[] }[] = []
@@ -242,6 +260,15 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
               <button key={k} type="button" aria-pressed={res === k} onClick={() => setRes(k)}>{k === 'all' ? t('tr2.all') : k === 'win' ? t('tr2.h.wins') : t('tr2.h.losses')}</button>
             ))}
           </div>
+          {/* 手动策略筛选，有手动策略就一直在（样稿 .ms-hf）；选上了标签和 × 并成一颗胶囊 / always there once the user has manual strategies */}
+          {ms.items.length > 0 && (
+            <span className={cls('dsh-ms-hf', msF && 'dsh-is-on')}>
+              <MsPick mode="filter" value={msF} onChange={setMsF} className="dsh-ms-hf-b" label={t('ms2.filterTitle')}>
+                {msF === NONE ? <MsChip s={null} empty={t('ms2.untaggedShort')} /> : msFS ? <MsChip s={msFS} /> : <><Ic n="layers" />{t('ms2.filterBtn')}</>}
+              </MsPick>
+              {msF && <button type="button" className="dsh-ms-hx" onClick={() => setMsF('')} aria-label={t('ms2.clearFilter')}><Ic n="x" /></button>}
+            </span>
+          )}
         </>
       )}
       {monthButton && <span className="dsh-hs-mb">{monthButton}</span>}
@@ -268,14 +295,16 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
         </div>
       ) : (
         <>
-          {dated && list.length === 0 && (
+          {ms.items.length > 0 && <MsReport rows={all} hasMore={hasMore} loadingMore={loadingMore} onLoadMore={onLoadMore} resetKey={resetKey}
+            onFilter={(id) => { setMsF(id); setRes('all'); setFrom(''); setTo('') }} />}
+          {filtered && list.length === 0 && (
             needOlder || loadingMore
               ? <p className="dsh-hs-wait">{t('tr2.h.loadingOlder')}</p>
               : (
                 <div className="dsh-tile dsh-tp-empty">
                   <span className="dsh-tp-eic" aria-hidden="true"><Ic n="cal" /></span>
                   <p>{t('tr2.h.empty')}</p>
-                  <small>{t('tr2.dp.emptyHint')}</small>
+                  <small>{dated ? t('tr2.dp.emptyHint') : t('ms2.emptyHint')}</small>
                 </div>
               )
           )}
