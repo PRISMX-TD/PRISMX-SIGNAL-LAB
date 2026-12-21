@@ -179,6 +179,11 @@ export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegen
     const el = box.current
     if (!el) return
     const tfmt = makeTimeFormatters('Asia/Shanghai', 'intraday', i18n.language)
+    // 图表内部永远从左往右（时间轴从左到右、价格刻度在右），阿拉伯语也一样——TradingView、币安的阿拉伯语版都这样。
+    // 图表库内部用 table 排版，不写死 ltr 的话 RTL 下价格刻度会跑到左边。
+    // The chart itself always runs left to right (time left→right, price scale on the right), Arabic included,
+    // as on TradingView / Binance in Arabic. The library lays out with a table, which RTL would mirror.
+    el.dir = 'ltr'
     const chart = createChart(el, {
       width: 2, height: 2,   // 故意先建成一个不同的尺寸，下面第一次 resize 才会生效（和回测图同一个做法）
       layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: 'rgba(235,235,245,0.46)', fontSize: 11, attributionLogo: false },

@@ -709,6 +709,11 @@ export function useChartEngine(
     if (!el) return
     const v = viewRef.current
     const pal = v?.palette
+    // 图表内部永远从左往右（时间轴从左到右、价格刻度在右），阿拉伯语也一样——TradingView、币安的阿拉伯语版都这样。
+    // 图表库内部用 table 排版，不写死 ltr 的话 RTL 下价格刻度会跑到左边。
+    // The chart itself always runs left to right (time left→right, price scale on the right), Arabic included,
+    // as on TradingView / Binance in Arabic. The library lays out with a table, which RTL would mirror.
+    el.dir = 'ltr'
     const chart = createChart(el, {
       layout: {
         background: { type: ColorType.Solid, color: pal?.bg ?? '#09090b' },

@@ -214,6 +214,9 @@
 .dsh-wr-cap .dsh-good { color: var(--up); }
 .dsh-wr-cap .dsh-mid { color: var(--ink); }
 .dsh-wr-cap .dsh-bad { color: var(--warn); }
+/* 柱状图是时间序列，和走势图一样永远从左往右（阿拉伯语也不翻）。/ Bar charts are time series: always LTR, Arabic included. */
+/*rtl:begin:ignore*/
+[dir="rtl"] .dsh-bars, [dir="rtl"] .dsh-bars-x { direction: ltr; }
 .dsh-bars { position: relative; display: flex; align-items: stretch; gap: 3px; height: 92px; margin-top: 18px; }
 .dsh-bar { position: relative; flex: 1; }
 .dsh-bar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--v) * 100%); border-radius: 4px 4px 0 0; background: rgba(255, 255, 255, 0.17); transition: background 0.12s; }
@@ -224,6 +227,7 @@
 .dsh-bars-x { position: relative; height: 16px; margin-top: 6px; font-size: 11px; color: var(--ink-3); }
 .dsh-bars-x span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .dsh-bars-x .dsh-now { color: var(--violet-hi); }
+/*rtl:end:ignore*/
 .dsh-wr-rank { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .dsh-wr-rank dt { margin-bottom: 4px; font-size: 12px; color: var(--ink-3); }
 .dsh-wr-rank dd { display: flex; justify-content: space-between; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
@@ -290,6 +294,9 @@
 
 
 /* ══════════ 走势图骨架（Demo.dsh-chart 渲染，颜色读各版本的变量） ══════════ */
+/* 图表内部永远从左往右（阿拉伯语也一样）：这一段整体不翻。/ The chart stays LTR in Arabic too: not mirrored. */
+/*rtl:begin:ignore*/
+[dir="rtl"] .dsh-chart { direction: ltr; }
 .dsh-chart { position: relative; width: 100%; touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
 .dsh-chart > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
 .dsh-chart .dsh-c-grid { stroke: var(--c-grid, rgba(255, 255, 255, 0.06)); stroke-width: 1; shape-rendering: crispEdges; }
@@ -328,6 +335,8 @@
 .dsh-flash { animation: dsh-flash 0.5s var(--ease-out); }
 .dsh-chart .dsh-c-tip b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
 .dsh-chart .dsh-c-tip span { color: var(--c-tip-dim, rgba(255, 255, 255, 0.55)); font-variant-numeric: tabular-nums; }
+
+/*rtl:end:ignore*/
 
 /* ══════════ 通用悬浮提示（柱状图等带 data-tip 的元素） ══════════ */
 .dsh-tip { position: fixed; z-index: 90; pointer-events: none; white-space: nowrap; font-size: 12px; line-height: 1.3; padding: 7px 10px; border-radius: 9px; background: var(--c-tip-bg, #26262d); color: var(--c-tip-ink, #ededf0); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); opacity: 0; transform: translate(-50%, -100%) translateY(-4px); transition: opacity 0.12s linear; font-variant-numeric: tabular-nums; }

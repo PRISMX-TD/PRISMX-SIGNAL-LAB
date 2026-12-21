@@ -311,10 +311,12 @@
 }
 .pt-seg--sm > button { height: 26px; padding: 0 8px; font-size: 12px; }
 .pt-seg > button.on { color: var(--text-strong); }
+/* 位置由脚本按 offsetLeft 算，阿拉伯语下也从左边量起（不翻）。/ Placed from offsetLeft by script: stays anchored left in RTL. */
 .pt-seg-thumb {
   position: absolute;
   top: 2px;
   bottom: 2px;
+  /*rtl:ignore*/
   left: 0;
   border-radius: 7px;
   background: var(--surface-3);

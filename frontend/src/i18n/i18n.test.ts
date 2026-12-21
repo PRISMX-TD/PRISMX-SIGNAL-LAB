@@ -33,6 +33,8 @@ import thCore from './th.json'
 import thMore from './th.more.json'
 import viCore from './vi.json'
 import viMore from './vi.more.json'
+import arCore from './ar.json'
+import arMore from './ar.more.json'
 // 员工包：只有管理后台 / 客服台会拉（App.tsx 的 lazyPage { staff: true }）。
 // Staff bundles: fetched only by the admin console / support desk ({ staff: true } in lazyPage).
 import zhStaff from './staff/zh.json'
@@ -40,6 +42,7 @@ import enStaff from './staff/en.json'
 import jaStaff from './staff/ja.json'
 import thStaff from './staff/th.json'
 import viStaff from './staff/vi.json'
+import arStaff from './staff/ar.json'
 import type { OrderAction, OrderStatus } from '../api/types'
 
 function flat(o: object, p = '', out: Record<string, unknown> = {}): Record<string, unknown> {
@@ -282,17 +285,25 @@ const EXTRA: [string, object, object, object][] = [
   ['ja', jaCore, jaMore, jaStaff],
   ['th', thCore, thMore, thStaff],
   ['vi', viCore, viMore, viStaff],
+  ['ar', arCore, arMore, arStaff],
 ]
 const untranslated = (k: string) => k.startsWith('legal.') || k.startsWith('admin.')
 
+// 阿拉伯语的复数有六种形式（zero / one / two / few / many / other），英文只有 one / other：
+// 多出来的四种只要英文有同名的 _other 键就算对，占位符也拿 _other 来比（可以少，不能多——
+// 「两天」这种双数习惯不写数字）。
+// Arabic has six plural forms, English two: the extra four count as present when English has the
+// _other key, and their placeholders are checked against _other (a subset: the dual often drops the number).
+const PLURAL_EXTRA = /_(zero|two|few|many)$/
+const inEn = (k: string, en: Record<string, unknown>) => k in en || (PLURAL_EXTRA.test(k) && k.replace(PLURAL_EXTRA, '_other') in en)
 describe.each(EXTRA)('%s locale', (_lang, core, more, staff) => {
   const c = flat(core)
   const m = flat(more)
   const st = flat(staff)
   it('has no keys English lacks, in the same half as English', () => {
-    expect(Object.keys(c).filter((k) => !(k in ec))).toEqual([])
-    expect(Object.keys(m).filter((k) => !(k in em))).toEqual([])
-    expect(Object.keys(st).filter((k) => !(k in es))).toEqual([])
+    expect(Object.keys(c).filter((k) => !inEn(k, ec))).toEqual([])
+    expect(Object.keys(m).filter((k) => !inEn(k, em))).toEqual([])
+    expect(Object.keys(st).filter((k) => !inEn(k, es))).toEqual([])
   })
   it('translates every English key outside legal / admin', () => {
     expect(Object.keys(ec).filter((k) => !untranslated(k) && !(k in c))).toEqual([])
@@ -301,8 +312,15 @@ describe.each(EXTRA)('%s locale', (_lang, core, more, staff) => {
   })
   it('keeps every {{placeholder}}', () => {
     const ph = (v: unknown) => (String(v).match(/{{[^}]+}}/g) ?? []).sort().join('|')
+    const enOf = (k: string) => ec[k] ?? em[k] ?? es[k]
     const bad = [...Object.entries(c), ...Object.entries(m), ...Object.entries(st)]
-      .filter(([k, v]) => ph(v) !== ph(ec[k] ?? em[k] ?? es[k]))
+      .filter(([k, v]) => {
+        if (PLURAL_EXTRA.test(k) || (/_one$/.test(k) && PLURAL_EXTRA.test(k.replace(/_one$/, '_two')) && (k.replace(/_one$/, '_two') in { ...c, ...m, ...st }))) {
+          const want = ph(enOf(k.replace(/_(zero|one|two|few|many)$/, '_other'))).split('|')
+          return !ph(v).split('|').filter(Boolean).every((p) => want.includes(p))
+        }
+        return ph(v) !== ph(enOf(k))
+      })
       .map(([k]) => k)
     expect(bad).toEqual([])
   })
@@ -316,7 +334,7 @@ describe('order status / action labels', () => {
   const statuses: Record<OrderStatus, true> = { PENDING: true, PLACED: true, FILLED: true, REJECTED: true, FAILED: true, CANCELLED: true }
   const actions: Record<OrderAction, true> = { ORDER: true, CLOSE: true, MODIFY: true, PENDING: true, MODIFY_PENDING: true, CANCEL_PENDING: true }
   const want = [...Object.keys(statuses).map((s) => `orders.status.${s}`), ...Object.keys(actions).map((a) => `orders.action.${a}`)]
-  for (const [lang, core, more, staff] of [['zh', zhCore, zhMore, zhStaff], ['en', enCore, enMore, enStaff], ['ja', jaCore, jaMore, jaStaff], ['th', thCore, thMore, thStaff], ['vi', viCore, viMore, viStaff]] as const) {
+  for (const [lang, core, more, staff] of [['zh', zhCore, zhMore, zhStaff], ['en', enCore, enMore, enStaff], ['ja', jaCore, jaMore, jaStaff], ['th', thCore, thMore, thStaff], ['vi', viCore, viMore, viStaff], ['ar', arCore, arMore, arStaff]] as const) {
     it(`${lang} has every key`, () => {
       const keys = { ...flat(core), ...flat(more), ...flat(staff) }
       expect(want.filter((k) => !keys[k])).toEqual([])

@@ -327,6 +327,10 @@
      The global focus rule sets border-radius: 2px and would square the round knob;
      restore it here, on its own, because an old engine drops a whole selector list
      that contains :focus-visible. */
+  /* 阿拉伯语：滑块往左滑，箭头跟着朝左。/ RTL: the knob slides left, so the arrow points left. */
+  [dir='rtl'] .slide-knob-go {
+    transform: scaleX(-1);
+  }
   .slide-knob:focus-visible {
     border-radius: 999px;
   }

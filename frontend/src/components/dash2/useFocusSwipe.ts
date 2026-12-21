@@ -45,7 +45,9 @@ export function useFocusSwipe(onPrev: () => void, onNext: () => void) {
   const peek = (dx: number, clientY = 0) => {
     const host = ref.current
     if (!host) return
-    const want = dx < 0 ? 'next' : dx > 0 ? 'prev' : ''
+    // 从右往左的界面里方向反过来（同松手时的判断）/ reversed in RTL, as on release
+    const fwd = getComputedStyle(host).direction === 'rtl' ? dx > 0 : dx < 0
+    const want = !dx ? '' : fwd ? 'next' : 'prev'
     const box = host.getBoundingClientRect()
     host.querySelectorAll<HTMLElement>('.dsh-fx-peek').forEach((el) => {
       const on = el.dataset.dir === want
@@ -96,7 +98,10 @@ export function useFocusSwipe(onPrev: () => void, onNext: () => void) {
     const dx = p.clientX - s.x
     const dy = p.clientY - s.y
     if (!swipeCommits(dx, dy, e.timeStamp - s.t, RULE)) { springBack(); return }
-    const go = dx < 0 ? onNext : onPrev
+    // 阿拉伯语（从右往左）：「下一张」在左边，往右划才是下一张，和翻书方向一致。
+    // RTL: the next card sits to the left, so a swipe to the right goes forward.
+    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl'
+    const go = (dx < 0) !== rtl ? onNext : onPrev
     peek(0)
     if (calm()) { paint(0, '', 'none'); go(); return }
     const dir = dx < 0 ? -1 : 1

@@ -53,24 +53,32 @@ export default function SlideToConfirm({ disabled, onConfirm, label, text, knobS
   const pctRef = useRef(0)
   const travelRef = useRef(0)   // 轨道可滑动像素范围 / draggable pixel range
   const rectRef = useRef({ left: 0, width: 0 })
+  // 阿拉伯语（从右往左）：滑块从右边出发、往左滑。距离一律从「起始边」量，位移取反。
+  // RTL (Arabic): the knob starts on the right and slides left. Distances are measured from the
+  // start edge and the translation is negated.
+  const signRef = useRef(1)
+  const fromStart = (clientX: number) => {
+    const { left, width } = rectRef.current
+    return signRef.current > 0 ? clientX - left : left + width - clientX
+  }
 
   const paint = (pct: number) => {
     pctRef.current = pct
     const knob = knobRef.current
     if (knob) {
-      knob.style.transform = `translate(${(pct / 100) * travelRef.current}px, -50%)`
+      knob.style.transform = `translate(${signRef.current * (pct / 100) * travelRef.current}px, -50%)`
       knob.classList.toggle('near', pct >= NEAR_AT)
     }
     if (fillRef.current) fillRef.current.style.transform = `scaleX(${pct / 100})`
     if (labelRef.current) labelRef.current.style.opacity = String(Math.max(0, 1 - pct / LABEL_GONE_AT))
   }
   const getPct = (clientX: number) => {
-    const { left, width } = rectRef.current
+    const { width } = rectRef.current
     const travel = width - knobSpace
     if (travel <= 0) return 0
     // 减掉按下时的偏移：滑块停在手指按住它的那个位置上，不会跳到手指正下方。
     // Subtract the grab offset so the knob stays where the finger took hold of it.
-    const x = clientX - grabRef.current - left - knobSpace / 2
+    const x = fromStart(clientX) - grabRef.current - knobSpace / 2
     return Math.max(0, Math.min(100, (x / travel) * 100))
   }
   const finish = () => {
@@ -93,12 +101,13 @@ export default function SlideToConfirm({ disabled, onConfirm, label, text, knobS
     if (!el || !knob) return
     const r = el.getBoundingClientRect()
     rectRef.current = { left: r.left, width: r.width }
+    signRef.current = getComputedStyle(el).direction === 'rtl' ? -1 : 1
     travelRef.current = r.width - knobSpace
     // 先读位置、再关过渡：正在回弹时按住，滑块就停在此刻的位置接着跟手。
     // Read the position before killing the transition, so a knob caught mid
     // snap-back stays exactly where it is.
-    const tx = currentTx(knob)
-    grabRef.current = clientX - (r.left + knobSpace / 2 + tx)
+    const tx = Math.abs(currentTx(knob))
+    grabRef.current = fromStart(clientX) - (knobSpace / 2 + tx)
     sliding.current = true
     el.classList.add('dragging')
     paint(travelRef.current > 0 ? Math.max(0, Math.min(100, (tx / travelRef.current) * 100)) : 0)

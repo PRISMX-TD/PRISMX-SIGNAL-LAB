@@ -41,13 +41,14 @@ const urlLang = canUseDom ? langFromPath(window.location.pathname) : null
 // public pages (landing, legal, FAQ) still exist only as zh / en URLs and the admin console is
 // operator-only, so keys missing there fall back to English. Announcements / emails are stored
 // in zh + en only; the new languages read the English half (see pickLang in api/utils).
-export type AppLang = 'zh' | 'en' | 'ja' | 'th' | 'vi'
+export type AppLang = 'zh' | 'en' | 'ja' | 'th' | 'vi' | 'ar'
 export const APP_LANGS: { code: AppLang; label: string; short: string }[] = [
   { code: 'zh', label: '简体中文', short: '中' },
   { code: 'en', label: 'English', short: 'EN' },
   { code: 'ja', label: '日本語', short: 'JA' },
   { code: 'th', label: 'ไทย', short: 'TH' },
   { code: 'vi', label: 'Tiếng Việt', short: 'VI' },
+  { code: 'ar', label: 'العربية', short: 'AR' },
 ]
 export function isAppLang(v: unknown): v is AppLang {
   return typeof v === 'string' && APP_LANGS.some((l) => l.code === v)
@@ -60,7 +61,16 @@ export function currentLang(): AppLang {
 }
 // Intl 用的地区标签 / BCP-47 tag for Intl and <html lang>
 export const LOCALE_TAG: Record<AppLang, string> = {
-  zh: 'zh-CN', en: 'en-GB', ja: 'ja-JP', th: 'th-TH', vi: 'vi-VN',
+  // ar：数字一律用西式 0–9（阿拉伯地区的交易软件、MT5 都这样），所以带 -u-nu-latn。
+  // ar: Western digits everywhere (as Arabic trading apps and MT5 do), hence -u-nu-latn.
+  zh: 'zh-CN', en: 'en-GB', ja: 'ja-JP', th: 'th-TH', vi: 'vi-VN', ar: 'ar-u-nu-latn',
+}
+
+// 从右往左书写的语言。<html dir> 跟着它走；打包时 postcss-rtlcss 生成的 [dir="rtl"] 样式只在这时生效。
+// Right-to-left languages. <html dir> follows this; the [dir="rtl"] rules postcss-rtlcss generates apply only then.
+export const RTL_LANGS: ReadonlySet<string> = new Set(['ar'])
+export function isRtl(lang?: string): boolean {
+  return RTL_LANGS.has((lang || '').slice(0, 2))
 }
 
 const stored = canUseDom ? readStorage('prismx_lang') : null // = LANG_KEY
@@ -80,7 +90,10 @@ const saved: AppLang = urlLang || (isAppLang(stored) ? stored : 'zh')
 // mounts and an effect would apply it a beat late.
 function applyHtmlLang(lang: string) {
   if (typeof document === 'undefined') return
-  document.documentElement.lang = lang === 'en' ? 'en' : isAppLang(lang) ? LOCALE_TAG[lang] : 'zh-CN'
+  document.documentElement.lang = lang === 'en' ? 'en' : lang === 'ar' ? 'ar' : isAppLang(lang) ? LOCALE_TAG[lang] : 'zh-CN'
+  // 从左往右的语言也要写明 dir="ltr"：rtlcss 会把少数声明挪进 [dir] 规则（为了在 RTL 下按顺序覆盖），没有 dir 属性时它们不生效。
+  // LTR languages state dir="ltr" too: rtlcss moves a few declarations into [dir] rules, which need the attribute.
+  document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr'
 }
 
 // 语言包按需加载：只有中文（默认语言 + fallbackLng，绝大多数用户）静态打进入口包，
@@ -107,6 +120,7 @@ const LAZY_LOCALES: Record<string, () => Promise<{ default: ResourceKey }>> = {
   ja: () => import('./ja.json'),
   th: () => import('./th.json'),
   vi: () => import('./vi.json'),
+  ar: () => import('./ar.json'),
 }
 
 // 按需包（见文件头）。/ On-demand halves (see the file header).
@@ -117,6 +131,7 @@ const MORE_LOCALES: Record<string, Loader> = {
   ja: () => import('./ja.more.json'),
   th: () => import('./th.more.json'),
   vi: () => import('./vi.more.json'),
+  ar: () => import('./ar.more.json'),
 }
 // 员工包：admin.* / supportDesk.* 里只有管理后台、客服台用到的键（拆分方式见 i18n.test.ts）。
 // 只有 AdminPage / SupportDeskPage（lazyPage 的 { staff: true }）才拉，普通用户不再为它付费。
@@ -129,6 +144,7 @@ const STAFF_LOCALES: Record<string, Loader> = {
   ja: () => import('./staff/ja.json'),
   th: () => import('./staff/th.json'),
   vi: () => import('./staff/vi.json'),
+  ar: () => import('./staff/ar.json'),
 }
 // 新语言缺的键落到英文。以前为此连整份英文按需包一起下载；现在只下载构建时算出的
 // 「英文有、该语言没有」的键（scripts/locale-gap-plugin.mjs），并进 en 资源供逐键回退。
@@ -140,11 +156,13 @@ const GAP_LOCALES: Record<'more' | 'staff', Record<string, Loader>> = {
     ja: () => import('virtual:locale-gap/ja/more'),
     th: () => import('virtual:locale-gap/th/more'),
     vi: () => import('virtual:locale-gap/vi/more'),
+    ar: () => import('virtual:locale-gap/ar/more'),
   },
   staff: {
     ja: () => import('virtual:locale-gap/ja/staff'),
     th: () => import('virtual:locale-gap/th/staff'),
     vi: () => import('virtual:locale-gap/vi/staff'),
+    ar: () => import('virtual:locale-gap/ar/staff'),
   },
 }
 const loaded = new Set<string>()
@@ -240,7 +258,7 @@ export const i18nReady: Promise<unknown> = i18n
   },
   partialBundledLanguages: true,
   lng: saved,
-  fallbackLng: { ja: ['en'], th: ['en'], vi: ['en'], default: ['zh'] },
+  fallbackLng: { ja: ['en'], th: ['en'], vi: ['en'], ar: ['en'], default: ['zh'] },
   interpolation: { escapeValue: false },
   // 关掉命名空间分隔符。i18next 默认把 key 里的第一个 `:` 当成「命名空间:键名」
   // 的分隔，而本项目只有一个命名空间，却有带冒号的真实 key（页面访问统计里的

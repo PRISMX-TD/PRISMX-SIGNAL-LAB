@@ -133,6 +133,45 @@
     letter-spacing: -0.01em;
   }
 
+  /* 阿拉伯语（从右往左）下，数字自成一段、从左往右排：不然 +14.07 会显示成 14.07+、
+     -2.54% 会显示成 2.54%-（币安阿拉伯语版就有这个毛病）。只挂行内元素与单个格子，
+     不挂 dl / ul / table 这类容器（会把里面的版面翻回去）。块级的靠右对齐，跟周围从右往左
+     的文字一致；写了 text-align 的组件规则优先级更高，照它自己的。:where 把优先级压成 0。
+     In RTL, numbers form their own left-to-right run, otherwise +14.07 renders as 14.07+.
+     Inline elements and single cells only (not dl / ul / table containers, which would flip
+     their layout back). Block-level ones align right like the surrounding RTL text; any
+     component rule that sets text-align still wins. :where keeps specificity at zero. */
+  /*rtl:begin:ignore*/
+  :where([dir=rtl]) :where(span, b, i, em, small, strong, time, input, p, dd, dt, div, td, th, li, h1, h2, h3, h4).num {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  :where([dir=rtl]) :where(p, dd, dt, div, td, th, li, h1, h2, h3, h4).num {
+    text-align: right;
+  }
+  /* 邮箱、密码、手机号、网址、数字输入框：内容是拉丁字母和数字，从左往右输入，靠右对齐。
+     Email / password / phone / URL / number inputs hold Latin text: typed LTR, aligned right. */
+  :where([dir='rtl']) :where(input[type='email'], input[type='password'], input[type='tel'], input[type='url'], input[type='number'], input[inputmode='decimal'], input[inputmode='numeric']) {
+    direction: ltr;
+    text-align: right;
+  }
+  /* 阿拉伯语：表示「前进 / 后退 / 进入」的左右箭头水平翻转（导航、翻页、「查看全部 →」）。
+     按图标的路径挑，不靠类名：全站图标都是内联 SVG。图表回放里表示时间方向的箭头不在名单里——
+     图表时间轴永远从左往右。滑动下单的箭头另在 components-controls.css 里翻。
+     RTL: left/right arrows meaning forward / back / open flip horizontally. Picked by path since every
+     icon is inline SVG. Chart replay arrows (time direction) are left out: the chart stays LTR. */
+  :where([dir='rtl']) svg:has(> path[d='M9 18l6-6-6-6']),
+  :where([dir='rtl']) svg:has(> path[d='m9.5 6 6 6-6 6']),
+  :where([dir='rtl']) svg:has(> path[d='m14.5 6-6 6 6 6']),
+  :where([dir='rtl']) svg:has(> path[d='M9 6l6 6-6 6']),
+  :where([dir='rtl']) svg:has(> path[d='M5 12h14M13 6l6 6-6 6']),
+  :where([dir='rtl']) svg:has(> path[d='M5 12h13M13 6.5l5.5 5.5-5.5 5.5']),
+  :where([dir='rtl']) svg:has(> path[d='M6 3.5 10.5 8 6 12.5']),
+  :where([dir='rtl']) svg:has(> path[d='M1 1l4 4-4 4']) {
+    transform: scaleX(-1);
+  }
+  /*rtl:end:ignore*/
+
   /* 裸 <b> / <strong> 统一成 500（计划 030 追加）。Tailwind preflight 给的是 bolder，
      在 500 的正文里算出来是 700；中文落到微软雅黑这类只有 Regular / Bold 两档的系统
      字体，700 就是全粗，比周围按政策写 500 的文字重一大截（全站约 89 处不带类名的

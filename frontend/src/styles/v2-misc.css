@@ -603,9 +603,18 @@
 .dsh-au p, .dsh-au h1, .dsh-au h2 { text-wrap: pretty; }
 .dsh-au-g { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 var(--gap); }
 .dsh-au-s { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: max(700px, 100vh); min-height: max(700px, 100svh); overflow: hidden; background: #000; padding-top: env(safe-area-inset-top, 0px); }
+/* 阿拉伯语：登录页背景是一张 K 线插画（涨势朝右、标注贴在 K 线上），和走势图一样不翻；
+   登录框也留在右边，不去盖住涨势那一段，只让框里的文字从右往左排。
+   Arabic: the auth backdrop is a candle illustration (rising to the right, labels pinned to it) and
+   stays LTR like every chart; the card stays on the right so it does not cover the rise, and only
+   its contents run right to left. */
+[dir="rtl"] .dsh-au-st, [dir="rtl"] .dsh-au-m { direction: ltr; }
+[dir="rtl"] .dsh-au-c, [dir="rtl"] .dsh-au-h { direction: rtl; }
+/*rtl:begin:ignore*/
 .dsh-au-st { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .dsh-au-cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transition: opacity 0.4s; }
 .dsh-au-st > .dsh-au-g { position: relative; height: 100%; display: flex; align-items: flex-end; pointer-events: none; }
+/*rtl:end:ignore*/
 
 /* ───────── 顶上：左边回首页，右边换语言 / top: home on the left, language on the right ───────── */
 .dsh-au-top { display: flex; align-items: center; justify-content: space-between; height: 84px; flex: none; }
@@ -627,6 +636,7 @@
 .dsh-au-id b.dsh-ph { color: var(--ink-3); }
 .dsh-au-id span { display: block; margin-top: 6px; font-size: 15px; color: var(--ink-2); }
 
+/*rtl:begin:ignore*/
 /* 贴在立体 K 线上的两块字：品种和入场价接在入场线的右端，止盈在上沿的右端
    two labels pinned to the 3D candles: symbol + entry at the entry line's end, take-profit at the top edge */
 .dsh-au-bk { position: absolute; inset: 0; overflow: hidden; transition: opacity 0.4s; }
@@ -651,6 +661,8 @@
 .dsh-au-ckt { position: absolute; transform: translateX(-100%); display: flex; align-items: center; gap: 5px; margin-top: -29px; color: #d8d2ff; white-space: nowrap; }
 .dsh-au-ckt .dsh-i { width: 16px; height: 16px; }
 .dsh-au-ckp { position: absolute; right: 0; height: 26px; margin-top: -13px; padding: 0 10px 0 9px; border-radius: 7px 0 0 7px; background: #fff; font-size: 13px; font-weight: 500; line-height: 26px; color: #000; }
+
+/*rtl:end:ignore*/
 
 /* ───────── 登录框 / the card ───────── */
 .dsh-au-m { flex: 1; display: flex; align-items: center; justify-content: flex-end; padding-top: 4px; padding-bottom: 4px; outline: none; }

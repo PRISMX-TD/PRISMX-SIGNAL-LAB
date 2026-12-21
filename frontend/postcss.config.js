@@ -27,10 +27,32 @@ const calmMotion = () => ({
 })
 calmMotion.postcss = true
 
+
+// 阿拉伯语（右到左）：打包时另外生成一份 [dir="rtl"] 覆盖样式，原有样式一字不动，
+// 所以中英日泰越的版面不受影响；<html dir="rtl"> 时才生效。不该翻转的地方（K 线图、
+// 价格数字）在 CSS 里写 /* rtl:ignore */ 或 /* rtl:begin:ignore */ … /* rtl:end:ignore */。
+// Arabic (RTL): generate [dir="rtl"] override rules at build time; original rules stay
+// byte-identical, so LTR languages are untouched. Charts / prices opt out with rtl:ignore.
+// rtlcss 把前缀加在整个选择器前面；以 html / :root 开头的选择器（如 html.lq-calm …）要把
+// [dir="rtl"] 挂到 html 自己身上，不然永远匹配不到。
+// Selectors starting with html / :root need the attribute on html itself.
+const rtlRootFix = () => ({
+  postcssPlugin: 'rtl-root-fix',
+  Rule(r) {
+    if (!r.selector.includes('[dir="rtl"]')) return
+    r.selectors = r.selectors.map((s) =>
+      s.replace(/^\[dir="rtl"\]\s+html\b/, 'html[dir="rtl"]').replace(/^\[dir="rtl"\]\s+:root\b/, ':root[dir="rtl"]'),
+    )
+  },
+})
+rtlRootFix.postcss = true
+
 export default {
   plugins: [
     (await import('tailwindcss')).default(),
     calmMotion(),
+    (await import('postcss-rtlcss')).default({ mode: 'override', rtlPrefix: '[dir="rtl"]', ltrPrefix: '[dir="ltr"]' }),
+    rtlRootFix(),
     (await import('autoprefixer')).default(),
   ],
 }
