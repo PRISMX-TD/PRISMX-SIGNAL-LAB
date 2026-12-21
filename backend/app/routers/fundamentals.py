@@ -27,7 +27,9 @@ admin_router = APIRouter(prefix="/admin/fundamentals", tags=["admin"], dependenc
 
 
 def _can_view(user: User, db: Session) -> bool:
-    return user.role == "admin" or service.get_settings(db)["public"]
+    # 2.0 起对所有登录用户开放（用户要求，2026-12-21）；fundamentals.public 开关留着但不再挡人。
+    # Open to every signed-in user from 2.0 (user request, 2026-12-21); the public switch is kept but no longer gates.
+    return True
 
 
 def _guard(user: User, db: Session) -> None:

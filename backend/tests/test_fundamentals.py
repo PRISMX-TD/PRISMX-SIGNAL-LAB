@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 
 from app.models import Candle, EconRelease
 from app.routers import fundamentals as router
@@ -117,15 +116,12 @@ def test_cot_crowding_and_geo_heat_and_gsr():
 
 # ---- 权限 / access ----
 
-def test_hidden_from_users_until_public(db_session):
+def test_open_to_all_signed_in_users(db_session):
+    # 2.0 起不再按 public 开关挡人 / from 2.0 the public switch no longer gates
     user, admin = SimpleNamespace(role="user"), SimpleNamespace(role="admin")
-    with pytest.raises(HTTPException) as exc:
-        router._guard(user, db_session)
-    assert exc.value.status_code == 404
-    router._guard(admin, db_session)                     # 管理员可以 / admins can
-    service.save_settings(db_session, {"public": True})
-    db_session.commit()
-    router._guard(user, db_session)                      # 打开开关后普通用户也可以 / open after launch
+    assert service.get_settings(db_session) == {"public": False}
+    router._guard(user, db_session)
+    router._guard(admin, db_session)
 
 
 def test_settings_ignore_junk(db_session):
@@ -187,8 +183,11 @@ def test_get_endpoint_admin_computes_on_first_open(db_session, monkeypatch, mem_
     monkeypatch.setattr(router, "run_in_threadpool", inline)
     out = asyncio.run(router.get_fundamentals(SimpleNamespace(role="admin"), db_session))
     assert out["ready"] is True and out["public"] is False
-    with pytest.raises(HTTPException):
-        asyncio.run(router.get_fundamentals(SimpleNamespace(role="user"), db_session))
+    # 2026-12-21 起对所有登录用户开放：普通用户也能打开，只是不会替大家当场算（还没算好时 ready 为假）
+    # open to every signed-in user since 2026-12-21: a user gets in but never triggers the first compute
+    monkeypatch.setattr(service, "latest", lambda: None)
+    out = asyncio.run(router.get_fundamentals(SimpleNamespace(role="user"), db_session))
+    assert out["ready"] is False
 
 
 # ---- 免费数据源的解析 / source parsing (2026-12-10: CFTC zips, GDELT raw files) ----

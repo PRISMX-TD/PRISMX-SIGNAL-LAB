@@ -25,6 +25,7 @@ from app.schemas import (
     ModifyPendingRequest,
     CloseAllOut,
     CloseAllRequest,
+    CloseBatchRequest,
     ClosePositionRequest,
     ModifyPositionRequest,
     OrderOut,
@@ -1579,6 +1580,30 @@ def close_all_positions(
     execution runs off-request and results arrive over the existing pushes, with
     a single summary push once the whole batch resolves.
     """
+    return _close_scope(req, background, user, db, None)
+
+
+@router.post("/close-batch", response_model=CloseAllOut)
+@limiter.limit(settings.RATE_LIMIT_ORDER)
+def close_batch_positions(
+    request: Request,
+    req: CloseBatchRequest,
+    background: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """批量平仓（只平盈利 / 亏损 / 买单 / 卖单 / 某个品种）：和一键平仓同一条路，只平 req.tickets。
+
+    仓位仍取自后端自己的快照，传来的票号只用来挑；快照里没有的票号直接忽略。
+    Same path as close-all, limited to req.tickets. Positions still come from the
+    backend's own snapshot; the tickets only select, and unknown ones are ignored.
+    """
+    return _close_scope(req, background, user, db, set(req.tickets))
+
+
+def _close_scope(req, background, user: User, db: Session, only: set[int] | None):
+    """一键平仓 / 批量平仓共用的主体；only 为 None 表示范围内全部。
+    Shared body of close-all and close-batch; only=None means everything in scope."""
     # 校验目标账号归属，防止越权操控他人/不存在账号 / verify account ownership
     _assert_account_owned(db, user.id, req.mt5Login)
 
@@ -1602,6 +1627,15 @@ def close_all_positions(
         positions = close_all.drop_unverified_gateway_rows(
             positions, by_source, gw_logins, req.mt5Login,
         )
+    if only is not None:
+        # 只留下要平的那几张票 / keep just the requested tickets
+        def _tk(p) -> int:
+            try:
+                return int(p.get("ticket") or 0)
+            except (TypeError, ValueError):
+                return 0
+
+        positions = [p for p in positions if _tk(p) in only]
     batch, created, skipped = close_all.queue(
         db, user.id, req.clientOrderId, req.mt5Login, positions
     )

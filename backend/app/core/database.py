@@ -476,7 +476,11 @@ def _hash_legacy_api_tokens() -> None:
 #          同 rev 59：无 ADD COLUMN、无回填；+1 只为让老库走一次完整迁移。
 #          rev 60 — weekly digest AI comments: new table persona_week_comments via create_all
 #          (one row per user and week). No ADD COLUMN, no backfill.
-CURRENT_SCHEMA_REV = 60
+# rev 61 — 手动策略（2026-12-21）：新表 manual_strategies、manual_strategy_tags（create_all 建表）。
+#          同 rev 60：无 ADD COLUMN、无回填；+1 只为让老库走一次完整迁移。
+#          rev 61 — manual strategies: new tables manual_strategies, manual_strategy_tags via create_all.
+#          No ADD COLUMN, no backfill.
+CURRENT_SCHEMA_REV = 61
 
 _SCHEMA_REV_KEY = "schema_rev"
 

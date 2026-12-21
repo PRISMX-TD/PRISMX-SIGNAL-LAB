@@ -373,6 +373,59 @@ def test_endpoint_double_tap_is_accepted_not_an_error(db_session, monkeypatch):
     assert db_session.query(Order).count() == 1
 
 
+# ---------- 批量平仓（只平挑出来的几张）/ close-batch ----------
+
+def _call_batch(db, monkeypatch, positions, tickets, login=None, cid="co_b1"):
+    from app.core import rate_limit
+    import app.routers.orders as orders
+    from app.services.connection_manager import manager
+
+    monkeypatch.setattr(rate_limit.limiter, "enabled", False)
+    monkeypatch.setattr(manager, "get_positions_shared", lambda _uid: positions)
+
+    class _Bg:
+        def __init__(self):
+            self.tasks = []
+
+        def add_task(self, fn, *a, **kw):
+            self.tasks.append((fn, a, kw))
+
+    return orders.close_batch_positions(
+        request=None,
+        req=orders.CloseBatchRequest(clientOrderId=cid, mt5Login=login, tickets=tickets),
+        background=_Bg(),
+        user=db.get(User, "u1"),
+        db=db,
+    )
+
+
+def test_batch_closes_only_the_listed_tickets(db_session, monkeypatch):
+    _user(db_session)
+    out = _call_batch(db_session, monkeypatch, [_pos(1001), _pos(1002), _pos(1003)], [1001, 1003])
+
+    assert (out.requested, out.queued, out.skipped) == (2, 2, 0)
+    assert sorted(o.ticket for o in db_session.query(Order).all()) == [1001, 1003]
+
+
+def test_batch_ignores_tickets_the_snapshot_does_not_have(db_session, monkeypatch):
+    """票号只用来挑：快照里没有的（别人的、已经平掉的）一张也不会排。"""
+    from fastapi import HTTPException
+
+    _user(db_session)
+    with pytest.raises(HTTPException) as e:
+        _call_batch(db_session, monkeypatch, [_pos(1001)], [4242])
+    assert e.value.status_code == 400
+    assert db_session.query(Order).count() == 0
+
+
+def test_batch_needs_at_least_one_ticket():
+    import app.routers.orders as orders
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        orders.CloseBatchRequest(clientOrderId="co_b2", tickets=[])
+
+
 # ---------- 网关平仓并行执行 / gateway closes run in parallel ----------
 
 def test_gateway_batch_closes_run_in_parallel(tmp_path, monkeypatch):

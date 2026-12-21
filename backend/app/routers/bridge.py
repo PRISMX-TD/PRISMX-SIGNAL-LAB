@@ -1901,6 +1901,7 @@ class BridgePositionRow(_BridgeRow):
     stopLoss: FiniteNumber | None = None
     takeProfit: FiniteNumber | None = None
     login: NumericId | None = None
+    swap: FiniteNumber | None = None
 
 
 class BridgePendingOrderRow(_BridgeRow):
