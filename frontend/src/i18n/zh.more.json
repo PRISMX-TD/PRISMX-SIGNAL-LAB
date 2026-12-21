@@ -72,7 +72,7 @@
       "heading": "多周期趋势",
       "bull": "看多",
       "bear": "看空",
-      "neutral": "观望",
+      "neutral": "中性",
       "adviceBull": "多周期趋势一致向上，整体看多。",
       "adviceBear": "多周期趋势一致向下，整体看空。",
       "adviceNeutral": "各周期方向分歧，趋势暂不明朗。",
@@ -1057,8 +1057,8 @@
       }
     },
     "lines": {
-      "bid": "买",
-      "ask": "卖",
+      "bid": "卖",
+      "ask": "买",
       "high": "高",
       "low": "低",
       "prev": "昨收"

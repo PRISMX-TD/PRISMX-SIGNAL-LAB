@@ -97,7 +97,7 @@
     "sh1Desc": "Real strategy signals from TradingView, with entry, stop, target, risk-reward and a live expiry. Beginners follow them as written; professionals build their own strategies in the condition editor and backtest on real history.",
     "sh2Pain": "02 · One-tap execution",
     "sh2Title": "Slide to confirm, straight to your own MT5",
-    "sh2Desc": "Partner-broker accounts connect with login and password, nothing to install. Orders leave with stop and target attached; Smart risk moves the stop to breakeven, trails the market and scales out while you sleep.",
+    "sh2Desc": "Partner-broker accounts connect with login and password, nothing to install. Orders leave with stop and target attached; Smart risk moves the stop to break-even, trails the market and scales out while you sleep.",
     "sh3Pain": "03 · Deep trade analytics",
     "sh3Title": "Wins and losses, all on the record",
     "sh3Desc": "Every close is verified against a real platform order before it counts, and losses render at the same size as wins. Account win rate sits beside the combined win rate. These numbers are the raw material of rank and badges.",
@@ -110,7 +110,7 @@
     "scrEntry": "Entry",
     "scrSl": "Stop",
     "scrTp": "Target",
-    "scrRr": "Risk : Reward",
+    "scrRr": "R:R",
     "scrTtl": "Expires in 08:45",
     "scrOrderTitle": "Confirm order · XAUUSD",
     "scrDir": "Direction",
@@ -284,7 +284,7 @@
     "body": "An administrator has disabled your account, so none of the platform is available for now.",
     "reasonLabel": "Reason",
     "contact": "If you believe this is a mistake, or want to know how to get access back, contact support through one of the channels below and include your registered email address.",
-    "logout": "Sign out"
+    "logout": "Log out"
   },
   "strategy": {
     "ind": {
@@ -465,7 +465,7 @@
           "p": [
             "Account data: your email address; when signing in with Google, also the account identifier and email-verification status Google returns. Passwords are stored as an irreversible hash — we cannot read your original password.",
             "MT5 connection data: the login number, broker server name, account name, currency, balance, equity, leverage and symbol suffix reported by the bridge app, plus its online heartbeat time.",
-            "Trading records: the place / close / modify instructions you send through the platform and their receipts; and the real closing-deal records for platform-opened positions reported by the bridge (time, symbol, side, volume, fill price, P&L).",
+            "Trading records: the place / close / modify instructions you send through the platform and their receipts; and the real closing-deal records for platform-opened positions reported by the bridge (time, symbol, side, volume, fill price, P/L).",
             "Usage statistics: page-view counts and dwell time (aggregated per page-and-hour, containing no user identity), plus a per-day dedup marker for \"this user opened this page on this day\" (day granularity only — no timestamp, no duration).",
             "Technical data: your push subscription endpoint (when notifications are on) and the bridge app version; request IP addresses are used for rate limiting and failed-login lockout; for account security and statistics we also record login IPs and the approximate location estimated from them (country / province / city). We do not build profiles."
           ]
@@ -473,7 +473,7 @@
         {
           "h": "What we don't collect",
           "p": [
-            "In bridge mode we never obtain your MT5 trading account password — the bridge app reads terminals you have already logged into on your own computer. In direct mode, the MT5 main password you enter when binding is passed over an encrypted channel to the broker gateway for a one-time verification only; we do not store it.",
+            "In bridge mode we never obtain your MT5 trading account password — the bridge app reads terminals you have already logged into on your own computer. In direct mode, the MT5 master password you enter when binding is passed over an encrypted channel to the broker gateway for a one-time verification only; we do not store it.",
             "We never touch or custody any of your funds.",
             "We do not collect identity documents, bank card numbers or postal addresses. Crypto payments are handled by NOWPayments; we retain only the payment id, amount, currency and status.",
             "We do not sell your personal data. Your browser's local storage holds only your login token and interface preferences (language, chart settings, selected tab)."
@@ -575,7 +575,7 @@
           "h": "Risks inherent to the execution path",
           "p": [
             "An instruction does not fill in your browser. It goes first to our servers, then reaches the broker's matching engine either through the partner-broker gateway or through the bridge app running on your own machine. A break anywhere along that path delays the instruction or stops it executing.",
-            "The gateway route needs nothing installed on your machine, but it depends on three parties being available at once: our platform, the gateway, and your broker's servers. While any of them is under maintenance, failing or unreachable, opening, closing and modifying positions can all fail or be delayed. Note also that changing your MT5 main password at the broker voids the existing binding and you must bind again — until you do, nothing the server sends to that account takes effect, automated position management included.",
+            "The gateway route needs nothing installed on your machine, but it depends on three parties being available at once: our platform, the gateway, and your broker's servers. While any of them is under maintenance, failing or unreachable, opening, closing and modifying positions can all fail or be delayed. Note also that changing your MT5 master password at the broker voids the existing binding and you must bind again — until you do, nothing the server sends to that account takes effect, automated position management included.",
             "The bridge route depends on your own computer instead: if the bridge is offline, your computer is disconnected or powered off, or MT5 is not logged in or has algorithmic trading disabled, the instruction cannot execute.",
             "Either way, several network hops sit between your click and the broker's matching engine. This usually takes under a second, but congestion, violent price moves or a queue on the broker's side make it longer; a market order fills at the price prevailing when it reaches the broker, which may differ from the price you saw when you clicked. A gateway order may additionally wait to be matched at the broker for up to a minute — the interface not updating immediately does not mean nothing filled, so do not re-place the order.",
             "Any instruction still unexecuted after 5 minutes is voided automatically, so a stale instruction can never fill later at an outdated price — but this also means an order you believe you placed may not have filled. Always treat the receipt on the orders page as the truth.",
@@ -648,17 +648,17 @@
       "evergreen": {
         "name": "Evergreen",
         "tiers": {
-          "1": "3 consecutive months with positive live P&L",
-          "2": "6 consecutive months with positive live P&L",
-          "3": "12 consecutive months with positive live P&L"
+          "1": "3 consecutive months with positive live P/L",
+          "2": "6 consecutive months with positive live P/L",
+          "3": "12 consecutive months with positive live P/L"
         }
       },
       "winning_hand": {
         "name": "Winning Hand",
         "tiers": {
-          "1": "100 winning trades on one account, ≥20 lots, with positive total P&L",
-          "2": "500 trades on one account, ≥100 lots, win rate >60%, with positive P&L",
-          "3": "Trailing-year average profit factor ≥2, ≥100 trades, with positive P&L"
+          "1": "100 winning trades on one account, ≥20 lots, with positive total P/L",
+          "2": "500 trades on one account, ≥100 lots, win rate >60%, with positive P/L",
+          "3": "Trailing-year avg win ≥2× avg loss, ≥100 trades, with positive P/L"
         }
       },
       "veteran": {
@@ -733,7 +733,7 @@
   "leaderboard": {
     "title": "Leaderboard",
     "boards": {
-      "return_pct": "Return Board"
+      "return_pct": "Return board"
     },
     "periods": {
       "week": "Weekly"
@@ -1151,7 +1151,7 @@
       "customGo": "Show this period",
       "from": "From",
       "to": "To",
-      "netSpan": "Net P&L {{a}} – {{b}}",
+      "netSpan": "Net P/L {{a}} – {{b}}",
       "q": {
         "thisMonth": "This month",
         "lastMonth": "Last month",
@@ -1163,7 +1163,7 @@
       "losses": "Losses",
       "total": "{{n}} trades",
       "winRate": "Win rate",
-      "pf": "Win/loss ratio",
+      "pf": "Payoff ratio",
       "avgWin": "Average win",
       "avgLoss": "Average loss",
       "medHold": "Median hold",
@@ -1229,7 +1229,7 @@
       "evTr": "Trailing",
       "evSl": "Stopped out",
       "evTrOut": "Trailed out",
-      "evBeOut": "Out at entry",
+      "evBeOut": "Out at break-even",
       "evTp": "Target",
       "withRules": "With these rules",
       "noRules": "With no rules",
@@ -1299,7 +1299,7 @@
       "alFired": "Limit reached; you were alerted once today",
       "alOff": "Alert is off",
       "alOn": "On: you'll be alerted when today's loss hits {{v}}",
-      "alNote": "Today's closed P&L plus the floating P&L of open positions. When it's reached you get one notification: no orders are blocked or closed. Once a day.",
+      "alNote": "Today's closed P/L plus the floating P/L of open positions. When it's reached you get one notification: no orders are blocked or closed. Once a day.",
       "allFour": "All four met; at this pace you'll become it on the 1st",
       "annualNote": "All of {{y}}, month by month.",
       "archived": "Archived. ",
@@ -1318,12 +1318,12 @@
       "brLeak": "Most of the money came from “{{a}}”; “{{b}}” is leaking {{v}}.",
       "calMeta": "Dates in UTC",
       "change": "Change",
-      "curveAria": "Cumulative net P&L for {{m}}",
+      "curveAria": "Cumulative net P/L for {{m}}",
       "dd": "Drawdown {{v}}",
       "disc": "Discipline",
       "discMeta": "How long unbroken",
       "discNone": "Nothing to count yet",
-      "emptyHint": "Once you close your first trade, monthly P&L, win rate and habits start here.",
+      "emptyHint": "Once you close your first trade, monthly P/L, win rate and habits start here.",
       "emptyT": "No live trades to count yet",
       "fewPts": "Too few trades to draw a curve",
       "full": "No previous month to compare",
@@ -1332,7 +1332,7 @@
       "justRef": "Just a reference, not a ranking",
       "lots": "lots",
       "months": "Months",
-      "netOf": "{{m}} net P&L · USD",
+      "netOf": "{{m}} net P/L · USD",
       "none": "None",
       "note": "Counts only orders placed on the platform from your live accounts, closed trades only; dates in UTC.",
       "ofWin": "{{n}}× winners",
@@ -1381,7 +1381,7 @@
         "6": "Su"
       },
       "wkAi": "AI recap of last week",
-      "wkAria": "Net P&L for each day this week; grey lines are the same day last week",
+      "wkAria": "Net P/L for each day this week; grey lines are the same day last week",
       "x": "{{n}}×",
       "daysLeft": "{{n}} days left"
     },
@@ -1418,7 +1418,7 @@
     "armCancel": "Tap again to cancel",
     "armCloseAll": "Tap again to close {{n}} trades",
     "bulk": {
-      "more": "More close",
+      "more": "Bulk close",
       "title": "Close by group",
       "win": "Close winners",
       "loss": "Close losers",
@@ -1742,7 +1742,7 @@
       "nickPh": "2 to 20 characters",
       "nickHint": "Shown on leaderboards and your public profile. You can change it later in Account.",
       "goOn": "Continue",
-      "signOut": "Sign out and switch account"
+      "signOut": "Log out and switch account"
     },
     "pub": {
       "hm": {
@@ -1791,7 +1791,7 @@
         "en": "Entry",
         "sl": "Stop",
         "tp": "Target",
-        "rr": "Risk : reward",
+        "rr": "R:R",
         "left": "left",
         "strat": "Rattlesnake",
         "ago": "just now",
@@ -1802,7 +1802,7 @@
         "sent": "Filled",
         "acc": "Make Capital · Live",
         "open": "Open",
-        "float": "Open profit",
+        "float": "Floating P/L",
         "be": "Move to break-even",
         "trail": "Trail the price",
         "closed": "Closed",
@@ -2039,7 +2039,7 @@
             "sub": "Pro candlesticks and drawing tools. Trade straight from the chart."
           },
           "orders": {
-            "title": "Sign up to unlock order receipts",
+            "title": "Sign up to unlock trading",
             "sub": "Connect your MT5 and see positions, pending orders and fills in real time."
           },
           "growth": {
@@ -2073,7 +2073,7 @@
           "sub": "This is the real live board. Sign up and every button here works."
         },
         "perkPro1": "Live signals: entry / SL / TP in full",
-        "perkPro2": "Connect MT5, swipe to place in one tap",
+        "perkPro2": "Connect MT5 and slide to confirm orders",
         "perkPro3": "Instant alerts on new signals",
         "perkFree1": "Delayed signals: full prices and results after expiry",
         "perkFree2": "Charts, with manual trading on 1 MT5 account",
@@ -2082,7 +2082,7 @@
         "offerInvite": "Sign up via this link for {{days}} days of PRO",
         "ctaPro": "Sign up free & unlock PRO",
         "ctaNote": "No credit card · 30-second sign-up",
-        "login": "Have an account? Log in"
+        "login": "Have an account? Sign in"
       },
       "foot": {
         "label": "Footer",
@@ -2165,7 +2165,7 @@
       "pwD": "After a change, other devices must sign in again",
       "pwGoogle": "Not set yet. Set one to also sign in with email and password",
       "setPw": "Set password",
-      "allBtn": "Log out all",
+      "allBtn": "Log out everywhere",
       "allD": "Think someone is using your account? Tap here. This device signs out too"
     },
     "pw": {
@@ -2193,7 +2193,7 @@
       "t": "Log out of every device?",
       "l1": "Every device must sign in again",
       "l1d": "Including this one",
-      "l2": "MT5 accounts and Smart Risk keep running",
+      "l2": "MT5 accounts and Smart risk keep running",
       "l2d": "Positions, stop loss and take profit are untouched",
       "pwHint": "Think someone knows your password? Signing out isn't enough; they can sign in again.",
       "pwBtn": "Change password"
@@ -2226,7 +2226,7 @@
       "ruleCats": "Only signals from <b>{{cats}}</b>, any symbol.",
       "ruleSyms": "Only <b>{{syms}}</b> signals, from any strategy.",
       "ownD": "Every strategy of yours that is enabled, regardless of the symbols above",
-      "always": "<b>These always push:</b> fills and rejections, Smart Risk actions, account disconnects or re-verification, chart alerts, daily loss alerts, badges, announcements, trading reports and the lucky wheel.",
+      "always": "<b>These always push:</b> fills and rejections, Smart risk actions, account disconnects or re-verification, chart alerts, daily loss alerts, badges, announcements, trading reports and the lucky wheel.",
       "test": "Try one",
       "testT": "Try a notification",
       "whyT": "Why nothing arrives",
@@ -2282,7 +2282,7 @@
       "whereQ": "Not sure where to find them?",
       "whereBtn": "Show me",
       "deadT": "The MT5 password changed, so the connection stopped",
-      "deadD": "Automated orders and Smart Risk have stopped. Enter the new master password once to restore it.",
+      "deadD": "Automated orders and Smart risk have stopped. Enter the new master password once to restore it.",
       "newPw": "New master password",
       "newPwAria": "New master password for {{login}}",
       "reconnect": "Reconnect",
@@ -2317,7 +2317,7 @@
       "unAria": "Unbind {{login}}",
       "u1": "Positions stay in MT5",
       "u1d": "Nothing is closed; stop loss and take profit stay",
-      "u2": "Automated orders and Smart Risk stop managing it",
+      "u2": "Automated orders and Smart risk stop managing it",
       "u2d": "Trailing stops and break-even stop too",
       "u3": "Leaderboards and competitions stop updating",
       "u3d": "Results so far are kept",
@@ -2401,7 +2401,7 @@
         "copy": "Copy",
         "mark": "Add Bookmark",
         "find": "Find on Page",
-        "pushT": "Buy signal on gold",
+        "pushT": "Bullish signal on gold",
         "pushD": "Entry 4,128.40, stop 4,119.80",
         "now": "now"
       }
@@ -2451,7 +2451,7 @@
       "lastFrom": "{{who}}: {{text}}"
     },
     "bye": {
-      "t": "Sign out?",
+      "t": "Log out?",
       "d": "You'll need your email and password to get back in. Your accounts, strategies and records stay as they are."
     }
   },
@@ -2570,7 +2570,7 @@
       "hiddenSub": "Only admins can see this page right now",
       "errTitle": "Fundamentals can't be loaded right now",
       "firstTitle": "Running the first calculation",
-      "axisAria": "Each symbol's bias, from bearish to bullish",
+      "axisAria": "Each symbol's bias, from strongly bearish to strongly bullish",
       "howHead": "How to read it",
       "srcHead": "Data sources",
       "noScore": "no fundamental score yet",
@@ -2919,7 +2919,7 @@
     "riskInfo": "Lose at most {{pct}}% of equity ({{amt}}); lots are sized from the stop distance",
     "hitSl": "At stop loss",
     "hitTp": "At take profit",
-    "rr": "Risk : reward",
+    "rr": "R:R",
     "margin": "Est. margin",
     "noCap": "Unlimited",
     "swipe": "Slide to confirm · {{side}} {{lots}} lots",
@@ -2931,7 +2931,7 @@
       "fixSl": "Fix the stop loss first",
       "fixTp": "Fix the take profit first",
       "needSl": "Set a stop loss to size by risk",
-      "belowMin": "Sized below the minimum lot",
+      "belowMin": "Calculated size is below the minimum lot",
       "needLots": "Enter a lot size first"
     }
   },
@@ -2955,7 +2955,7 @@
     "searchClose": "Close search",
     "searchNone": "Nothing found for “{{q}}”",
     "current": "Current",
-    "noSig": "{{sym}} has no executable signal right now",
+    "noSig": "{{sym}} has no actionable signal right now",
     "close": "Dismiss signal bar"
   },
   "signals": {
@@ -2964,7 +2964,7 @@
       "EURUSD": "EUR/USD",
       "GBPUSD": "GBP/USD",
       "XAGUSD": "Silver",
-      "WTI": "Crude Oil",
+      "WTI": "Crude oil",
       "BTCUSD": "Bitcoin",
       "USDJPY": "USD/JPY",
       "ETHUSD": "Ethereum",
