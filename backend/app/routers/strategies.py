@@ -434,7 +434,10 @@ def list_all_performance(db: Session = Depends(get_db), user: User = Depends(get
 @router.get("", response_model=dict)
 def list_strategies(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     rows = db.query(UserStrategy).filter(UserStrategy.user_id == user.id).order_by(UserStrategy.created_at.asc()).all()
-    return {"strategies": [_to_out(s) for s in rows]}
+    # maxStrategies：每人最多几个策略（后台可改），前端一打开就能显示「已建 / 上限」，不用等保存被拒才知道
+    # maxStrategies: the per-user cap (admin-set), so the page can show "count / cap" before a create is refused
+    cfg = get_strategy_settings(db)
+    return {"strategies": [_to_out(s) for s in rows], "maxStrategies": int(cfg["max_strategies_per_user"])}
 
 
 @router.post("", response_model=StrategyOut)

@@ -299,8 +299,9 @@ export default function StrategiesPage() {
   // free user means the switch is off, a 403 means PRO only. The page fetches it anyway; until known, PRO-only as before.
   const [openToAll, setOpenToAll] = useState<boolean | null>(null)
   const canUse = isPro || openToAll === true
-  // 每人策略数上限：只能从保存被拒的原文里认出来（见 utils/strategyLimit），认出来之后一开头就显示、满了就拦
-  // The per-user cap is only learnable from a create refusal (utils/strategyLimit); once known it shows up front and blocks
+  // 每人策略数上限：策略列表直接带（maxStrategies）。老后端不带时，退回从保存被拒的原文里认（见 utils/strategyLimit）
+  // The per-user cap comes with the strategy list (maxStrategies); an older backend without it falls back to learning
+  // it from a create refusal (utils/strategyLimit)
   const [limit, setLimit] = useState<number | null>(() => readStrategyLimit(user?.id))
   useEffect(() => { setLimit(readStrategyLimit(user?.id)) }, [user?.id])
   const onCreateError = (raw: string) => { if (learnStrategyLimit(user?.id, raw)) setLimit(readStrategyLimit(user?.id)) }
@@ -317,6 +318,7 @@ export default function StrategiesPage() {
       .list()
       .then((r) => {
         setStrategies(r.strategies)
+        if (typeof r.maxStrategies === 'number' && r.maxStrategies > 0) setLimit(r.maxStrategies)
         setListError(null)
       })
       .catch((e) => {

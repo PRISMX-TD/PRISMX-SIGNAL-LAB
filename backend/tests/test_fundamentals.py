@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 
 from app.models import Candle, EconRelease
 from app.routers import fundamentals as router
@@ -184,8 +183,11 @@ def test_get_endpoint_admin_computes_on_first_open(db_session, monkeypatch, mem_
     monkeypatch.setattr(router, "run_in_threadpool", inline)
     out = asyncio.run(router.get_fundamentals(SimpleNamespace(role="admin"), db_session))
     assert out["ready"] is True and out["public"] is False
-    with pytest.raises(HTTPException):
-        asyncio.run(router.get_fundamentals(SimpleNamespace(role="user"), db_session))
+    # 2026-12-21 起对所有登录用户开放：普通用户也能打开，只是不会替大家当场算（还没算好时 ready 为假）
+    # open to every signed-in user since 2026-12-21: a user gets in but never triggers the first compute
+    monkeypatch.setattr(service, "latest", lambda: None)
+    out = asyncio.run(router.get_fundamentals(SimpleNamespace(role="user"), db_session))
+    assert out["ready"] is False
 
 
 # ---- 免费数据源的解析 / source parsing (2026-12-10: CFTC zips, GDELT raw files) ----

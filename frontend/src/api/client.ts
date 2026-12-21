@@ -1061,7 +1061,8 @@ export const strategyApi = {
   // indicator picker and param forms entirely; the frontend keeps no copy, since
   // two copies mean adding a usage takes two edits.
   usages: () => request<UsageCatalog>('/strategies/usages'),
-  list: () => request<{ strategies: UserStrategy[] }>('/strategies'),
+  // maxStrategies: per-user cap; absent on a backend older than 2026-12-21
+  list: () => request<{ strategies: UserStrategy[]; maxStrategies?: number }>('/strategies'),
   // 不传参即查"当前有报价的全部品种 × 六档周期"。回测之前调用，用来显示实际
   // 可用范围并把未接入品种置灰。
   // With no arguments this covers every currently quoted symbol across all six
