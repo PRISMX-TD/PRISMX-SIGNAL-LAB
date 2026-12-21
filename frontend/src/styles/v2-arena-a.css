@@ -503,11 +503,11 @@
 /* ═════════ 手机 / phones ═════════ */
 @media (max-width: 767px) {
   .dsh-ah { --ar-xpad: 16px; }
-  .dsh-ah-h1 { position: static; width: auto; height: auto; margin: 0; padding: 6px 0 14px; overflow: visible; clip: auto; white-space: normal; font-size: 34px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
+  /* 12-21：手机上不再显示「竞技场」大标题（留给读屏）/ phones: no visible page title, kept for screen readers */
   .dsh-ah-bar { position: relative; flex-direction: column; align-items: stretch; gap: 10px; padding: 0 0 12px; }
   .dsh-ah-bar > .dsh-sgm { display: flex; }
   .dsh-ah-bar > .dsh-sgm button { flex: 1 0 auto; min-width: 0; padding: 0 10px; }
-  .dsh-ah-tools { position: absolute; right: 0; top: -50px; margin: 0; }
+  .dsh-ah-tools { margin: 0; }
   /* 拿起来看 / the dialog */
   .dsh-xv3-gl { min-height: 330px; }
   .dsh-xv3-i { padding: 18px 16px 18px; }
@@ -647,4 +647,14 @@ html.lq-calm .dsh-lf-bar { transition: none; }
 /* 手机排行榜（12-21）：本期名单排在「我的名次」卡前面——先看榜上是谁，再看自己 / phone: the roster comes before my-rank card */
 @media (max-width: 767px) {
   .dsh-lf-main > .dsh-lf-race { order: -1; }
+}
+
+/* 12-21：手机上「查看我的公开主页」不再单独占一行，收进等级那一行的右边 / phones: the public-profile link joins the level row */
+.dsh-xd-kr { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dsh-xd-me { display: none; }
+@media (max-width: 767px) {
+  .dsh-xd-me { display: inline-flex; align-items: center; gap: 2px; flex: none; height: 28px; margin: -6px -4px -6px 0; padding: 0 4px 0 10px; border-radius: 999px; font-size: 12.5px; color: var(--ink-2); text-decoration: none; transition: color 0.15s, background 0.15s; }
+  .dsh-xd-me:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+  .dsh-xd-me svg { width: 14px; height: 14px; }
+  .dsh-ah-tools:has(> .dsh-ah-me:only-child) { display: none; }
 }

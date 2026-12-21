@@ -2349,6 +2349,7 @@
   "ar2a": {
     "you": "Bạn",
     "viewMine": "Xem hồ sơ công khai của tôi",
+    "viewMineShort": "Trang công khai",
     "lv": {
       "k": "Cấp {{n}} / {{max}}",
       "gap": "Còn {{n}} mục nữa để lên {{title}}",

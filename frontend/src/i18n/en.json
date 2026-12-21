@@ -2580,6 +2580,7 @@
   "ar2a": {
     "you": "You",
     "viewMine": "View my public profile",
+    "viewMineShort": "Public profile",
     "lv": {
       "k": "Level {{n}} / {{max}}",
       "gap": "{{n}} more to reach {{title}}",

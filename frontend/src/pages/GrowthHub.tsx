@@ -51,7 +51,7 @@ const TABS: { key: GrowthTab; to: string; labelKey: string; flag: 'gamificationV
 // 「查看我的公开主页」要 publicId，登录态里没有，只在等级勋章页取一次；关了公开主页（退出榜单）就不给入口。
 // The public-profile link needs publicId, which the auth store lacks: fetched on the badges tab only,
 // and hidden when the user opted out of the public profile.
-function useMyProfileId(on: boolean): string | null {
+export function useMyProfileId(on: boolean): string | null {
   const [id, setId] = useState<string | null>(null)
   useEffect(() => {
     if (!on) return
@@ -99,7 +99,7 @@ export default function GrowthHub({ tab, children }: { tab: GrowthTab; children:
         {/* 这一页的次要动作 / the page's secondary actions */}
         <div className="dsh-ah-tools" id="dsh-ar-tools">
           {profileId && (
-            <Link className="dsh-tbtn dsh-sm" to={`/u/${encodeURIComponent(profileId)}`}>{t('ar2a.viewMine')}</Link>
+            <Link className="dsh-tbtn dsh-sm dsh-ah-me" to={`/u/${encodeURIComponent(profileId)}`}>{t('ar2a.viewMine')}</Link>
           )}
         </div>
       </div>

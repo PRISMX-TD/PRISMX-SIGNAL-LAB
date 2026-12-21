@@ -2580,6 +2580,7 @@
   "ar2a": {
     "you": "你",
     "viewMine": "查看我的公开主页",
+    "viewMineShort": "公开主页",
     "lv": {
       "k": "等级 {{n}} / {{max}}",
       "gap": "再完成 {{n}} 项，升为{{title}}",

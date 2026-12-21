@@ -10,6 +10,8 @@
 // then the full badge wall. Data, equipping and the mint animation stay in AchievementsPage.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { useMyProfileId } from '../../pages/GrowthHub'
 import type { TFunction } from 'i18next'
 import type { GamificationBadge, GamificationMe, GamificationTask } from '../../api/types'
 import { fmtDay, fmtOwnerPct, parseTime } from '../../api/utils'
@@ -115,6 +117,7 @@ function Level({ me, viewLevel, setViewLevel }: {
   const [winFrom, setWinFrom] = useState<HTMLElement | null>(null)
   // 进来时、换关卡时大数字从 0 数上去 / big numbers count up on entry and on a stage switch
   const root = useRef<HTMLElement>(null)
+  const profileId = useMyProfileId(true)
   useEffect(() => {
     if (!anim || !root.current) return
     const els = Array.from(root.current.querySelectorAll('.dsh-xd-sv b:not(.dsh-is-w)'))
@@ -127,7 +130,11 @@ function Level({ me, viewLevel, setViewLevel }: {
       <div className="dsh-xd-lh">
         <p className="dsh-xd-num num" aria-hidden="true">{lv}</p>
         <div className="dsh-xd-lt">
-          <p className="dsh-xd-k num">{t('ar2a.lv.k', { n: lv, max })}</p>
+          {/* 手机上「查看我的公开主页」收进这一行的右边，不再单独占一行 / on phones the public-profile link sits at the end of this row */}
+          <div className="dsh-xd-kr">
+            <p className="dsh-xd-k num">{t('ar2a.lv.k', { n: lv, max })}</p>
+            {profileId && <Link className="dsh-xd-me" to={`/u/${encodeURIComponent(profileId)}`} aria-label={t('ar2a.viewMine')}>{t('ar2a.viewMineShort')}<Ic n="right" /></Link>}
+          </div>
           <h2 id="ar2a-lv-h">{t(`gamification.titles.${me.title}`)}</h2>
           <p className="dsh-xd-gap">
             {nextGroup ? boldN(t('ar2a.lv.gap', { n: remaining, title: t(`gamification.titles.${LEVEL_KEYS[lv]}`) }), remaining) : t('gamification.maxLevel')}
