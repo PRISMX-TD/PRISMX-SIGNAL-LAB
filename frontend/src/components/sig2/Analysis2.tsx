@@ -17,6 +17,7 @@ import Ic from '../dash2/Ic'
 import { useNow } from '../dash2/FocusHero'
 import { bestWorstHours, fmtDuration, fmtDurationText, fmtHourRange, type HourStat } from '../winrate/shared'
 import { useWinratePick } from '../winrate/useWinratePick'
+import { useStrategyName } from '../../store/guides'
 
 const TOP = 0.8
 const pad2 = (n: number) => String(n).padStart(2, '0')
@@ -43,6 +44,7 @@ function HoursPanel({ data }: { data: AdminStrategyWinRate }) {
   const { t } = useTranslation()
   const now = useNow(60_000)
   const { pick, row, symbolRow, chooseStrategy, chooseSymbol } = useWinratePick(data)
+  const sn = useStrategyName()
   const hourly = symbolRow?.total.hourly ?? null
   const hours = useMemo(() => localHours(hourly, now), [hourly, now])
   const nowH = new Date(now).getHours()
@@ -54,11 +56,11 @@ function HoursPanel({ data }: { data: AdminStrategyWinRate }) {
   const xs = [0, 6, 12, 18, 23].filter((h) => Math.abs(h - nowH) > 2)
   return (
     <article className="dsh-tile dsh-an-hours" aria-labelledby="dsh-h-hours">
-      <header className="dsh-tile-h"><h2 id="dsh-h-hours">{t('signals.analysis.hours.title')}</h2><span className="dsh-meta">{st && sym ? `${st || t('admin.winrate.strategies.unnamed')} × ${displaySymbol(sym)}` : ''}</span></header>
+      <header className="dsh-tile-h"><h2 id="dsh-h-hours">{t('signals.analysis.hours.title')}</h2><span className="dsh-meta">{st && sym ? `${sn(st) || t('admin.winrate.strategies.unnamed')} × ${displaySymbol(sym)}` : ''}</span></header>
       <div className="dsh-an-pick">
         <div className="dsh-sgm" role="group" aria-label={t('signals.filterStrategy')}>
           {data.strategies.map((s) => (
-            <button key={s.strategy} type="button" aria-pressed={s.strategy === st} onClick={() => chooseStrategy(s.strategy)}>{s.strategy || t('admin.winrate.strategies.unnamed')}</button>
+            <button key={s.strategy} type="button" aria-pressed={s.strategy === st} onClick={() => chooseStrategy(s.strategy)}>{sn(s.strategy) || t('admin.winrate.strategies.unnamed')}</button>
           ))}
         </div>
         {row && row.symbols.length > 0 && (
@@ -119,7 +121,8 @@ function StrategyCard({ row, open, onToggle }: { row: StrategyWinRate; open: boo
   const hours = useMemo(() => localHours(hourly, now), [hourly, now])
   const { best, worst } = bestWorstHours(hourly, new Date(now))
   const nowH = new Date(now).getHours()
-  const name = row.strategy || t('admin.winrate.strategies.unnamed')
+  const sn = useStrategyName()
+  const name = sn(row.strategy) || t('admin.winrate.strategies.unnamed')
   const avg = row.total.avgResolveSeconds
   const buy = target.sides.BUY?.winRate ?? null, sell = target.sides.SELL?.winRate ?? null
   return (
@@ -130,7 +133,7 @@ function StrategyCard({ row, open, onToggle }: { row: StrategyWinRate; open: boo
           <p className="dsh-sub">
             {avg != null && <AvgText seconds={avg} />}
             {avg != null && row.symbols.length > 0 && ' · '}
-            {row.symbols.map((s) => displaySymbol(s.symbol)).join('、')}
+            {row.symbols.map((s) => displaySymbol(s.symbol)).join(t('sig2.g.listSep'))}
           </p>
         </div>
         <span className="dsh-more"><span>{open ? t('sig2.an.less') : t('sig2.an.more')}</span><Ic n="chevd" /></span>

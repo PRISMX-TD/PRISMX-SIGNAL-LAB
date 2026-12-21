@@ -16,6 +16,7 @@ import { usePrefs } from '../../store/prefs'
 import { MY_STRATEGY_KEY, strategyKeyOf } from '../signals/SignalGrid'
 import { useBucketedNow } from '../signals/hooks'
 import { effectiveStatus } from '../signals/SignalView'
+import { useStrategyName } from '../../store/guides'
 
 const NO_STRATEGY_KEY = '__none__'
 export type SortKey = 'latest' | 'expiry'
@@ -33,6 +34,7 @@ const byCreated = (a: Signal, b: Signal) => (parseTime(b.createdAt)?.getTime() ?
 
 export function useSignalFilters(signals: Signal[], activeSymbols: string[], isFree: boolean) {
   const { t } = useTranslation()
+  const sn = useStrategyName()
   const { getPref, setPref } = usePrefs()
   const savedSyms = getPref<unknown>('signals', 'symbolsF', null)
   const legacy = getPref<string>('signals', 'symbolF', 'ALL')
@@ -77,12 +79,12 @@ export function useSignalFilters(signals: Signal[], activeSymbols: string[], isF
       }
     }
     if (strategiesF.includes(MY_STRATEGY_KEY)) keys.add(MY_STRATEGY_KEY)
-    const label = (k: string) => (k === MY_STRATEGY_KEY ? String(t('strategy.myStrategyBadge')) : k === NO_STRATEGY_KEY ? String(t('signals.indicatorNone')) : k)
-    const sub = (k: string) => (k === MY_STRATEGY_KEY ? String(t('sig2.myStratSub')) : symsOf.get(k)?.join('、') || String(t('sig2.noSigNow')))
+    const label = (k: string) => (k === MY_STRATEGY_KEY ? String(t('strategy.myStrategyBadge')) : k === NO_STRATEGY_KEY ? String(t('signals.indicatorNone')) : sn(k))
+    const sub = (k: string) => (k === MY_STRATEGY_KEY ? String(t('sig2.myStratSub')) : symsOf.get(k)?.join(String(t('sig2.g.listSep'))) || String(t('sig2.noSigNow')))
     const rows = [...keys].map((k) => ({ value: k, label: label(k), sub: sub(k) }))
     rows.sort((a, b) => (a.value === MY_STRATEGY_KEY ? 1 : b.value === MY_STRATEGY_KEY ? -1 : a.label.localeCompare(b.label)))
     return rows
-  }, [signals, strategiesF, publishedNames, isFree, t])
+  }, [signals, strategiesF, publishedNames, isFree, t, sn])
 
   const effSyms = useMemo(() => symbolsF.filter((v) => symbolOptions.some((o) => o.value === v)), [symbolsF, symbolOptions])
   const effStrats = useMemo(() => strategiesF.filter((v) => strategyOptions.some((o) => o.value === v)), [strategiesF, strategyOptions])
@@ -132,11 +134,11 @@ export function useSignalFilters(signals: Signal[], activeSymbols: string[], isF
       if (!l.includes(displaySymbol(sig.symbol))) l.push(displaySymbol(sig.symbol))
       symsOf.set(k, l)
     }
-    const label = (k: string) => (k === MY_STRATEGY_KEY ? String(t('strategy.myStrategyBadge')) : k === NO_STRATEGY_KEY ? String(t('signals.indicatorNone')) : k)
-    const rows = [...symsOf.keys()].map((k) => ({ value: k, label: label(k), sub: symsOf.get(k)!.join('、') }))
+    const label = (k: string) => (k === MY_STRATEGY_KEY ? String(t('strategy.myStrategyBadge')) : k === NO_STRATEGY_KEY ? String(t('signals.indicatorNone')) : sn(k))
+    const rows = [...symsOf.keys()].map((k) => ({ value: k, label: label(k), sub: symsOf.get(k)!.join(String(t('sig2.g.listSep'))) }))
     rows.sort((a, b) => (a.value === MY_STRATEGY_KEY ? 1 : b.value === MY_STRATEGY_KEY ? -1 : a.label.localeCompare(b.label)))
     return rows
-  }, [resolved, t])
+  }, [resolved, t, sn])
   const eSyms = endedSymsF.filter((v) => endedSymOptions.some((o) => o.value === v))
   const eStrats = endedStratsF.filter((v) => endedStratOptions.some((o) => o.value === v))
   const eKey = eSyms.join('|') + '#' + eStrats.join('|')

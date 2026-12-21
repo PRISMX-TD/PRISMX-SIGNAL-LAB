@@ -20,6 +20,7 @@ import OrderSheet from './order/OrderSheet'
 import { useOrderForm } from './order/useOrderForm'
 import { useMarketClosedBlock } from './order/useMarketStatus'
 import { EMPTY } from '../utils/format'
+import { useStrategyName } from '../store/guides'
 
 interface Props {
   signal: Signal
@@ -100,6 +101,7 @@ function useExpired(expireAt: string | null): boolean {
 
 export default function SlideOrderModal({ signal, accounts, onCancel, onConfirm, closing }: Props) {
   const { t } = useTranslation()
+  const sn = useStrategyName()
   // 按交易商账户区分的报价：选中哪个账户就用哪个交易商的报价，由 useOrderForm 按选中账户、
   // 按品种自己订阅（顶层页面不必为它订阅报价而每 0.5 秒整页重渲染）。
   // Per-broker-account quotes: whichever account is selected drives which broker's quote is
@@ -168,7 +170,7 @@ export default function SlideOrderModal({ signal, accounts, onCancel, onConfirm,
       priceText={priceText}
       slPlaceholder={slFromSignal != null ? String(slFromSignal) : 'SL'}
       tpPlaceholder={tpFromSignal != null ? String(tpFromSignal) : 'TP'}
-      sub={String(t('os2.follow', { name: signal.indicator ?? t('signals.indicatorNone') }))}
+      sub={String(t('os2.follow', { name: signal.indicator ? sn(signal.indicator) : t('signals.indicatorNone') }))}
       ttl={<SignalCountdown expireAt={signal.expireAt} expired={expired} />}
       refNote={signal.entry != null ? String(t('os2.sigPx', { px: signal.entry.toFixed(q?.digits ?? Math.max(0, (String(signal.entry).split('.')[1] ?? '').length)) })) : undefined}
       dir={{

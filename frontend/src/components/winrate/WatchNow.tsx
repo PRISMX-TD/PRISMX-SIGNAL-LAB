@@ -28,6 +28,7 @@ import RateChip from './RateChip'
 import Select from '../Select'
 import { bestWorstHours, fmtHourRange, type HourStat } from './shared'
 import { useWinratePick } from './useWinratePick'
+import { useStrategyName } from '../../store/guides'
 
 function HourList({ label, hint, hours, empty, tone }: {
   label: string
@@ -58,6 +59,7 @@ function HourList({ label, hint, hours, empty, tone }: {
 
 export default function WatchNow({ data, now }: { data: AdminStrategyWinRate; now: Date }) {
   const { t } = useTranslation()
+  const sn = useStrategyName()
   const { pick, row, symbolRow, chooseStrategy, chooseSymbol } = useWinratePick(data)
   const { best, worst } = bestWorstHours(symbolRow?.total.hourly ?? null, now)
   const hint = String(t('signals.analysis.hours.hint', { days: data.days }))
@@ -74,7 +76,7 @@ export default function WatchNow({ data, now }: { data: AdminStrategyWinRate; no
             value={pick.strategy}
             options={data.strategies.map((s) => ({
               value: s.strategy,
-              label: s.strategy || t('admin.winrate.strategies.unnamed'),
+              label: sn(s.strategy) || t('admin.winrate.strategies.unnamed'),
             }))}
             onChange={chooseStrategy}
           />

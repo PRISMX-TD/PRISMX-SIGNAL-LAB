@@ -42,6 +42,7 @@ import Select from '../Select'
 import type { AdminStrategyWinRate } from '../../api/types'
 import { VERDICT_COLOR, bestWorstHours, fmtHourRange, fmtPct, type HourStat } from './shared'
 import { useWinratePick } from './useWinratePick'
+import { useStrategyName } from '../../store/guides'
 
 /** 一个榜：三行「钟点段 · 胜率」，胜率列右对齐。卡片太窄（内宽约 290px），
  *  策略分析页那种芯片一行只放得下一个，六个芯片会把卡撑高一倍；改成紧凑列表，
@@ -83,6 +84,7 @@ function HourRow({ tone, label, hours, empty }: {
 // fetching, since the endpoint needs a session; presetLoading shows "loading" meanwhile.
 const SessionWinrateCard: FC<{ preset?: AdminStrategyWinRate | null; presetLoading?: boolean }> = ({ preset, presetLoading }) => {
   const { t } = useTranslation()
+  const sn = useStrategyName()
   const [fetched, setData] = useState<AdminStrategyWinRate | null>(null)
   const [fetching, setLoading] = useState(preset === undefined)
   const data = preset !== undefined ? preset : fetched
@@ -148,7 +150,7 @@ const SessionWinrateCard: FC<{ preset?: AdminStrategyWinRate | null; presetLoadi
               value={pick!.strategy}
               options={data!.strategies.map((s) => ({
                 value: s.strategy,
-                label: s.strategy || t('admin.winrate.strategies.unnamed'),
+                label: sn(s.strategy) || t('admin.winrate.strategies.unnamed'),
               }))}
               onChange={chooseStrategy}
             />

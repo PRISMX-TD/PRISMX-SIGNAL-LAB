@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { signalApi } from '../../api/client'
 import type { AdminStrategyWinRate, PlatformStrategy } from '../../api/types'
-import { displaySymbol, localizeApiError } from '../../api/utils'
+import { displaySymbol } from '../../api/utils'
 import { useLive } from '../../store/live'
 import { usePrefs } from '../../store/prefs'
 import { announcementRichBody, imageDims, parseRichBody } from '../../utils/richText'
@@ -26,6 +26,7 @@ import RichText from '../RichText'
 import { effectiveStatus } from '../signals/SignalView'
 import { resolveWinratePick } from '../winrate/useWinratePick'
 import { pick } from '../strategyGuide'
+import { useGuides, signalNameOf } from '../../store/guides'
 
 /* ───────── 数据：列表、详情、页签上的条数共用 / shared by list, detail and tab count ───────── */
 
@@ -35,56 +36,8 @@ import { pick } from '../strategyGuide'
 // Stale-while-revalidate: every mount shows the cached list at once and refetches in the
 // background, so newly published strategies appear without a full reload. Simultaneous mounts
 // share one request (inflight); a fresh list is pushed to every mounted user.
-let cache: PlatformStrategy[] | null = null
-let inflight: Promise<PlatformStrategy[]> | null = null
-const subs = new Set<(x: PlatformStrategy[]) => void>()
-function loadGuides(): Promise<PlatformStrategy[]> {
-  if (!inflight) {
-    inflight = signalApi.platformStrategies()
-      .then((r) => {
-        const next = [...r.items].sort((a, b) => a.order - b.order)
-        cache = next
-        subs.forEach((f) => f(next))
-        return next
-      })
-      .finally(() => { inflight = null })
-  }
-  return inflight
-}
-export function useGuides() {
-  const [items, setItems] = useState<PlatformStrategy[] | null>(cache)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    let alive = true
-    const onFresh = (x: PlatformStrategy[]) => { if (alive) { setItems(x); setError(null) } }
-    subs.add(onFresh)
-    loadGuides().catch((e: unknown) => {
-      // 重拉失败时手上的缓存照常显示；没有缓存才落成空列表 + 原因
-      // A failed refetch keeps showing the cache; only with nothing cached does it fall back to empty + reason
-      if (alive) { setError(localizeApiError(e instanceof Error ? e.message : String(e))); setItems((v) => v ?? []) }
-    })
-    return () => { alive = false; subs.delete(onFresh) }
-  }, [])
-  return { items, error }
-}
-
-// 后台的介绍和信号上的策略名不是同一个字段（介绍里没有信号策略的 id）：「AIFT 超级突破系统」对「AIFT」、「棱镜突破」对「棱镜突破策略」。
-// 先按名字精确对（去掉空格、忽略大小写后相等）；对不上才退回「一方包含另一方」，而且只在两头都唯一时才算：
-// 只有一个信号名对得上这条介绍，且这个信号名不和别的介绍对得上。以前取「包含里最长的」，可能对到别的策略上。
-// The write-up and the signals name strategies separately (the write-up carries no signal-strategy id). An exact name
-// match (ignoring spaces and case) wins; otherwise fall back to one-contains-the-other only when it is unique both ways:
-// one signal name fits this write-up and that name fits no other write-up. It used to take the longest containment,
-// which could land on the wrong strategy.
-const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase()
-const ownNames = (s: PlatformStrategy) => [s.nameZh, s.nameEn].map(norm).filter(Boolean)
-const loose = (s: PlatformStrategy, n: string) => { const k = norm(n); return !!k && ownNames(s).some((o) => o.includes(k) || k.includes(o)) }
-export function signalNameOf(s: PlatformStrategy, names: string[], all: PlatformStrategy[] = [s]): string | null {
-  const own = ownNames(s)
-  const exact = names.find((n) => own.includes(norm(n)))
-  if (exact) return exact
-  const hit = names.filter((n) => loose(s, n) && !all.some((g) => g.id !== s.id && loose(g, n)))
-  return hit.length === 1 ? hit[0] : null
-}
+// 列表缓存和「介绍 ↔ 信号策略名」的对应挪到了 store/guides.ts，别处显示策略名也要用 / moved to store/guides.ts, shared with strategy-name display
+export { useGuides, signalNameOf }
 
 /* ───────── 小部件 / pieces ───────── */
 

@@ -39,6 +39,7 @@ import { symbolMeta } from '../../utils/symbolMeta'
 import { ClockTtlRing } from './TtlRing'
 import LockedPx, { LockIcon } from './LockedPx'
 import { EMPTY } from '../../utils/format'
+import { useStrategyName } from '../../store/guides'
 
 interface Props {
   signal: Signal | null
@@ -47,6 +48,7 @@ interface Props {
 
 const SignalExec: FC<Props> = ({ signal, onTrade }) => {
   const { t } = useTranslation()
+  const sn = useStrategyName()
   // 游客预览的锁定信号没有价位，盈亏比与尺的比例由服务端直接给（见 Signal.locked）。
   // A locked guest-preview signal has no prices; R:R and the rule split come from the server.
   const locked = signal?.locked
@@ -54,7 +56,7 @@ const SignalExec: FC<Props> = ({ signal, onTrade }) => {
   const rrVal = locked ? locked.rr : rr?.rr ?? null
   const isBuy = signal?.side === 'BUY'
   const sideTag = isBuy ? t('common.buy') : t('common.sell')
-  const indicatorLabel = signal ? signal.indicator ?? t('signals.indicatorNone') : t('signals.focus.noExecutable')
+  const indicatorLabel = signal ? (signal.indicator ? sn(signal.indicator) : t('signals.indicatorNone')) : t('signals.focus.noExecutable')
   const decimals = signal ? priceDecimals(signal.entry, signal.stopLoss, signal.takeProfit) : 0
   const riskFrac = locked ? locked.riskFrac : rr ? riskFraction(rr.riskPrice, rr.rewardPrice) : null
   const meta = signal ? symbolMeta(signal.symbol) : null

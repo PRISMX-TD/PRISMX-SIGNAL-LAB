@@ -31,6 +31,7 @@ import { RANGES, digitsOf, fmtPrice, hourRateOf, type RangeKey } from '../dash2/
 import GuestEcon from './GuestEcon'
 import { demoDayChange, demoSignal, demoFund, demoSenti, demoSeries, demoSpark, demoTech, demoTrend } from './GuestDemo'
 import type { GuestPreviewPayload } from '../../guest/previewData'
+import StratName from '../StratName'
 
 
 // 「演示数据」小标签：这张卡（或这一行）里有演示的数 / the "Demo data" tag on a tile or row that shows demo numbers
@@ -254,7 +255,7 @@ function SigTile({ symbol, signal, demo, analysis, urgent, onFocus }: {
         <span className={`dsh-side ${buy ? 'dsh-up' : 'dsh-down'}`}>{buy ? t('common.buy') : t('common.sell')}</span>
         {displaySymbol(signal.symbol)}
       </p>
-      <p className="dsh-sig-sub">{signal.indicator ?? t('signals.indicatorNone')} · <span className="num" title={fmtIssueClock(signal.createdAt)}>{ago(signal.createdAt, t)}</span></p>
+      <p className="dsh-sig-sub"><StratName name={signal.indicator} fallback={t('signals.indicatorNone')} /> · <span className="num" title={fmtIssueClock(signal.createdAt)}>{ago(signal.createdAt, t)}</span></p>
       <dl className="dsh-lv dsh-gs-lv">
         <div><dt>{t('dash2.sig.entry')}</dt><dd className="num">{lv('e')}</dd></div>
         <div><dt>{t('dash2.sig.sl')}</dt><dd className="num">{lv('sl')}</dd></div>

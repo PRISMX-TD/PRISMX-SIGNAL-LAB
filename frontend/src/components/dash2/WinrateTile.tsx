@@ -19,6 +19,8 @@ import Ic from './Ic'
 import { GrowBody, useGrow, type Grow } from './Grow'
 import { ShellIc } from './Shell'
 import BarTip from './BarTip'
+import StratName from '../StratName'
+import { useStrategyName } from '../../store/guides'
 
 const TOP = 0.8   // 柱子满格代表 80% / a full bar is 80%
 const pad2 = (n: number) => String(n).padStart(2, '0')
@@ -54,6 +56,7 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
   focusSym: string | null
   focusStrategy: string | null
 }) {
+  const sn = useStrategyName()
   const { t } = useTranslation()
   const [now, setNow] = useState(() => new Date())
   useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 60_000); return () => window.clearInterval(id) }, [])
@@ -92,7 +95,7 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
         <div className="dsh-wr-pick" role="group" aria-label={t('dash2.wr.pickGroup')}>
           <button ref={stPop.btn} className="dsh-wr-chip" type="button" aria-haspopup="dialog" aria-expanded={stPop.open}
             aria-label={t('dash2.wr.stAria', { v: pick.strategy })} onClick={stPop.toggle}>
-            <span className="dsh-wr-chip-t">{pick.strategy || t('admin.winrate.strategies.unnamed')}</span><Ic n="chevd" />
+            <span className="dsh-wr-chip-t"><StratName name={pick.strategy} fallback={t('admin.winrate.strategies.unnamed')} /></span><Ic n="chevd" />
           </button>
           <button ref={syPop.btn} className="dsh-wr-chip dsh-sym" type="button" aria-haspopup="dialog" aria-expanded={syPop.open}
             aria-label={t('dash2.wr.symAria', { v: pick.symbol }) + (follow ? t('dash2.wr.following') : '')} onClick={syPop.toggle}>
@@ -112,7 +115,7 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
                       chooseStrategy(s.strategy); stPop.closeAfterPick()
                     }}>
                     <span className="v2-pp-t">
-                      <b>{s.strategy || t('admin.winrate.strategies.unnamed')}</b>
+                      <b><StratName name={s.strategy} fallback={t('admin.winrate.strategies.unnamed')} /></b>
                       <small>{s.symbols.length ? s.symbols.map((x) => x.symbol).join(' · ') : t('dash2.wr.noSignals', { days: data.days })}</small>
                     </span>
                     <ShellIc n="check" className="v2-pp-check" />
@@ -145,7 +148,7 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
                   ))}
                 </div>
               </div>
-              <p className="v2-pp-foot">{t('dash2.wr.symFoot', { st: pick.strategy || t('admin.winrate.strategies.unnamed') })}</p>
+              <p className="v2-pp-foot">{t('dash2.wr.symFoot', { st: sn(pick.strategy) || t('admin.winrate.strategies.unnamed') })}</p>
             </div>
           </GrowBody>
         </div>
@@ -178,7 +181,7 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
         {more('dsh-is-top')}
       </div>
       <BarTip />
-      <div className="dsh-bars" role="img" aria-label={t('dash2.wr.barsAria', { st: pick.strategy, sym: pick.symbol, r: cur.rate == null ? '—' : (cur.rate * 100).toFixed(1) + '%' })}>
+      <div className="dsh-bars" role="img" aria-label={t('dash2.wr.barsAria', { st: sn(pick.strategy), sym: pick.symbol, r: cur.rate == null ? '—' : (cur.rate * 100).toFixed(1) + '%' })}>
         <i className="dsh-bars-ref" style={{ bottom: `${(0.5 / TOP) * 100}%` }}><em className="num">50%</em></i>
         {bars.map((b) => (
           <span key={b.h} className={`dsh-bar${b.h === nowH ? ' dsh-now' : ''}`} style={{ '--v': b.rate == null ? 0 : Math.min(1, b.rate / TOP).toFixed(3) } as CSSProperties}

@@ -18,6 +18,7 @@ import Ic, { DirIc } from './Ic'
 import { useFocusSwipe } from './useFocusSwipe'
 import { useMarketStatus } from '../order/useMarketStatus'
 import { RANGES, digitsOf, fmtPrice, type HourRate, type RangeKey } from './data'
+import StratName from '../StratName'
 
 export const cls = (d: number) => (d > 0 ? 'dsh-up' : d < 0 ? 'dsh-down' : 'dsh-flat')
 
@@ -341,7 +342,7 @@ function SigTile({ symbol, signal, hourRate, onTrade, urgent, onFocus }: {
         <span className={`dsh-side ${buy ? 'dsh-up' : 'dsh-down'}`}>{buy ? t('common.buy') : t('common.sell')}</span>
         {displaySymbol(signal.symbol)}
       </p>
-      <p className="dsh-sig-sub">{signal.indicator ?? t('signals.indicatorNone')} · <span className="num">{fmtIssueClock(signal.createdAt)}</span></p>
+      <p className="dsh-sig-sub"><StratName name={signal.indicator} fallback={t('signals.indicatorNone')} /> · <span className="num">{fmtIssueClock(signal.createdAt)}</span></p>
       <dl className="dsh-lv">
         <div><dt>{t('dash2.sig.entry')}</dt><dd className="num">{lv(entry, 'e')}</dd></div>
         <div><dt>{t('dash2.sig.sl')}</dt><dd className="num">{diff(sl) != null && <small className="dsh-is-down">{signedDiff(diff(sl))}</small>}{lv(sl, 'sl')}</dd></div>

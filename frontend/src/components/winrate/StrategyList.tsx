@@ -37,6 +37,7 @@ import Select from '../Select'
 import StrategyDetail from './StrategyDetail'
 import { bestWorstHours, fmtDurationText, fmtHourRange } from './shared'
 import { resolveCardSymbol, useCardSymbol } from './useWinratePick'
+import { useStrategyName } from '../../store/guides'
 
 const TOP_PER_CARD = 3
 
@@ -83,7 +84,8 @@ function StrategyCard({ row, index, open, onToggle, data, now, cardSymbol, onSym
   useEffect(() => { if (open) setMounted(true) }, [open])
 
   const total = row.total
-  const name = row.strategy || t('admin.winrate.strategies.unnamed')
+  const sn = useStrategyName()
+  const name = sn(row.strategy) || t('admin.winrate.strategies.unnamed')
   const facts: string[] = []
   if (total.avgResolveSeconds !== null) facts.push(t('admin.winrate.strategies.holding', { time: fmtDurationText(t, total.avgResolveSeconds) }))
 

@@ -35,6 +35,8 @@ import Ic, { DirIc } from '../dash2/Ic'
 import FilterMenu from './FilterMenu'
 import SigKChart, { K_TFS, type KTf } from './SigKChart'
 import { useSignalFilters, type SortKey } from './useSignalFilters'
+import StratName from '../StratName'
+import { useStrategyName } from '../../store/guides'
 
 const STACK_MQ = '(max-width: 1099px)'
 const pad2 = (n: number) => String(n).padStart(2, '0')
@@ -147,7 +149,7 @@ const Ticket = memo(function Ticket({ s, sel, live, fresh, out, onSel, onTrade, 
         <SymbolLogo symbol={s.symbol} size={38} />
         <span className="dsh-tk-id">
           <b>{displaySymbol(s.symbol)}{sideTag(s.side, t)}{fresh && <span className="dsh-tk-fresh">{t('sig2.fresh')}</span>}</b>
-          <small>{s.indicator || t('signals.indicatorNone')} · {live ? <Ago iso={s.createdAt} /> : t('sig2.issuedAt', { t: clockOf(s.createdAt) })}</small>
+          <small><StratName name={s.indicator} fallback={t('signals.indicatorNone')} /> · {live ? <Ago iso={s.createdAt} /> : t('sig2.issuedAt', { t: clockOf(s.createdAt) })}</small>
         </span>
         <span className="dsh-tk-ttl">{live ? <Ttl expireAt={s.expireAt} label={t('dash2.sig.ttl')} /> : <ResChip r={s.result} />}</span>
         <span className="dsh-tk-lv">
@@ -178,7 +180,7 @@ function EndedRow({ s, sel, fresh, onSel, children }: { s: Signal; sel: boolean;
     <li className={`dsh-en${sel ? ' dsh-is-sel' : ''}${fresh ? ' dsh-is-new' : ''}`} data-id={s.id}>
       <button className="dsh-en-row" type="button" aria-pressed={sel} onClick={() => onSel(s.id)}>
         {sideTag(s.side, t, true)}
-        <span className="dsh-sr-id"><b>{displaySymbol(s.symbol)}</b><small>{s.indicator || t('signals.indicatorNone')} · <EndedAgo iso={s.resolvedAt ?? s.expireAt} /></small></span>
+        <span className="dsh-sr-id"><b>{displaySymbol(s.symbol)}</b><small><StratName name={s.indicator} fallback={t('signals.indicatorNone')} /> · <EndedAgo iso={s.resolvedAt ?? s.expireAt} /></small></span>
         <ResChip r={s.result} />
       </button>
       <div className="dsh-en-more">{children}</div>
@@ -225,6 +227,7 @@ function Detail({ s, live, wr, fund, onTrade, tf, setTf }: {
   const navigate = useNavigate()
   const { trends } = useLive()
   const { sentiment } = useSentiment()
+  const sn = useStrategyName()
   const q = useGlobalQuote(s.symbol)
   const spec = useChartSpec(s.symbol).data
   const d = digitsOf(q, spec?.digits ?? 2)
@@ -266,7 +269,7 @@ function Detail({ s, live, wr, fund, onTrade, tf, setTf }: {
           <SymbolLogo symbol={s.symbol} size={46} />
           <div>
             <h2>{displaySymbol(s.symbol)}{sideTag(s.side, t)}</h2>
-            <p>{t(`signals.symbolNames.${s.symbol}`, { defaultValue: '' }) && <>{t(`signals.symbolNames.${s.symbol}`)} · </>}{s.indicator || t('signals.indicatorNone')} · {live ? <><Ago iso={s.createdAt} />{t('sig2.issued')}</> : t('sig2.issuedAt', { t: clockOf(s.createdAt) })}</p>
+            <p>{t(`signals.symbolNames.${s.symbol}`, { defaultValue: '' }) && <>{t(`signals.symbolNames.${s.symbol}`)} · </>}<StratName name={s.indicator} fallback={t('signals.indicatorNone')} /> · {live ? <><Ago iso={s.createdAt} />{t('sig2.issued')}</> : t('sig2.issuedAt', { t: clockOf(s.createdAt) })}</p>
           </div>
         </div>
         {live
@@ -323,14 +326,14 @@ function Detail({ s, live, wr, fund, onTrade, tf, setTf }: {
           <TfStrip trend={trends[s.symbol]} />
         </section>
         <section className="dsh-sd-box">
-          <h3>{t('dash2.sig.now')}<span>{s.indicator} × {displaySymbol(s.symbol)}</span></h3>
+          <h3>{t('dash2.sig.now')}<span><StratName name={s.indicator} /> × {displaySymbol(s.symbol)}</span></h3>
           {hourly ? (
             <>
               <div className="dsh-sd-wr">
                 <p className="dsh-big num">{cur == null ? '—' : (cur * 100).toFixed(1)}{cur != null && <small>%</small>}</p>
                 <p className="dsh-wr-cap"><b>{fmtHourRange(nowH * 60)}</b><span className={`dsh-${grade}`}>{t(`dash2.wr.grade_${grade}`)}</span></p>
               </div>
-              <div className="dsh-bars" role="img" aria-label={t('dash2.wr.barsAria', { st: s.indicator, sym: s.symbol, r: cur == null ? '—' : (cur * 100).toFixed(1) + '%' })}>
+              <div className="dsh-bars" role="img" aria-label={t('dash2.wr.barsAria', { st: sn(s.indicator), sym: s.symbol, r: cur == null ? '—' : (cur * 100).toFixed(1) + '%' })}>
                 <i className="dsh-bars-ref" style={{ bottom: `${(0.5 / 0.8) * 100}%` }}><em className="num">50%</em></i>
                 {bars.map((v, h) => <span key={h} className={`dsh-bar${h === nowH ? ' dsh-now' : ''}`} style={{ '--v': v == null ? 0 : Math.min(1, v / 0.8).toFixed(3) } as CSSProperties} title={`${pad2(h)}:00 · ${v == null ? t('dash2.wr.noData') : (v * 100).toFixed(1) + '%'}`} />)}
               </div>

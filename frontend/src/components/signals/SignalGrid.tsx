@@ -18,6 +18,7 @@ import FestivalEmpty from '../../festival/FestivalEmpty'
 import { FestivalBurst } from '../../festival/FestivalDecor'
 import { useFirstReveal } from '../../utils/useFirstReveal'
 import { EMPTY } from '../../utils/format'
+import StratName from '../StratName'
 
 interface Props {
   signals: Signal[]
@@ -466,7 +467,7 @@ const SignalGrid: FC<Props> = ({ signals, onTrade, userPlan, activeSymbols }) =>
                     </span>
                   </div>
                   <div className="sig-card-meta">
-                    <span className="strat">{sig.indicator || t('signals.indicatorNone')}</span>
+                    <span className="strat"><StratName name={sig.indicator} fallback={t('signals.indicatorNone')} /></span>
                     <span className="at num">{fmtIssueClock(sig.createdAt)}</span>
                   </div>
                 </div>

@@ -17,6 +17,7 @@ import { symbolMeta } from '../../utils/symbolMeta'
 import { ClockTtlRing } from './TtlRing'
 import LockedPx, { LockIcon } from './LockedPx'
 import { EMPTY } from '../../utils/format'
+import StratName from '../StratName'
 
 interface OtherEntry {
   symbol: string
@@ -90,7 +91,7 @@ const SignalOthers: FC<Props> = ({ entries, onTrade, onFocus, onViewAll, childre
                       {displaySymbol(symbol)}
                     </button>
                   </b>
-                  <span>{sig.indicator || t('signals.indicatorNone')}</span>
+                  <span><StratName name={sig.indicator} fallback={t('signals.indicatorNone')} /></span>
                 </div>
                 <span className={`chip shrink-0 ${isBuy ? 'chip-buy' : 'chip-sell'}`}>{sideTag}</span>
                 <div className="rr">

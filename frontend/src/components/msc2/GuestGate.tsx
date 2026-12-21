@@ -25,6 +25,7 @@ import shSig from './shots/sig.webp'
 import shCh from './shots/ch.webp'
 import shTrade from './shots/trade.webp'
 import shStrat from './shots/strat.webp'
+import StratName from '../StratName'
 
 // 最近一次按下的那颗钮：门从它里面长出来 / the control last pressed; the gate grows out of it
 let lastEl: HTMLElement | null = null
@@ -87,7 +88,7 @@ const GuestGate: FC<Props> = ({
           <SymbolLogo symbol={s.symbol} size={40} />
           <div>
             <b>{displaySymbol(s.symbol)} <span className={`dsh-side ${buy ? 'dsh-up' : 'dsh-down'}`}>{buy ? t('common.buy') : t('common.sell')}</span></b>
-            <small>{s.indicator ?? t('signals.indicatorNone')}{rr != null && <> · {t('dash2.sig.rr')} <span className="num">1:{rr.toFixed(2)}</span></>}</small>
+            <small><StratName name={s.indicator} fallback={t('signals.indicatorNone')} />{rr != null && <> · {t('dash2.sig.rr')} <span className="num">1:{rr.toFixed(2)}</span></>}</small>
           </div>
         </div>
         <dl className="dsh-gs-tk-l">
