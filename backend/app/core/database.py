@@ -511,7 +511,16 @@ def _hash_legacy_api_tokens() -> None:
 #          同 rev 60：无 ADD COLUMN、无回填；+1 只为让老库走一次完整迁移。
 #          rev 61 — manual strategies: new tables manual_strategies, manual_strategy_tags via create_all.
 #          No ADD COLUMN, no backfill.
-CURRENT_SCHEMA_REV = 61
+# rev 62 — ① K 线收盘的评估挪到回复 EA 之后：新表 candle_evals（create_all 建表），待评估标记与 K 线同一个
+#          事务写入，见 services/strategy/eval_queue。旧代码不碰这张表，回滚后剩下的行无害。
+#          ② 索引 idx_ticket_replies_ticket_created (ticket_id, created_at DESC)：以前只有 ticket_id 单列。
+#          小表，普通 CREATE INDEX，理由同 rev 29。无 ADD COLUMN、无回填。
+#          rev 62 — ① bar-close evaluation moves after the EA's reply: new table candle_evals via create_all,
+#          the pending marker being written in the bars' transaction (services/strategy/eval_queue). Old code
+#          never touches it, so rows left by a rollback are harmless. ② index
+#          idx_ticket_replies_ticket_created (ticket_id, created_at DESC); only ticket_id was indexed. Small
+#          table, plain CREATE INDEX as in rev 29. No ADD COLUMN, no backfill.
+CURRENT_SCHEMA_REV = 62
 
 _SCHEMA_REV_KEY = "schema_rev"
 
@@ -1958,6 +1967,12 @@ def _migrate_columns() -> None:
         # column is added by this function, so the index lives in this block.
         conn.execute(text(
             "CREATE INDEX IF NOT EXISTS idx_tickets_assignee_status ON tickets(assignee_id, status)"
+        ))
+        # rev 62：每张工单最新一条回复。放最后，挡写入的时间最短。
+        # rev 62: newest reply per ticket. Last in the block, to hold its lock the shortest.
+        conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS idx_ticket_replies_ticket_created "
+            "ON ticket_replies(ticket_id, created_at DESC)"
         ))
 
     _drop_redundant_candle_index(is_postgres)
