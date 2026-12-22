@@ -88,55 +88,7 @@ def test_release_never_commits_pending_changes_and_never_raises(pooled):
     release_connection(Broken())
 
 
-# ---- 33 收线：评估在回复前，推送在回复后 / evaluate before the reply, push after ----
-
-def _feed(*symbols):
-    return chart.FeedRequest(mode="tick", series=[
-        {"symbol": s, "interval": "60", "bars": []} for s in symbols])
-
-
-def test_feed_evaluates_before_reply_and_pushes_after(pooled, monkeypatch):
-    log: list = []
-
-    async def ingest(req, db, pushes):
-        db.query(User).all()
-        log.append("evaluated")
-        pushes.append(("u1", {}, "t", "b"))
-
-    async def deliver(pushes):
-        log.append(("pushed", len(pushes), pooled.held()))
-
-    monkeypatch.setattr(chart, "_valid_ea_token", lambda t: True)
-    monkeypatch.setattr(chart, "_ingest_candles", ingest)
-    monkeypatch.setattr(chart.strategy_live, "deliver_pushes", deliver)
-
-    async def main():
-        bg = BackgroundTasks()
-        assert await chart.feed_candles(_feed(), bg, "x", pooled.db) == {"ok": True}
-        assert log == ["evaluated"]
-        await bg()
-    asyncio.run(main())
-    assert log[1] == ("pushed", 1, 0)        # 推送时不占连接 / no connection held while pushing
-
-
-def test_feed_error_still_delivers_committed_pushes(pooled, monkeypatch):
-    sent: list = []
-
-    async def ingest(req, db, pushes):
-        pushes.append(("u1", {}, "t", "b"))
-        raise RuntimeError("second series failed")
-
-    async def deliver(pushes):
-        sent.extend(pushes)
-
-    monkeypatch.setattr(chart, "_valid_ea_token", lambda t: True)
-    monkeypatch.setattr(chart, "_ingest_candles", ingest)
-    monkeypatch.setattr(chart.strategy_live, "deliver_pushes", deliver)
-    bg = BackgroundTasks()
-    with pytest.raises(RuntimeError):
-        asyncio.run(chart.feed_candles(_feed(), bg, "x", pooled.db))
-    assert len(sent) == 1 and not bg.tasks
-
+# ---- 33 收线推送（评估与回复的先后见 test_candle_eval_queue）/ bar-close pushes ----
 
 def test_deliver_pushes_bounded_ordered_and_isolated(monkeypatch):
     running = peak = 0

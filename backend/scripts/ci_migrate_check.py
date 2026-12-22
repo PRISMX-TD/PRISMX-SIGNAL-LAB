@@ -35,6 +35,33 @@ def _snapshot(engine) -> dict[str, set[str]]:
     return {t: {c["name"] for c in insp.get_columns(t)} for t in insp.get_table_names()}
 
 
+def _check_eval_queue(db) -> None:
+    """rev 62：K 线评估队列在真 Postgres 上的认领竞争、策略行锁与了结（单元测试是 SQLite，没有行锁）。
+    rev 62: claim race, strategy row lock and completion on a real Postgres (unit tests run on SQLite)."""
+    from concurrent.futures import ThreadPoolExecutor
+    from app.models import CandleEval
+    from app.services.strategy import eval_queue, live
+
+    def claim(_):
+        with db.SessionLocal() as s:
+            return eval_queue._claim(s)
+
+    with db.SessionLocal() as s:
+        s.add(CandleEval(symbol="CI", interval="60", new_ts="[0]", entry_ok=True, stored_at=0))
+        s.commit()
+        assert live._lock_strategies_query(s, ["none"]).all() == []
+    with ThreadPoolExecutor(4) as pool:
+        won = [j for j in pool.map(claim, range(4)) if j]
+    assert len(won) == 1, f"同一行被认领 {len(won)} 次 / claimed {len(won)} times"
+    with db.SessionLocal() as s:
+        s.query(CandleEval).update({"not_before": 0})
+        s.commit()
+    out = eval_queue._process_next()
+    assert out is not None and out.finished and eval_queue._process_next() is None
+    with db.SessionLocal() as s:
+        assert s.query(CandleEval).count() == 0
+
+
 def main() -> int:
     url = os.environ.get("DATABASE_URL", "")
     if not url.startswith("postgres"):
@@ -67,6 +94,12 @@ def main() -> int:
     db.init_db()
     assert _schema_rev(db.engine) == db.CURRENT_SCHEMA_REV
     assert _snapshot(db.engine) == snap1, "完整迁移路径重跑改动了表结构 / full migration rerun changed the schema"
+
+    with db.engine.connect() as conn:
+        ddl = conn.execute(text(
+            "SELECT indexdef FROM pg_indexes WHERE indexname = 'idx_ticket_replies_ticket_created'")).scalar()
+    assert ddl and "created_at DESC" in ddl, f"ticket_replies 索引不对：{ddl}"
+    _check_eval_queue(db)
 
     print(f"OK: init_db x3 on Postgres, schema_rev={rev1}, {len(snap1)} tables")
     return 0

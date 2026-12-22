@@ -10,6 +10,7 @@ also holds the still-forming bar.
 """
 import asyncio
 import bisect
+import json
 import logging
 import threading
 import time
@@ -21,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
 from app.core.database import SessionLocal
-from app.models import Candle
+from app.models import Candle, CandleEval
 from app.services import shared_cache, shared_state
 from app.services.activity_log import prune_expired as prune_expired_activity
 from app.services.page_stats import prune_visitor_days, purge_admin_visitors
@@ -1454,10 +1455,23 @@ def filter_tradeable_bars_both(
     return cacheable, tradeable
 
 
+def _queue_evaluation(db, symbol: str, interval: str, new_ts: list[int]) -> None:
+    """登记待评估（不提交，跟着 K 线一起提交）。库里已有更晚的一根 = 补空洞，只判定不开仓。
+    Queue an evaluation (committed with the bars). A later stored bar means a gap fill: resolve only."""
+    newer = (
+        db.query(Candle.t)
+        .filter(Candle.symbol == symbol, Candle.interval == interval, Candle.t > new_ts[-1])
+        .first()
+    )
+    db.add(CandleEval(symbol=symbol, interval=interval, new_ts=json.dumps(new_ts),
+                      entry_ok=newer is None, stored_at=time.time()))
+
+
 def persist_closed_bars(
     db, symbol: str, interval: str, bars: list[dict],
     prefiltered: list[dict] | None = None,
     resume_after_stall: bool = False,
+    queue_eval: bool = False,
 ) -> list[int]:
     """把 `bars` 里通过休市闸门的部分写入数据库;已存在的(symbol, interval, t)若值有变化就改写成新值。
 
@@ -1485,6 +1499,9 @@ def persist_closed_bars(
     Filtering issues two queries of its own (preceding closes, replay baseline), so
     redoing it is wasted work — and with a concurrent write between the two calls the
     two paths could even disagree. Omit it to filter internally.
+
+    `queue_eval`：同一个事务里给新 K 线写一行待评估标记（candle_evals），只有实时喂价传 True。
+    `queue_eval`: also write a pending-evaluation row in the same transaction; live feed only.
     """
     # resume_after_stall：历史回填（mode=history）传 True，见 _stalled_run_indices。
     # resume_after_stall: True for history seeding (mode=history); see _stalled_run_indices.
@@ -1517,6 +1534,8 @@ def persist_closed_bars(
                 )
             )
         if new_bars:
+            if queue_eval:
+                _queue_evaluation(db, symbol, interval, sorted(b["t"] for b in new_bars))
             db.commit()
         return new_bars
 

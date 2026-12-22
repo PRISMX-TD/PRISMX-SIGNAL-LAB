@@ -25,13 +25,13 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.config import feed_symbol_allowlist, feed_token, settings
-from app.core.database import get_db, release_connection
+from app.core.database import get_db
 from app.core.strategy_limits import user_limiter
 from app.models import Candle
 from app.services import candle_store, chart_store, quotes_store, shared_cache
 from app.services.connection_manager import manager
 from app.services.deps import get_current_user_id_light
-from app.services.strategy import live as strategy_live
+from app.services.strategy import eval_queue
 from app.services.chart_alerts import engine as chart_alerts
 
 logger = logging.getLogger("prismx.chart")
@@ -393,7 +393,7 @@ def _persist_history_sync(db: Session, symbol: str, interval: str, bars: list[di
 def _persist_live_sync(
     db: Session, symbol: str, interval: str, bars: list[dict], tradeable: list[dict]
 ) -> list[int]:
-    """实时批次落库。**必须**带 prefiltered=tradeable。
+    """实时批次落库，同一个事务登记待评估（queue_eval）。**必须**带 prefiltered=tradeable。
 
     不带的话 persist_closed_bars 会把休市/停滞/重放三道闸门重跑一遍，等于每次
     喂价多两条查库——tick 每秒都在推，丢掉 prefiltered 就是直接的 egress 回归
@@ -401,11 +401,12 @@ def _persist_live_sync(
     抽成具名函数而不是直接把 kwargs 丢给 run_in_threadpool，就是为了把这个约束
     钉在代码里，避免以后重构时被悄悄丢掉。
 
-    Live batch persist. Passing prefiltered is mandatory: without it the three
+    Live batch persist, queueing the evaluation in the same transaction. Passing
+    prefiltered is mandatory: without it the three
     gates are re-run and every feed costs two extra queries. Named function
     rather than an inline kwargs call so this constraint is hard to lose.
     """
-    return candle_store.persist_closed_bars(db, symbol, interval, bars, prefiltered=tradeable)
+    return candle_store.persist_closed_bars(db, symbol, interval, bars, prefiltered=tradeable, queue_eval=True)
 
 
 @router.post("/feed/candles")
@@ -447,41 +448,39 @@ async def feed_candles(
        and pushing them to users; and once the cursor is dragged to some point
        in the past, genuinely new bars can be judged already-handled.
 
-    顺手把已经走完的 K 线写进数据库长期保存（供策略回测/更长回看用），并对
-    这个品种/周期下所有已启用的用户策略求值——两者都只在真的有一根新
+    顺手把已经走完的 K 线写进数据库长期保存（供策略回测/更长回看用），并在回复
+    之后对这个品种/周期下所有已启用的用户策略求值——两者都只在真的有一根新
     K 线收盘时才触发实质工作，绝大多数 tick 调用（bar 还在形成中）直接
-    是空操作。见 services/candle_store.py、services/strategy/live.py。
+    是空操作。见 services/candle_store.py、services/strategy/eval_queue.py。
 
     Also persists closed bars to the database (for strategy backtests/longer
-    lookback) and evaluates every enabled user strategy on this symbol/
-    interval — both are near-no-ops on most tick calls (the bar is still
+    lookback) and, after the reply, evaluates every enabled user strategy on
+    this symbol/interval — both are near-no-ops on most tick calls (the bar is still
     forming); real work only happens when a bar has actually just closed.
     """
     if not _valid_ea_token(x_ea_token):
         raise HTTPException(status_code=401, detail="invalid feed token")
-    # 落库、策略评估都在回复之前做完；策略信号的推送放到回复之后，EA 不用陪着等每个用户的推送。
-    # Storage and evaluation finish before the reply; strategy pushes go out after it, so the EA
-    # doesn't wait on every user's push.
-    pushes: list[tuple] = []
+    # 只等落库就回复；策略评估、警报、推送都在回复之后（eval_queue），待评估标记已随 K 线提交，
+    # 这时重启也不会漏。kick 只是起一个独立任务，不占住本请求和它的会话。
+    # Reply once stored; evaluation, alerts and pushes follow (eval_queue). The pending marker was
+    # committed with the bars, so a restart loses nothing. kick only starts a separate task and
+    # holds neither this request nor its session.
     try:
-        await _ingest_candles(req, db, pushes)
+        stored = await _ingest_candles(req, db)
     except Exception:
-        # 出错时后台任务不会跑，而前面几组的信号已经提交，推送不能跟着丢。
-        # Background tasks don't run on an error, yet earlier series' signals are committed.
-        if pushes:
-            await strategy_live.deliver_pushes(pushes)
+        # 出错时后台任务不会跑，而前面几组已经落库。
+        # Background tasks don't run on an error, yet earlier series are stored.
+        await eval_queue.kick()
         raise
-    if pushes:
-        # 会话要等后台任务结束才由依赖收回，先把连接还掉。
-        # The dependency only closes the session after background tasks; release it now.
-        await run_in_threadpool(release_connection, db)
-        background_tasks.add_task(strategy_live.deliver_pushes, pushes)
+    if stored:
+        background_tasks.add_task(eval_queue.kick)
     return {"ok": True}
 
 
-async def _ingest_candles(req: FeedRequest, db: Session, pushes: list[tuple]) -> None:
-    """feed_candles 的正文：逐组落库、评估，待推送的策略信号追加进 pushes。
-    Body of feed_candles: store and evaluate each series, appending due pushes to `pushes`."""
+async def _ingest_candles(req: FeedRequest, db: Session) -> bool:
+    """feed_candles 的正文：逐组落库。返回是否登记了待评估的新 K 线。
+    Body of feed_candles: store each series. Returns whether new bars were queued for evaluation."""
+    stored = False
     now = datetime.now(timezone.utc).timestamp()
     for s in req.series:
         if s.interval not in ALLOWED_INTERVALS:
@@ -595,19 +594,9 @@ async def _ingest_candles(req: FeedRequest, db: Session, pushes: list[tuple]) ->
         if new_ts:
             # 新收盘 bar 落库：首页缓存立即作废（前端首屏 50 根那份）。
             # A new closed bar landed: drop the cached first page.
+            stored = True
             await run_in_threadpool(shared_cache.delete, _history_first_key(symbol, s.interval))
-            # 策略评估是同步 SQLAlchemy + 纯 Python 指标循环：留在事件循环里会
-            # 拖住 WebSocket 推送与桥接轮询（生产 2 核单进程）。推送不在这里发，
-            # 交给 feed_candles 在回复之后统一发（见 strategy/live.deliver_pushes）。
-            # Strategy evaluation is blocking SQLAlchemy plus a pure-Python
-            # indicator loop: leaving it on the event loop stalls the WebSocket
-            # pushes and bridge polling it shares (2 cores, single process in
-            # production). Pushes aren't sent here: feed_candles sends them after
-            # the reply (see strategy/live.deliver_pushes).
-            pushes.extend(await strategy_live.evaluate_new_candle(symbol, s.interval, new_ts))
-            # 图表警报的收盘类条件（rev 56）：自己兜住异常，不影响落库与策略。
-            # Close-based chart alerts (rev 56); swallows its own errors.
-            await chart_alerts.on_bars_closed(symbol, s.interval, new_ts)
+    return stored
 
 
 # ---------- EA 全局报价写入 / EA global quotes write ----------

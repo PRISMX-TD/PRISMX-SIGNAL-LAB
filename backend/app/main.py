@@ -30,6 +30,7 @@ from app.routers.bridge import offline_monitor_loop
 from app.routers.gateway import gateway_positions_loop
 from app.routers.orders import stale_order_monitor_loop
 from app.services.candle_store import candle_retention_sweep_loop
+from app.services.strategy import eval_queue
 from app.services.ip_log import ip_retention_sweep_loop
 from app.services.gamification.loop import board_loop, competition_loop, gamification_loop
 from app.services.plan_expiry import plan_expiry_sweep_loop
@@ -253,6 +254,8 @@ async def lifespan(app: FastAPI):
         "boards": board_loop,
         # K 线历史保留策略 / candle retention sweep
         "candle_retention": candle_retention_sweep_loop,
+        # K 线评估队列的兜底：重试、接手死掉的认领（5 秒，rev 62）/ bar-evaluation retries and recovery
+        "candle_eval": eval_queue.candle_eval_loop,
         "ip_retention": ip_retention_sweep_loop,
         # Gateway 账号持仓轮询 / gateway position polling
         "gateway_positions": gateway_positions_loop,
@@ -273,6 +276,9 @@ async def lifespan(app: FastAPI):
     })
     loops.launch()
     app.state.background_loops = loops
+    # 上次停机时没评估完的 K 线立刻接着做，不等领导锁（认领是原子的，多个 worker 一起做也只做一次）。
+    # Resume bars left unevaluated by the last stop without waiting for the leader lock (claims are atomic).
+    await eval_queue.kick()
     # 多 worker 时每个进程都要跑的 WS 转发订阅与在线名单续期（单 worker 为空）。
     # Per-worker WS fan-out subscriber and presence refresh (empty on a single worker).
     cross_worker_tasks = manager.start_cross_worker_tasks() + bridge_wake.start_tasks()
@@ -295,6 +301,8 @@ async def lifespan(app: FastAPI):
     # Shutdown: stop the loops and wait for their finally blocks; uvicorn kills
     # the process as soon as this returns (see BackgroundLoops.aclose).
     await loops.aclose()
+    # 手上这根评估与已提交信号的推送做完再走 / finish the evaluation in hand and committed pushes
+    await eval_queue.aclose()
     for t in cross_worker_tasks:
         t.cancel()
     

@@ -1072,6 +1072,28 @@ class Candle(Base):
     v = Column(Float, default=0)
 
 
+class CandleEval(Base):
+    """待评估的收盘 K 线（rev 62）：与 K 线同一个事务写入，评估提交时同一个事务删除，平时是空表。
+    规则见 services/strategy/eval_queue.py。时间都是 epoch 秒。
+    Closed bars awaiting evaluation (rev 62): written in the bars' transaction, deleted in the
+    evaluation's, normally empty. Rules in services/strategy/eval_queue.py. Times are epoch seconds."""
+    __tablename__ = "candle_evals"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)   # 也是先后顺序 / also the order
+    symbol = Column(String, nullable=False)
+    interval = Column(String, nullable=False)
+    new_ts = Column(Text, nullable=False)                        # 本批新 K 线的 t，JSON 数组 / JSON array
+    # 落库时本批是否含最新一根；补空洞的批次为 False，只判定不开仓。
+    # Whether the batch held the newest bar when stored; gap fills are False and never open a trade.
+    entry_ok = Column(Boolean, nullable=False)
+    stored_at = Column(Float, nullable=False)
+    # 这个时刻之前不可认领：认领中 = 认领到期时刻，失败后 = 下次重试时刻。
+    # Not claimable before this: the claim's expiry while claimed, the retry time after a failure.
+    not_before = Column(Float, nullable=False, default=0)
+    attempts = Column(Integer, nullable=False, default=0)
+    claim_token = Column(String, nullable=True)
+
+
 class UserStrategy(Base):
     """用户自定义策略：从模板选一个、调好参数，对指定品种/周期持续评估。
 
@@ -1486,6 +1508,10 @@ class TicketReply(Base):
     A reply in a ticket thread; author can be the submitter or an admin.
     """
     __tablename__ = "ticket_replies"
+    # rev 62：工单列表取每单最新一条、详情按时间排 / newest reply per ticket, thread by time
+    __table_args__ = (
+        Index("idx_ticket_replies_ticket_created", "ticket_id", text("created_at DESC")),
+    )
 
     id = Column(String, primary_key=True, default=_uuid)
     ticket_id = Column(String, ForeignKey("tickets.id"), nullable=False, index=True)

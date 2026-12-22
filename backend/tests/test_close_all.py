@@ -429,12 +429,13 @@ def test_batch_needs_at_least_one_ticket():
 # ---------- 网关平仓并行执行 / gateway closes run in parallel ----------
 
 def test_gateway_batch_closes_run_in_parallel(tmp_path, monkeypatch):
-    """十笔平仓不该一笔等一笔：每笔 0.3 秒，串行要 3 秒，并行应远低于此。
-    同时验证每笔都用自己的会话执行到了、且全部完成后才发汇总。
-    Ten closes must not queue behind each other; also checks every close ran (each
+    """十笔平仓不该一笔等一笔：每笔都要等到并行上限那么多笔同时在途才放行，串行就永远凑不齐。
+    不看耗时，机器再忙也不误报。同时验证每笔都用自己的会话执行到了、且全部完成后才发汇总。
+    Ten closes must not queue behind each other: each one waits until a full pool's worth is in
+    flight, which serial execution never reaches. No wall-clock limit, so a loaded machine can't
+    fail it. Also checks every close ran (each
     on its own session) and the summary goes out once they are all done."""
     import threading
-    import time as _time
 
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
@@ -456,25 +457,32 @@ def test_gateway_batch_closes_run_in_parallel(tmp_path, monkeypatch):
     ids = [o.id for o in created]
     db.close()
 
-    seen_threads = set()
-    lock = threading.Lock()
+    want = min(close_all.CLOSE_ALL_PARALLEL, len(ids))
+    assert want > 1
+    lock, full = threading.Lock(), threading.Event()
+    running = peak = 0
 
     def fake_execute(sess, order, **_kw):
+        nonlocal running, peak
         with lock:
-            seen_threads.add(threading.get_ident())
-        _time.sleep(0.3)
+            running += 1
+            peak = max(peak, running)
+            if running == want:
+                full.set()
+        # 上限只在真的串行时才走到 / the timeout is only ever reached when execution is serial
+        if not full.wait(20):
+            full.set()      # 已经失败，别让其余的各等一遍 / already failed, let the rest through
+        with lock:
+            running -= 1
         order.status = "FILLED"
         sess.commit()
         return None
 
     monkeypatch.setattr(gateway_execute, "try_gateway_execute", fake_execute)
 
-    started = _time.perf_counter()
     close_all.execute_gateway_batch("u1", batch, ids)
-    elapsed = _time.perf_counter() - started
 
-    assert elapsed < 1.5, f"平仓仍在串行执行 / closes still serial: {elapsed:.2f}s"
-    assert len(seen_threads) > 1
+    assert peak == want, f"同时在途最多 {peak} 笔，应为 {want} / closes not parallel: peak {peak}"
 
     check = Session()
     assert all(o.status == "FILLED" for o in close_all.batch_orders(check, "u1", batch))
