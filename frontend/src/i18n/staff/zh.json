@@ -866,6 +866,7 @@
         "unbind": "删除（解绑）了 MT5 账户",
         "revoked": {
           "password": "在 MT5 改了密码，直连授权失效，需要重新验证",
+          "missing": "券商那边找不到这个账号，直连已停用，需要重新绑定",
           "other": "直连授权已失效"
         },
         "tokenReset": "重置了桥接程序的 API Token",

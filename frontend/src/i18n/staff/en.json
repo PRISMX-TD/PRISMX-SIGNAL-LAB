@@ -869,6 +869,7 @@
         "unbind": "Removed (unlinked) an MT5 account",
         "revoked": {
           "password": "MT5 password changed; direct access revoked until re-verified",
+          "missing": "Account no longer exists at the broker; direct access stopped until re-linked",
           "other": "Direct access revoked"
         },
         "tokenReset": "Reset the bridge API token",

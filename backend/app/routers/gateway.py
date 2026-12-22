@@ -32,15 +32,16 @@ from app.services.closed_trade_store import logins_needing_backfill, upsert_leg
 from app.services.deps import get_current_user, require_verified_email
 from app.services import activity_log
 from app.services.gateway_binding import (
-    REASON_PASSWORD_CHANGED, REASON_USER_REMOVED, bind_event_data, enforce,
-    gateway_accounts_version, invalidate_gateway_accounts, is_removed, log_unbind,
-    mark_removed, not_removed,
+    REASON_ACCOUNT_NOT_FOUND, REASON_PASSWORD_CHANGED, REASON_USER_REMOVED, bind_event_data,
+    enforce, gateway_accounts_version, invalidate_gateway_accounts, is_removed, log_unbind,
+    mark_removed, not_removed, restore_found, revoke,
 )
 from app.services.gateway_client import (
     batch_available as gw_batch_available,
     get_account as gw_get_account,
     get_accounts_batch as gw_get_accounts_batch,
     get_deals as gw_get_deals,
+    get_diag_account as gw_get_diag_account,
     get_deals_batch as gw_get_deals_batch,
     get_positions as gw_get_positions,
     get_positions_batch as gw_get_positions_batch,
@@ -51,7 +52,7 @@ from app.services.order_payload import OPENED_POSITION
 from app.services.pending_orders import push_gateway_pending_orders
 from app.services.plans import max_mt5_accounts, plan_slot_rows
 from app.services.settings_store import get_account_type_settings
-from app.services import shared_state
+from app.services import gateway_missing, shared_state
 from app.services.gateway_snapshot import (
     position_rows,
     rows_are_stale,
@@ -105,7 +106,7 @@ class GatewayVerifyResponse(BaseModel):
     equity: float = 0.0
 
 
-def _notify_revoked(user_id: str, login: str) -> None:
+def _notify_revoked(user_id: str, login: str, reason: str = REASON_PASSWORD_CHANGED) -> None:
     """绑定被撤销时给用户推一条通知。同步、阻塞网络 IO，只能在线程里调。
 
     失败只记日志、不往上抛：撤销本身已经落库生效了，通知发不出去不该反过来
@@ -126,6 +127,8 @@ def _notify_revoked(user_id: str, login: str) -> None:
             user_id,
             EVENT_ACCOUNT_REVOKED,
             "MT5 连接已断开",
+            f"账号 {login} 已失效，券商那边找不到它了，自动交易已停止。请到「连接 MT5」重新绑定。"
+            if reason == REASON_ACCOUNT_NOT_FOUND else
             f"账号 {login} 的密码已变更，自动交易已停止。请到「连接 MT5」重新验证。",
         )
     except Exception:
@@ -199,7 +202,7 @@ def _log_verify_event(db: Session, user_id: str, row: MT5Account, *, is_new: boo
     这个端点同时是「首次绑定」「把删过的账号绑回来」「改密失效后重新验证」「好好的绑定
     再验一次」四件事，日志只记前三件：
       · 新建行，或这行原来是用户删掉的（user_removed）→ mt5.bind（revived 区分两者）；
-      · 原来是改密失效（password_changed）→ mt5.reverify；
+      · 原来是改密失效（password_changed）或券商找不到（account_not_found）→ mt5.reverify；
       · 原本就有效 → 不记，什么都没变。
     prev_reason 必须在清撤销标记**之前**取。只 db.add、不带去重键：同一用户并发绑同一账号，
     输家撞唯一约束走 409 回滚，日志随之作废。组装出错只告警，绑定照常提交。
@@ -216,7 +219,7 @@ def _log_verify_event(db: Session, user_id: str, row: MT5Account, *, is_new: boo
         if is_new or prev_reason == REASON_USER_REMOVED:
             kind = activity_log.MT5_BIND
             data = bind_event_data(row, revived=not is_new)
-        elif prev_reason == REASON_PASSWORD_CHANGED:
+        elif prev_reason in (REASON_PASSWORD_CHANGED, REASON_ACCOUNT_NOT_FOUND):
             kind = activity_log.MT5_REVERIFY
             data = {"ch": "gateway"}
         else:
@@ -1828,6 +1831,94 @@ async def gateway_positions_loop() -> None:
 
     offline_sweep = {"at": float("-inf"), "task": None}
 
+    # 券商找不到的账号：攒证据、确认、标记失效，以及隔很久回头看一次（gateway_missing）。
+    # Logins gone at the broker: evidence, confirmation, marking, and the rare re-check.
+    missing = gateway_missing.MissingTracker()
+    missing_recheck = {"at": float("-inf"), "task": None}
+
+    def _note_funds_read(login: str, ok: bool) -> None:
+        """每次读资金的结果都记一笔；证据够了就派一个后台确认，不占慢拍。
+        Record every funds read; with enough evidence, confirm in the background."""
+        now = time.monotonic()
+        if ok:
+            missing.found(login, now)
+            return
+        missing.missing(login, now)
+        if missing.should_log(login, now):
+            logger.warning("Gateway 账号资金读取失败 login=%s（同一账号半小时内不再重复记）", login)
+        if missing.due(login, now):
+            _spawn(_confirm_missing(login))
+
+    def _revoke_missing(login: str) -> list[str]:
+        """把绑了这个账号的每一行标成失效，返回受影响的用户。/ Revoke every row on this login."""
+        db = SessionLocal()
+        try:
+            rows = (
+                db.query(MT5Account)
+                .filter(MT5Account.login == login, MT5Account.source == "gateway",
+                        MT5Account.revoked_at.is_(None))
+                .all()
+            )
+            users = [r.user_id for r in rows]
+            return [uid for uid, r in zip(users, rows) if revoke(db, r, REASON_ACCOUNT_NOT_FOUND)]
+        finally:
+            db.close()
+
+    async def _confirm_missing(login: str) -> None:
+        try:
+            diag = await gw_get_diag_account(int(login))
+            if not gateway_missing.confirmed_missing(diag):
+                logger.warning("Gateway 账号一直读不到，但券商没有明确说不存在，继续轮询 login=%s exists=%s retcode=%s",
+                               login, diag.get("exists"), diag.get("retcode") or diag.get("error"))
+                return
+            users = await run_in_threadpool(_revoke_missing, login)
+            missing.forget(login)
+            for uid in users:
+                await run_in_threadpool(_notify_revoked, uid, login, REASON_ACCOUNT_NOT_FOUND)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("gateway 失效账号确认失败 login=%s", login)
+
+    def _missing_logins() -> list[str]:
+        db = SessionLocal()
+        try:
+            return [r[0] for r in db.query(MT5Account.login).filter(
+                MT5Account.source == "gateway",
+                MT5Account.revoked_reason == REASON_ACCOUNT_NOT_FOUND).distinct().all()]
+        finally:
+            db.close()
+
+    def _restore_missing(login: str, observed: int) -> None:
+        db = SessionLocal()
+        try:
+            for r in db.query(MT5Account).filter(
+                    MT5Account.login == login, MT5Account.source == "gateway",
+                    MT5Account.revoked_reason == REASON_ACCOUNT_NOT_FOUND).all():
+                restore_found(db, r, observed)
+        finally:
+            db.close()
+
+    async def _recheck_missing() -> None:
+        """失效账号的低频复查。/ The rare second look at logins marked missing."""
+        try:
+            for login in await run_in_threadpool(_missing_logins):
+                acc = await gw_get_account(int(login))
+                if acc is not None:
+                    await run_in_threadpool(_restore_missing, login, acc.last_pass_change)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("gateway 失效账号复查失败")
+
+    def _maybe_recheck_missing() -> None:
+        now = time.monotonic()
+        task = missing_recheck["task"]
+        if now - missing_recheck["at"] < gateway_missing.RECHECK_INTERVAL or (task and not task.done()):
+            return
+        missing_recheck["at"] = now
+        missing_recheck["task"] = _spawn(_recheck_missing())
+
     async def _sweep_offline_funds(pairs: list[tuple[str, str]], watched: set[str]) -> None:
         """离线账号资金兜底刷新（见 GATEWAY_OFFLINE_FUNDS_INTERVAL）。网关支持批量就一次
         取回，否则逐个读；单个失败只记日志。/ Offline funds sweep: one batch call when
@@ -1851,6 +1942,7 @@ async def gateway_positions_loop() -> None:
                 acc = got.get(lg)
                 if acc is None:
                     acc = await gw_get_account(int(lg))
+                _note_funds_read(lg, acc is not None)
                 if acc is None:
                     continue
                 # 余额变了就先把这段时间的平仓扫进库，再写余额：余额变化几乎总是平仓
@@ -2325,6 +2417,7 @@ async def gateway_positions_loop() -> None:
                     acc_rsp = _take_prefetch("acc", login)
                     if acc_rsp is None:
                         acc_rsp = await gw_get_account(int(login))
+                    _note_funds_read(login, acc_rsp is not None)
                     if acc_rsp is not None:
                         bal = await run_in_threadpool(
                             _save_account_funds, user_id, login, acc_rsp
@@ -2332,8 +2425,6 @@ async def gateway_positions_loop() -> None:
                         if bal is not None:
                             known_balances[login] = bal
                             fresh_acc[login] = acc_rsp
-                    else:
-                        logger.warning("Gateway 账号资金读取失败 login=%s", login)
                 except Exception:
                     logger.exception("gateway account refresh failed (login=%s)", login)
         return fresh_acc
@@ -2837,6 +2928,7 @@ async def gateway_positions_loop() -> None:
                         _maybe_sweep_offline(await run_in_threadpool(_gateway_accounts), watched)
                     except Exception:
                         logger.exception("gateway: offline funds sweep failed to start")
+                _maybe_recheck_missing()
                 if not watched:
                     await asyncio.sleep(GATEWAY_POSITIONS_INTERVAL)
                     continue

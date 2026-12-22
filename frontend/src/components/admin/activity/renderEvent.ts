@@ -742,7 +742,7 @@ const R: Record<ActivityKind, (c: Ctx) => Part[]> = {
     const ch = str(p.ch) ? lbl(t, `admin.log.v.ch.${str(p.ch)}`, '') : ''
     return sentence(t, t('admin.log.ev.unbind') + (ch ? t('admin.log.x.paren', { v: ch }) : ''), null, [balancePiece(t, p.bal)])
   },
-  'mt5.revoked': ({ t, p }) => [t(p.reason === 'password_changed' ? 'admin.log.ev.revoked.password' : 'admin.log.ev.revoked.other')],
+  'mt5.revoked': ({ t, p }) => [t(p.reason === 'password_changed' ? 'admin.log.ev.revoked.password' : p.reason === 'account_not_found' ? 'admin.log.ev.revoked.missing' : 'admin.log.ev.revoked.other')],
   'user.api_token_reset': ({ t }) => [t('admin.log.ev.tokenReset')],
 
   // ---- 交易 / trading ----

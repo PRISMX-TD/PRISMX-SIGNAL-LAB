@@ -62,6 +62,8 @@ function Mark({ name }: { name: string }) {
 // 账户种类：tradeMode 2 实盘、1 竞赛、0 模拟；拿不到就不写 / account kind from tradeMode
 type Kind = 'real' | 'contest' | 'demo' | null
 const kindOf = (a: Pick<MT5Account, 'tradeMode'>): Kind => (a.tradeMode === 2 ? 'real' : a.tradeMode === 1 ? 'contest' : a.tradeMode === 0 ? 'demo' : null)
+// 券商那边已经没有这个账号（过期 / 被删），不是改了密码 / the broker no longer has the login
+const isGone = (a: MT5Account) => a.revokedReason === 'account_not_found'
 const toneFor = (a: MT5Account): ArtTone => (a.needsReverify ? 'dead' : kindOf(a) === 'real' ? 'real' : 'demo')
 const cardCls = (tone: ArtTone) => 'dsh-bd-card dsh-is-' + tone
 
@@ -264,7 +266,7 @@ export default function BindPage() {
   )
   else if (gwError) msg = <p className="dsh-is-warn">{gwError}</p>
   else if (dup && !dup.needsReverify) msg = <p>{t('acc2.bd.dupOn')}</p>
-  else if (dup) msg = <p>{t('acc2.bd.dupRe')}</p>
+  else if (dup) msg = <p>{t(isGone(dup) ? 'acc2.bd.dupGone' : 'acc2.bd.dupRe')}</p>
   else if (emailUnverified) msg = <p>{t('acc2.bd.mailFirst')}</p>
   else if (focus === 'pw') msg = <p>{t('acc2.bd.pwHint')}</p>
   else msg = <p>{t('acc2.bd.whereQ')}<button type="button" className="dsh-bd-lk" onClick={(e) => setWhere(e.currentTarget)}>{t('acc2.bd.whereBtn')}</button></p>
@@ -298,12 +300,13 @@ export default function BindPage() {
         <div className="dsh-bd-d">
           {dead ? (
             <>
-              <h3>{t('acc2.bd.deadT')}</h3>
-              <p>{t('acc2.bd.deadD')}</p>
+              <h3>{t(isGone(a) ? 'acc2.bd.goneT' : 'acc2.bd.deadT')}</h3>
+              <p>{t(isGone(a) ? 'acc2.bd.goneD' : 'acc2.bd.deadD')}</p>
               <form className="dsh-bd-re" noValidate onSubmit={(e) => { e.preventDefault(); void handleReverify(a.login) }}>
                 <input className="sr-only" type="text" autoComplete="username" value={a.login} tabIndex={-1} aria-hidden="true" readOnly />
                 <div className={'dsh-bd-i' + (r.err ? ' dsh-is-bad' : '')}>
-                  <input type={r.show ? 'text' : 'password'} autoComplete="current-password" placeholder={t('acc2.bd.newPw')} aria-label={t('acc2.bd.newPwAria', { login: a.login })}
+                  <input type={r.show ? 'text' : 'password'} autoComplete="current-password" placeholder={t(isGone(a) ? 'acc2.bd.gonePw' : 'acc2.bd.newPw')}
+                    aria-label={isGone(a) ? `${t('acc2.bd.gonePw')} ${a.login}` : t('acc2.bd.newPwAria', { login: a.login })}
                     value={r.pw} readOnly={r.busy} onChange={(e) => setReOf(a.login, { pw: e.target.value, err: '' })} />
                   <button type="button" className="dsh-bd-eye" aria-label={r.show ? t('auth.hidePassword') : t('auth.showPassword')} aria-pressed={r.show} onClick={() => setReOf(a.login, { show: !r.show })}>
                     <Ic n={r.show ? 'eyeoff' : 'eye'} />

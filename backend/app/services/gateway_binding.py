@@ -65,6 +65,11 @@ def invalidate_gateway_accounts() -> None:
 # Revocation reasons, stored in mt5_accounts.revoked_reason; the frontend picks
 # its wording from this value.
 REASON_PASSWORD_CHANGED = "password_changed"
+# 券商那边已经没有这个账号（判据见 services/gateway_missing）。与改密撤销同一套表现：停止
+# 轮询与下单、显示需重新验证；区别是系统会隔很久回头看一次，账号原样回来就自动恢复。
+# The login no longer exists at the broker (see services/gateway_missing). Behaves like a
+# password revocation, except it is re-checked rarely and restored if the login returns as was.
+REASON_ACCOUNT_NOT_FOUND = "account_not_found"
 # 用户自己在界面上"删除/解绑"了这个账号。**不是真删行**：orders / closed_trades
 # 都按 (user, login) 关联，删了行历史战绩就失去归属，个人胜率与已平仓明细会
 # 凭空消失，重绑才回来。行留着、打上这个标记：列表不显示、不能下单、不进
@@ -172,6 +177,11 @@ def _log_revoked(db, row, reason: str) -> None:
     """
     try:
         key = activity_log.revoke_key(row.id, row.pass_change_at)
+        if reason == REASON_ACCOUNT_NOT_FOUND:
+            # 自动恢复不换 pass_change_at，不加区分的话之后真改了密码会撞上同一个键、记不下来。
+            # Auto-restore keeps pass_change_at, so without this a later password
+            # revocation would collide with this key and go unlogged.
+            key += f":missing:{row.revoked_at:%Y%m%d}"
     except Exception:
         logger.warning("撤销操作日志组装失败，已跳过 / revoke activity skipped: login=%s",
                        getattr(row, "login", None), exc_info=True)
@@ -239,6 +249,28 @@ def revoke(db, row, reason: str) -> bool:
         "需用户重新验证主密码",
         row.user_id, row.login, reason,
     )
+    return True
+
+
+def restore_found(db, row, observed: int | None) -> bool:
+    """「券商找不到」的账号又读到了：改密时间与绑定时**完全一致**才自动恢复，返回是否恢复。
+
+    券商会把删掉的账号号码重新发给别人。号码又出现不等于还是同一个人的账号，恢复错了就是
+    拿平台的权限去操作别人的账户。改密时间对不上、或任一侧没有值，都留给用户重填主密码。
+
+    A login marked missing is readable again. Restore only when the broker's password-change
+    time equals the one recorded at bind: brokers reuse deleted numbers, and a wrong restore
+    would let this user trade someone else's account. Anything else needs a re-verify.
+    """
+    if row.source != "gateway" or row.revoked_reason != REASON_ACCOUNT_NOT_FOUND:
+        return False
+    if not row.pass_change_at or not observed or int(observed) != int(row.pass_change_at):
+        return False
+    row.revoked_at = None
+    row.revoked_reason = None
+    db.commit()
+    invalidate_gateway_accounts()
+    logger.info("Gateway 账号在券商重新出现，绑定已恢复: user=%s login=%s", row.user_id, row.login)
     return True
 
 

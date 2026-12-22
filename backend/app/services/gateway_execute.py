@@ -21,7 +21,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models import MT5Account, Order
 from app.services import activity_log
-from app.services.gateway_binding import is_revoked
+from app.services.gateway_binding import REASON_ACCOUNT_NOT_FOUND, is_revoked
 from app.services.gateway_client import (
     TradeRsp,
     run_on_main_loop,
@@ -796,6 +796,9 @@ def _try_gateway_execute(
     if is_revoked(account):
         _reject_before_send(
             db, order,
+            "账号已失效（券商那边找不到这个账号），请重新绑定 / "
+            "account no longer exists at the broker, please link it again"
+            if account.revoked_reason == REASON_ACCOUNT_NOT_FOUND else
             "账号连接已失效（密码已变更），请重新验证 / "
             "account link revoked (password changed), please verify again",
         )

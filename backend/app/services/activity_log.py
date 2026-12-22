@@ -89,7 +89,7 @@ Postgres 上整笔事务不会被打成「已中止」而让业务的 COMMIT 悄
   · demo     demo_of(trade_mode)：true = 模拟 / 比赛，false = 实盘，null = 未判定。
   · bal      当时的余额（账户货币，不带符号），读不到就 null。
   · server   券商服务器名；直连行存的是空串，写 null。
-  · reason   撤销原因，目前只有 gateway_binding.REASON_PASSWORD_CHANGED。
+  · reason   撤销原因，gateway_binding.REASON_PASSWORD_CHANGED 或 REASON_ACCOUNT_NOT_FOUND。
   · count    trade.close_all：这一行这个账号排下去的子单数（每个账号一行）。
   · skipped  trade.close_all：整批跳过的仓位数（close_all.queue 的返回值，每行都写同一个数）。
   · was      trade.corrected：更正前的状态（UPDATE 之前读出来的 orders.status）。
