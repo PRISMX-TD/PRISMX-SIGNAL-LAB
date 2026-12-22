@@ -2,6 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState, useTransi
 import { createBrowserHistory, type BrowserHistory } from '@remix-run/router'
 import { Router } from 'react-router-dom'
 import { useDelayedFlag } from '../utils/useDelayedFlag'
+import LQ from '../lib/liquid/liquid.js'
 
 // BrowserRouter 的等价物，多做一件事：把「路由切换还没完成」暴露出来。
 //
@@ -45,7 +46,26 @@ export function NavPendingRouter({ children }: { children: ReactNode }) {
   useLayoutEffect(
     () => history.listen(({ action, location }) => {
       setTarget(location.pathname)
-      startTransition(() => setState({ action, location }))
+      // 先让导航的玻璃选中块飞到位、旧内容淡出，再开始渲染新页面（2026-12-22）。
+      // 选中块是 JS 弹簧动画，新页面的渲染是主线程上的一大块活，两件同时做选中块就会停在半路——
+      // 这就是点导航「卡一下」的感觉。等它落地（最多 380ms），没有在飞的就等两帧。
+      // Let the nav's glass lens land and the old page fade first, then render the next page.
+      // The lens is a JS spring; rendering the page is a big main-thread job, and doing both at once
+      // froze the lens mid-flight (the hitch). Wait for it to land (380ms max), else two frames.
+      // 页面在后台时 rAF 不跑，用定时器兜底 / rAF stalls in a hidden page, so a timer backs it up
+      let done = false
+      const go = () => { if (done) return; done = true; startTransition(() => setState({ action, location })) }
+      const t0 = performance.now()
+      let frames = 0
+      const wait = () => {
+        if (done) return
+        frames++
+        const flying = (LQ as { flying?: () => boolean }).flying?.() ?? false
+        if (frames >= 2 && (!flying || performance.now() - t0 > 380)) go()
+        else requestAnimationFrame(wait)
+      }
+      requestAnimationFrame(wait)
+      window.setTimeout(go, 420)
     }),
     [history],
   )

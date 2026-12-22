@@ -1,7 +1,7 @@
 // 主布局：顶部导航 + 内容区 + 移动端底部 Tab 栏
 // Main layout: top nav + content + mobile bottom tab bar.
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LiveProvider, useLive } from '../store/live'
 import { useAuth } from '../store/auth'
@@ -52,17 +52,18 @@ function NavItem({ to, label, match }: { to: string; label: string; match?: stri
   const pathname = useNavTarget()
   const on = pathname === to || (to !== '/app' && pathname.startsWith(to + '/'))
     || !!match?.some((p) => pathname === p || pathname.startsWith(p + '/'))
+  // 用 Link 而不是 NavLink：NavLink 会按路由（要等新页面渲染完）自己加 aria-current，玻璃选中块就会先停在旧项上
+  // Link, not NavLink: NavLink sets aria-current from the committed route, which kept the glass lens on the old item
   return (
-    <NavLink
+    <Link
       to={to}
-      end={to === '/app'}
       // 2.0：选中项是导航胶囊里一颗浅色玻璃块（.v2-nav a.on，见 v2-shell.css），不再画下划线。
       // 2.0: the current item is a light glass thumb inside the nav capsule (.v2-nav a.on).
       className={on ? 'on' : ''}
       aria-current={on ? 'page' : undefined}
     >
       {label}
-    </NavLink>
+    </Link>
   )
 }
 
@@ -80,7 +81,7 @@ function TabItem({ to, icon, label }: { to: string; icon: string; label: string 
   const pathname = useNavTarget()
   const on = pathname === to || pathname.startsWith(to + '/')
   return (
-    <NavLink
+    <Link
       to={to}
       // 不带 end：/app/strategy/:id 也点亮「信号」/ no end: strategy detail lights Signals too
       // 按要去的地址点亮（同上）/ lit from the navigation target (as above)
@@ -91,7 +92,7 @@ function TabItem({ to, icon, label }: { to: string; icon: string; label: string 
         <ShellIc n={icon} />
       </span>
       <span className="lg-tab-label leading-none">{label}</span>
-    </NavLink>
+    </Link>
   )
 }
 

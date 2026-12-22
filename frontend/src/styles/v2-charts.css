@@ -878,3 +878,46 @@ html.lq-calm .term-mbar.dsh-ch-tbar { transition: none; }
 .term-chart .chart-focus-pill .is-up { color: var(--up); }
 .term-chart .chart-focus-pill .is-down { color: var(--down); }
 .term-chart .chart-focus-pills.is-done .chart-focus-pill { opacity: 0.6; }
+
+/* ══ 手机图表全屏（2026-12-22）══
+   · 永远横着看：锁不了方向（iOS）又竖着拿时，html.fs-rot 把全屏容器顺时针转 90°（坐标换算见 lib/rotateView）。
+   · 容器让出安全区（刘海、底部横条），外面用同色铺满；转过来以后四边的安全区要换位：
+     横屏的左 = 竖屏的上，右 = 下，上 = 右，下 = 左。
+   · 左边是 2.0 的竖条画线栏（和平时同一条），上下各留 24px 以上，避开圆屏角；右上角的按钮离两条边都至少 14px。
+   Phone chart fullscreen: always landscape (rotated with CSS when the lock fails and the phone is upright),
+   inset from the safe areas (swapped when rotated), the 2.0 vertical rail on the left, corner controls kept
+   clear of rounded screen corners. */
+/* 旧规则在 @layer components 里带 !important，同层加特异度才压得过 / the old rule is a layered !important: same layer, higher specificity */
+@layer components {
+html .chart-fullscreen-container {
+  --fs-sl: env(safe-area-inset-left, 0px); --fs-sr: env(safe-area-inset-right, 0px);
+  --fs-st: env(safe-area-inset-top, 0px); --fs-sb: env(safe-area-inset-bottom, 0px);
+  top: var(--fs-st) !important; right: var(--fs-sr) !important; bottom: var(--fs-sb) !important; left: var(--fs-sl) !important;
+  width: auto !important; height: auto !important;
+  padding: 0 !important;
+  box-shadow: 0 0 0 100vmax var(--bg);
+}
+html.fs-rot body .chart-fullscreen-container {
+  --fs-sl: env(safe-area-inset-top, 0px); --fs-sr: env(safe-area-inset-bottom, 0px);
+  --fs-st: env(safe-area-inset-right, 0px); --fs-sb: env(safe-area-inset-left, 0px);
+  top: 0 !important; left: 0 !important; right: auto !important; bottom: auto !important;
+  width: calc(var(--fs-h) - var(--fs-sl) - var(--fs-sr)) !important;
+  height: calc(var(--fs-w) - var(--fs-st) - var(--fs-sb)) !important;
+  transform-origin: 0 0;
+  transform: translate(calc(var(--fs-w) - var(--fs-st)), var(--fs-sl)) rotate(90deg);
+}
+}
+.chart-fullscreen-container > .term-rail.ptr { display: flex; position: absolute; left: 10px; top: 24px; bottom: 24px; height: fit-content; margin: auto 0; z-index: 29; width: 46px; max-height: calc(100% - 48px); padding: 5px 0; gap: 2px; border: 0; border-radius: 23px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; flex-direction: column; align-items: center;
+  background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.chart-fullscreen-container > .term-rail.ptr::-webkit-scrollbar { display: none; }
+.chart-fullscreen-container > .term-rail.ptr.ov-b { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.chart-fullscreen-container > .term-rail.ptr.ov-t { -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); }
+.chart-fullscreen-container > .term-rail.ptr.ov-t.ov-b { -webkit-mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 26px), transparent); }
+.chart-fullscreen-container > .term-rail.ptr .ptr-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; color: rgba(255, 255, 255, 0.78); transition: background 0.15s, color 0.15s; }
+.chart-fullscreen-container > .term-rail.ptr .ptr-btn.on { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.chart-fullscreen-container > .term-rail.ptr hr, .chart-fullscreen-container > .term-rail.ptr .ptr-gap { display: none; }
+/* 读数、买卖按钮让到画线栏右边 / readouts and trade buttons sit right of the rail */
+.chart-fullscreen-container .term-status, .chart-fullscreen-container .term-legend.main, .chart-fullscreen-container .chart-tbtns { left: calc(66px + var(--lsw, 0px)) !important; }
+/* 右上角的周期和退出：离上边、右边都至少 14px（圆屏角）/ top-right controls 14px clear of both edges */
+.chart-fullscreen-container > .absolute.top-2.right-12 { top: 14px; right: 58px; }
+.chart-fullscreen-container > button.absolute.top-2.right-2 { top: 14px; right: 16px; }

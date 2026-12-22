@@ -4,6 +4,7 @@
 // The glass under the classic vertical draw rail. The shared rail scrolls on short screens, which would
 // scroll the engine's glass layers away, so the glass is a separate piece tracking the rail's box.
 import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { viewSize } from '../../../lib/rotateView'
 
 export default function RailGlass({ host }: { host: RefObject<HTMLElement> }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -70,7 +71,7 @@ export default function RailGlass({ host }: { host: RefObject<HTMLElement> }) {
           // 用 style.top 和 offsetHeight（不受长出来的那段缩放影响）/ unaffected by the grow-in scale
           const top = parseFloat(n.style.top)
           if (!(top > -1000)) return
-          const over = top + n.offsetHeight - (window.innerHeight - 8)
+          const over = top + n.offsetHeight - (viewSize().h - 8)
           if (over > 0.5) n.style.top = `${Math.max(8, top - over)}px`
         }
         new MutationObserver(clampTop).observe(n, { attributes: true, attributeFilter: ['style'] })
@@ -78,6 +79,8 @@ export default function RailGlass({ host }: { host: RefObject<HTMLElement> }) {
       }))
     })
     fly.observe(document.body, { childList: true })
+    // 手机图表全屏时工具组挂在全屏容器里（host 就是它）/ in phone fullscreen the flyouts mount in the container (the host)
+    if (h.classList.contains('chart-fullscreen-container')) fly.observe(h, { childList: true })
     return () => { rail?.removeEventListener('scroll', edges); mo.disconnect(); tm.disconnect(); fly.disconnect(); ro?.disconnect(); window.removeEventListener('resize', fit) }
   }, [host])
   return <div ref={ref} className="dsh-ch-railglass dsh-lq-bar" aria-hidden="true" />

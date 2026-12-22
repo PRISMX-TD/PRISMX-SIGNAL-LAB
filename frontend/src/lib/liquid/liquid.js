@@ -691,6 +691,11 @@
      平时：一块浅色底，躺在文字下面。
      按住：浮到文字上面、变大、变成一颗透明的透镜，跟着手指走；底下的字被它放大、染上一点紫。
      移动：跑得越快被拉得越长（同时变扁，面积大致不变）。快到位时才落下去，落下那一下边缘亮一下。 */
+  /* 正在飞的选中块（切页时路由等它落地再渲染新页面，免得被主线程的大活卡在半路，2026-12-22）
+     Lenses in flight: the router waits for them to land before rendering the next page */
+  var FLYING = [];
+  function flyOn(l) { if (FLYING.indexOf(l) < 0) FLYING.push(l); }
+  function flyOff(l) { var i = FLYING.indexOf(l); if (i >= 0) FLYING.splice(i, 1); }
   function Lens(track, o) {
     var self = this;
     o = this.o = o || {};
@@ -705,7 +710,7 @@
     this.down = null; this.fly = false; this.shown = false; this.up = false; this.back = 0; this.swallow = 0; this.h = 0;
     this.tick = function (dt) {
       var a = self.X.step(dt), b = self.W.step(dt), c = self.K.step(dt), d = self.S.step(dt);
-      if (self.fly && !self.down && Math.abs(self.X.x - self.X.to) < 3 && Math.abs(self.X.v) < 320) { self.fly = false; self.K.to = 0; self.land(); c = true; }
+      if (self.fly && !self.down && Math.abs(self.X.x - self.X.to) < 3 && Math.abs(self.X.v) < 320) { self.fly = false; flyOff(self); self.K.to = 0; self.land(); c = true; }
       self.paint();
       return a || b || c || d || !!self.down || self.fly;
     };
@@ -797,7 +802,7 @@
     var self = this, bx = this.box(it), cur = this.current();
     this.place(bx);
     this.X.to = bx.x; this.W.to = bx.w; this.X.tune(15, 0.78);
-    this.fly = true; this.K.to = 1;
+    this.fly = true; flyOn(this); this.K.to = 1;
     this.thumb.style.opacity = '1'; this.shown = true;
     clearTimeout(this.back);
     this.dwell = it !== cur;
@@ -811,10 +816,10 @@
     var bx = this.box(cur);
     this.place(bx);
     this.X.to = bx.x; this.W.to = bx.w;
-    if (!animate || !this.shown || CALM) { this.X.snap(bx.x); this.W.snap(bx.w); this.K.snap(0); this.S.snap(0); this.fly = false; this.paint(); }
+    if (!animate || !this.shown || CALM) { this.X.snap(bx.x); this.W.snap(bx.w); this.K.snap(0); this.S.snap(0); this.fly = false; flyOff(this); this.paint(); }
     else {
       this.X.tune(15, 0.78);
-      if (Math.abs(this.X.x - bx.x) > 2) { this.fly = true; this.K.to = 1; } else if (!this.fly) this.K.to = 0;
+      if (Math.abs(this.X.x - bx.x) > 2) { this.fly = true; flyOn(this); this.K.to = 1; } else if (!this.fly) this.K.to = 0;
       run(this.tick);
     }
     th.style.opacity = '1'; this.shown = true;
@@ -1355,6 +1360,8 @@
     refract: REFRACT, calm: CALM, motion: { system: SYS_CALM, pref: MPREF, choose: chooseMotion }, strength: 1, presets: PRESETS,
     mount: mount, apply: apply, auto: auto, autoLens: autoLens, mark: mark, watch: watch, refresh: refreshAll, prune: prune, run: run, Spring: Spring,
     lens: function (track, o) { return track ? new Lens(track, o) : null; },
+    /* 有没有导航选中块还在飞 / is any nav lens still in flight */
+    flying: function () { return FLYING.length > 0; },
     toggle: function (el, o) { return el ? new Toggle(el, o) : null; },
     slider: function (el, o) { return el ? new Slider(el, o) : null; },
     confirm: function (el, o) { return el ? new Confirm(el, o) : null; },

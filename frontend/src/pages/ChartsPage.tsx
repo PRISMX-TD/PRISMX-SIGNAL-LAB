@@ -73,7 +73,6 @@ import { MAX_INSTANCES, type IndLayout } from '../components/charts/ind/types'
 import { defOf } from '../components/charts/ind/registry'
 import { MK_KEYS } from '../components/charts/ind/registry3'
 import { addInstance, normalizeLayout, removeInstance, updateInstance } from '../components/charts/ind/store'
-import FullscreenToolbar from '../components/charts/FullscreenToolbar'
 import ChartBottomBar, { type RangeKey } from '../components/charts/ChartBottomBar'
 import QuickInput from '../components/charts/QuickInput'
 import ChartLoupe from '../components/charts/ChartLoupe'
@@ -488,8 +487,9 @@ export default function ChartsPage() {
   // Mobile fullscreen + floating toolbar drag: see useChartFullscreen
   const {
     isFullscreen, enterFullscreen, exitFullscreen,
-    fsToolbarRef, fsToolbarPos, onFsToolbarPointerDown, onFsToolbarPointerMove, onFsToolbarPointerUp,
   } = useChartFullscreen(containerRef)
+  // 全屏容器（当前格的 .term-chart）：全屏时画线栏和它的玻璃挂在这里面 / the fullscreen container hosts the rail there
+  const fsHostRef = useMemo(() => ({ get current() { return containerRef.current?.parentElement ?? null } }) as RefObject<HTMLElement>, [containerRef])
 
   // 手机抽屉的键盘与读屏：Esc 关、Tab 困住、焦点进出（utils/useDialogA11y）。抽屉在本组件里
   // 条件渲染，所以传 open。ref 不能叫 sheetRef——下面已有一个存 sheet 状态值的 sheetRef。
@@ -1414,6 +1414,31 @@ export default function ChartsPage() {
         )}
       </button>}
 
+      {/* 全屏：左边是 2.0 的竖条画线栏（和平时同一条），旧的可拖动横条不用了（2026-12-22）
+          Fullscreen: the 2.0 vertical draw rail on the left, the old draggable bar is retired */}
+      {isFullscreen && drawReady && (
+        <ProDrawRail
+          key={pro ? 'fs-pro' : 'fs-classic'}
+          drawLayerRef={drawLayerRef}
+          bumpDraw={bumpDraw}
+          t={t}
+          measureOn={measureOn}
+          onMeasure={() => { setZoomOn(false); setMeasureOn((v) => !v) }}
+          zoomOn={zoomOn}
+          onZoom={() => { setMeasureOn(false); setZoomOn((v) => !v) }}
+          canZoomOut={info.canZoomOut}
+          onZoomOut={zoomOut}
+          indCount={shownList.length}
+          indHidden={indAllHidden}
+          onHideIndicators={hideAllIndicators}
+          positionsShown={showPositions}
+          onShowPositions={setShowPositions}
+          onRemoveIndicators={removeAllIndicators}
+          pro={pro}
+        />
+      )}
+      {isFullscreen && drawReady && <RailGlass host={fsHostRef} />}
+
       {/* 全屏态时间周期切换：右上角横排 */}
       {isFullscreen && <IntervalSeg variant="fullscreen" value={activeInterval} onChange={setActiveInterval} codes={cprefs.favIntervals} />}
     </>
@@ -1430,20 +1455,6 @@ export default function ChartsPage() {
         />
       )}
 
-      {/* 全屏态悬浮画线工具栏（可拖移）*/}
-      {isFullscreen && drawReady && (
-        <FullscreenToolbar
-          toolbarRef={fsToolbarRef}
-          pos={fsToolbarPos}
-          onPointerDown={onFsToolbarPointerDown}
-          onPointerMove={onFsToolbarPointerMove}
-          onPointerUp={onFsToolbarPointerUp}
-          drawLayerRef={drawLayerRef}
-          bumpDraw={bumpDraw}
-          showPositions={showPositions}
-          onTogglePositions={() => setShowPositions((v) => !v)}
-        />
-      )}
 
       {/* 专业版：顶部灵动岛（断线 / 警报触发）+ 手机画线条（标签栏「画线」开合）
           Pro: the top island (offline / alert fired) + the phone draw strip (tab bar "Draw") */}

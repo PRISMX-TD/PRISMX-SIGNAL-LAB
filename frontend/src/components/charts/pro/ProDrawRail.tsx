@@ -29,6 +29,7 @@ import { CHART_PREFS_NS } from '../useChartPrefs'
 import ConfirmModal from '../../ConfirmModal'
 import { useBackToClose } from '../../../utils/useBackToClose'
 import { useGlide } from './useGlide'
+import { viewSize } from '../../../lib/rotateView'
 
 type HideMode = 'drawings' | 'indicators' | 'positions' | 'all'
 type RemoveMode = 'drawings' | 'indicators' | 'all'
@@ -349,9 +350,11 @@ function Flyout({ open, anchor, onClose, label, children }: { open: boolean; anc
     const place = () => {
       const r = anchor.getBoundingClientRect()
       const rail = anchor.closest('.ptr')?.getBoundingClientRect()
-      const maxH = window.innerHeight - 16
+      // 手机全屏转了 90° 时，视口是横过来的那个 / the rotated viewport while the phone fullscreen is turned
+      const vh = viewSize().h
+      const maxH = vh - 16
       const h = el ? Math.max(el.scrollHeight, el.offsetHeight) : 0
-      const top = Math.max(8, Math.min(r.top, window.innerHeight - 8 - Math.min(h, maxH)))
+      const top = Math.max(8, Math.min(r.top, vh - 8 - Math.min(h, maxH)))
       setPos((p) => (p.top === top && p.maxH === maxH && p.left === (rail?.right ?? r.right) + 4 ? p : { top, left: (rail?.right ?? r.right) + 4, maxH }))
     }
     place()
@@ -377,7 +380,9 @@ function Flyout({ open, anchor, onClose, label, children }: { open: boolean; anc
     <div ref={ref} className="ptr-fly no-sb" role="menu" aria-label={label} style={{ top: pos.top, left: pos.left, maxHeight: pos.maxH }}>
       {children}
     </div>,
-    document.body,
+    // 图表全屏时挂进全屏容器：容器被 CSS 转了 90° 时弹出层要跟着一起转
+    // Inside the fullscreen container while fullscreen, so it turns with it when the container is rotated
+    anchor?.closest<HTMLElement>('.chart-fullscreen-container') ?? document.body,
   )
 }
 
