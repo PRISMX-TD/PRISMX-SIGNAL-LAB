@@ -19,7 +19,7 @@ import { econApi } from '../../api/client'
 import type { EconGroup } from '../../api/econTypes'
 import type { Position } from '../../api/types'
 import { displaySymbol, localizeApiError } from '../../api/utils'
-import { LOCALE_TAG, currentLang } from '../../i18n'
+import { LOCALE_TAG, currentLang, startSide } from '../../i18n'
 import { usePositions } from '../../store/live'
 import { useLivePositions } from '../../store/livePositions'
 import { useMediaQuery } from '../../utils/useMediaQuery'
@@ -447,7 +447,7 @@ const CalendarBody = memo(function CalendarBody({ posKey }: { posKey: string }) 
       last = x
       const s = stateOf(e.g, now)
       const cls = `dsh-fc-b dsh-fc-l${Math.max(1, Math.min(3, e.g.importance))}${s === 'done' || s === 'off' ? ' dsh-done' : ''}${vis(e) ? '' : ' dsh-off'}${e.g.key === selKey ? ' dsh-sel' : ''}${tip?.key === e.g.key ? ' dsh-hov' : ''}${fresh.has(e.g.key) ? ' dsh-fresh' : ''}`
-      return <i key={e.g.key} className={cls} data-key={e.g.key} style={{ left: `${Math.min(98.4, x).toFixed(2)}%` }} />
+      return <i key={e.g.key} className={cls} data-key={e.g.key} style={{ [startSide()]: `${Math.min(98.4, x).toFixed(2)}%` }} />
     })
   }
 
@@ -690,7 +690,7 @@ const CalendarBody = memo(function CalendarBody({ posKey }: { posKey: string }) 
               {days.map((d) => (
                 <div key={d} data-day={d} className={`dsh-fc-pc${d === today ? ' dsh-today' : ''}${d === activeDay ? ' dsh-on' : ''}`}>
                   {!blank && bars(d)}
-                  {d === today && <u className="dsh-fc-nowl" style={{ left: `${(((now - parseDay(d).getTime()) / DAY) * 100).toFixed(2)}%` }}><span className="num">{hm(now)}</span></u>}
+                  {d === today && <u className="dsh-fc-nowl" style={{ [startSide()]: `${(((now - parseDay(d).getTime()) / DAY) * 100).toFixed(2)}%` }}><span className="num">{hm(now)}</span></u>}
                 </div>
               ))}
             </div>

@@ -28,6 +28,48 @@ const calmMotion = () => ({
 calmMotion.postcss = true
 
 
+// 只写了一边的间距 / 边框（padding-left: 38px、border-left-width: 1px）在镜像前换成按文字方向走的写法
+// （padding-inline-start …）。不然 rtlcss 会把值搬到右边、再把左边清成初始值：底下那条「padding: 0 16px」的
+// 16px 就没了，字贴边出框；边框清成 medium 会多出一条 3px 的线。从左往右时两种写法算出来一样。
+// 不动的：rtl:ignore 里的、同一条规则里还有简写的（两边都有值，rtlcss 自己能翻对）、竖排文字、@keyframes。
+// One-sided padding / margin / border longhands become logical before rtlcss runs. Otherwise rtlcss moves the
+// value across and resets the original side to its initial value, dropping what an earlier rule set there
+// ("padding: 0 16px") and turning a reset border width into a 3px line. Identical in LTR. Skipped: rtl:ignore,
+// rules that also use the shorthand, vertical text, @keyframes.
+const LOGICAL = /^(padding|margin|border)-(left|right)(-width|-style|-color)?$/
+const logicalSides = () => ({
+  postcssPlugin: 'logical-sides',
+  Once(root) {
+    let off = false
+    const visit = (box) => {
+      let skipNext = false
+      const isRule = box.type === 'rule'
+      const props = isRule ? box.nodes.filter((n) => n.type === 'decl').map((n) => n.prop) : []
+      const vertical = props.includes('writing-mode')
+      for (const n of box.nodes || []) {
+        if (n.type === 'comment') {
+          const c = n.text.replace(/^!/, '').trim()
+          if (/^rtl:begin:ignore/.test(c)) off = true
+          else if (/^rtl:end:ignore/.test(c)) off = false
+          else if (/^rtl:/.test(c)) skipNext = true
+          continue
+        }
+        const skip = off || skipNext
+        skipNext = false
+        if (skip) continue
+        if (n.type === 'rule' || (n.type === 'atrule' && n.nodes && !/keyframes$/.test(n.name))) { visit(n); continue }
+        if (n.type !== 'decl' || !isRule || vertical || /\[dir=/.test(box.selector)) continue
+        const m = LOGICAL.exec(n.prop)
+        if (!m || /rtl:/.test((n.raws.value && n.raws.value.raw) || '')) continue
+        if (props.includes(m[1]) || (m[1] === 'border' && props.some((p) => /^border-(width|style|color)$/.test(p)))) continue
+        n.prop = m[1] + '-inline-' + (m[2] === 'left' ? 'start' : 'end') + (m[3] || '')
+      }
+    }
+    visit(root)
+  },
+})
+logicalSides.postcss = true
+
 // 阿拉伯语（右到左）：打包时另外生成一份 [dir="rtl"] 覆盖样式，原有样式一字不动，
 // 所以中英日泰越的版面不受影响；<html dir="rtl"> 时才生效。不该翻转的地方（K 线图、
 // 价格数字）在 CSS 里写 /* rtl:ignore */ 或 /* rtl:begin:ignore */ … /* rtl:end:ignore */。
@@ -79,6 +121,7 @@ export default {
   plugins: [
     (await import('tailwindcss')).default(),
     calmMotion(),
+    logicalSides(),
     (await import('postcss-rtlcss')).default({ mode: 'override', rtlPrefix: '[dir="rtl"]', ltrPrefix: '[dir="ltr"]' }),
     rtlRootFix(),
     rtlNearestDir(),

@@ -73,6 +73,9 @@ export function isRtl(lang?: string): boolean {
   return RTL_LANGS.has((lang || '').slice(0, 2))
 }
 
+/** 脚本按百分比摆的标记该从哪边量起：阿拉伯语从右边，其他从左边 / which side percent-placed marks are measured from */
+export const startSide = (): 'left' | 'right' => (isRtl(currentLang()) ? 'right' : 'left')
+
 const stored = canUseDom ? readStorage('prismx_lang') : null // = LANG_KEY
 const saved: AppLang = urlLang || (isAppLang(stored) ? stored : 'zh')
 

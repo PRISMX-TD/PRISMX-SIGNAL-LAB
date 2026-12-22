@@ -182,12 +182,15 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 @media (hover: hover) { .dsh-chm-star:hover { background: rgba(255, 255, 255, 0.08); color: #fff; } .dsh-chm-star[aria-pressed="true"]:hover { color: #e7c36a; } }
 
 /* ───────── 悬浮提示：一片小玻璃（样稿 base.css .tip + v4.css）/ the glass hover tip ───────── */
+/* 位置由 ChTips.tsx 写 left，不镜像：否则阿拉伯语下 right: 0 和 left 一起把它拉成一长条 / ChTips.tsx writes left; mirrored, right: 0 would stretch it */
+/*rtl:begin:ignore*/
 .dsh-ch-tip { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; white-space: nowrap; padding: 7px 10px; border-radius: 12px; font: 400 12px/1.3 var(--font-sans); font-variant-numeric: tabular-nums; color: #ededf0;
   visibility: hidden; transform: translate(-50%, -100%) translateY(-4px); }
 .dsh-ch-tip.on { visibility: visible; }
 .dsh-ch-tip[data-side="b"] { transform: translate(-50%, 8px); }
 .dsh-ch-tip[data-side="r"] { transform: translate(8px, -50%); }
 .dsh-ch-tip[data-side="l"] { transform: translate(-100%, -50%) translateX(-8px); }
+/*rtl:end:ignore*/
 
 /* 竖着的画线工具条：点「画线」才出来，浮在图左边。玻璃是垫在底下的 .dsh-ch-railglass（v2/RailGlass）
    The vertical draw rail, shown on demand; its glass is the separate .dsh-ch-railglass under it */

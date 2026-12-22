@@ -187,7 +187,7 @@ function Now({ cfg, dirty, locked }: { cfg: AutoManageSettings | null; dirty: bo
                   </p>
                   <small>{n.text}</small>
                   {n.r != null && (
-                    <span className="dsh-rn-b" aria-hidden="true">
+                    <span dir="ltr" className="dsh-rn-b" aria-hidden="true">
                       <i className="dsh-rn-z" style={{ left: w(0) }} />
                       {ticks.map((x, i) => <i key={i} className="dsh-rn-k" style={{ left: w(x) }} />)}
                       <i className={cls('dsh-rn-n', tone(n.r))} style={{ left: w(n.r) }} />

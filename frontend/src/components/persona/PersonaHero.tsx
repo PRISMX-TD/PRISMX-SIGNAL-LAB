@@ -259,12 +259,12 @@ export function PersonaHero(p: HeroProps) {
             <p className="dsh-ps-an" title={help} tabIndex={0}>{t(`persona.axes.${a.key}.name`)}</p>
             <p className="dsh-ps-ap"><b className="num"><CountUp to={pc} i={i} st={rv} /><small>%</small></b><span>{t(`persona.pole.${l}`)}</span></p>
             <span className="dsh-ps-l" aria-hidden="true" style={{ '--f': `${pc}%` } as CSSProperties}><i>{l}</i><b>{l}</b></span>
-            <span className="dsh-ps-tr" role="img" aria-label={`${t(`persona.pole.${L}`)} ${Math.round(100 - v)}, ${t(`persona.pole.${R}`)} ${Math.round(v)}`}>
+            <span dir="ltr" className="dsh-ps-tr" role="img" aria-label={`${t(`persona.pole.${L}`)} ${Math.round(100 - v)}, ${t(`persona.pole.${R}`)} ${Math.round(v)}`}>
               <i style={{ left: `${rt ? 50 : v}%`, width: `${Math.max(1, Math.abs(v - 50)).toFixed(1)}%`, transformOrigin: rt ? 'left' : 'right' }} />
               {d !== 0 && <u style={{ left: `${now}%` }} />}
               <s style={{ left: `${v}%` }} />
             </span>
-            <p className="dsh-ps-po" aria-hidden="true"><span className={rt ? undefined : 'dsh-on'}>{t(`persona.pole.${L}`)}</span><span className={rt ? 'dsh-on' : undefined}>{t(`persona.pole.${R}`)}</span></p>
+            <p dir="ltr" className="dsh-ps-po" aria-hidden="true"><span className={rt ? undefined : 'dsh-on'}>{t(`persona.pole.${L}`)}</span><span className={rt ? 'dsh-on' : undefined}>{t(`persona.pole.${R}`)}</span></p>
             <p className="dsh-ps-fa num">{axisFact(t, a.key, ax)}</p>
             {p.mode === 'ok' && p.outlook && (
               <p className="dsh-ps-dr num">

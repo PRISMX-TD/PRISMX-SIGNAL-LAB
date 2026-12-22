@@ -2826,6 +2826,7 @@
   color: var(--text-strong);
   font-size: 11px;
   white-space: nowrap;
+  /* rtl:ignore */
   transform: translate(-50%, calc(-100% - 6px));
   pointer-events: none;
 }

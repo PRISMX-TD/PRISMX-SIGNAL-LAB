@@ -97,7 +97,9 @@ export default function WinTrack({ on, start, end, onDrag, onCommit }: {
   }
 
   return (
-    <div className={'dsh-ac-pl' + (on ? '' : ' dsh-is-all')} ref={pl}>
+    // 数值刻度整块从左往右：点、色带、标签都按 left 摆，只镜像一半会对不上（阿拉伯语）
+    // Numeric scales stay LTR as a whole: marks are placed by left, so mirroring half of it misreads (Arabic)
+    <div dir="ltr" className={'dsh-ac-pl' + (on ? '' : ' dsh-is-all')} ref={pl}>
       <div className="dsh-ac-ln" aria-hidden="true">
         {seg.map((g, i) => (
           <i key={i} className={'dsh-ac-w' + (g[0] === 0 && a > b && on ? ' dsh-is-l' : '') + (g[1] === 1440 && a > b && on ? ' dsh-is-r' : '')}

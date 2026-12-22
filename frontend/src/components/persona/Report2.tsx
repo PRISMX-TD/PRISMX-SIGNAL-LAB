@@ -551,7 +551,7 @@ function PeersTile({ peers, persona }: { peers: PersonaPeers | null | undefined;
           return (
             <li key={r.k}>
               <p><span>{t(`tr2.rp.pe.${r.k}`)}</span><b className="num">{r.fmt(you)}</b></p>
-              <span className="dsh-pe-b" aria-hidden="true"><i style={{ left: `${Math.min(x, y).toFixed(1)}%`, width: `${Math.abs(x - y).toFixed(1)}%` }} /><u style={{ left: `${y.toFixed(1)}%` }} /><s style={{ left: `${x.toFixed(1)}%` }} /></span>
+              <span dir="ltr" className="dsh-pe-b" aria-hidden="true"><i style={{ left: `${Math.min(x, y).toFixed(1)}%`, width: `${Math.abs(x - y).toFixed(1)}%` }} /><u style={{ left: `${y.toFixed(1)}%` }} /><s style={{ left: `${x.toFixed(1)}%` }} /></span>
               <small className="num">{t('tr2.rp.them', { v: (r.them ?? r.fmt)(them) })}</small>
             </li>
           )

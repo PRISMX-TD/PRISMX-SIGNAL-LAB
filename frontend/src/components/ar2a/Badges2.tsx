@@ -32,6 +32,7 @@ import { badgeCard } from '../share/cardData'
 import { isCalm } from '../../utils/calm'
 import { useIsPhone } from '../../utils/useMediaQuery'
 import { swipeCommits, type SwipeRule } from '../../utils/swipe'
+import { startSide } from '../../i18n'
 
 // 与后端 LEVEL_TITLES 同序 / same order as the backend's LEVEL_TITLES
 const LEVEL_KEYS = ['novice', 'junior', 'elite', 'senior', 'chief', 'legend'] as const
@@ -204,7 +205,7 @@ function Level({ me, viewLevel, setViewLevel }: {
               <p className="dsh-xd-sv num">{o.word ? <b className="dsh-is-w">{o.word}</b> : <><b>{o.big}</b>{o.unit && <small>{o.unit}</small>}</>}</p>
               <i className="dsh-xd-sb" role="progressbar" aria-label={o.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(o.bar * 100)}
                 style={{ '--f': `${(o.bar * 100).toFixed(1)}%` } as CSSProperties}>
-                {o.tick != null && <i style={{ left: `${o.tick}%` }} />}
+                {o.tick != null && <i style={{ [startSide()]: `${o.tick}%` }} />}
               </i>
               <p className="dsh-xd-sd">{o.cond}{o.sub && <span>{o.sub}</span>}</p>
             </li>

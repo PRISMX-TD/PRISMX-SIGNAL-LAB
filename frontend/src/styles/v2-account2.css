@@ -536,9 +536,11 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
 .dsh-bd-eq span { display: block; font-size: 13px; color: var(--ink-2); }
 .dsh-bd-eq b { font-size: 34px; line-height: 1.25; font-weight: 500; letter-spacing: -0.025em; }
 .dsh-bd-eq small { margin-left: 8px; font-size: 14px; color: var(--ink-2); }
-.dsh-bd-d dl { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr 44px; grid-gap: 12px; gap: 12px; margin-top: 14px; }
+.dsh-bd-d dl { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr var(--bd-n, 44px); grid-gap: 12px; gap: 12px; margin-top: 14px; }
 .dsh-bd-d dt { font-size: 12px; color: var(--ink-2); }
 .dsh-bd-d dd { margin-top: 2px; font-size: 15px; white-space: nowrap; }
+/* 阿拉伯语「0 صفقة」比 44px 宽 / the Arabic count is wider than 44px */
+[dir="rtl"] .dsh-bd-d { --bd-n: max-content; }
 .dsh-bd-d dd.dsh-is-up { color: var(--up); }
 .dsh-bd-d dd.dsh-is-down { color: var(--down); }
 .dsh-bd-d footer { display: flex; align-items: center; margin: auto -12px -6px 0; padding-top: 12px; }
@@ -652,7 +654,7 @@ a.dsh-ac-r:hover > .dsh-i { transform: translateX(3px); color: var(--ink); }
   .dsh-bd-fw.dsh-is-fold .dsh-bd-f { display: none; }
   .dsh-bd-fw.dsh-is-fold { max-width: none; }
   .dsh-bd-a { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); }
-  .dsh-bd-d dl { grid-template-columns: 1.2fr 1.2fr 1fr 44px; gap: 12px; }
+  .dsh-bd-d dl { grid-template-columns: 1.2fr 1.2fr 1fr var(--bd-n, 44px); gap: 12px; }
   .dsh-is-first .dsh-bd-of, .dsh-is-first .dsh-bd-af { max-width: 560px; margin-left: auto; margin-right: auto; }
 }
 @media (max-width: 760px) {

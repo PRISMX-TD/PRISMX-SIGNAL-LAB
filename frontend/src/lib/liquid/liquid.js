@@ -1307,10 +1307,14 @@ import { createMapCache } from './mapCache';
     var Bh = Math.min(inn.offsetHeight, vh - mt - mb);
     inn.style.height = Bh + 'px';
     var B = { w: Bw, h: Bh, l: 0, t: 0 }, an = val(o.anchor, vw) || 'tr';
+    // 阿拉伯语：写死的对齐边左右对调，面板朝屏幕里面长；anchor 是函数的自己会判断 / RTL: swap fixed anchors
+    if (typeof o.anchor !== 'function' && g.getComputedStyle(tr).direction === 'rtl') an = { tr: 'tl', tl: 'tr', br: 'bL', bl: 'be', be: 'bl', al: 'ae', ae: 'al', r: 'l' }[an] || an;
     if (this.mid !== (an === 'center')) { this.mid = an === 'center'; inn.style.transformOrigin = this.mid ? '0 0' : ''; }
     if (an === 'tl') { B.l = A.l; B.t = A.t; }
     else if (an === 'bc') { B.l = A.l + A.w / 2 - Bw / 2; B.t = A.t + A.h - Bh; }
     else if (an === 'br') { B.l = A.l + A.w - Bw; B.t = A.t + A.h - Bh; }
+    else if (an === 'bL') { B.l = A.l; B.t = A.t + A.h - Bh; }
+    else if (an === 'l') { B.l = A.l - Bw - 8; B.t = A.t; }
     else if (an === 'r') { B.l = A.l + A.w + 8; B.t = A.t; }                       // 在右边展开（左栏的工具组）
     else if (an === 'bl') { B.l = A.l; B.t = A.t + A.h + 8; }                        // 在下面展开，左对齐 / 右对齐（工具栏的下拉菜单）
     else if (an === 'be') { B.l = A.l + A.w - Bw; B.t = A.t + A.h + 8; }

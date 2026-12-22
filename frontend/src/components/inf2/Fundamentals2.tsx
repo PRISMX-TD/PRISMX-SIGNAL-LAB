@@ -139,7 +139,7 @@ function Why({ s }: { s: FundSymbol }) {
                 <p>{f.score === null ? t('inf2.fu.missing') : text(f)}</p>
                 <small className="num">{t('inf2.fu.share', { n: Math.round(f.weight * 100) })}{f.score !== null && t('inf2.fu.itemScore', { v: pct(f.score) })}{asOf}</small>
               </div>
-              <div className="dsh-fu-b" style={{ '--z': `${X(0).toFixed(2)}%` } as CSSProperties} data-neutral={i === 0 ? t('inf2.fu.neutralBand') : undefined}>{bar}</div>
+              <div dir="ltr" className="dsh-fu-b" style={{ '--z': `${X(0).toFixed(2)}%` } as CSSProperties} data-neutral={i === 0 ? t('inf2.fu.neutralBand') : undefined}>{bar}</div>
               <em className={`num${c !== null && c > 0.0005 ? ' dsh-is-up' : c !== null && c < -0.0005 ? ' dsh-is-down' : ''}`}>{f.score === null ? t('fundamentals.na') : c === null ? '' : pt(c)}</em>
             </li>
           )
@@ -147,7 +147,7 @@ function Why({ s }: { s: FundSymbol }) {
         {hasTotal && (
           <li className="dsh-fu-t">
             <div className="dsh-fu-n"><b>{t('inf2.fu.total')}</b></div>
-            <div className="dsh-fu-b" style={{ '--z': `${X(0).toFixed(2)}%` } as CSSProperties}>
+            <div dir="ltr" className="dsh-fu-b" style={{ '--z': `${X(0).toFixed(2)}%` } as CSSProperties}>
               <i className={s.score! > 0 ? 'dsh-up' : 'dsh-down'} style={{ left: `${X(Math.min(0, s.score!)).toFixed(2)}%`, width: `${((Math.abs(s.score!) / (mx - mn)) * 100).toFixed(2)}%`, '--d': `${rows.length * 50}ms` } as CSSProperties} />
             </div>
             <em className={`num ${dirOf(s)}`}>{pct(s.score)}</em>
@@ -308,7 +308,7 @@ export default function Fundamentals2({ isAdmin, enabled }: { isAdmin: boolean; 
                   <strong className={dirOf(s)}>{bias(s)}</strong>
                   {scored(s) && <em className="num">{pct(s.score)}</em>}
                 </span>
-                <span className="dsh-fu-g" aria-hidden="true"><i />{scored(s) && <u style={{ left: `${(s.score! + 1) * 50}%` }} />}</span>
+                <span dir="ltr" className="dsh-fu-g" aria-hidden="true"><i />{scored(s) && <u style={{ left: `${(s.score! + 1) * 50}%` }} />}</span>
               </button>
               <div className="dsh-fu-o"><div>{open && <div className="dsh-fu-d dsh-in"><Why s={s} /><Foot s={s} /></div>}</div></div>
             </li>
@@ -320,7 +320,7 @@ export default function Fundamentals2({ isAdmin, enabled }: { isAdmin: boolean; 
     body = (
       <>
         <section className="dsh-tile dsh-fu-x" aria-label={t('inf2.fu.axisAria')}>
-          <div ref={axRef} className="dsh-fu-ax">
+          <div ref={axRef} dir="ltr" className="dsh-fu-ax">
             <div className="dsh-fu-ln" />
             <p className="dsh-fu-zn" aria-hidden="true">
               <span style={{ left: '12.5%' }}>{t('fundamentals.bias.strong_bear')}</span>

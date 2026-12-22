@@ -158,7 +158,7 @@ export function StatusPill() {
       >
         <i className={`v2-lamp${lamp}`} aria-hidden="true" />
         <span>{word}</span>
-        {q.state === 'online' && rtt != null && <span className="v2-ms num">· {rtt} ms</span>}
+        {q.state === 'online' && rtt != null && <span className="v2-ms">· <span className="num">{rtt} ms</span></span>}
       </button>
       <PpPop m={m}>
           <PpHead title={t('netSignal.title')} onClose={m.close} closeLabel={t('common.close')} />

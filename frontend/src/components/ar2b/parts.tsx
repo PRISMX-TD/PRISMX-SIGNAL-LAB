@@ -9,6 +9,7 @@ import { fmtScorePct, fmtStamp, parseTime } from '../../api/utils'
 import type { CompetitionMetric, CompetitionSummary } from '../../api/types'
 import { podSvg } from '../ar2a/art'
 import { badgeOf } from '../competition/ScoreText'
+import { startSide } from '../../i18n'
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 export const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n))
@@ -118,7 +119,7 @@ export function PhaseLine({ c, nowMs, t }: { c: CompetitionSummary; nowMs: numbe
   return (
     <ol className="dsh-ab-tl num" style={{ ['--f' as string]: `${((f / k) * 100).toFixed(2)}%` } as CSSProperties}>
       {pts.map((p, i) => (
-        <li key={p.k} className={f >= i ? 'is-on' : ''} style={{ left: `${(i / k) * 100}%` }}>
+        <li key={p.k} className={f >= i ? 'is-on' : ''} style={{ [startSide()]: `${(i / k) * 100}%` }}>
           <b>{p.label}</b>
           <small>{p.sub || stamp(p.at)}</small>
         </li>
