@@ -2,7 +2,7 @@
 // 节日特效：christmas。从样稿 02 仪表盘样稿/assets/fx/fx-christmas.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: christmas, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
-import { pacer } from './pace'
+import { ambient } from './amb/christmas'
 import { liftLoops } from './lift'
 import { linker, veil, warmUp } from './warm'
 
@@ -40,7 +40,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     '.' + P + 'p { opacity: .001; transform: translateY(-7px); transition: opacity .8s cubic-bezier(.3,.7,.4,1), transform 1.1s cubic-bezier(.2,.9,.25,1.15); }',
     '.' + P + 'p.' + P + 'first { transform: none; }',
     '.' + P + 'p.' + P + 'in { opacity: 1; transform: none; }',
-    'html.fx-intro-on .' + P + 'p, html.' + P + 'hold .' + P + 'p { opacity: .001; transition: none; }', /* 不用 0：先在底下画好，露出来时不用现画 / not 0, so it is already painted when revealed */
+    'html.fx-intro-on .' + P + 'p, html.' + P + 'hold .' + P + 'p { opacity: .001; transition: none; will-change: opacity; }', /* 不用 0：先在底下画好，露出来时不用现画；will-change 见 fx.css / not 0, so it is already painted when revealed; will-change: see fx.css */
     ['', ' *', '::before'].map(function (x) { return 'html.fx-intro-on .' + P + 'p' + x + ', html.' + P + 'hold .' + P + 'p' + x; }).join(', ') + ' { animation-play-state: paused !important; }',
     '.' + P + 'layer { position: absolute !important; left: 0 !important; top: 0 !important; width: 0; height: 0; pointer-events: none; z-index: 3 !important; }',
     '.' + P + 'layer > .' + P + 'p, .' + P + 'q { position: absolute; display: block; pointer-events: none; }',
@@ -744,80 +744,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     };
   }
 
-  /* ───────────────────────── 常驻：落雪 + 散景 + 顶边暖光 ───────────────────────── */
-  function ambient(ctx) {
-    var c = ctx.canvas, x2 = c.getContext('2d'), W, H, RS, raf = 0, last = 0, t = 0, acc = 0;
-    var flakes = [], glow = null, spr = {};
-    function sprite(r, kind, col) {
-      var s = doc.createElement('canvas'), d = Math.ceil(r * 2 + 4); s.width = s.height = d;
-      var q = s.getContext('2d'), cx = d / 2;
-      if (kind === 'bok') {
-        var gr = q.createRadialGradient(cx, cx, 0, cx, cx, r);
-        gr.addColorStop(0, 'rgba(' + col + ',.55)'); gr.addColorStop(0.7, 'rgba(' + col + ',.68)'); gr.addColorStop(0.93, 'rgba(' + col + ',.95)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
-        q.fillStyle = gr; q.beginPath(); q.arc(cx, cx, r, 0, 6.283); q.fill();
-      } else {
-        var g2 = q.createRadialGradient(cx, cx, 0, cx, cx, r);
-        g2.addColorStop(0, 'rgba(' + col + ',1)'); g2.addColorStop(0.35, 'rgba(' + col + ',.75)'); g2.addColorStop(1, 'rgba(' + col + ',0)');
-        q.fillStyle = g2; q.fillRect(0, 0, d, d);
-      }
-      return s;
-    }
-    spr.dot = sprite(8, 'dot', '236,241,255'); spr.bc = sprite(48, 'bok', '226,234,255'); spr.bw = sprite(48, 'bok', '255,214,168');
-    function seed() {
-      var r = rnd(2512), phone = W < 760; flakes = [];
-      var L = [
-        { n: phone ? 26 : 60, r0: 0.6, r1: 1.2, a0: 0.22, a1: 0.42, v0: 7, v1: 12, par: 0.06, k: 'dot' },
-        { n: phone ? 12 : 26, r0: 1.4, r1: 2.3, a0: 0.17, a1: 0.3, v0: 13, v1: 20, par: 0.16, k: 'dot' },
-        { n: phone ? 4 : 8, r0: 16, r1: 40, a0: 0.03, a1: 0.06, v0: 18, v1: 27, par: 0.34, k: 'bok' }
-      ];
-      L.forEach(function (l) {
-        for (var i = 0; i < l.n; i++) flakes.push({ x: r() * W, y: r() * H, rad: mix(l.r0, l.r1, r()), a: mix(l.a0, l.a1, r()), vy: mix(l.v0, l.v1, r()), par: l.par, k: l.k, ph: r() * 6.283, warm: l.k === 'bok' && r() < 0.35 });
-      });
-    }
-    function setup(m) {
-      W = m.w; H = m.h; RS = Math.min(m.dpr, 1.5);
-      c.width = Math.round(W * RS); c.height = Math.round(H * RS);
-      glow = doc.createElement('canvas'); var gh = Math.min(300, H * 0.4); glow.width = Math.max(2, Math.round(W * RS * 0.5)); glow.height = Math.max(2, Math.round(gh * RS * 0.5));
-      var q = glow.getContext('2d'); q.setTransform(glow.width / W, 0, 0, glow.height / gh, 0, 0);
-      q.save(); q.translate(W / 2, -gh * 0.12); q.scale(W * 0.62 / gh, 1);
-      var gr = q.createRadialGradient(0, 0, 0, 0, 0, gh);
-      gr.addColorStop(0, 'rgba(255,186,120,.1)'); gr.addColorStop(0.45, 'rgba(255,160,100,.035)'); gr.addColorStop(1, 'rgba(255,150,90,0)');
-      q.fillStyle = gr; q.fillRect(-gh * 2, -gh, gh * 4, gh * 3); q.restore();
-      glow.h = gh;
-      seed();
-    }
-    function draw() {
-      x2.setTransform(1, 0, 0, 1, 0, 0); x2.clearRect(0, 0, c.width, c.height);
-      x2.setTransform(RS, 0, 0, RS, 0, 0);
-      x2.globalAlpha = 0.88 + 0.12 * Math.sin(t * 0.45); x2.drawImage(glow, 0, 0, W, glow.h);
-      var sy = g.pageYOffset || 0;
-      for (var i = 0; i < flakes.length; i++) {
-        var f = flakes[i], y = ((f.y - sy * f.par) % (H + 100) + H + 100) % (H + 100) - 50, x = f.x + Math.sin(t * 0.23 + f.ph) * (6 + f.rad * 0.8);
-        x2.globalAlpha = f.a;
-        if (f.k === 'dot') { var d = f.rad * 2.6; x2.drawImage(spr.dot, x - d, y - d, d * 2, d * 2); }
-        else { var b = f.rad; x2.drawImage(f.warm ? spr.bw : spr.bc, x - b, y - b, b * 2, b * 2); }
-      }
-      x2.globalAlpha = 1;
-    }
-    function step(dt) {
-      for (var i = 0; i < flakes.length; i++) { var f = flakes[i]; f.y += f.vy * dt; f.x += (Math.sin(t * 0.17 + f.ph) * 0.4 + 0.3) * f.vy * 0.25 * dt; if (f.x > W + 50) f.x -= W + 100; }
-    }
-    var pace = pacer(loop);
-    function loop(now) {
-      pace.next();
-      if ((g.LQ && g.LQ.busy && g.LQ.busy())) { last = now; return; }   /* 弹窗正在长大：先停一下，见 liquid.js hold / a popup is animating: hold */
-      var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now; acc += dt;
-      if (acc < 1 / 31) return;
-      t += acc; step(acc); acc = 0; draw();
-    }
-    setup(ctx);
-    ctx.resize(function (m) { setup(m); draw(); });
-    var onScroll = function () { if (ctx.calm) draw(); };
-    if (ctx.calm) { draw(); g.addEventListener('scroll', onScroll, { passive: true }); }
-    else pace.next();
-    return function stop() { pace.stop(); g.removeEventListener('scroll', onScroll); };
-  }
-
   /* ───────────────────────── 挂饰 ───────────────────────── */
   /* ───────────────────────── 挂饰 · 第二版：把整个画面装扮起来 ─────────────────────────
      顶栏：导航胶囊下沿一条带小灯的冷杉花环、两端各一颗玻璃球；状态胶囊上一层积雪；头像戴帽、铃铛冬青、Logo 小球。
@@ -1492,7 +1418,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     };
   }
 
-  g.SLFX.register('christmas', { name: '圣诞', warm: true, intro: intro, ambient: ambient, decor: decor });
+  g.SLFX.register('christmas', { name: '圣诞', warm: true, intro: intro, ambient: ambient, scrolls: true, decor: decor });
 })(window);
 
 

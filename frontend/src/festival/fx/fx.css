@@ -21,3 +21,17 @@ html.lq-calm .fx-intro, html.lq-calm .fx-dim { transition: none; }
 /* 压在折射玻璃上的挂饰先停（见 core.ts stillPass）：它每动一帧，底下 / 上面那块玻璃就得整块重算一次模糊和折射。
    Ornaments over refracting glass hold still (core.ts stillPass): each frame they move makes that glass re-blur and re-refract. */
 .fx-still:not(html):not(body), .fx-still:not(html):not(body) * { animation-play-state: paused !important; }
+
+/* 开场期间藏着的挂饰（圣诞、万圣节文件里 opacity: .001 那条）带 will-change: opacity。没有它，.001 会被折进每一笔的颜色里去画，
+   跟露出来以后（不透明）用的不是同一套画图程序：开场收尾露出挂饰时浏览器得现编新的，画面停 0.3-0.6 秒。
+   带上它，挂饰自己成一层、按不透明画好，透明度最后才乘，程序在开场之前就编好了。
+   春节不这样做：它的挂饰一多出这些图层，开场第一刻整页缩放时合成器又要现编别的程序（停 0.1-0.3 秒），改用 warm.ts 的 prime()。
+   Ornaments hidden during the intro (the opacity: .001 rules for Christmas and Halloween) carry will-change: opacity. Without it
+   the .001 is folded into the colour of every stroke, which needs different drawing programs from the opaque look; the
+   browser then compiled the opaque ones at the reveal, freezing the screen for 0.3-0.6 s. With it each ornament is painted
+   opaque on its own layer and the opacity is applied afterwards, so everything is compiled before the show starts.
+   Not for Spring: there the extra layers made the compositor compile other programs as the page scales at the first
+   moment of the show (0.1-0.3 s), so it uses prime() in warm.ts instead. */
+.fx-prime { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; opacity: .001; will-change: opacity; z-index: 0; }
+.fx-prime > i { position: relative; float: left; width: 64px; height: 64px; overflow: hidden; }
+.fx-prime * { animation: none !important; transition: none !important; }
