@@ -66,7 +66,20 @@ export default function DashboardPage() {
   /* 焦点品种 / the focus symbol */
   // 从别的页面的「搜索品种」过来：路由 state 里带着选中的品种 / arriving from another page's symbol search
   const location = useLocation()
-  const [picked, setPicked] = useState<string | null>(() => (location.state as { focusSym?: string } | null)?.focusSym ?? null)
+  // 用户自己选过的品种记在云端偏好里（每个账号各记各的），刷新、换设备都还是它；没选过才用默认
+  // The user's last pick lives in the cloud prefs (per account), so a refresh or another device keeps it; the default applies only before any pick
+  const [routePick] = useState<string | null>(() => (location.state as { focusSym?: string } | null)?.focusSym ?? null)
+  const savedPick = getPref<string | null>('dash', 'focus', null)
+  const [livePick, setLivePick] = useState<string | null>(routePick)
+  const picked = livePick ?? savedPick
+  const setPicked = useCallback((s: string) => {
+    setLivePick(s)
+    if (s !== getPref<string | null>('dash', 'focus', null)) setPref('dash', 'focus', s)
+  }, [getPref, setPref])
+  // 从别的页面搜索过来的那个品种也算用户选的 / a symbol picked from another page's search counts as a pick
+  // 只在进页面时写一次（setPicked 跟着偏好换引用，放进依赖会把之后的选择盖回去）/ once on entry only
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (routePick) setPicked(routePick) }, [])
   // 信号所在品种也认（「去看最紧急的信号」可能指向不在自选、也不在行情里的品种，以前点了没反应）
   // A signal's own symbol counts too (the "most urgent signal" jump can point outside favourites and the feed)
   const focus = picked && (railSymbols.includes(picked) || activeSymbols.includes(picked) || focusEntries.some((e) => e.symbol === picked))
@@ -79,7 +92,7 @@ export default function DashboardPage() {
     if (!list.length) return
     const i = focus ? list.indexOf(focus) : -1
     setPicked(list[((i < 0 ? 0 : i + d) + list.length) % list.length])
-  }, [railSymbols, activeSymbols, focus])
+  }, [railSymbols, activeSymbols, focus, setPicked])
   // 最紧急的那条信号：焦点品种没有信号时，主卡里给一个「去看 XX 的信号」
   // The most urgent signal, offered when the focus symbol has none
   const urgentSig = useMemo(() => {
@@ -152,7 +165,7 @@ export default function DashboardPage() {
     }
     placedRef.current = true
   }
-  const onFocus = useCallback((s: string) => setPicked(s), [])
+  const onFocus = useCallback((s: string) => setPicked(s), [setPicked])
   // 外壳上的「搜索品种」选了一个品种：设成焦点（样稿 D.setFocus）/ the shell's symbol search sets the focus
   useSearchTarget(onFocus, focus)
 

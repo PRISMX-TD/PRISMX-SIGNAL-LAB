@@ -371,6 +371,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-mg-c button { height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); transition: background 0.15s, box-shadow 0.15s, color 0.15s; }
 .dsh-mg-c button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); color: var(--ink); }
 .dsh-mg-c button[aria-pressed="true"], .dsh-mg-c button[aria-pressed="true"]:hover:not(:disabled) { background: rgba(255, 255, 255, 0.9); box-shadow: none; color: #0b0b0e; }
+.dsh-mg-c button:disabled { opacity: 0.32; cursor: default; }   /* 仓位太小、和别的比例重复的那几个 / ratios a small position can't tell apart */
 .dsh-mg-in { height: 32px; padding: 0 12px; border-radius: 11px; background: var(--tile-1, rgba(255, 255, 255, 0.04)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); transition: box-shadow 0.15s, background 0.15s; }
 .dsh-mg-in:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34); }
 .dsh-mg-in:focus-within { background: var(--tile-3); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }

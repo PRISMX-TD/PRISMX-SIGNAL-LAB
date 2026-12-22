@@ -744,7 +744,15 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                     const slAt = slBad ? null : at(slN)
                     const tpAt = tpBad ? null : at(tpN)
                     const unchanged = modSl === (p.stopLoss || 0) && modTp === (p.takeProfit || 0)
-                    const pctOn = (pct: number) => !volBad && Math.abs(volNum - pctLots(p, pct)) < 1e-9
+                    // 仓位小的时候几个比例会落到同一个手数（0.02 手的 25 / 50 / 75% 都是最小手数 0.01）：
+                    // 和前面某个比例重复、或已经等于整仓的比例不能点，亮的只留一个，免得几个一起亮、点了也没变化
+                    // On a small position several ratios snap to the same lots (25 / 50 / 75% of 0.02 are all 0.01):
+                    // a ratio repeating an earlier one or equal to the whole size is disabled, and only one chip lights up
+                    const PCTS = [25, 50, 75, 100]
+                    const pctLot = PCTS.map((pct) => pctLots(p, pct))
+                    const sameLot = (a: number, b: number) => Math.abs(a - b) < 1e-9
+                    const pctDup = (i: number) => PCTS[i] < 100 && (sameLot(pctLot[i], p.volume) || pctLot.slice(0, i).some((l) => sameLot(l, pctLot[i])))
+                    const onIdx = volBad ? -1 : pctLot.findIndex((l, i) => !pctDup(i) && sameLot(volNum, l))
                     return (
                       <div className="dsh-mg">
                         {/* 止损止盈在前、部分平仓在后（12-21）/ SL·TP first, then partial close */}
@@ -782,9 +790,9 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
                         <div className="dsh-mg-p dsh-mg-part">
                           <span className="dsh-mg-k">{t('charts.dock.mgPartial')}</span>
                           <div className="dsh-mg-c" role="group" aria-label={String(t('charts.dock.mgPartial'))}>
-                            {[25, 50, 75, 100].map((pct) => (
-                              <button key={pct} type="button" aria-pressed={pctOn(pct)} disabled={busy}
-                                onClick={() => setForm((f) => ({ ...f, vol: String(pctLots(p, pct)) }))}>
+                            {PCTS.map((pct, i) => (
+                              <button key={pct} type="button" aria-pressed={i === onIdx} disabled={busy || pctDup(i)}
+                                onClick={() => setForm((f) => ({ ...f, vol: String(pctLot[i]) }))}>
                                 {pct === 100 ? t('charts.dock.mgAll') : `${pct}%`}
                               </button>
                             ))}

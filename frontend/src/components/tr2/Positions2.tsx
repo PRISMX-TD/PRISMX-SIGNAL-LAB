@@ -587,9 +587,15 @@ function PartPop({ p, actions, disabled, onOpen }: { p: Position; actions: Actio
               <button type="button" onClick={() => bump(1)} aria-label={t('tr2.pq.more', { n: fmtLots(step) })}>+</button>
             </div>
             <div className="dsh-pq-q" role="group" aria-label={t('tr2.partAria')}>
-              {[0.25, 0.5, 0.75].map((f) => (
-                <button key={f} type="button" aria-pressed={ok && Math.abs(lots - atPct(f)) < step / 2} onClick={() => setRaw(fmtLots(atPct(f)))}>{f * 100}%</button>
-              ))}
+              {/* 仓位小时几个比例会落到同一个手数：重复的、等于整笔的不能点，亮的只留一个 / on a small trade, ratios that repeat or equal the whole size are disabled */}
+              {(() => {
+                const F = [0.25, 0.5, 0.75], L = F.map(atPct), near = (a: number, b: number) => Math.abs(a - b) < step / 2
+                const dup = (i: number) => near(L[i], roundLots(vol)) || L.slice(0, i).some((l) => near(l, L[i]))
+                const on = ok ? L.findIndex((l, i) => !dup(i) && near(lots, l)) : -1
+                return F.map((f, i) => (
+                  <button key={f} type="button" aria-pressed={i === on} disabled={dup(i)} onClick={() => setRaw(fmtLots(L[i]))}>{f * 100}%</button>
+                ))
+              })()}
             </div>
             <p className={cls('dsh-pq-n num', !ok && 'dsh-is-bad')}>
               {ok ? t('tr2.pq.left', { v: fmtLots(vol), r: fmtLots(Math.max(0, roundLots(vol - lots))) }) : t('tr2.pq.bad', { min: fmtLots(min), max: fmtLots(vol) })}
@@ -906,10 +912,16 @@ function Detail({ item, actions, externalClosing, auto, onRisk, compact, onToast
           <div className="dsh-cl-h">
             <b>{t('tr2.partClose')}</b>
             <div className="dsh-cl-q" role="group" aria-label={t('tr2.partAria')}>
-              {[0.25, 0.5, 0.75, 1].map((f) => {
-                const lots = f >= 1 ? roundLots(vol) : Math.max(minLot(sym), snapLot(vol * f, sym))
-                return <button key={f} type="button" aria-pressed={Math.abs(partV - lots) < step / 2} onClick={() => pickPart(f)}>{f >= 1 ? t('tr2.all') : `${f * 100}%`}</button>
-              })}
+              {/* 仓位小时几个比例会落到同一个手数：重复的、等于整笔的不能点，亮的只留一个 / on a small trade, ratios that repeat or equal the whole size are disabled */}
+              {(() => {
+                const F = [0.25, 0.5, 0.75, 1], near = (a: number, b: number) => Math.abs(a - b) < step / 2
+                const L = F.map((f) => (f >= 1 ? roundLots(vol) : Math.min(roundLots(vol), Math.max(minLot(sym), snapLot(vol * f, sym)))))
+                const dup = (i: number) => F[i] < 1 && (near(L[i], roundLots(vol)) || L.slice(0, i).some((l) => near(l, L[i])))
+                const on = L.findIndex((l, i) => !dup(i) && near(partV, l))
+                return F.map((f, i) => (
+                  <button key={f} type="button" aria-pressed={i === on} disabled={dup(i)} onClick={() => pickPart(f)}>{f >= 1 ? t('tr2.all') : `${f * 100}%`}</button>
+                ))
+              })()}
             </div>
           </div>
           <div className="dsh-cl-b">

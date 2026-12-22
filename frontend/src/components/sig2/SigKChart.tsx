@@ -260,19 +260,37 @@ export default function SigKChart({ symbol, tf, levels: levels0, digits, onLegen
     window.requestAnimationFrame(() => drawZones.current())
   }, [bars, symbol, tf, digits])
 
-  // 最后一根跟着现价跳 / the last bar follows the live price
+  // 最后一根跟着现价跳；到了下一根的时间，就用现价直接开出新的一根（不等 30 秒那次拉数据），EMA 也跟着算。
+  // 用的是全站共用的那条实时报价，服务器不多发任何东西；下一次拉数据时整段换成服务器的 K 线。
+  // 中间隔了不止一根（休市、断线回来）就还是等拉数据，不在本地凭空补。
+  // The last bar follows the live price; when the next bar's time comes, the live price opens it right away
+  // (instead of waiting for the 30 s fetch), EMA included. It rides the shared quote stream, so the server sends
+  // nothing extra; the next fetch replaces it all with the server's bars. A gap of more than one bar waits for the fetch.
   const bid = q?.bid ?? null
   useEffect(() => {
-    const c = candleRef.current
-    const bs = dataRef.current.bars
+    const c = candleRef.current, e = emaRef.current
+    const { bars: bs, ema: em } = dataRef.current
     if (!c || !bs.length || bid == null || q?.closed || tradeRef.current) return
     const last = bs[bs.length - 1]
     const sec = INTERVAL[tf].sec
     const nowBar = Math.floor(Date.now() / 1000 / sec) * sec
-    if (nowBar > last.t) return   // 新的一根等下一次拉数据再画 / a new bar waits for the next fetch
-    const nb = { ...last, c: bid, h: Math.max(last.h, bid), l: Math.min(last.l, bid) }
-    bs[bs.length - 1] = nb
+    let nb: Candle
+    if (nowBar === last.t + sec) {
+      nb = { t: nowBar, o: bid, h: bid, l: bid, c: bid, v: 0 }
+      bs.push(nb)
+      em.push(null)
+    } else if (nowBar > last.t) return
+    else {
+      nb = { ...last, c: bid, h: Math.max(last.h, bid), l: Math.min(last.l, bid) }
+      bs[bs.length - 1] = nb
+    }
     c.update({ time: nb.t as UTCTimestamp, open: nb.o, high: nb.h, low: nb.l, close: nb.c })
+    // EMA20 的最后一点按上一点递推 / the last EMA20 point, stepped from the one before
+    const i = bs.length - 1, prev = i > 0 ? em[i - 1] : null
+    if (prev != null && e) {
+      em[i] = prev + (2 / 21) * (nb.c - prev)
+      e.update({ time: nb.t as UTCTimestamp, value: em[i]! })
+    }
     window.requestAnimationFrame(() => drawZones.current())
   }, [bid, tf, q?.closed])
 
