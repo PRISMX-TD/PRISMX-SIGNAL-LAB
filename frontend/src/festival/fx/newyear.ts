@@ -2,7 +2,7 @@
 // 节日特效：newyear。从样稿 02 仪表盘样稿/assets/fx/fx-newyear.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: newyear, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
-import { pacer } from './pace'
+import { ambient } from './amb/newyear'
 import { warmUp } from './warm'
 
 const w = window as any
@@ -63,11 +63,16 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     'out vec2 vUv;\n' +
     'void main(){vec2 p=V[gl_VertexID];vUv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
 
+  /* 循环次数乘 uK（恒为 1），城市四层也写成循环：次数写死或挨个调用时，Windows 的着色器编译器会把楼群整段
+     展开 16 份（四层 × 岸上/倒影 × 玻璃里外），第一次编译要四十多秒，跨年开场根本播不出来；这样只要三秒多。
+     Loop counts are multiplied by uK (always 1) and the four city layers are a loop: with constant counts or separate
+     calls the Windows shader compiler expanded the whole city 16 times (4 layers x shore/reflection x in and out of the
+     glass) and the first compile took over 40 s, so the New Year intro never got to play. Now it takes about 3 s. */
   /* 场景：夜空、四层楼群（视差）、窗灯、航空障碍灯、薄雾被烟花照亮、河面倒影、玻璃镀铬数字 */
   var FS_SCENE = '#version 300 es\nprecision highp float;\n' +
     'uniform vec2 uRes;uniform float uS;uniform vec3 uCam;uniform float uT;uniform float uShore;uniform float uTall;\n' +
     'uniform float uSceneA;uniform sampler2D uPart;uniform sampler2D uIllum;uniform sampler2D uNum;\n' +
-    'uniform vec4 uNumP;uniform vec4 uNumA;\n' +
+    'uniform vec4 uNumP;uniform vec4 uNumA;uniform int uK;\n' +
     'out vec4 o;\n' +
     'float h2(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}\n' +
     'vec2 toUv(vec2 p){return (p*uS+.5*uRes)/uRes;}\n' +
@@ -170,23 +175,21 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     '  vec3 il=ill(uv);vec3 ilU=ill(uv+vec2(0.,.12));\n' +
     '  float A=uSceneA;\n' +
     '  vec3 c=(sky(p)+il*.2)*A;\n' +
-    '  vec4 l=layer(p,0,il,ilU);c=c*(1.-l.a*A)+l.rgb*A;\n' +
-    '  c+=texture(uPart,uv).rgb;\n' +
-    '  l=layer(p,1,il,ilU);c=c*(1.-l.a*A)+l.rgb*A;\n' +
-    '  l=layer(p,2,il,ilU);c=c*(1.-l.a*A)+l.rgb*A;\n' +
-    '  l=layer(p,3,il,ilU);c=c*(1.-l.a*A)+l.rgb*A;\n' +
+    '  vec3 sp=texture(uPart,uv).rgb;\n' +
+    '  for(int L=0;L<4*uK;L++){vec4 l=layer(p,L,il,ilU);c=c*(1.-l.a*A)+l.rgb*A;if(L==0)c+=sp;}\n' +
     '  return c;\n' +
     '}\n' +
     'float waterEdge(){return (uShore-uCam.y/1.5)*uCam.z;}\n' +
     'vec3 scene(vec2 p,vec2 uv){\n' +
     '  float we=waterEdge();\n' +
-    '  if(p.y>=we)return bg(p,uv);\n' +
-    '  float dep=we-p.y;\n' +
+    '  float dep=we-p.y;bool dry=p.y>=we;\n' +
     '  float rip=sin(p.x*70.+uT*1.1+sin(p.y*230.-uT*1.7)*1.3)+.6*sin(p.x*29.-uT*.8+p.y*380.);\n' +
     '  float amp=.0018+dep*.05;\n' +
     '  vec2 pm=vec2(p.x+rip*amp,2.*we-p.y+rip*amp*.4);\n' +
     '  vec2 um=toUv(pm);\n' +
+    '  if(dry){pm=p;um=uv;}\n' +
     '  vec3 r=bg(pm,um);\n' +
+    '  if(dry)return r;\n' +
     '  vec3 s=vec3(0.);float sp=.004+dep*.04;\n' +
     '  for(int k=-3;k<=3;k++){s+=texture(uPart,um+vec2(0.,float(k)*sp)).rgb;}\n' +
     '  r+=s*.07;\n' +
@@ -430,15 +433,17 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var RW = Math.max(2, Math.round(W * rs)), RH = Math.max(2, Math.round(H * rs));
     var uS = S * rs;
 
+    /* 交给驱动在后台编，编好之前每帧只问一句「好了没」；直接查结果会把整页卡到编完为止
+       Compile in the background and only poll until it is done; asking for the result straight away freezes the whole page until then */
     var progScene, progSpark, progSmoke, progDown, progUp, progFinal;
-    try {
-      var started = [[VS_FULL, FS_SCENE], [VS_SPARK, FS_SPARK], [VS_SMOKE, FS_SMOKE], [VS_FULL, FS_DOWN], [VS_FULL, FS_UP], [VS_FULL, FS_FINAL]]
-        .map(function (z) { return startProgram(gl, z[0], z[1]); });
+    var PAR = gl.getExtension('KHR_parallel_shader_compile');
+    var started = [[VS_FULL, FS_SCENE], [VS_SPARK, FS_SPARK], [VS_SMOKE, FS_SMOKE], [VS_FULL, FS_DOWN], [VS_FULL, FS_UP], [VS_FULL, FS_FINAL]]
+      .map(function (z) { return startProgram(gl, z[0], z[1]); });
+    function compiled() { return !PAR || started.every(function (w) { return gl.getProgramParameter(w.p, PAR.COMPLETION_STATUS_KHR) !== false; }); }
+    function link() {
       var ready = started.map(function (w) { return finishProgram(gl, w); });
       progScene = ready[0]; progSpark = ready[1]; progSmoke = ready[2]; progDown = ready[3]; progUp = ready[4]; progFinal = ready[5];
-    } catch (err) {
-      if (g.console) console.warn(err);
-      var tid2 = setTimeout(ctx.done, 50); return function () { clearTimeout(tid2); };
+      gl.useProgram(progScene.p); gl.uniform1i(progScene.u.uK, 1);
     }
 
     var textures = [], fbos = [], buffers = [];
@@ -933,7 +938,13 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     function frame(now) {
       if (stopped) return;
       raf = g.requestAnimationFrame(frame);
-      if (!warmed) { warmed = warm(now); last = now; if (warmed && ctx.ready) ctx.ready(); return; }
+      if (!warmed) {
+        if (!progScene) {
+          if (!compiled()) return;
+          try { link(); } catch (err) { if (g.console) console.warn(err); g.cancelAnimationFrame(raf); ctx.done(); return; }
+        }
+        warmed = warm(now); last = now; if (warmed && ctx.ready) ctx.ready(); return;
+      }
       if (!last) last = now;
       /* 上限放到 0.1 s：慢机器上也能在框架的 7 s 兜底前播完问候 / cap 0.1 s so slow devices still reach the greeting before the 7 s fallback */
       var dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
@@ -954,159 +965,10 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         textures.forEach(function (x) { gl.deleteTexture(x); });
         fbos.forEach(function (x) { gl.deleteFramebuffer(x); });
         buffers.forEach(function (x) { gl.deleteBuffer(x); });
-        [progScene, progSpark, progSmoke, progDown, progUp, progFinal].forEach(function (p) { gl.deleteProgram(p.p); });
+        started.forEach(function (w) { gl.deleteProgram(w.p); });
         var lc = gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext();
       }, 1000);
     };
-  }
-
-  /* ══════════════════════════ 常驻场景 ══════════════════════════ */
-  function ambient(ctx) {
-    var c = ctx.canvas, x = c.getContext('2d'), W = ctx.w, H = ctx.h, D = ctx.dpr;
-    var R = rng(1231), raf = 0, stopped = false, last = 0, acc = 0, t = 0;
-    var mobile = W < 760;
-    var band = doc.createElement('canvas'), bandH = 0;
-    /* 小光点精灵 */
-    function sprite(sz, stops) {
-      var s = doc.createElement('canvas'); s.width = s.height = sz; var y = s.getContext('2d');
-      var gr = y.createRadialGradient(sz / 2, sz / 2, 0, sz / 2, sz / 2, sz / 2);
-      stops.forEach(function (st) { gr.addColorStop(st[0], st[1]); });
-      y.fillStyle = gr; y.fillRect(0, 0, sz, sz); return s;
-    }
-    var dotGold = sprite(32, [[0, 'rgba(255,236,200,1)'], [0.18, 'rgba(255,200,120,0.85)'], [0.45, 'rgba(255,160,60,0.18)'], [1, 'rgba(255,140,40,0)']]);
-    var dotRed = sprite(32, [[0, 'rgba(255,220,210,1)'], [0.18, 'rgba(255,90,70,0.8)'], [0.45, 'rgba(220,40,30,0.16)'], [1, 'rgba(200,30,20,0)']]);
-    var dotViolet = sprite(32, [[0, 'rgba(235,230,255,1)'], [0.18, 'rgba(160,145,255,0.8)'], [0.45, 'rgba(110,80,240,0.16)'], [1, 'rgba(92,40,240,0)']]);
-    var halo = sprite(128, [[0, 'rgba(255,190,110,0.5)'], [0.35, 'rgba(255,160,80,0.12)'], [1, 'rgba(255,140,60,0)']]);
-
-    /* 底边城市剪影：先铺一层暖色天光，再用纯黑楼群挖出剪影，点几粒窗灯 */
-    function buildBand() {
-      bandH = Math.round(H * (mobile ? 0.13 : 0.16));
-      band.width = Math.round(W * D); band.height = Math.round(bandH * D);
-      var y = band.getContext('2d'); y.setTransform(D, 0, 0, D, 0, 0); y.clearRect(0, 0, W, bandH);
-      var gr = y.createLinearGradient(0, 0, 0, bandH);
-      gr.addColorStop(0, 'rgba(120,70,40,0)'); gr.addColorStop(0.55, 'rgba(120,70,40,0.05)'); gr.addColorStop(1, 'rgba(150,90,50,0.11)');
-      y.fillStyle = gr; y.fillRect(0, 0, W, bandH);
-      var vg = y.createLinearGradient(0, 0, 0, bandH);
-      vg.addColorStop(0, 'rgba(92,40,240,0)'); vg.addColorStop(1, 'rgba(92,40,240,0.04)');
-      y.fillStyle = vg; y.fillRect(0, 0, W, bandH);
-      var r = rng(77);
-      [[0.55, 9, 0.5], [0.85, 14, 1]].forEach(function (Lr, li) {
-        var xx = -5;
-        while (xx < W) {
-          var bw = Lr[1] * (0.7 + r() * 1.2), side = Math.min(1, Math.abs(xx / W - 0.5) * 2.4);
-          var bh = bandH * Lr[0] * (0.25 + 0.75 * Math.pow(r(), 1.4)) * (0.55 + 0.45 * side);
-          y.fillStyle = li ? '#000' : 'rgba(3,3,6,1)';
-          y.fillRect(xx, bandH - bh, bw, bh + 1);
-          /* 窗灯 */
-          for (var wy = bandH - bh + 3; wy < bandH - 2; wy += 3.2) for (var wx = xx + 1.6; wx < xx + bw - 1.2; wx += 2.6) {
-            if (r() < (li ? 0.12 : 0.08)) {
-              var wc = r() < 0.85 ? '255,190,120' : '190,210,255';
-              y.fillStyle = 'rgba(' + wc + ',' + (li ? 0.10 + r() * 0.18 : 0.06 + r() * 0.08).toFixed(3) + ')';
-              y.fillRect(wx, wy, li ? 1 : 0.8, li ? 1 : 0.8);
-            }
-          }
-          xx += bw + (r() < 0.2 ? r() * 6 : 0.6);
-        }
-      });
-    }
-    /* 金尘 */
-    var dust = [];
-    function makeDust() {
-      dust = []; var cnt = mobile ? 16 : 34;
-      for (var i = 0; i < cnt; i++) dust.push({ x: R() * W, y: R() * H, vy: -(2 + R() * 4), ph: R() * 6.28, sp: 0.3 + R() * 0.5, s: 0.6 + R() * 1.1, a: 0.1 + R() * 0.2 });
-    }
-    /* 远处的小烟花 */
-    var shows = [], nextAt = 2.2;
-    /* 只在露出背景的地方开花：页边、卡片之间的缝、页脚附近；不落在数字和卡片上 */
-    function isBg(x, y) {
-      if (x < 0 || y < 0 || x >= W || y >= H) return false;
-      var e = doc.elementFromPoint(x, y);
-      if (!e) return true;
-      /* 点到的元素自己没有字，往上到 body 都没有底色 / 底图，才算露出背景 */
-      for (var k = 0; k < e.childNodes.length; k++) { var cn = e.childNodes[k]; if (cn.nodeType === 3 && cn.textContent.trim()) return false; }
-      if (/^(IMG|SVG|CANVAS|VIDEO|INPUT|BUTTON|svg)$/.test(e.tagName) && !e.classList.contains('fx-amb')) return false;
-      for (var n = e; n && n !== doc.body && n !== root; n = n.parentElement) {
-        var cs = getComputedStyle(n);
-        if (cs.backgroundImage !== 'none') return false;
-        var m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor), al = m ? m[1].split(',') : null;
-        if (al && (al.length < 4 || parseFloat(al[3]) > 0.05)) return false;
-      }
-      return true;
-    }
-    function newShow(when, force) {
-      var x0 = 0, y0 = 0, ok = false;
-      for (var tries = 0; tries < 24 && !ok; tries++) {
-        var side = R() < 0.5;
-        x0 = side ? W * R() * 0.3 : W * (1 - R() * 0.3);
-        y0 = H * (0.42 + R() * 0.5);
-        ok = isBg(x0, y0) && (isBg(x0, y0 - 14) || isBg(x0 + 10, y0) || isBg(x0 - 10, y0));
-      }
-      if (!ok && !force) return false;
-      var pal = R(), spr = pal < 0.7 ? dotGold : pal < 0.86 ? dotRed : dotViolet;
-      var rad = (mobile ? 24 : 30) + R() * (mobile ? 14 : 22), cnt = 34 + (R() * 22 | 0), st = [];
-      for (var i = 0; i < cnt; i++) { var a = i / cnt * 6.283 + R() * 0.2, u = 0.82 + R() * 0.18; st.push([Math.cos(a) * u, Math.sin(a) * u * (0.9 + R() * 0.1)]); }
-      shows.push({ x: x0, y: y0, r: rad, t0: when, dur: 2.8, st: st, spr: spr, k: 1 });
-      return true;
-    }
-    function drawShow(s, now) {
-      var a = now - s.t0, q = a / s.dur; if (q < 0 || q > 1) return;
-      var env = sat(a / 0.08) * Math.pow(1 - q, 1.7) * s.k;
-      x.globalAlpha = 0.14 * env * (1 - sat(a / 0.6)) + 0.04 * env;
-      var hs = s.r * 3.2; x.drawImage(halo, s.x - hs / 2, s.y - hs / 2, hs, hs);
-      var ex = 1 - Math.exp(-a * 2.6), droop = 6 * a * a;
-      for (var i = 0; i < s.st.length; i++) {
-        var p = s.st[i];
-        for (var tr = 0; tr < 3; tr++) {
-          var aa = Math.max(0, a - tr * 0.06), ee = 1 - Math.exp(-aa * 2.6), dd = 6 * aa * aa;
-          var px = s.x + p[0] * s.r * ee, py = s.y - p[1] * s.r * ee + dd;
-          var sz = (tr ? 4 - tr * 0.8 : 5.2) * (1 - q * 0.4);
-          x.globalAlpha = env * (tr ? 0.3 / tr : 0.8) * (0.75 + 0.25 * Math.sin(a * 18 + i));
-          x.drawImage(s.spr, px - sz / 2, py - sz / 2, sz, sz);
-        }
-      }
-    }
-    function draw(now, still) {
-      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
-      x.setTransform(D, 0, 0, D, 0, 0);
-      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
-      x.drawImage(band, 0, 0, band.width, band.height, 0, H - bandH, W, bandH);
-      x.globalCompositeOperation = 'lighter';
-      for (var i = 0; i < shows.length; i++) drawShow(shows[i], now);
-      for (i = 0; i < dust.length; i++) {
-        var d = dust[i], tw = 0.55 + 0.45 * Math.sin(now * d.sp * 2 + d.ph);
-        var sx = d.x + Math.sin(now * 0.21 + d.ph) * 12, sz = d.s * 4.2;
-        x.globalAlpha = d.a * tw; x.drawImage(dotGold, sx - sz / 2, d.y - sz / 2, sz, sz);
-      }
-      x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
-    }
-    function step(dt) {
-      t += dt;
-      for (var i = 0; i < dust.length; i++) { var d = dust[i]; d.y += d.vy * dt; if (d.y < -10) { d.y = H + 10; d.x = R() * W; } }
-      if (t >= nextAt) { nextAt = newShow(t) ? t + 7 + R() * 7 : t + 1.5; }
-      shows = shows.filter(function (s) { return t - s.t0 < s.dur; });
-    }
-    function loop(now) {
-      if (stopped) return;
-      pace.next();
-      if ((g.LQ && g.LQ.busy && g.LQ.busy())) { last = now; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
-      if (root.classList.contains('fx-intro-on') && !root.classList.contains('fx-intro-warm') && t > 1.2) { last = now; return; }   /* 开场整屏盖着，画了也看不见，把显卡让给它 / fully covered by the intro */
-      if (!last) last = now;
-      var dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
-      if (acc < 1 / 31) return;
-      step(acc); acc = 0; draw(t, false);
-    }
-    var pace = pacer(loop);
-    buildBand(); makeDust();
-    if (ctx.calm) {
-      newShow(-0.75, true); draw(0, true);
-    } else pace.next();
-    ctx.resize(function (m) {
-      W = m.w; H = m.h; D = m.dpr; mobile = W < 760; buildBand(); makeDust();
-      if (ctx.calm) { shows = []; newShow(-0.75, true); draw(0, true); }
-    });
-    function onVis() { last = 0; }
-    doc.addEventListener('visibilitychange', onVis);
-    return function () { stopped = true; pace.stop(); doc.removeEventListener('visibilitychange', onVis); };
   }
 
   /* ══════════════════════════ 挂饰（整页装扮） ══════════════════════════
@@ -1763,7 +1625,24 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     };
   }
 
-  g.SLFX.register('newyear', { name: '跨年', warm: true, intro: intro, ambient: ambient, decor: decor });
+  /* 只在露出背景的地方开花：页边、卡片之间的缝、页脚附近；不落在数字和卡片上 */
+  function isBg(x, y) {
+    if (x < 0 || y < 0 || x >= g.innerWidth || y >= g.innerHeight) return false;
+    var e = doc.elementFromPoint(x, y);
+    if (!e) return true;
+    /* 点到的元素自己没有字，往上到 body 都没有底色 / 底图，才算露出背景 */
+    for (var k = 0; k < e.childNodes.length; k++) { var cn = e.childNodes[k]; if (cn.nodeType === 3 && cn.textContent.trim()) return false; }
+    if (/^(IMG|SVG|CANVAS|VIDEO|INPUT|BUTTON|svg)$/.test(e.tagName) && !e.classList.contains('fx-amb')) return false;
+    for (var n = e; n && n !== doc.body && n !== root; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (cs.backgroundImage !== 'none') return false;
+      var m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor), al = m ? m[1].split(',') : null;
+      if (al && (al.length < 4 || parseFloat(al[3]) > 0.05)) return false;
+    }
+    return true;
+  }
+
+  g.SLFX.register('newyear', { name: '跨年', warm: true, intro: intro, ambient: ambient, spot: isBg, decor: decor });
 })(window);
 
 

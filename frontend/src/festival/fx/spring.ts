@@ -2,8 +2,8 @@
 // 节日特效：spring。从样稿 02 仪表盘样稿/assets/fx/fx-spring.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: spring, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
-import { pacer } from './pace'
-import { veil, warmUp } from './warm'
+import { ambient, background, drawLantern2D } from './amb/spring'
+import { prime, veil, warmUp } from './warm'
 
 const w = window as any
 const prev = w.SLFX
@@ -38,7 +38,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   var CSS = [
     '.fxspring-p{display:block;opacity:1;translate:0 0;transition:opacity .7s ease var(--fxd,0ms),translate 1s cubic-bezier(.25,1.35,.45,1) var(--fxd,0ms)}',
     /* 开场期间和刚开启时藏着；开场里飞的那盏灯落到 Logo 上以后，按顺序依次出场 */
-    'html.fx-intro-on .fxspring-p,html.fxspring-hold .fxspring-p,html.fxspring-pre .fxspring-p{opacity:.001;translate:0 -8px;transition:none}', /* 不用 0：先在底下画好 / not 0, so it is already painted when revealed */
+    'html.fx-intro-on .fxspring-p,html.fxspring-hold .fxspring-p,html.fxspring-pre .fxspring-p{opacity:.001;translate:0 -8px;transition:none}', /* 不用 0：先在底下画好；画图程序由 prime() 预先编好 / not 0, so it is already painted when revealed; prime() compiles its drawing programs ahead */
     'html.fx-intro-on .fxspring-p *,html.fxspring-hold .fxspring-p *{animation-play-state:paused!important}',
     '.fxspring-p svg{transform-origin:50% 0}',
     '.fxspring-sway>svg{animation:fxspring-sway 5.4s cubic-bezier(.45,0,.55,1) infinite;animation-delay:var(--fxs,0s)}',
@@ -580,131 +580,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       hostPos.forEach(function (h) { h[0].style.position = h[1]; }); hostPos = [];
       removeStyle();
     };
-  }
-
-  /* ───────────────────────── 2D 灯笼（常驻场景和兜底开场用） ───────────────────────── */
-  function drawLantern2D(c, x, y, R, light, halo) {
-    var ry = R * 0.86;
-    if (halo) {
-      var hg = c.createRadialGradient(x, y + R * 0.1, 0, x, y + R * 0.1, R * 3.2);
-      hg.addColorStop(0, 'rgba(255,120,50,' + (0.42 * light) + ')'); hg.addColorStop(0.35, 'rgba(255,80,30,' + (0.12 * light) + ')'); hg.addColorStop(1, 'rgba(255,60,20,0)');
-      c.fillStyle = hg; c.fillRect(x - R * 3.2, y - R * 3.1, R * 6.4, R * 6.4);
-    }
-    /* 流苏 */
-    var tg = c.createLinearGradient(0, y + ry, 0, y + ry + R * 1.0);
-    tg.addColorStop(0, 'rgba(210,40,40,0.95)'); tg.addColorStop(1, 'rgba(110,8,16,0)');
-    c.fillStyle = tg; c.beginPath(); c.moveTo(x - R * 0.06, y + ry + R * 0.12); c.lineTo(x + R * 0.06, y + ry + R * 0.12); c.lineTo(x + R * 0.17, y + ry + R * 0.95); c.lineTo(x - R * 0.17, y + ry + R * 0.95); c.fill();
-    /* 绸身 */
-    var bg = c.createRadialGradient(x - R * 0.05, y + R * 0.12, 0, x, y + R * 0.05, R * 1.08);
-    bg.addColorStop(0, 'rgb(255,226,160)'); bg.addColorStop(0.22, 'rgb(255,150,70)'); bg.addColorStop(0.5, 'rgb(225,50,28)'); bg.addColorStop(0.8, 'rgb(150,12,22)'); bg.addColorStop(1, 'rgb(70,4,10)');
-    c.fillStyle = bg; c.beginPath(); c.ellipse(x, y, R, ry, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(70,4,12,0.35)'; c.lineWidth = Math.max(0.5, R * 0.035);
-    [0.38, 0.72].forEach(function (k) { c.beginPath(); c.ellipse(x, y, R * k, ry, 0, 0, Math.PI * 2); c.stroke(); });
-    c.beginPath(); c.moveTo(x, y - ry); c.lineTo(x, y + ry); c.stroke();
-    var sh = c.createRadialGradient(x - R * 0.42, y - ry * 0.4, 0, x - R * 0.42, y - ry * 0.4, R * 0.4);
-    sh.addColorStop(0, 'rgba(255,240,210,0.22)'); sh.addColorStop(1, 'rgba(255,240,210,0)');
-    c.fillStyle = sh; c.fillRect(x - R, y - ry, R, ry);
-    /* 金色灯头、灯底 */
-    var gg = c.createLinearGradient(x - R * 0.46, 0, x + R * 0.46, 0);
-    gg.addColorStop(0, '#5e3e12'); gg.addColorStop(0.3, '#ffe4a0'); gg.addColorStop(0.55, '#d4a046'); gg.addColorStop(1, '#3e2808');
-    c.fillStyle = gg;
-    c.fillRect(x - R * 0.46, y - ry - R * 0.1, R * 0.92, R * 0.18);
-    c.fillRect(x - R * 0.46, y + ry - R * 0.08, R * 0.92, R * 0.18);
-  }
-
-  /* ───────────────────────── 常驻场景 ───────────────────────── */
-  function ambient(ctx) {
-    var cv = ctx.canvas, c = cv.getContext('2d'), W = ctx.w, H = ctx.h, D = ctx.dpr;
-    /* 静态的暖色底雾放到 canvas 的 CSS 背景里，零开销 */
-    cv.style.background = 'radial-gradient(60% 38% at 0% 100%, rgba(120,14,18,.16), rgba(120,14,18,0) 70%),'
-      + 'radial-gradient(55% 34% at 100% 100%, rgba(120,14,18,.13), rgba(120,14,18,0) 70%),'
-      + 'radial-gradient(40% 30% at 50% 110%, rgba(170,90,30,.07), rgba(170,90,30,0) 70%)';
-    /* 预渲染一盏灯（清晰 + 远处柔焦两种） */
-    var SR = 40, sp = doc.createElement('canvas'), spb = doc.createElement('canvas');
-    sp.width = sp.height = spb.width = spb.height = SR * 7;
-    drawLantern2D(sp.getContext('2d'), SR * 3.5, SR * 3.2, SR, 1, false);
-    var bc = spb.getContext('2d');
-    if ('filter' in bc) { bc.filter = 'blur(' + (SR * 0.09).toFixed(1) + 'px)'; bc.drawImage(sp, 0, 0); bc.filter = 'none'; } else bc.drawImage(sp, 0, 0);
-    var glow = doc.createElement('canvas'); glow.width = glow.height = 128;
-    var gc = glow.getContext('2d'), gr = gc.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(255,140,60,0.9)'); gr.addColorStop(0.25, 'rgba(255,90,35,0.32)'); gr.addColorStop(0.6, 'rgba(220,50,20,0.07)'); gr.addColorStop(1, 'rgba(200,40,20,0)');
-    gc.fillStyle = gr; gc.fillRect(0, 0, 128, 128);
-    var dot = doc.createElement('canvas'); dot.width = dot.height = 32;
-    var dc = dot.getContext('2d'), dg = dc.createRadialGradient(16, 16, 0, 16, 16, 16);
-    dg.addColorStop(0, 'rgba(255,236,190,1)'); dg.addColorStop(0.25, 'rgba(255,200,120,0.55)'); dg.addColorStop(1, 'rgba(255,180,90,0)');
-    dc.fillStyle = dg; dc.fillRect(0, 0, 32, 32);
-
-    var R = rng(20270206), lan = [], motes = [];
-    function build() {
-      lan = []; motes = [];
-      var phone = W < 760, nL = phone ? 5 : 9, nM = phone ? 20 : 42;
-      for (var i = 0; i < nL; i++) {
-        var side = i % 2 ? 1 : 0, far = R();
-        /* 主要放在页边；第五、六盏放在中间很远很小，透过玻璃看到一点光 */
-        var x = (i === 4 || i === 5) && !phone ? mix(0.3, 0.7, R()) : side ? mix(0.88, 0.985, R()) : mix(0.015, 0.12, R());
-        var mid = (i === 4 || i === 5) && !phone;
-        lan.push({ x: x * W, y: R() * H * 1.1, r: mid ? mix(4, 6, far) : mix(phone ? 6 : 8, phone ? 11 : 17, far), a: mid ? 0.4 : mix(0.5, 0.78, far),
-          v: mix(3.2, 7.5, far) * (mid ? 0.6 : 1), ph: R() * 6.28, sw: mix(0.08, 0.14, R()), amp: mix(4, 10, R()), blur: mid || far < 0.45, s: R() });
-      }
-      for (var j = 0; j < nM; j++) motes.push({ x: R() * W, y: R() * H, r: mix(0.5, 1.5, R()), v: mix(2, 7, R()), ph: R() * 6.28, a: mix(0.12, 0.42, R()), dr: mix(-3, 3, R()) });
-    }
-    build();
-    var t = 0, last = 0, acc = 0, raf = 0, stopped = false;
-    function frame(dt) {
-      t += dt;
-      c.setTransform(D, 0, 0, D, 0, 0);
-      c.clearRect(0, 0, W, H);
-      for (var i = 0; i < lan.length; i++) {
-        var L = lan[i];
-        L.y -= L.v * dt; if (L.y < -L.r * 4) { L.y = H + L.r * 4 + R() * 60; }
-        var x = L.x + Math.sin(t * L.sw + L.ph) * L.amp, y = L.y;
-        var fl = 0.86 + 0.07 * Math.sin(t * 2.3 + L.ph) + 0.05 * Math.sin(t * 5.1 + L.ph * 2) + 0.03 * Math.sin(t * 9.7 + L.s * 9);
-        /* 出入屏幕时淡入淡出 */
-        var edge = sstep(-L.r * 3, H * 0.12, y) * (1 - sstep(H * 0.86, H + L.r * 3, y));
-        var al = L.a * edge;
-        if (al < 0.004) continue;
-        c.globalCompositeOperation = 'lighter';
-        c.globalAlpha = al * 0.55 * fl;
-        var gs = L.r * 7.5; c.drawImage(glow, x - gs / 2, y - gs / 2 + L.r * 0.1, gs, gs);
-        c.globalCompositeOperation = 'source-over';
-        c.globalAlpha = al * (0.82 + 0.18 * fl);
-        var k = L.r / SR, s = SR * 7 * k;
-        var rot = Math.sin(t * L.sw * 1.7 + L.ph) * 0.05;
-        c.save(); c.translate(x, y - L.r * 0.86); c.rotate(rot); c.translate(-x, -(y - L.r * 0.86));
-        c.drawImage(L.blur ? spb : sp, x - SR * 3.5 * k, y - SR * 3.2 * k, s, s);
-        c.restore();
-      }
-      c.globalCompositeOperation = 'lighter';
-      for (var j = 0; j < motes.length; j++) {
-        var m = motes[j];
-        m.y -= m.v * dt; m.x += (m.dr + Math.sin(t * 0.3 + m.ph) * 2) * dt;
-        if (m.y < -4) { m.y = H + 4; m.x = R() * W; }
-        if (m.x < -4) m.x = W + 4; else if (m.x > W + 4) m.x = -4;
-        var tw = 0.55 + 0.45 * Math.sin(t * (0.8 + m.r) + m.ph);
-        c.globalAlpha = m.a * tw * (0.35 + 0.65 * sstep(H * 0.05, H * 0.9, m.y));
-        var ds = m.r * 5; c.drawImage(dot, m.x - ds / 2, m.y - ds / 2, ds, ds);
-      }
-      c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-    }
-    function loop(now) {
-      if (stopped) return;
-      pace.next();
-      if ((g.LQ && g.LQ.busy && g.LQ.busy())) { last = now; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
-      var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
-      acc += dt;
-      if (acc < 1 / 31) return;          /* 30 fps 就够了 */
-      frame(acc); acc = 0;
-    }
-    ctx.resize(function (m) { W = m.w; H = m.h; D = m.dpr; build(); frame(0); });
-    var pace = pacer(loop);
-    if (ctx.calm) { frame(0); }
-    else {
-      frame(0);
-      pace.next();
-    }
-    function vis() { last = 0; }
-    doc.addEventListener('visibilitychange', vis);
-    return function () { stopped = true; pace.stop(); doc.removeEventListener('visibilitychange', vis); cv.style.background = ''; };
   }
 
   /* ───────────────────────── 开场（WebGL2） ───────────────────────── */
@@ -1328,8 +1203,9 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
 
     /* 预热：画布先藏着，反复画 3.4 秒那一帧（灯全点亮、福字和祝词都在），稳了把时间拨回 0 开演（见 warm.ts）
        Warm-up: with the canvas hidden, paint the 3.4 s frame (lanterns lit, glyph and greeting on), then rewind and start */
-    var warmed = false, unveil = veil(cv);
+    var warmed = false, unveil = veil(cv), primer = prime('.fxspring-p');
     var warm = warmUp(gl, function () {
+      primer.sync();
       update(0); lans.forEach(function (l) { l.A = 1; l.L = 1; });
       T = 3.4; frameNo = 0; render(null); T = 0;
     });
@@ -1340,7 +1216,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         if (stopAt) { cleanup(); return; }
         if (!ready && !(ready = checkReady())) return;
         if (!warm(now)) return;
-        warmed = true; last = now; frameNo = 0; render(update(0)); unveil(); if (ctx.ready) ctx.ready(); return;
+        warmed = true; last = now; frameNo = 0; render(update(0)); unveil(); primer.off(); if (ctx.ready) ctx.ready(); return;
       }
       var dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60; last = now;
       T += dt;
@@ -1354,7 +1230,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     raf = g.requestAnimationFrame(loop);
 
     function cleanup() {
-      if (dead) return; dead = true; g.cancelAnimationFrame(raf);
+      if (dead) return; dead = true; primer.off(); g.cancelAnimationFrame(raf);
       doc.removeEventListener('visibilitychange', vis);
       try {
         [RT_S, RT_BG, RT_Q, RT_Q2, RT_E, RT_E2].forEach(function (r) { gl.deleteFramebuffer(r.fb); gl.deleteTexture(r.tex); });
@@ -1388,7 +1264,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     return function () { dead = true; g.cancelAnimationFrame(raf); };
   }
 
-  g.SLFX.register('spring', { name: '春节', warm: true, intro: intro, ambient: ambient, decor: decor });
+  g.SLFX.register('spring', { name: '春节', warm: true, intro: intro, ambient: ambient, background: background, decor: decor });
 })(window);
 
 

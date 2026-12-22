@@ -6,6 +6,11 @@
 // show starts after 12 steady frames, or after 3 s even if unsteady, but never while the GPU is still busy: it would freeze. Callback spacing alone is not enough: callbacks stay on time while
 // the GPU is busy compiling. The page is undimmed and usable meanwhile (fx-intro-warm in core.ts).
 const WARM_MAX = 3000
+// 满 3 秒时显卡可能正好卡在两次编译中间，这时开演，开头就会停 0.3 秒。所以还要连着 12 帧没有大停顿；一直等不到，7 秒也开演。
+// At 3 s the GPU may simply be between two compiles, and starting there froze the opening for 0.3 s. So also ask for 12
+// frames in a row without a compile-sized gap, or start at 7 s regardless. A slow but even device still starts at 3 s.
+const STALL = 120
+const WARM_LIMIT = 7000
 
 /**
  * draw：画一遍开场里最全的一帧。idle：显卡闲下来以后每帧叫一次，量速度、取回数据用。返回 true 就可以开演了。
@@ -13,16 +18,17 @@ const WARM_MAX = 3000
  * The returned step gives true when the show may start.
  */
 export function warmUp(gl: WebGL2RenderingContext, draw: () => void, idle?: () => void): (now: number) => boolean {
-  let startAt = 0, prevNow = 0, steady = 0
+  let startAt = 0, prevNow = 0, steady = 0, smooth = 0
   let fence: WebGLSync | null = null
   return (now) => {
     const clock = performance.now() // 页面刚卡过时回调给的 now 偏旧，不能拿来计时 / the callback's now is stale after a stall
     if (!startAt) startAt = clock
     if (fence) {
-      if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) { steady = 0; return false }
+      if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) { steady = 0; if (now - prevNow >= STALL) smooth = 0; return false }
       gl.deleteSync(fence); fence = null
       steady = now - prevNow < 40 ? steady + 1 : 0
-      if (clock - startAt > WARM_MAX) return true
+      smooth = now - prevNow < STALL ? smooth + 1 : 0
+      if ((clock - startAt > WARM_MAX && smooth >= 12) || clock - startAt > WARM_LIMIT) return true
     }
     prevNow = now
     if (steady >= 12) return true
@@ -90,5 +96,36 @@ export function veil(canvas: HTMLElement): () => void {
     st.opacity = ''
     void canvas.offsetWidth
     st.transition = ''
+  }
+}
+
+/**
+ * 把挂饰复制一份，按不透明画在一层看不见的图层里，让浏览器在开场之前就编好露出挂饰要用的画图程序。
+ * 真的挂饰这时是 opacity: .001，透明度会折进颜色里，用的是另一套程序，编了也没用。sync()：挂饰晚到就补；off()：开演前拿掉。
+ * Paints copies of the ornaments, opaque, inside one invisible layer, so the drawing programs their reveal needs are
+ * compiled before the show. The real ones sit at opacity .001, which folds into every colour and uses different programs.
+ * sync(): pick up late ornaments; off(): remove it before the show.
+ */
+export function prime(selector: string): { sync: () => void; off: () => void } {
+  const box = document.createElement('div')
+  box.className = 'fx-prime'
+  box.setAttribute('aria-hidden', 'true')
+  document.body.appendChild(box)
+  const done = new Set<Element>()
+  return {
+    sync() {
+      document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+        if (done.has(el) || box.contains(el)) return
+        done.add(el)
+        const cell = document.createElement('i')
+        const copy = el.cloneNode(true) as HTMLElement
+        copy.style.cssText = 'opacity:1;translate:none;transform:none;display:block;left:0;top:0;right:auto;bottom:auto;width:' + (el.offsetWidth || 64) + 'px;height:' + (el.offsetHeight || 64) + 'px'
+        cell.appendChild(copy)
+        box.appendChild(cell)
+      })
+    },
+    off() {
+      box.remove()
+    },
   }
 }

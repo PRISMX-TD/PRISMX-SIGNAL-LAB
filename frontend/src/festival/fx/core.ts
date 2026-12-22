@@ -14,6 +14,8 @@
 // ambient frame, no ornament motion.
 import LQ from '../../lib/liquid/liquid.js'
 import type { FestivalKey } from '../calendar'
+import type { Scene, Size } from './amb/env'
+import { prepareAmbient, releaseAmbient, runAmbient } from './amb/host'
 import './fx.css'
 
 export interface FxText {
@@ -44,15 +46,6 @@ export interface IntroCtx {
   anchors: () => { logo: Anchor | null; avatar: Anchor | null; bell: Anchor | null; hero: Anchor | null }
 }
 
-export interface AmbientCtx {
-  canvas: HTMLCanvasElement
-  w: number
-  h: number
-  dpr: number
-  calm: boolean
-  resize: (fn: (m: { w: number; h: number; dpr: number }) => void) => void
-}
-
 export interface DecorApi {
   root: HTMLElement
   logo: HTMLElement | null // Logo 图（会裁切的外框）/ the logo mark
@@ -73,7 +66,13 @@ export interface FxDef {
   // The intro warms up first: the page stays undimmed and usable until it calls ctx.ready()
   warm?: boolean
   intro?: (ctx: IntroCtx) => (() => void) | void
-  ambient?: (ctx: AmbientCtx) => (() => void) | void
+  // 常驻场景（amb/ 下，能在 Worker 里跑）和它要页面帮忙的几件事，见 amb/env.ts、amb/host.ts
+  // The ambient scene (under amb/, able to run in a worker) and what it needs from the page: see amb/env.ts, amb/host.ts
+  ambient?: Scene
+  background?: string
+  scrolls?: boolean
+  asset?: (cb: (data: unknown, cached: boolean) => void) => void
+  spot?: (x: number, y: number) => boolean
   decor?: (api: DecorApi) => (() => void) | void
 }
 
@@ -140,9 +139,7 @@ let introC: HTMLCanvasElement | null = null
 let introTimer = 0
 let introOff: (() => void) | null = null
 let dim: HTMLDivElement | null = null
-let ambStop: (() => void) | null = null
-let ambC: HTMLCanvasElement | null = null
-let ambOnResize: ((m: { w: number; h: number; dpr: number }) => void) | null = null
+let amb: ReturnType<typeof runAmbient> | null = null
 let decorStop: (() => void) | null = null
 let opts: StartOpts | null = null
 
@@ -255,20 +252,12 @@ function playIntro() {
 }
 
 function stopAmb() {
-  if (ambStop) {
-    try {
-      ambStop()
-    } catch {
-      /* ignore */
-    }
-    ambStop = null
-  }
-  if (ambC) {
-    ambC.remove()
-    ambC = null
-  }
-  ambOnResize = null
+  if (amb) amb.stop()
+  amb = null
   root.classList.remove('fx-amb-on')
+}
+function view(): Size {
+  return { w: window.innerWidth, h: window.innerHeight, dpr: dpr() }
 }
 // 行情图表页的图是透明底，常驻场景会从 K 线后面透出来，这一页不放。
 // The chart page's plot is transparent, so the ambient scene would show through the candles: none there.
@@ -279,31 +268,26 @@ function startAmb() {
   stopAmb()
   const d = def
   if (!d || !d.ambient || !ambAllowed()) return
-  const c = mkCanvas('fx-amb')
-  ambC = c
-  const m = fit(c)
   root.classList.add('fx-amb-on')
   try {
-    ambStop =
-      d.ambient({
-        canvas: c,
-        w: m.w,
-        h: m.h,
-        dpr: m.dpr,
-        calm: calm(),
-        resize: (fn) => {
-          ambOnResize = fn
-        },
-      }) || null
+    amb = runAmbient({
+      key: cur as FestivalKey,
+      scene: d.ambient,
+      background: d.background,
+      scrolls: d.scrolls,
+      asset: d.asset,
+      spot: d.spot,
+      make: () => mkCanvas('fx-amb'),
+      size: view(),
+      calm: calm(),
+    })
   } catch {
     stopAmb()
+    doc.querySelectorAll('.fx-amb').forEach((n) => n.remove())
   }
 }
 function onResize() {
-  if (ambC) {
-    const m = fit(ambC)
-    if (ambOnResize) ambOnResize(m)
-  }
+  if (amb) amb.resize(view())
 }
 
 function decorApi(): DecorApi {
@@ -461,6 +445,7 @@ export async function startFx(key: FestivalKey, o: StartOpts): Promise<void> {
   stopFx()
   const my = ++gen
   cur = key
+  if (!calm() && ambAllowed()) prepareAmbient()
   let mod: { default: FxDef }
   try {
     mod = await LOAD[key]()
@@ -483,6 +468,7 @@ export function stopFx(): void {
   gen++
   stopIntro()
   stopAmb()
+  releaseAmbient()
   clearDecor()
   window.removeEventListener('resize', onResize)
   if (dim) {
@@ -497,7 +483,7 @@ export function stopFx(): void {
 // 换页之后重新挂饰（新页面的面板不一样）。/ re-dress after a route change (new page, new panels)
 export function refreshDecor(): void {
   if (!def) return
-  if (ambAllowed() !== !!ambC) startAmb()
+  if (ambAllowed() !== !!amb) startAmb()
   startDecor()
 }
 

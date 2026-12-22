@@ -2,7 +2,7 @@
 // 节日特效：halloween。从样稿 02 仪表盘样稿/assets/fx/fx-halloween.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: halloween, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
-import { pacer } from './pace'
+import { ambient, batPath } from './amb/halloween'
 import { linker, veil, warmUp } from './warm'
 
 const w = window as any
@@ -108,27 +108,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   }
 
   /* ───────── 蝙蝠剪影（2D，单位：半翼展 = 1） ───────── */
-  function batWing(sp, f) {
-    var ty = -0.52 * f + 0.02, wy = -0.2 - 0.3 * f;
-    return [
-      [0.05, -0.08], [0.22 * sp, wy - 0.07], [0.46 * sp, wy], [0.76 * sp, (wy + ty) / 2 - 0.08], [1.0 * sp, ty],
-      [0.75 * sp, ty * 0.55 + 0.17], [0.5 * sp, ty * 0.3 + 0.18], [0.27 * sp, ty * 0.12 + 0.2], [0.06, 0.13]
-    ];
-  }
-  function batPath(c, f, spread) {
-    var w = batWing(spread * (0.86 + 0.14 * Math.cos(f * 1.4)), f), i;
-    c.beginPath();
-    c.moveTo(w[0][0], w[0][1]);
-    c.quadraticCurveTo(w[1][0], w[1][1], w[2][0], w[2][1]);
-    c.quadraticCurveTo(w[3][0], w[3][1], w[4][0], w[4][1]);
-    for (i = 5; i <= 8; i++) { var a = w[i - 1], b = w[i]; c.quadraticCurveTo((a[0] + b[0]) / 2 - 0.02, (a[1] + b[1]) / 2 - 0.09, b[0], b[1]); }
-    c.quadraticCurveTo(0, 0.26, -w[8][0], w[8][1]);
-    for (i = 7; i >= 4; i--) { var a2 = w[i + 1], b2 = w[i]; c.quadraticCurveTo(-((a2[0] + b2[0]) / 2 - 0.02), (a2[1] + b2[1]) / 2 - 0.09, -b2[0], b2[1]); }
-    c.quadraticCurveTo(-w[3][0], w[3][1], -w[2][0], w[2][1]);
-    c.quadraticCurveTo(-w[1][0], w[1][1], -w[0][0], w[0][1]);
-    c.lineTo(-0.055, -0.19); c.lineTo(-0.085, -0.3); c.lineTo(-0.03, -0.215); c.lineTo(0.03, -0.215); c.lineTo(0.085, -0.3); c.lineTo(0.055, -0.19);
-    c.closePath();
-  }
 
   /* ───────── 开场着色器 ───────── */
   var VS = '#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
@@ -776,9 +755,32 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       var g0 = performance.now(); t = 3.2; drawGL(); t = 0;
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1); timed(performance.now() - g0, 3);
     });
+    /* 2D 画法（描笔画、上银、扫光、失焦蝙蝠、倒挂……）每种第一次用时，浏览器都要现编一个画图程序，一个 0.15–0.6 秒，
+       全撞在开场中间。所以等背景着色器编译的这段时间，在藏着的画布上把整场 2D 从头到尾走一遍，走完一切归位。
+       The browser compiles a drawing program the first time each kind of 2D drawing is used (stroked glyphs, silver fill,
+       sweep, blurred bats, the hanging bat...), 0.15-0.6 s apiece, all of it mid-show. So while the background shader is
+       compiling, run the whole 2D show once on the hidden canvas, then put every moving part back. */
+    /* 停在这些时刻各画一遍：每种画法、每段半透明的过渡都碰到 / stop and draw at these moments: every technique and every partial fade is hit */
+    var REH = [0.4, 0.75, 1.1, 1.3, 1.8, 2.05, 2.35, 2.6, 2.8, 3.05, 3.2, 3.5, 3.8, 4.1, 4.3, 4.45, 4.7], rehN = 0, rehT = 0, rehKeep = null;
+    function movers() { return bats.concat(hb, fgBats); }
+    function rehearse() {
+      if (rehN >= REH.length) return;
+      if (!rehKeep) rehKeep = movers().map(function (b) { return { x: b.x, y: b.y, vx: b.vx, vy: b.vy, ph: b.ph, hist: b.hist }; });
+      if (!rehN) movers().forEach(function (b) { b.hist = []; });
+      var to = REH[rehN++], n = Math.ceil((to - rehT) * 60), dt = (to - rehT) / n;
+      for (var k = 0; k < n; k++) { rehT += dt; t = rehT; fly(dt); }
+      copyGL(); front(dt);
+      t = 0;
+      if (rehN >= REH.length) rehearseEnd();
+    }
+    function rehearseEnd() {
+      if (!rehKeep) return;
+      movers().forEach(function (b, k) { var o = rehKeep[k]; b.x = o.x; b.y = o.y; b.vx = o.vx; b.vy = o.vy; b.ph = o.ph; b.hist = o.hist; });
+      rehKeep = null; hand = null; t = 0;
+    }
     /* 开演：先把 0 秒那一帧画好再露出画布 / start: paint the frame at 0 s before showing the canvas */
     function begin(now) {
-      warmed = true; last = now; perf = [];
+      rehearseEnd(); warmed = true; last = now; perf = [];
       c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over'; c2.fillStyle = '#000'; c2.fillRect(0, 0, cv.width, cv.height);
       unveil(); if (ctx.ready) ctx.ready();
     }
@@ -788,18 +790,17 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       if (doc.hidden) { last = now; return; }
       if (!warmed) {
         if (!linked) {
-          if (!LK.ready()) return;
+          if (!LK.ready()) { rehearse(); return; }
           linked = true;
           try { LK.check(); setupGL(); } catch (e) { console.warn('[fx-halloween]', e.message); gl = null; begin(now); return; }
         }
-        if (warm(now)) begin(now);
+        rehearse();
+        if (warm(now) && rehN >= REH.length) begin(now);
         return;
       }
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now;
       t += dt; frameN++;
 
-      var fade = sstep(0, 0.9, t), ign = ignite(t), fl = flick(t);
-      var zoom = 1 + 0.05 * eOut(t / 5), pan = [0, -14 * S * eInOut(t / 5)];
       if (gl) {
         /* 预热时没量成的，第 6–10 帧补量 / not timed during warm-up: do it on frames 6–10 */
         var probe = !adapted && frameN >= 6, g0 = probe ? performance.now() : 0;
@@ -807,13 +808,19 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         if (probe) { gl.finish(); timed(performance.now() - g0, 5); }
         copyGL();
       } else fallback();
-
-      /* 蝙蝠 */
-      var sdt = dt;
+      fly(dt);
+      front(dt);
+      if (t >= T_DONE && !doneCalled) { doneCalled = true; ctx.done(); }
+    }
+    function fly(sdt) {
       for (var i = 0; i < bats.length; i++) stepBat(bats[i], sdt);
       separate(sdt);
       for (i = 0; i < bats.length; i++) integrate(bats[i], sdt);
       if (t < T_PEEL) { stepBat(hb, sdt); integrate(hb, sdt); }
+    }
+    /* 背景之上的一整层 2D：蝙蝠、蛛网、字、交接 / everything 2D over the background: bats, web, greeting, hand-off */
+    function front(dt) {
+      var fade = sstep(0, 0.9, t), i;
       var fa = sstep(0.4, 0.8, t);
       for (i = 0; i < bats.length; i++) { var b = bats[i]; if (b.x > -60 && b.x < W + 60 && b.y > -60 && b.y < H + 60) drawBat(b, fa); }
       if (t < T_PEEL) { if (hb.x > -60) drawBat(hb, fa); }
@@ -825,7 +832,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
 
       textDraw();
       /* 交接：页面先亮起来，整幅夜景慢慢化开，只留那只蝙蝠飞向真实的 Logo */
-      if (t >= T_PEEL + 0.1 && !revealed) { revealed = true; if (ctx.reveal) ctx.reveal(); }
+      if (t >= T_PEEL + 0.1 && !revealed && warmed) { revealed = true; if (ctx.reveal) ctx.reveal(); }
       var sceneA = 1 - eInOut(sat((t - T_PEEL - 0.3) / (T_LAND - T_PEEL - 0.35)));
       if (sceneA < 1) {
         c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'destination-out'; c2.globalAlpha = 1 - sceneA;
@@ -835,7 +842,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       if (t >= T_PEEL) handoff(dt);
 
       c2.setTransform(1, 0, 0, 1, 0, 0);
-      if (t >= T_DONE && !doneCalled) { doneCalled = true; ctx.done(); }
     }
     if (warmed && ctx.ready) ctx.ready(); /* 没有 WebGL：不用预热 / no WebGL, nothing to warm up */
     raf = g.requestAnimationFrame(frame);
@@ -847,112 +853,13 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     };
   }
 
-  /* ───────── 常驻：底边慢雾、偶尔远处的蝙蝠、右上角极淡的月晕 ───────── */
-  function fogTile(w, h, seed, period) {
-    var c = doc.createElement('canvas'); c.width = w; c.height = h;
-    var x = c.getContext('2d'), img = x.createImageData(w, h), d = img.data, rnd = rngOf(seed);
-    var grids = [], oct = [[period, 0.5], [period * 2, 0.25], [period * 4, 0.15], [period * 8, 0.1]];
-    oct.forEach(function (o) { var gw = o[0], gh = Math.max(2, Math.round(gw * h / w)) + 1, a = new Float32Array(gw * gh); for (var i = 0; i < a.length; i++) a[i] = rnd(); grids.push({ gw: gw, gh: gh, a: a, amp: o[1] }); });
-    for (var py = 0; py < h; py++) for (var px = 0; px < w; px++) {
-      var s = 0;
-      for (var k = 0; k < grids.length; k++) {
-        var G = grids[k], fx = px / w * G.gw, fy = py / h * (G.gh - 1), ix = Math.floor(fx), iy = Math.floor(fy), ux = fx - ix, uy = fy - iy;
-        ux = ux * ux * (3 - 2 * ux); uy = uy * uy * (3 - 2 * uy);
-        var x0 = ix % G.gw, x1 = (ix + 1) % G.gw, y1 = Math.min(iy + 1, G.gh - 1);
-        var v = lerp(lerp(G.a[iy * G.gw + x0], G.a[iy * G.gw + x1], ux), lerp(G.a[y1 * G.gw + x0], G.a[y1 * G.gw + x1], ux), uy);
-        s += v * G.amp;
-      }
-      var dens = sstep(0.42, 0.85, s), o = (py * w + px) * 4;
-      d[o] = 168; d[o + 1] = 166; d[o + 2] = 198; d[o + 3] = Math.round(dens * 255);
-    }
-    x.putImageData(img, 0, 0);
-    return c;
-  }
-
-  function ambient(ctx) {
-    var cv = ctx.canvas, c = cv.getContext('2d'), W = ctx.w, H = ctx.h, DPR = ctx.dpr, small = W < 760;
-    var tiles = [fogTile(256, 64, 11, 4), fogTile(256, 64, 29, 3)], fb = doc.createElement('canvas'), fx = fb.getContext('2d');
-    var stopped = false, raf = 0, last = 0, acc = 0, t = 0, bats = [], nextBat = 4 + Math.random() * 5;
-    function fogH() { return Math.min(H * 0.3, small ? 170 : 250); }
-    function sizeFB() { fb.width = Math.max(64, Math.round(W / 3)); fb.height = Math.max(16, Math.round(fogH() / 3)); }
-    sizeFB();
-    function drawFog() {
-      var fw = fb.width, fh = fb.height;
-      fx.globalCompositeOperation = 'source-over'; fx.clearRect(0, 0, fw, fh);
-      var lay = [[tiles[0], 6, 0.75, 1.0], [tiles[1], -4, 0.6, 1.4]];
-      for (var i = 0; i < lay.length; i++) {
-        var tl = lay[i], tw = fh * 4 * tl[3], off = ((t * tl[1] / 3) % tw + tw) % tw;
-        fx.globalAlpha = tl[2];
-        for (var x = -off - tw; x < fw + tw; x += tw) fx.drawImage(tl[0], x, fh * (1 - tl[3]) * 0.5, tw, fh * tl[3]);
-      }
-      fx.globalAlpha = 1; fx.globalCompositeOperation = 'destination-in';
-      var gr = fx.createLinearGradient(0, 0, 0, fh); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.55, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
-      fx.fillStyle = gr; fx.fillRect(0, 0, fw, fh);
-      var h = fogH();
-      c.globalAlpha = 0.26;
-      c.drawImage(fb, 0, H - h, W, h);
-      c.globalAlpha = 1;
-    }
-    var glowC = doc.createElement('canvas');
-    function makeGlow() {
-      var r = Math.max(W, H) * 0.32; glowC.width = 256; glowC.height = 256;
-      var x = glowC.getContext('2d'), gr = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-      gr.addColorStop(0, 'rgba(176,180,220,.045)'); gr.addColorStop(0.4, 'rgba(146,132,255,.018)'); gr.addColorStop(1, 'rgba(146,132,255,0)');
-      x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
-      glowC.r = r;
-    }
-    makeGlow();
-    function drawGlow() {
-      var mx = W * (small ? 0.86 : 0.9), my = H * 0.06, r = glowC.r;
-      c.drawImage(glowC, mx - r, my - r, r * 2, r * 2);
-    }
-    function spawn() {
-      var n = Math.random() < 0.35 ? 2 : 1, dir = Math.random() < 0.5 ? 1 : -1, y = H * (0.05 + Math.random() * 0.16), sp = (small ? 110 : 150) + Math.random() * 60;
-      for (var i = 0; i < n; i++) bats.push({ x: dir > 0 ? -30 - i * 40 : W + 30 + i * 40, y: y + (Math.random() - 0.5) * 30, vx: dir * sp * (0.9 + Math.random() * 0.2), ph: Math.random() * TAU, s: (small ? 4 : 5) + Math.random() * 2.5, wob: Math.random() * TAU });
-    }
-    function drawBats(dt) {
-      for (var i = bats.length - 1; i >= 0; i--) {
-        var b = bats[i];
-        b.x += b.vx * dt; b.ph += dt * TAU * 6.5; b.wob += dt;
-        var y = b.y + Math.sin(b.wob * 1.3) * 10 + Math.sin(b.wob * 0.5) * 6;
-        if (b.x < -60 || b.x > W + 60) { bats.splice(i, 1); continue; }
-        c.setTransform(DPR * b.s, 0, 0, DPR * b.s, b.x * DPR, y * DPR);
-        c.rotate(Math.cos(b.wob * 1.3) * 0.12);
-        c.fillStyle = 'rgba(150,146,190,.22)';
-        batPath(c, Math.sin(b.ph), 1); c.fill();
-      }
-      c.setTransform(DPR, 0, 0, DPR, 0, 0);
-    }
-    function paint(dt) {
-      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
-      c.setTransform(DPR, 0, 0, DPR, 0, 0);
-      drawGlow(); drawFog(); drawBats(dt);
-    }
-    ctx.resize(function (m) { W = m.w; H = m.h; DPR = m.dpr; small = W < 760; sizeFB(); makeGlow(); paint(0); });
-    if (ctx.calm) { paint(0); return function () { stopped = true; }; }
-    function frame(now) {
-      if (stopped) return;
-      pace.next();
-      if (doc.hidden || (g.LQ && g.LQ.busy && g.LQ.busy())) { last = 0; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
-      var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
-      acc += dt; if (acc < (bats.length ? 1 / 30 : 1 / 12)) return;
-      var step = acc; acc = 0; t += step;
-      nextBat -= step; if (nextBat <= 0) { spawn(); nextBat = 22 + Math.random() * 22; }
-      paint(step);
-    }
-    var pace = pacer(frame);
-    paint(0);
-    pace.next();
-    return function () { stopped = true; pace.stop(); bats.length = 0; };
-  }
-
   /* ───────── 样式（挂饰） ───────── */
   var CSS = [
     '.' + K + '-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:3;pointer-events:none}',
     /* 开场期间藏着；开场结束（或不带开场打开节日）时依次浮现 */
     '.' + K + '-p{animation:' + K + '-in .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0s)}',
     '.' + K + '-bat.' + K + '-p{animation:' + K + '-fade .6s ease-out both}',
-    'html.' + K + '-hold .' + K + '-p{opacity:.001;animation:none}', /* 不用 0：先在底下画好 / not 0, so it is already painted when revealed */
+    'html.' + K + '-hold .' + K + '-p{opacity:.001;animation:none;will-change:opacity}', /* 不用 0：先在底下画好；will-change 见 fx.css / not 0, so it is already painted when revealed; will-change: see fx.css */
     'html.' + K + '-hold .' + K + '-p *{animation-play-state:paused!important}',
     '@keyframes ' + K + '-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}',
     '@keyframes ' + K + '-fade{from{opacity:0}to{opacity:1}}',
@@ -1457,6 +1364,9 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     /* 页内切页签、数据刷新会换内容：节流后重排 */
     var mo = null, moT = 0, mm = api.main || q('main');
     if (g.MutationObserver && mm) { mo = new MutationObserver(function () { if (!moT) moT = setTimeout(function () { moT = 0; relayout(); }, 180); }); mo.observe(mm, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-pressed', 'aria-selected', 'hidden'] }); }
+    /* 晚到的内容会从 6px 下面浮上来（.content-fade）；刚好在途中量的话，挂饰会一直低几像素，浮完再量一次
+       Late content rises from 6px below (.content-fade); a measurement taken mid-rise left ornaments low for good, so measure again at the end */
+    if (mm) on(mm, 'animationend', function (e) { if (e.animationName === 'content-fade') relayout(); });
     /* 手机底栏滚动时会收起成圆钮（有过渡），过渡结束再排一次 */
     if (tabbar) on(tabbar, 'transitionend', relayout);
     /* 字体、数据晚到会挪动布局，再排两次 */

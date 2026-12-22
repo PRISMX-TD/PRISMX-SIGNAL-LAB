@@ -5,17 +5,17 @@
 //
 // The ambient canvases draw 30 times a second but used to request a frame on every refresh (60 / 120 Hz) and return
 // early on most. An empty main-thread frame still ticks every style and animation on the page. Sleeping 28 ms before
-// asking for the next frame draws just as often without the empty ones.
+// asking for the next frame draws just as often without the empty ones. Also runs inside the ambient worker.
 export function pacer(fn: (now: number) => void): { next: () => void; stop: () => void } {
-  let timer = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
   let raf = 0
   return {
     next() {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => { raf = requestAnimationFrame(fn) }, 28)
+      clearTimeout(timer)
+      timer = setTimeout(() => { raf = requestAnimationFrame(fn) }, 28)
     },
     stop() {
-      window.clearTimeout(timer)
+      clearTimeout(timer)
       cancelAnimationFrame(raf)
     },
   }
