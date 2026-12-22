@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { SHELL_PRELOAD_SCRIPT, shellPreloadDataTag } from './inline-scripts.mjs'
 import { buildShellPreloadData, manifestKey } from './shell-preload.mjs'
+import { pageCssFiles } from './css-split/plugin.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 // --dist / --ssr：对别处的产物跑（本地核对体积用），默认还是 dist 与 dist-ssr
@@ -70,9 +71,14 @@ const entryFiles = new Set()
   ;(c.imports || []).forEach(collect)
 })(entryKey)
 
+// 页面专用的那部分全站 CSS 不在 Vite 的清单里，从 index.html 的 css-groups 块里取（见 scripts/css-split）
+// A page's share of the global CSS isn't in Vite's manifest; it comes from index.html's css-groups block
+const groupCss = pageCssFiles(template)
+if (!groupCss) throw new Error('dist/index.html 没有 css-groups 块：scripts/css-split 没跑？/ css-groups block missing')
+
 function preloadFiles(sources) {
   const js = []
-  const css = []
+  const css = sources.flatMap((src) => groupCss(/([^/]+)\.tsx$/.exec(src)?.[1] ?? ''))
   const seen = new Set()
   const visit = (key) => {
     const c = manifest[key]

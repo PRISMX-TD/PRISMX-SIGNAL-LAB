@@ -45,6 +45,7 @@ import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
 import { useOrderPlacement } from '../components/signals/hooks'
 import { useBackToClose } from '../utils/useBackToClose'
+import { onIdle, shouldSkipPrefetch } from '../utils/idle'
 import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
 import { useScrollLock } from '../utils/scrollLock'
 import { useSheetDrag } from '../utils/useSheetDrag'
@@ -110,19 +111,18 @@ import { onChartAlertFired } from '../utils/chartAlertEvents'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { focusInterval, readFocusState, type FocusTrade } from '../components/charts/trade/focusTrade'
 import { EMPTY } from '../utils/format'
-// 专业版终端：同一张图表的第二套外壳（见 components/charts/pro/ 与 styles/chart-pro.css）
-// The pro terminal: a second shell around the same chart (components/charts/pro/, styles/chart-pro.css)
+// 专业版终端：同一张图表的第二套外壳（见 components/charts/pro/ 与 styles/chart-pro.css）。只有它才用的部件在
+// pro/proKit.tsx，经 pro/proLoader.ts 按需加载；下面静态引入的都是经典版也用的。
+// The pro terminal: a second shell around the same chart (components/charts/pro/, styles/chart-pro.css). Parts
+// only it uses are in pro/proKit.tsx, loaded through pro/proLoader.ts; what is imported here classic uses too.
 import '../styles/chart-pro.css'
 import { useProPrefs, type ProLayout } from '../components/charts/pro/proPrefs'
-import ProTopBar from '../components/charts/pro/ProTopBar'
-import ProWidgets, { ProAlerts, ProDetails } from '../components/charts/pro/ProWidgets'
+import { loadProKit, proKitNow, warmProKit, type ProKit } from '../components/charts/pro/proLoader'
 import ProWatchlist from '../components/charts/pro/ProWatchlist'
-import { ProTechMini } from '../components/charts/tech/ProTech'
 import '../styles/chart-tech.css'
 import ProDrawRail from '../components/charts/pro/ProDrawRail'
-import ProCommand, { type ProAction, type ProCommandMode } from '../components/charts/pro/ProCommand'
-import { ProDock, ProIsland, ProTabBar, type IslandEvent, type ProTab } from '../components/charts/pro/ProChrome'
-import { IcBell, IcCamera, IcClassic, IcDock, IcExpand, IcFocus, IcFx, IcGear, IcKeyboard, IcList, IcPlus, IcTrade, IcCalendar } from '../components/charts/pro/icons'
+import type { ProAction, ProCommandMode } from '../components/charts/pro/ProCommand'
+import type { IslandEvent, ProTab } from '../components/charts/pro/ProChrome'
 // 阶段 6：一格图表 + 多图布局 / phase 6: one chart cell + the multi-chart layout
 import ChartPane, { EMPTY_PANE_INFO, samePaneInfo, useScopedPendingOrders, useScopedPositions, type ChartPaneHandle, type DrawOrderCtx, type DrawOrderReq, type PaneEnv, type PaneInfo } from '../components/charts/ChartPane'
 import type { CompareEntry, PaneState } from '../components/charts/layout/paneState'
@@ -145,7 +145,6 @@ const GoToDateDialog = lazyRetry(() => import('../components/charts/GoToDateDial
 const ShortcutsDialog = lazyRetry(() => import('../components/charts/ShortcutsDialog'), 'ShortcutsDialog')
 const AlertDialog = lazyRetry(() => import('../components/charts/alert/AlertDialog'), 'AlertDialog')
 const AlertManager = lazyRetry(() => import('../components/charts/alert/AlertManager'), 'AlertManager')
-const ProTechPanel = lazyRetry(() => import('../components/charts/tech/ProTechPanel'), 'ProTechPanel')
 const CompareDialog = lazyRetry(() => import('../components/charts/compare/CompareDialog'), 'CompareDialog')
 import type { CompareHandle } from '../components/charts/compare/useCompare'
 import DataWindow from '../components/charts/datawin/DataWindow'
@@ -384,7 +383,11 @@ export default function ChartsPage() {
   // live in chartv2 / pro.
   const [proPrefs, updatePro] = useProPrefs()
   const [layout, setLayoutState] = useState<ProLayout>('classic')
-  const pro = layout === 'pro'
+  // 专业版独有的部件按需加载（pro/proLoader.ts）。到手之前一直是经典版，图表、持仓线、画线、下单草稿都不动。
+  // Pro-only parts load on demand (pro/proLoader.ts). Until they are in, the classic shell stays exactly as it is.
+  const [kit, setKit] = useState<ProKit | null>(proKitNow)
+  const PK = layout === 'pro' ? kit : null
+  const pro = PK != null
   // 2.0 经典版中等宽度（1024–1239，样稿 charts.css @media (max-width: 1239px)）：两侧栏收起来，图和持仓铺满；
   // 行情列表从报价头的品种钮里长出来，快速下单从底部浮着的买卖条里飞到屏幕正中。专业版不受影响。
   // Classic 2.0 at mid widths (1024–1239, the sample's max-width 1239 block): the side columns fold away;
@@ -524,6 +527,57 @@ export default function ChartsPage() {
   // ticket doesn't re-render for it otherwise.
   const { accounts, activeSymbols, orders, wsDisconnected } = useLive()
   const { toast, placeManualOrder, showToast, reportPlaced } = useOrderPlacement()
+  // 进专业版：部件已经在手就当场切（与以前一样）；还没到就等，等的时候经典版照常用。等到时若用户已经又动过
+  // 手（点了图、在填单），不切过去打断他，再点一次入口就是即时的。拉不到：没动过手就问要不要重试，动过手只提示一句。
+  // 第二次还拉不到多半是发了新版、旧文件已经不在，重试没有用，改成由用户自己点「重新加载」。
+  // Entering pro: with the kit in hand it switches at once, as before. Otherwise it waits while classic keeps
+  // working; if the user has touched anything meanwhile (the chart, the ticket) it does not switch under them,
+  // and the next tap on the entry is instant. On failure it asks to retry, or only toasts when they have moved
+  // on. A second failure usually means a new deploy removed the old files, so it offers a reload instead.
+  const [proFail, setProFail] = useState<'retry' | 'reload' | null>(null)
+  useBackToClose(proFail != null, () => setProFail(null))
+  const proTries = useRef(0)
+  const proWait = useRef<{ touched: boolean; stop: () => void } | null>(null)
+  useEffect(() => () => proWait.current?.stop(), [])
+  const enterPro = useCallback(() => {
+    const now = proKitNow()
+    if (now) { setKit(now); setLayoutState('pro'); return }
+    // 等不及又点了一次入口：不算「动过手」/ tapping the entry again is not "moved on"
+    if (proWait.current) { proWait.current.touched = false; return }
+    const hint = window.setTimeout(() => showToast(String(t('common.loading')), 'info'), 400)
+    const touch = () => { wait.touched = true }
+    const wait = {
+      touched: false,
+      stop: () => {
+        window.clearTimeout(hint)
+        window.removeEventListener('pointerdown', touch, true)
+        window.removeEventListener('keydown', touch, true)
+        proWait.current = null
+      },
+    }
+    proWait.current = wait
+    window.addEventListener('pointerdown', touch, true)
+    window.addEventListener('keydown', touch, true)
+    loadProKit().then((k) => {
+      if (proWait.current !== wait) return // 已经离开图表页 / left the page
+      wait.stop()
+      proTries.current = 0
+      setKit(k)
+      if (!wait.touched) setLayoutState('pro')
+    }, () => {
+      if (proWait.current !== wait) return
+      wait.stop()
+      proTries.current += 1
+      if (wait.touched) showToast(String(t('common.networkError')), 'error')
+      else setProFail(proTries.current > 1 ? 'reload' : 'retry')
+    })
+  }, [showToast, t])
+  // 空闲时先拉好；鼠标移到、键盘走到、手指按下入口（报价头的按钮、工具条的「更多」）时也拉
+  // Warm up when idle, and when the entry (the header button or the strip's More) is hovered, focused or touched
+  useEffect(() => (shouldSkipPrefetch() ? undefined : onIdle(warmProKit, 6000)), [])
+  const warmPro = useCallback((e: { target: EventTarget }) => {
+    if (!proKitNow() && (e.target as Element).closest?.('.dsh-ch-qh-pro, .dsh-ch-tl[aria-haspopup], .dsh-chm-pp')) warmProKit()
+  }, [])
 
   // 每个品种的价格轴小数位：**优先用券商随报价上报的 digits**，拿不到才退回
   // chartConfig 里那张兜底表。这条链一路喂给报价条、下单票、自选表、持仓面板与
@@ -1088,7 +1142,7 @@ export default function ChartsPage() {
     ] : []),
     // 经典版「更多」只留常用的（12-21）：警报、对比、回放去专业版终端里用；专业版终端排最后 / classic More keeps the everyday rows; alerts,
     // compare and replay live in the pro terminal, which is listed last
-    { id: 'pro', icon: <Ic n="layers" />, title: L('charts.pro.enter'), sub: L('chv2.more.proSub'), onClick: () => setLayout('pro') },
+    { id: 'pro', icon: <Ic n="layers" />, title: L('charts.pro.enter'), sub: L('chv2.more.proSub'), onClick: enterPro },
   ]
   const classicStrip = (
     <ChStrip
@@ -1146,26 +1200,22 @@ export default function ChartsPage() {
   useBackToClose(ctx != null, () => setCtx(null))
   useBackToClose(pro, () => setLayout('classic'))
   const toggleFocus = useCallback(() => updatePro((p) => ({ ...p, focus: !p.focus })), [updatePro])
-  const proActions = useMemo<ProAction[]>(() => {
-    const L = (k: string) => String(t(k))
-    const list: (ProAction | false)[] = [
-      { id: 'newAlert', label: L('charts.alert.new'), icon: <IcPlus size={15} />, hint: 'Alt+A', run: () => openAlert({ price: quoteNow().bid ?? undefined }) },
-      { id: 'alerts', label: L('charts.alert.manager'), icon: <IcBell size={15} />, run: () => setAlertMgrOpen(true) },
-      { id: 'ind', label: L('charts.indicators.button'), icon: <IcFx size={15} />, run: () => setSettingsOpen(true) },
-      { id: 'shot', label: L('charts.shot.save'), icon: <IcCamera size={15} />, hint: 'Ctrl+Alt+S', run: () => { void takeShot('save') } },
-      { id: 'goto', label: L('charts.goto.title'), icon: <IcCalendar size={15} />, run: () => setGotoOpen(true) },
-      { id: 'reset', label: L('charts.ctx.reset'), icon: <IcExpand size={15} />, run: resetView },
-      { id: 'settings', label: L('charts.settings.title'), icon: <IcGear size={15} />, run: () => setChartSetOpen(true) },
-      isDesktop && { id: 'watch', label: L('charts.pro.w.watch'), icon: <IcList size={15} />, run: () => updatePro({ widget: 'watch', focus: false }) },
-      isDesktop && { id: 'trade', label: L('charts.pro.w.trade'), icon: <IcTrade size={15} />, run: () => updatePro({ widget: 'trade', focus: false }) },
-      isDesktop && { id: 'dock', label: L('charts.pro.dock'), icon: <IcDock size={15} />, run: () => updatePro((p) => ({ ...p, dockOpen: !p.dockOpen, focus: false })) },
-      isDesktop && { id: 'focus', label: L('charts.pro.focus'), icon: <IcFocus size={15} />, run: toggleFocus },
-      { id: 'fs', label: L('charts.fullscreen.enter'), icon: <IcExpand size={15} />, run: isDesktop ? toggleDocFs : enterFullscreen },
-      isDesktop && { id: 'keys', label: L('charts.keys.title'), icon: <IcKeyboard size={15} />, hint: '?', run: () => setKeysOpen(true) },
-      { id: 'classic', label: L('charts.pro.toClassic'), icon: <IcClassic size={15} />, run: () => setLayout('classic') },
-    ]
-    return list.filter((a): a is ProAction => !!a)
-  }, [t, isDesktop, openAlert, quoteNow, takeShot, resetView, updatePro, toggleFocus, toggleDocFs, enterFullscreen, setLayout])
+  const proActions = useMemo<ProAction[]>(() => PK?.buildProActions((k) => String(t(k)), isDesktop, {
+    newAlert: () => openAlert({ price: quoteNow().bid ?? undefined }),
+    alerts: () => setAlertMgrOpen(true),
+    ind: () => setSettingsOpen(true),
+    shot: () => { void takeShot('save') },
+    goto: () => setGotoOpen(true),
+    reset: resetView,
+    settings: () => setChartSetOpen(true),
+    watch: () => updatePro({ widget: 'watch', focus: false }),
+    trade: () => updatePro({ widget: 'trade', focus: false }),
+    dock: () => updatePro((p) => ({ ...p, dockOpen: !p.dockOpen, focus: false })),
+    focus: toggleFocus,
+    fs: isDesktop ? toggleDocFs : enterFullscreen,
+    keys: () => setKeysOpen(true),
+    classic: () => setLayout('classic'),
+  }) ?? [], [PK, t, isDesktop, openAlert, quoteNow, takeShot, resetView, updatePro, toggleFocus, toggleDocFs, enterFullscreen, setLayout])
   const proTab: ProTab | null = sheet === 'watchlist' ? 'watch' : sheet === 'positions' ? 'pos' : sheet === 'trade' ? 'trade' : settingsOpen ? 'ind' : proDraw ? 'draw' : null
   const onProTab = useCallback((tab: ProTab) => {
     if (tab === 'draw') { setProDraw((v) => !v); return }
@@ -1460,8 +1510,8 @@ export default function ChartsPage() {
 
       {/* 专业版：顶部灵动岛（断线 / 警报触发）+ 手机画线条（标签栏「画线」开合）
           Pro: the top island (offline / alert fired) + the phone draw strip (tab bar "Draw") */}
-      {pro && !isFullscreen && (
-        <ProIsland down={wsDisconnected} event={island} digits={digitsFor} onOpen={() => (isDesktop ? updatePro({ widget: 'alerts', focus: false }) : setAlertMgrOpen(true))} onDismiss={dismissIsland} />
+      {PK && !isFullscreen && (
+        <PK.ProIsland down={wsDisconnected} event={island} digits={digitsFor} onOpen={() => (isDesktop ? updatePro({ widget: 'alerts', focus: false }) : setAlertMgrOpen(true))} onDismiss={dismissIsland} />
       )}
       {pro && !isDesktop && !isFullscreen && proDraw && drawReady && (
         <div className="pt-drawbar no-sb">
@@ -1493,18 +1543,21 @@ export default function ChartsPage() {
   return (
     <ClassicCtx.Provider value={!pro}>
     <div
-      className={`term-shell ${pro ? `pt ${isDesktop ? 'pt-d' : 'pt-m'} ${proPrefs.focus && isDesktop ? 'pt-focus' : ''} ${proPrefs.widget && !(proPrefs.focus && isDesktop) ? 'has-panel' : ''}` : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
+      className={`term-shell ${PK ? PK.proShellClass(isDesktop, !!proPrefs.focus, !!proPrefs.widget) : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
       style={pro ? ({ '--pt-panel-w': `${proPrefs.panelW}px` } as React.CSSProperties) : undefined}
       // 阿拉伯语：专业版桌面终端照 TradingView，画线栏在左、面板在右不换边（顶栏、面板、底栏里的文字各自回到右到左）
       // Arabic: the desktop pro terminal keeps TradingView's frame (draw bar left, panels right); its bars and panels set dir back to rtl
       dir={pro && isDesktop ? 'ltr' : undefined}
+      onPointerOver={pro ? undefined : warmPro}
+      onPointerDown={pro ? undefined : warmPro}
+      onFocus={pro ? undefined : warmPro}
     >
       <h1 className="sr-only">{t('nav.charts')}</h1>
       {/* 2.0 经典版：带 data-tip 的按钮悬停出一片玻璃提示 / glass hover tips in the 2.0 classic chart */}
       {!pro && <ChTips />}
       {/* 专业版顶栏（经典版是全站顶栏 + 报价条 + 工具条）/ pro top bar (classic: site header + quote strip + toolbar) */}
-      {pro && !isFullscreen && (
-        <ProTopBar
+      {PK && !isFullscreen && (
+        <PK.ProTopBar
           desktop={isDesktop}
           symbol={activeSymbol}
           interval={activeInterval}
@@ -1562,7 +1615,7 @@ export default function ChartsPage() {
             stale={stale}
             quotesDown={wsDisconnected}
             onSymbolClick={chMid ? wlMenu.toggle : isDesktop ? undefined : openWatchlistSheet}
-            onPro={() => setLayout('pro')}
+            onPro={enterPro}
             lead={wlFolded ? (
               <button type="button" className="dsh-ch-wlopen" onClick={toggleWlFold} aria-label={String(t('chv2.wlUnfold'))} data-tip={String(t('chv2.wlUnfold'))} aria-expanded="false">
                 <PanelIcon />
@@ -1772,10 +1825,10 @@ export default function ChartsPage() {
           </div>
         )}
         {/* 专业版交易面板：可拖高、可从右侧图标栏收起 / pro trading panel: resizable, toggled from the strip */}
-        {pro && isDesktop && proPrefs.dockOpen && !proPrefs.focus && (
-          <ProDock height={proPrefs.dockH} onHeight={(h) => updatePro({ dockH: h })}>
+        {PK && isDesktop && proPrefs.dockOpen && !proPrefs.focus && (
+          <PK.ProDock height={proPrefs.dockH} onHeight={(h) => updatePro({ dockH: h })}>
             <LiveDock v2 scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} onSymbol={pickDockSymbol} />
-          </ProDock>
+          </PK.ProDock>
         )}
 
         {/* 手机端底部交易条：卖 | 点差 | 买，点开下单票抽屉
@@ -1783,25 +1836,25 @@ export default function ChartsPage() {
         {(!isDesktop || chMid) && !isFullscreen && !pro && (
           <MobileTradeBar barRef={tbarRef} symbol={activeSymbol} decimals={decimals} lastPrice={lastPrice} onTrade={openTradeFrom} quotesDown={wsDisconnected} />
         )}
-        {pro && !isDesktop && !isFullscreen && (
-          <ProTabBar active={proTab} onTab={onProTab} posBadge={<PositionsBadge scopeLogin={scopeLogin} className="pt-tab-badge" />} />
+        {PK && !isDesktop && !isFullscreen && (
+          <PK.ProTabBar active={proTab} onTab={onProTab} posBadge={<PositionsBadge scopeLogin={scopeLogin} className="pt-tab-badge" />} />
         )}
       </section>
 
       {/* 专业版右侧：面板 + 图标栏 / pro right side: panel + icon strip */}
-      {pro && isDesktop && (
-        <ProWidgets
+      {PK && isDesktop && (
+        <PK.ProWidgets
           widget={proPrefs.focus ? null : proPrefs.widget}
           onWidget={(w) => updatePro({ widget: w, focus: false })}
           width={proPrefs.panelW}
           onWidth={(px) => updatePro({ panelW: px })}
           watch={<ProWatchlist symbols={activeSymbols} active={activeSymbol} onSelect={pickSymbolPro} digitsFor={digitsFor} quotesDown={wsDisconnected} />}
-          details={<ProDetails symbol={activeSymbol} digits={decimals} dayStats={dayStats} fallback={lastPrice} stale={stale} down={wsDisconnected} timezone={cprefs.timezone} interval={activeInterval} onTechMore={setTechTf} />}
+          details={<PK.ProDetails symbol={activeSymbol} digits={decimals} dayStats={dayStats} fallback={lastPrice} stale={stale} down={wsDisconnected} timezone={cprefs.timezone} interval={activeInterval} onTechMore={setTechTf} />}
           data={dataWin}
           tree={<div ref={setTreeHost} className="pt-tree-host" />}
           trade={<>{ticket()}<AccountSummary account={activeAccount} v2 /></>}
           alerts={(
-            <ProAlerts
+            <PK.ProAlerts
               symbol={activeSymbol}
               bid={alertBid}
               onNew={() => openAlert({ price: quoteNow().bid ?? undefined })}
@@ -1877,8 +1930,8 @@ export default function ChartsPage() {
             <div className="term-sheet-body no-sb">
               {/* 手机「行情」抽屉用专业版同一张行情表（品种图标、多周期趋势、分组、列设置），
                   两边不再各长各的 / The phone sheet uses the pro terminal's quote table so the two stay in sync */}
-              {shownSheet === 'watchlist' && pro && (
-                <ProTechMini symbol={activeSymbol} interval={activeInterval} onMore={(tf) => { setSheet(null); setTechTf(tf) }} />
+              {shownSheet === 'watchlist' && PK && (
+                <PK.ProTechMini symbol={activeSymbol} interval={activeInterval} onMore={(tf) => { setSheet(null); setTechTf(tf) }} />
               )}
               {shownSheet === 'watchlist' && (
                 <ProWatchlist
@@ -1978,13 +2031,22 @@ export default function ChartsPage() {
         </Suspense>
       )}
 
-      {pro && techTf != null && activeSymbol && (
+      {PK && techTf != null && activeSymbol && (
         <Suspense fallback={null}>
-          <ProTechPanel symbol={activeSymbol} digits={decimals} initialTf={techTf} onClose={closeTech} onAdd={addTechIndicator} />
+          <PK.ProTechPanel symbol={activeSymbol} digits={decimals} initialTf={techTf} onClose={closeTech} onAdd={addTechIndicator} />
         </Suspense>
       )}
-      {pro && (
-        <ProCommand
+      {proFail && (
+        <ConfirmModal
+          title={String(t('common.loadFailed'))}
+          message={String(t('common.networkError'))}
+          confirmLabel={String(t(proFail === 'reload' ? 'common.errorBoundary.reload' : 'common.retry'))}
+          onConfirm={() => { setProFail(null); if (proFail === 'reload') window.location.reload(); else enterPro() }}
+          onCancel={() => setProFail(null)}
+        />
+      )}
+      {PK && (
+        <PK.ProCommand
           open={cmd != null}
           mode={cmd ?? 'all'}
           onClose={closeCmd}

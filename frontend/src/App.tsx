@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { lazyRetry } from './utils/lazyRetry'
+import { loadPageCss } from './styles/cssGroups'
 import { onIdle, shouldSkipPrefetch } from './utils/idle'
 import { bootstrapApi, getToken } from './api/client'
 import { ensureMoreLocale, ensureStaffLocale, i18nReady, storedLang, syncLanguage } from './i18n'
@@ -69,9 +70,12 @@ function lazyPage<P extends object>(
 ): Preloadable<P> {
   // { staff: true }：管理后台 / 客服台，另外再等员工语言包（i18n/staff/*.json）。
   // { staff: true }: admin console / support desk, which also wait for the staff locale bundle.
-  const factory = opts?.core
-    ? importer
-    : () => Promise.all([importer(), opts?.staff ? ensureStaffLocale() : ensureMoreLocale()]).then(([m]) => m)
+  // 页面专用的那部分全站 CSS 与 chunk 并行拉，都到了才渲染（见 styles/cssGroups.ts）。name 要和 import 的页面一致，
+  // 构建时按它对页面（scripts/css-split）。
+  // The page's share of the global CSS loads alongside the chunk; render waits for both (styles/cssGroups.ts).
+  // name identifies the page to the build (scripts/css-split).
+  const factory = () =>
+    Promise.all([importer(), loadPageCss(name), opts?.core ? undefined : opts?.staff ? ensureStaffLocale() : ensureMoreLocale()]).then(([m]) => m)
   const Lazy = lazyRetry(factory, name) as unknown as ComponentType<P>
   let Loaded: ComponentType<P> | null = null
   let pending: Promise<void> | null = null

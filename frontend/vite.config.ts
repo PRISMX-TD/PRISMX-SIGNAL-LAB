@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import localeGap from './scripts/locale-gap-plugin.mjs'
+import cssSplit from './scripts/css-split/plugin.mjs'
 
 // App 专用备用入口（2026-12-21 Rex 定）：以后新买的备用域名只进安卓 App 的自动切换列表，
 // 网页 / iOS PWA 不带——它们的代码和 CSP 谁都看得到，写进去等于公开。只有 App 打包
@@ -38,7 +39,8 @@ export default defineConfig(({ command }) => ({
   define: command === 'build' ? { __APP_ONLY_ENTRIES__: appOnlyEntriesDefine() } : {},
   // localeGap：ja/th/vi 只下载缺的英文键，见 scripts/locale-gap-plugin.mjs
   // localeGap: ja/th/vi download only the English keys they lack (see that file).
-  plugins: [react(), localeGap()],
+  // cssSplit：全站 CSS 切成首屏 + 按页加载，见 scripts/css-split/plan.mjs / first-load + per-page CSS
+  plugins: [react(), localeGap(), cssSplit()],
   server: {
     port: 5173,
     proxy: {
