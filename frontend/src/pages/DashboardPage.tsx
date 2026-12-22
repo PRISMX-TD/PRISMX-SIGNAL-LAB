@@ -92,7 +92,9 @@ export default function DashboardPage() {
     const list = railSymbols.length ? railSymbols : activeSymbols
     if (!list.length) return null
     const i = focus ? list.indexOf(focus) : -1
-    const s = list[((i < 0 ? 0 : i + d) + list.length) % list.length]
+    // 焦点不在列表里（比如从「最紧急的信号」跳来）：往后是第一个、往前是最后一个
+    // Focus not in the list (e.g. jumped to via the most urgent signal): next = first, prev = last
+    const s = list[((i < 0 ? (d > 0 ? 0 : -1) : i + d) + list.length) % list.length]
     return s === focus ? null : s
   }, [railSymbols, activeSymbols, focus])
   const step = useCallback((d: number) => { const s = stepSym(d); if (s) setPicked(s) }, [stepSym, setPicked])

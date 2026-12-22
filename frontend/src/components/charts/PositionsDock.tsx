@@ -137,6 +137,10 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
     setArmed(key)
     armTimer.current = window.setTimeout(() => setArmed(null), 3200)
   }
+  // 确认的东西变了就要重新确认：部分平仓改了手数、全部平仓时仓位数变了
+  // Re-confirm when what was armed changed: the partial lots, or the set of positions for close-all
+  const posKey = positions.map((p) => p.ticket).join(',')
+  useEffect(() => { if (armedRef.current === 'all') setArmed(null) }, [posKey])
   const armCls = (key: string) => (armed === key ? ' dsh-is-arm' : '')
   // 展开做部分平仓 / 改止损止盈的仓位 ticket，及其表单值 / expanded position for
   // partial-close / modify, plus its form values
@@ -144,6 +148,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
   // 展开改价的挂单 ticket（体验报告 M2）/ the pending order whose edit panel is open
   const [expandedQ, setExpandedQ] = useState<number | null>(null)
   const [form, setForm] = useState<{ vol: string; sl: string; tp: string }>({ vol: '', sl: '', tp: '' })
+  useEffect(() => { if (armedRef.current?.startsWith('p:')) setArmed(null) }, [form.vol])
   // 展开那一刻填进表单的值。用来区分"用户改过这一格"与"还是打开时那个快照"：
   // 桥接推来新的止损止盈后，没被用户碰过的格子要跟着更新，否则用户只改止盈按下
   // 「修改」，另一条腿会把刚变的止损又覆盖回旧值（与 PositionOverlay 的确认框同一
