@@ -1168,6 +1168,18 @@
     p.addEventListener('pointercancel', dragEnd);
     pops.push(this);
   }
+  /* 刘海 / 灵动岛 / 状态栏和底部横条占掉的高度（iOS 的 safe-area），面板不能伸进去，否则关闭钮被挡住点不到
+     Safe-area insets (notch / status bar / home indicator): panels must stay clear of them */
+  var safeProbe = null;
+  function safeInsets() {
+    if (!safeProbe) {
+      safeProbe = document.createElement('div');
+      safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+      document.body.appendChild(safeProbe);
+    }
+    var cs = g.getComputedStyle(safeProbe);
+    return { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+  }
   /* 量出起点（触发它的那块玻璃）和终点（面板自己的位置与大小） */
   Pop.prototype.place = function () {
     var o = this.o, tr = this.trig, p = this.panel, inn = this.inner;
@@ -1179,7 +1191,8 @@
     if (m == null) m = 12;
     var Bw = Math.min(val(o.width, vw) || 320, vw - 2 * m);
     inn.style.width = Bw + 'px'; inn.style.height = 'auto';
-    var Bh = Math.min(inn.offsetHeight, vh - 2 * m);
+    var sa = safeInsets(), mt = m + sa.t, mb = m + sa.b;
+    var Bh = Math.min(inn.offsetHeight, vh - mt - mb);
     inn.style.height = Bh + 'px';
     var B = { w: Bw, h: Bh, l: 0, t: 0 }, an = val(o.anchor, vw) || 'tr';
     if (this.mid !== (an === 'center')) { this.mid = an === 'center'; inn.style.transformOrigin = this.mid ? '0 0' : ''; }
@@ -1193,15 +1206,15 @@
     else if (an === 'ae') { B.l = A.l + A.w - Bw; B.t = A.t - Bh - 8; }
     else if (an === 'center') {   // 手机键盘弹出来时，以还看得见的那一块为准居中
       var vv = g.visualViewport, H = vv ? Math.min(vv.height, vh) : vh, off = vv ? vv.offsetTop : 0;
-      if (Bh > H - 2 * m) { Bh = B.h = H - 2 * m; inn.style.height = Bh + 'px'; }
-      B.l = (vw - Bw) / 2; B.t = off + (H - Bh) / 2; this.B = B;
+      if (Bh > H - mt - mb) { Bh = B.h = H - mt - mb; inn.style.height = Bh + 'px'; }
+      B.l = (vw - Bw) / 2; B.t = Math.max(off + mt, off + (H - Bh) / 2); this.B = B;
       this.ghost.style.width = A.w + 'px'; this.ghost.style.height = A.h + 'px';
       pretile(p, this.rB, Bw, Bh);
       return;
     }
-    else if (an === 'bottom') { B.l = (vw - Bw) / 2; B.t = vh - m - Bh; }
+    else if (an === 'bottom') { B.l = (vw - Bw) / 2; B.t = vh - mb - Bh; }
     else { B.l = A.l + A.w - Bw; B.t = A.t; }
-    B.l = clamp(B.l, m, Math.max(m, vw - m - Bw)); B.t = clamp(B.t, m, Math.max(m, vh - m - Bh));
+    B.l = clamp(B.l, m, Math.max(m, vw - m - Bw)); B.t = clamp(B.t, mt, Math.max(mt, vh - mb - Bh));
     this.B = B;
     this.ghost.style.width = A.w + 'px'; this.ghost.style.height = A.h + 'px';
     pretile(p, this.rB, Bw, Bh);

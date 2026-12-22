@@ -178,7 +178,7 @@
 /* ═════════ 弹窗 / dialogs ═════════ */
 .dsh-cs-scrim { position: fixed; inset: 0; z-index: var(--z-overlay, 50); display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--scrim, rgba(0, 0, 0, 0.6)); animation: dsh-cs-fade 0.2s ease-out both; }
 @keyframes dsh-cs-fade { from { opacity: 0; } }
-.dsh-cs-dlg { width: min(640px, 100%); max-height: calc(100vh - 24px); overflow: auto; overscroll-behavior: contain; padding: 24px; border-radius: 30px; background: rgba(36, 36, 44, 0.92); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 30px 80px rgba(0, 0, 0, 0.6); outline: none; animation: dsh-cs-pop 0.32s var(--ease-out) both; }
+.dsh-cs-dlg { width: min(640px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto; overscroll-behavior: contain; padding: 24px; border-radius: 30px; background: rgba(36, 36, 44, 0.92); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 30px 80px rgba(0, 0, 0, 0.6); outline: none; animation: dsh-cs-pop 0.32s var(--ease-out) both; }
 .dsh-cs-dlg.dsh-wide { width: min(880px, 100%); }
 @keyframes dsh-cs-pop { from { opacity: 0; transform: scale(0.96) translateY(8px); } }
 .dsh-cs-dlg header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }

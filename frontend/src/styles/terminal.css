@@ -3396,7 +3396,7 @@
   .indx-cats { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
   .indx-cats button { flex-shrink: 0; height: 32px; }
   .indx-add { padding: 12px 0 12px 16px; }
-  .ind-dlg.inde { width: 100%; max-height: 92dvh; }
+  .ind-dlg.inde { width: 100%; max-height: min(92dvh, calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
   .ind-dlg.inde::before { align-self: center; }
   .inde .ind-hd { flex-wrap: nowrap; }
   .inde .ind-close { margin-left: 0; }

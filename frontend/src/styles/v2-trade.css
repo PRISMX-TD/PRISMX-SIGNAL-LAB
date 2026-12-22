@@ -678,7 +678,7 @@
 
 /* ── 「16 种人格」弹窗：停在正中，从按钮里飞出来 / the 16-persona dialog, centred, flies from its button ── */
 .dsh-trd-scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-overlay, 50); display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.5); animation: dsh-trd-fade 0.3s linear both; }
-.dsh-trd-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border-radius: 30px; color: #f5f5f7; outline: none; scrollbar-width: none; }
+.dsh-trd-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border-radius: 30px; color: #f5f5f7; outline: none; scrollbar-width: none; }
 .dsh-trd-dlg::-webkit-scrollbar { display: none; }
 .dsh-trd-dlg.gl { --gl-tint: rgba(38, 38, 46, 0.62); --gl-solid: #202027; }
 /* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-trd-dlg { animation: dsh-trd-fly 0.46s cubic-bezier(0.3, 1.2, 0.45, 1) both; } 

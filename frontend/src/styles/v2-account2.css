@@ -8,7 +8,7 @@
 
 /* ═════════ 共用：弹窗、按钮、转圈 / shared: dialog, buttons, spinner ═════════ */
 .dsh-a2-scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-overlay, 50); display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.5); animation: dsh-a2-fade 0.3s linear both; }
-.dsh-a2-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border-radius: 30px; color: #f5f5f7; outline: none; scrollbar-width: none; }
+.dsh-a2-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border-radius: 30px; color: #f5f5f7; outline: none; scrollbar-width: none; }
 .dsh-a2-dlg::-webkit-scrollbar { display: none; }
 .dsh-a2-dlg.gl { --gl-tint: rgba(38, 38, 46, 0.62); --gl-solid: #202027; }
 /* 飞出来、变厚成磨砂都由 LQ.pop 做（pops/GlassPop），这里不再另加动画 / the fly-out and frosting come from LQ.pop (pops/GlassPop); no CSS animation here */

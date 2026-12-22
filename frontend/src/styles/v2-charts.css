@@ -750,7 +750,7 @@ html.lq-calm .term-mbar.dsh-ch-tbar { transition: none; }
   --up: rgb(var(--up-rgb)); --down: rgb(var(--down-rgb)); --warn: rgb(var(--warn-rgb));
   --up-wash: rgba(33, 181, 144, 0.2); --down-wash: rgba(244, 101, 79, 0.2); --warn-wash: rgba(232, 161, 58, 0.15);
   --violet: #5a22ee; --violet-hi: #9284ff; --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --font-mono: var(--font-sans);
-  left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: calc(100% - 16px - env(safe-area-inset-top, 0px));
+  left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));   /* 上下都让开：顶到状态栏 / 刘海下面为止 / clear both the status bar and the home indicator */
   padding: 16px 14px 16px; border-radius: 36px; overflow-y: auto; scrollbar-width: none; color: var(--ink);
   background: rgba(30, 30, 37, 0.9);
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.2), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
@@ -770,6 +770,8 @@ html.lq-calm .term-mbar.dsh-ch-tbar { transition: none; }
   .term-sheet.dsh-ch-tkpop { left: 50%; right: auto; top: 50%; bottom: auto; width: 400px; max-height: calc(100% - 40px); margin: 0 0 0 -200px; translate: 0 -50%; }
 }
 .dsh-ch-tkpop-h { display: flex; align-items: center; gap: 10px; height: 36px; margin-bottom: 12px; padding: 0 2px 0 8px; }
+/* 手机上内容比屏幕长时，标题和关闭钮钉在顶上，滚到哪都点得到 / on a phone the head stays pinned so close is always reachable */
+.term-sheet.dsh-ch-tkpop .dsh-ch-tkpop-h { position: sticky; top: -16px; z-index: 3; box-sizing: border-box; margin: -16px -14px 8px; padding: 16px 16px 8px 22px; height: 60px; background: rgb(30, 30, 37); }
 .dsh-ch-tkpop-h h2 { margin: 0; font-size: 16px; font-weight: 500; }
 .dsh-ch-tkpop-h .dsh-ch-chip { background: rgba(255, 255, 255, 0.1); }
 .dsh-ch-tkpop-h .dsh-ch-x { margin-left: auto; }
