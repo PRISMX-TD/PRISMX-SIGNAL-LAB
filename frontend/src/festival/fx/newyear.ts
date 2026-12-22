@@ -3,7 +3,7 @@
 // Festival effect: newyear, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
 import { ambient } from './amb/newyear'
-import { warmUp } from './warm'
+import { prime, warmUp } from './warm'
 
 const w = window as any
 const prev = w.SLFX
@@ -72,7 +72,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   var FS_SCENE = '#version 300 es\nprecision highp float;\n' +
     'uniform vec2 uRes;uniform float uS;uniform vec3 uCam;uniform float uT;uniform float uShore;uniform float uTall;\n' +
     'uniform float uSceneA;uniform sampler2D uPart;uniform sampler2D uIllum;uniform sampler2D uNum;\n' +
-    'uniform vec4 uNumP;uniform vec4 uNumA;uniform int uK;\n' +
+    'uniform vec4 uNumP;uniform vec4 uNumA;uniform int uK,uGlass;\n' +
     'out vec4 o;\n' +
     'float h2(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}\n' +
     'vec2 toUv(vec2 p){return (p*uS+.5*uRes)/uRes;}\n' +
@@ -82,11 +82,14 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     '  vec2 f2=f*f,f3=f2*f;vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.;\n' +
     '  vec2 g0=w0+w1,g1=w2+w3;vec2 h0=(i-1.+w1/g0+.5)/ts,h1=(i+1.+w3/g1+.5)/ts;\n' +
     '  return g0.y*(g0.x*texture(uIllum,h0).rgb+g1.x*texture(uIllum,vec2(h1.x,h0.y)).rgb)+g1.y*(g0.x*texture(uIllum,vec2(h0.x,h1.y)).rgb+g1.x*texture(uIllum,h1).rgb);}\n' +
-    'vec3 sky(vec2 p){\n' +
-    '  float y=p.y-uShore;\n' +
+    'vec3 skyBase(float y){\n' +
     '  vec3 c=mix(vec3(.014,.015,.026),vec3(.0014,.0016,.0036),smoothstep(.1,.85,y));\n' +
     '  c+=vec3(.12,.062,.03)*exp(-max(y-.14,0.)*10.)*.45;\n' +
     '  c+=vec3(.028,.02,.055)*exp(-abs(y-.32)*5.)*.16;\n' +
+    '  return c;\n' +
+    '}\n' +
+    'vec3 sky(vec2 p){\n' +
+    '  float y=p.y-uShore;vec3 c=skyBase(y);\n' +
     '  vec2 gg=p*150.;vec2 id=floor(gg);vec2 f=fract(gg)-.5;float r=h2(id);\n' +
     '  if(r>.992){vec2 off=vec2(h2(id+3.1),h2(id+7.7))-.5;float d=length(f-off*.5);float s=(r-.992)/.008;\n' +
     '    c+=vec3(.75,.82,1.)*smoothstep(.12,0.,d)*(.06+s*s*.8)*(.6+.4*sin(uT*2.3+r*300.))*smoothstep(.2,.55,y);}\n' +
@@ -104,7 +107,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     '  float base=uShore+lift;float yb=q.y-base;\n' +
     '  float pu=px()/uCam.z;\n' +
     '  if(yb>hm*1.3+.05)return vec4(0.);\n' +
-    '  vec3 haze=sky(vec2(p.x,uShore+.16))*1.15+il*.3;\n' +
+    '  vec3 haze=skyBase(.16)*1.15+il*.3;\n' +
     '  if(yb<0.){\n' +
     '    if(L==3)return vec4(0.);\n' +
     '    float csx=cw*.3,csy=cw*.16;\n' +
@@ -201,20 +204,29 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     '  return c;\n' +
     '}\n' +
     /* 玻璃 / 镀铬数字：R=字形，G=倒角高度 */
-    'vec3 glassNum(vec2 p,vec3 c){\n' +
-    '  if(uNumA.x<=.001)return c;\n' +
-    '  vec2 lp=(p-uNumP.xy)/(uNumP.z*uNumA.z);\n' +
+    /* 玻璃数字单独画一遍（uGlass=1，只画数字那一块，再混到全景上）：glassAt 算折射到哪里，glassNum 上色。
+       和全景共用 main 里同一次取景，城市在编译时只展开一份，第一次编译快一半多。
+       The glass digits are a second draw (uGlass=1, only their own rectangle, blended over the scene): glassAt finds the
+       refracted point, glassNum shades it. Both draws share main's single scene() call, so the compiler expands the city
+       once instead of twice and the first compile takes less than half as long. */
+    'bool glassAt(vec2 p,out vec2 lp,out vec4 s,out vec3 n){\n' +
+    '  lp=vec2(0.);s=vec4(0.);n=vec3(0.,0.,1.);\n' +
+    '  if(uNumA.x<=.001)return false;\n' +
+    '  lp=(p-uNumP.xy)/(uNumP.z*uNumA.z);\n' +
     '  vec2 tuv=vec2(lp.x/uNumA.w*.5+.5,lp.y*.5+.5);\n' +
-    '  if(tuv.x<0.||tuv.y<0.||tuv.x>1.||tuv.y>1.)return c;\n' +
-    '  vec2 auv=vec2((tuv.x+uNumP.w)/3.,tuv.y);\n' +
-    '  vec4 s=texture(uNum,auv);\n' +
+    /* 缩放级别按数字的实际大小直接算：交给显卡估的话，格子边上的像素会取到最模糊的一层，数字四周冒出细线
+       The mip level comes from the digit's real size: left to the GPU, pixels on the cell's edge pick the blurriest
+       level, which drew thin lines around the digits */
+    '  vec2 auv=vec2((tuv.x+uNumP.w)/3.,tuv.y);float lv=max(0.,log2(float(textureSize(uNum,0).y)/(2.*uNumP.z*uNumA.z*uS)));\n' +
+    '  if(tuv.x<0.||tuv.y<0.||tuv.x>1.||tuv.y>1.)return false;\n' +
+    '  s=textureLod(uNum,auv,lv);\n' +
     '  vec2 ts=1./vec2(textureSize(uNum,0));\n' +
-    '  float gx=texture(uNum,auv+vec2(ts.x*1.5,0.)).g-texture(uNum,auv-vec2(ts.x*1.5,0.)).g;\n' +
-    '  float gy=texture(uNum,auv+vec2(0.,ts.y*1.5)).g-texture(uNum,auv-vec2(0.,ts.y*1.5)).g;\n' +
-        '  float A=s.r*uNumA.x;if(A<=.002)return c;\n' +
-    '  vec3 n=normalize(vec3(-gx*9.,-gy*9.,1.));\n' +
-    '  vec2 off=n.xy*.055*uNumP.z*4.;\n' +
-    '  vec3 refr=scene(p+off,toUv(p+off));\n' +
+    '  float gx=textureLod(uNum,auv+vec2(ts.x*1.5,0.),lv).g-textureLod(uNum,auv-vec2(ts.x*1.5,0.),lv).g;\n' +
+    '  float gy=textureLod(uNum,auv+vec2(0.,ts.y*1.5),lv).g-textureLod(uNum,auv-vec2(0.,ts.y*1.5),lv).g;\n' +
+        '  if(s.r*uNumA.x<=.002)return false;\n' +
+    '  n=normalize(vec3(-gx*9.,-gy*9.,1.));return true;\n' +
+    '}\n' +
+    'vec3 glassNum(vec3 refr,vec2 lp,vec4 s,vec3 n){\n' +
     '  vec3 body=refr*vec3(.6,.64,.76)+vec3(.05,.048,.068)*(.25+.75*smoothstep(-1.,1.,lp.y))*(.6+.4*n.z);\n' +
     '  float fres=pow(1.-clamp(n.z,0.,1.),1.4);\n' +
     '  vec3 rd=reflect(vec3(0.,0.,-1.),n);\n' +
@@ -225,12 +237,14 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     '  vec3 L1=normalize(vec3(-.5,.7,.55));float spec=pow(max(dot(reflect(-L1,n),vec3(0.,0.,1.)),0.),48.);\n' +
     '  vec3 gcol=body+env*fres*1.5+spec*vec3(1.,.95,.86)*2.4+sweep*(.12+2.6*fres)*vec3(1.,.9,.74)*2.4;\n' +
     '  float rim=smoothstep(.0,.5,s.r)*smoothstep(1.,.5,s.r);gcol+=vec3(1.,.95,.9)*rim*.25;\n' +
-    '  return mix(c,gcol,A);\n' +
+    '  return gcol;\n' +
     '}\n' +
     'void main(){\n' +
     '  vec2 p=(gl_FragCoord.xy-.5*uRes)/uS;vec2 uv=gl_FragCoord.xy/uRes;\n' +
-    '  vec3 c=scene(p,uv);\n' +
-    '  c=glassNum(p,c);\n' +
+    '  vec2 q=p,lp;vec4 s;vec3 n;bool g=true;\n' +
+    '  if(uGlass==1){g=glassAt(p,lp,s,n);q=p+n.xy*.055*uNumP.z*4.;uv=toUv(q);}\n' +
+    '  vec3 c=scene(q,uv);\n' +
+    '  if(uGlass==1){if(!g)discard;o=vec4(glassNum(c,lp,s,n),s.r*uNumA.x);return;}\n' +
     '  o=vec4(c,1.);\n' +
     '}';
 
@@ -851,10 +865,20 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       gl.uniform1f(u.uT, t); gl.uniform1f(u.uShore, uShore); gl.uniform1f(u.uTall, uTall); gl.uniform1f(u.uSceneA, sceneA);
       gl.uniform1i(u.uPart, 0); gl.uniform1i(u.uIllum, 1); gl.uniform1i(u.uNum, 2);
       bindTex(0, fbPart.t); bindTex(1, ill); bindTex(2, numTex || emptyTex);
-      var nm = numState(t);
-      gl.uniform4f(u.uNumP, 0, (H * 0.56 - H / 2) / S + (mobile ? 0.02 : 0), mobile ? 0.25 : 0.25, nm[0]);
-      gl.uniform4f(u.uNumA, numTex ? nm[1] : 0, nm[2], nm[3], NCW / NCH);
+      gl.uniform1i(u.uGlass, 0);
       full();
+      /* 玻璃数字：同一个着色器，只画数字那一块 / the glass digits: same shader, only their rectangle */
+      var nm = numState(t);
+      if (numTex && nm[1] > 0.001) {
+        var ny = (H * 0.56 - H / 2) / S + (mobile ? 0.02 : 0), nh = 0.25 * nm[3] * uS, nw = nh * NCW / NCH;
+        gl.uniform4f(u.uNumP, 0, ny, 0.25, nm[0]);
+        gl.uniform4f(u.uNumA, nm[1], nm[2], nm[3], NCW / NCH);
+        gl.uniform1i(u.uGlass, 1);
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(RW / 2 - nw) - 1, Math.floor(RH / 2 + ny * uS - nh) - 1, Math.ceil(nw * 2) + 3, Math.ceil(nh * 2) + 3);
+        gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+        full();
+        gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+      }
       /* 3. 泛光 */
       gl.useProgram(progDown.p);
       var src = fbHdr;
@@ -926,7 +950,13 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
       return performance.now() - t1;
     }
-    var warm = warmUp(gl, function () { render([1, 1]); }, function () { /* 显卡闲下来了才量得准 / time it only once the GPU is idle */
+    /* 收尾时角上的星点亮，用到 brightness 滤镜（见 ignite）；浏览器头一次用要现编程序，会停 0.05–0.1 秒，所以在这里先用一次
+       At the end the corner star lights up through a brightness filter (see ignite). Its first use makes the browser compile
+       a program, a 0.05-0.1 s stall, so it is used once here, unseen. The
+       block must be a rotated gradient like the star: a flat, upright one is drawn with a different program.
+       小块要像星一样是渐变、带旋转；纯色正放的走的是另一个程序，编了也没用 */
+    var primer = prime('.' + P + 'pc', 'filter:brightness(1.4);will-change:filter,transform;transform:rotate(-20deg) scale(1.3);background:radial-gradient(#ffe9b0,#c80 60%,transparent 70%)');
+    var warm = warmUp(gl, function () { primer.sync(); render([1, 1]); }, function () { /* 显卡闲下来了才量得准 / time it only once the GPU is idle */
       if (warmN >= 3) return;
       cost = Math.min(cost, timedDraw());
       if (++warmN === 3 && cost > 12) {
@@ -943,7 +973,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
           if (!compiled()) return;
           try { link(); } catch (err) { if (g.console) console.warn(err); g.cancelAnimationFrame(raf); ctx.done(); return; }
         }
-        warmed = warm(now); last = now; if (warmed && ctx.ready) ctx.ready(); return;
+        warmed = warm(now); last = now; if (warmed) { primer.off(); if (ctx.ready) ctx.ready(); } return;
       }
       if (!last) last = now;
       /* 上限放到 0.1 s：慢机器上也能在框架的 7 s 兜底前播完问候 / cap 0.1 s so slow devices still reach the greeting before the 7 s fallback */
@@ -957,7 +987,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     raf = g.requestAnimationFrame(frame);
 
     return function stop() {
-      if (stopped) return; stopped = true;
+      if (stopped) return; stopped = true; primer.off();
       g.cancelAnimationFrame(raf);
       doc.removeEventListener('visibilitychange', onVis);
       /* 最后一帧留在画布上给框架淡出，之后再释放 GL */

@@ -105,11 +105,21 @@ export function veil(canvas: HTMLElement): () => void {
  * Paints copies of the ornaments, opaque, inside one invisible layer, so the drawing programs their reveal needs are
  * compiled before the show. The real ones sit at opacity .001, which folds into every colour and uses different programs.
  * sync(): pick up late ornaments; off(): remove it before the show.
+ *
+ * sample：再放一个这种样式的小块，给开场里才会用到的效果（比如滤镜）预先编好。
+ * sample: also adds a small block in this style, for an effect that only appears during the show (a filter, say).
  */
-export function prime(selector: string): { sync: () => void; off: () => void } {
+export function prime(selector: string, sample?: string): { sync: () => void; off: () => void } {
   const box = document.createElement('div')
   box.className = 'fx-prime'
   box.setAttribute('aria-hidden', 'true')
+  if (sample) {
+    const cell = document.createElement('i')
+    const block = document.createElement('b')
+    block.style.cssText = 'display:block;width:40px;height:40px;' + sample
+    cell.appendChild(block)
+    box.appendChild(cell)
+  }
   document.body.appendChild(box)
   const done = new Set<Element>()
   return {

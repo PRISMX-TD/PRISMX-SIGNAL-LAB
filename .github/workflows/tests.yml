@@ -168,7 +168,11 @@ jobs:
         run: npm ci
       - name: Service worker syntax
         run: npm run check:sw
+      # Vercel 构建时设了 VITE_API_BASE，这里也设一份，免得测试在这里过、到 Vercel 才失败
+      # Vercel builds with VITE_API_BASE set; set it here too, so a test can't pass here and fail there
       - name: Unit tests
         run: npm test
+        env:
+          VITE_API_BASE: https://api.prismxsignallab.com
       - name: Type check
         run: npx tsc -p tsconfig.json --noEmit
