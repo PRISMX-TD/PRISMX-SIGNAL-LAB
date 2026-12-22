@@ -79,7 +79,7 @@ export default function AlertLines({ chart, series, symbol, digits, bid, label, 
   useEffect(() => {
     const m = linesRef.current
     return () => {
-      for (const l of m.values()) { try { series.removePriceLine(l) } catch { /* 图表已销毁 / chart gone */ } }
+      if (isChartAlive(series)) for (const l of m.values()) { try { series.removePriceLine(l) } catch { /* 图表已销毁 / chart gone */ } }
       m.clear()
     }
   }, [series])
@@ -94,7 +94,7 @@ export default function AlertLines({ chart, series, symbol, digits, bid, label, 
       n += 1
       if (!isChartAlive(chart) || n >= 8) {
         window.clearInterval(id)
-        try { if (line) series.removePriceLine(line) } catch { /* 图表已销毁 / chart gone */ }
+        try { if (line && isChartAlive(series)) series.removePriceLine(line) } catch { /* 图表已销毁 / chart gone */ }
         return
       }
       try { line?.applyOptions({ lineWidth: n % 2 ? 1 : 3, color: n % 2 ? ACTIVE : FLASH }) } catch { window.clearInterval(id) }

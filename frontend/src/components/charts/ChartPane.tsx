@@ -11,6 +11,7 @@
 import { Suspense, forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import type { IChartApi, LogicalRange, Time } from 'lightweight-charts'
 import { useTranslation } from 'react-i18next'
+import { isChartAlive } from './chartLifecycle'
 import type { Order, Quote } from '../../api/types'
 import { baseSymbol, brokerSymbol, localizeApiError } from '../../api/utils'
 import { useAccountQuotesSelect, useGlobalQuote, useGlobalQuotesSelect, usePendingOrders, usePositions } from '../../store/live'
@@ -494,7 +495,7 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
     sb.enabled = true
     sb.color = palette.sessionBreak
     series.attachPrimitive(sb)
-    return () => { try { series.detachPrimitive(sb) } catch { /* 图表已销毁 / chart gone */ } }
+    return () => { if (isChartAlive(series)) try { series.detachPrimitive(sb) } catch { /* 图表已销毁 / chart gone */ } }
   }, [drawReady, seriesRef, breaksOn, palette.sessionBreak])
 
   // 区域放大的退回栈（每放大一次记下之前的范围）/ the zoom-in area's back stack (the range before each zoom)

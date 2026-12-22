@@ -13,6 +13,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { IChartApi, ISeriesApi, MouseEventParams, SeriesType, Time } from 'lightweight-charts'
+import { isChartAlive } from '../chartLifecycle'
 import { CHART_PALETTES, type ChartThemeName } from '../chartTheme'
 import { offsetLabel, wallClock } from '../chartTime'
 import { registerBarTimes, xToTime } from '../draw/coords'
@@ -59,7 +60,7 @@ function EconEventsLayer({ chart, series, symbol, enabled, minImportance = 2, ti
   useEffect(() => {
     if (!series || !enabled) return
     series.attachPrimitive(prim)
-    return () => { try { series.detachPrimitive(prim) } catch { /* 序列已随图表销毁 / series already gone */ } }
+    return () => { if (isChartAlive(series)) try { series.detachPrimitive(prim) } catch { /* 序列已随图表销毁 / series already gone */ } }
   }, [series, enabled, prim])
 
   useEffect(() => { prim.setEvents(enabled ? events : [], nowMs) }, [prim, events, nowMs, enabled])

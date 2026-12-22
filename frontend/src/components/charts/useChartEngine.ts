@@ -941,6 +941,8 @@ export function useChartEngine(
       legendStore.dispose()
       chart.remove()
       markChartDisposed(chart)
+      // 主序列一起记：只拿得到 series 的图层也能判断 / mark the main series too, for layers that only hold the series
+      if (seriesRef.current) markChartDisposed(seriesRef.current)
       chartRef.current = null
       seriesRef.current = null
       mainViewRef.current = null

@@ -10,6 +10,7 @@
 // · Previous close: the last close of the previous broker trading day (daily+ = previous bar).
 import { useEffect, useRef } from 'react'
 import { LineStyle, type IChartApi, type IPriceLine } from 'lightweight-charts'
+import { isChartAlive } from './chartLifecycle'
 import type { Candle } from '../../api/types'
 import type { MainSeriesApi } from './useChartEngine'
 import type { ChartPalette } from './chartTheme'
@@ -48,7 +49,7 @@ function useLine(series: MainSeriesApi, on: boolean, color: string, title: strin
     if (!on) return
     const pl = series.createPriceLine({ price: 0, color, lineWidth: 1, lineStyle: style, axisLabelVisible: false, title, lineVisible: false })
     ref.current = pl
-    return () => { try { series.removePriceLine(pl) } catch { /* 图表已销毁 / chart gone */ } ref.current = null }
+    return () => { if (isChartAlive(series)) try { series.removePriceLine(pl) } catch { /* 图表已销毁 / chart gone */ } ref.current = null }
   }, [series, on, color, title, style])
   return ref
 }
