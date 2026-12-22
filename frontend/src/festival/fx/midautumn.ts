@@ -2,6 +2,7 @@
 // 节日特效：midautumn。从样稿 02 仪表盘样稿/assets/fx/fx-midautumn.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: midautumn, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
+import { pacer } from './pace'
 
 const w = window as any
 const prev = w.SLFX
@@ -1214,7 +1215,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var t0 = performance.now(), lastDraw = 0, prev = t0;
     function loop(now) {
       if (dead) return;
-      raf = requestAnimationFrame(loop);
+      pace.next();
       if (doc.hidden || (g.LQ && g.LQ.busy && g.LQ.busy())) { prev = now; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
       var dt = Math.min(0.1, (now - prev) / 1000); prev = now;
       for (var k = 0; k < petals.length; k++) { var p = petals[k]; p.y += p.vy * dt; p.x += p.vx * dt * (0.6 + 0.4 * Math.sin(now / 3000 + p.ph)); if (p.y > H + 24 || p.x > W + 30) petals[k] = newPetal(false); }
@@ -1222,8 +1223,9 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       lastDraw = now;
       draw((now - t0) / 1000 + 4);
     }
-    raf = requestAnimationFrame(loop);
-    return function () { dead = true; cancelAnimationFrame(raf); stopIdle(); };
+    var pace = pacer(loop);
+    pace.next();
+    return function () { dead = true; pace.stop(); stopIdle(); };
   }
 
   g.SLFX.register('midautumn', { name: '中秋', intro: intro, ambient: ambient, decor: decor });

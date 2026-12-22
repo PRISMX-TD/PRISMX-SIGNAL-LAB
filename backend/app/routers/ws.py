@@ -43,6 +43,10 @@ AUTH_FRAME_TIMEOUT_SECONDS = 5
 # real heartbeat sample is lost. Faster PINGs (flooding, visibility probes) still get their
 # PONG and background flag — both in-memory — but skip the Redis write.
 PING_SAMPLE_MIN_INTERVAL_SECONDS = 4.0
+# 回前台补推报价的最短间隔：正常前端两次「后台→前台」至少隔 60 秒，这里只挡来回刷 bg 标记的连接。
+# Minimum gap between resume catch-ups: a real client's returns are at least 60s apart; this only
+# stops a connection that flips the bg flag back and forth.
+RESUME_QUOTES_MIN_INTERVAL_SECONDS = 4.0
 
 # 鉴权首帧的长度上限（字符）。真实的 AUTH 帧只有几百字节（一个 JWT 加两个键）；不设上限时，
 # 一个未鉴权的连接可以发一帧十几 MB 的 JSON，让事件循环在鉴权之前就去整段 json.loads
@@ -157,6 +161,23 @@ async def _watch_session(websocket: WebSocket, user_id: str, token: str, state: 
         except Exception:  # noqa: BLE001 —— 对端已经走了 / the peer is already gone
             pass
         return
+
+
+async def _push_quote_snapshot(websocket: WebSocket, user_id: str) -> bool:
+    """回前台补推分账户报价与全站报价；取数失败返回 False（下一帧 PING 再试），发送失败照常抛出。
+    Catch a resumed client up on per-account and site-wide quotes. False when the fetch failed (the
+    next PING retries); send errors propagate as usual."""
+    try:
+        snapshot = await manager.connect_snapshot_async(user_id)
+    except Exception:
+        logger.warning("WS 回前台补推报价取数失败 / resume quote catch-up fetch failed (user_id=%s)",
+                       user_id, exc_info=True)
+        return False
+    if snapshot.get("quotes"):
+        await websocket.send_json({"type": "QUOTES", "data": snapshot["quotes"]})
+    if snapshot.get("global_quotes"):
+        await websocket.send_json({"type": "GLOBAL_QUOTES", "data": snapshot["global_quotes"]})
+    return True
 
 
 async def _netq(fn, *args) -> None:
@@ -277,6 +298,8 @@ async def ws_client(websocket: WebSocket):
     # waits for it before record_disconnect so a connect-then-drop leaves no ghost entry.
     netq_task: asyncio.Task | None = None
     last_sample_at = float("-inf")
+    last_resume_at = float("-inf")
+    resume_pending = False
     session_state = {"revoked": False}
     watch_task: asyncio.Task | None = None
     # register 之后的一切都必须在 try 里。
@@ -380,8 +403,17 @@ async def ws_client(websocket: WebSocket):
             if ping is not None:
                 # bg:true = 页面在后台，报价帧对它跳过；不带/false = 前台，取消标记。
                 # bg:true = page in background, quote frames skipped; absent/false clears it.
-                manager.set_background(websocket, ping.get("bg") is True)
+                if manager.set_background(websocket, ping.get("bg") is True):
+                    resume_pending = True
                 await websocket.send_json({"type": "PONG"})
+                # 刚回前台：后台期间的报价帧没发给它，而平时只推「变了的」品种，不补就会一直停在旧价。
+                # 间隔太短时先记着，下一帧 PING 再补，不会漏。
+                # Just back in the foreground: quote frames were withheld and only changed symbols are
+                # ever pushed, so without a catch-up it would sit on old prices. If too soon, the
+                # request stays pending for the next PING rather than being lost.
+                if resume_pending and time.monotonic() - last_resume_at >= RESUME_QUOTES_MIN_INTERVAL_SECONDS:
+                    last_resume_at = time.monotonic()
+                    resume_pending = not await _push_quote_snapshot(websocket, user_id)
                 # 样本节流：太密的 PING 不写 Redis（见 PING_SAMPLE_MIN_INTERVAL_SECONDS）。rtt / jit
                 # 由 net_quality.parse_ping 夹在 0~60000 毫秒，越界当没有。
                 # Sample throttle (see PING_SAMPLE_MIN_INTERVAL_SECONDS). rtt / jit are bounded

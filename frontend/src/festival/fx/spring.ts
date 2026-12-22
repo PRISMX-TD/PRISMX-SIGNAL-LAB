@@ -2,6 +2,7 @@
 // 节日特效：spring。从样稿 02 仪表盘样稿/assets/fx/fx-spring.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: spring, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
+import { pacer } from './pace'
 
 const w = window as any
 const prev = w.SLFX
@@ -685,7 +686,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     }
     function loop(now) {
       if (stopped) return;
-      raf = g.requestAnimationFrame(loop);
+      pace.next();
       if ((g.LQ && g.LQ.busy && g.LQ.busy())) { last = now; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
       acc += dt;
@@ -693,14 +694,15 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       frame(acc); acc = 0;
     }
     ctx.resize(function (m) { W = m.w; H = m.h; D = m.dpr; build(); frame(0); });
+    var pace = pacer(loop);
     if (ctx.calm) { frame(0); }
     else {
       frame(0);
-      raf = g.requestAnimationFrame(loop);
+      pace.next();
     }
     function vis() { last = 0; }
     doc.addEventListener('visibilitychange', vis);
-    return function () { stopped = true; g.cancelAnimationFrame(raf); doc.removeEventListener('visibilitychange', vis); cv.style.background = ''; };
+    return function () { stopped = true; pace.stop(); doc.removeEventListener('visibilitychange', vis); cv.style.background = ''; };
   }
 
   /* ───────────────────────── 开场（WebGL2） ───────────────────────── */

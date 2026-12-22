@@ -164,7 +164,9 @@ class _FakeManager:
     bg_calls: list = []
 
     def set_background(self, ws, background):
+        resumed = bool(self.bg_calls) and self.bg_calls[-1] and not background
         self.bg_calls = [*self.bg_calls, background]
+        return resumed
 
     async def register_client(self, user_id, ws):
         self.registered.append(user_id)
@@ -369,6 +371,32 @@ def test_ping_bg_flag_marks_and_clears_background(monkeypatch):
     _run(ws)
     assert fake.bg_calls == [True, False, False, False]
     assert ws.sent[1:] == [{"type": "PONG"}] * 4
+
+
+def test_resume_resends_quotes_withheld_in_background(monkeypatch):
+    """回前台要补推报价：后台期间的报价帧被跳过，而平时只推变了的品种，不补就停在旧价。
+    Returning to the foreground re-sends quotes; without it the UI sits on the pre-background price."""
+    fake = _authed(monkeypatch)
+    ws = _ScriptedWS(['{"type":"PING"}', '{"type":"PING","bg":true}', '{"type":"PING"}', '{"type":"PING"}'])
+    quotes = [{"login": "1", "symbol": "XAUUSD", "bid": 2}]
+    site = [{"symbol": "XAUUSD", "bid": 2}]
+    fake.snapshot = {"positions": [{"symbol": "XAUUSD"}], "quotes": quotes, "global_quotes": site}
+    _run(ws)
+    # 建连那次补推之后：普通心跳只回 PONG；从后台回来的那一帧多带两份报价，且只补一次、不带持仓
+    after_connect = ws.sent[ws.sent.index({"type": "PONG"}):]
+    assert after_connect == [
+        {"type": "PONG"}, {"type": "PONG"}, {"type": "PONG"},
+        {"type": "QUOTES", "data": quotes}, {"type": "GLOBAL_QUOTES", "data": site},
+        {"type": "PONG"},
+    ]
+
+
+def test_bg_flag_flapping_is_throttled(monkeypatch):
+    """来回刷 bg 标记只触发一次取数 / flapping the flag costs one fetch, not one per flip."""
+    fake = _authed(monkeypatch)
+    ws = _ScriptedWS(['{"type":"PING","bg":true}', '{"type":"PING"}'] * 10)
+    _run(ws)
+    assert fake.snapshot_calls == 2  # 建连 1 次 + 回前台 1 次
 
 
 def test_ping_flood_still_gets_pongs_but_samples_are_throttled(monkeypatch):

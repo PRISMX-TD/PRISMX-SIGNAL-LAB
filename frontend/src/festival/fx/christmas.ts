@@ -2,6 +2,8 @@
 // 节日特效：christmas。从样稿 02 仪表盘样稿/assets/fx/fx-christmas.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: christmas, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
+import { pacer } from './pace'
+import { liftLoops } from './lift'
 
 const w = window as any
 const prev = w.SLFX
@@ -18,6 +20,8 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   'use strict';
   if (!g.SLFX) return;
   var doc = g.document, P = 'fxchristmas-';
+  /* 会循环动的小零件：放好以后各自提成一个小图层，不再每帧重画整条花环（见 lift.ts）/ looping parts, each lifted onto its own layer once placed */
+  var LOOPS = ['bl', 'sp', 'sw', 'tw'].map(function (c) { return '.' + P + c; }).join(',');
 
   /* ───────────────────────── 小工具 ───────────────────────── */
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
@@ -784,8 +788,9 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     function step(dt) {
       for (var i = 0; i < flakes.length; i++) { var f = flakes[i]; f.y += f.vy * dt; f.x += (Math.sin(t * 0.17 + f.ph) * 0.4 + 0.3) * f.vy * 0.25 * dt; if (f.x > W + 50) f.x -= W + 100; }
     }
+    var pace = pacer(loop);
     function loop(now) {
-      raf = requestAnimationFrame(loop);
+      pace.next();
       if ((g.LQ && g.LQ.busy && g.LQ.busy())) { last = now; return; }   /* 弹窗正在长大：先停一下，见 liquid.js hold / a popup is animating: hold */
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now; acc += dt;
       if (acc < 1 / 31) return;
@@ -795,8 +800,8 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     ctx.resize(function (m) { setup(m); draw(); });
     var onScroll = function () { if (ctx.calm) draw(); };
     if (ctx.calm) { draw(); g.addEventListener('scroll', onScroll, { passive: true }); }
-    else raf = requestAnimationFrame(loop);
-    return function stop() { cancelAnimationFrame(raf); raf = 0; g.removeEventListener('scroll', onScroll); };
+    else pace.next();
+    return function stop() { pace.stop(); g.removeEventListener('scroll', onScroll); };
   }
 
   /* ───────────────────────── 挂饰 ───────────────────────── */
@@ -1108,7 +1113,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       var l = doc.createElement('div'); l.className = P + 'layer'; l.setAttribute('aria-hidden', 'true'); host.appendChild(l); layers.push(l); return l;
     }
     function piece(layer, cls) { var e = doc.createElement('span'); e.className = P + 'p ' + P + 'q ' + (cls || ''); e.setAttribute('aria-hidden', 'true'); layer.appendChild(e); pieces.push(e); return e; }
-    function add(host, html, cls) { var p = api.add(host, html, P + 'p ' + P + cls); if (p) pieces.push(p); return p; }
+    function add(host, html, cls) { var p = api.add(host, html, P + 'p ' + P + cls); if (p) { pieces.push(p); if (!api.calm) liftLoops(p, LOOPS); } return p; }
     /* spec：target() 找元素；box(r) 给出相对 layer 的位置和尺寸；make(w) 按宽度生成 SVG（宽度变了才重画） */
     function follow(layer, target, box, make, cls) {
       if (!layer) return;
@@ -1138,7 +1143,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         sp.el.style.display = '';
         sp.el.style.left = b.x.toFixed(1) + 'px'; sp.el.style.top = b.y.toFixed(1) + 'px';
         var w = b.w == null ? 0 : Math.round(b.w);
-        if (sp.make && (b.key != null ? b.key !== sp.k : (sp.w < 0 || Math.abs(w - sp.w) > 1))) { sp.w = w; sp.k = b.key; sp.el.innerHTML = sp.make(w, b); }
+        if (sp.make && (b.key != null ? b.key !== sp.k : (sp.w < 0 || Math.abs(w - sp.w) > 1))) { sp.w = w; sp.k = b.key; sp.el.innerHTML = sp.make(w, b); if (!api.calm) liftLoops(sp.el, LOOPS); }
         if (b.ww != null) { sp.el.style.width = b.ww + 'px'; sp.el.style.height = b.hh + 'px'; }
       });
     }
@@ -1376,8 +1381,23 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       };
       offs.push(function () { clearTimeout(invT); });
       g.addEventListener('resize', inval); offs.push(function () { g.removeEventListener('resize', inval); });
-      /* 弹窗、提示条来来去去：隔一会儿重新看一眼哪里空着 */
-      var reT = setInterval(function () { if (!doc.hidden) { capMemo = {}; schedule(); } }, 1600); offs.push(function () { clearInterval(reT); });
+      /* 弹窗、提示条来来去去：外壳上有东西增减才重新看一眼哪里空着；没有变化就 10 秒看一次兜底。
+         以前每 1.6 秒把结论全清掉重探一遍（几十次 elementsFromPoint），页面静止也一直在跑。
+         Re-probe free spots only after something came or went outside the page, with a 10 s fallback. It used to
+         drop every answer and re-probe each 1.6 s (dozens of elementsFromPoint calls) on a still page too. */
+      var moved = false, probedAt = Date.now();
+      var reT = setInterval(function () {
+        if (doc.hidden) return;
+        if (moved || Date.now() - probedAt > 10000) { moved = false; probedAt = Date.now(); capMemo = {}; }
+        schedule();
+      }, 1600); offs.push(function () { clearInterval(reT); });
+      if (g.MutationObserver) {
+        var bmo = new MutationObserver(function (ms) {
+          for (var i = 0; i < ms.length && !moved; i++) { var m = ms[i]; if (!main.contains(m.target) && (hasEl(m.addedNodes) || hasEl(m.removedNodes))) moved = true; }
+        });
+        bmo.observe(doc.body, { subtree: true, childList: true });
+        offs.push(function () { bmo.disconnect(); });
+      }
       if (g.MutationObserver) {
         var pmo = new MutationObserver(function (ms) {
           for (var i = 0; i < ms.length; i++) {

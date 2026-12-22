@@ -15,6 +15,7 @@ import { emitChartDrawingsUpdate } from '../utils/chartDrawingsEvents'
 import { emitChartLayoutsUpdate } from '../components/charts/layout/layoutEvents'
 import { emitChartAlertFired, emitChartAlertsUpdate } from '../utils/chartAlertEvents'
 import { notifyEconUpdate } from '../api/econEvents'
+import { createLatestStash } from './latestStash'
 import { isAppHidden, onForeground, APP_BACKGROUND_EVENT, APP_FOREGROUND_EVENT } from '../utils/appVisibility'
 import { usePollWhileVisible } from '../utils/usePollWhileVisible'
 import { mergeOrderSnapshot, upsertOrderList } from './orderMerge'
@@ -769,6 +770,44 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     applyPositions(s.data, s.funds)
   }, 0), [applyPositions])
 
+  const [accountQuoteStash] = useState(() => createLatestStash<Quote>((q) => `${q.login ?? ''}|${q.symbol}`))
+  const [globalQuoteStash] = useState(() => createLatestStash<Quote>((q) => q.symbol))
+  const applyAccountQuotes = useCallback((list: Quote[]) => {
+    const next = { ...accountQuotesStore.get() }
+    for (const q of list) {
+      if (!q.login) continue
+      next[q.login] = { ...next[q.login], [q.symbol]: q }
+    }
+    accountQuotesStore.set(next)
+  }, [accountQuotesStore])
+  const applyGlobalQuotes = useCallback((list: Quote[]) => {
+    setGlobalQuotes((prev) => {
+      const next = { ...prev }
+      for (const q of list) next[q.symbol] = q
+      return next
+    })
+    // 顺带把没见过的新品种加进活跃列表——EA 新增品种后不用等轮询，
+    // 第一条报价一到就能立刻出现。移除品种仍靠轮询的活跃窗口过期判定。
+    // Also fold any never-seen symbol into the active list — a symbol the
+    // EA newly starts pushing shows up the instant its first quote
+    // arrives, instead of waiting for the 20s poll. Removal still relies
+    // on the poll's freshness-window expiry.
+    setActiveSymbols((prev) => {
+      const fresh = list.map((q) => q.symbol).filter((s) => !prev.includes(s))
+      return fresh.length === 0 ? prev : [...prev, ...fresh].sort()
+    })
+  }, [])
+  // 回前台：把后台期间攒下的最新报价一次补上（见 latestStash）。
+  // 切走久了后端会停发报价，那一段由它在收到前台 PING 时补发快照（ws.py）。
+  // Back to foreground: apply the latest quotes kept while hidden (see latestStash). After a longer
+  // absence the backend stops sending quotes; it re-sends the snapshot on our foreground PING (ws.py).
+  useEffect(() => onForeground(() => {
+    const acc = accountQuoteStash.take()
+    if (acc.length) applyAccountQuotes(acc)
+    const glob = globalQuoteStash.take()
+    if (glob.length) applyGlobalQuotes(glob)
+  }, 0), [accountQuoteStash, globalQuoteStash, applyAccountQuotes, applyGlobalQuotes])
+
   const handleMessage = useCallback((msg: WSMessage) => {
     switch (msg.type) {
       case 'SIGNAL_NEW': {
@@ -877,18 +916,15 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         // entries into the snapshot
         const list = (msg.data as Quote[]) || []
         if (list.length === 0) break
-        // App 在后台：丢弃报价帧（不做无谓的整树合并与重渲染），回前台下一帧就续上。
-        // 已收到过一份之后才丢，首份快照照收。
-        // Backgrounded: drop the quote frame (no pointless merge and re-render); the next frame
-        // after returning picks up. Only dropped once a first snapshot has been taken.
-        if (gotAccountQuotes.current && isAppHidden()) break
-        gotAccountQuotes.current = true
-        const next = { ...accountQuotesStore.get() }
-        for (const q of list) {
-          if (!q.login) continue
-          next[q.login] = { ...next[q.login], [q.symbol]: q }
+        // App 在后台：先存着每个品种的最新一条，不重渲染，回前台再补；首份快照照收。
+        // Backgrounded: keep the latest per symbol without re-rendering, applied on return; the
+        // first snapshot is always applied.
+        if (gotAccountQuotes.current && isAppHidden()) {
+          accountQuoteStash.put(list)
+          break
         }
-        accountQuotesStore.set(next)
+        gotAccountQuotes.current = true
+        applyAccountQuotes([...accountQuoteStash.take(), ...list])
         break
       }
       case 'GLOBAL_QUOTES': {
@@ -896,23 +932,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         // Site-wide display quotes (EA-pushed); merge changed entries into the snapshot
         const list = (msg.data as Quote[]) || []
         if (list.length === 0) break
-        if (gotGlobalQuotes.current && isAppHidden()) break
+        if (gotGlobalQuotes.current && isAppHidden()) {
+          globalQuoteStash.put(list)
+          break
+        }
         gotGlobalQuotes.current = true
-        setGlobalQuotes((prev) => {
-          const next = { ...prev }
-          for (const q of list) next[q.symbol] = q
-          return next
-        })
-        // 顺带把没见过的新品种加进活跃列表——EA 新增品种后不用等轮询，
-        // 第一条报价一到就能立刻出现。移除品种仍靠轮询的活跃窗口过期判定。
-        // Also fold any never-seen symbol into the active list — a symbol the
-        // EA newly starts pushing shows up the instant its first quote
-        // arrives, instead of waiting for the 20s poll. Removal still relies
-        // on the poll's freshness-window expiry.
-        setActiveSymbols((prev) => {
-          const fresh = list.map((q) => q.symbol).filter((s) => !prev.includes(s))
-          return fresh.length === 0 ? prev : [...prev, ...fresh].sort()
-        })
+        applyGlobalQuotes([...globalQuoteStash.take(), ...list])
         break
       }
       case 'TREND_UPDATE': {
@@ -998,7 +1023,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         break
       }
     }
-  }, [applyRemotePrefs, accountQuotesStore, applyPositions])
+  }, [applyRemotePrefs, applyPositions, applyAccountQuotes, applyGlobalQuotes, accountQuoteStash, globalQuoteStash])
 
   const wsConnected = useClientSocket(handleMessage, user?.id ?? null)
   wsConnectedRef.current = wsConnected

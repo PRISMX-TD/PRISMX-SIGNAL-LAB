@@ -1315,12 +1315,16 @@ class ConnectionManager:
         # otherwise stall the whole process for up to one socket timeout.
         await self._mark_present_async(user_id)
 
-    def set_background(self, ws: WebSocket, background: bool) -> None:
-        """标记/取消某连接的后台状态 / mark or clear a connection's background flag."""
+    def set_background(self, ws: WebSocket, background: bool) -> bool:
+        """标记/取消某连接的后台状态；刚从后台回到前台时返回 True（期间的报价没发给它，要补）。
+        Mark or clear a connection's background flag; True when it has just come back to the
+        foreground (quotes were withheld meanwhile, so the caller must catch it up)."""
         if background:
             self._background.add(ws)
-        else:
-            self._background.discard(ws)
+            return False
+        resumed = ws in self._background
+        self._background.discard(ws)
+        return resumed
 
     async def unregister_client(self, user_id: str, ws: WebSocket) -> None:
         self._background.discard(ws)

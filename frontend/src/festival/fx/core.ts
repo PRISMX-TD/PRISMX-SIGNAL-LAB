@@ -40,6 +40,7 @@ export interface IntroCtx {
   text: FxText
   done: () => void
   reveal: () => void // 东西飞向界面之前调用：页面先亮起来 / call before the hand-off flight
+  ready?: () => void // 预热好了、开演（见 FxDef.warm）/ warmed up, start (see FxDef.warm)
   anchors: () => { logo: Anchor | null; avatar: Anchor | null; bell: Anchor | null; hero: Anchor | null }
 }
 
@@ -68,6 +69,9 @@ export interface DecorApi {
 }
 
 export interface FxDef {
+  // 开场要先预热：页面先不变暗、点击照常，等它调 ctx.ready() 才算开演
+  // The intro warms up first: the page stays undimmed and usable until it calls ctx.ready()
+  warm?: boolean
   intro?: (ctx: IntroCtx) => (() => void) | void
   ambient?: (ctx: AmbientCtx) => (() => void) | void
   decor?: (api: DecorApi) => (() => void) | void
@@ -172,6 +176,7 @@ function stopIntro() {
     }
     introStop = null
   }
+  root.classList.remove('fx-intro-warm')
   if (introC) {
     const c = introC
     introC = null
@@ -189,6 +194,7 @@ function playIntro() {
   introC = c
   const m = fit(c)
   setDim(true)
+  root.classList.toggle('fx-intro-warm', !!d.warm)
   let done = false
   const finish = () => {
     if (done) return
@@ -209,6 +215,12 @@ function playIntro() {
         done: finish,
         anchors,
         reveal: () => setDim(false),
+        ready: () => {
+          if (done) return
+          root.classList.remove('fx-intro-warm')
+          window.clearTimeout(introTimer)
+          introTimer = window.setTimeout(finish, 7000) // 预热不占开场的 7 秒 / warm-up doesn't eat into the 7 s
+        },
       }) || null
   } catch {
     finish()
@@ -218,7 +230,9 @@ function playIntro() {
   // A tap or Esc skips; that tap is swallowed so it never lands on a button underneath. 7 s fallback.
   const skip = (e: Event) => {
     if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape') return
-    if (e.type === 'pointerdown') {
+    // 还在预热：开场没露面，这一下就是冲着页面去的，不能吞；人已经在用了，开场也不再播
+    // Still warming up: nothing is showing, so the tap is meant for the page. Let it through and drop the intro.
+    if (e.type === 'pointerdown' && !root.classList.contains('fx-intro-warm')) {
       e.preventDefault()
       e.stopPropagation()
       const eat = (ev: Event) => {

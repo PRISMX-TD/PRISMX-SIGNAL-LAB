@@ -335,11 +335,16 @@
     if (!T || !T.ready || st.lock || !f || !st.el.isConnected || (st.baked && st.bakedKey === key)) return;
     var W = parseFloat(f.getAttribute('width')), H = parseFloat(f.getAttribute('height'));
     if (!(W > 0) || !(H > 0)) return;
-    var R = Math.min(2, g.devicePixelRatio || 1), c = doc.createElement('canvas');
-    c.width = Math.max(1, Math.ceil(W * R)); c.height = Math.max(1, Math.ceil(H * R));
-    var x = c.getContext('2d');
+    /* 按 1 倍烤，不跟屏幕倍率走：八块零件本身就是 1 像素对 1 CSS 像素，放大到 2 倍不多出任何细节，图却大四倍。
+       滤镜里的图每画一帧都要整张交给显卡进程，做色散时还要交三遍：2 倍时合成线程一帧 12–14 毫秒，屏幕掉到三十几帧；1 倍时 3–4 毫秒，满 60 帧。
+       Bake at 1x, not at the screen's ratio: the tiles are one pixel per CSS pixel, so 2x adds no detail but four times the data.
+       Images in a filter are handed to the GPU process on every drawn frame (three times with the chromatic split): at 2x the
+       compositor took 12–14 ms a frame and the screen fell to 30-odd fps; at 1x it takes 3–4 ms and holds 60. */
+    var c = doc.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(W)); c.height = Math.max(1, Math.ceil(H));
+    var x = c.getContext('2d', { willReadFrequently: true });   // 马上要读回成 PNG，别走显卡（同 png()）/ read back at once, so keep it off the GPU
     if (!x) return;
-    x.scale(R, R); x.fillStyle = '#808080'; x.fillRect(0, 0, W, H);
+    x.scale(c.width / W, c.height / H); x.fillStyle = '#808080'; x.fillRect(0, 0, W, H);
     for (i = 0; i < NAMES.length; i++) {
       var im = imgOf(T.url[NAMES[i]]), n = st.imgs[i];
       if (!im.complete || !im.naturalWidth) return;

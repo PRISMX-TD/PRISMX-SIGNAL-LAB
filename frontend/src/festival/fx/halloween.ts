@@ -2,6 +2,7 @@
 // 节日特效：halloween。从样稿 02 仪表盘样稿/assets/fx/fx-halloween.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: halloween, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
+import { pacer } from './pace'
 
 const w = window as any
 const prev = w.SLFX
@@ -897,7 +898,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     if (ctx.calm) { paint(0); return function () { stopped = true; }; }
     function frame(now) {
       if (stopped) return;
-      raf = g.requestAnimationFrame(frame);
+      pace.next();
       if (doc.hidden || (g.LQ && g.LQ.busy && g.LQ.busy())) { last = 0; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
       acc += dt; if (acc < (bats.length ? 1 / 30 : 1 / 12)) return;
@@ -905,9 +906,10 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       nextBat -= step; if (nextBat <= 0) { spawn(); nextBat = 22 + Math.random() * 22; }
       paint(step);
     }
+    var pace = pacer(frame);
     paint(0);
-    raf = g.requestAnimationFrame(frame);
-    return function () { stopped = true; g.cancelAnimationFrame(raf); bats.length = 0; };
+    pace.next();
+    return function () { stopped = true; pace.stop(); bats.length = 0; };
   }
 
   /* ───────── 样式（挂饰） ───────── */

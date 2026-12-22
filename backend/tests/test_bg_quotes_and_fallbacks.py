@@ -36,7 +36,9 @@ def test_background_connection_skips_quote_frames_only():
         await mgr.broadcast_to_clients({"type": "POSITIONS", "data": [3]})
         assert len(fg.sent) == 3 and len(bg.sent) == 1 and '"POSITIONS"' in bg.sent[0]
         # back to foreground: quotes flow again
-        mgr.set_background(bg, False)
+        assert mgr.set_background(fg, False) is False  # 一直在前台，不算回来 / never left
+        assert mgr.set_background(bg, False) is True
+        assert mgr.set_background(bg, False) is False
         await mgr.broadcast_to_clients({"type": "GLOBAL_QUOTES", "data": [4]})
         assert len(bg.sent) == 2
         # disconnect clears the flag

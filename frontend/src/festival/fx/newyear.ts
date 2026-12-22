@@ -2,6 +2,7 @@
 // 节日特效：newyear。从样稿 02 仪表盘样稿/assets/fx/fx-newyear.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: newyear, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
+import { pacer } from './pace'
 
 const w = window as any
 const prev = w.SLFX
@@ -38,14 +39,18 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
 
   /* ══════════════════════════ WebGL 小工具 ══════════════════════════ */
   function compile(gl, type, src) {
-    var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { var e = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error('fx-newyear shader: ' + e); }
-    return s;
+    var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
   }
-  function program(gl, vs, fs) {
+  /* 分两步：先把全部着色器一起交给驱动去编译，再逐个查结果。编一个查一个的话，每次查询都要停下来等，驱动没法同时编。
+     Two steps: hand every shader to the driver first, then check them. Checking each one straight after compiling makes
+     every query wait and keeps the driver from compiling them side by side. */
+  function startProgram(gl, vs, fs) {
     var p = gl.createProgram(), a = compile(gl, gl.VERTEX_SHADER, vs), b = compile(gl, gl.FRAGMENT_SHADER, fs);
-    gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('fx-newyear link: ' + gl.getProgramInfoLog(p));
+    gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); return { p: p, a: a, b: b };
+  }
+  function finishProgram(gl, w) {
+    var p = w.p, a = w.a, b = w.b;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('fx-newyear link: ' + (gl.getProgramInfoLog(p) || gl.getShaderInfoLog(a) || gl.getShaderInfoLog(b)));
     gl.deleteShader(a); gl.deleteShader(b);
     var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (var i = 0; i < n; i++) { var info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name); }
@@ -303,7 +308,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var digits = ['3', '2', '1'];
     function layer(blur) {
       var c = doc.createElement('canvas'); c.width = cw * 3; c.height = ch;
-      var x = c.getContext('2d');
+      var x = c.getContext('2d', { willReadFrequently: true });   /* 马上要读回，别走显卡 / read straight back, so keep it off the GPU */
       x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.font = '700 ' + Math.round(ch * 0.86) + 'px ' + NUMFONT;
       if (blur > 0) { x.shadowColor = '#fff'; x.shadowBlur = blur; x.shadowOffsetX = cw * 3 + 200; }
@@ -331,7 +336,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var fs = 200 * width / mw;
     var cw = Math.ceil(width + 20), ch = Math.ceil(fs * 1.05);
     var c = doc.createElement('canvas'); c.width = cw; c.height = ch;
-    var x = c.getContext('2d');
+    var x = c.getContext('2d', { willReadFrequently: true });
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = '700 ' + fs + 'px ' + NUMFONT;
     x.fillText(str, cw / 2, ch * 0.54);
@@ -426,12 +431,10 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
 
     var progScene, progSpark, progSmoke, progDown, progUp, progFinal;
     try {
-      progScene = program(gl, VS_FULL, FS_SCENE);
-      progSpark = program(gl, VS_SPARK, FS_SPARK);
-      progSmoke = program(gl, VS_SMOKE, FS_SMOKE);
-      progDown = program(gl, VS_FULL, FS_DOWN);
-      progUp = program(gl, VS_FULL, FS_UP);
-      progFinal = program(gl, VS_FULL, FS_FINAL);
+      var started = [[VS_FULL, FS_SCENE], [VS_SPARK, FS_SPARK], [VS_SMOKE, FS_SMOKE], [VS_FULL, FS_DOWN], [VS_FULL, FS_UP], [VS_FULL, FS_FINAL]]
+        .map(function (z) { return startProgram(gl, z[0], z[1]); });
+      var ready = started.map(function (w) { return finishProgram(gl, w); });
+      progScene = ready[0]; progSpark = ready[1]; progSmoke = ready[2]; progDown = ready[3]; progUp = ready[4]; progFinal = ready[5];
     } catch (err) {
       if (g.console) console.warn(err);
       var tid2 = setTimeout(ctx.done, 50); return function () { clearTimeout(tid2); };
@@ -455,8 +458,14 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       fbos.push(f); return { f: f, t: t, w: w, h: h };
     }
-    var fbPart = mkFbo(RW, RH), fbHdr = mkFbo(RW, RH), mips = [];
-    for (var lv = 1; lv <= 6; lv++) mips.push(mkFbo(Math.max(1, RW >> lv), Math.max(1, RH >> lv)));
+    var fbPart, fbHdr, mips = [];
+    function drop(b) { gl.deleteFramebuffer(b.f); gl.deleteTexture(b.t); fbos.splice(fbos.indexOf(b.f), 1); textures.splice(textures.indexOf(b.t), 1); }
+    function makeTargets() {
+      if (fbPart) [fbPart, fbHdr].concat(mips).forEach(drop);
+      fbPart = mkFbo(RW, RH); fbHdr = mkFbo(RW, RH); mips = [];
+      for (var lv = 1; lv <= 6; lv++) mips.push(mkFbo(Math.max(1, RW >> lv), Math.max(1, RH >> lv)));
+    }
+    makeTargets();
     var ILL = 3; /* 1/16 分辨率那层当作「环境光」给下一帧照亮城市、雾和烟 */
 
     /* 数字图集 */
@@ -897,9 +906,50 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       sim(dt);
       sceneA = releaseT < 1e8 ? 1 - easeIO((t - releaseT - 0.05) / 0.55) : 1;
     }
+    /* ── 预热：时间线先停在 0（这一帧是全透明的，页面还没变暗），把所有着色器真正画一遍，等画面稳了再开演 ──
+       以前一上来就走时间线，头一秒多显卡还在编译、上传贴图，「3」和「2」就在卡顿里过去了。
+       顺带量一帧要多久：显卡吃力就把内部渲染倍率降一点（粒子、动作、时长都不变；问候语在最后一步按屏幕原分辨率画，不会糊）。
+       Warm-up: hold the timeline at 0 (that frame is fully transparent, the page not dimmed yet), really draw every shader once, and start only when
+       frames are steady. It used to run at once, so "3" and "2" went by while the GPU was still compiling and uploading.
+       It also times a frame: a struggling GPU gets a lower internal resolution (same particles, motion and length; the
+       greeting is drawn at full screen resolution in the last pass, so it stays sharp). */
+    var warmN = 0, warmAt = 0, prevNow = 0, steady = 0, cost = 1e9, warmed = false, fence = null, px1 = new Uint8Array(4);
+    var WARM_MAX = 3000; /* 这期间页面照常显示、照常能点，不是黑屏等着 / the page stays visible and usable meanwhile */
+    function timedDraw() {
+      var t1 = performance.now();
+      render([1, 1]); /* 实例缓冲还是 0：画了但看不见 / instance buffers are still zero: drawn, not visible */
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
+      return performance.now() - t1;
+    }
+    function warm(now) {
+      var clock = performance.now(); /* 页面刚卡过时，回调给的 now 会偏旧，不能拿来计时 / the callback's now is stale after a long stall */
+      if (!warmAt) warmAt = clock;
+      if (clock - warmAt > WARM_MAX) return true;
+      /* 每一遍都放一道栅栏问「画完没有」，不干等，页面不会被卡住。只看回调间隔不够：显卡忙着编译时回调照样准时。
+         A fence after every pass, polled rather than waited on, so the page never blocks. Callback spacing alone is not
+         enough: callbacks stay on time while the GPU is busy compiling. */
+      if (fence) {
+        if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) { steady = 0; return false; }
+        gl.deleteSync(fence); fence = null;
+        steady = now - prevNow < 40 ? steady + 1 : 0;
+      }
+      prevNow = now;
+      if (steady >= 12) return true;
+      if (steady >= 4 && warmN < 3) { /* 显卡闲下来了才量得准 / time it only once the GPU is idle */
+        cost = Math.min(cost, timedDraw());
+        if (++warmN === 3 && cost > 12) {
+          var k = Math.max(0.6, Math.sqrt(10 / cost));
+          rs *= k; RW = Math.max(2, Math.round(W * rs)); RH = Math.max(2, Math.round(H * rs)); uS = S * rs;
+          makeTargets();
+        }
+      }
+      render([1, 1]); fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      return false;
+    }
     function frame(now) {
       if (stopped) return;
       raf = g.requestAnimationFrame(frame);
+      if (!warmed) { warmed = warm(now); last = now; if (warmed && ctx.ready) ctx.ready(); return; }
       if (!last) last = now;
       /* 上限放到 0.1 s：慢机器上也能在框架的 7 s 兜底前播完问候 / cap 0.1 s so slow devices still reach the greeting before the 7 s fallback */
       var dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
@@ -1053,24 +1103,26 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     }
     function loop(now) {
       if (stopped) return;
-      raf = g.requestAnimationFrame(loop);
+      pace.next();
       if ((g.LQ && g.LQ.busy && g.LQ.busy())) { last = now; return; }   /* 弹窗正在长大时先停 / hold while a popup animates */
+      if (root.classList.contains('fx-intro-on') && !root.classList.contains('fx-intro-warm') && t > 1.2) { last = now; return; }   /* 开场整屏盖着，画了也看不见，把显卡让给它 / fully covered by the intro */
       if (!last) last = now;
       var dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
       if (acc < 1 / 31) return;
       step(acc); acc = 0; draw(t, false);
     }
+    var pace = pacer(loop);
     buildBand(); makeDust();
     if (ctx.calm) {
       newShow(-0.75, true); draw(0, true);
-    } else raf = g.requestAnimationFrame(loop);
+    } else pace.next();
     ctx.resize(function (m) {
       W = m.w; H = m.h; D = m.dpr; mobile = W < 760; buildBand(); makeDust();
       if (ctx.calm) { shows = []; newShow(-0.75, true); draw(0, true); }
     });
     function onVis() { last = 0; }
     doc.addEventListener('visibilitychange', onVis);
-    return function () { stopped = true; g.cancelAnimationFrame(raf); doc.removeEventListener('visibilitychange', onVis); };
+    return function () { stopped = true; pace.stop(); doc.removeEventListener('visibilitychange', onVis); };
   }
 
   /* ══════════════════════════ 挂饰（整页装扮） ══════════════════════════
@@ -1081,8 +1133,12 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
      全部 pointer-events:none，不盖数字和文字，不改宿主尺寸和布局；开场时藏着，开场结束后错落浮现；减少动效时不动。 */
   var CSS = '' +
     '.fx-piece.' + P + 'pc{position:absolute!important}' + /* 底栏是 .lq-track，它会把子元素都改成 relative，挂饰会挤进排版 */
-    '.' + P + 'pc{opacity:0;transform:translateY(-5px) scale(.94);transition:opacity .8s cubic-bezier(.2,.7,.3,1) var(--d,0ms),transform 1s cubic-bezier(.2,.9,.25,1.15) var(--d,0ms)}' +
+    /* 藏着时用 .001 而不是 0：完全透明的浏览器不画，等开场收尾、火花飞向 Logo 时才第一次画，显卡临时编译，那一下会卡近一秒。
+       Hidden at .001, not 0: fully transparent layers are never drawn, so they were first painted just as the spark flew to the
+       logo, and compiling them on the spot froze the screen for close to a second. */
+    '.' + P + 'pc{opacity:.001;transform:translateY(-5px) scale(.94);transition:opacity .8s cubic-bezier(.2,.7,.3,1) var(--d,0ms),transform 1s cubic-bezier(.2,.9,.25,1.15) var(--d,0ms)}' +
     'html.' + P + 'on .' + P + 'pc{opacity:1;transform:none}' +
+    'html.fx-intro-on .' + P + 'pc *{animation-play-state:paused!important}' + /* 开场盖着时看不见，先不动 / covered by the intro */
     '.' + P + 'pc .' + P + 'i{display:block;width:100%;height:100%}' +
     '.' + P + 'pc svg{display:block;width:100%;height:100%;overflow:visible}' +
     '@keyframes ' + P + 'tw{0%,100%{transform:scale(.8) rotate(0deg);opacity:.75}45%{transform:scale(1.06) rotate(12deg);opacity:1}60%{transform:scale(.92) rotate(16deg);opacity:.9}}' +
@@ -1723,7 +1779,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     };
   }
 
-  g.SLFX.register('newyear', { name: '跨年', intro: intro, ambient: ambient, decor: decor });
+  g.SLFX.register('newyear', { name: '跨年', warm: true, intro: intro, ambient: ambient, decor: decor });
 })(window);
 
 
