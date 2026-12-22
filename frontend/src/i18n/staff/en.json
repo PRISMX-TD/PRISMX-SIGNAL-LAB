@@ -1372,6 +1372,7 @@
         "competitions": "Competition rankings",
         "boards": "Period leaderboards",
         "candle_retention": "Candle cleanup",
+        "candle_eval": "Candle evaluation",
         "ip_retention": "IP log cleanup",
         "gateway_positions": "Direct-account positions",
         "signal_engine": "Mock signal engine",
