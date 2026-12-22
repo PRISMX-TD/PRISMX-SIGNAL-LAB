@@ -501,7 +501,7 @@
 .dsh-fu-b u { position: absolute; z-index: 1; top: calc(50% + 13px); height: calc(100% - 26px); width: 1px; background: rgba(255, 255, 255, 0.36); }
 .dsh-fu-w li:nth-last-child(2) .dsh-fu-b u { height: 50%; }
 .dsh-fu-w li:last-child:not(.dsh-fu-t) .dsh-fu-b u { display: none; }
-@media (min-width: 861px) { .dsh-fu-b[data-neutral]::after { content: attr(data-neutral); position: absolute; left: calc(var(--m1) + 10px); top: 8px; font-size: 12px; color: var(--ink-3); white-space: nowrap; } }
+@media (min-width: 861px) { .dsh-fu-b[data-neutral]::after { content: attr(data-neutral); position: absolute; left: calc(var(--m1) + 10px); top: 8px; font-size: 12px; color: var(--ink-3); white-space: nowrap; unicode-bidi: plaintext; } }
 .dsh-fu-w .dsh-na { opacity: 0.55; }
 .dsh-fu-w .dsh-na em { font-size: 14px; font-weight: 400; }
 .dsh-fu-w .dsh-fu-t { margin-top: 2px; border-top: 1px solid var(--hair); }
