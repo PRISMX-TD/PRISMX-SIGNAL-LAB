@@ -325,7 +325,14 @@
 .v2-pp-lq .lq-pop-ghost .v2-lamp.is-out { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
 .v2-pp-lq .lq-pop-ghost .v2-ms { margin-left: 6px; color: rgba(255, 255, 255, 0.56); }
 .lq-pop-ghost.v2-g-status { display: flex; justify-content: center; font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.84); }
-.v2-pp-lq .lq-pop-ghost .lg-tab-label { display: none; }
+/* 底栏「更多」的拷贝和原钮一个样（图标、字、位置），缩回去换成原钮时看不出接缝
+   The tab bar button's copy matches the real one, so swapping back to it is seamless */
+.lq-pop-ghost.v2-g-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; line-height: 1; color: rgba(255, 255, 255, 0.62); }
+.lq-pop-ghost.v2-g-tab.on { color: #fff; }
+.lq-pop-ghost.v2-g-tab .lg-ico { display: grid; place-items: center; height: 24px; }
+.v2-pp-lq .lq-pop-ghost.v2-g-tab svg { width: 22px; height: 22px; }
+.lq-pop-ghost.v2-g-tab.on .lg-ico { color: #9284ff; }
+html.v2-tb-min .lq-pop-ghost.v2-g-tab .lg-tab-label { display: none; }
 .v2-pp-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }
 .v2-pp-head h2 { font-size: 17px; font-weight: 500; line-height: 1.3; }
 .v2-pp-x { width: 36px; height: 36px; margin: 4px 4px 4px 4px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }

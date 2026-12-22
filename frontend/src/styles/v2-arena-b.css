@@ -139,7 +139,7 @@
 .dsh-cz-link { padding: 0; font: inherit; color: inherit; text-align: left; letter-spacing: inherit; }
 .dsh-cz-link::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 0; border-radius: 34px; }
 .dsh-cz-link:focus-visible { outline: none; }
-.dsh-cz-link:focus-visible::after { box-shadow: inset 0 0 0 2px var(--violet-hi); }
+html.kb-nav .dsh-cz-link:focus-visible::after { box-shadow: inset 0 0 0 2px var(--violet-hi); }
 .dsh-cz-tl { grid-area: tl; max-width: 560px; }
 .dsh-cz-tl .dsh-ab-tl { margin-top: 30px; }
 .dsh-cz-sub { grid-area: sub; align-self: end; display: flex; flex-wrap: wrap; gap: 16px 36px; margin-top: 32px; }
@@ -517,7 +517,7 @@
 .dsh-lz-hub:disabled { cursor: default; }
 .dsh-lz-hub:disabled .dsh-lz-ht { color: rgba(255, 255, 255, 0.5); }
 .dsh-lz-hub.is-busy .dsh-lz-ht { color: #fff; }
-.dsh-lz-hub:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--violet-hi), 0 0 0 6px #060608, 0 0 0 7px rgba(255, 255, 255, 0.16); }
+html.kb-nav .dsh-lz-hub:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--violet-hi), 0 0 0 6px #060608, 0 0 0 7px rgba(255, 255, 255, 0.16); }
 .dsh-lz-hub.is-invite { animation: dsh-lz-inv 2.6s ease-in-out infinite; }
 @keyframes dsh-lz-inv { 50% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 10px 24px rgba(255, 255, 255, 0.04), 0 0 0 6px #060608, 0 0 0 7px rgba(255, 255, 255, 0.16), 0 -10px 36px rgba(0, 0, 0, 0.65), 0 0 0 20px rgba(146, 132, 255, 0.1); } }
 /* 鼓励的话压在倒影上 */

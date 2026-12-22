@@ -11,7 +11,7 @@
 // this component owns layout and the inline receipt only. The head (title +
 // symbol) is rendered by the caller: the pane head on desktop, the sheet
 // handle row on mobile. Accounts are a plain online filter here.
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Select from '../Select'
 import type { MT5Account, Order, OrderEntryType } from '../../api/types'
@@ -139,7 +139,8 @@ function OrderTicket({
   // 图上画线点「下单」：换方向、填止损止盈，入场价按离现价远近自动选市价 / 挂单
   // A drawing's order button: switch side, fill SL / TP, pick market vs pending from the entry
   const appliedNonce = useRef<number | null>(null)
-  useEffect(() => {
+  // 画出来之前就填好，不先闪一帧旧方向 / before paint, so the old side never flashes
+  useLayoutEffect(() => {
     if (!prefill || appliedNonce.current === prefill.nonce) return
     appliedNonce.current = prefill.nonce
     setSide(prefill.side)

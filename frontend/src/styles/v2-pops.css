@@ -20,7 +20,7 @@ html.lq-lock { overflow: hidden; scrollbar-gutter: stable; }   /* 样稿 liquid.
 /* 遮罩压在 2.0 的顶栏、底栏之上、弹窗之下 / scrim above the 2.0 bars, under the panels */
 .lq-scrim { z-index: var(--z-modal, 60); }
 .lq-pop.dsh-gpop { z-index: var(--z-alert, 70); }
-.lq-pop.dsh-gpop:focus-visible { outline: none; }
+.lq-pop[tabindex]:focus-visible { outline: none; }   /* 打开时焦点落在面板上只为读屏，不描边 / the panel takes focus for screen readers only */
 
 /* 内容容器带着旧弹窗的类名（里面的样式照旧），但盒子本身的样式归引擎：不滚、不画底、不动
    the content host keeps the old dialog class for its descendants, but the box itself belongs to the engine */

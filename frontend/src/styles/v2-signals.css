@@ -277,7 +277,7 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 .dsh-gc .dsh-gc-go .dsh-link { position: static; font-size: 14px; }
 .dsh-gc .dsh-gc-go .dsh-link::after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: none; border-radius: 30px; }   /* 整张牌子都能点 */
 .dsh-gc .dsh-gc-go .dsh-link:focus-visible { outline: none; }
-.dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -3px; }
+html.kb-nav .dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -3px; }
 .dsh-gc-spec { grid-area: spec; display: flex; flex-direction: column; gap: 20px; margin: 28px 0; padding: 0 28px 0 28px; border-left: 1px solid var(--hair); }
 .dsh-gc-spec .dsh-rr { margin-top: auto; }
 @media (hover: hover) {

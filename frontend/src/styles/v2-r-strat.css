@@ -223,4 +223,4 @@ html.lq-calm .dsh-cs-hrb, html.lq-calm .dsh-cs-hrb .dsh-i { transition: none; }
    Strategy guide list: the whole card is the link — "read more"'s ::after covers the card above everything else in it;
    the focus ring gets a usable colour (--focus is undefined) */
 .dsh-gc .dsh-gc-go .dsh-link::after { z-index: 1; }
-.dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px solid var(--focus, rgba(255, 255, 255, 0.7)); outline-offset: -3px; }
+html.kb-nav .dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px solid var(--focus, rgba(255, 255, 255, 0.7)); outline-offset: -3px; }

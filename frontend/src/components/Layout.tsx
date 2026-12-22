@@ -425,7 +425,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
   // 标题行可以往下拉关掉（引擎的 dismiss，原来的 useSheetDrag 那一下）。
   // Phone "More" (the sample morePop): glass grows out of the tab bar button, bottom-right on it, 16 from
   // each side, no scrim; outside click, Escape, back and navigation close it; the header drags down to close.
-  const moreM = usePpMenu(t("nav.more"), { phoneWidth: (vw) => vw - 32, anchor: () => "br", margin: () => 16, dismiss: () => true, trap: true })
+  const moreM = usePpMenu(t("nav.more"), { ghostCls: 'v2-g-tab' + (moreActive ? ' on' : ''), phoneWidth: (vw) => vw - 32, anchor: () => "br", margin: () => 16, dismiss: () => true, trap: true })
   const moreOpen = moreM.open
 
   // 标签页标题：Layout 按 routeTitle.ts 的表给每个路由一个默认标题；表里标成 PAGE_OWNED 的

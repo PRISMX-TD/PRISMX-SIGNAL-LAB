@@ -1330,7 +1330,7 @@ ul.dsh-gl .dsh-no small { color: var(--warn); }
 .dsh-dp-d > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; transition: background 0.12s, color 0.12s; }
 .dsh-dp-d:hover:not(:disabled) > span { background: rgba(255, 255, 255, 0.09); }
 .dsh-dp-d:focus-visible { outline: none; }
-.dsh-dp-d:focus-visible > span { box-shadow: 0 0 0 2px var(--violet-hi); }
+html.kb-nav .dsh-dp-d:focus-visible > span { box-shadow: 0 0 0 2px var(--violet-hi); }
 .dsh-dp-out { color: var(--ink-3); }
 .dsh-dp-in { background: rgba(146, 132, 255, 0.16); }
 .dsh-dp-lo { background: linear-gradient(to right, transparent 50%, rgba(146, 132, 255, 0.16) 50%); }

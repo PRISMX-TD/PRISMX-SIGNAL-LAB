@@ -462,7 +462,7 @@
 .dsh-fu-pin[aria-pressed="true"] > i { background: var(--violet-hi); }
 .dsh-fu-pin[aria-pressed="true"] > i::after { box-shadow: 0 0 0 3px var(--violet-hi); }
 .dsh-fu-pin:focus-visible { outline: none; }
-.dsh-fu-pin:focus-visible .dsh-fu-pb { box-shadow: 0 0 0 3px var(--violet-hi); }
+html.kb-nav .dsh-fu-pin:focus-visible .dsh-fu-pb { box-shadow: 0 0 0 3px var(--violet-hi); }
 .dsh-fu-of { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-2); }
 .dsh-fu-of > * { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; }
 .dsh-fu-of b { font-weight: 500; color: var(--ink); }

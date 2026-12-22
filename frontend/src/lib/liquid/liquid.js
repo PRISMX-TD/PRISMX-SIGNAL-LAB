@@ -29,6 +29,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import { planFlight, sampleFlight, flightLength } from './flight';
 import { createMapCache } from './mapCache';
+import { mixTint } from './tint';
 (function (g) {
   'use strict';
   var doc = document, root = doc.documentElement;
@@ -331,11 +332,8 @@ import { createMapCache } from './mapCache';
      Baked maps by size (see mapCache.ts). The pad is part of the key: same outer box, different pad = a different map */
   var MAPS = createMapCache(24, 3e6);
   function mapKey(st) { return st.key + '|' + padOf(st); }
-  /* 弹出面板超过这个面积（CSS 像素）就不烤：滤镜里的图每帧整张交给显卡，大面板还是八块小零件省。约等于 390 × 510
-     Popups above this area stay on the tiles: filter images are uploaded whole every frame, so eight small tiles are cheaper there */
-  var POP_BAKE_MAX = 200000;
   function wantBake(st) {
-    if (!BAKE || (st.baked && st.bakedKey === st.key) || (st.maxBake && st.w * st.h > st.maxBake)) return;
+    if (!BAKE || (st.baked && st.bakedKey === st.key)) return;
     clearTimeout(st.bt); st.bt = 0;
     /* 刚出现的玻璃（换页）遇到存过的尺寸，直接用，不等 / a glass that just appeared at a known size takes the map at once */
     var had = st.once ? null : MAPS.get(mapKey(st));
@@ -1184,6 +1182,14 @@ import { createMapCache } from './mapCache';
     if (Math.abs(d) > 0.5) x.style.marginRight = ((parseFloat(getComputedStyle(x).marginRight) || 0) + d).toFixed(1) + 'px';
   }
 
+  /* 触发它的钮自己有没有底：玻璃件、有底色的都算有；底栏的「更多」、文字行没有
+     Does the trigger have a surface of its own? Glass or a filled button does; a tab bar item or a text row does not */
+  function isBare(el) {
+    if (el.classList.contains('lq') || el.classList.contains('gl') || (byEl && byEl.get(el))) return false;
+    var cs = getComputedStyle(el), m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor), p = m ? m[1].split(/[,\s/]+/).filter(Boolean).map(Number) : [];
+    return cs.backgroundImage === 'none' && (!p.length || (p.length > 3 && p[3] < 0.04));
+  }
+
   function Pop(o) {
     var self = this;
     this.o = o; this.state = 0;   // 0 关着，1 正在开 / 开着，2 正在关
@@ -1211,14 +1217,13 @@ import { createMapCache } from './mapCache';
     this.A = null; this.B = null; this.rA = 0; this.rB = val(o.radius) || 26; this.trig = null; this.drag = null; this.mark = null;
     this.from = o.from || { blur: 3.5, dim: 0.68, tint: [255, 255, 255, 0.07] };
     this.to = o.to || { blur: 20, dim: 0.6, tint: [26, 26, 33, 0.56] };
-    if (st) st.maxBake = POP_BAKE_MAX;
     if (st && st.filter) { st.lock = true; retile(st, Math.round(this.rB), Math.round(st.o.bezel)); }   // 先把最终形状的零件备好，第一次打开就不用等
     this.tick = function (dt) {
       var a = self.px.step(dt), b = self.py.step(dt), c = self.oy.step(dt);
       if (self.mid) { a = self.tx.step(dt) || a; b = self.ty.step(dt) || b; c = self.hx.step(dt) || c; }
       self.paint();
       if (self.state === 2 && self.px.x < 0.012 && self.py.x < 0.012 && (!self.mid || (self.tx.x < 0.012 && self.ty.x < 0.012))) { self.finishClose(); return false; }
-      if (!a && !b && !c && !self.drag) { if (self.state === 2) self.finishClose(); else self.lock(false); return false; }
+      if (!a && !b && !c && !self.drag) { if (self.state === 2) self.finishClose(); return false; }
       return true;
     };
     this.onDown = function (e) {
@@ -1239,7 +1244,7 @@ import { createMapCache } from './mapCache';
         else if (!e.shiftKey && act === last) { e.preventDefault(); first.focus(); }
       }
     };
-    this.onResize = function () { if (self.state === 1) { self.place(); self.paint(); run(self.tick); } };   // 跑一拍好解锁 / one tick, so it unlocks again
+    this.onResize = function () { if (self.state === 1) { self.place(); self.paint(); } };
     /* anchor: 'center' —— 停在屏幕正中间，但还是从按下的那颗按钮里飞出来、关掉时缩回同一颗。
        跨半个屏幕飞，整块平移会显得硬，所以朝着目标的那条边先走（px / py），背着目标的那条边跟在后面（tx / ty）：中途被拉长，到位再收拢，像一滴水被甩过去 */
     this.mid = o.anchor === 'center';
@@ -1287,14 +1292,10 @@ import { createMapCache } from './mapCache';
     var cs = g.getComputedStyle(safeProbe);
     return { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
   }
-  /* 变形时锁住（只挪零件、不换图）；停稳后解锁，和别的玻璃一样在空闲时烤成一张
-     Locked while morphing (tiles only move); unlocked at rest so it gets baked when idle like any other glass */
-  Pop.prototype.lock = function (on) {
-    var st = byEl && byEl.get(this.panel);
-    if (!st || !st.filter || st.lock === on) return;
-    st.lock = on;
-    if (on) { clearTimeout(st.timer); clearTimeout(st.bt); st.bt = 0; } else if (st.key) wantBake(st);
-  };
+  /* 弹窗一直锁着（pretile），停下来也不烤成一张图：烤就是当着人的面拆掉滤镜换一张，点里面的按钮改了高度还要拆装两遍，
+     而一块面板烤和不烤一帧只差 0.1 毫秒（实测 2.5 / 2.6 毫秒），不值得（2026-12-22）
+     Popups stay locked (pretile) and are never baked, even at rest: baking swaps the filter's insides while the user is looking,
+     twice more whenever a tap changes the height, and for a single panel it only saves about 0.1 ms a frame (2.5 vs 2.6 measured) */
   /* 量出起点（触发它的那块玻璃）和终点（面板自己的位置与大小） */
   Pop.prototype.place = function () {
     var o = this.o, tr = this.trig, p = this.panel, inn = this.inner;
@@ -1326,7 +1327,7 @@ import { createMapCache } from './mapCache';
     else if (an === 'center') {   // 手机键盘弹出来时，以还看得见的那一块为准居中
       var vv = g.visualViewport, H = vv ? Math.min(vv.height, vh) : vh, off = vv ? vv.offsetTop : 0;
       if (Bh > H - mt - mb) { Bh = B.h = H - mt - mb; inn.style.height = Bh + 'px'; }
-      B.l = (vw - Bw) / 2; B.t = Math.max(off + mt, off + (H - Bh) / 2); this.B = B;
+      B.l = Math.round((vw - Bw) / 2); B.t = Math.round(Math.max(off + mt, off + (H - Bh) / 2)); this.B = B;   // 停在整像素上：内容高度变了重新居中时字不会糊一下 / whole pixels, so text stays crisp when it re-centres
       this.ghost.style.width = A.w + 'px'; this.ghost.style.height = A.h + 'px';
       pretile(p, this.rB, Bw, Bh);
       return;
@@ -1346,7 +1347,7 @@ import { createMapCache } from './mapCache';
     if (this.state === 0) {
       var tr = val(o.trigger);
       if (!tr) return;
-      this.trig = tr;
+      this.trig = tr; this.bare = isBare(tr);
       this.mark = (o.mark && o.mark(tr)) || tr;   // 「已展开」标在谁身上（默认就是触发它的那个元素）
       this.focusBack = doc.activeElement;
       p.hidden = false;
@@ -1384,7 +1385,6 @@ import { createMapCache } from './mapCache';
     if (this.state !== 1 || (this.o.guard && !this.o.guard(this))) return;
     hold(450);
     this.state = 2;
-    this.lock(true);
     this.panel.classList.remove('is-open'); this.panel.classList.add('is-closing');
     this.px.tune(20, 1); this.py.tune(22, 1);
     if (this.mid) {   // 回去之前再量一次按钮在哪：开着的时候页面可能多了一行
@@ -1456,8 +1456,14 @@ import { createMapCache } from './mapCache';
     var m = smooth(0.05, 0.75, q);
     s.setProperty('--lq-blur', lerp(f.blur, t.blur, m).toFixed(2) + 'px');
     s.setProperty('--lq-dim', lerp(f.dim, t.dim, m).toFixed(3));
-    s.setProperty('--lq-tint', 'rgba(' + Math.round(lerp(f.tint[0], t.tint[0], m)) + ',' + Math.round(lerp(f.tint[1], t.tint[1], m)) + ',' + Math.round(lerp(f.tint[2], t.tint[2], m)) + ',' + lerp(f.tint[3], t.tint[3], m).toFixed(3) + ')');
-    s.setProperty('--lq-shadow', '0 ' + lerp(12, 30, q).toFixed(1) + 'px ' + lerp(34, 84, q).toFixed(1) + 'px rgba(0,0,0,' + lerp(0.42, 0.62, q).toFixed(3) + '), 0 2px 10px rgba(0,0,0,0.3)');
+    s.setProperty('--lq-tint', mixTint(f.tint, t.tint, m));   // 颜色和透明度要一起过渡，见 tint.ts / see tint.ts
+    /* 没有底的钮：玻璃从无到有地长出来，缩回去时也慢慢化掉。以前第一帧凭空冒出一颗玻璃、最后一帧整颗消失，底栏像眨了一下。
+       淡的是玻璃自己那两层，不是面板：面板带透明度的话，玻璃就取不到后面的画面了
+       A trigger with no surface: the glass fades in from nothing and dissolves on the way back. It used to appear whole on the first
+       frame and vanish on the last, so the tab bar blinked. The two glass layers fade, not the panel: opacity on the panel would cut off its backdrop */
+    var v = this.bare ? smooth(0, 0.2, q) : 1, gs = byEl && byEl.get(p);
+    if (gs && gs.veil !== v) { gs.veil = v; gs.body.style.opacity = gs.spec.style.opacity = v < 1 ? v.toFixed(3) : ''; }
+    s.setProperty('--lq-shadow', '0 ' + lerp(12, 30, q).toFixed(1) + 'px ' + lerp(34, 84, q).toFixed(1) + 'px rgba(0,0,0,' + (v * lerp(0.42, 0.62, q)).toFixed(3) + '), 0 2px 10px rgba(0,0,0,' + (v * 0.3).toFixed(3) + ')');
     if (this.mid) {   // 里面的内容跟着面板一起飞、一起变大，从标题开始露出来
       var k = Math.min(1, w / B.w);
       this.inner.style.transform = 'translate3d(' + ((w - B.w * k) / 2).toFixed(2) + 'px,0,0)' + (k < 0.9995 ? ' scale(' + k.toFixed(4) + ')' : '');

@@ -1,5 +1,5 @@
 // 用一份最小的假 DOM 跑真的引擎：选中块的飞行、位移图缓存、弹窗停稳后解锁
-// Runs the real engine on a minimal fake DOM: lens flights, the map cache, popups unlocking at rest
+// Runs the real engine on a minimal fake DOM: lens flights, the map cache, popups that never rebuild their glass
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMapCache } from './mapCache'
 import { flightLength, planFlight, sampleFlight } from './flight'
@@ -193,7 +193,8 @@ describe('popup glass', () => {
     p.close()
   })
 
-  it('is locked while moving, unlocked at rest, and reopens mid-close', () => {
+  it('never rebuilds its filter while open or at rest, and reopens mid-close', () => {
+    // 停下来也不换滤镜：换就是当着人的面拆装一遍，点里面的按钮改了高度还要再来两遍
     const trig = new El('button')
     trig.offsetWidth = 40; trig.offsetHeight = 40
     const closed = vi.fn()
@@ -202,14 +203,41 @@ describe('popup glass', () => {
     p.open(); tick()
     expect(st.lock).toBe(true)
     for (let i = 0; i < 200; i++) tick()
-    expect(st.lock).toBe(false)
+    expect(st.lock).toBe(true); expect(st.baked).toBeFalsy(); expect(st.bt).toBeFalsy()
+    p.inner.offsetHeight = 260; p.refit()
+    for (let i = 0; i < 200; i++) tick()
+    expect(st.lock).toBe(true); expect(st.baked).toBeFalsy(); expect(st.bt).toBeFalsy()
     p.close(); tick()
-    expect(st.lock).toBe(true)
     p.open()
     for (let i = 0; i < 200; i++) tick()
-    expect(p.state).toBe(1); expect(st.lock).toBe(false); expect(closed).not.toHaveBeenCalled()
+    expect(p.state).toBe(1); expect(closed).not.toHaveBeenCalled()
     p.close()
     for (let i = 0; i < 200; i++) tick()
     expect(p.state).toBe(0); expect(closed).toHaveBeenCalledTimes(1)
+  })
+
+  it('fades its glass in and out on a trigger with no surface of its own, not on a filled one', () => {
+    const raw = (globalThis as any).window.getComputedStyle
+    let bg = 'rgba(0, 0, 0, 0)'
+    const css = (e: El) => Object.assign(raw(e), { backgroundColor: bg, backgroundImage: 'none' })
+    ;(globalThis as any).window.getComputedStyle = css; vi.stubGlobal('getComputedStyle', css)
+    const run = () => {
+      const trig = new El('button'); trig.offsetWidth = 40; trig.offsetHeight = 40
+      const p = LQ.pop({ trigger: () => trig, width: 300 }), st = LQ.state(p.panel)
+      p.inner.offsetHeight = 200
+      p.open()
+      const first = st.body.style.opacity
+      for (let i = 0; i < 200; i++) tick()
+      const rest = st.body.style.opacity
+      p.close()
+      let last = ''
+      for (let i = 0; i < 200 && p.state; i++) { last = st.body.style.opacity; tick() }
+      return [first, rest, last]
+    }
+    const [first, rest, last] = run()
+    expect(Number(first)).toBe(0); expect(rest).toBe(''); expect(last).not.toBe(''); expect(Number(last)).toBeLessThan(0.1)
+    bg = 'rgba(255, 255, 255, 0.12)'
+    expect(run().every((v) => !v)).toBe(true)
+    ;(globalThis as any).window.getComputedStyle = raw; vi.stubGlobal('getComputedStyle', raw)
   })
 })

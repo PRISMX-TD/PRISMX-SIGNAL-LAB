@@ -15,7 +15,7 @@
 // idempotency key. Rendering and submission stay in each caller. The caller
 // also decides how the account list is filtered (sticky for modals, plain
 // online for the docked ticket) — that difference is intentional.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MT5Account, OrderEntryType, PendingType, Quote } from '../../api/types'
 import { accountLacksSymbol, brokerSymbol, limitLotInput, clientOrderId } from '../../api/utils'
 import { pickDefaultAccount, useLastAccount } from '../../utils/useLastAccount'
@@ -171,7 +171,12 @@ export function useOrderForm({
   // 这条路径是代码在纠正状态，不是用户的选择，所以不记忆。
   // Fallback when nothing is selected or the selection left the list: code
   // correcting state, not a user pick, so not remembered.
-  useEffect(() => {
+  // 本文件的纠正都用 useLayoutEffect：在画出来之前改好。用 useEffect 的话，点一下会先画出一帧旧值——
+  // 限价单换方向闪出「触发价必须高于现价」把内容整块顶下去，切到按风险先闪出旧手数的亏损金额（2026-12-22）。
+  // Every correction in this file is a useLayoutEffect, i.e. applied before paint. With useEffect a tap first painted one
+  // frame of stale values: flipping side on a limit order flashed the "trigger must be above" strip and pushed the whole
+  // panel down, and switching to risk sizing flashed the old lots' loss.
+  useLayoutEffect(() => {
     if ((!login || !accounts.some((a) => a.login === login)) && accounts[0]) {
       setLogin(pickDefaultAccount(accounts, lastLogin))
     }
@@ -221,7 +226,7 @@ export function useOrderForm({
   }
   // 买卖方向换了：预填的触发价跟着换到合法的那一侧。/ Side flipped: move a prefill too.
   const lastSide = useRef(isBuy)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastSide.current === isBuy) return
     lastSide.current = isBuy
     if (entryType !== 'MARKET' && autoPrice.current) prefillPrice(entryType, isBuy)
@@ -279,7 +284,7 @@ export function useOrderForm({
   // 偏好从云端晚到（本地缓存为空的新设备 / 新浏览器）：用户还没碰过手数时补应用记忆值。
   // Prefs arriving late from the cloud (fresh device, empty local cache): apply
   // the remembered lots as long as the user hasn't touched the field yet.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (touchedRef.current || sizeMode !== 'quick') return
     setVolumeState(defaultVolume(lastVolume, symbol))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -292,7 +297,7 @@ export function useOrderForm({
   // 0.01 while submit clamped it to 0.1 (indices / WTI). Start from the user's remembered
   // lots and snap for the new symbol, so gold 0.01 → index 0.1 → back to gold 0.01.
   const prevSymbolRef = useRef(symbol)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (prevSymbolRef.current === symbol) return
     prevSymbolRef.current = symbol
     if (sizeMode !== 'quick') return
@@ -317,7 +322,7 @@ export function useOrderForm({
   // Risk-% sizing, recomputed whenever SL, equity, risk % or the quote (incl.
   // the broker spec it carries) moves. The selected account's quote brings its
   // own broker's contract spec, so switching accounts re-sizes correctly.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (sizeMode !== 'risk') return
     const suggested = suggestVolumeForRisk(symbol, selected?.equity, riskPct, slNum, entryRef, quote)
     if (suggested != null) setVolumeState(suggested)

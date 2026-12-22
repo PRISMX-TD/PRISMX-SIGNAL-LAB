@@ -272,17 +272,18 @@
     outline: none;
   }
 
-  /* 触屏上没真的用键盘走过焦点（html.kb-nav，见 utils/keyboardFocus.ts），按钮和链接不画焦点框：关弹层后焦点还给原来那颗钮时，
-     手机会冒出一圈紫框。输入框照旧。!important：各组件另写的焦点框权重更高，这里要一起收住。
-     Touch devices without real keyboard navigation (html.kb-nav, see utils/keyboardFocus.ts): no ring on buttons and links,
-     otherwise returning focus after a layer closes leaves a violet frame. Fields keep theirs. !important covers the
-     per-component rings, which are more specific. */
-  @media (hover: none) and (pointer: coarse) {
-    html:not(.kb-nav) button:focus-visible,
-    html:not(.kb-nav) a:focus-visible,
-    html:not(.kb-nav) [tabindex]:not(input):not(textarea):not(select):focus-visible {
-      outline: none !important;
-    }
+  /* 没真的用 Tab / 方向键走过焦点（html.kb-nav，见 utils/keyboardFocus.ts），按钮和链接不画焦点框：安卓返回键、Esc 关掉弹层后
+     焦点还给原来那颗钮，会冒出一圈紫框；刚打开的弹窗也会被描一圈。输入框照旧。
+     不看 (hover: none)、(pointer: coarse)：有的安卓机自称带鼠标，按它判断会漏（2026-12-22）。
+     !important：各组件另写的焦点框权重更高，这里要一起收住；用 box-shadow 画框的那几处自己带 html.kb-nav。
+     No ring on buttons and links until Tab / arrows were really used (html.kb-nav, see utils/keyboardFocus.ts): after the
+     Android back key or Esc closes a layer, returning focus left a violet frame on the trigger and around the next popup.
+     Fields keep theirs. Not gated on (hover: none) / (pointer: coarse): some Android phones claim to have a mouse.
+     !important covers the more specific per-component outlines; rings drawn with box-shadow carry html.kb-nav themselves. */
+  html:not(.kb-nav) button:focus-visible,
+  html:not(.kb-nav) a:focus-visible,
+  html:not(.kb-nav) [tabindex]:not(input):not(textarea):not(select):focus-visible {
+    outline: none !important;
   }
 
   /* 跳转链接：平时停在视口上方，键盘聚焦时落到左上角。top 用 safe-area 让它躲开刘海。
