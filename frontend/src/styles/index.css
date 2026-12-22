@@ -38,6 +38,16 @@
  * this list; each was checked to be fully page-prefixed with no later file
  * holding an equal-specificity rule that could hit the same element, so the
  * move does not change the cascade. Re-run that check before moving another.
+ *
+ * 写着「css-split 名字」的那些注释行是切分标记（2026-12-22）：构建时 scripts/css-split 按它把这份 CSS 切成「首屏」和
+ * 「按页加载」。core 段永远在首屏；其余每段是一组，组里首屏用得到的规则仍留首屏，剩下的跟着要用的页面加载。
+ * 写样式不用管它：放在哪个文件、谁盖谁都和以前一样，哪些规则首屏要用由构建分析源码得出，次序也由构建逐条核对。
+ * 新加文件放在合适的段里即可；只有类名是运行时算出来、源码里看不出来时才要留意（见 usage.mjs）。
+ * The css-split comment lines are cut marks (2026-12-22): at build time scripts/css-split uses them to split this
+ * sheet into first-load and per-page parts. "core" segments are always first-load; every other segment is a
+ * group whose first-load rules stay in the first load while the rest loads with the pages that need it. Nothing
+ * changes when writing styles: order and overrides work as before, usage is derived from the source and the
+ * cascade is verified on every build. Only class names that the source cannot reveal need care (usage.mjs).
  */
 @import './fonts.css';
 @import 'tailwindcss/base';
@@ -64,6 +74,7 @@
                               manifest is the only index into the stylesheets, so a lying
                               index costs more than the debt itself. Index corrected; the file
                               stays put because moving it would change the cascade. */
+/*! css-split old */
 @import './page-head.css';   /* 全站统一页头（components/PageHead.tsx） */
 @import './signals.css';   /* 信号面板：看板页头 / 信号牌面（价格阶梯 + 倒计时环） */
 @import './guide.css';   /* 策略介绍：目录牌 / 详情页（大标题 + 吸顶规格栏） */
@@ -79,22 +90,36 @@
 @import './badges.css';   /* V5 铸币勋章：倾斜流光 + 铸造瞬间 */
 @import './account.css';   /* 账户页：身份牌 / 分区账本 / 药丸选择器 / 推送时段小时条 */
 @import './profile.css';   /* 公开主页：陈列台 / 榜单四格 / 交易画像 */
+/*! css-split core */
 @import './v2-shell.css';   /* 2.0 外壳：顶栏、手机底栏、玻璃材质（排在最后，盖过旧外壳） */
 @import './v2-dash.css';    /* 2.0 仪表盘内容层（类名带 dsh- 前缀） */
+/*! css-split signals */
 @import './v2-signals.css';
+/*! css-split charts */
 @import './v2-charts.css';
+/*! css-split trade */
 @import './v2-trade.css';
+/*! css-split arena-a */
 @import './v2-arena-a.css';  /* 竞技场：等级勋章、排行榜 */
+/*! css-split arena-b */
 @import './v2-arena-b.css';  /* 竞技场：交易比赛、幸运轮盘、比赛公开页 */
+/*! css-split info */
 @import './v2-info.css';     /* 财经日历、基本面分析、公告 */
+/*! css-split account */
 @import './v2-account2.css'; /* 账户、连接 MT5、下载 App、客服 */
+/*! css-split core */
+/*! css-split misc */
 @import './v2-misc.css';     /* 自定义策略、登录注册、首页、条款 */
 @import './v2-ms.css';       /* 手动策略：标签、选择面板、策略页手动页签、交易页 */
 @import './v2-r-bits.css';
+/*! css-split restyle */
 @import './v2-r-profile.css';
 @import './v2-r-strat.css';
+/*! css-split agent */
 @import './v2-r-agent.css';
 @import './v2-r-trade2.css';
+/*! css-split core */
 @import './v2-liquid.css';  /* 液态玻璃（样稿 liquid.css 移植）*/
 @import './v2-pops.css';    /* 弹窗、菜单、浮层：样稿 LQ.pop 的玻璃与动效 */
+/*! css-split pro */
 @import './v2-pro.css';     /* 专业版终端 2.0（样稿 专业版终端.html）*/

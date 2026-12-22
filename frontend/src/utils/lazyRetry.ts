@@ -135,6 +135,21 @@ export function clearChunkReloadFlags(): void {
   }
 }
 
+// 重试那一层单独拿出来：不想整页重载的地方（专业版终端，用户可能正在交易）直接用它，失败原样抛出。
+// The retry part on its own, for callers that must not reload the page (the pro terminal: the user may be
+// mid-trade); failures are rethrown.
+export async function retryChunk<T>(factory: () => Promise<T>, name: string): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await withStallTimeout(factory(), name)
+    } catch (err) {
+      // 代码 bug 不重试；卡死也不重试；次数用完抛出 / bugs, stalls and exhausted retries surface
+      if (!isChunkLoadError(err) || err instanceof ChunkStallError || attempt >= RETRY_DELAYS_MS.length) throw err
+      await sleep(RETRY_DELAYS_MS[attempt])
+    }
+  }
+}
+
 // 按 props 泛型（与 React.lazy 自己的签名一致），而不是约束成 ComponentType<unknown>：
 // 后者会拒绝任何带 props 的页面（LegalPage 的 { doc }），tsc 直接报错。
 // Generic over props, like React.lazy itself; ComponentType<unknown> rejects any
@@ -145,21 +160,16 @@ export function lazyRetry<P extends object>(
 ): LazyExoticComponent<ComponentType<P>> {
   return lazy(async () => {
     let lastErr: unknown
-    for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
-      try {
-        const mod = await withStallTimeout(factory(), name)
-        // 成功即清标记：下一次真正的发版陈旧仍有一次重载机会
-        // Clear on success so the next genuine stale deploy still gets one reload.
-        clearReloaded(name)
-        return mod
-      } catch (err) {
-        lastErr = err
-        // 代码 bug，不重试 / a real bug: surface it
-        if (!isChunkLoadError(err)) throw err
-        // 卡死不重试，直接去重载 / a stall skips the retries and goes to the reload
-        if (err instanceof ChunkStallError) break
-        if (attempt < RETRY_DELAYS_MS.length) await sleep(RETRY_DELAYS_MS[attempt])
-      }
+    try {
+      const mod = await retryChunk(factory, name)
+      // 成功即清标记：下一次真正的发版陈旧仍有一次重载机会
+      // Clear on success so the next genuine stale deploy still gets one reload.
+      clearReloaded(name)
+      return mod
+    } catch (err) {
+      // 代码 bug，不重载 / a real bug: surface it
+      if (!isChunkLoadError(err)) throw err
+      lastErr = err
     }
     if (!reloadedOnce(name)) {
       markReloaded(name)
