@@ -1,12 +1,12 @@
 // 仪表盘主卡左右滑换焦点品种（v1 SignalHero 的手势搬到 2.0，2026-12-21 用户要求补回）。
 // 先走 10px 再定方向：竖向整段交给页面滚动。
 // 横向（12-22 重做）：内容不再 1:1 跟手（那样旁边会拖出一大片空白），而是带阻力轻轻让开（最多 30px）并变淡；
-// 手指那一侧的卡边滑出一颗胶囊，写着要切到的品种（.dsh-fx-peek），滑够 64px 胶囊点亮 = 松手就切。
-// 松手时滑过 64px、或短而快的一甩（超过 16px、平均快于 0.3px/ms）就切：左滑下一个、右滑上一个，
+// 手指那一侧的卡边滑出一颗胶囊，写着要切到的品种（.dsh-fx-peek），滑够 44px 胶囊点亮 = 松手就切。
+// 松手时滑过 44px、或短而快的一甩（超过 14px、平均快于 0.25px/ms）就切：左滑下一个、右滑上一个，
 // 旧内容顺着手势再走 24px 淡出，新内容从另一侧淡入；不够就弹回。
 // Sideways (reworked): the content no longer tracks the finger 1:1 (that dragged a big blank beside it); it gives way
 // with resistance (30px at most) and dims, while a pill naming the symbol you'd switch to slides in from that edge
-// and lights up at 64px = release to switch.
+// and lights up at 44px = release to switch.
 // 动不动听账户偏好 LQ.calm（2.0 约定），不看系统的「减少动态效果」。
 // Swipe the dashboard's main card to change the focus symbol (v1's SignalHero gesture, restored in 2.0).
 // The axis is decided after 10px (vertical goes to page scroll); sideways the content follows the finger.
@@ -16,7 +16,7 @@ import { useEffect, useRef, type TouchEvent as RTouchEvent } from 'react'
 import { swipeCommits, type SwipeRule } from '../../utils/swipe'
 import LQ from '../../lib/liquid/liquid.js'
 
-const RULE: SwipeRule = { distance: 64, flickMin: 16, flickVelocity: 0.3 }
+const RULE: SwipeRule = { distance: 44, flickMin: 14, flickVelocity: 0.25 }
 const GIVE = 30   // 内容最多让开这么多 / the most the content gives way
 const rubber = (dx: number) => Math.sign(dx) * GIVE * (1 - 1 / (Math.abs(dx) / 90 + 1))
 const AXIS_SLOP = 10
