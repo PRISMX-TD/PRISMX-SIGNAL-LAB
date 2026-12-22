@@ -19,6 +19,7 @@ import { SkeletonLine } from '../Skeleton'
 import { TicketImageGrid, TicketImagePicker, useTicketImages } from '../TicketImages'
 import { IconSend, IconUser } from './deskIcons'
 import { Avatar, TICKET_PRIORITY_TONE, Tag, bjDayKey, errText, fmtClock } from './supportUi'
+import { draftSlot } from './ticketDraft'
 import { SaveTemplateButton, TicketMetaEditor, fillTemplate } from './ticketTools'
 
 const STATUSES: TicketStatusValue[] = ['open', 'in_progress', 'closed']
@@ -320,10 +321,12 @@ function ThreadComposer({
   onToast: (kind: 'ok' | 'err', text: string) => void
 }) {
   const { t } = useTranslation()
-  const [text, setText] = useState('')
-  const [internal, setInternal] = useState(false)
+  const [slot] = useState(() => draftSlot('desk', me.id, ticket.id))
+  const [text, setText] = useState(() => slot.read().text)
+  const [internal, setInternal] = useState(() => slot.read().internal)
   const [sending, setSending] = useState(false)
-  const images = useTicketImages((msg) => onToast('err', msg))
+  const images = useTicketImages((msg) => onToast('err', msg), { initial: slot.read().images, save: (items) => slot.save({ images: items }) })
+  useEffect(() => { slot.save({ text, internal }) }, [slot, text, internal])
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
   // 回复框随内容长高，最高 220px，之后内部滚动 / the composer grows with its text up to 220px
@@ -339,6 +342,7 @@ function ThreadComposer({
   const send = async () => {
     if (!canSend) return
     setSending(true)
+    slot.begin()
     try {
       const next = await adminApi.replyTicket(ticket.id, text.trim(), {
         images: images.keys,
@@ -347,10 +351,12 @@ function ThreadComposer({
         // Replying to the user moves open → in progress; an internal note leaves status alone
         ...(!internal && ticket.status === 'open' ? { status: 'in_progress' as TicketStatusValue } : {}),
       })
+      slot.end(true)
       setText('')
       images.clear()
       onSent(next, internal ? t('supportDesk.thread.noteSaved') : t('tickets.admin.replySent'))
     } catch (err) {
+      slot.end(false)
       onToast('err', errText(err, t('common.error')))
     } finally {
       setSending(false)

@@ -92,21 +92,29 @@ function imageFiles(list: FileList | DataTransferItemList | null | undefined): F
 
 /** 一个输入框的待发附图。onError 收到的是已翻译好的提示 / pending images for one composer;
  *  onError receives an already-translated message. */
-export function useTicketImages(onError: (msg: string) => void): TicketImagesState {
+export type PendingImage = Pending
+/** keep：离开后还要留着的草稿图从这里取、存回这里（只存已传完的）
+ *  keep: where a composer that outlives its screen reads and stores its finished uploads */
+export interface KeepImages { initial: Pending[]; save: (items: Pending[]) => void }
+
+export function useTicketImages(onError: (msg: string) => void, keep?: KeepImages): TicketImagesState {
   const { t } = useTranslation()
   // 列表以 ref 为准、state 只负责触发重渲染：连着两次选图（或选图后马上粘贴）时，第二次
   // 读到的必须是第一次刚加进去的那几张，否则 6 张的上限会被一起放过去。
   // The ref is the source of truth and state only triggers renders: two picks in a row must
   // see what the first just added, or both slip past the 6-image cap together.
-  const listRef = useRef<Pending[]>([])
+  const listRef = useRef<Pending[]>(keep?.initial ?? [])
   const [, setTick] = useState(0)
-  const seq = useRef(0)
+  const seq = useRef(listRef.current.reduce((m, p) => Math.max(m, p.id), 0))
+  const keepRef = useRef(keep)
   const alive = useRef(true)
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
 
   const commit = useCallback((next: Pending[]) => {
     listRef.current = next
+    // 已经离开就不再写回：那时草稿可能已经是新的一份 / once gone, never write back: a newer draft may exist
+    if (alive.current) keepRef.current?.save(next.filter((p) => p.key))
     setTick((n) => n + 1)
   }, [])
 
@@ -114,7 +122,7 @@ export function useTicketImages(onError: (msg: string) => void): TicketImagesSta
     alive.current = true
     return () => {
       alive.current = false
-      listRef.current.forEach((p) => URL.revokeObjectURL(p.preview))
+      listRef.current.forEach((p) => { if (!keepRef.current || !p.key) URL.revokeObjectURL(p.preview) })
     }
   }, [])
 

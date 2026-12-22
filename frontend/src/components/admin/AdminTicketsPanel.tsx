@@ -21,6 +21,7 @@ import { SkeletonLine } from '../Skeleton'
 import { TicketImageGrid, TicketImagePicker, useTicketImages } from '../TicketImages'
 import { useAuth } from '../../store/auth'
 import { Avatar, TicketStatus } from '../support/supportUi'
+import { draftSlot } from '../support/ticketDraft'
 import { SaveTemplateButton, TICKET_CATEGORIES, TicketMetaEditor, fillTemplate } from '../support/ticketTools'
 import { OpenUserButton, UserOverviewBody, useUserDrawer } from './users/UserOverview'
 import { useFirstReveal } from '../../utils/useFirstReveal'
@@ -257,8 +258,10 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
 
           <AdminMessages replies={detail.replies} />
 
-          {/* 不加 key：深链换到另一张工单时草稿照旧留着 / no key, so a deep link to another ticket keeps the draft as before */}
+          {/* 草稿跟着各自的工单走，换工单不会把写给甲的带到乙 / each draft stays with its own ticket */}
           <AdminComposer
+            key={detail.id}
+            account={user?.id ?? ''}
             detail={detail}
             templates={templates}
             onTemplatesChanged={loadTemplates}
@@ -438,12 +441,14 @@ const AdminMessages = memo(function AdminMessages({ replies }: { replies: Ticket
 
 // 回复框：草稿、附图、随回复改的状态 / 优先级都在这里 / the composer owns the draft, images and the status / priority sent with it
 function AdminComposer({
+  account,
   detail,
   templates,
   onTemplatesChanged,
   onSent,
   onToast,
 }: {
+  account: string
   detail: Ticket
   templates: SupportTemplate[]
   onTemplatesChanged: () => void
@@ -451,29 +456,34 @@ function AdminComposer({
   onToast: (kind: 'ok' | 'err', text: string) => void
 }) {
   const { t } = useTranslation()
-  const [replyText, setReplyText] = useState('')
-  const [replyStatus, setReplyStatus] = useState<TicketStatusValue | ''>('')
-  const [replyPriority, setReplyPriority] = useState<TicketPriority | ''>('')
+  const [slot] = useState(() => draftSlot('admin', account, detail.id))
+  const [replyText, setReplyText] = useState(() => slot.read().text)
+  const [replyStatus, setReplyStatus] = useState<TicketStatusValue | ''>(() => slot.read().status)
+  const [replyPriority, setReplyPriority] = useState<TicketPriority | ''>(() => slot.read().priority)
   const [sending, setSending] = useState(false)
-  const replyImages = useTicketImages((msg) => onToast('err', msg))
+  const replyImages = useTicketImages((msg) => onToast('err', msg), { initial: slot.read().images, save: (items) => slot.save({ images: items }) })
+  useEffect(() => { slot.save({ text: replyText, status: replyStatus, priority: replyPriority }) }, [slot, replyText, replyStatus, replyPriority])
 
   const canSend = (!!replyText.trim() || replyImages.keys.length > 0) && !replyImages.uploading
 
   const sendReply = async () => {
     if (!canSend) return
     setSending(true)
+    slot.begin()
     try {
       const updated = await adminApi.replyTicket(detail.id, replyText.trim(), {
         ...(replyStatus ? { status: replyStatus as TicketStatusValue } : {}),
         ...(replyPriority ? { priority: replyPriority as TicketPriority } : {}),
         images: replyImages.keys,
       })
+      slot.end(true)
       setReplyText('')
       replyImages.clear()
       setReplyStatus('')
       setReplyPriority('')
       onSent(updated)
     } catch (err) {
+      slot.end(false)
       onToast('err', err instanceof Error ? err.message : 'Save failed')
     } finally {
       setSending(false)

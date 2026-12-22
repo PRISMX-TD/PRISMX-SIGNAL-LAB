@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { isAnyModalOpen } from '../utils/useBackToClose'
 import { useAuth } from '../store/auth'
+import { backMove } from './pwaBack'
 import { isNativeApp } from '../utils/inAppBrowser'
 
 export default function PwaBackGuard({ children }: { children: ReactNode }) {
@@ -54,9 +55,10 @@ export default function PwaBackGuard({ children }: { children: ReactNode }) {
       // any modal), so when both handle the same popstate event, this one
       // still sees "yes, a modal is currently being closed".
       if (isAnyModalOpen()) return
-      // 如果用户回退到了守卫条目，回推守卫并导航到应用首页
-      // If user reaches the guard entry, push it back and navigate to app home
-      if (window.history.state?.__pwaGuard) {
+      const move = backMove(window.history.state, window.location.pathname)
+      // 退到守卫、且那一页是首页或登录前的页面：回推守卫并去应用首页；别的页面就留在那一页
+      // Back on the guard at home or a pre-login page: push it back and go home; any other page just stays
+      if (move === 'home-guarded') {
         // 未登录的网页访客（公开比赛页、落地页、登录页）按返回是想离开：拽去 /app 只会被
         // Protected 再弹到登录页——推广落地页上最糟的体验。App 壳（Capacitor）没有「上
         // 一页」可回，仍保留守卫。
@@ -71,7 +73,7 @@ export default function PwaBackGuard({ children }: { children: ReactNode }) {
       // 落到了最底下那条，而且不在首页：就地换成首页（不再压守卫），再按返回才是真的退出——
       // 不会出现「永远退不出去」。/ Landed on the very first entry away from home: turn it into home in
       // place (no new guard), so the next back really exits and the user is never trapped.
-      if (window.history.state?.__pwaRoot && window.location.pathname !== '/app') {
+      if (move === 'home') {
         if (!authedRef.current && !isNativeApp()) return
         navigate('/app', { replace: true })
       }
