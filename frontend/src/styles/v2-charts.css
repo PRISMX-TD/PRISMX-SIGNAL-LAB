@@ -191,9 +191,16 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 
 /* 竖着的画线工具条：点「画线」才出来，浮在图左边。玻璃是垫在底下的 .dsh-ch-railglass（v2/RailGlass）
    The vertical draw rail, shown on demand; its glass is the separate .dsh-ch-railglass under it */
-.dsh-ch .term-cv > .term-rail.ptr { position: absolute; left: 14px; top: max(106px, calc(50% - 163px)); z-index: 29; width: 46px; max-height: calc(100% - 162px); padding: 5px 0; gap: 2px; border: 0; border-radius: 23px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; flex-direction: column; align-items: center;
+/* 从顶上工具条底下（52 + 8）起，最低到时间轴上方 8px（底栏 46 + 时间轴 28 + 8 = 82）；放得下时在这段里居中。
+   Starts under the top strip (52 + 8) and ends 8px above the time axis (46 bottom bar + 28 axis + 8); centred in that band when it fits (top + bottom + fit-content height + auto margins) */
+.dsh-ch .term-cv > .term-rail.ptr { position: absolute; left: 14px; top: 60px; bottom: 82px; height: fit-content; margin: auto 0; z-index: 29; width: 46px; max-height: calc(100% - 142px); padding: 5px 0; gap: 2px; border: 0; border-radius: 23px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; flex-direction: column; align-items: center;
   background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .dsh-ch .term-cv > .term-rail.ptr::-webkit-scrollbar { display: none; }
+/* 放不下要滚时，被盖住的那一头渐隐，不再把按钮切成半个（RailGlass 按滚动位置加 ov-t / ov-b）
+   When it has to scroll, the covered end fades out instead of slicing a button in half (RailGlass sets ov-t / ov-b) */
+.dsh-ch .term-cv > .term-rail.ptr.ov-b { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.dsh-ch .term-cv > .term-rail.ptr.ov-t { -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); }
+.dsh-ch .term-cv > .term-rail.ptr.ov-t.ov-b { -webkit-mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 26px), transparent); }
 .dsh-ch-railglass { position: absolute; z-index: 28; border-radius: 23px; pointer-events: none; }
 .dsh-ch .term-cv > .term-rail.ptr .ptr-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; color: rgba(255, 255, 255, 0.78); transition: background 0.15s, color 0.15s; }
 .dsh-ch .term-cv > .term-rail.ptr .ptr-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
@@ -681,7 +688,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-ch .term-cv .term-chart.has-status .term-legend.main { top: calc(54px + var(--status-h, 18px) + 4px + var(--cmp-h, 0px)); }
   .dsh-ch .term-cv:not(.rail-on) .term-chart .term-legend.main { left: calc(10px + var(--lsw, 0px)); }
   .dsh-ch .term-status > span:not(.term-status-ohlc):not(.term-status-ttl) { display: none; }
-  .dsh-ch .term-cv > .term-rail.ptr { display: flex; left: 10px; top: 86px; }
+  .dsh-ch .term-cv > .term-rail.ptr { display: flex; left: 10px; top: 86px; bottom: auto; margin: 0; max-height: calc(100% - 162px); }   /* 平板、手机照旧 / unchanged below desktop */
   .dsh-ch .dsh-ch-dockw { margin-top: 12px; }
   .dsh-dk.term-dock { display: flex; height: auto; min-height: 200px; border-radius: 22px; }
   .dsh-dk .term-dk-tabs { flex-wrap: wrap; padding: 10px 10px 6px; }

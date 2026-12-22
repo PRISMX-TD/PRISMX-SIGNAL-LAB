@@ -11,9 +11,18 @@ export default function RailGlass({ host }: { host: RefObject<HTMLElement> }) {
     const el = ref.current, h = host.current
     if (!el || !h) return
     let rail: HTMLElement | null = null
+    // 放不下要滚时标出哪一头还有按钮，CSS 让那一头渐隐 / mark which end still hides buttons; CSS fades that end
+    const edges = () => {
+      const r = rail
+      if (!r) return
+      const over = r.scrollHeight - r.clientHeight > 1
+      r.classList.toggle('ov-t', over && r.scrollTop > 1)
+      r.classList.toggle('ov-b', over && r.scrollTop + r.clientHeight < r.scrollHeight - 1)
+    }
     const fit = () => {
       const r = rail
       if (!r || !r.isConnected) { el.style.display = 'none'; return }
+      edges()
       el.style.display = ''
       el.style.left = `${r.offsetLeft}px`
       el.style.top = `${r.offsetTop}px`
@@ -34,13 +43,18 @@ export default function RailGlass({ host }: { host: RefObject<HTMLElement> }) {
       const r = h.querySelector<HTMLElement>(':scope > .term-rail.ptr')
       if (r === rail) { fit(); return }
       if (rail && ro) ro.unobserve(rail)
+      rail?.removeEventListener('scroll', edges)
       tm.disconnect()
       rail = r
       if (rail && ro) ro.observe(rail)
+      rail?.addEventListener('scroll', edges, { passive: true })
       if (rail) { tipify(); tm.observe(rail, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] }) }
       fit()
     }
     find()
+    // 图表区变高变矮时画线栏会挪位置（在空白段里居中），大小不一定变：也看着图表区
+    // The rail moves when the chart area changes height (it centres in its band) without always resizing
+    ro?.observe(h)
     // 画线栏在引擎就绪后才挂上来 / the rail mounts once the chart engine is ready
     const mo = new MutationObserver(find)
     mo.observe(h, { childList: true })
@@ -64,7 +78,7 @@ export default function RailGlass({ host }: { host: RefObject<HTMLElement> }) {
       }))
     })
     fly.observe(document.body, { childList: true })
-    return () => { mo.disconnect(); tm.disconnect(); fly.disconnect(); ro?.disconnect(); window.removeEventListener('resize', fit) }
+    return () => { rail?.removeEventListener('scroll', edges); mo.disconnect(); tm.disconnect(); fly.disconnect(); ro?.disconnect(); window.removeEventListener('resize', fit) }
   }, [host])
   return <div ref={ref} className="dsh-ch-railglass dsh-lq-bar" aria-hidden="true" />
 }

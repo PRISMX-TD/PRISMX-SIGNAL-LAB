@@ -376,12 +376,12 @@ export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTr
   const { getPref, setPref } = usePrefs()
   const tf = (K_TFS as string[]).includes(getPref<string>('signals', 'ktf', 'M15')) ? getPref<KTf>('signals', 'ktf', 'M15') : 'M15'
   const setTf = (v: KTf) => setPref('signals', 'ktf', v)
-  // undefined = 还没点过（默认选队列第一条，窄屏上也在原地展开它，和样稿一样）；null = 窄屏上收起了
-  // undefined = untouched (the first ticket is selected, and opened in place on narrow screens too); null = collapsed
+  // undefined = 还没点过：宽屏右栏显示队列第一条；窄屏上卡片默认全部收起，点了才展开；null = 窄屏上收起了
+  // undefined = untouched: wide screens show the first ticket in the side pane; on narrow screens every card starts collapsed; null = collapsed
   const [selId, setSelId] = useState<string | null | undefined>(undefined)
   const all = useMemo(() => [...items, ...f.ended], [items, f.ended])
   const first = items[0] ?? f.ended[0] ?? null
-  const sel = (selId && all.find((s) => s.id === selId)) || (stack && selId === null ? null : first)
+  const sel = (selId && all.find((s) => s.id === selId)) || (stack ? null : first)
   const liveIds = useMemo(() => new Set(isFree ? [] : items.map((s) => s.id)), [items, isFree])
   const pick = (id: string) => setSelId(stack && sel?.id === id ? null : id)
   const trade = (s: Signal) => { if (!recentlyShifted()) onTrade(s as DisplaySignal) }
