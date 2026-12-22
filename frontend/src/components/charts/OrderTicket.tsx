@@ -27,7 +27,7 @@ import { announce } from '../../utils/announce'
 import { EMPTY } from '../../utils/format'
 import { fmtCash, fmtPx, fmtSigned } from './v2/fmt'
 import SlideToConfirm from '../order/SlideToConfirm'
-import { AccountLiveEquity, AccountMini } from './AccountSummary'
+import TicketAccount from './TicketAccount'
 
 interface Props {
   symbol: string
@@ -325,19 +325,10 @@ function OrderTicket({
     return (
       <div className={`dsh-ot no-sb ${quotesDown ? 'quotes-down' : ''} ${className}`}>
         {quotesDown && <p className="dsh-ot-warn" role="status">{t('connStatus.reconnecting')}</p>}
-        {/* 下单账户：右栏下面有账户条，所以只在弹窗里出现；多个在线账户时可以换（样稿 .tk-acc）
-            The order account: shown in the popup only (the column has the account bar); switchable with several */}
-        {popup && selected && (
-          <div className="dsh-ot-acc">
-            <i className="dsh-lamp" aria-hidden="true" />
-            <b className="num">{selected.login}</b>
-            <small>{[selected.accountName, selected.company || selected.server].filter(Boolean).join(' · ')}</small>
-            {/* 净值走实时口径（同账户条），下面补一行余额 · 浮动盈亏（1.0 抽屉里的账户摘要）/ live equity, plus balance · floating P/L below */}
-            <AccountLiveEquity account={selected} render={(v) => tt('chv2.tk.eq', { v: fmtPx(v ?? eq, 2) })} />
-          </div>
-        )}
-        {popup && selected && <AccountMini account={selected} />}
-        {onlineAccounts.length > 1 && (
+        {/* 下单账户：弹窗里点账户条直接换（TicketAccount）；右栏下面另有账户条，多账户时用下拉
+            The order account: in the popup the account row itself switches; the side column keeps the dropdown */}
+        {popup && selected && <TicketAccount account={selected} accounts={onlineAccounts} onPick={form.chooseLogin} locked={submitting} />}
+        {!popup && onlineAccounts.length > 1 && (
           <Select
             className="term-acct-select dsh-ot-accsel"
             value={form.login}

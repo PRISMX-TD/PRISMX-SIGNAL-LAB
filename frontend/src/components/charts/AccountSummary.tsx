@@ -33,26 +33,12 @@ function money(v: number | null | undefined): string {
   return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-// 手机下单弹窗里的实时账户数字（12-21，补回 1.0 抽屉里的账户摘要）：账户行右边的净值 + 下面一行余额 · 浮动盈亏。
-// 各自是小组件，浮盈每跳只重渲染这几个字，不牵动整张下单票；口径和下面的账户条完全一样。
-// Live account figures in the phone order popup (restoring v1's sheet summary): the account row's
-// equity plus a balance · floating P/L line. Small components so each P/L tick re-renders only them,
+// 下单弹窗账户条和账户菜单里的实时净值。单独成小组件，每跳只重渲染这几个字，不牵动整张下单票；口径和下面的账户条一样。
+// Live equity for the order popup's account row and menu: a small component so a tick re-renders only the figure,
 // not the memoized ticket; same basis as the account strip below.
 export function AccountLiveEquity({ account, render }: { account: MT5Account | null; render: (v: number | null) => string }) {
   const { equity } = useAccountFigures(account)
   return <span className="num">{render(equity)}</span>
-}
-
-export function AccountMini({ account }: { account: MT5Account | null }) {
-  const { t } = useTranslation()
-  const { balance, floating } = useAccountFigures(account)
-  if (!account) return null
-  return (
-    <dl className="dsh-ot-af">
-      <div><dt>{t('charts.account.balance')}</dt><dd className="num">{money(balance)}</dd></div>
-      <div><dt>{t('charts.account.floating')}</dt><dd className={`num ${floating == null ? '' : floating >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{floating == null ? EMPTY : `${floating >= 0 ? '+' : '−'}${money(Math.abs(floating))}`}</dd></div>
-    </dl>
-  )
 }
 
 // 余额 / 浮动盈亏 / 净值的同一套口径（账户条和下单弹窗共用）/ one basis, shared by the strip and the popup
