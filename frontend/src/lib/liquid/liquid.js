@@ -1147,6 +1147,9 @@ import { createMapCache } from './mapCache';
       scrim.className = 'lq-scrim';
       scrim.addEventListener('click', function () { closeAll(); });
       doc.body.appendChild(scrim);
+      /* 第一次用：先让浏览器记住「透明」这个起点，再加 .on。不然新元素一出生就是半黑，没有淡入，整屏猛地暗一下（进页后第一次开弹窗的那一闪）
+         First use: commit the transparent state before .on lands; a brand-new element otherwise paints at full dim with no fade, a one-frame flash */
+      void g.getComputedStyle(scrim).opacity;
     }
     return scrim;
   }

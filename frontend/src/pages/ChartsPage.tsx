@@ -36,7 +36,7 @@
 // (components/charts/layout/). Cell 0 still uses the app-wide prefs (symbol, interval, indicators), and a
 // single chart mounts just that cell, exactly as before the split; the page's toolbars, hotkeys and
 // dialogs act on the active cell through ChartPaneHandle.
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { lazyRetry } from '../utils/lazyRetry'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -100,6 +100,7 @@ import RailGlass from '../components/charts/v2/RailGlass'
 import { ClassicCtx } from '../components/charts/v2/classic'
 import Ic from '../components/dash2/Ic'
 import { LqMenuBody, useLqMenu } from '../components/charts/v2/LqMenu'
+import { useVisualViewportVars } from '../components/order/useVisualViewportVars'
 import GlassPop from '../components/pops/GlassPop'
 import { fmtPx } from '../components/charts/v2/fmt'
 // 本页专属样式：跟着本页 chunk 按需加载，不进首屏的全站 CSS（见 styles/index.css 文件头）。
@@ -356,7 +357,7 @@ export default function ChartsPage() {
   const [railOn, setRailOnState] = useState(() => readStorage('charts.v2.rail') === '1')
   const setRailOn = useCallback((v: boolean) => { setRailOnState(v); writeStorage('charts.v2.rail', v ? '1' : '0') }, [])
   // 下单弹窗从哪颗按钮里飞出来（手机 / 平板的买卖条）/ the button the order popup flies out of
-  const [tradeFrom, setTradeFrom] = useState<DOMRect | null>(null)
+  const [tradeFrom, setTradeFrom] = useState<HTMLElement | null>(null)
 
   // 桌面三栏 / 手机「图表 + 抽屉」的分界，与 terminal.css 的 1024px 断点同一条线。
   // 两边互相看不见的部分不再挂载：手机上的左右栏与停靠区，桌面上的交易条与抽屉。
@@ -408,7 +409,7 @@ export default function ChartsPage() {
   // Classic order popups (mid width and phones) toast and shrink back after 0.9s as in the sample; the pro phone keeps its switch
   const classicPopRef = useRef(false)
   classicPopRef.current = !pro && !isDesktop
-  useBackToClose(sheet != null && !(chMid && sheet === 'trade'), () => setSheet(null))
+  useBackToClose(sheet != null && sheet !== 'trade', () => setSheet(null))   // 下单弹窗的返回键由 GlassPop 管 / GlassPop owns back for the ticket
   const setLayout = useCallback((l: ProLayout) => setLayoutState(l), [])
   const [cmd, setCmd] = useState<ProCommandMode | null>(null)
   const [proDraw, setProDraw] = useState(false)
@@ -503,18 +504,21 @@ export default function ChartsPage() {
   // exists below and holds the sheet state value.
   const termSheetRef = useRef<HTMLDivElement>(null)
   const termSheetTitleId = 'term-sheet-title'
-  useDialogA11y(termSheetRef, () => setSheet(null), { open: sheet != null && !isFullscreen && !isDesktop })
+  // 下单弹窗不走抽屉：它是 GlassPop，焦点、遮罩、锁滚动、返回键都由引擎管
+  // The ticket is not a sheet: GlassPop handles its focus, scrim, scroll lock and back gesture
+  const sheetOpen = sheet != null && sheet !== 'trade' && !isFullscreen && !isDesktop
+  useDialogA11y(termSheetRef, () => setSheet(null), { open: sheetOpen })
   // 手机抽屉：关闭后多留 240ms 播退场（usePresence，内容按留下来的值渲染，退场途中不会变空）；
   // 打开期间锁页面滚动；把手与抽屉头可下拉关闭，正文不起拖。指标库同样有退场。
   // Phone sheets: kept 240ms after closing for the exit (usePresence; the content renders
   // from the kept value so it doesn't blank mid-exit); page scroll is locked while open;
   // the handle and header drag it down to close, the body never starts a drag. The
   // indicator library gets the same exit.
-  const termSheet = usePresence(sheet != null && !isFullscreen && !isDesktop ? sheet : null, SHEET_EXIT_MS)
+  const termSheet = usePresence(sheetOpen ? sheet : null, SHEET_EXIT_MS)
   const shownSheet = termSheet.shown
   const termScrimRef = useRef<HTMLDivElement>(null)
   const termDrag = useSheetDrag({ sheetRef: termSheetRef, scrimRef: termScrimRef, onDismiss: () => setSheet(null), ignore: '.term-sheet-body' })
-  useScrollLock(sheet != null && !isFullscreen && !isDesktop)
+  useScrollLock(sheetOpen)
   const indDialog = usePresence(settingsOpen ? true : null, SHEET_EXIT_MS)
   const indEditor = usePresence(editUid, SHEET_EXIT_MS)
   useBackToClose(editUid != null, () => setEditUid(null))
@@ -1223,7 +1227,7 @@ export default function ChartsPage() {
     if (tab === 'pos') { setSheetDockTab('positions'); setSheet('positions'); return }
     if (tab === 'trade') {
       // 专业版手机「下单」：同样是 2.0 下单弹窗，从这颗紫色按钮里长出来 / pro phone: the same 2.0 popup, grown from the violet button
-      setTradeFrom(document.querySelector<HTMLElement>('.dsh-pt-go')?.getBoundingClientRect() ?? null)
+      setTradeFrom(document.querySelector<HTMLElement>('.dsh-pt-go'))
       setSheet('trade')
       return
     }
@@ -1233,7 +1237,7 @@ export default function ChartsPage() {
   // 买卖条：记下点的那颗按钮，下单弹窗从它里面飞出来、关上时缩回去
   // Trade bar: remember the tapped button so the order popup grows out of it and shrinks back
   const openTradeFrom = useCallback((side: Side, el?: HTMLElement | null) => {
-    setTradeFrom(el ? el.getBoundingClientRect() : null)
+    setTradeFrom(el ?? null)
     setTradeSide(side)
     setSheet('trade')
   }, [])
@@ -1520,22 +1524,6 @@ export default function ChartsPage() {
       )}
     </>
   )
-  // 2.0 经典版的下单弹窗：居中（手机贴底）的玻璃面板，从点的那颗买卖按钮里长出来、关上时缩回去（样稿 .tkpop）。
-  // 专业版手机的「下单」也用它（从紫色「下单」钮里长出来）。/ The 2.0 order popup: a glass panel, centred (docked low on
-  // phones), growing out of the tapped button and shrinking back into it — classic trade bar and the pro phone 下单 alike.
-  const tkPop = shownSheet === 'trade'
-  useLayoutEffect(() => {
-    const el = termSheetRef.current
-    if (!tkPop || !el) return
-    const r = el.getBoundingClientRect()
-    const f = tradeFrom
-    const fx = f ? f.left + f.width / 2 - (r.left + r.width / 2) : 0
-    const fy = f ? f.top + f.height / 2 - (r.top + r.height / 2) : r.height / 3
-    const fs = f ? Math.max(0.12, Math.min(0.6, f.width / r.width)) : 0.9
-    el.style.setProperty('--fx', `${fx}px`)
-    el.style.setProperty('--fy', `${fy}px`)
-    el.style.setProperty('--fs', String(fs))
-  }, [tkPop, tradeFrom])
   const tpl = gridTemplate(maxIdx != null && multi ? '1' : cg.grid)
   const treeOpen = pro && isDesktop && !proPrefs.focus && proPrefs.widget === 'tree'
   const dataWin = <LiveDataWindow info={info} timezone={cprefs.timezone} candle={candleColors} />
@@ -1891,7 +1879,7 @@ export default function ChartsPage() {
       {shownSheet && createPortal(
         <>
           <div ref={termScrimRef} className={`term-scrim${termSheet.closing ? ' closing' : ''}`} onClick={() => setSheet(null)} />
-          <div ref={termSheetRef} className={`term-sheet${tkPop ? ' dsh-ch-tkpop' : ''}${termSheet.closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby={termSheetTitleId} tabIndex={-1} {...(tkPop ? {} : termDrag)}>
+          <div ref={termSheetRef} className={`term-sheet${termSheet.closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby={termSheetTitleId} tabIndex={-1} {...termDrag}>
             {/* 把手：拖拽区的一部分（见 terminal.css .term-sheet-grab）。
                 The handle is part of the drag zone (see .term-sheet-grab in terminal.css). */}
             <div className="term-sheet-grab" aria-hidden="true" />
@@ -1899,13 +1887,6 @@ export default function ChartsPage() {
                 提示，点遮罩关闭对不少用户并不显然。
                 Sheet head: title and meta grouped on the left, a close button on the right —
                 the sheet offers no other visible way out, and tapping the scrim isn't obvious. */}
-            {tkPop ? (
-              <div className="dsh-ch-tkpop-h">
-                <h2 id={termSheetTitleId}>{t('charts.ticket.title')}</h2>
-                <span className="dsh-ch-chip num">{activeSymbol}</span>
-                <button type="button" className="dsh-ch-x" onClick={() => setSheet(null)} aria-label={t('common.close')}><Ic n="x" /></button>
-              </div>
-            ) : (
             <div className="term-ph term-sheet-ph">
               <div className="term-sheet-ttl">
                 <h3 id={termSheetTitleId}>{shownSheet === 'watchlist' ? t('charts.watchlist.title') : shownSheet === 'data' ? t('charts.pro.w.data') : t('charts.openPositions')}</h3>
@@ -1926,7 +1907,6 @@ export default function ChartsPage() {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>
             </div>
-            )}
             <div className="term-sheet-body no-sb">
               {/* 手机「行情」抽屉用专业版同一张行情表（品种图标、多周期趋势、分组、列设置），
                   两边不再各长各的 / The phone sheet uses the pro terminal's quote table so the two stay in sync */}
@@ -1944,7 +1924,6 @@ export default function ChartsPage() {
                 />
               )}
               {shownSheet === 'data' && dataWin}
-              {shownSheet === 'trade' && ticket(tradeSide, true)}
               {shownSheet === 'positions' && (
                 <LiveDock scopeLogin={scopeLogin} orders={accountOrders} digitsFor={digitsFor} onToast={showToast} mt5Login={closeAllLogin} accountLabel={closeAllLabel} initialTab={sheetDockTab} onSymbol={pickDockSymbol} />
               )}
@@ -1971,22 +1950,28 @@ export default function ChartsPage() {
           </div>
         </LqMenuBody>
       )}
-      {!pro && isDesktop && (
+      {/* 快速下单：手机、平板、中等宽度（和专业版手机的「下单」）同一块玻璃，和信号下单弹窗是同一个引擎、同一种材质。
+          手机上从点的那颗钮里长出来，中等宽度从整条买卖条里长出来。
+          Quick order: one glass for phones, tablets, mid widths and the pro phone, the same engine and material as the
+          signal order popup. Grows out of the tapped button on phones, out of the whole trade bar at mid widths. */}
+      {(!isDesktop || !pro) && (
         <GlassPop
-          open={chMid && sheet === 'trade' && !isFullscreen}
+          open={(chMid || !isDesktop) && sheet === 'trade' && !isFullscreen}
           onClose={() => setSheet(null)}
-          from={tbarRef.current}
+          from={isDesktop ? tbarRef.current : tradeFrom}
           width={420}
-          radius={30}
+          radius={isDesktop ? 30 : 34}
           labelledBy="dsh-ch-tkp-t"
           className="dsh-ch-tkpop dsh-ch-tkp"
         >
-          <div className="dsh-ch-tkpop-h">
-            <h2 id="dsh-ch-tkp-t">{t('charts.ticket.title')}</h2>
-            <span className="dsh-ch-chip num">{activeSymbol}</span>
-            <button type="button" className="dsh-ch-x" data-lq-live="" onClick={() => setSheet(null)} aria-label={t('common.close')}><Ic n="x" /></button>
-          </div>
-          {ticket(tradeSide, true, coarse)}
+          <TicketFrame>
+            <div className="dsh-ch-tkpop-h">
+              <h2 id="dsh-ch-tkp-t">{t('charts.ticket.title')}</h2>
+              <span className="dsh-ch-chip num">{activeSymbol}</span>
+              <button type="button" className="dsh-ch-x" data-lq-live="" onClick={() => setSheet(null)} aria-label={t('common.close')}><Ic n="x" /></button>
+            </div>
+            <div className="dsh-ch-tkp-b">{ticket(tradeSide, true, !isDesktop || coarse)}</div>
+          </TicketFrame>
         </GlassPop>
       )}
 
@@ -2069,6 +2054,14 @@ export default function ChartsPage() {
   )
 }
 
+
+// 快速下单弹窗的外框：标题和关闭钮钉在上面，内容比屏幕（或键盘以上那一块）长时只滚下面，关闭钮永远点得到。
+// The quick-order frame: the head stays put and only the body scrolls when the content is taller than the visible area.
+function TicketFrame({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useVisualViewportVars(ref)
+  return <div ref={ref} className="dsh-ch-tkp-f">{children}</div>
+}
 
 // 手机端底部交易条：卖 | 点差 | 买。自己订阅当前品种的报价，跳价只重画这一条。
 // Mobile trade bar: sell | spread | buy. Subscribes to the active symbol's quote itself,

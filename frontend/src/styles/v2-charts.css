@@ -620,6 +620,9 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .lq-pop-ghost .dsh-tb-in .sp b { font-size: 12px; font-weight: 400; color: inherit; }
 .lq-pop-ghost .dsh-tb-in .sp small { font-size: 10px; color: rgba(255, 255, 255, 0.5); }
 .lq-pop-ghost .term-mbar-down { display: none; }
+/* 手机上从单颗买卖钮长出来：影子里只有「卖出 + 价格」两行 / phones: grown from one button, the ghost is just label + price */
+.lq-pop-ghost > small { font-size: 11px; color: rgba(255, 255, 255, 0.66); }
+.lq-pop-ghost > b { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 @keyframes dsh-ch-tbar-in { from { transform: translateY(130px); } to { transform: none; } }
 /* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .term-mbar.dsh-ch-tbar { animation: none; } 
 
@@ -644,8 +647,15 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   --up: rgb(var(--up-rgb)); --down: rgb(var(--down-rgb)); --warn: rgb(var(--warn-rgb));
   --up-wash: rgba(33, 181, 144, 0.2); --down-wash: rgba(244, 101, 79, 0.2); --warn-wash: rgba(232, 161, 58, 0.15);
   --violet: #5a22ee; --violet-hi: #9284ff; --violet-wash: rgba(146, 132, 255, 0.15); --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --font-mono: var(--font-sans);
-  position: relative; padding: 16px 14px; color: var(--ink); font-family: var(--font-sans);
+  position: relative; color: var(--ink); font-family: var(--font-sans);
 }
+/* 不另外铺底色：背景就是引擎那块玻璃，和信号下单一样。标题钉住，只滚下面的内容
+   No fill of its own: the engine's glass is the background, as in the signal order popup. The head stays, the body scrolls. */
+.dsh-ch-tkp-f { display: flex; flex-direction: column; box-sizing: border-box; padding: 16px 14px 0;
+  max-height: calc(100vh - 24px); max-height: calc(var(--vvh, 100vh) - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+.dsh-ch-tkp-f > .dsh-ch-tkpop-h { flex: none; }
+.dsh-ch-tkp-b { flex: 0 1 auto; min-height: 0; margin: 0 -14px; padding: 0 14px 16px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.dsh-ch-tkp-b::-webkit-scrollbar { display: none; }
 .dsh-gpop-host.dsh-ch-tkp button { cursor: pointer; }
 
 @media (min-width: 1240px) and (max-height: 880px) {   /* 矮屏：画线条缩一圈（样稿只在宽屏）*/
@@ -746,42 +756,13 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 html.lq-calm .term-mbar.dsh-ch-tbar { transition: none; }
 @media (max-width: 360px) { .term-mbar.dsh-ch-tbar .sp { display: none; } .term-mbar.dsh-ch-tbar b { font-size: 14px; } }
 
-/* ───────── 下单弹窗：从按钮里长出来（portal 到 body，不在 .dsh-ch 下）/ the order popup ───────── */
-.term-sheet.dsh-ch-tkpop {
-  --tile: var(--surface); --tile-2: #19191e; --tile-3: #25252c;
-  --ink: rgb(var(--text-rgb)); --ink-2: rgba(235, 235, 245, 0.64); --ink-3: rgba(235, 235, 245, 0.46);
-  --up: rgb(var(--up-rgb)); --down: rgb(var(--down-rgb)); --warn: rgb(var(--warn-rgb));
-  --up-wash: rgba(33, 181, 144, 0.2); --down-wash: rgba(244, 101, 79, 0.2); --warn-wash: rgba(232, 161, 58, 0.15);
-  --violet: #5a22ee; --violet-hi: #9284ff; --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --font-mono: var(--font-sans);
-  left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));   /* 上下都让开：顶到状态栏 / 刘海下面为止 / clear both the status bar and the home indicator */
-  padding: 16px 14px 16px; border-radius: 36px; overflow-y: auto; scrollbar-width: none; color: var(--ink);
-  background: rgba(30, 30, 37, 0.9);
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.2), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
-  animation: dsh-ot-in 0.42s cubic-bezier(0.3, 1.2, 0.5, 1) both;
-  transform-origin: 50% 50%;
-}
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .term-sheet.dsh-ch-tkpop { background: rgba(30, 30, 37, 0.72); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); }
-}
-.term-sheet.dsh-ch-tkpop.closing { animation: dsh-ot-out 0.24s cubic-bezier(0.4, 0, 1, 1) both; transition: none; transform: none; }
-@keyframes dsh-ot-in { from { opacity: 0.4; transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 0.9)); } to { opacity: 1; transform: none; } }
-@keyframes dsh-ot-out { to { opacity: 0; transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 0.9)); } }
-/* 账户里关了动效（lq-calm）/ motion off in account prefs */
-  html.lq-calm .term-sheet.dsh-ch-tkpop, html.lq-calm .term-sheet.dsh-ch-tkpop.closing { animation-duration: 0.01s; }
-
-@media (min-width: 640px) {   /* 平板：在屏幕正中 / tablets: centred */
-  .term-sheet.dsh-ch-tkpop { left: 50%; right: auto; top: 50%; bottom: auto; width: 400px; max-height: calc(100% - 40px); margin: 0 0 0 -200px; translate: 0 -50%; }
-}
+/* ───────── 下单弹窗的内容（外壳是 GlassPop）/ order popup content (the shell is GlassPop) ───────── */
 .dsh-ch-tkpop-h { display: flex; align-items: center; gap: 10px; height: 36px; margin-bottom: 12px; padding: 0 2px 0 8px; }
-/* 手机上内容比屏幕长时，标题和关闭钮钉在顶上，滚到哪都点得到 / on a phone the head stays pinned so close is always reachable */
-.term-sheet.dsh-ch-tkpop .dsh-ch-tkpop-h { position: sticky; top: -16px; z-index: 3; box-sizing: border-box; margin: -16px -14px 8px; padding: 16px 16px 8px 22px; height: 60px; background: rgb(30, 30, 37); }
 .dsh-ch-tkpop-h h2 { margin: 0; font-size: 16px; font-weight: 500; }
 .dsh-ch-tkpop-h .dsh-ch-chip { background: rgba(255, 255, 255, 0.1); }
 .dsh-ch-tkpop-h .dsh-ch-x { margin-left: auto; }
-.dsh-ch-tkpop .term-sheet-body { overflow: visible; }
-.dsh-ch-tkpop .term-sheet-grab { display: none; }
 .dsh-ch-tkpop .dsh-ot { overflow: visible; padding: 0; }
-.dsh-ch-tkpop .dsh-sgm, .dsh-ch-tkpop .dsh-ot-stp, .dsh-ch-tkpop .dsh-ot-chip, .dsh-ch-tkpop .dsh-ts, .dsh-ch-tkpop .dsh-ot-sum, .dsh-ch-tkpop .dsh-ot-rl { background: rgba(255, 255, 255, 0.08); }
+.dsh-ch-tkpop .term-acct-select .select-trigger, .dsh-ch-tkpop .dsh-sgm, .dsh-ch-tkpop .dsh-ot-stp, .dsh-ch-tkpop .dsh-ot-chip, .dsh-ch-tkpop .dsh-ts, .dsh-ch-tkpop .dsh-ot-sum, .dsh-ch-tkpop .dsh-ot-rl { background: rgba(255, 255, 255, 0.08); }
 .dsh-ch-tkpop .dsh-sgm button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); }
 .dsh-ch-tkpop .dsh-ts-sell[aria-pressed="true"] { background: rgba(244, 101, 79, 0.2); }
 .dsh-ch-tkpop .dsh-ts-buy[aria-pressed="true"] { background: rgba(33, 181, 144, 0.2); }

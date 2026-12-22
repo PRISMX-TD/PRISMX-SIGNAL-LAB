@@ -272,6 +272,19 @@
     outline: none;
   }
 
+  /* 触屏上没真的用键盘走过焦点（html.kb-nav，见 utils/keyboardFocus.ts），按钮和链接不画焦点框：关弹层后焦点还给原来那颗钮时，
+     手机会冒出一圈紫框。输入框照旧。!important：各组件另写的焦点框权重更高，这里要一起收住。
+     Touch devices without real keyboard navigation (html.kb-nav, see utils/keyboardFocus.ts): no ring on buttons and links,
+     otherwise returning focus after a layer closes leaves a violet frame. Fields keep theirs. !important covers the
+     per-component rings, which are more specific. */
+  @media (hover: none) and (pointer: coarse) {
+    html:not(.kb-nav) button:focus-visible,
+    html:not(.kb-nav) a:focus-visible,
+    html:not(.kb-nav) [tabindex]:not(input):not(textarea):not(select):focus-visible {
+      outline: none !important;
+    }
+  }
+
   /* 跳转链接：平时停在视口上方，键盘聚焦时落到左上角。top 用 safe-area 让它躲开刘海。
      Skip link: parked above the viewport, drops to the top-left on keyboard focus; the
      safe-area offset keeps it clear of the notch. */

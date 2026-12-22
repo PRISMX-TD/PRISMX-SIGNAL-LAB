@@ -177,6 +177,22 @@ describe('baked maps', () => {
 })
 
 describe('popup glass', () => {
+  it('the first modal of a page load fades its scrim in: the transparent state is committed before .on', () => {
+    // 遮罩是第一次开弹窗才建的；不先读一次样式，浏览器没有「透明」这个起点，整屏一帧变暗（手机上的那一闪）
+    const seen: boolean[] = [], raw = (globalThis as any).window.getComputedStyle
+    ;(globalThis as any).window.getComputedStyle = (e: El) => {
+      const cs = raw(e)
+      if (e.cls.has('lq-scrim')) Object.defineProperty(cs, 'opacity', { get: () => { seen.push(e.cls.has('on')); return '0' } })
+      return cs
+    }
+    const trig = new El('button'); trig.offsetWidth = 80; trig.offsetHeight = 40
+    const p = LQ.pop({ trigger: () => trig, width: 300, modal: true })
+    p.open()
+    ;(globalThis as any).window.getComputedStyle = raw
+    expect(seen).toEqual([false])
+    p.close()
+  })
+
   it('is locked while moving, unlocked at rest, and reopens mid-close', () => {
     const trig = new El('button')
     trig.offsetWidth = 40; trig.offsetHeight = 40

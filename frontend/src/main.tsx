@@ -10,6 +10,7 @@ import { wireLiquid } from './lib/liquid/wire'
 import { i18nReady } from './i18n'
 import App, { bootPreload } from './App'
 import { onIdle } from './utils/idle'
+import { trackKeyboardNav } from './utils/keyboardFocus'
 import { recordDiag } from './utils/pushDiag'
 import { FESTIVAL_DEMO } from './festival/FestivalProvider'
 import { installMockBackend, mockActive } from './festival/demo/mockBackend'
@@ -97,6 +98,7 @@ if ('serviceWorker' in navigator) {
 // iOS Safari (browser tab and standalone PWA alike): CSS touch-action: pan-y
 // does not stop pinch-zoom there — zoom runs through gesture events, not touch
 // events, so it needs its own interception.
+trackKeyboardNav()
 document.addEventListener('gesturestart', e => e.preventDefault())
 document.addEventListener('gesturechange', e => e.preventDefault())
 
