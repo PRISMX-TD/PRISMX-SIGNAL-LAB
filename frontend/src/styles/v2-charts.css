@@ -879,6 +879,7 @@ html.lq-calm .term-mbar.dsh-ch-tbar { transition: none; }
 .term-chart .chart-focus-pill .is-down { color: var(--down); }
 .term-chart .chart-focus-pills.is-done .chart-focus-pill { opacity: 0.6; }
 
+/*rtl:begin:ignore*/
 /* ══ 手机图表全屏（2026-12-22）══
    · 永远横着看：锁不了方向（iOS）又竖着拿时，html.fs-rot 把全屏容器顺时针转 90°（坐标换算见 lib/rotateView）。
    · 容器让出安全区（刘海、底部横条），外面用同色铺满；转过来以后四边的安全区要换位：
@@ -921,3 +922,4 @@ html.fs-rot body .chart-fullscreen-container {
 /* 右上角的周期和退出：离上边、右边都至少 14px（圆屏角）/ top-right controls 14px clear of both edges */
 .chart-fullscreen-container > .absolute.top-2.right-12 { top: 14px; right: 58px; }
 .chart-fullscreen-container > button.absolute.top-2.right-2 { top: 14px; right: 16px; }
+/*rtl:end:ignore*/
