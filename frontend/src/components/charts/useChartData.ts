@@ -73,6 +73,12 @@ export function useChartData(symbol: string, interval: string, digits: number, e
   // data status: loading / has data / empty (no data for this symbol+interval) / stale
   const [hasData, setHasData] = useState(false)
   const [stale, setStale] = useState(false)
+  // 图已经属于哪个品种（见 chartDataSession）。按品种比对，换品种的那次渲染里就立即是「未就绪」。
+  // Which symbol the chart has settled on (see chartDataSession). Compared by symbol, so it already
+  // reads "not ready" in the very render that switches symbols.
+  const [settledSymbol, setSettledSymbol] = useState('')
+  const chartSymbolRef = useRef('')
+  const ready = symbol !== '' && settledSymbol === symbol
 
   // 最新收盘价：喂给画图层做重绘侦测，并作为无实时报价时的下单参考价
   // latest close: feeds the draw layer's repaint detection and the order modal's fallback price
@@ -120,6 +126,7 @@ export function useChartData(symbol: string, interval: string, digits: number, e
       symbol, interval,
       engine: { chartRef, candlesRef, lastTimeRef, barTimesRef, loadingOlderRef, hasMoreHistoryRef, isFollowingLiveRef, recomputeIndicators, renderAll, renderTail },
       replayCtl, liveBidRef, dataKeyRef, loadOlderOnceRef, setHasData, setStale, setLastPrice, setDayStats,
+      chartSymbolRef, setSettledSymbol,
     })
     // drawReady 必须在依赖里：本 effect 第一行就要 seriesRef.current，而 series 是
     // useChartEngine 的建图 effect 造出来的。现在能跑通只是因为两个 Hook 在同一个
@@ -159,5 +166,11 @@ export function useChartData(symbol: string, interval: string, digits: number, e
   // replayActive：页面据此停掉 LiveBarSync、藏起持仓 / 挂单层、加单按钮、买卖按钮与收线倒计时。
   // replayActive: the page suspends LiveBarSync and hides positions / orders, the plus-order button,
   // the trade buttons and the bar countdown while it is true.
-  return { hasData, stale, lastPrice, dayStats, ensureHistory, replay, replayActive: replayState.active }
+  // ready：图上的 K 线与价格轴已经是当前品种；为 false 时不能图上下单，数值也还是上一个品种的，不外传。
+  // ready: the candles and price scale are this symbol's. While false on-chart trading is locked and
+  // the values still belong to the previous symbol, so they are not handed out.
+  return {
+    hasData: ready && hasData, stale: ready && stale, lastPrice: ready ? lastPrice : 0, dayStats: ready ? dayStats : null,
+    ready, ensureHistory, replay, replayActive: replayState.active,
+  }
 }

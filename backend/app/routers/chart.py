@@ -18,19 +18,19 @@ import secrets
 import time
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from sqlalchemy.orm import Session
 
 from app.core.config import feed_symbol_allowlist, feed_token, settings
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.strategy_limits import user_limiter
-from app.models import Candle, User
+from app.models import Candle
 from app.services import candle_store, chart_store, quotes_store, shared_cache
 from app.services.connection_manager import manager
-from app.services.deps import get_current_user, get_current_user_id_light
+from app.services.deps import get_current_user_id_light
 from app.services.strategy import live as strategy_live
 from app.services.chart_alerts import engine as chart_alerts
 
@@ -411,6 +411,7 @@ def _persist_live_sync(
 @router.post("/feed/candles")
 async def feed_candles(
     req: FeedRequest,
+    background_tasks: BackgroundTasks,
     x_ea_token: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ):
@@ -458,6 +459,29 @@ async def feed_candles(
     """
     if not _valid_ea_token(x_ea_token):
         raise HTTPException(status_code=401, detail="invalid feed token")
+    # 落库、策略评估都在回复之前做完；策略信号的推送放到回复之后，EA 不用陪着等每个用户的推送。
+    # Storage and evaluation finish before the reply; strategy pushes go out after it, so the EA
+    # doesn't wait on every user's push.
+    pushes: list[tuple] = []
+    try:
+        await _ingest_candles(req, db, pushes)
+    except Exception:
+        # 出错时后台任务不会跑，而前面几组的信号已经提交，推送不能跟着丢。
+        # Background tasks don't run on an error, yet earlier series' signals are committed.
+        if pushes:
+            await strategy_live.deliver_pushes(pushes)
+        raise
+    if pushes:
+        # 会话要等后台任务结束才由依赖收回，先把连接还掉。
+        # The dependency only closes the session after background tasks; release it now.
+        await run_in_threadpool(release_connection, db)
+        background_tasks.add_task(strategy_live.deliver_pushes, pushes)
+    return {"ok": True}
+
+
+async def _ingest_candles(req: FeedRequest, db: Session, pushes: list[tuple]) -> None:
+    """feed_candles 的正文：逐组落库、评估，待推送的策略信号追加进 pushes。
+    Body of feed_candles: store and evaluate each series, appending due pushes to `pushes`."""
     now = datetime.now(timezone.utc).timestamp()
     for s in req.series:
         if s.interval not in ALLOWED_INTERVALS:
@@ -573,18 +597,17 @@ async def feed_candles(
             # A new closed bar landed: drop the cached first page.
             await run_in_threadpool(shared_cache.delete, _history_first_key(symbol, s.interval))
             # 策略评估是同步 SQLAlchemy + 纯 Python 指标循环：留在事件循环里会
-            # 拖住 WebSocket 推送与桥接轮询（生产 2 核单进程）。推送部分本身是
-            # 异步的，由 live 内部在提交之后自行 await（见 strategy/live.py）。
+            # 拖住 WebSocket 推送与桥接轮询（生产 2 核单进程）。推送不在这里发，
+            # 交给 feed_candles 在回复之后统一发（见 strategy/live.deliver_pushes）。
             # Strategy evaluation is blocking SQLAlchemy plus a pure-Python
             # indicator loop: leaving it on the event loop stalls the WebSocket
             # pushes and bridge polling it shares (2 cores, single process in
-            # production). The push half is async and awaited inside live after
-            # the commit.
-            await strategy_live.evaluate_new_candle(symbol, s.interval, new_ts)
+            # production). Pushes aren't sent here: feed_candles sends them after
+            # the reply (see strategy/live.deliver_pushes).
+            pushes.extend(await strategy_live.evaluate_new_candle(symbol, s.interval, new_ts))
             # 图表警报的收盘类条件（rev 56）：自己兜住异常，不影响落库与策略。
             # Close-based chart alerts (rev 56); swallows its own errors.
             await chart_alerts.on_bars_closed(symbol, s.interval, new_ts)
-    return {"ok": True}
 
 
 # ---------- EA 全局报价写入 / EA global quotes write ----------
@@ -669,7 +692,10 @@ def chart_history(
     before: int | None = Query(default=None, ge=0, le=2**40,
                                description="只返回 t < before 的 bar / only bars with t < before"),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    # 公开行情，与 /chart/latest 同一套轻量鉴权：缓存命中时一次库都不查；停用 / 改密照样立即拒。
+    # Public market data on /chart/latest's light auth: a cache hit runs no query at all;
+    # disabled accounts and stale sessions are still refused at once.
+    user_id: str = Depends(get_current_user_id_light),
 ):
     """图表历史 K 线：读数据库,支持用 `before` 时间游标往更早翻页。
 

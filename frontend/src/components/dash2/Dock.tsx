@@ -20,6 +20,13 @@ interface SpringT { x: number; to: number; step(dt: number): boolean; snap(v: nu
 const E = LQ as unknown as { calm: boolean; run(fn: (dt: number) => boolean): void; Spring: new (x: number, w: number, z: number, eps: number) => SpringT }
 
 const phone = () => window.innerWidth < 1024
+// 宽屏（iPad 横屏）上信号条靠 translate(-50%) 居中，划动要在这个基础上加；读算好的值，阿拉伯语镜像后也对。手机上没有这一段
+// On wide screens (iPad landscape) the dock is centred by translate(-50%), so a swipe adds to it. Read the computed value so the RTL mirror works too
+const baseX = (d: HTMLElement) => {
+  if (phone()) return 0
+  const m = /^matrix(3d)?\(([^)]+)\)/.exec(getComputedStyle(d).transform)
+  return m ? Number(m[2].split(',')[m[1] ? 12 : 4]) || 0 : 0
+}
 
 // 划掉 / 关掉的信号条记在本机：同一条信号（没信号时指着的那一条）不再出现，来了新信号才重新显示。
 // Dismissed docks are remembered on this device by signal id; a new signal brings the dock back.
@@ -62,22 +69,22 @@ export default function Dock({ symbol, signal, urgent, onTrade, onFocus }: {
   const hidden = gone.includes(goneId)
   const [leaving, setLeaving] = useState(false)
   useEffect(() => { setLeaving(false) }, [goneId])
-  const dismiss = (dx = 0) => {
+  const dismiss = (dx = 0, base = 0) => {
     const d = dock.current
     const done = () => { addGone(goneId); setGone(readGone()) }
     if (!d || E.calm) { done(); return }
     setLeaving(true)
     d.style.transition = 'transform 0.26s cubic-bezier(.3,.7,.4,1), opacity 0.26s ease-out'
-    if (dx) d.style.transform = `translateX(${dx > 0 ? '' : '-'}${window.innerWidth}px)`
+    if (dx) d.style.transform = `translateX(${base + (dx > 0 ? 1 : -1) * window.innerWidth}px)`
     d.style.opacity = '0'
     window.setTimeout(() => { if (dock.current) { dock.current.style.transition = ''; dock.current.style.transform = ''; dock.current.style.opacity = '' } done() }, 270)
   }
   // 手机上左右划：条跟着手指走，划过三分之一或甩一下就划掉，不然弹回去
   // Phone swipe: the dock follows the finger; past a third of its width (or a flick) dismisses it, otherwise it springs back
-  const drag = useRef<{ x: number; y: number; t: number; dx: number; on: boolean; id: number } | null>(null)
+  const drag = useRef<{ x: number; y: number; t: number; dx: number; on: boolean; id: number; base: number } | null>(null)
   const onDown = (e: RPE) => {
     if (e.pointerType !== 'touch' || leaving) return
-    drag.current = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false, id: e.pointerId }
+    drag.current = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false, id: e.pointerId, base: 0 }
   }
   const onMove = (e: RPE) => {
     const g = drag.current, d = dock.current
@@ -87,11 +94,12 @@ export default function Dock({ symbol, signal, urgent, onTrade, onFocus }: {
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag.current = null; return }
       if (Math.abs(dx) < 8) return
       g.on = true
+      g.base = baseX(d)
       d.setPointerCapture?.(e.pointerId)
       d.style.transition = 'none'
     }
     g.dx = dx
-    d.style.transform = `translateX(${dx}px)`
+    d.style.transform = `translateX(${g.base + dx}px)`
     d.style.opacity = String(Math.max(0.25, 1 - Math.abs(dx) / (d.offsetWidth * 1.2)))
   }
   const onUp = (e: RPE) => {
@@ -99,7 +107,7 @@ export default function Dock({ symbol, signal, urgent, onTrade, onFocus }: {
     drag.current = null
     if (!g || !g.on || !d || e.pointerId !== g.id) return
     const v = Math.abs(g.dx) / Math.max(1, performance.now() - g.t)
-    if (Math.abs(g.dx) > d.offsetWidth / 3 || (v > 0.6 && Math.abs(g.dx) > 60)) { dismiss(g.dx); return }
+    if (Math.abs(g.dx) > d.offsetWidth / 3 || (v > 0.6 && Math.abs(g.dx) > 60)) { dismiss(g.dx, g.base); return }
     d.style.transition = 'transform 0.32s cubic-bezier(.3,1.4,.5,1), opacity 0.2s'
     d.style.transform = ''
     d.style.opacity = ''

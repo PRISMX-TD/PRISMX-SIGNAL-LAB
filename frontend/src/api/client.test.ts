@@ -1,6 +1,6 @@
-// request() 的网络层行为：GET/HEAD 8 秒门槛切换备用域名、带幂等号的写请求自动重发、
+// request() 的网络层行为：GET/HEAD 3 秒门槛切换备用域名、带幂等号的写请求自动重发、
 // AbortError / 非幂等写请求 / HTTP 错误绝不重发。jsdom 未安装，window / localStorage 用桩。
-// Network behaviour of request(): the 8s header gate for GET/HEAD, automatic resend of
+// Network behaviour of request(): the 3s header gate for GET/HEAD, automatic resend of
 // idempotent writes, and never resending AbortError / non-idempotent writes / HTTP errors.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -56,7 +56,7 @@ describe('request(): network layer', () => {
     vi.unstubAllEnvs()
   })
 
-  it('GET 响应头 8 秒没到：探测到备用入口后 abort 挂着的请求并用新入口重发', async () => {
+  it('GET 响应头 3 秒没到：探测到备用入口后 abort 挂着的请求并用新入口重发', async () => {
     const { api, base } = await load()
     const calls: string[] = []
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
@@ -71,7 +71,7 @@ describe('request(): network layer', () => {
       return Promise.resolve(json({ signals: [] }))
     }))
     const p = api.signalApi.list()
-    await vi.advanceTimersByTimeAsync(7_900)
+    await vi.advanceTimersByTimeAsync(2_900)
     expect(calls).toEqual([`${MAIN}/api/signals`])
     await vi.advanceTimersByTimeAsync(200)
     await expect(p).resolves.toEqual({ signals: [] })
@@ -79,7 +79,101 @@ describe('request(): network layer', () => {
     expect(calls).toEqual([`${MAIN}/api/signals`, `${BACKUP}/api/signals`])
   })
 
-  it('写操作不走 8 秒门槛：POST 挂着时不会被中途重发', async () => {
+  it('当前入口像黑洞一样不应答：约 4.3 秒内换到备用入口（3 秒 + 0.5 秒 + 0.8 秒）', async () => {
+    const { api, base } = await load()
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (url === `${BACKUP}/`) return Promise.resolve(json({ status: 'ok' }))
+      if (url.startsWith(BACKUP)) return Promise.resolve(json({ signals: [] }))
+      return new Promise<Response>((_res, rej) => {
+        init?.signal?.addEventListener('abort', () => rej(abortError()))
+      })
+    }))
+    const p = api.signalApi.list()
+    await vi.advanceTimersByTimeAsync(4_350)
+    expect(base.API_BASE).toBe(BACKUP)
+    await expect(p).resolves.toEqual({ signals: [] })
+  })
+
+  it('慢但通的线路不切换：响应 9 秒才到，入口探测答得上来，只发一次', async () => {
+    const { api, base } = await load()
+    const calls: string[] = []
+    const probes: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/')) { probes.push(url); await new Promise((r) => setTimeout(r, 400)); return json({ status: 'ok' }) }
+      calls.push(url)
+      await new Promise((r) => setTimeout(r, 9_000))
+      return json({ signals: [] })
+    }))
+    const p = api.signalApi.list()
+    await vi.advanceTimersByTimeAsync(9_100)
+    await expect(p).resolves.toEqual({ signals: [] })
+    expect(base.API_BASE).toBe(MAIN)
+    expect(calls).toHaveLength(1)
+    // 只问了当前入口，没有去探其余入口 / only the current entry was asked
+    expect(probes).toEqual([`${MAIN}/`])
+  })
+
+  it('弱网：探测途中当前入口应答了请求，备用入口再快也不切换', async () => {
+    const { api, base } = await load()
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/')) {
+        if (!url.startsWith(BACKUP)) await new Promise((r) => setTimeout(r, 5_000))
+        return json({ status: 'ok' })
+      }
+      calls.push(url)
+      await new Promise((r) => setTimeout(r, 3_900))
+      return json({ signals: [] })
+    }))
+    const p = api.signalApi.list()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await expect(p).resolves.toEqual({ signals: [] })
+    expect(base.API_BASE).toBe(MAIN)
+    expect(calls).toEqual([`${MAIN}/api/signals`])
+  })
+
+  it('别的请求已经换了入口：还挂在旧入口上的 GET 到门槛就用新入口重发', async () => {
+    const { api, base } = await load()
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith('/')) return Promise.resolve().then(() => probeAnswer(url, [BACKUP]))
+      calls.push(url)
+      if (url.startsWith(BACKUP)) return Promise.resolve(json({ signals: [] }))
+      return new Promise<Response>((_res, rej) => {
+        init?.signal?.addEventListener('abort', () => rej(abortError()))
+      })
+    }))
+    const p = api.signalApi.list()
+    await vi.advanceTimersByTimeAsync(1_000)
+    await base.reportApiFailure()
+    expect(base.API_BASE).toBe(BACKUP)
+    await vi.advanceTimersByTimeAsync(2_100)
+    await expect(p).resolves.toEqual({ signals: [] })
+    expect(calls).toEqual([`${MAIN}/api/signals`, `${BACKUP}/api/signals`])
+  })
+
+  it('写请求失败仍用原来的耐心规则：备用入口先应答也要等主入口，不走 0.8 秒快档', async () => {
+    const { api, base } = await load()
+    const orders: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/')) {
+        if (url === `${MAIN}/`) await new Promise((r) => setTimeout(r, 3_000))
+        return json({ status: 'ok' })
+      }
+      orders.push(url)
+      if (orders.length === 1) throw new TypeError('Failed to fetch')
+      return json({ id: 'o1', status: 'PENDING' })
+    }))
+    const p = api.orderApi.place({ signalId: null, symbol: 'XAUUSD', side: 'BUY', volume: 0.1, clientOrderId: 'co_1' })
+    await vi.advanceTimersByTimeAsync(2_500)
+    expect(orders).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(2_000)
+    await expect(p).resolves.toMatchObject({ id: 'o1' })
+    expect(base.API_BASE).toBe(MAIN)
+    expect(orders).toEqual([`${MAIN}/api/orders`, `${MAIN}/api/orders`])
+  })
+
+  it('写操作不走 3 秒门槛：POST 挂着时不会被中途重发', async () => {
     const { api } = await load()
     const calls: string[] = []
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {

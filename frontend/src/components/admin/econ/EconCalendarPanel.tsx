@@ -12,6 +12,7 @@ import type { EconGroup, EconStatus } from '../../../api/econTypes'
 import { localizeApiError } from '../../../api/utils'
 import Switch from '../../Switch'
 import { segBtn } from '../../../utils/segBtn'
+import { usePollWhileVisible } from '../../../utils/usePollWhileVisible'
 import { useToast } from '../../../utils/useToast'
 import EconWeekView from './EconWeekView'
 import { addDays, weekStartOf, ymd, useEconAutoRefresh } from './econShared'
@@ -168,48 +169,37 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
 
   const job = status?.status.weekJob
   const jobRunning = !!job?.running
-  useEffect(() => {
-    if (!jobRunning) return
-    // busy：上一轮请求还没回来就跳过这一轮，慢网下不会叠请求；cancelled：卸载 / 依赖变了以后，
-    // 迟到的响应不再 setState / 弹 toast。
-    // busy: skip a tick while the previous one is in flight; cancelled: late responses after
-    // cleanup must not set state or toast.
-    let cancelled = false
-    let busy = false
-    const id = window.setInterval(async () => {
-      if (busy) return
-      busy = true
-      try {
-        const st = await adminApi.econStatus()
-        if (cancelled) return
-        setStatus(st)
-        if (!st.status.weekJob?.running) {
-          void load()
-          const j = st.status.weekJob
-          showToast(
-            j?.capHit || j?.failed ? 'err' : 'ok',
-            t(j?.capHit ? 'admin.econ.genCapHit' : 'admin.econ.genDone', {
-              done: j?.done ?? 0,
-              failed: j?.failed ?? 0,
-            }),
-          )
-        } else {
-          // 边写边刷新表格，写好的组马上能点开 / refresh the table so finished groups open right away
-          const cal = await adminApi.econCalendar(fetchStart, 9, 1)
-          if (cancelled) return
-          setItems(cal.items)
-        }
-      } catch {
-        /* 下一轮再试 / retry next tick */
-      } finally {
-        busy = false
+  // 上一轮还没回来就跳过这一轮，慢网下不叠请求；isCurrent 为假（卸载 / 换周）后迟到的响应不再动界面。
+  // 后台不拉，回前台补一次。
+  // Skip a tick while the previous one is in flight; once isCurrent is false (unmount / week change) late
+  // responses touch nothing. Paused while hidden, caught up on return.
+  const jobPolling = useRef(false)
+  usePollWhileVisible(async (isCurrent) => {
+    if (jobPolling.current) return
+    jobPolling.current = true
+    try {
+      const st = await adminApi.econStatus()
+      if (!isCurrent()) return
+      setStatus(st)
+      if (!st.status.weekJob?.running) {
+        void load()
+        const j = st.status.weekJob
+        showToast(
+          j?.capHit || j?.failed ? 'err' : 'ok',
+          t(j?.capHit ? 'admin.econ.genCapHit' : 'admin.econ.genDone', {
+            done: j?.done ?? 0,
+            failed: j?.failed ?? 0,
+          }),
+        )
+      } else {
+        // 边写边刷新表格，写好的组马上能点开 / refresh the table so finished groups open right away
+        const cal = await adminApi.econCalendar(fetchStart, 9, 1)
+        if (isCurrent()) setItems(cal.items)
       }
-    }, 4000)
-    return () => {
-      cancelled = true
-      window.clearInterval(id)
+    } finally {
+      jobPolling.current = false
     }
-  }, [jobRunning, fetchStart, load, showToast, t])
+  }, 4000, [fetchStart], { immediate: false, enabled: jobRunning })
 
   const st = status
   const cfg = st?.settings

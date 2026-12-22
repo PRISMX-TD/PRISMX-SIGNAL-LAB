@@ -3935,6 +3935,9 @@
       "participants": {
         "title": "Participants",
         "empty": "No participants yet",
+        "noMatch": "No entries match",
+        "searchPlaceholder": "Search email, nickname or account",
+        "count": "{{n}} entries",
         "colEmail": "Email",
         "colLogin": "Account",
         "colRegisteredAt": "Registered / balance",
@@ -3952,6 +3955,7 @@
         "unbound": "Unbound",
         "status": {
           "sample": "{{n}} scored / min {{min}}",
+          "ranked": "On the board",
           "capital_out_of_range": "Signup capital off-limit",
           "min_trades": "Too few trades",
           "no_baseline": "No baseline",

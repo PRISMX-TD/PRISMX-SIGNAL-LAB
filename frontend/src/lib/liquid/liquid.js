@@ -27,6 +27,8 @@
      LQ.confirm(el, { onConfirm })             滑动确认
      LQ.pop({ trigger, render, … })            从触发它的那块玻璃里长出来的面板
    ══════════════════════════════════════════════════════════════════════════ */
+import { planFlight, sampleFlight, flightLength } from './flight';
+import { createMapCache } from './mapCache';
 (function (g) {
   'use strict';
   var doc = document, root = doc.documentElement;
@@ -325,9 +327,20 @@
      layout() swaps the tiles back in when the size changes again. Pixel-identical. */
   var BAKE = !!doc.createElement('canvas').getContext;
   function idle(fn) { if (g.requestIdleCallback) g.requestIdleCallback(fn, { timeout: 1200 }); else setTimeout(fn, 60); }
+  /* 烤好的图按尺寸存着（见 mapCache.ts）。边距 pad 也算进去：外框一样大、边距不同，画出来不是同一张
+     Baked maps by size (see mapCache.ts). The pad is part of the key: same outer box, different pad = a different map */
+  var MAPS = createMapCache(24, 3e6);
+  function mapKey(st) { return st.key + '|' + padOf(st); }
+  /* 弹出面板超过这个面积（CSS 像素）就不烤：滤镜里的图每帧整张交给显卡，大面板还是八块小零件省。约等于 390 × 510
+     Popups above this area stay on the tiles: filter images are uploaded whole every frame, so eight small tiles are cheaper there */
+  var POP_BAKE_MAX = 200000;
   function wantBake(st) {
-    if (!BAKE || (st.baked && st.bakedKey === st.key)) return;
-    clearTimeout(st.bt);
+    if (!BAKE || (st.baked && st.bakedKey === st.key) || (st.maxBake && st.w * st.h > st.maxBake)) return;
+    clearTimeout(st.bt); st.bt = 0;
+    /* 刚出现的玻璃（换页）遇到存过的尺寸，直接用，不等 / a glass that just appeared at a known size takes the map at once */
+    var had = st.once ? null : MAPS.get(mapKey(st));
+    st.once = true;
+    if (had) { wear(st, st.key, had); return; }
     st.bt = setTimeout(function () { st.bt = 0; idle(function () { bake(st); }); }, 400);
   }
   function bake(st) {
@@ -335,6 +348,8 @@
     if (!T || !T.ready || st.lock || !f || !st.el.isConnected || (st.baked && st.bakedKey === key)) return;
     var W = parseFloat(f.getAttribute('width')), H = parseFloat(f.getAttribute('height'));
     if (!(W > 0) || !(H > 0)) return;
+    var had = MAPS.get(mapKey(st));
+    if (had) { wear(st, key, had); return; }
     /* 按 1 倍烤，不跟屏幕倍率走：八块零件本身就是 1 像素对 1 CSS 像素，放大到 2 倍不多出任何细节，图却大四倍。
        滤镜里的图每画一帧都要整张交给显卡进程，做色散时还要交三遍：2 倍时合成线程一帧 12–14 毫秒，屏幕掉到三十几帧；1 倍时 3–4 毫秒，满 60 帧。
        Bake at 1x, not at the screen's ratio: the tiles are one pixel per CSS pixel, so 2x adds no detail but four times the data.
@@ -352,9 +367,16 @@
     }
     var url;
     try { url = c.toDataURL('image/png'); } catch (e) { return; }
-    var pre = new Image();
-    pre.onload = function () {
-      if (st.key !== key || st.lock || !st.filter || !st.el.isConnected) return;
+    var pre = new Image(), map = { im: pre, url: url, W: W, H: H };
+    pre.src = url;
+    MAPS.set(mapKey(st), map, c.width * c.height);
+    wear(st, key, map);
+  }
+  /* 换上烤好的那一张（等它解码好）/ swap the baked map in, once decoded */
+  function wear(st, key, map) {
+    var f = st.filter, W = map.W, H = map.H, url = map.url;
+    function on() {
+      if (st.key !== key || st.lock || !st.filter || !st.el.isConnected || (st.baked && st.bakedKey === key)) return;
       if (!st.bakeEl) st.bakeEl = sv('feImage', { preserveAspectRatio: 'none', result: 'map', x: 0, y: 0 });
       href(st.bakeEl, url);
       st.bakeEl.setAttribute('width', W.toFixed(2)); st.bakeEl.setAttribute('height', H.toFixed(2));
@@ -364,8 +386,8 @@
         st.baked = true;
       }
       st.bakedKey = key;
-    };
-    pre.src = url;
+    }
+    if (map.im.complete && map.im.naturalWidth) on(); else map.im.addEventListener('load', on);
   }
   function unbake(st) {
     if (!st.baked) return;
@@ -443,10 +465,11 @@
     body.className = 'lq-b'; spec.className = 'lq-s';
     body.setAttribute('aria-hidden', 'true'); spec.setAttribute('aria-hidden', 'true');
     el.insertBefore(spec, el.firstChild); el.insertBefore(body, spec);
-    if (light && light.cur) lightPaint(spec);
-    st = { el: el, body: body, spec: spec, o: optsOf(el), w: 0, h: 0, r: 0, cr: -1, pad: 0, tile: null, want: null, on: false, lock: false, timer: 0, filter: null };
+    st = { el: el, body: body, spec: spec, o: optsOf(el), w: 0, h: 0, r: 0, cr: -1, pad: 0, tile: null, want: null, on: false, lock: false, timer: 0, filter: null, vis: true, lx: '' };
     if (byEl) byEl.set(el, st);
     items.push(st);
+    if (light && light.cur) lightPaint(st);
+    if (seer) seer.observe(el);
     if (REFRACT && el.getAttribute('data-lq-refract') !== '0') {
       st.pad = st.o.pad != null ? st.o.pad : -1;   // -1：还没读样式，见 padOf
       if (st.pad >= 0) body.style.left = body.style.top = body.style.right = body.style.bottom = -st.pad + 'px';
@@ -472,6 +495,7 @@
       if (st.el.isConnected) return true;
       if (st.filter && st.filter.parentNode) st.filter.parentNode.removeChild(st.filter);
       if (ro) ro.unobserve(st.el);
+      if (seer) seer.unobserve(st.el);
       return false;
     });
   }
@@ -593,10 +617,19 @@
      滚动时每一帧整页两千多个元素都要重算样式，一帧三十多毫秒。
      Written onto each glass's own highlight layer (only .lq > .lq-s::before reads --lq-x). It used to go on <html>,
      and an inherited custom property there restyled the whole page (2,000+ elements, 30+ ms) on every scroll frame. */
-  function lightPaint(sp) { sp.style.setProperty('--lq-x', (light.cur * 0.72).toFixed(2)); }
+  function lightPaint(st) {
+    var v = (light.cur * 0.72).toFixed(2);
+    if (st.lx === v) return;   // 没变就不写 / unchanged: no write
+    st.lx = v; st.spec.style.setProperty('--lq-x', v);
+  }
+  /* 只更新看得见的玻璃；重新露面的那一刻补上当前值。没有 IntersectionObserver（Safari 12.0）就照旧全部更新
+     Only on-screen glasses are updated; one coming back into view catches up at once. Without IntersectionObserver, all are */
+  var seer = !CALM && byEl && g.IntersectionObserver ? new IntersectionObserver(function (list) {
+    for (var i = 0; i < list.length; i++) { var s = byEl.get(list[i].target); if (s) { s.vis = list[i].isIntersecting; if (s.vis) lightPaint(s); } }
+  }, { rootMargin: '80px' }) : null;
   function lightTick() {
     light.cur += (light.to - light.cur) * 0.12;
-    for (var i = 0; i < items.length; i++) if (items[i].el.isConnected) lightPaint(items[i].spec);
+    for (var i = 0; i < items.length; i++) if (items[i].vis && items[i].el.isConnected) lightPaint(items[i]);
     if (Math.abs(light.to - light.cur) > 0.15) return true;
     light.on = false;
     return false;
@@ -607,7 +640,10 @@
     g.addEventListener('scroll', function () { light.sc = Math.sin((g.pageYOffset || 0) / 420) * 18; lightAim(); }, { passive: true });
     /* 安卓上不用授权就能读到倾斜角；iOS 要先弹窗授权，样稿里不去打扰。这一条没在真机上验证过 */
     if (g.DeviceOrientationEvent && typeof g.DeviceOrientationEvent.requestPermission !== 'function') {
-      g.addEventListener('deviceorientation', function (e) { if (e.gamma == null) return; light.tilt = clamp(e.gamma, -40, 40) * 0.9; lightAim(); }, { passive: true });
+      /* 手拿着不动时传感器也在抖：离上次采用的角度不到半度不理，最多每 33 毫秒采用一次；亮点本来就是慢慢追过去的，看不出差别
+         Sensors jitter in a still hand: ignore under half a degree from the last accepted angle and accept at most every 33 ms; the glint eases anyway */
+      var tiltG = null, tiltT = 0;
+      g.addEventListener('deviceorientation', function (e) { if (e.gamma == null) return; var t = now(); if (tiltG != null && (Math.abs(e.gamma - tiltG) < 0.5 || t - tiltT < 33)) return; tiltG = e.gamma; tiltT = t; light.tilt = clamp(e.gamma, -40, 40) * 0.9; lightAim(); }, { passive: true });
     }
   }
 
@@ -696,11 +732,8 @@
      平时：一块浅色底，躺在文字下面。
      按住：浮到文字上面、变大、变成一颗透明的透镜，跟着手指走；底下的字被它放大、染上一点紫。
      移动：跑得越快被拉得越长（同时变扁，面积大致不变）。快到位时才落下去，落下那一下边缘亮一下。 */
-  /* 正在飞的选中块（切页时路由等它落地再渲染新页面，免得被主线程的大活卡在半路，2026-12-22）
-     Lenses in flight: the router waits for them to land before rendering the next page */
-  var FLYING = [];
-  function flyOn(l) { if (FLYING.indexOf(l) < 0) FLYING.push(l); }
-  function flyOff(l) { var i = FLYING.indexOf(l); if (i >= 0) FLYING.splice(i, 1); }
+  /* 弹簧的拷贝：预先算整段飞行时推的是它 / a copy of a spring, advanced when solving a flight ahead */
+  function twin(s) { var n = new Spring(s.x, s.w, s.z, s.eps); n.to = s.to; n.v = s.v; return n; }
   function Lens(track, o) {
     var self = this;
     o = this.o = o || {};
@@ -713,9 +746,11 @@
     apply(th);
     this.X = new Spring(0, 30, 1, 0.03); this.W = new Spring(0, 24, 0.86, 0.03); this.K = new Spring(0, 16, 0.6, 0.003); this.S = new Spring(0, 18, 0.55, 0.02);
     this.down = null; this.fly = false; this.shown = false; this.up = false; this.back = 0; this.swallow = 0; this.h = 0;
+    this.flight = null;
     this.tick = function (dt) {
+      if (self.flight) return self.follow(dt);
       var a = self.X.step(dt), b = self.W.step(dt), c = self.K.step(dt), d = self.S.step(dt);
-      if (self.fly && !self.down && Math.abs(self.X.x - self.X.to) < 3 && Math.abs(self.X.v) < 320) { self.fly = false; flyOff(self); self.K.to = 0; self.land(); c = true; }
+      if (self.fly && !self.down && Math.abs(self.X.x - self.X.to) < 3 && Math.abs(self.X.v) < 320) { self.fly = false; self.K.to = 0; self.land(); c = true; }
       self.paint();
       return a || b || c || d || !!self.down || self.fly;
     };
@@ -725,7 +760,7 @@
       self.down = { id: e.pointerId, x: e.clientX };
       try { track.setPointerCapture(e.pointerId); } catch (err) {}
       clearTimeout(self.back);
-      self.fly = false; self.K.to = 1; self.X.tune(34, 1);
+      self.drop(); self.fly = false; self.K.to = 1; self.X.tune(34, 1);
       self.aim(e.clientX);
       run(self.tick);
     });
@@ -810,12 +845,12 @@
     var self = this, bx = this.box(it), cur = this.current();
     this.place(bx);
     this.X.to = bx.x; this.W.to = bx.w; this.X.tune(15, 0.78);
-    this.fly = true; flyOn(this); this.K.to = 1;
+    this.fly = true; this.K.to = 1;
     this.thumb.style.opacity = '1'; this.shown = true;
     clearTimeout(this.back);
     this.dwell = it !== cur;
     if (it !== cur) this.back = setTimeout(function () { self.dwell = false; if (!self.down) self.sync(true); }, this.o.dwell || 640);
-    run(this.tick);
+    this.launch();
   };
   Lens.prototype.sync = function (animate) {
     var cur = this.current(), th = this.thumb;
@@ -823,22 +858,74 @@
     if (!cur) { th.style.opacity = '0'; this.shown = false; return; }
     var bx = this.box(cur);
     this.place(bx);
+    /* 正飞往（或正落在）同一个位置：让它飞完 / already flying to or settling on this very spot: let it finish */
+    if (this.flight && this.shown && this.flight.tx === bx.x && this.flight.tw === bx.w) { th.style.opacity = '1'; return; }
+    this.drop();
     this.X.to = bx.x; this.W.to = bx.w;
-    if (!animate || !this.shown || CALM) { this.X.snap(bx.x); this.W.snap(bx.w); this.K.snap(0); this.S.snap(0); this.fly = false; flyOff(this); this.paint(); }
+    if (!animate || !this.shown || CALM) { this.X.snap(bx.x); this.W.snap(bx.w); this.K.snap(0); this.S.snap(0); this.fly = false; this.paint(); }
     else {
       this.X.tune(15, 0.78);
-      if (Math.abs(this.X.x - bx.x) > 2) { this.fly = true; flyOn(this); this.K.to = 1; } else if (!this.fly) this.K.to = 0;
-      run(this.tick);
+      if (Math.abs(this.X.x - bx.x) > 2) { this.fly = true; this.K.to = 1; this.launch(); }
+      else { if (!this.fly) this.K.to = 0; run(this.tick); }
     }
     th.style.opacity = '1'; this.shown = true;
   };
-  Lens.prototype.paint = function () {
-    var th = this.thumb, o = this.o, lift = clamp(this.K.x, 0, 1.3), w = Math.max(8, this.W.x), h = this.h || 1;
-    var st = CALM ? 0 : Math.min(0.24, Math.abs(this.X.v) / 2600);
+  /* 飞过去交给浏览器的合成层：整段轨迹先算好，宽度一次定成终点的，路上用横向缩放补差，不再每帧改宽度。
+     脚本只跟着播放进度更新类名和整条栏的反应；主线程被新页面占住时，选中块照样飞到位。
+     没有 Element.animate（Safari 13 及更早）就照旧逐帧跑。
+     The flight runs on the compositor: the whole path is solved first, the width is set once to the target's and made up
+     with horizontal scale on the way. Script only follows the playback for classes and the bar's reaction, so the lens
+     still arrives while a new page holds the main thread. Without Element.animate it runs frame by frame as before. */
+  Lens.prototype.launch = function () {
+    var th = this.thumb, f = this.flight;
+    if (f && !f.landed && f.tx === this.X.to && f.tw === this.W.to) { run(this.tick); return; }
+    this.drop();
+    if (!CALM && th.animate) {
+      var plan = planFlight(twin(this.X), twin(this.W), twin(this.K), SLOW), F = Math.max(8, this.W.to), self = this, anim = null;
+      try {
+        anim = th.animate(plan.s.map(function (p) { return { transform: self.shape(p.x, p.xv, p.w, p.k, F) }; }), { duration: flightLength(plan), easing: 'linear' });
+      } catch (e) { anim = null; }
+      if (anim) {
+        th.style.width = F.toFixed(2) + 'px'; th.style.transform = this.shape(this.X.to, 0, this.W.to, 0, F);   // 播完就停在这里 / where it rests afterwards
+        this.flight = { plan: plan, anim: anim, t0: now(), len: flightLength(plan), tx: this.X.to, tw: this.W.to, landed: false };
+      }
+    }
+    run(this.tick);
+  };
+  /* 播到哪了：把弹簧的位置和速度对上 / sync the springs to the playback position */
+  Lens.prototype.seek = function () {
+    var f = this.flight, t = Number(f.anim.currentTime) || 0;
+    if (f.anim.playState === 'finished' || now() - f.t0 > f.len + 600) t = f.len;
+    var p = sampleFlight(f.plan, t);
+    this.X.x = p.x; this.X.v = p.xv; this.W.x = p.w; this.W.v = p.wv; this.K.x = p.k; this.K.v = p.kv;
+    return t;
+  };
+  Lens.prototype.follow = function (dt) {
+    var f = this.flight, t = this.seek(), d = this.S.step(dt);
+    if (!f.landed && t >= f.plan.land * f.plan.ms) { f.landed = true; this.fly = false; this.K.to = 0; this.land(); }
+    if (t >= f.len) { this.flight = null; this.X.snap(f.tx); this.W.snap(f.tw); this.K.snap(0); this.paint(); f.anim.cancel(); return d; }
+    this.paint();
+    return true;
+  };
+  /* 半路叫停：从当下的位置、速度交还给逐帧的弹簧 / stop mid-way and hand position and velocity back to the live springs */
+  Lens.prototype.drop = function () {
+    var f = this.flight;
+    if (!f) return;
+    this.seek(); this.flight = null;
+    this.paint(); f.anim.cancel();
+  };
+  /* F 是元素实际的宽，w 是此刻看上去的宽 / F is the element's real width, w the width it should appear to have */
+  Lens.prototype.shape = function (x, v, w, k, F) {
+    var o = this.o, lift = clamp(k, 0, 1.3), h = this.h || 1;
+    w = Math.max(8, w);
+    var st = CALM ? 0 : Math.min(0.24, Math.abs(v) / 2600);
     var gx = o.growX == null ? 8 : o.growX, gy = o.growY == null ? 6 : o.growY;
     var sx = (1 + st) * (1 + lift * 2 * gx / w), sy = (1 + lift * 2 * gy / h) / Math.sqrt(1 + st);
-    th.style.width = w.toFixed(2) + 'px';
-    th.style.transform = 'translate3d(' + this.X.x.toFixed(2) + 'px,0,0) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+    return 'translate3d(' + (x + (w - F) / 2).toFixed(2) + 'px,0,0) scale(' + (sx * w / F).toFixed(4) + ',' + sy.toFixed(4) + ')';
+  };
+  Lens.prototype.paint = function () {
+    var th = this.thumb, o = this.o, lift = clamp(this.K.x, 0, 1.3), w = Math.max(8, this.W.x);
+    if (!this.flight) { th.style.width = w.toFixed(2) + 'px'; th.style.transform = this.shape(this.X.x, this.X.v, w, this.K.x, w); }
     var up = lift > 0.05;
     if (up !== this.up) { this.up = up; th.classList.toggle('is-up', up); this.track.classList.toggle('is-lift', up); }
     if (o.react !== false && !CALM) {   /* 整条栏也跟着有反应：按住时微微变宽，拖的方向上被带偏一点点 */
@@ -1121,13 +1208,14 @@
     this.A = null; this.B = null; this.rA = 0; this.rB = val(o.radius) || 26; this.trig = null; this.drag = null; this.mark = null;
     this.from = o.from || { blur: 3.5, dim: 0.68, tint: [255, 255, 255, 0.07] };
     this.to = o.to || { blur: 20, dim: 0.6, tint: [26, 26, 33, 0.56] };
+    if (st) st.maxBake = POP_BAKE_MAX;
     if (st && st.filter) { st.lock = true; retile(st, Math.round(this.rB), Math.round(st.o.bezel)); }   // 先把最终形状的零件备好，第一次打开就不用等
     this.tick = function (dt) {
       var a = self.px.step(dt), b = self.py.step(dt), c = self.oy.step(dt);
       if (self.mid) { a = self.tx.step(dt) || a; b = self.ty.step(dt) || b; c = self.hx.step(dt) || c; }
       self.paint();
       if (self.state === 2 && self.px.x < 0.012 && self.py.x < 0.012 && (!self.mid || (self.tx.x < 0.012 && self.ty.x < 0.012))) { self.finishClose(); return false; }
-      if (!a && !b && !c && !self.drag) { if (self.state === 2) self.finishClose(); return false; }
+      if (!a && !b && !c && !self.drag) { if (self.state === 2) self.finishClose(); else self.lock(false); return false; }
       return true;
     };
     this.onDown = function (e) {
@@ -1148,7 +1236,7 @@
         else if (!e.shiftKey && act === last) { e.preventDefault(); first.focus(); }
       }
     };
-    this.onResize = function () { if (self.state === 1) { self.place(); self.paint(); } };
+    this.onResize = function () { if (self.state === 1) { self.place(); self.paint(); run(self.tick); } };   // 跑一拍好解锁 / one tick, so it unlocks again
     /* anchor: 'center' —— 停在屏幕正中间，但还是从按下的那颗按钮里飞出来、关掉时缩回同一颗。
        跨半个屏幕飞，整块平移会显得硬，所以朝着目标的那条边先走（px / py），背着目标的那条边跟在后面（tx / ty）：中途被拉长，到位再收拢，像一滴水被甩过去 */
     this.mid = o.anchor === 'center';
@@ -1196,6 +1284,14 @@
     var cs = g.getComputedStyle(safeProbe);
     return { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
   }
+  /* 变形时锁住（只挪零件、不换图）；停稳后解锁，和别的玻璃一样在空闲时烤成一张
+     Locked while morphing (tiles only move); unlocked at rest so it gets baked when idle like any other glass */
+  Pop.prototype.lock = function (on) {
+    var st = byEl && byEl.get(this.panel);
+    if (!st || !st.filter || st.lock === on) return;
+    st.lock = on;
+    if (on) { clearTimeout(st.timer); clearTimeout(st.bt); st.bt = 0; } else if (st.key) wantBake(st);
+  };
   /* 量出起点（触发它的那块玻璃）和终点（面板自己的位置与大小） */
   Pop.prototype.place = function () {
     var o = this.o, tr = this.trig, p = this.panel, inn = this.inner;
@@ -1247,6 +1343,7 @@
       this.mark = (o.mark && o.mark(tr)) || tr;   // 「已展开」标在谁身上（默认就是触发它的那个元素）
       this.focusBack = doc.activeElement;
       p.hidden = false;
+      var gs = byEl && byEl.get(p); if (gs && light.cur) lightPaint(gs);   // 高光先对上，不等它「露面」/ glint in place before the first frame
       p.style.left = '-9999px'; p.style.top = '0px'; p.style.width = '10px'; p.style.height = '10px';
       if (o.render) o.render(this.inner, this);
       ghostify(this.ghost, o.ghost === false ? '' : (typeof o.ghost === 'function' ? o.ghost(tr) : tr.innerHTML));
@@ -1280,6 +1377,7 @@
     if (this.state !== 1 || (this.o.guard && !this.o.guard(this))) return;
     hold(450);
     this.state = 2;
+    this.lock(true);
     this.panel.classList.remove('is-open'); this.panel.classList.add('is-closing');
     this.px.tune(20, 1); this.py.tune(22, 1);
     if (this.mid) {   // 回去之前再量一次按钮在哪：开着的时候页面可能多了一行
@@ -1313,14 +1411,14 @@
       var bh = this.B.h + this.hx.x;
       this.place();
       if (!CALM && Math.abs(bh - this.B.h) > 1) { this.hx.snap(bh - this.B.h); this.hx.to = 0; run(this.tick); }
-      this.paint();
+      this.paint(); run(this.tick);
       return;
     }
     var h0 = lerp(this.A.h, this.B.h, this.py.x);
     this.place();
     var d = this.B.h - this.A.h;
-    if (Math.abs(d) > 4 && !CALM) { this.py.snap((h0 - this.A.h) / d); this.py.tune(17, 0.86); this.py.to = 1; run(this.tick); }
-    this.paint();
+    if (Math.abs(d) > 4 && !CALM) { this.py.snap((h0 - this.A.h) / d); this.py.tune(17, 0.86); this.py.to = 1; }
+    this.paint(); run(this.tick);
   };
   Pop.prototype.toggle = function () { if (this.state === 1) this.close(); else this.open(); };
   /* 去程和回程，领头的那条边对调：把两组弹簧的位置和速度换过来，半路掉头也不会跳一下 */
@@ -1371,8 +1469,6 @@
     refract: REFRACT, calm: CALM, motion: { system: SYS_CALM, pref: MPREF, choose: chooseMotion }, strength: 1, presets: PRESETS,
     mount: mount, apply: apply, auto: auto, autoLens: autoLens, mark: mark, watch: watch, refresh: refreshAll, prune: prune, run: run, Spring: Spring,
     lens: function (track, o) { return track ? new Lens(track, o) : null; },
-    /* 有没有导航选中块还在飞 / is any nav lens still in flight */
-    flying: function () { return FLYING.length > 0; },
     toggle: function (el, o) { return el ? new Toggle(el, o) : null; },
     slider: function (el, o) { return el ? new Slider(el, o) : null; },
     confirm: function (el, o) { return el ? new Confirm(el, o) : null; },

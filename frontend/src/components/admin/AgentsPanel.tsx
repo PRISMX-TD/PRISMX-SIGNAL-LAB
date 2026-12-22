@@ -31,7 +31,6 @@ export default function AgentsPanel() {
   const [tree, setTree] = useState<AdminAgentTree | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [depth, setDepth] = useState('')
   // 改挂：正在给谁选新上级、选了谁（'' = 改成一级）。/ Re-parent: whose upline, the pick ('' = top).
   const [moving, setMoving] = useState<AdminAgentTreeNode | null>(null)
   const [moveTo, setMoveTo] = useState<string | null>(null)
@@ -47,7 +46,6 @@ export default function AgentsPanel() {
       .then((res) => {
         if (!alive) return
         setTree(res)
-        setDepth(String(res.maxDepth))
       })
       .catch((err: unknown) => {
         if (alive) setError(localizeApiError(err instanceof Error ? err.message : String(err)))
@@ -116,7 +114,6 @@ export default function AgentsPanel() {
     try {
       const res = await fn()
       setTree(res)
-      setDepth(String(res.maxDepth))
       setNotice(done)
       return true
     } catch (err: unknown) {
@@ -154,9 +151,6 @@ export default function AgentsPanel() {
       () => adminApi.setAgentReportRight(n.userId, enabled),
       t(enabled ? 'admin.agents.reportRightOn' : 'admin.agents.reportRightOff', { name: nameOf(n) }),
     )
-
-  const depthNum = Number(depth)
-  const depthValid = Number.isInteger(depthNum) && depthNum >= 1 && depthNum <= 20
 
   const renderNode = (n: AdminAgentTreeNode, indent: number): React.ReactNode => (
     <li key={n.userId}>
@@ -285,26 +279,11 @@ export default function AgentsPanel() {
           <label className="label" htmlFor="agent-max-depth">
             {t('admin.invite.tree.maxDepth')}
           </label>
-          <div className="flex items-center gap-2">
-            <input
-              id="agent-max-depth"
-              className="input w-24"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={20}
-              value={depth}
-              onChange={(e) => setDepth(e.target.value)}
-            />
-            <button
-              type="button"
-              className="btn-ghost px-4 py-1.5 text-xs disabled:opacity-40"
-              disabled={!tree || !depthValid || busy || depthNum === tree.maxDepth}
-              onClick={() => void run(() => adminApi.setAgentMaxDepth(depthNum), t('admin.invite.tree.saved'))}
-            >
-              {t('admin.invite.tree.save')}
-            </button>
-          </div>
+          <DepthEditor
+            tree={tree}
+            busy={busy}
+            onSave={(n) => void run(() => adminApi.setAgentMaxDepth(n), t('admin.invite.tree.saved'))}
+          />
           <p className="mt-1.5 max-w-sm text-xs leading-snug text-neutral-500">{t('admin.invite.tree.maxDepthHint')}</p>
         </div>
         <button
@@ -383,6 +362,39 @@ export default function AgentsPanel() {
           onCancel={() => setRevoking(null)}
         />
       )}
+    </div>
+  )
+}
+
+// 最大层级输入框。草稿留在这里，打字不重画整棵代理树；树一换（加载、任何写操作成功）就回到已存的值。
+// The max-depth box. Its draft lives here so typing never re-renders the agent tree; a new tree
+// (load or any successful write) resets it to the saved value.
+function DepthEditor({ tree, busy, onSave }: { tree: AdminAgentTree | null; busy: boolean; onSave: (n: number) => void }) {
+  const { t } = useTranslation()
+  const [depth, setDepth] = useState('')
+  useEffect(() => { if (tree) setDepth(String(tree.maxDepth)) }, [tree])
+  const depthNum = Number(depth)
+  const depthValid = Number.isInteger(depthNum) && depthNum >= 1 && depthNum <= 20
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        id="agent-max-depth"
+        className="input w-24"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={20}
+        value={depth}
+        onChange={(e) => setDepth(e.target.value)}
+      />
+      <button
+        type="button"
+        className="btn-ghost px-4 py-1.5 text-xs disabled:opacity-40"
+        disabled={!tree || !depthValid || busy || depthNum === tree.maxDepth}
+        onClick={() => onSave(depthNum)}
+      >
+        {t('admin.invite.tree.save')}
+      </button>
     </div>
   )
 }

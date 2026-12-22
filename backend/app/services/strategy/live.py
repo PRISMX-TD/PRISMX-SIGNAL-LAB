@@ -22,6 +22,7 @@ after the commit — the old code committed twice per strategy with the push
 sandwiched between, so a failed push left the stored signal and the sent
 notification out of step.
 """
+import asyncio
 import json
 import logging
 from datetime import datetime, timedelta, timezone
@@ -357,10 +358,21 @@ def _evaluate_sync(symbol: str, interval: str, new_ts: list[int] | None = None) 
     return pushes
 
 
+# 推送同时进行的用户数上限。每条推送要短暂借一条数据库连接（查偏好与订阅），别开大。
+# Users notified at once. Each notification briefly borrows a DB connection, so keep it small.
+_PUSH_CONCURRENCY = 4
+
+
 async def evaluate_new_candle(
     symbol: str, interval: str, new_ts: list[int] | None = None
-) -> None:
-    """某 (品种, 周期) 刚有 K 线收盘时调用。
+) -> list[tuple]:
+    """某 (品种, 周期) 刚有 K 线收盘时调用。评估与提交在返回前做完；返回待推送列表，交给
+    deliver_pushes（喂价接口在回复 EA 之后再发，不让 EA 陪着等）。
+
+    评估刻意**不**挪到回复之后：已落库的 K 线再收到一次也不算「新收盘」，而「已落库、未评估」
+    没有任何持久标记，进程这时重启就会永久漏判。/ Evaluation deliberately stays before the reply:
+    a stored bar never counts as new again and nothing durable marks "stored but not evaluated",
+    so a restart in between would lose it. Returns the pushes for deliver_pushes to send afterwards.
 
     `new_ts` 是本批真正新写入库的那些 bar 时间戳（persist_closed_bars 的返回值）。
     判定会对其中每一根各跑一次；开仓仍只在最新那根上判。省略则退回"只判最新一根"。
@@ -378,17 +390,34 @@ async def evaluate_new_candle(
     """
     from starlette.concurrency import run_in_threadpool
 
-    pushes = await run_in_threadpool(_evaluate_sync, symbol, interval, new_ts)
+    return await run_in_threadpool(_evaluate_sync, symbol, interval, new_ts)
 
-    # 推送在提交之后：推送失败不该回滚已落库的信号（用户仍能在列表里看到它）。
-    # Pushes come after the commit: a failed push must not roll back a stored
-    # signal — the user can still see it in their list.
-    for user_id, payload, title, body in pushes:
-        try:
-            await manager.push_to_client(user_id, payload)
-        except Exception:
-            logger.exception("evaluate_new_candle: websocket push failed for user %s", user_id)
-        try:
-            await dispatch_event_push_async(user_id, EVENT_STRATEGY_SIGNAL, title, body)
-        except Exception:
-            logger.exception("evaluate_new_candle: notification push failed for user %s", user_id)
+
+async def deliver_pushes(pushes: list[tuple]) -> None:
+    """发送 evaluate_new_candle 返回的推送：不同用户并行（有上限），同一用户按原顺序。
+
+    推送在提交之后：推送失败不该回滚已落库的信号（用户仍能在列表里看到它）；一个人的推送
+    失败或很慢，也不影响别人。
+
+    Send the pushes from evaluate_new_candle: users in parallel (bounded), each user's own pushes
+    in order. This runs after the commit, so a failed push never rolls back a stored signal, and
+    one slow or failing user doesn't hold up the others.
+    """
+    by_user: dict[str, list[tuple]] = {}
+    for item in pushes:
+        by_user.setdefault(item[0], []).append(item)
+    slots = asyncio.Semaphore(_PUSH_CONCURRENCY)
+
+    async def _deliver_to_user(items: list[tuple]) -> None:
+        async with slots:
+            for user_id, payload, title, body in items:
+                try:
+                    await manager.push_to_client(user_id, payload)
+                except Exception:
+                    logger.exception("deliver_pushes: websocket push failed for user %s", user_id)
+                try:
+                    await dispatch_event_push_async(user_id, EVENT_STRATEGY_SIGNAL, title, body)
+                except Exception:
+                    logger.exception("deliver_pushes: notification push failed for user %s", user_id)
+
+    await asyncio.gather(*(_deliver_to_user(items) for items in by_user.values()))

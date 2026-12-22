@@ -7,7 +7,7 @@
 // 2.0 trade page "History": net P/L for 7 / 30 / 90 days with a running curve (max drawdown shaded) and six
 // stats, P/L by symbol (click to filter), and every trade grouped by close day with MT5 detail, legs and share.
 // Same data as before (utils/useClosedTrades, paged per account); older pages load until the range is covered.
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -335,7 +335,7 @@ export default function History2({ trades, hasMore, loadingMore, onLoadMore, onS
           {groups.map((g) => {
             const sum = g.rows.reduce((acc, r) => acc + r.net, 0)
             return (
-              <section key={g.day} className="dsh-hs-day">
+              <section key={g.day} className="dsh-hs-day" style={{ '--n': g.rows.length } as CSSProperties}>
                 <header className="dsh-hs-dh"><b>{dayName(g.day)}</b><span>{t('tr2.h.dayCount', { n: g.rows.length })}</span><b className={cls('num', toneOf(sum))}>{fmtMoney(sum, true)}</b></header>
                 <ul>
                   {g.rows.map((r) => <TradeRow key={r.key} r={r} open={open === r.key} onToggle={() => setOpen((x) => (x === r.key ? null : r.key))} onShare={onShare} />)}

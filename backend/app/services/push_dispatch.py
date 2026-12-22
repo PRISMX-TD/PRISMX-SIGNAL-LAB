@@ -9,6 +9,7 @@ dispatch_push_async), never directly on the event loop.
 """
 import json
 import logging
+import queue
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -859,6 +860,14 @@ def _send_one(
 _SEND_CONCURRENCY = 16
 
 
+# 常驻发送线程池：以前每次派发都新开、用完拆掉一批线程，线程里的 HTTPS 会话
+# （_webpush_session）跟着作废，每次都要重新握手。线程按需创建，全进程共用。
+# Resident sender pool: a pool per dispatch threw away its threads and with them the per-thread
+# HTTPS sessions, so every dispatch re-did the TLS handshakes. Threads start on demand.
+_SEND_POOL_WORKERS = 32
+_send_pool = ThreadPoolExecutor(max_workers=_SEND_POOL_WORKERS, thread_name_prefix="push-send")
+
+
 @dataclass(frozen=True)
 class _SubRef:
     """一条订阅的只读快照：会话关掉之后发送阶段只读这几个字段，不再碰 ORM 对象。
@@ -906,9 +915,30 @@ def _send_all(subs, payload: str, pem: str, vapid_claims: dict, headers: dict) -
         return []
     if len(subs) == 1:
         return [_send_guarded(subs[0], payload, pem, vapid_claims, headers)]
-    workers = min(_SEND_CONCURRENCY, len(subs))
-    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="push-send") as pool:
-        return list(pool.map(lambda sub: _send_guarded(sub, payload, pem, vapid_claims, headers), subs))
+    # 调用线程自己也参与发送，池里的线程只是帮手：几百人的公告把池子占满时，别的派发照样能
+    # 自己往前走，不会排在它后面。每条订阅只会被取走一次，不会重复发。
+    # The calling thread sends too and pool threads merely help, so a dispatch still progresses
+    # while a large announcement occupies the pool. Each index is taken once: no double sends.
+    results: list[tuple[bool, bool]] = [(False, False)] * len(subs)
+    todo: queue.SimpleQueue[int] = queue.SimpleQueue()
+    for i in range(len(subs)):
+        todo.put(i)
+
+    def _drain() -> None:
+        while True:
+            try:
+                i = todo.get_nowait()
+            except queue.Empty:
+                return
+            results[i] = _send_guarded(subs[i], payload, pem, vapid_claims, headers)
+
+    helpers = [_send_pool.submit(_drain) for _ in range(min(_SEND_CONCURRENCY, len(subs)) - 1)]
+    _drain()
+    for f in helpers:
+        # 没排上的直接取消；已在跑的等它发完手上那条。/ Drop unstarted helpers, wait for running ones.
+        if not f.cancel():
+            f.result()
+    return results
 
 
 def _prune_subscriptions(sub_ids: list[str]) -> None:

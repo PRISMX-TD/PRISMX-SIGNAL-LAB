@@ -19,7 +19,7 @@
 // components/strategies/ — they used to be crammed into this file's 1321 lines,
 // which adding a condition editor plus cost/out-of-sample views would have made
 // unmanageable.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../store/auth'
@@ -58,6 +58,7 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { appTitle } from '../utils/routeTitle'
 import { TEMPLATE_LABEL_KEYS } from '../utils/strategyTemplates'
 import Toast from '../components/Toast'
+import { nextExpiryIn } from './strategyExpiry'
 import MsManual from '../components/ms2/MsManual'
 import { msActive, useManualStrategies } from '../utils/manualStrategies'
 import { useToastState } from '../utils/useToastState'
@@ -202,6 +203,17 @@ function cloneEnvelope(payload: ConditionPayload): ConditionPayload {
   return JSON.parse(JSON.stringify(payload)) as ConditionPayload
 }
 
+// 每秒走一次的时钟只推信号列表（到期实时置灰），不再带着整页重画
+// The 1s clock drives only the signal list (live grey-out on expiry), not the whole page
+function ClockedSignals(props: Omit<ComponentProps<typeof StratSignals>, 'now'>) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return <StratSignals {...props} now={now} />
+}
+
 export default function StrategiesPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -278,9 +290,6 @@ export default function StrategiesPage() {
   const [orderTarget, setOrderTarget] = useState<StrategySignal | null>(null)
   const [clearingSignals, setClearingSignals] = useState(false)
   const [confirmClearSignals, setConfirmClearSignals] = useState(false)
-  // 每秒走一次的时钟，驱动信号 TTL 到期时的实时置灰。
-  // A 1s clock driving live grey-out when a signal's TTL expires.
-  const [now, setNow] = useState(() => Date.now())
 
   useBackToClose(draft != null, () => setDraft(null))
   // 预设弹窗不在这里挂：它的底层 GlassPop 自己挂了返回键，两处都挂会压两条历史、返回一次关不掉
@@ -421,10 +430,15 @@ export default function StrategiesPage() {
     // 45s poll. Only a change in count needs a refetch.
   }, [strategies.length])
 
+  // 策略卡上的「刚触发」到时间要自己消失：只在下一条信号到期那一刻重画一次
+  // The cards' "just fired" mark must clear by itself: re-render once, when the next signal expires
+  const [expiryTick, setExpiryTick] = useState(0)
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
+    const wait = nextExpiryIn(signals.map((x) => x.createdAt), Date.now())
+    if (wait == null) return
+    const timer = window.setTimeout(() => setExpiryTick((n) => n + 1), wait)
+    return () => window.clearTimeout(timer)
+  }, [signals, expiryTick])
 
   // 我的策略信号轮询：前台才轮询，回前台立即刷（2 秒去重）；WS 在线 3 分钟兜底、断线 45 秒
   // （与胜率卡同一节奏，见 winratePollMs）。
@@ -736,13 +750,12 @@ export default function StrategiesPage() {
             </div>
           )}
 
-          <StratSignals
+          <ClockedSignals
             signals={signals}
             loaded={signalsLoaded}
             error={signalsError}
             strategies={strategies}
             nameOf={(s) => s.name?.trim() || fallbackNameOf(s)}
-            now={now}
             onOrder={setOrderTarget}
             onClear={() => setConfirmClearSignals(true)}
             onRetry={() => { void load() }}

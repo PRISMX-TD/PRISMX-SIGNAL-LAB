@@ -11,12 +11,13 @@
 // card on top and the detail in a centred dialog; phones show one day at a time and swipe between days.
 // Data, refresh and filters are the user-mode EconCalendarPanel's: same endpoint, same auto refresh,
 // impact levels remembered locally, the weekend jump to next week, and ?day= / ?focus= from the dashboard.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode, type TouchEvent } from 'react'
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode, type TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { econApi } from '../../api/client'
 import type { EconGroup } from '../../api/econTypes'
+import type { Position } from '../../api/types'
 import { displaySymbol, localizeApiError } from '../../api/utils'
 import { LOCALE_TAG, currentLang } from '../../i18n'
 import { usePositions } from '../../store/live'
@@ -105,7 +106,25 @@ function Month({ week, onPick, loc, pop, close }: { week: Date; onPick: (w: Date
 
 /* ───────── 页面 / the page ───────── */
 
+// 持仓约 0.3 秒跳一次，只让详情里那几行盈亏跟着走；日历主体只认「持有哪些品种」这个字符串，它变了才重画。
+// Positions tick about every 0.3 s and only the detail's P/L rows follow them; the calendar body takes just the
+// string of held symbols and re-renders when that changes.
+const HeldPositions = createContext<Position[]>([])
+
 export default function Calendar2() {
+  const positions = useLivePositions(usePositions())
+  const posKey = positions.map((p) => displaySymbol(p.symbol).toUpperCase()).join(',')
+  return <HeldPositions.Provider value={positions}><CalendarBody posKey={posKey} /></HeldPositions.Provider>
+}
+
+function HeldDetail(props: Omit<ComponentProps<typeof CalDetail>, 'mine'>) {
+  const positions = useContext(HeldPositions)
+  const ccy = props.g.currency?.toUpperCase()
+  const mine = ccy ? positions.filter((p) => displaySymbol(p.symbol).toUpperCase().includes(ccy)) : []
+  return <CalDetail {...props} mine={mine} />
+}
+
+const CalendarBody = memo(function CalendarBody({ posKey }: { posKey: string }) {
   const { t, i18n } = useTranslation()
   const zh = i18n.language.startsWith('zh')
   const loc = LOCALE_TAG[currentLang()]
@@ -211,10 +230,7 @@ export default function Calendar2() {
   }, [ready, loaded, items, week, setWeek])
 
   // 和持仓有关：货币出现在持仓品种名里（XAUUSD 跟 USD 有关）/ related to a position: the currency appears in its symbol
-  const positions = useLivePositions(usePositions())
-  const posKey = positions.map((p) => displaySymbol(p.symbol).toUpperCase()).join(',')
   const hasPos = useCallback((ccy: string | null) => !!ccy && posKey.split(',').some((s) => s && s.includes(ccy.toUpperCase())), [posKey])
-  const mineOf = (g: EconGroup) => (g.currency ? positions.filter((p) => displaySymbol(p.symbol).toUpperCase().includes(g.currency!.toUpperCase())) : [])
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => ymd(addDays(week, i))), [week])
   const today = ymd(new Date(now))
@@ -578,7 +594,7 @@ export default function Calendar2() {
   const selEnt = selKey ? byKey.get(selKey) : null
   const detailOf = (g: EconGroup, inDlg: boolean, close?: ReactNode) => {
     const rows = byKey.get(g.key)?.rows ?? rowsOf(g, zh)
-    return <CalDetail g={g} rows={rows} state={stateOf(g, now)} now={now} zh={zh} when={when(g)} title={titleOf(g, rows)} mine={mineOf(g)} inDlg={inDlg} close={close} fresh={fresh.has(g.key)} />
+    return <HeldDetail g={g} rows={rows} state={stateOf(g, now)} now={now} zh={zh} when={when(g)} title={titleOf(g, rows)} inDlg={inDlg} close={close} fresh={fresh.has(g.key)} />
   }
   const dlgG = dlg ? (byKey.get(dlg.key)?.g ?? items.find((g) => g.key === dlg.key) ?? null) : null
 
@@ -588,14 +604,16 @@ export default function Calendar2() {
   const [detMore, setDetMore] = useState(false)
   const stick = () => { const el = detRef.current; if (el) setDetMore(el.scrollHeight - el.clientHeight - el.scrollTop > 12) }
   useEffect(() => { const el = detRef.current; if (el) el.scrollTop = 0; stick() }, [selKey, detNew])
+  // 右栏出现、或换了一组（内层是新节点）才重新挂 / re-attach only when the column appears or its inner node is replaced
+  const hasDet = wide && loaded && wk.list.length > 0 && !!selEnt
   useEffect(() => {
     const el = detRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
+    if (!hasDet || !el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(stick)
     ro.observe(el)
     if (el.firstElementChild) ro.observe(el.firstElementChild)
     return () => ro.disconnect()
-  })
+  }, [hasDet, selKey, detNew])
 
   const nc = nextCard
   const ncRows = nc ? rowsOf(nc, zh) : []
@@ -693,7 +711,7 @@ export default function Calendar2() {
         <div key={listNew} ref={listRef} className={`dsh-fc-list${listNew ? ' dsh-new' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {listBody}
         </div>
-        {wide && loaded && wk.list.length > 0 && selEnt && (
+        {hasDet && selEnt && (
           <aside ref={detRef} className={`dsh-tile dsh-fc-det${detMore ? ' dsh-more' : ''}`} aria-label={t('inf2.cal.detAria')} onScroll={stick}>
             <div key={`${selKey}:${detNew}`} className="dsh-fc-detin">{detailOf(selEnt.g, false)}</div>
           </aside>
@@ -710,4 +728,4 @@ export default function Calendar2() {
       </Dlg>
     </div>
   )
-}
+})

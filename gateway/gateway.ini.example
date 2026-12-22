@@ -83,7 +83,9 @@ http_max_concurrent = 256
 # 走它们,不再挡住下单。0 = 不开。券商须允许同一 manager 账号多处同时登录。
 # 建议:在线用户多起来(读通道常回 503 read_busy、/health 的 readBusyCount 一直涨)时
 # 改成 4(上限 8;Make Capital 2026-09-24 实测允许多处登录)。改完重启,看 /health 的
-# readChannelsConnected 是否等于这里的值。网关自带批量读接口后(/health batchSupported=true)
+# readChannelsConnected 是否等于这里的值。helper_channel 开着(默认)时最后一条留给交易
+# 路径,周期查询实际只有 N-1 条可用:2 → 1 条,4 → 3 条。总登录数 = N + 1(交易连接)
+# + 备用网关,调大前先向券商确认允许的同时登录数,并避开交易时段重启。网关自带批量读接口后(/health batchSupported=true)
 # 通常用不到 4,先看 readBusyCount 再决定。
 read_channels = 2
 

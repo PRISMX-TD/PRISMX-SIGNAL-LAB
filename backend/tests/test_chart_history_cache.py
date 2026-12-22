@@ -43,7 +43,7 @@ def _selects(db):
 def _hist(db, u, **kw):
     kw.setdefault("limit", 50)
     kw.setdefault("before", None)
-    return chart.chart_history(_request(), symbol="btcusd", interval="60", db=db, user=u, **kw)
+    return chart.chart_history(_request(), symbol="btcusd", interval="60", db=db, user_id=u.id, **kw)
 
 
 def test_first_page_selects_six_columns_and_is_cached(db_session):
@@ -117,7 +117,7 @@ def test_history_is_rate_limited_per_user(db_session):
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.include_router(chart.router)
     app.dependency_overrides[deps.get_db] = lambda: db_session
-    app.dependency_overrides[deps.get_current_user] = lambda: u
+    app.dependency_overrides[deps.get_current_user_id_light] = lambda: u.id
     c = TestClient(app)
     token = create_access_token(u.id)
     h = {"Authorization": f"Bearer {token}"}

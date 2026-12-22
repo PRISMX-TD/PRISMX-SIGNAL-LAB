@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState, useTransi
 import { createBrowserHistory, type BrowserHistory } from '@remix-run/router'
 import { Router } from 'react-router-dom'
 import { useDelayedFlag } from '../utils/useDelayedFlag'
-import LQ from '../lib/liquid/liquid.js'
+import { isSameEntry } from './navEntry'
 
 // BrowserRouter 的等价物，多做一件事：把「路由切换还没完成」暴露出来。
 //
@@ -43,29 +43,19 @@ export function NavPendingRouter({ children }: { children: ReactNode }) {
   const [state, setState] = useState({ action: history.action, location: history.location })
   const [isPending, startTransition] = useTransition()
   const [target, setTarget] = useState(history.location.pathname)
+  // 最近一次要去的那条记录（可能还没渲染完）/ the entry last headed to, rendered or not
+  const latest = useRef(history.location)
   useLayoutEffect(
     () => history.listen(({ action, location }) => {
+      if (isSameEntry(action, location, latest.current)) return   // 只是关了弹窗 / a popup closed, nothing more
+      latest.current = location
       setTarget(location.pathname)
-      // 先让导航的玻璃选中块飞到位、旧内容淡出，再开始渲染新页面（2026-12-22）。
-      // 选中块是 JS 弹簧动画，新页面的渲染是主线程上的一大块活，两件同时做选中块就会停在半路——
-      // 这就是点导航「卡一下」的感觉。等它落地（最多 380ms），没有在飞的就等两帧。
-      // Let the nav's glass lens land and the old page fade first, then render the next page.
-      // The lens is a JS spring; rendering the page is a big main-thread job, and doing both at once
-      // froze the lens mid-flight (the hitch). Wait for it to land (380ms max), else two frames.
-      // 页面在后台时 rAF 不跑，用定时器兜底 / rAF stalls in a hidden page, so a timer backs it up
-      let done = false
-      const go = () => { if (done) return; done = true; startTransition(() => setState({ action, location })) }
-      const t0 = performance.now()
-      let frames = 0
-      const wait = () => {
-        if (done) return
-        frames++
-        const flying = (LQ as { flying?: () => boolean }).flying?.() ?? false
-        if (frames >= 2 && (!flying || performance.now() - t0 > 380)) go()
-        else requestAnimationFrame(wait)
-      }
-      requestAnimationFrame(wait)
-      window.setTimeout(go, 420)
+      // 点下去就开始渲染，不再等导航选中块落地（2026-12-22）：选中块改由浏览器合成层播，主线程忙也不会停在半路
+      // （见 liquid.js 的 launch）。连点几下时 React 自己丢掉没渲染完的旧页面，只留最后一次。
+      // Render right away instead of waiting for the nav lens to land: the lens now plays on the compositor and no
+      // longer freezes while the page renders (see launch in liquid.js). On rapid taps React drops the unfinished
+      // transition and keeps only the last one.
+      startTransition(() => setState({ action, location }))
     }),
     [history],
   )

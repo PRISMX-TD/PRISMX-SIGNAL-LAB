@@ -38,34 +38,32 @@
 // allow-list too, so they stay editable and go into the patch when locked. Links / funnel
 // / preview / integrity live in competition/CompetitionPromoSection, the pre-settle check
 // in competition/SettleModal; the featured star writes gamification featuredCompetitionId.
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { adminApi } from '../../api/client'
-import { fmtDate, fmtMoney, localizeApiError, fmtScorePct, parseTime } from '../../api/utils'
+import { adminApi, isAbortError } from '../../api/client'
+import { fmtDate, localizeApiError, parseTime } from '../../api/utils'
 import { SkeletonLine } from '../Skeleton'
-import Select from '../Select'
-import Switch from '../Switch'
 import ConfirmModal from '../ConfirmModal'
 import { useToast } from '../../utils/useToast'
 import CompetitionPromoSection from './competition/CompetitionPromoSection'
 import SettleModal from './competition/SettleModal'
-import { formPromoIssues, openAccountUrlValue } from './competition/promoLogic'
+import CompetitionForm, { type FormSeed } from './competition/CompetitionForm'
+import {
+  LiveBoardTable, PARTICIPANTS_PAGE, ParticipantsPager, ParticipantsTable, ParticipantsToolbar,
+  type ParticipantActions, type ParticipantFilter,
+} from './competition/CompetitionParticipants'
+import { EMPTY_DRAFT, toFormDraft } from './competition/formDraft'
 import type {
   CompetitionAdminRow,
-  CompetitionEnrollment,
-  CompetitionMetric,
-  CompetitionPatch,
   CompetitionStatus,
-  CompetitionTrack,
   GamificationSettings,
   LeaderboardPayload,
   ParticipantAdminRow,
 } from '../../api/types'
-import Copyable from '../Copyable'
 
-const TRACKS: CompetitionTrack[] = ['real', 'demo']
-const METRICS: CompetitionMetric[] = ['return_pct', 'win_rate']
-const ENROLLMENTS: CompetitionEnrollment[] = ['signup', 'auto']
+const NO_FILTER: ParticipantFilter = { q: '', status: '' }
+
+export { isoToLocalInput, localInputToIso } from './competition/formDraft'
 
 // 状态只进不退：draft→upcoming→running→ended，与后端 _ADVANCE 逐字对应；
 // ended 之后走 settle 端点，这里没有它的下一步。upcoming→running 不给按钮：
@@ -102,129 +100,6 @@ const STATUS_TAG_CLASS: Record<CompetitionStatus, string> = {
   running: 'bg-up/15 text-up',
   ended: 'bg-neutral-500/15 text-neutral-400',
   settled: 'bg-blue-400/15 text-blue-300',
-}
-
-// datetime-local <input> 往返：读时把 ISO 转成输入框要的本地时间字符串，
-// 写时用 Date 解析输入框的本地时间字符串再转回 ISO——本地时区两头一致，
-// 提交给后端的是标准 UTC ISO。
-// datetime-local <input> round-trip: reading converts an ISO string to the
-// local-time string the input wants; writing parses that local-time string
-// back through Date into a UTC ISO string for the API. The local timezone
-// cancels out on both ends.
-// 后端给的是不带时区后缀的 naive UTC（如 2026-10-07T12:00:00），必须走 parseTime
-// 补 Z；裸 new Date 会按本地时间解析，每编辑保存一次就平移一个 UTC 偏移量。
-// The backend sends naive UTC without a zone suffix; parseTime appends Z. A bare
-// new Date would read it as local time and every edit+save would shift the
-// instant by the admin's UTC offset.
-export function isoToLocalInput(iso: string | null): string {
-  const d = parseTime(iso)
-  if (!d || Number.isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-export function localInputToIso(value: string): string | null {
-  if (!value) return null
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return null
-  return d.toISOString()
-}
-
-// 简介字数上限（后端 Text 列不限长，这只是防手滑的软上限）。
-// Description length cap (the backend Text column is unbounded; this is a soft guard).
-const DESC_MAX = 20000
-
-interface FormDraft {
-  name: string
-  description: string
-  metric: CompetitionMetric
-  enrollment: CompetitionEnrollment
-  regOpensAt: string
-  regClosesAt: string
-  startsAt: string
-  endsAt: string
-  prizeNote: string
-  track: CompetitionTrack
-  // 两个门槛在表单里是字符串（空串 = 跟随全局），提交时才转数字/null——
-  // 数字输入框清空后是 ''，不是 0，两者语义完全不同。
-  // Both gates are strings in the form (empty = follow the global settings) and
-  // only become numbers/null on submit: a cleared number input is '', not 0, and
-  // the two mean entirely different things.
-  minBaselineUsd: string
-  // 本金上限：空串 = 不设上限（全局没有上限，所以不是「跟随全局」）。
-  // Capital ceiling: empty = none (there is no global ceiling to follow).
-  maxBaselineUsd: string
-  minTrades: string
-  // 公开推广：开赛后仍可改 / public promotion: editable after draft
-  publicView: boolean
-  openAccountUrl: string
-}
-
-const EMPTY_DRAFT: FormDraft = {
-  name: '',
-  description: '',
-  metric: 'return_pct',
-  enrollment: 'signup',
-  regOpensAt: '',
-  regClosesAt: '',
-  startsAt: '',
-  endsAt: '',
-  prizeNote: '',
-  track: 'real',
-  minBaselineUsd: '',
-  maxBaselineUsd: '',
-  minTrades: '',
-  publicView: false,
-  openAccountUrl: '',
-}
-
-function toFormDraft(c: CompetitionAdminRow): FormDraft {
-  return {
-    name: c.name,
-    description: c.description ?? '',
-    metric: c.metric,
-    enrollment: c.enrollment,
-    regOpensAt: isoToLocalInput(c.regOpensAt),
-    regClosesAt: isoToLocalInput(c.regClosesAt),
-    startsAt: isoToLocalInput(c.startsAt),
-    endsAt: isoToLocalInput(c.endsAt),
-    prizeNote: c.prizeNote ?? '',
-    track: c.track,
-    minBaselineUsd: c.minBaselineUsd == null ? '' : String(c.minBaselineUsd),
-    maxBaselineUsd: c.maxBaselineUsd == null ? '' : String(c.maxBaselineUsd),
-    minTrades: c.minTrades == null ? '' : String(c.minTrades),
-    publicView: !!c.publicView,
-    openAccountUrl: c.openAccountUrl ?? '',
-  }
-}
-
-// 表单里的门槛 → 请求体：空串 = null（跟随全局），否则转数字。
-// A gate field → request body: empty means null (follow the global settings),
-// otherwise a number.
-function gateValue(raw: string): number | null {
-  const v = raw.trim()
-  return v === '' ? null : Number(v)
-}
-
-// 上下限组合的含义，给表单下方那行实时说明用；min > max 时返回 invalid，提交前拦下。
-// 只填下限时不出说明——那就是原来的「最低本金」，旁边的提示已经讲清楚了。
-// What the floor/ceiling pair means, for the live line under the fields; 'invalid'
-// when min > max, which also blocks submit. A floor alone gets no line — that's the
-// old minimum, already explained by the hint.
-type BaselineRange =
-  | { kind: 'none' }
-  | { kind: 'invalid' }
-  | { kind: 'exact'; usd: number }
-  | { kind: 'between'; min: number; max: number }
-  | { kind: 'maxOnly'; max: number }
-
-function baselineRange(minRaw: string, maxRaw: string): BaselineRange {
-  const min = gateValue(minRaw)
-  const max = gateValue(maxRaw)
-  if (max == null || !Number.isFinite(max)) return { kind: 'none' }
-  if (min == null || !Number.isFinite(min)) return { kind: 'maxOnly', max }
-  if (min > max) return { kind: 'invalid' }
-  return min === max ? { kind: 'exact', usd: max } : { kind: 'between', min, max }
 }
 
 export default function CompetitionsPanel() {
@@ -310,34 +185,41 @@ export default function CompetitionsPanel() {
   // ---- ② 创建/编辑表单 / create-edit form ----
   const [mode, setMode] = useState<'create' | 'edit'>('create')
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormDraft>(EMPTY_DRAFT)
-  const [saving, setSaving] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formSeed, setFormSeed] = useState<FormSeed>(() => ({ draft: EMPTY_DRAFT }))
+  // 请求回来时核对「现在编辑的还是不是那场」/ checked when a request returns: still editing that one?
+  const editingIdRef = useRef<string | null>(null)
+  editingIdRef.current = editingId
 
   const editingComp = editingId ? (comps.find((c) => c.id === editingId) ?? null) : null
-  // draft 之外锁定 metric/enrollment/startsAt/endsAt——只读展示原值，不塞进
-  // 表单控件里，呼应上面文件头「传但禁用」不成立的说明。
-  // Locked outside draft: metric/enrollment/startsAt/endsAt render read-only
-  // rather than as live form controls, matching the file-header note that
-  // "send but disable" isn't the right model here.
-  const fieldsLocked = mode === 'edit' && editingComp != null && editingComp.status !== 'draft'
-  // 锁定时 form.track / form.enrollment 就是这场比赛的原值，校验口径不变。
-  // When locked, form.track / enrollment hold the competition's own values.
-  const publicIssues = formPromoIssues(form)
-
-  function startCreate() {
+  const startCreate = useCallback(() => {
     setMode('create')
     setEditingId(null)
-    setForm(EMPTY_DRAFT)
-    setFormError(null)
-  }
+    setFormSeed({ draft: EMPTY_DRAFT })
+  }, [])
+
+  const onCreated = useCallback((created: CompetitionAdminRow) => {
+    setComps((prev) => [created, ...prev])
+    showToast('ok', t('admin.saved'))
+    startCreate()
+  }, [showToast, startCreate, t])
+
+  const onUpdated = useCallback((updated: CompetitionAdminRow) => {
+    setComps((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+    // 保存途中已换到另一场：不能把这场的内容填进那场的表单
+    // Switched competition mid-save: never fill the other one's form with this one's values
+    if (editingIdRef.current === updated.id) setFormSeed({ draft: toFormDraft(updated) })
+    showToast('ok', t('admin.saved'))
+  }, [showToast, t])
 
   function selectRow(comp: CompetitionAdminRow) {
+    if (comp.id !== selectedId) {
+      setPartFilter(NO_FILTER)
+      setPartPage(0)
+    }
     setSelectedId(comp.id)
     setEditingId(comp.id)
     setMode('edit')
-    setForm(toFormDraft(comp))
-    setFormError(null)
+    setFormSeed({ draft: toFormDraft(comp) })
   }
 
   // 删除：不可撤销，参赛行/基线/快照一并清掉，所以先 confirm 一次（文案里写明
@@ -360,107 +242,6 @@ export default function CompetitionsPanel() {
     }
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!form.name.trim()) return
-    if (baselineRange(form.minBaselineUsd, form.maxBaselineUsd).kind === 'invalid') {
-      setFormError(t('competition.admin.fields.rangeInvalid'))
-      return
-    }
-    if (publicIssues.length > 0) {
-      setFormError(publicIssues.map((i) => t(`admin.competitionPromo.issue.${i}`)).join('；'))
-      return
-    }
-    setSaving(true)
-    setFormError(null)
-    try {
-      if (mode === 'create') {
-        const startsIso = localInputToIso(form.startsAt)
-        const endsIso = localInputToIso(form.endsAt)
-        if (!startsIso || !endsIso) {
-          setFormError(t('common.error'))
-          return
-        }
-        const created = await adminApi.createCompetition({
-          name: form.name.trim(),
-          description: form.description.trim() || null,
-          metric: form.metric,
-          enrollment: form.enrollment,
-          regOpensAt: form.enrollment === 'signup' ? localInputToIso(form.regOpensAt) : null,
-          regClosesAt: form.enrollment === 'signup' ? localInputToIso(form.regClosesAt) : null,
-          startsAt: startsIso,
-          endsAt: endsIso,
-          prizeNote: form.prizeNote.trim() || null,
-          track: form.track,
-          minBaselineUsd: gateValue(form.minBaselineUsd),
-          maxBaselineUsd: gateValue(form.maxBaselineUsd),
-          minTrades: gateValue(form.minTrades),
-          publicView: form.publicView,
-          openAccountUrl: openAccountUrlValue(form.openAccountUrl),
-        })
-        setComps((prev) => [created, ...prev])
-        showToast('ok', t('admin.saved'))
-        startCreate()
-      } else if (editingId && editingComp) {
-        let patch: CompetitionPatch
-        if (editingComp.status === 'draft') {
-          const startsIso = localInputToIso(form.startsAt)
-          const endsIso = localInputToIso(form.endsAt)
-          if (!startsIso || !endsIso) {
-            setFormError(t('common.error'))
-            return
-          }
-          patch = {
-            name: form.name.trim(),
-            description: form.description.trim() || null,
-            metric: form.metric,
-            enrollment: form.enrollment,
-            regOpensAt: form.enrollment === 'signup' ? localInputToIso(form.regOpensAt) : null,
-            regClosesAt: form.enrollment === 'signup' ? localInputToIso(form.regClosesAt) : null,
-            startsAt: startsIso,
-            endsAt: endsIso,
-            prizeNote: form.prizeNote.trim() || null,
-            track: form.track,
-            minBaselineUsd: gateValue(form.minBaselineUsd),
-            maxBaselineUsd: gateValue(form.maxBaselineUsd),
-            minTrades: gateValue(form.minTrades),
-            publicView: form.publicView,
-            openAccountUrl: openAccountUrlValue(form.openAccountUrl),
-          }
-        } else {
-          // 非 draft：patch 对象里绝不出现 metric/enrollment/startsAt/endsAt 的
-          // 键，哪怕值没变——后端按键存在与否判 400，见文件头注释。publicView /
-          // openAccountUrl 在白名单里，照常带上。
-          // Non-draft: the patch object never carries the
-          // metric/enrollment/startsAt/endsAt keys at all, even unchanged —
-          // the backend 400s on key presence, see the file header. publicView /
-          // openAccountUrl are allow-listed and always sent.
-          patch = {
-            name: form.name.trim(),
-            description: form.description.trim() || null,
-            prizeNote: form.prizeNote.trim() || null,
-            publicView: form.publicView,
-            openAccountUrl: openAccountUrlValue(form.openAccountUrl),
-            ...(editingComp.enrollment === 'signup'
-              ? {
-                  regOpensAt: localInputToIso(form.regOpensAt),
-                  regClosesAt: localInputToIso(form.regClosesAt),
-                }
-              : {}),
-          }
-        }
-        const updated = await adminApi.updateCompetition(editingId, patch)
-        setComps((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
-        setForm(toFormDraft(updated))
-        showToast('ok', t('admin.saved'))
-      }
-    } catch (err) {
-      setFormError(err instanceof Error ? localizeApiError(err.message) : t('admin.saveError'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
   async function advance(comp: CompetitionAdminRow) {
     const next = NEXT_STATUS[comp.status]
     if (!next) return
@@ -468,7 +249,7 @@ export default function CompetitionsPanel() {
     try {
       const updated = await adminApi.updateCompetition(comp.id, { status: next })
       setComps((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
-      if (editingId === comp.id) setForm(toFormDraft(updated))
+      if (editingIdRef.current === comp.id) setFormSeed({ draft: toFormDraft(updated), keepError: true })
       showToast(
         'ok',
         updated.autoEnrolled != null
@@ -515,7 +296,8 @@ export default function CompetitionsPanel() {
       setComps((prev) => prev.map((c) => (c.id === comp.id ? { ...c, status: 'settled' } : c)))
       showToast('ok', t('competition.admin.settleResult', { n: result.ranked }))
       if (selectedId === comp.id) {
-        loadParticipants(comp.id)
+        // 终审途中可能翻过页或换过筛选，按最新的那份重拉 / page or filter may have changed meanwhile; reload the current view
+        void latest.current.loadParticipants(comp.id)
         loadBoard(comp.id)
       }
     } catch (err) {
@@ -527,27 +309,55 @@ export default function CompetitionsPanel() {
 
   // ---- ③ 选中比赛：参赛者表 + 实时榜预览 / selected: participants + board ----
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // 换比赛后，上一场迟到的名单 / 榜单不能盖上来 / a late reply for the previous competition must not land on this one
+  const selectedIdRef = useRef<string | null>(null)
+  selectedIdRef.current = selectedId
   const selectedComp = selectedId ? (comps.find((c) => c.id === selectedId) ?? null) : null
 
   const [participants, setParticipants] = useState<ParticipantAdminRow[]>([])
+  const [partFilter, setPartFilter] = useState<ParticipantFilter>(NO_FILTER)
+  const [partPage, setPartPage] = useState(0)
+  const [partTotal, setPartTotal] = useState(0)
   const [participantsLoading, setParticipantsLoading] = useState(false)
   const [participantsError, setParticipantsError] = useState<string | null>(null)
-  const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({})
+  const reasonDrafts = useRef<Record<string, string>>({})
   const [savingParticipantId, setSavingParticipantId] = useState<string | null>(null)
 
   const [board, setBoard] = useState<LeaderboardPayload | null>(null)
   const [boardLoading, setBoardLoading] = useState(false)
   const [boardError, setBoardError] = useState<string | null>(null)
 
+  // 每次加载中止上一次：换比赛、翻页、换筛选时，迟到的旧结果不能盖上来
+  // Each load aborts the previous one, so a late reply never overwrites a newer competition, page or filter
+  const partCtrl = useRef<AbortController | null>(null)
+  useEffect(() => () => partCtrl.current?.abort(), [])
   const loadParticipants = async (id: string) => {
+    partCtrl.current?.abort()
+    const ctrl = new AbortController()
+    partCtrl.current = ctrl
     setParticipantsLoading(true)
     setParticipantsError(null)
     try {
-      setParticipants(await adminApi.competitionParticipants(id))
+      const res = await adminApi.competitionParticipantsPage(id, {
+        limit: PARTICIPANTS_PAGE,
+        offset: partPage * PARTICIPANTS_PAGE,
+        q: partFilter.q || undefined,
+        status: partFilter.status || undefined,
+      }, ctrl.signal)
+      if (partCtrl.current !== ctrl) return
+      setPartTotal(res.total)
+      // 这一页空了（人数变少）：退回有数据的最后一页 / the page emptied out: step back to the last one with rows
+      if (res.items.length === 0 && partPage > 0) {
+        setPartPage(Math.min(partPage - 1, Math.max(0, Math.ceil(res.total / PARTICIPANTS_PAGE) - 1)))
+        return
+      }
+      setParticipants(res.items)
     } catch (err) {
-      setParticipantsError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
+      if (partCtrl.current === ctrl && !(ctrl.signal.aborted && isAbortError(err))) {
+        setParticipantsError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
+      }
     } finally {
-      setParticipantsLoading(false)
+      if (partCtrl.current === ctrl) setParticipantsLoading(false)
     }
   }
 
@@ -555,22 +365,31 @@ export default function CompetitionsPanel() {
     setBoardLoading(true)
     setBoardError(null)
     try {
-      setBoard(await adminApi.competitionBoard(id))
+      const next = await adminApi.competitionBoard(id)
+      if (selectedIdRef.current === id) setBoard(next)
     } catch (err) {
+      if (selectedIdRef.current !== id) return
       setBoardError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
       setBoard(null)
     } finally {
-      setBoardLoading(false)
+      if (selectedIdRef.current === id) setBoardLoading(false)
     }
   }
 
   useEffect(() => {
     if (!selectedId) {
+      partCtrl.current?.abort()
       setParticipants([])
+      return
+    }
+    void loadParticipants(selectedId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, partFilter, partPage])
+  useEffect(() => {
+    if (!selectedId) {
       setBoard(null)
       return
     }
-    loadParticipants(selectedId)
     loadBoard(selectedId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
@@ -579,13 +398,13 @@ export default function CompetitionsPanel() {
     if (!selectedId) return
     setSavingParticipantId(p.id)
     try {
-      const reason = (reasonDrafts[p.id] ?? '').trim() || null
+      const reason = (reasonDrafts.current[p.id] ?? '').trim() || null
       const updated = await adminApi.updateParticipant(selectedId, p.id, {
         disqualified: true,
         disqualifyReason: reason,
       })
+      reasonDrafts.current[p.id] = ''
       setParticipants((prev) => prev.map((x) => (x.id === p.id ? { ...x, ...updated } : x)))
-      setReasonDrafts((prev) => ({ ...prev, [p.id]: '' }))
     } catch (err) {
       showToast('err', err instanceof Error ? localizeApiError(err.message) : t('admin.saveError'))
     } finally {
@@ -625,6 +444,15 @@ export default function CompetitionsPanel() {
       setSavingParticipantId(null)
     }
   }
+
+  // 给 memo 的行一组不变的回调，内部总是调用最新的那几个函数 / stable callbacks for the memoised rows, always calling the latest closures
+  const latest = useRef({ disqualify, restore, toggleNameHidden, loadParticipants })
+  latest.current = { disqualify, restore, toggleNameHidden, loadParticipants }
+  const participantActions = useMemo<ParticipantActions>(() => ({
+    disqualify: (p) => void latest.current.disqualify(p),
+    restore: (p) => void latest.current.restore(p),
+    toggleNameHidden: (p) => void latest.current.toggleNameHidden(p),
+  }), [])
 
   return (
     <div className="space-y-5">
@@ -825,261 +653,16 @@ export default function CompetitionsPanel() {
         )}
       </div>
 
-      {/* ② 创建/编辑表单 / create-edit form */}
-      <div className="glass p-5">
-        <h3 className="font-display text-lg font-semibold text-neutral-100">
-          {mode === 'create' ? t('competition.admin.create') : t('competition.admin.edit')}
-        </h3>
-        {fieldsLocked && <p className="mt-1 text-xs text-neutral-500">{t('competition.admin.lockedHint')}</p>}
-        <form onSubmit={handleSubmit} className="mt-3 space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label className="label">{t('competition.admin.fields.name')}</label>
-              <input
-                className="input"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                maxLength={200}
-                required
-              />
-            </div>
-            <div>
-              <label className="label">{t('competition.admin.fields.prizeNote')}</label>
-              <input
-                className="input"
-                value={form.prizeNote}
-                onChange={(e) => setForm({ ...form, prizeNote: e.target.value })}
-                maxLength={500}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="label">{t('competition.admin.fields.description')}</label>
-            {/* 上限原来是 2000：完整赛规一粘贴，超出部分被浏览器静默丢掉，前台弹窗看着像
-                「被截断」。后端这一列是 Text，不限长；这里放宽到 DESC_MAX 并显示字数，
-                贴满了一眼能看出来。rounded-card 盖掉 .input 的胶囊圆角——多行文本框用
-                胶囊形，四角会被切掉一大块。
-                The cap used to be 2000: pasting full rules silently dropped the overflow,
-                which read as a "truncated" dialog on the page. The column is Text (no
-                length limit); widen to DESC_MAX and show a counter so a full box is
-                obvious. rounded-card overrides .input's pill radius, which clips the
-                corners of a multi-line box. */}
-            <textarea
-              className="input min-h-[160px] w-full resize-y rounded-card"
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              maxLength={DESC_MAX}
-            />
-            <p className={`mt-1 text-right text-xs num ${form.description.length >= DESC_MAX ? 'text-red-400' : 'text-neutral-500'}`}>
-              {form.description.length} / {DESC_MAX}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label className="label">{t('competition.admin.fields.metric')}</label>
-              {fieldsLocked ? (
-                <p className="input flex items-center text-neutral-400">{t(`leaderboard.boards.${form.metric}`)}</p>
-              ) : (
-                <Select
-                  value={form.metric}
-                  onChange={(v) => setForm({ ...form, metric: v as CompetitionMetric })}
-                  options={METRICS.map((m) => ({ value: m, label: t(`leaderboard.boards.${m}`) }))}
-                />
-              )}
-            </div>
-            <div>
-              <label className="label">{t('competition.admin.fields.enrollment')}</label>
-              {fieldsLocked ? (
-                <p className="input flex items-center text-neutral-400">
-                  {t(`competition.enrollment.${form.enrollment}`)}
-                </p>
-              ) : (
-                <Select
-                  value={form.enrollment}
-                  onChange={(v) => setForm({ ...form, enrollment: v as CompetitionEnrollment })}
-                  options={ENROLLMENTS.map((en) => ({ value: en, label: t(`competition.enrollment.${en}`) }))}
-                />
-              )}
-            </div>
-          </div>
-
-          {/* 赛道与本场门槛：与 metric/enrollment 同属"开赛后不可改"的一组，
-              锁定时同样只读展示原值，不塞进 patch（见文件头注释）。
-              Track and this competition's gates belong to the same "frozen after
-              draft" group as metric/enrollment: when locked they render read-only
-              and never enter the patch (see the file header). */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <div>
-              <label className="label">{t('competition.admin.fields.track')}</label>
-              {fieldsLocked ? (
-                <p className="input flex items-center text-neutral-400">
-                  {t(`competition.track.${form.track}`)}
-                </p>
-              ) : (
-                <Select
-                  value={form.track}
-                  onChange={(v) => setForm({ ...form, track: v as CompetitionTrack })}
-                  options={TRACKS.map((tr) => ({ value: tr, label: t(`competition.track.${tr}`) }))}
-                />
-              )}
-            </div>
-            <div>
-              <label className="label">{t('competition.admin.fields.minBaselineUsd')}</label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="input disabled:opacity-50"
-                placeholder={t('competition.admin.fields.gateFollowGlobal')}
-                value={form.minBaselineUsd}
-                onChange={(e) => setForm({ ...form, minBaselineUsd: e.target.value })}
-                disabled={fieldsLocked}
-              />
-            </div>
-            <div>
-              <label className="label">{t('competition.admin.fields.maxBaselineUsd')}</label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="input disabled:opacity-50"
-                placeholder={t('competition.admin.fields.gateNoCeiling')}
-                value={form.maxBaselineUsd}
-                onChange={(e) => setForm({ ...form, maxBaselineUsd: e.target.value })}
-                disabled={fieldsLocked}
-              />
-            </div>
-            <div>
-              <label className="label">{t('competition.admin.fields.minTrades')}</label>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                className="input disabled:opacity-50"
-                placeholder={t('competition.admin.fields.gateFollowGlobal')}
-                value={form.minTrades}
-                onChange={(e) => setForm({ ...form, minTrades: e.target.value })}
-                disabled={fieldsLocked}
-              />
-            </div>
-            <BaselineRangeLine range={baselineRange(form.minBaselineUsd, form.maxBaselineUsd)} />
-            <p className="text-xs text-neutral-500 md:col-span-2 xl:col-span-4">
-              {t('competition.admin.fields.gateHint')}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label className="label">{t('competition.admin.fields.startsAt')}</label>
-              <input
-                type="datetime-local"
-                className="input disabled:opacity-50"
-                value={form.startsAt}
-                onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
-                disabled={fieldsLocked}
-                required={!fieldsLocked}
-              />
-            </div>
-            <div>
-              <label className="label">{t('competition.admin.fields.endsAt')}</label>
-              <input
-                type="datetime-local"
-                className="input disabled:opacity-50"
-                value={form.endsAt}
-                onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
-                disabled={fieldsLocked}
-                required={!fieldsLocked}
-              />
-            </div>
-          </div>
-
-          {form.enrollment === 'signup' && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <label className="label">{t('competition.admin.fields.regOpensAt')}</label>
-                <input
-                  type="datetime-local"
-                  className="input"
-                  value={form.regOpensAt}
-                  onChange={(e) => setForm({ ...form, regOpensAt: e.target.value })}
-                  required
-                />
-              </div>
-              <div>
-                <label className="label">{t('competition.admin.fields.regClosesAt')}</label>
-                <input
-                  type="datetime-local"
-                  className="input"
-                  value={form.regClosesAt}
-                  onChange={(e) => setForm({ ...form, regClosesAt: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-          )}
-
-          {/* 公开推广（§1.7）：开关 + 开户链接，随「保存」提交；开赛后仍可改。
-              总开关没开时提示一句——否则管理员开了这里却看到 404，只会以为坏了。
-              Public promotion (§1.7): saved with the form, editable after draft. The
-              global-switch hint saves an admin from reading a 404 as a bug. */}
-          <fieldset className="space-y-3 rounded-card border border-white/10 p-4">
-            <legend className="px-1 text-sm font-semibold text-neutral-200">{t('admin.competitionPromo.title')}</legend>
-            {gSettings && !gSettings.competitionsPublicEnabled && (
-              <p className="text-xs text-warn">{t('admin.competitionPromo.globalOff')}</p>
-            )}
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm text-neutral-200">{t('admin.competitionPromo.publicView')}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-neutral-500">{t('admin.competitionPromo.publicViewHint')}</p>
-              </div>
-              <Switch
-                checked={form.publicView}
-                onChange={(v) => setForm({ ...form, publicView: v })}
-                aria-label={t('admin.competitionPromo.publicView')}
-              />
-            </div>
-            <div>
-              <label className="label">{t('admin.competitionPromo.openAccountUrl')}</label>
-              <input
-                className="input"
-                inputMode="url"
-                placeholder="https://"
-                value={form.openAccountUrl}
-                maxLength={500}
-                onChange={(e) => setForm({ ...form, openAccountUrl: e.target.value })}
-              />
-              <p className="mt-1 text-xs text-neutral-500">{t('admin.competitionPromo.openAccountUrlHint')}</p>
-            </div>
-            {publicIssues.length > 0 && (
-              <ul className="space-y-0.5 text-xs text-red-400">
-                {publicIssues.map((i) => (
-                  <li key={i}>{t(`admin.competitionPromo.issue.${i}`)}</li>
-                ))}
-              </ul>
-            )}
-            {fieldsLocked && <p className="text-xs text-neutral-500">{t('admin.competitionPromo.editableHint')}</p>}
-          </fieldset>
-
-          {formError && <p className="text-sm text-down">{formError}</p>}
-
-          <div className="flex items-center gap-2">
-            <button
-              type="submit"
-              className="btn-primary px-5 py-2 text-sm disabled:opacity-40"
-              disabled={saving || !form.name.trim()}
-            >
-              {saving ? t('common.loading') : t('common.save')}
-            </button>
-            {mode === 'edit' && (
-              <button type="button" className="btn-ghost px-4 py-2 text-sm" onClick={startCreate}>
-                {t('common.cancel')}
-              </button>
-            )}
-          </div>
-        </form>
-      </div>
+      {/* ② 创建/编辑表单：草稿状态在组件自己里，打字不牵动本面板 / create-edit form; it owns its draft, so typing never re-renders this panel */}
+      <CompetitionForm
+        seed={formSeed}
+        mode={mode}
+        editingComp={editingComp}
+        gSettings={gSettings}
+        onCreated={onCreated}
+        onUpdated={onUpdated}
+        onCancel={startCreate}
+      />
 
       {/* ②b 公开推广下半区：只在编辑一场已存在的比赛时出现；key 保证换比赛时整块重建。
           Promotion section, edit mode only; keyed so switching competitions rebuilds it. */}
@@ -1093,6 +676,12 @@ export default function CompetitionsPanel() {
           <h3 className="font-display text-lg font-semibold text-neutral-100">
             {t('competition.admin.participants.title')}
           </h3>
+          <ParticipantsToolbar
+            key={selectedId}
+            filter={partFilter}
+            total={partTotal}
+            onChange={(next) => { setPartFilter(next); setPartPage(0) }}
+          />
           {participantsError && <p className="mt-2 text-sm text-down">{participantsError}</p>}
           {participantsLoading ? (
             <div className="mt-3 space-y-2">
@@ -1100,146 +689,16 @@ export default function CompetitionsPanel() {
               <SkeletonLine width="100%" />
             </div>
           ) : participants.length === 0 ? (
-            <p className="mt-3 text-sm text-neutral-400">{t('competition.admin.participants.empty')}</p>
+            <p className="mt-3 text-sm text-neutral-400">{t(partFilter.q || partFilter.status ? 'competition.admin.participants.noMatch' : 'competition.admin.participants.empty')}</p>
           ) : (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="text-neutral-500">
-                    <th className="py-1.5 pr-4 font-medium">{t('competition.admin.participants.colUser')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t('competition.admin.participants.colLogin')}</th>
-                    <th className="py-1.5 pr-4 font-medium">
-                      {t('competition.admin.participants.colRegisteredAt')}
-                    </th>
-                    <th className="py-1.5 pr-4 font-medium">{t('competition.admin.participants.colScoringFrom')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t('competition.admin.participants.colBalance')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t('competition.admin.participants.colCashflow')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t('competition.admin.participants.colLive')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t('competition.admin.participants.colFinalScore')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t('competition.admin.participants.colFinalRank')}</th>
-                    <th className="py-1.5 pr-4 font-medium">
-                      {t('competition.admin.participants.colDisqualified')}
-                    </th>
-                    <th className="py-1.5 font-medium" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {participants.map((p) => (
-                    <tr key={p.id} className="border-t border-white/5">
-                      <td className="max-w-[180px] py-1.5 pr-4">
-                        <div className="truncate text-neutral-100">{p.nickname ? <Copyable text={p.nickname} label={t('supportDesk.copy.nickname')} /> : '—'}</div>
-                        {p.nameHidden && (
-                          <span className="tag bg-white/5 text-xs text-neutral-400">
-                            {t('admin.competitionPromo.nameHiddenTag')}
-                          </span>
-                        )}
-                        <div className="truncate font-mono text-xs text-neutral-500">{p.email ? <Copyable text={p.email} label={t('supportDesk.copy.email')} /> : '—'}</div>
-                      </td>
-                      <td className="py-1.5 pr-4">
-                        <div className="num text-neutral-300"><Copyable text={p.login} label={t('supportDesk.copy.account')} /></div>
-                        <div className="text-xs">
-                          {p.accountRevoked ? (
-                            <span className="text-down">{t('competition.admin.participants.unbound')}</span>
-                          ) : p.accountOnline ? (
-                            <span className="text-up">{t('competition.admin.participants.online')}</span>
-                          ) : (
-                            <span className="text-neutral-500">{t('competition.admin.participants.offline')}</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-1.5 pr-4">
-                        <div className="num text-neutral-400">{p.registeredAt ? fmtDate(p.registeredAt) : '—'}</div>
-                        <div className="num text-neutral-200">{fmtBal(p.balanceAtSignup)}</div>
-                      </td>
-                      <td className="py-1.5 pr-4">
-                        <div className="num text-neutral-400">{p.scoringFrom ? fmtDate(p.scoringFrom) : '—'}</div>
-                        <div className="num text-neutral-200">{fmtBal(p.balanceAtScoringStart)}</div>
-                      </td>
-                      <td className="py-1.5 pr-4">
-                        <div className="num text-neutral-200">{fmtBal(p.balance)}</div>
-                        <div className="num text-xs text-neutral-500">
-                          {t('competition.admin.participants.equity')} {fmtBal(p.equity)}
-                        </div>
-                      </td>
-                      <td
-                        className={`num py-1.5 pr-4 ${
-                          p.cashflowFlagged ? 'text-warn' : 'text-neutral-500'
-                        }`}
-                      >
-                        {p.netCashflow == null
-                          ? '—'
-                          : Math.abs(p.netCashflow) < 0.01
-                            ? '0'
-                            : `${p.netCashflow > 0 ? '+' : ''}${fmtMoney(p.netCashflow)}`}
-                      </td>
-                      <td className="py-1.5 pr-4">
-                        <ParticipantLive p={p} />
-                      </td>
-                      <td className="num py-1.5 pr-4 text-neutral-400">
-                        {p.finalScore != null ? fmtScorePct(p.finalScore) : '—'}
-                      </td>
-                      <td className="num py-1.5 pr-4 text-neutral-400">{p.finalRank ?? '—'}</td>
-                      <td className="py-1.5 pr-4">
-                        {p.disqualified ? (
-                          <span
-                            className="tag bg-down/15 text-xs text-down"
-                            title={p.disqualifyReason ?? undefined}
-                          >
-                            {t('competition.disqualified')}
-                          </span>
-                        ) : (
-                          <span className="tag bg-white/5 text-xs text-neutral-400">—</span>
-                        )}
-                      </td>
-                      <td className="py-1.5">
-                        <div className="flex flex-col items-start gap-1.5">
-                          {p.disqualified ? (
-                            <button
-                              type="button"
-                              className="btn-ghost whitespace-nowrap px-2.5 py-1 text-xs disabled:opacity-40"
-                              disabled={savingParticipantId === p.id}
-                              onClick={() => restore(p)}
-                            >
-                              {savingParticipantId === p.id ? t('common.loading') : t('competition.admin.restore')}
-                            </button>
-                          ) : (
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                className="input w-32 py-1 text-xs"
-                                placeholder={t('competition.admin.disqualifyReason')}
-                                value={reasonDrafts[p.id] ?? ''}
-                                onChange={(e) =>
-                                  setReasonDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
-                                }
-                              />
-                              <button
-                                type="button"
-                                className="btn-ghost whitespace-nowrap px-2.5 py-1 text-xs disabled:opacity-40"
-                                disabled={savingParticipantId === p.id}
-                                onClick={() => disqualify(p)}
-                              >
-                                {savingParticipantId === p.id
-                                  ? t('common.loading')
-                                  : t('competition.admin.disqualify')}
-                              </button>
-                            </div>
-                          )}
-                          <button
-                            type="button"
-                            className="btn-ghost whitespace-nowrap px-2.5 py-1 text-xs disabled:opacity-40"
-                            disabled={savingParticipantId === p.id}
-                            onClick={() => toggleNameHidden(p)}
-                          >
-                            {p.nameHidden ? t('admin.competitionPromo.unhideName') : t('admin.competitionPromo.hideName')}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ParticipantsTable
+              participants={participants}
+              savingId={savingParticipantId}
+              reasonDrafts={reasonDrafts}
+              actions={participantActions}
+            />
           )}
+          <ParticipantsPager page={partPage} total={partTotal} loading={participantsLoading} onPage={setPartPage} />
 
           <h3 className="mt-6 font-display text-lg font-semibold text-neutral-100">{t('competition.liveBoard')}</h3>
           {boardError && <p className="mt-2 text-sm text-down">{boardError}</p>}
@@ -1249,36 +708,7 @@ export default function CompetitionsPanel() {
               <SkeletonLine width="100%" />
             </div>
           ) : board && board.rows.length > 0 ? (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="text-neutral-500">
-                    <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colRank')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colTrader')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colAccount')}</th>
-                    <th className="py-1.5 pr-4 font-medium">{t(`leaderboard.colScore.${selectedComp.metric}`)}</th>
-                    <th className="py-1.5 font-medium">{t('leaderboard.colSample')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {board.rows.map((row) => (
-                    <tr key={row.rank} className="border-t border-white/5">
-                      <td className="num py-1.5 pr-4 text-neutral-300">{row.rank}</td>
-                      <td className="py-1.5 pr-4 text-neutral-200"><Copyable text={row.displayName} /></td>
-                      {/* 实时榜预览走 reveal=True（见 admin_competition_board）：这一列要的
-                          是能跟参赛名单对上的完整账户号，不是用户端那份打码值。
-                          The live-board preview is fetched with reveal=True (see
-                          admin_competition_board): this column needs the full account
-                          number to reconcile against the entry list, not the masked
-                          value the user side gets. */}
-                      <td className="num py-1.5 pr-4 text-neutral-400"><Copyable text={row.login} label={t('supportDesk.copy.account')} /></td>
-                      <td className="num py-1.5 pr-4 text-neutral-100">{fmtScorePct(row.score)}</td>
-                      <td className="num py-1.5 text-neutral-500">{row.sample}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <LiveBoardTable board={board} metric={selectedComp.metric} />
           ) : (
             !boardError && <p className="mt-3 text-sm text-neutral-400">{t('leaderboard.empty')}</p>
           )}
@@ -1319,70 +749,4 @@ export default function CompetitionsPanel() {
       )}
     </div>
   )
-}
-
-function BaselineRangeLine({ range }: { range: BaselineRange }) {
-  const { t } = useTranslation()
-  if (range.kind === 'none') return null
-  const text =
-    range.kind === 'invalid' ? t('competition.admin.fields.rangeInvalid')
-      : range.kind === 'exact' ? t('competition.admin.fields.rangeExact', { usd: range.usd })
-        : range.kind === 'between' ? t('competition.admin.fields.rangeBetween', { min: range.min, max: range.max })
-          : t('competition.admin.fields.rangeMaxOnly', { max: range.max })
-  return (
-    <p className={`text-xs font-medium md:col-span-2 xl:col-span-4 ${range.kind === 'invalid' ? 'text-red-400' : 'text-prism-300'}`}>
-      {text}
-    </p>
-  )
-}
-
-
-function fmtBal(v: number | null | undefined): string {
-  return v == null ? '—' : fmtMoney(v)
-}
-
-// 参赛名单「计分情况」一格：上榜显示实时名次与收益，没上榜显示卡在哪一条。
-// The participant row's live-scoring cell: rank + score when on the board, else the
-// gate that keeps it off.
-function ParticipantLive({ p }: { p: ParticipantAdminRow }) {
-  const { t } = useTranslation()
-  const k = 'competition.admin.participants.status'
-  const sample =
-    p.sample != null ? (
-      <div className="num text-xs text-neutral-500">
-        {t(`${k}.sample`, { n: p.sample, min: p.minTrades ?? '—' })}
-      </div>
-    ) : null
-  // 资金进出超标：不影响计分（分母固定为报名本金），只提示管理员人工复核。
-  // Cash flow over the flag line: doesn't affect scoring, just asks for a review.
-  const review = p.cashflowFlagged ? (
-    <div className="text-xs text-warn">{t(`${k}.review`)}</div>
-  ) : null
-  switch (p.status) {
-    case 'ranked':
-      return (
-        <>
-          <div className="num text-neutral-100">
-            #{p.liveRank} · {p.liveScore != null ? fmtScorePct(p.liveScore) : '—'}
-          </div>
-          {sample}
-          {review}
-        </>
-      )
-    case 'capital_out_of_range':
-    case 'min_trades':
-    case 'no_baseline':
-      return (
-        <>
-          <div className="text-warn">{t(`${k}.${p.status}`)}</div>
-          {sample}
-          {review}
-        </>
-      )
-    case 'not_started':
-    case 'pending':
-      return <div className="text-neutral-400">{t(`${k}.${p.status}`)}</div>
-    default:
-      return <span className="text-neutral-500">—</span>
-  }
 }

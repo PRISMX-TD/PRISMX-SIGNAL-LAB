@@ -8,11 +8,11 @@
 // overview or customer workspace). This file is the shell only: header (identity, customer
 // search, sub-page tabs), watermark, toast, the customer drawer, and the ?ticket= / ?followUp=
 // notification deep links. All permissions are server-side; outsourced agents get a watermark.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { adminApi, supportApi } from '../../api/client'
+import { countTicketsOrList, supportApi } from '../../api/client'
 import type { SupportCustomer, SupportMe } from '../../api/supportTypes'
 import { useMediaQuery } from '../../utils/useMediaQuery'
 import { useToast } from '../../utils/useToast'
@@ -72,60 +72,22 @@ function DeskIndex({ onError }: { onError: (text: string) => void }) {
   return null
 }
 
-export default function SupportDeskPage() {
+// 客户搜索。状态留在自己里面，打字不重渲染下面的工单 / 跟进页面。
+// Customer search; its state stays here so typing never re-renders the active view.
+function DeskSearch({
+  textRef,
+  onOpen,
+  onError,
+}: {
+  textRef: MutableRefObject<string>
+  onOpen: (userId: string) => void
+  onError: (text: string) => void
+}) {
   const { t } = useTranslation()
-  const [me, setMe] = useState<SupportMe | null>(null)
-  const [meErr, setMeErr] = useState<string | null>(null)
-  const [reloadKey, setReloadKey] = useState(0)
-  const [drawerUser, setDrawerUser] = useState<string | null>(null)
-  const [awaiting, setAwaiting] = useState<number | null>(null)
-  const [fuTotal, setFuTotal] = useState<number | null>(null)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(textRef.current)
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<SupportCustomer[] | null>(null)
   const searchRef = useRef<HTMLDivElement>(null)
-  const { toast, showToast } = useToast()
-  const isDesktop = useMediaQuery('(min-width: 1024px)')
-  const location = useLocation()
-  const navigate = useNavigate()
-
-  const onError = useCallback((text: string) => showToast('err', text), [showToast])
-  const bump = useCallback(() => setReloadKey((k) => k + 1), [])
-  const patchMe = useCallback((patch: Partial<SupportMe>) => setMe((prev) => (prev ? { ...prev, ...patch } : prev)), [])
-  const openCustomer = useCallback((userId: string) => setDrawerUser(userId), [])
-
-  const loadMe = useCallback(() => {
-    setMeErr(null)
-    supportApi.me().then(setMe).catch((err) => setMeErr(errText(err, t('common.error'))))
-  }, [t])
-  useEffect(() => { loadMe() }, [loadMe])
-
-  // 页头两个角标 / the two tab badges
-  useEffect(() => {
-    if (!me) return
-    let alive = true
-    const tick = () => {
-      if (document.visibilityState !== 'visible') return
-      adminApi
-        .listTickets({ assignee: 'none', status: 'active', limit: 50, offset: 0 })
-        .then((rows) => { if (alive) setAwaiting(rows.length) })
-        .catch(() => {})
-    }
-    tick()
-    const id = window.setInterval(tick, POLL_MS)
-    document.addEventListener('visibilitychange', tick)
-    return () => {
-      alive = false
-      window.clearInterval(id)
-      document.removeEventListener('visibilitychange', tick)
-    }
-  }, [me, reloadKey])
-  useEffect(() => {
-    if (!me) return
-    let alive = true
-    supportApi.followUps().then((r) => { if (alive) setFuTotal(r.total) }).catch(() => {})
-    return () => { alive = false }
-  }, [me, reloadKey])
 
   // 点搜索框外面收起结果 / clicking outside the search closes its results
   useEffect(() => {
@@ -151,6 +113,118 @@ export default function SupportDeskPage() {
       setSearching(false)
     }
   }
+
+  return (
+    <div ref={searchRef} className="relative w-full lg:w-[25rem]">
+      <form onSubmit={runSearch} className="sd-search flex h-10 items-center gap-2 pl-4 pr-1">
+        <span className="text-neutral-500"><IconSearch size={15} /></span>
+        <input
+          className="min-w-0 flex-1 bg-transparent text-sm text-neutral-100 outline-none placeholder:text-neutral-500"
+          type="search"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            textRef.current = e.target.value
+            if (!e.target.value) setResults(null)
+          }}
+          placeholder={t('supportDesk.search.placeholder')}
+          aria-label={t('supportDesk.search.placeholder')}
+          maxLength={200}
+        />
+        <button
+          type="submit"
+          className="h-8 shrink-0 rounded-control bg-[var(--nest)] px-3.5 text-xs font-medium text-neutral-200 transition hover:bg-[var(--nest-hi)] disabled:opacity-40"
+          disabled={searching || !search.trim()}
+        >
+          {searching ? t('common.loading') : t('supportDesk.search.go')}
+        </button>
+      </form>
+      {results && (
+        // z-40 刻意低于客服水印（--z-watermark 65），不换成 z-menu：搜索结果列着客户昵称和邮箱，截图要带着水印
+        // z-40 stays below the support watermark (65) on purpose, not z-menu: results list customer names and emails, so screenshots must carry the watermark
+        <div className="sd-pop absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-y-auto p-1.5">
+          {results.length === 0 ? (
+            <p className="px-3 py-4 text-center text-xs text-neutral-500">{t('supportDesk.search.none')}</p>
+          ) : (
+            <ul>
+              {results.map((u) => (
+                <li key={u.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResults(null)
+                      onOpen(u.id)
+                    }}
+                    className="flex w-full items-center gap-3 rounded-panel px-2.5 py-2 text-left transition hover:bg-white/[0.05]"
+                  >
+                    <Avatar name={u.nickname || u.email} size={30} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-neutral-100">{u.nickname || t('supportDesk.card.noNickname')}</span>
+                      <span className="block truncate font-mono text-xs text-neutral-500">{u.email || '-'}</span>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-neutral-400">{u.plan}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function SupportDeskPage() {
+  const { t } = useTranslation()
+  const [me, setMe] = useState<SupportMe | null>(null)
+  const [meErr, setMeErr] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [drawerUser, setDrawerUser] = useState<string | null>(null)
+  const [awaiting, setAwaiting] = useState<number | null>(null)
+  const [fuTotal, setFuTotal] = useState<number | null>(null)
+  // 搜索框的字：手机进详情会收起页头，回来时还在 / the search text, kept while phones hide the header in a detail view
+  const searchText = useRef('')
+  const { toast, showToast } = useToast()
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  const onError = useCallback((text: string) => showToast('err', text), [showToast])
+  const bump = useCallback(() => setReloadKey((k) => k + 1), [])
+  const patchMe = useCallback((patch: Partial<SupportMe>) => setMe((prev) => (prev ? { ...prev, ...patch } : prev)), [])
+  const openCustomer = useCallback((userId: string) => setDrawerUser(userId), [])
+
+  const loadMe = useCallback(() => {
+    setMeErr(null)
+    supportApi.me().then(setMe).catch((err) => setMeErr(errText(err, t('common.error'))))
+  }, [t])
+  useEffect(() => { loadMe() }, [loadMe])
+
+  // 页头两个角标 / the two tab badges
+  useEffect(() => {
+    if (!me) return
+    let alive = true
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return
+      countTicketsOrList({ assignee: 'none', status: 'active' })
+        .then((n) => { if (alive) setAwaiting(n) })
+        .catch(() => {})
+    }
+    tick()
+    const id = window.setInterval(tick, POLL_MS)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      alive = false
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [me, reloadKey])
+  useEffect(() => {
+    if (!me) return
+    let alive = true
+    supportApi.followUps().then((r) => { if (alive) setFuTotal(r.total) }).catch(() => {})
+    return () => { alive = false }
+  }, [me, reloadKey])
 
   if (meErr) {
     return (
@@ -199,64 +273,6 @@ export default function SupportDeskPage() {
     },
   ]
 
-  const searchBox = (
-    <div ref={searchRef} className="relative w-full lg:w-[25rem]">
-      <form onSubmit={runSearch} className="sd-search flex h-10 items-center gap-2 pl-4 pr-1">
-        <span className="text-neutral-500"><IconSearch size={15} /></span>
-        <input
-          className="min-w-0 flex-1 bg-transparent text-sm text-neutral-100 outline-none placeholder:text-neutral-500"
-          type="search"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            if (!e.target.value) setResults(null)
-          }}
-          placeholder={t('supportDesk.search.placeholder')}
-          aria-label={t('supportDesk.search.placeholder')}
-          maxLength={200}
-        />
-        <button
-          type="submit"
-          className="h-8 shrink-0 rounded-control bg-[var(--nest)] px-3.5 text-xs font-medium text-neutral-200 transition hover:bg-[var(--nest-hi)] disabled:opacity-40"
-          disabled={searching || !search.trim()}
-        >
-          {searching ? t('common.loading') : t('supportDesk.search.go')}
-        </button>
-      </form>
-      {results && (
-        // z-40 刻意低于客服水印（--z-watermark 65），不换成 z-menu：搜索结果列着客户昵称和邮箱，截图要带着水印
-        // z-40 stays below the support watermark (65) on purpose, not z-menu: results list customer names and emails, so screenshots must carry the watermark
-        <div className="sd-pop absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-y-auto p-1.5">
-          {results.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-neutral-500">{t('supportDesk.search.none')}</p>
-          ) : (
-            <ul>
-              {results.map((u) => (
-                <li key={u.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setResults(null)
-                      openCustomer(u.id)
-                    }}
-                    className="flex w-full items-center gap-3 rounded-panel px-2.5 py-2 text-left transition hover:bg-white/[0.05]"
-                  >
-                    <Avatar name={u.nickname || u.email} size={30} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-neutral-100">{u.nickname || t('supportDesk.card.noNickname')}</span>
-                      <span className="block truncate font-mono text-xs text-neutral-500">{u.email || '-'}</span>
-                    </span>
-                    <span className="shrink-0 text-xs font-medium text-neutral-400">{u.plan}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
-  )
-
   return (
     <div data-fd-plain className="sd-page">
       {me.watermark && <Watermark text={me.watermark} />}
@@ -275,7 +291,7 @@ export default function SupportDeskPage() {
                 </p>
               </div>
             </div>
-            <div className="lg:ml-auto">{searchBox}</div>
+            <div className="lg:ml-auto"><DeskSearch textRef={searchText} onOpen={openCustomer} onError={onError} /></div>
           </div>
 
           <nav className="mt-5 flex gap-7 border-b border-[var(--line)]" aria-label={t('supportDesk.title')}>

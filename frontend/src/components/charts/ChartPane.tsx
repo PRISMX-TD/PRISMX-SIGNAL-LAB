@@ -422,7 +422,9 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
   const liveBidRef = useRef<number | null>(null)
   const dataKeyRef = useRef('')
   const data = useChartData(symbol, interval, decimals, engine, liveBidRef, dataKeyRef)
-  const { hasData, stale, lastPrice, dayStats, ensureHistory, replay, replayActive } = data
+  const { hasData, stale, lastPrice, dayStats, ready: dataReady, ensureHistory, replay, replayActive } = data
+  // 图上下单锁：换品种后、新品种的数据到之前 / on-chart trading lock: after a symbol switch, until its data is in
+  const tradeLocked = !dataReady
   // 回放接返回手势：选起点、加载、回放中都算一层——返回先取消选点 / 退出回放，再轮到下一层。
   // 三个状态合成一个开关，选点 → 开始回放之间不来回弹出 / 压入历史记录。
   // Replay claims the back gesture: picking, loading and replaying are one layer — back cancels the pick or
@@ -472,11 +474,12 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
   const [draftReq, setDraftReq] = useState<DraftRequest | null>(null)
   const { setShowPositions } = env
   const openDraft = useCallback((side: 'BUY' | 'SELL', price: number, sl?: number | null, tp?: number | null) => {
+    if (tradeLocked) return
     const f = exactDigits != null ? Math.pow(10, exactDigits) : null
     const r = (v: number | null | undefined) => (v == null ? null : f != null ? Math.round(v * f) / f : v)
     setShowPositions(true)
     setDraftReq({ nonce: Date.now(), side, price: r(price) as number, sl: r(sl), tp: r(tp) })
-  }, [exactDigits, setShowPositions])
+  }, [exactDigits, setShowPositions, tradeLocked])
   const { drawToOrder } = env
   const onToOrder = useCallback((o: DrawOrderReq) => {
     drawToOrder({ symbol, exactDigits, decimals, openDraft }, o)
@@ -752,6 +755,7 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
           exactDigits={exactDigits}
           refPrice={lastPrice}
           visible={env.showPositions}
+          locked={tradeLocked}
           onToast={env.showToast}
           trading={cprefs.trading}
           balance={env.balance}
@@ -778,7 +782,7 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
       )}
       {ready && isDesktop && !replayActive && (
         <PlusOrderButton chart={chartRef.current!} series={seriesRef.current!} digits={decimals} quote={quoteNow}
-          onPick={env.showPositions && env.tradeLogin ? openDraft : null} onAlert={(price) => env.openAlert({ price })} />
+          onPick={env.showPositions && env.tradeLogin && !tradeLocked ? openDraft : null} onAlert={(price) => env.openAlert({ price })} />
       )}
       {env.showCountdown && !priceBased && hasData && ready && !replayActive && (
         <BarCountdown
@@ -818,7 +822,7 @@ function ChartPane(p: Props, ref: React.Ref<ChartPaneHandle>) {
       <CompareLegend compare={compare} boxes={paneBoxes} onToggle={cmpToggle} onRemove={cmpRemove} onSettings={cmpSettings} />
       {/* 买卖按钮（桌面，或手机全屏横屏时）/ buy & sell buttons (desktop, or phone fullscreen) */}
       {showTradeBtns && !replayActive && (
-        <TradeButtons symbol={symbol} digits={decimals} login={env.tradeLogin} oneClick={cprefs.trading.oneClick} touch={!isDesktop} onPlace={chartPlace} quotesDown={env.quotesDown} />
+        <TradeButtons symbol={symbol} digits={decimals} login={env.tradeLogin} oneClick={cprefs.trading.oneClick} touch={!isDesktop} onPlace={chartPlace} quotesDown={env.quotesDown} locked={tradeLocked} />
       )}
       {/* 指标图例（主图叠加 + 各副图）/ indicator legends (main-pane overlays + each sub-pane) */}
       <PaneLegends layout={ind} list={shownList} boxes={paneBoxes} legendStore={legendStore} digits={decimals} candle={env.candleColors}

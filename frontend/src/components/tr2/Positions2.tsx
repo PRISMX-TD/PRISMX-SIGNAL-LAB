@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom'
 import { automationApi, orderApi } from '../../api/client'
 import type { AutoManageSettings, MT5Account, PendingOrder, Position } from '../../api/types'
 import { baseSymbol, displaySymbol, fmtLots, isLotOnStep, localizeApiError, lotStep, minLot, roundLots, snapLot } from '../../api/utils'
-import { useGlobalQuote, useLive } from '../../store/live'
+import { useGlobalQuote, useGlobalQuotesSelect, useLive } from '../../store/live'
 import { createIdempotencyKeys } from '../../utils/idempotencyKeys'
 import { useMediaQuery } from '../../utils/useMediaQuery'
 import { EMPTY } from '../../utils/format'
@@ -58,8 +58,8 @@ function guessDigits(v: number | null | undefined): number {
   return i < 0 ? 0 : Math.min(5, s.length - i - 1)
 }
 function useDigits(symbol: string, sample: number | null | undefined) {
-  const q = useGlobalQuote(symbol)
-  return q?.digits ?? guessDigits(sample)
+  // 只订阅小数位，报价每跳一下不必重画这张卡（现价来自持仓本身）/ digits only: the card's price comes from the position, not the quote
+  return useGlobalQuotesSelect((qs) => qs[symbol]?.digits) ?? guessDigits(sample)
 }
 
 // 这一笔走到某个价位时是多少钱：按现在的浮盈和价差反推每一个价位值多少钱（手数、合约大小、汇率都在里面）。
@@ -292,9 +292,14 @@ function useKOpen(): [boolean, (v: boolean) => void] {
   return [open, set]
 }
 
-const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, quick, fresh, out }: {
-  p: Position; sel: boolean; closing: boolean; onSelect: () => void; more: ReactNode; quick?: ReactNode; fresh?: boolean; out?: boolean
+// 逐行复用：只重画变了的那张。用的是 memo 自带的逐个 prop 比较，不写自定义比较函数，所以漏不掉字段——
+// 卡片画的、按钮用的都必须从 props（或自己订阅的 store）来：行数据整个对象、选中、平仓中、忙、回调、展开的详情。
+// Row reuse: only changed cards repaint. memo's own prop-by-prop check is used with no custom comparator, so no
+// field can be missed: everything a card shows or acts on must arrive as a prop (or a store it subscribes to).
+const PosCard = memo(function PosCard({ p, sel, closing, onPick, more, acts, fresh, out }: {
+  p: Position; sel: boolean; closing: boolean; onPick: (k: string) => void; more: ReactNode; acts?: RowActs; fresh?: boolean; out?: boolean
 }) {
+  const pick = () => onPick(posKey(p))
   const { t } = useTranslation()
   const ref = useFold(!!out)
   const d = useDigits(p.symbol, p.entryPrice)
@@ -307,7 +312,7 @@ const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, quick, 
   const msTag = msTagOf(useManualStrategies(), p.login, p.ticket)
   return (
     <li ref={ref} className={cls('dsh-tp-pos', sel && 'dsh-is-sel', closing && 'dsh-is-closing', fresh && 'dsh-is-new', out && 'dsh-is-out')} aria-hidden={out || undefined}>
-      <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={onSelect} tabIndex={out ? -1 : undefined}>
+      <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={pick} tabIndex={out ? -1 : undefined}>
         <SymbolLogo symbol={p.symbol} size={38} />
         <span className="dsh-tp-id">
           <b>{displaySymbol(p.symbol)}<span className={cls('dsh-side', buy ? 'dsh-up' : 'dsh-down')}>{buy ? t('common.buy') : t('common.sell')}</span><span className="dsh-tp-lots num">{t('dash2.pos.lots', { n: fmtLots(p.volume) })}</span>{msTag && <MsChip s={msTag} className="dsh-tp-ms" />}</b>
@@ -327,13 +332,14 @@ const PosCard = memo(function PosCard({ p, sel, closing, onSelect, more, quick, 
           <span className="dsh-tp-nolv">{[sl == null && t('dash2.pos.noSl'), tp == null && t('dash2.pos.noTp')].filter(Boolean).join(' · ')}</span>
         )}
       </button>
-      {quick}
+      {acts && <QuickRow item={{ k: 'pos', p }} actions={acts} open={sel} closing={closing} onToggle={pick} />}
       {more}
     </li>
   )
 })
 
-const OrdCard = memo(function OrdCard({ o, sel, onSelect, more, quick, fresh, out }: { o: PendingOrder; sel: boolean; onSelect: () => void; more: ReactNode; quick?: ReactNode; fresh?: boolean; out?: boolean }) {
+const OrdCard = memo(function OrdCard({ o, sel, onPick, more, acts, fresh, out }: { o: PendingOrder; sel: boolean; onPick: (k: string) => void; more: ReactNode; acts?: RowActs; fresh?: boolean; out?: boolean }) {
+  const pick = () => onPick(ordKey(o))
   const { t } = useTranslation()
   const liRef = useFold(!!out)
   const q = useGlobalQuote(o.symbol)
@@ -343,7 +349,7 @@ const OrdCard = memo(function OrdCard({ o, sel, onSelect, more, quick, fresh, ou
   const gap = ref != null ? Math.round(Math.abs(ref - o.price) * 10 ** d) : null
   return (
     <li ref={liRef} className={cls('dsh-tp-pos dsh-tp-ord', sel && 'dsh-is-sel', fresh && 'dsh-is-new', out && 'dsh-is-out')} aria-hidden={out || undefined}>
-      <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={onSelect} tabIndex={out ? -1 : undefined}>
+      <button className="dsh-tp-main" type="button" aria-pressed={sel} onClick={pick} tabIndex={out ? -1 : undefined}>
         <SymbolLogo symbol={o.symbol} size={38} />
         <span className="dsh-tp-id">
           <b>{displaySymbol(o.symbol)}<span className={cls('dsh-side', buy ? 'dsh-up' : 'dsh-down')}>{t(`order.pending.type.${o.type}`)}</span></b>
@@ -351,7 +357,7 @@ const OrdCard = memo(function OrdCard({ o, sel, onSelect, more, quick, fresh, ou
         </span>
         <span className="dsh-tp-pl num"><b>{gap == null ? EMPTY : t('tr2.pts', { n: gap.toLocaleString('en-US') })}</b><small>{t('tr2.gap')}</small></span>
       </button>
-      {quick}
+      {acts && <QuickRow item={{ k: 'ord', o }} actions={acts} open={sel} closing={false} onToggle={pick} />}
       {more}
     </li>
   )
@@ -483,13 +489,29 @@ function useTradeActions(onToast: Toast) {
   return { busy, closing, close, modify, modifyPending, cancelPending }
 }
 type Actions = ReturnType<typeof useTradeActions>
+type RowActs = Pick<Actions, 'busy' | 'close' | 'modify' | 'cancelPending'>
+
+// 给每张卡的那份操作：忙 / 不忙变了才换新对象；三个动作每次都转给最近一次提交的那一版，请求和幂等逻辑一行没动
+// The cards' copy of the actions: a new object only when busy flips; each call forwards to the last committed
+// version, so requests and idempotency are exactly those of useTradeActions
+function useRowActs(actions: Actions): RowActs {
+  const latest = useRef(actions)
+  useLayoutEffect(() => { latest.current = actions })
+  const { busy } = actions
+  return useMemo<RowActs>(() => ({
+    busy,
+    close: (p, vol) => latest.current.close(p, vol),
+    modify: (p, sl, tp) => latest.current.modify(p, sl, tp),
+    cancelPending: (o) => latest.current.cancelPending(o),
+  }), [busy])
+}
 
 /* ───────── 窄屏：每张卡下面一排快捷按钮 ─────────
    平仓 / 保本 / 平一半 / 管理（挂单：撤单 / 修改）。会动仓位的都要点两下（第一下变「确认…」，三秒不点还原），
    和详情里的平仓钮同一套。展开后的详情里就不再重复这几样。
    Narrow screens: a row of quick actions under each card. Anything that touches the trade takes two taps,
    like the detail's close button; the expanded detail no longer repeats them. */
-function QuickRow({ item, actions, open, closing, onToggle }: { item: Item; actions: Actions; open: boolean; closing: boolean; onToggle: () => void }) {
+function QuickRow({ item, actions, open, closing, onToggle }: { item: Item; actions: RowActs; open: boolean; closing: boolean; onToggle: () => void }) {
   const { t } = useTranslation()
   const [arm, setArmRaw] = useState<string | null>(null)
   useEffect(() => {
@@ -543,7 +565,7 @@ function QuickRow({ item, actions, open, closing, onToggle }: { item: Item; acti
    按「平掉 x 手 ±$」才执行（这张面板本身就是第二步，所以不再要点两下）。窄屏「管理」里因此不再重复部分平仓。
    The card's partial close: a small centred panel with a lot stepper, 25 / 50 / 75 % chips, what's left after,
    and a "close x lots" button that runs it (the panel is the confirm step). The narrow detail no longer repeats it. */
-function PartPop({ p, actions, disabled, onOpen }: { p: Position; actions: Actions; disabled: boolean; onOpen: () => void }) {
+function PartPop({ p, actions, disabled, onOpen }: { p: Position; actions: RowActs; disabled: boolean; onOpen: () => void }) {
   const { t } = useTranslation()
   const sym = p.symbol
   const step = lotStep(sym), min = minLot(sym), vol = p.volume
@@ -1028,7 +1050,8 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
   // Wide screens always have one selected (the first by default); narrow screens expand on tap and collapse on a second tap
   const shown = cur ?? (stack ? null : items[0] ?? null)
   const shownKey = shown ? keyOf(shown) : null
-  const pick = (k: string) => setSel((s) => (stack && s === k ? null : k))
+  const pick = useCallback((k: string) => setSel((s) => (stack && s === k ? null : k)), [stack])
+  const rowActs = useRowActs(actions)
   const born = useBorn(items.map(keyOf))
   const posRows = useLeaving(positions, posKey)
   const ordRows = useLeaving(pending, ordKey)
@@ -1036,9 +1059,8 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
 
   const detail = shown ? <Detail key={shownKey!} item={shown} actions={actions} externalClosing={extClosing(shown)} auto={auto} onRisk={onRisk} compact={stack} onToast={onToast} /> : null
   const more = (k: string) => (stack && k === shownKey ? <div className="dsh-tp-more">{detail}</div> : null)
-  // 卡片下面那排快捷按钮：窄屏是「平仓 / 保本 / 部分平仓 / 管理」，电脑上同一排但没有「管理」（样稿 trade.css ≥1100 的 .t-qk）
-  // The quick row under each card: on narrow screens with Manage, on desktop the same row without it (the sample's .t-qk at ≥1100)
-  const quickOf = (it: Item, k: string) => <QuickRow item={it} actions={actions} open={k === shownKey} closing={actions.closing === k || extClosing(it)} onToggle={() => pick(k)} />
+  // 卡片下面那排快捷按钮（QuickRow，由 acts 带出）：窄屏是「平仓 / 保本 / 部分平仓 / 管理」，电脑上同一排但没有「管理」（样稿 trade.css ≥1100 的 .t-qk）
+  // The quick row under each card (QuickRow, enabled by acts): on narrow screens with Manage, on desktop without it (the sample's .t-qk at ≥1100)
 
   return (
     <section className="dsh-tp-posv" aria-label={t('tr2.positions')}>
@@ -1059,8 +1081,8 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
               {posRows.length ? posRows.map(({ x: p, out }) => {
                 const k = posKey(p)
                 return out
-                  ? <PosCard key={k} p={p} sel={false} closing={false} onSelect={noop} more={null} out />
-                  : <PosCard key={k} p={p} sel={k === shownKey} closing={actions.closing === k || (p.ticket != null && bulkClosing.has(p.ticket))} onSelect={() => pick(k)} more={more(k)} quick={quickOf({ k: 'pos', p }, k)} fresh={born(k)} />
+                  ? <PosCard key={k} p={p} sel={false} closing={false} onPick={noop} more={null} out />
+                  : <PosCard key={k} p={p} sel={k === shownKey} closing={actions.closing === k || (p.ticket != null && bulkClosing.has(p.ticket))} onPick={pick} more={more(k)} acts={rowActs} fresh={born(k)} />
               }) : <li className="dsh-tp-none">{t('tr2.onlyPending')}</li>}
             </ul>
             {ordRows.length > 0 && (
@@ -1070,8 +1092,8 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
                   {ordRows.map(({ x: o, out }) => {
                     const k = ordKey(o)
                     return out
-                      ? <OrdCard key={k} o={o} sel={false} onSelect={noop} more={null} out />
-                      : <OrdCard key={k} o={o} sel={k === shownKey} onSelect={() => pick(k)} more={more(k)} quick={quickOf({ k: 'ord', o }, k)} fresh={born(k)} />
+                      ? <OrdCard key={k} o={o} sel={false} onPick={noop} more={null} out />
+                      : <OrdCard key={k} o={o} sel={k === shownKey} onPick={pick} more={more(k)} acts={rowActs} fresh={born(k)} />
                   })}
                 </ul>
               </>

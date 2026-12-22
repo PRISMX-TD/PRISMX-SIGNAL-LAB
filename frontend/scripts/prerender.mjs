@@ -3,14 +3,21 @@
 // 执行顺序见 package.json：vite build（客户端）→ vite build --ssr → 本脚本。
 // 产物全部是静态文件，运行时零后端成本。
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { SHELL_PRELOAD_SCRIPT, shellPreloadDataTag } from './inline-scripts.mjs'
+import { buildShellPreloadData, manifestKey } from './shell-preload.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const dist = join(root, 'dist')
+// --dist / --ssr：对别处的产物跑（本地核对体积用），默认还是 dist 与 dist-ssr
+// --dist / --ssr: run against output elsewhere (local size checks); defaults are dist and dist-ssr
+const argOf = (name, fallback) => {
+  const i = process.argv.indexOf(name)
+  return i > 0 && process.argv[i + 1] ? resolve(process.argv[i + 1]) : join(root, fallback)
+}
+const dist = argOf('--dist', 'dist')
 const { PUBLIC_PAGES, ORIGIN, renderPage } = await import(
-  new URL('../dist-ssr/entry-server.js', import.meta.url).href
+  pathToFileURL(join(argOf('--ssr', 'dist-ssr'), 'entry-server.js')).href
 )
 
 const template = readFileSync(join(dist, 'index.html'), 'utf8')
@@ -63,8 +70,7 @@ const entryFiles = new Set()
   ;(c.imports || []).forEach(collect)
 })(entryKey)
 
-function preloadTags(sources) {
-  if (!manifest) return ''
+function preloadFiles(sources) {
   const js = []
   const css = []
   const seen = new Set()
@@ -79,34 +85,34 @@ function preloadTags(sources) {
     ;(c.imports || []).forEach(visit)
   }
   for (const src of sources) {
-    if (!manifest[src]) throw new Error(`manifest 里找不到 ${src}：页面或语言包路径变了？同步改 prerender.mjs 的 PAGE_SOURCES / LOCALE_SOURCES`)
-    visit(src)
+    const key = manifestKey(manifest, src)
+    if (!key) throw new Error(`manifest 里找不到 ${src}：页面或语言包路径变了？同步改 prerender.mjs 的 PAGE_SOURCES / LOCALE_SOURCES`)
+    visit(key)
   }
+  return { css: [...new Set(css)], js: [...new Set(js)] }
+}
+
+function preloadTags(sources) {
+  if (!manifest) return ''
+  const { css, js } = preloadFiles(sources)
   return [
-    ...[...new Set(css)].map((f) => `<link rel="stylesheet" crossorigin href="/${f}">`),
-    ...[...new Set(js)].map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`),
+    ...css.map((f) => `<link rel="stylesheet" crossorigin href="/${f}">`),
+    ...js.map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`),
   ].join('\n    ')
 }
 
 // ① SPA 壳 app.html：登录后路由的 rewrite 兜底。noindex 一举两得——这些路由
 //    本就不该进搜索结果，也防止 Google 收录一堆空壳 URL。
 //    只给 app.html 加：① preconnect/dns-prefetch 到 API 域名（公开页首屏不打 API，不加）；
-//    ② 已登录（localStorage 有 prismx_token）才 modulepreload Layout / Dashboard，
-//    /login 访客不白下这几十 KB。内联脚本读 localStorage 必须 try/catch（隐私模式会抛）。
-//    App-shell-only: preconnect to the API host, and modulepreload Layout/Dashboard only
-//    when a token exists (try/catch: private mode throws on localStorage).
-const shellJs = (sources) =>
-  manifest
-    ? preloadTags(sources)
-        .split('\n')
-        .map((l) => (l.match(/rel="modulepreload"[^>]*href="([^"]+)"/) || [])[1])
-        .filter(Boolean)
-    : []
-const shellPreloadFiles = shellJs(['src/components/Layout.tsx', 'src/pages/DashboardPage.tsx'])
-// 登录后页面还要等「按需语言包」（i18n/index.ts 的 ensureMoreLocale）：按上次选的语言一起预载。
-// Signed-in pages also wait for the on-demand locale half: preload the remembered language's.
-const shellMoreZh = shellJs(['src/i18n/zh.more.json'])
-const shellMoreEn = shellJs(['src/i18n/en.more.json'])
+//    ② 按打开的地址、登录态和上次选的语言预载对应的 chunk（清单见 shell-preload.mjs）。
+//    App-shell-only: preconnect to the API host, and preload by address, sign-in state and
+//    remembered language (lists in shell-preload.mjs).
+const shellData = manifest
+  ? buildShellPreloadData((sources) => {
+      const { css, js } = preloadFiles(sources)
+      return [...css, ...js]
+    })
+  : null
 const shellHints = [
   '<link rel="preconnect" href="https://api.prismxsignallab.com" crossorigin />',
   '<link rel="dns-prefetch" href="https://api.pmxsl.com" />',
@@ -114,8 +120,8 @@ const shellHints = [
   // 文本随构建变就会被拦（见 scripts/inline-scripts.mjs）。
   // File lists go in a non-executing JSON block so the executing script's text never
   // changes; CSP allows inline scripts by sha256 (see scripts/inline-scripts.mjs).
-  shellPreloadFiles.length
-    ? `${shellPreloadDataTag({ base: shellPreloadFiles, en: shellMoreEn, zh: shellMoreZh })}
+  shellData
+    ? `${shellPreloadDataTag(shellData)}
     <script>${SHELL_PRELOAD_SCRIPT}</script>`
     : '',
 ]

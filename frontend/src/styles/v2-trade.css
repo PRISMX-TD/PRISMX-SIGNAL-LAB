@@ -258,6 +258,15 @@
 .dsh-hs-lh > .dsh-sgm { background: var(--tile); }
 .dsh-hs-only { font-weight: 400; color: var(--violet-hi); }
 .dsh-hs-day { margin-top: 12px; padding: 6px; border-radius: 24px; background: var(--tile); --surface: var(--tile); }
+/* 历史很长时，屏幕外的日期组先不排版不绘制；占位高度按笔数（--n）估，画过一次就记住真实高度。
+   只给有滚动锚定的浏览器（Safari 没有，占位和真实高度差几像素就会跳），其余照旧整页画。
+   Long history: off-screen day groups skip layout and paint. The placeholder is estimated from the row count (--n)
+   and the real height is remembered once drawn. Only where scroll anchoring exists (Safari lacks it, so a few
+   pixels of error would jump); everyone else renders as before. */
+@supports (content-visibility: auto) and (contain-intrinsic-size: auto 1px) and (overflow-anchor: auto) {
+  .dsh-hs-day { --row: 58px; content-visibility: auto; contain-intrinsic-size: auto 1px auto calc(38px + var(--n, 1) * var(--row)); }
+  @media (max-width: 760px) { .dsh-hs-day { --row: 106px; } }
+}
 .dsh-hs-dh { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px 8px; font-size: 13px; color: var(--ink-3); }
 .dsh-hs-dh b { font-size: 14px; font-weight: 500; color: var(--ink); }
 .dsh-hs-dh b:last-child { margin-left: auto; }

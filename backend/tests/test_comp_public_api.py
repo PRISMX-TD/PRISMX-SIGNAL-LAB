@@ -157,6 +157,7 @@ def test_list_carries_champion_for_settled_only(db_session):
     db_session.add(CompetitionParticipant(competition_id=settled.id, user_id=viewer.id, mt5_login="L2",
                                           disqualified=True))
     db_session.commit()
+    shared_cache.clear_for_tests()   # 直接改库，绕过了接口的失效 / a direct write skips the API's invalidation
     out = list_competitions(request=None, db=db_session, user=viewer)
     by_name = {c["name"]: c for c in out["finished"]}
     # 参赛数含被取消资格的条目（报了名就是参赛），与管理端口径一致

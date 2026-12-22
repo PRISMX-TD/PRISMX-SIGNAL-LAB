@@ -7,7 +7,8 @@ import { accountApi, bootstrapApi, getToken, orderApi, quoteApi, signalApi, stra
 import { useClientSocket } from './useClientSocket'
 import { applyAccountsStatus, applyAccountFunds } from './accountsStatus'
 import type { AccountFundsPush } from './accountsStatus'
-import { keepIfEqual } from './keepIfEqual'
+import { keepIfEqual, keepRows } from './keepIfEqual'
+import { createSnapshotStore, fillQuotes, pushQuotes, refreshQuotes, type SnapshotStore } from './quoteStore'
 import { usePrefs } from './prefs'
 import { useAuth } from './auth'
 import { showFallbackNotification } from '../utils/fallbackNotify'
@@ -149,9 +150,6 @@ const LiveContext = createContext<LiveContextValue | null>(null)
 // 高频推送的报价与持仓单独放各自的 Context，避免它们变化时把只关心信号/账号的
 // 组件也一起重渲染。/ Quotes & positions get their own contexts so their frequent
 // updates don't re-render components that only care about signals/accounts.
-// 全站统一展示报价（EA 推送，不区分账户）：symbol -> Quote。
-// Site-wide display quotes (EA-pushed, not account-scoped): symbol -> Quote.
-const GlobalQuotesContext = createContext<Record<string, Quote>>({})
 const PositionsContext = createContext<Position[]>([])
 // 券商那边真实挂着的挂单。与持仓分开放：两者变化频率、消费方都不同——挂单只在
 // 用户下单/撤单/触发时才变，而持仓每一两秒就跟着浮盈动一次。
@@ -173,36 +171,12 @@ const AccountFundsContext = createContext<Record<string, number>>({})
 // credit…), pushed with ACCOUNT_FUNDS about every 15s. Displayed equity is liveEquity().
 const AccountAdjContext = createContext<Record<string, number>>({})
 
-// 全站报价的「外部 store」视图：同一份 globalQuotes，但消费方可以只订阅某一个品种
-// （useGlobalQuote）或某个派生出的原始值（useGlobalQuotesSelect）。Context 做不到
-// 这一点——任何一个品种跳一下价，所有 useGlobalQuotes() 的组件都要重渲染；图表页
-// 以前在顶层读它，于是一跳价整页（含图表外壳、持仓面板、下单票）全部重画。
-// An external-store view of the same globalQuotes so consumers can subscribe to a
-// single symbol (useGlobalQuote) or a derived primitive (useGlobalQuotesSelect).
-// A context can't: any symbol ticking re-renders every useGlobalQuotes() consumer,
-// and the charts page used to read it at the top level, repainting the whole page
-// (shell, dock, ticket) on every tick.
-interface SnapshotStore<T> {
-  get: () => T
-  set: (v: T) => void
-  subscribe: (cb: () => void) => () => void
-}
-function createSnapshotStore<T>(initial: T): SnapshotStore<T> {
-  let value = initial
-  const subs = new Set<() => void>()
-  return {
-    get: () => value,
-    set: (v) => {
-      if (v === value) return
-      value = v
-      subs.forEach((fn) => fn())
-    },
-    subscribe: (cb) => {
-      subs.add(cb)
-      return () => { subs.delete(cb) }
-    },
-  }
-}
+// 全站统一展示报价（EA 推送，不区分账户）：symbol -> Quote。只放在外部 store 里，不进 React state：
+// 消费方只订阅某一个品种（useGlobalQuote）或某个派生出的原始值（useGlobalQuotesSelect），
+// 推送直接写进来，LiveProvider 自己不再为每一跳多渲染一次。
+// Site-wide display quotes (EA-pushed, not account-scoped): symbol -> Quote. Kept only in an external
+// store, not React state: consumers subscribe to one symbol (useGlobalQuote) or a derived primitive
+// (useGlobalQuotesSelect), pushes are written straight in, and LiveProvider no longer renders per tick.
 const GlobalQuotesStoreContext = createContext<SnapshotStore<Record<string, Quote>>>(createSnapshotStore({}))
 // 按交易商账户区分的报价（桥接上报，下单弹窗用）：login -> {symbol: Quote}。同样走外部
 // store 而不是 Context：以前整份放在 QuotesContext 里，任何账户任何品种跳一下价（每
@@ -376,7 +350,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   // Per-account quotes live only in the external store (see AccountQuotesStoreContext), not
   // in state: this component never renders from them.
   const [accountQuotesStore] = useState(() => createSnapshotStore<Record<string, Record<string, Quote>>>({}))
-  const [globalQuotes, setGlobalQuotes] = useState<Record<string, Quote>>({})
+  const [globalQuotesStore] = useState(() => createSnapshotStore<Record<string, Quote>>({}))
   const [trends, setTrends] = useState<Record<string, Trend>>({})
   const [activeSymbols, setActiveSymbols] = useState<string[]>([])
   const [accounts, setAccounts] = useState<MT5Account[]>([])
@@ -440,6 +414,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         .catch((): { ok: boolean; value: T | F } => ({ ok: false, value: fallback }))
 
     const startedAt = performance.now()
+    const quotesBefore = globalQuotesStore.get() // 途中推来的价以推送为准 / prices pushed meanwhile win
     const skipQuotes = opts?.quotes === false
     const skipSymbols = opts?.symbols === false
     const done = Promise.resolve()
@@ -482,13 +457,13 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         .then((v) => (v ? { r: v, boot: true } : skipQuotes ? null : quoteApi.list().then((r) => ({ r, boot: false }))))
         .then((x) => {
           if (!x) return
-          const fresh = Object.fromEntries((x.r.quotes || []).map((q) => [q.symbol, q]))
+          const list = x.r.quotes || []
           if (x.boot) {
             gotGlobalQuotes.current = true // bootstrap 已带报价，免 3 秒 REST 兜底 / no 3s REST fallback needed
             // 与 WS 已到的帧合并，WS 更新者优先 / merge under any WS frames already applied
-            setGlobalQuotes((prev) => keepIfEqual(prev, { ...fresh, ...prev }))
+            fillQuotes(globalQuotesStore, list)
           } else {
-            setGlobalQuotes((prev) => keepIfEqual(prev, fresh))
+            refreshQuotes(globalQuotesStore, quotesBefore, list)
           }
         })
         .catch(() => {}),
@@ -550,7 +525,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     // 保住「返回即全部完成」：refreshAll 的调用方 await 它。
     // Keep "returns once everything is done": callers await refreshAll.
     await Promise.all(rest)
-  }, [])
+  }, [globalQuotesStore])
   useEffect(() => {
     refreshAllRef.current = refreshAll
   }, [refreshAll])
@@ -575,13 +550,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         .list()
         .then((r) => {
           if (gotGlobalQuotes.current) return
-          const fromRest = Object.fromEntries((r.quotes || []).map((q) => [q.symbol, q]))
-          setGlobalQuotes((prev) => keepIfEqual(prev, { ...fromRest, ...prev }))
+          fillQuotes(globalQuotesStore, r.quotes || [])
         })
         .catch(() => {})
     }, QUOTES_FALLBACK_MS)
     return () => window.clearTimeout(timer)
-  }, [])
+  }, [globalQuotesStore])
 
   const upsertOrder = useCallback((o: Order) => {
     markSeen(seenOrders.current, o.id)
@@ -710,14 +684,15 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const applyPositions = useCallback((data: Position[], funds: Record<string, number>) => {
     serverPositions.current = data
     const merged = overlayRows(data, posOverlay.current, Date.now())
-    setPositions((prev) => keepIfEqual(prev, merged))
+    // 没变的那几笔沿用旧对象，持仓卡才能只重画变了的那张 / unchanged rows keep their object so only changed cards repaint
+    setPositions((prev) => keepRows(prev, merged, rowKey))
     setPositionsLoaded(true)
     setAccountFunds((prev) => keepIfEqual(prev, funds))
   }, [])
   const applyPending = useCallback((data: PendingOrder[]) => {
     serverPending.current = data
     const merged = overlayRows(data, pendOverlay.current, Date.now())
-    setPendingOrders((prev) => keepIfEqual(prev, merged))
+    setPendingOrders((prev) => keepRows(prev, merged, rowKey))
   }, [])
   // 叠加层变了（加 / 减一行，或到期）就拿服务器最近一帧重新合一次。
   // Re-merge against the latest server frames whenever the overlay changes or expires.
@@ -726,8 +701,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     const now = Date.now()
     const pos = overlayRows(serverPositions.current, posOverlay.current, now)
     const pend = overlayRows(serverPending.current, pendOverlay.current, now)
-    setPositions((prev) => keepIfEqual(prev, pos))
-    setPendingOrders((prev) => keepIfEqual(prev, pend))
+    setPositions((prev) => keepRows(prev, pos, rowKey))
+    setPendingOrders((prev) => keepRows(prev, pend, rowKey))
     window.clearTimeout(overlayTimer.current)
     overlayTimer.current = undefined
     const live = posOverlay.current.added.size + posOverlay.current.removed.size
@@ -781,11 +756,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     accountQuotesStore.set(next)
   }, [accountQuotesStore])
   const applyGlobalQuotes = useCallback((list: Quote[]) => {
-    setGlobalQuotes((prev) => {
-      const next = { ...prev }
-      for (const q of list) next[q.symbol] = q
-      return next
-    })
+    pushQuotes(globalQuotesStore, list)
     // 顺带把没见过的新品种加进活跃列表——EA 新增品种后不用等轮询，
     // 第一条报价一到就能立刻出现。移除品种仍靠轮询的活跃窗口过期判定。
     // Also fold any never-seen symbol into the active list — a symbol the
@@ -796,7 +767,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       const fresh = list.map((q) => q.symbol).filter((s) => !prev.includes(s))
       return fresh.length === 0 ? prev : [...prev, ...fresh].sort()
     })
-  }, [])
+  }, [globalQuotesStore])
   // 回前台：把后台期间攒下的最新报价一次补上（见 latestStash）。
   // 切走久了后端会停发报价，那一段由它在收到前台 PING 时补发快照（ws.py）。
   // Back to foreground: apply the latest quotes kept while hidden (see latestStash). After a longer
@@ -1139,15 +1110,6 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [])
 
-  // 把最新的全站报价交给外部 store（见 GlobalQuotesStoreContext 的说明）。用 layout
-  // effect：订阅方在同一帧内拿到新值，不会比走 Context 的组件慢半拍。
-  // Hand the latest quotes to the external store (see GlobalQuotesStoreContext).
-  // A layout effect, so subscribers get the value in the same frame as context users.
-  const [globalQuotesStore] = useState(() => createSnapshotStore<Record<string, Quote>>({}))
-  useLayoutEffect(() => {
-    globalQuotesStore.set(globalQuotes)
-  }, [globalQuotes, globalQuotesStore])
-
   // 以桥接上报的在线账号作为统一连接状态来源 / unified connection status from bridge accounts
   const onlineAccounts = useMemo(() => accounts.filter((a) => a.online), [accounts])
   const anyOnline = onlineAccounts.length > 0
@@ -1175,11 +1137,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           <AccountFundsContext.Provider value={accountFunds}>
           <AccountAdjContext.Provider value={accountAdj}>
             <AccountQuotesStoreContext.Provider value={accountQuotesStore}>
-              <GlobalQuotesContext.Provider value={globalQuotes}>
-                <GlobalQuotesStoreContext.Provider value={globalQuotesStore}>
-                  {children}
-                </GlobalQuotesStoreContext.Provider>
-              </GlobalQuotesContext.Provider>
+              <GlobalQuotesStoreContext.Provider value={globalQuotesStore}>
+                {children}
+              </GlobalQuotesStoreContext.Provider>
             </AccountQuotesStoreContext.Provider>
           </AccountAdjContext.Provider>
           </AccountFundsContext.Provider>
@@ -1227,9 +1187,7 @@ export function StaticLiveProvider({
   }, [quotes, store])
   return (
     <LiveContext.Provider value={value}>
-      <GlobalQuotesContext.Provider value={quotes}>
-        <GlobalQuotesStoreContext.Provider value={store}>{children}</GlobalQuotesStoreContext.Provider>
-      </GlobalQuotesContext.Provider>
+      <GlobalQuotesStoreContext.Provider value={store}>{children}</GlobalQuotesStoreContext.Provider>
     </LiveContext.Provider>
   )
 }
@@ -1264,12 +1222,6 @@ export function useAccountQuotesSelect<T extends string | number | boolean | nul
   selectRef.current = select
   const get = useCallback(() => selectRef.current(store.get()), [store])
   return useSyncExternalStore(store.subscribe, get, get)
-}
-
-// 只订阅全站统一展示报价（EA 推送），避免因信号/账号变化而重渲染
-// Subscribe to the site-wide display quotes only (EA-pushed)
-export function useGlobalQuotes() {
-  return useContext(GlobalQuotesContext)
 }
 
 // 只订阅某一个品种的全站报价：其它品种跳价不会让调用方重渲染。GLOBAL_QUOTES 合并

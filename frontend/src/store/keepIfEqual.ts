@@ -52,3 +52,22 @@ export function keepIfEqual<T>(prev: T, next: T): T {
   }
   return prev
 }
+
+// 列表按行复用：内容没变的那几行沿用上一份的对象，只有真变了的行是新引用；一行都没变就沿用整个旧数组。
+// 每行比较全部自有字段（shallowEqual），以后加字段也自动算进去。没有 key 的行不复用。
+// Row-level reuse: unchanged rows keep the previous object and only changed rows get a new one; with nothing
+// changed the old array itself is kept. Every own field is compared (shallowEqual), so fields added later count
+// automatically. Rows without a key are never reused.
+export function keepRows<T>(prev: T[], next: T[], keyOf: (row: T) => string | null): T[] {
+  if (keepIfEqual(prev, next) === prev) return prev
+  const old = new Map<string, T>()
+  for (const r of prev) {
+    const k = keyOf(r)
+    if (k) old.set(k, r)
+  }
+  return next.map((r) => {
+    const k = keyOf(r)
+    const was = k ? old.get(k) : undefined
+    return was !== undefined && shallowEqual(was, r) ? was : r
+  })
+}

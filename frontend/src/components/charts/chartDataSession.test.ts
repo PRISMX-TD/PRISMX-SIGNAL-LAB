@@ -83,6 +83,8 @@ function makeEngine() {
   let range = { from: 0, to: 0 }
   let frame: ReturnType<typeof setTimeout> | undefined
   const badRenders: string[] = []
+  // 图上真正画着的 K 线：只有重画才会变（会话自己清引用不算）/ what is really painted: only a redraw changes it
+  const painted = { bars: [] as number[], ind: [] as number[] }
   const queueFrame = () => {
     if (frame !== undefined) return
     frame = setTimeout(() => {
@@ -96,7 +98,7 @@ function makeEngine() {
     fitContent: () => queueFrame(),
     scrollToRealTime: () => queueFrame(),
     getVisibleLogicalRange: () => range,
-    setVisibleLogicalRange: (r: { from: number; to: number }) => { range = r },
+    setVisibleLogicalRange: (r: { from: number; to: number }) => { range = r; views.push(r) },
     subscribeVisibleLogicalRangeChange: (f: (r: { from: number; to: number } | null) => void) => { subs.add(f) },
     unsubscribeVisibleLogicalRangeChange: (f: (r: { from: number; to: number } | null) => void) => { subs.delete(f) },
     options: () => ({ rightOffset: 8 }),
@@ -105,6 +107,7 @@ function makeEngine() {
     const times = candlesRef.current.map((b) => b.t)
     for (let i = 1; i < times.length; i++) if (times[i] <= times[i - 1]) { badRenders.push(`not ascending at ${i}`); return }
     barTimesRef.current = times
+    painted.bars = times
     queueFrame()
   }
   const engine = {
@@ -114,11 +117,13 @@ function makeEngine() {
     loadingOlderRef: { current: false },
     hasMoreHistoryRef: { current: true },
     isFollowingLiveRef: { current: true },
-    recomputeIndicators: () => {},
+    recomputeIndicators: () => { painted.ind = candlesRef.current.map((b) => b.t) },
     renderAll: render,
     renderTail: render,
   } as unknown as ChartDataSessionDeps['engine']
-  return { engine, candlesRef, barTimesRef, badRenders }
+  const views: { from: number; to: number }[] = []
+  const setRange = (r: { from: number; to: number }) => { range = r; subs.forEach((f) => f(range)) }
+  return { engine, candlesRef, barTimesRef, badRenders, painted, views, setRange }
 }
 
 const replayCtl = {
@@ -148,12 +153,13 @@ async function setup() {
 // 让 promise 回调与 16ms 的「帧」都跑完 / flush promise callbacks and the 16ms "frames"
 const settle = async () => { for (let i = 0; i < 6; i++) { await vi.advanceTimersByTimeAsync(20) } }
 
-function start(mod: Awaited<ReturnType<typeof setup>>, server: ReturnType<typeof makeServer>, eng: ReturnType<typeof makeEngine>, symbol = 'XAUUSD') {
+function start(mod: Awaited<ReturnType<typeof setup>>, server: ReturnType<typeof makeServer>, eng: ReturnType<typeof makeEngine>, symbol = 'XAUUSD', extra: Partial<ChartDataSessionDeps> = {}) {
   const loadOlderOnceRef: ChartDataSessionDeps['loadOlderOnceRef'] = { current: null }
   const stop = mod.startChartDataSession({
     symbol, interval: '5', engine: eng.engine, replayCtl, loadOlderOnceRef,
     setHasData: () => {}, setStale: () => {}, setLastPrice: () => {}, setDayStats: () => {},
     feed: server.feed as unknown as ChartDataSessionDeps['feed'],
+    ...extra,
   })
   return Object.assign(stop, { loadOlder: () => loadOlderOnceRef.current?.() })
 }
@@ -343,6 +349,200 @@ describe('chart data session', () => {
   // 兜底：洞已经在图上了（这里用「服务器当时还没补齐」造出来），审计发现后当场补上。
   // The safety net: a hole is already on the chart (made here by a server that hadn't backfilled
   // yet) and the audit fills it.
+  // 换品种后、新数据到之前，图上不能还画着上一个品种的 K 线（价格轴也是它的，图上下单会按错价）。
+  // After a symbol switch and before the new data lands, the previous symbol's bars must be off the
+  // chart (its price scale too: an on-chart order would be placed at the wrong price).
+  it('switching symbol clears the previous candles at once', async () => {
+    const mod = await setup()
+    const a = makeServer(2000)
+    const { eng, stop } = await openChart(mod, a, 'XAUUSD')
+    expect(eng.painted.bars.length).toBeGreaterThan(500)
+    stop()
+    const b = makeServer(2000)
+    const stopB = start(mod, b, eng, 'EURUSD')
+    expect(eng.painted.bars).toEqual([])
+    expect(eng.painted.ind).toEqual([])
+    await settle()
+    b.pending(isFirstPage)[0].resolve()
+    await settle()
+    expect(eng.painted.bars.length).toBeGreaterThan(0)
+    stopB()
+  })
+
+  // 图上下单锁：换品种起锁上；数据到、确认没有数据、第一次失败、或一直没结果满 8 秒都要解开。
+  // The on-chart trading lock: on from the symbol switch; released by data, a confirmed empty
+  // history, the first failure, or 8 s without any answer.
+  describe('trading lock across a symbol switch', () => {
+    const lock = () => {
+      const seen = { settled: '' }
+      return { seen, extra: { chartSymbolRef: { current: '' }, setSettledSymbol: (s: string) => { seen.settled = s } } }
+    }
+    async function switched() {
+      const mod = await setup()
+      const { seen, extra } = lock()
+      const eng = makeEngine()
+      const a = makeServer(2000)
+      const stopA = start(mod, a, eng, 'XAUUSD', extra)
+      expect(seen.settled).toBe('')
+      await settle()
+      a.pending(isFirstPage)[0].resolve()
+      await settle()
+      expect(seen.settled).toBe('XAUUSD')
+      return { mod, seen, extra, eng, a, stopA }
+    }
+
+    it('unlocks when the data lands', async () => {
+      const { mod, seen, extra, eng, stopA } = await switched()
+      stopA()
+      const b = makeServer(2000)
+      const stop = start(mod, b, eng, 'EURUSD', extra)
+      expect(seen.settled).toBe('')
+      await settle()
+      expect(seen.settled).toBe('')
+      b.pending(isFirstPage)[0].resolve()
+      await settle()
+      expect(seen.settled).toBe('EURUSD')
+      expect(eng.painted.bars.length).toBeGreaterThan(0)
+      stop()
+    })
+
+    it('unlocks at the first failure, with the latest bars painted', async () => {
+      const { mod, seen, extra, eng, stopA } = await switched()
+      stopA()
+      const b = makeServer(2000)
+      const stop = start(mod, b, eng, 'EURUSD', extra)
+      await settle()
+      b.pending(isFirstPage)[0].reject()
+      await settle()
+      expect(seen.settled).toBe('EURUSD')
+      expect(eng.painted.bars.length).toBeGreaterThan(0)
+      stop()
+    })
+
+    it('unlocks on an empty history', async () => {
+      const { mod, seen, extra, eng, stopA } = await switched()
+      stopA()
+      const stop = start(mod, makeServer(0), eng, 'EURUSD', extra)
+      await settle()
+      expect(seen.settled).toBe('')
+      stop()
+      const empty = makeServer(0)
+      const stop2 = start(mod, empty, eng, 'EURUSD', extra)
+      await settle()
+      empty.pending(isFirstPage)[0].resolve()
+      await settle()
+      expect(seen.settled).toBe('EURUSD')
+      stop2()
+    })
+
+    it('unlocks after 8 s when nothing answers', async () => {
+      const { mod, seen, extra, eng, stopA } = await switched()
+      stopA()
+      const stop = start(mod, makeServer(2000), eng, 'EURUSD', extra)
+      await vi.advanceTimersByTimeAsync(7900)
+      expect(seen.settled).toBe('')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(seen.settled).toBe('EURUSD')
+      stop()
+    })
+
+    it('a session stopped before its data never unlocks the next symbol', async () => {
+      const { mod, seen, extra, eng, stopA } = await switched()
+      stopA()
+      const b = makeServer(2000)
+      const stopB = start(mod, b, eng, 'EURUSD', extra)
+      await settle()
+      stopB()
+      const stopC = start(mod, makeServer(2000), eng, 'GBPUSD', extra)
+      b.pending(isFirstPage)[0].resolve()
+      await settle()
+      expect(seen.settled).toBe('')
+      expect(eng.painted.bars).toEqual([])
+      stopC()
+    })
+
+    it('an interval change on the same symbol neither locks nor blanks the chart', async () => {
+      const { mod, seen, extra, eng, a, stopA } = await switched()
+      stopA()
+      const shown = eng.painted.bars.length
+      const stop = start(mod, a, eng, 'XAUUSD', { ...extra, interval: '15' })
+      expect(seen.settled).toBe('XAUUSD')
+      expect(eng.painted.bars.length).toBe(shown)
+      stop()
+    })
+  })
+
+  describe('older pages while panning', () => {
+    // 打开后往左拖到触发翻页，返回那页请求 / open, pan left until a page is requested, return that request
+    async function panning() {
+      const mod = await setup()
+      const server = makeServer(4000)
+      const { eng, stop } = await openChart(mod, server)
+      await vi.advanceTimersByTimeAsync(300)
+      eng.setRange({ from: 150, to: 270 })
+      const page = server.pending(isOlderPage)
+      expect(page).toHaveLength(1)
+      return { server, eng, stop, page: page[0], n: eng.candlesRef.current.length }
+    }
+
+    it('holds the page while the view moves, merges once it is still, and the view does not jump', async () => {
+      const { server, eng, stop, page, n } = await panning()
+      page.resolve()
+      let from = 150
+      for (let i = 0; i < 10; i++) {
+        from -= 5
+        eng.setRange({ from, to: from + 120 })
+        await vi.advanceTimersByTimeAsync(50)
+        expect(eng.candlesRef.current).toHaveLength(n)
+      }
+      expect(server.pending(isOlderPage)).toHaveLength(0) // 拿着的时候不重复要 / no duplicate request while held
+      eng.views.length = 0
+      await vi.advanceTimersByTimeAsync(200)
+      const inserted = eng.candlesRef.current.length - n
+      expect(inserted).toBe(500)
+      // 按并入那一刻的视窗平移，不是请求发出时的 / shifted from the view at merge time, not at request time
+      expect(eng.views[0]).toEqual({ from: from + inserted, to: from + 120 + inserted })
+      expect(holesIn(eng.candlesRef.current, server.bars)).toEqual([])
+      stop()
+    })
+
+    it('merges at once when the left edge comes near', async () => {
+      const { eng, stop, page, n } = await panning()
+      page.resolve()
+      eng.setRange({ from: 100, to: 220 })
+      await vi.advanceTimersByTimeAsync(20)
+      expect(eng.candlesRef.current).toHaveLength(n)
+      eng.setRange({ from: 10, to: 130 })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(eng.candlesRef.current).toHaveLength(n + 500)
+      stop()
+    })
+
+    it('an explicit page (go to date) does not wait', async () => {
+      const mod = await setup()
+      const server = makeServer(4000)
+      const { eng, stop } = await openChart(mod, server)
+      const n = eng.candlesRef.current.length
+      eng.setRange({ from: 300, to: 420 })
+      const done = stop.loadOlder()
+      server.pending(isOlderPage)[0].resolve()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await done).toBe(true)
+      expect(eng.candlesRef.current).toHaveLength(n + 500)
+      stop()
+    })
+
+    it('leaving while a page is held merges nothing', async () => {
+      const { eng, stop, page, n } = await panning()
+      page.resolve()
+      eng.setRange({ from: 100, to: 220 })
+      await vi.advanceTimersByTimeAsync(20)
+      stop()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(eng.candlesRef.current).toHaveLength(n)
+    })
+  })
+
   it('gap audit fills a hole once the server has the bars', async () => {
     const mod = await setup()
     const server = makeServer(2000)

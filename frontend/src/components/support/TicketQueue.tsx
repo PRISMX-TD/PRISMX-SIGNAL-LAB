@@ -43,13 +43,16 @@ export default function TicketQueue({
   const [loading, setLoading] = useState(true)
   const ctrlRef = useRef<AbortController | null>(null)
 
-  const load = useCallback(async (silent = false) => {
-    // 静默刷新不打断进行中的请求，也不闪骨架屏 / a silent refresh never aborts a pending load or flashes the skeleton
-    if (silent && ctrlRef.current) return
+  // full：换筛选 / 翻页，显示骨架屏。poll：定时刷新，有请求在途就跳过，失败不提示。
+  // refresh：刚改完工单，不闪骨架屏，但要顶掉在途的旧请求（它可能是改动之前的数据）。
+  // full: filter / page change, with skeleton. poll: timed, skipped while a request is pending, silent on failure.
+  // refresh: after a ticket change, no skeleton, but it replaces a pending request that may predate the change.
+  const load = useCallback(async (kind: 'full' | 'poll' | 'refresh' = 'full') => {
+    if (kind === 'poll' && ctrlRef.current) return
     ctrlRef.current?.abort()
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
-    if (!silent) setLoading(true)
+    if (kind === 'full') setLoading(true)
     try {
       const list = await adminApi.listTickets(
         { assignee: scope === 'all' ? undefined : scope, status: scope === 'none' ? 'active' : undefined, limit: PAGE, offset: page * PAGE },
@@ -57,7 +60,7 @@ export default function TicketQueue({
       )
       setRows(list)
     } catch (err) {
-      if (!isAbortError(err) && !silent) onError(errText(err, t('common.error')))
+      if (!isAbortError(err) && kind !== 'poll') onError(errText(err, t('common.error')))
     } finally {
       if (ctrlRef.current === ctrl) {
         ctrlRef.current = null
@@ -66,10 +69,16 @@ export default function TicketQueue({
     }
   }, [scope, page, onError, t])
 
-  useEffect(() => { void load() }, [load, reloadKey])
+  useEffect(() => { void load() }, [load])
+  const seenKey = useRef(reloadKey)
+  useEffect(() => {
+    if (seenKey.current === reloadKey) return
+    seenKey.current = reloadKey
+    void load('refresh')
+  }, [load, reloadKey])
   useEffect(() => () => ctrlRef.current?.abort(), [])
   useEffect(() => {
-    const tick = () => { if (document.visibilityState === 'visible') void load(true) }
+    const tick = () => { if (document.visibilityState === 'visible') void load('poll') }
     const id = window.setInterval(tick, POLL_MS)
     document.addEventListener('visibilitychange', tick)
     return () => {

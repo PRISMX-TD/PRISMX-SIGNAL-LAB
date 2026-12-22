@@ -12,12 +12,13 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.rate_limit import limiter
 from app.models import ClosedTrade, MT5Account, Order, Signal, User
 from app.schemas import (
@@ -159,6 +160,12 @@ def place_order(
             gw_login = int(target_acc.login)
         except (TypeError, ValueError):
             gw_login = None
+    # 时段缓存没命中就要等网关，等之前先还连接；命中时不多花一次往返。此处还没有任何写入，
+    # 幂等检查、账号重查都在后面，不受影响。
+    # A cache miss waits on the gateway, so release first; a hit pays no extra round trip.
+    # Nothing has been written yet; idempotency and account rechecks come later, unchanged.
+    if market_hours.needs_gateway(req.symbol):
+        release_connection(db)
     market_hours.assert_market_open(req.symbol, gw_login)
 
     # 未指定目标账号且有多个账号在线：直接拒单并提示，而不是让指令
@@ -414,8 +421,9 @@ def list_orders(
         query = query.filter(Order.created_at < until)
     if login is not None:
         query = query.filter(Order.mt5_login == login)
-    total = query.count()
     rows = query.order_by(Order.created_at.desc()).offset(offset).limit(limit).all()
+    # 第一页没装满就已经是全部，不必再数一遍 / a first page that isn't full is the whole set; no count needed
+    total = len(rows) if offset == 0 and len(rows) < limit else query.count()
     return {"orders": [_serialize(o) for o in rows], "total": total}
 
 
@@ -864,6 +872,21 @@ def _bound_logins(db: Session, user_id: str) -> list[str]:
     return [row[0] for row in db.query(MT5Account.login).filter(MT5Account.user_id == user_id).all()]
 
 
+def _gateway_login_for_status(db: Session, user_id: str) -> int | None:
+    """有网关账号就带上它的 login，让网关按该组解析后缀（XAUUSD → XAUUSD.s）。
+    A gateway login when the user has one, so the group suffix resolves."""
+    row = (
+        db.query(MT5Account.login)
+        .filter(MT5Account.user_id == user_id, MT5Account.source == "gateway", not_removed())
+        .first()
+    )
+    release_connection(db)
+    try:
+        return int(row[0]) if row is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 @router.get("/market-status", response_model=dict)
 async def order_market_status(
     symbol: str,
@@ -877,19 +900,8 @@ async def order_market_status(
     symbol = symbol.strip().upper()
     if not symbol or len(symbol) > 20:
         raise HTTPException(status_code=400, detail="品种无效 / Invalid symbol")
-    # 有网关账号就带上它的 login，让网关按该组解析后缀（XAUUSD → XAUUSD.s）。
-    # Pass a gateway login when the user has one so the group suffix resolves.
-    gw_login = None
-    gw_acc = (
-        db.query(MT5Account.login)
-        .filter(MT5Account.user_id == user.id, MT5Account.source == "gateway", not_removed())
-        .first()
-    )
-    if gw_acc is not None:
-        try:
-            gw_login = int(gw_acc[0])
-        except (TypeError, ValueError):
-            gw_login = None
+    # 查库放线程池，查完就还连接，不带着它等网关 / query off the loop, release before the gateway wait
+    gw_login = await run_in_threadpool(_gateway_login_for_status, db, user.id)
     status = await market_hours.market_status_async(symbol, gw_login)
     return market_hours.serialize(status)
 
@@ -920,10 +932,22 @@ def order_winrate(
     hit = shared_cache.get_json(key)
     if hit is not None:
         return hit
-    bound = _bound_logins(db, user.id)
+    return _winrate_uncached(db, user.id, login, _bound_logins(db, user.id))
+
+
+def winrate_with_logins(db: Session, user_id: str, load_logins) -> dict:
+    """全部账号的胜率，给 /bootstrap：缓存没命中才取登录号，用同一次请求里已查到的行。
+    All-accounts win rate for /bootstrap: logins are only needed on a miss and come from the
+    rows already loaded in the same request."""
+    hit = shared_cache.get_json(winrate_cache_key(user_id, None))
+    return hit if hit is not None else _winrate_uncached(db, user_id, None, load_logins())
+
+
+def _winrate_uncached(db: Session, user_id: str, login: str | None, bound: list[str]) -> dict:
+    key = winrate_cache_key(user_id, login)
     if login is not None and login not in bound:
         raise HTTPException(status_code=404, detail="账号不存在 / Account not found")
-    out = compute_personal_winrate(db, user.id, bound_logins=bound, login=login)
+    out = compute_personal_winrate(db, user_id, bound_logins=bound, login=login)
     shared_cache.set_json(key, out, TRADE_CACHE_TTL)
     return out
 
@@ -1665,13 +1689,17 @@ def _close_scope(req, background, user: User, db: Session, only: set[int] | None
         # by then, so the task opens its own.
         background.add_task(close_all.execute_gateway_batch, user.id, batch, gw_ids)
 
-    return CloseAllOut(
+    out = CloseAllOut(
         batchId=batch,
         requested=len(created) + skipped,
         queued=len(created),
         skipped=skipped,
         orders=[_serialize(o) for o in created],
     )
+    # 后台逐笔等网关期间，请求会话不再占着连接（那边用自己的会话）。
+    # Don't pin the request's connection while the batch waits on the gateway.
+    release_connection(db)
+    return out
 
 
 @router.post("/modify", response_model=OrderOut)
@@ -1759,8 +1787,6 @@ async def stale_order_monitor_loop() -> None:
     Periodically void stale PENDING orders and push ORDER_UPDATE, covering the
     case where neither the orders page nor the bridge ever touches them.
     """
-    from starlette.concurrency import run_in_threadpool
-
     from app.core.database import SessionLocal
 
     def _sweep() -> list[tuple[str, dict]]:

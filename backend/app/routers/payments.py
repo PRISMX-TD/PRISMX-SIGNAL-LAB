@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.rate_limit import limiter
 from app.models import AdminAuditLog, Payment, User
 from app.services.deps import get_current_user, require_verified_email
@@ -196,13 +196,15 @@ def get_plans(db: Session = Depends(get_db)):
 
 
 @router.get("/currencies")
-async def get_payment_currencies(_user: User = Depends(get_current_user)):
+async def get_payment_currencies(_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """获取 NOWPayments 支持的可用币种列表（登录必需，短 TTL 缓存）。
     List available payment currencies (login required, short-TTL cached)."""
     global _currency_cache
     now = time.monotonic()
     if _currency_cache is not None and now - _currency_cache[0] < _CURRENCY_CACHE_TTL_SECONDS:
         return {"currencies": _currency_cache[1]}
+    # 鉴权用的连接先还掉，再去等支付商 / release auth's connection before the provider call
+    await run_in_threadpool(release_connection, db)
     try:
         currencies = await np_currencies()
     except Exception:
@@ -463,6 +465,9 @@ def _check_open_and_price(db: Session, user_id: str, days: int) -> float:
         )
 
     pricing = _resolve_pricing(db)
+    # 接着要等 NOWPayments（最长十几秒），先把连接还掉；落库时再取。
+    # NOWPayments comes next and can take seconds; the insert takes a connection again.
+    release_connection(db)
     sale = pricing.get("sale")
     if sale:
         return sale["monthly"] if days == 30 else sale["yearly"]
@@ -560,6 +565,11 @@ async def get_payment_status_local(
     # 若本地不是终态，从 NOWPayments 拉最新状态同步 / sync from NP if not terminal
     if record.status in ("PENDING", "NEW", "PROCESSING"):
         try:
+            # 等支付商期间不占连接。用普通 commit 让 record 过期：等完再读一定是库里最新的
+            # 支付状态，不拿等待前的旧值去判。
+            # Hold no connection during the provider call. A plain commit expires `record`, so
+            # the sync re-reads the current payment state instead of the pre-wait one.
+            await run_in_threadpool(db.commit)
             np_data = await np_status(payment_id)
             np_status_val = np_data.get("payment_status", "").lower()
             # 同步整段仍在一个 try 里：DB 抖动时照旧退回本地缓存返回 200，

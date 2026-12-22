@@ -6,7 +6,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
+const distArg = process.argv.indexOf('--dist')
+const dist = distArg > 0 && process.argv[distArg + 1]
+  ? process.argv[distArg + 1]
+  : join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
 const ORIGIN = 'https://www.prismxsignallab.com'
 let failures = 0
 const fail = (msg) => {

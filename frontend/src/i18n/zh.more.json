@@ -3935,6 +3935,9 @@
       "participants": {
         "title": "参赛名单",
         "empty": "暂无参赛者",
+        "noMatch": "没有符合条件的参赛账户",
+        "searchPlaceholder": "搜索邮箱、昵称或账户",
+        "count": "共 {{n}} 个参赛账户",
         "colEmail": "邮箱",
         "colLogin": "账户",
         "colRegisteredAt": "报名时间 / 余额",
@@ -3952,6 +3955,7 @@
         "unbound": "已解绑",
         "status": {
           "sample": "计分 {{n}} 笔 / 门槛 {{min}}",
+          "ranked": "已上榜",
           "capital_out_of_range": "报名本金不符",
           "min_trades": "笔数不足",
           "no_baseline": "未拍基线",

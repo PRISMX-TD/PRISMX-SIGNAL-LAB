@@ -3,11 +3,12 @@
 // Live connection quality: current latency distribution, 24h trend with
 // disconnects, and the worst connections. Not bound to the range picker;
 // refreshes every 30s. Semantics in backend services/net_quality.py.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import type { AdminNetQuality } from '../../../api/types'
 import { fmtStamp, localizeApiError } from '../../../api/utils'
+import { usePollWhileVisible } from '../../../utils/usePollWhileVisible'
 import { SkeletonLine } from '../../Skeleton'
 
 const REFRESH_MS = 30_000
@@ -23,17 +24,15 @@ export default function NetQualityCard() {
   const [data, setData] = useState<AdminNetQuality | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    const load = () =>
-      adminApi.netQuality().then(
-        (d) => { if (!cancelled) { setData(d); setError(null) } },
-        (err: unknown) => { if (!cancelled) setError(err instanceof Error ? localizeApiError(err.message) : '') },
-      )
-    load()
-    const id = window.setInterval(load, REFRESH_MS)
-    return () => { cancelled = true; window.clearInterval(id) }
-  }, [])
+  // 后台不拉，回前台补一次；失败往外抛，回前台立刻重试 / paused while hidden, caught up on return; rethrows so a failed load retries at once
+  usePollWhileVisible((isCurrent) =>
+    adminApi.netQuality().then(
+      (d) => { if (isCurrent()) { setData(d); setError(null) } },
+      (err: unknown) => {
+        if (isCurrent()) setError(err instanceof Error ? localizeApiError(err.message) : '')
+        throw err
+      },
+    ), REFRESH_MS, [])
 
   const live = data?.live
   const total = live ? SEG.reduce((n, s) => n + live.dist[s.k], 0) : 0

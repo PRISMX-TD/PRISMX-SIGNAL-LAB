@@ -1787,6 +1787,11 @@ async def gateway_positions_loop() -> None:
             return None
         return hit[1]
 
+    def _drop_prefetch(keep: set[str]) -> None:
+        for kind in prefetch:
+            for login in [x for x in prefetch[kind] if x not in keep]:
+                del prefetch[kind][login]
+
     # 一轮内限制同时在飞的用户数，避免把 gateway 的单连接打满。
     # Cap in-flight users per tick so we don't saturate the gateway's single link.
     sem = asyncio.Semaphore(GATEWAY_MAX_CONCURRENT_USERS)
@@ -2192,8 +2197,6 @@ async def gateway_positions_loop() -> None:
         Logins still on their first / deep scan stay out (each has its own window).
         """
         now = time.monotonic()
-        for kind in prefetch:
-            prefetch[kind].clear()
 
         logins: list[str] = []
         keys: list[tuple[str, str]] = []
@@ -2288,10 +2291,120 @@ async def gateway_positions_loop() -> None:
                 if not err:
                     prefetch["deals"][lg] = (stamp, (dlist, ""))
 
-    async def _process_user(user_id: str, logins: list[str]) -> None:
-        """处理单个用户：刷资金、扫平仓、拉持仓、推送。
+    async def _push_tick_positions(user_id: str, data: list[dict], read_wall: float) -> None:
+        """推这一拍的完整持仓快照 / push this tick's full positions snapshot."""
+        await _note_positions_ok(user_id)
 
-        Handle one user: refresh funds, scan closes, fetch positions, push.
+        # 与 /bridge/positions 走同一个方法：缓存快照 + 附带按 login 汇总的
+        # 浮动盈亏 + 跳过重复推送。gateway 的资金刷新是 15 秒一次，光靠它
+        # 账户卡片会明显滞后于持仓表。
+        # Same path as /bridge/positions: cache the snapshot, attach per-login
+        # floating P/L, skip unchanged ticks. The gateway funds refresh runs
+        # every 15s, which would leave the account card behind.
+        #
+        # 这一拍的读若早于最近一次即时快照（成交 / 开平仓事件后推的那帧），手里的数据
+        # 可能是成交前的：不推，免得刚出现的仓位被盖掉又冒出来。下一拍照常推。
+        # If this tick's read began before the latest instant snapshot (pushed right
+        # after a fill or position event), the data may predate the fill: skip the
+        # push so the new position doesn't flicker out. The next tick pushes as usual.
+        tickets = frozenset((str(r.get("login")), r.get("ticket")) for r in data)
+        changed = last_tick_tickets.get(user_id) != tickets
+        if await asyncio.to_thread(claim_periodic_push, user_id, read_wall, changed):
+            last_tick_tickets[user_id] = tickets
+            await manager.push_positions(user_id, data, source="gateway")
+
+    async def _refresh_funds(user_id: str, logins: list[str], now: float) -> dict[str, object]:
+        """刷新到点账号的资金并写库，返回 账号 -> 读回的资金。
+        Refresh and persist funds for logins that are due; returns login -> funds read."""
+        fresh_acc: dict[str, object] = {}
+        for login in logins:
+            # --- 账号资金刷新（低频）---
+            if now - last_account_refresh.get((user_id, login), 0.0) >= GATEWAY_ACCOUNT_REFRESH_INTERVAL:
+                last_account_refresh[(user_id, login)] = now
+                try:
+                    acc_rsp = _take_prefetch("acc", login)
+                    if acc_rsp is None:
+                        acc_rsp = await gw_get_account(int(login))
+                    if acc_rsp is not None:
+                        bal = await run_in_threadpool(
+                            _save_account_funds, user_id, login, acc_rsp
+                        )
+                        if bal is not None:
+                            known_balances[login] = bal
+                            fresh_acc[login] = acc_rsp
+                    else:
+                        logger.warning("Gateway 账号资金读取失败 login=%s", login)
+                except Exception:
+                    logger.exception("gateway account refresh failed (login=%s)", login)
+        return fresh_acc
+
+    async def _scan_deals_if_due(user_id: str, login: str, now: float) -> None:
+        # --- 平仓明细扫描（兜底节奏）---
+        # 成交订阅可用时放宽到 15 秒：此时发现平仓的主路径是快拍里的
+        # /deal-events 即时触发，这条定时扫描只负责兜底（事件丢了/读失败）。
+        # 订阅不可用则回落到 3 秒，与改造前完全一致。
+        # Relaxed to 15s while the deal subscription is alive: discovery then
+        # happens in the event pump and this timer is only a safety net.
+        # Falls back to 3s when unsubscribed, exactly as before.
+        scan_interval = (
+            GATEWAY_DEALS_SCAN_INTERVAL_SUBSCRIBED
+            if deal_subscription_state["alive"]
+            else GATEWAY_DEALS_SCAN_INTERVAL
+        )
+        if now - last_deals_scan.get((user_id, login), 0.0) >= scan_interval:
+            await _scan_deals(user_id, login, use_prefetch=True)
+
+    async def _after_positions(
+        user_id: str, logins: list[str], data: list[dict], fresh_acc: dict[str, object]
+    ) -> None:
+        """持仓推完、资金刷完之后的步骤：推资金、对账、自动仓管。
+        Steps after the positions push and funds refresh: push funds, reconcile, auto-manage."""
+        # 余额变化时推 ACCOUNTS_STATUS，让账户卡片不必等前端 5 秒轮询。
+        # 用只管余额的那个函数：gateway 账号没有心跳，不能参与在线状态判定。
+        # Push ACCOUNTS_STATUS on balance changes so the account card doesn't
+        # wait for the frontend's 5s poll. Uses the balance-only helper since
+        # gateway accounts have no heartbeat and must not affect liveness.
+        mine = {lg: known_balances[lg] for lg in logins if lg in known_balances}
+        if mine:
+            await push_balances_if_changed(user_id, mine)
+
+        # 资金一刷新就推 ACCOUNT_FUNDS（约 15 秒一次，开平仓后下一拍提前刷）。不去重：
+        # 新连上的页面最多等一个刷新周期就能拿到 adj。
+        # Push ACCOUNT_FUNDS whenever funds were refreshed (~15s, sooner after an open or
+        # close). Not de-duplicated, so a freshly connected page gets adj within one cycle.
+        if fresh_acc:
+            funds = {lg: known_funds[lg] for lg in logins if lg in known_funds}
+            if funds:
+                await manager.push_to_client(user_id, {"type": "ACCOUNT_FUNDS", "data": funds})
+
+        # 与 /bridge/positions 保持一致：驱动胜率对账与自动仓管。
+        # 任一步失败都不影响持仓推送本身。
+        try:
+            await run_in_threadpool(_reconcile_sync, user_id, data)
+        except Exception:
+            logger.exception("gateway position reconciliation failed (user=%s)", user_id)
+
+        # 自动仓管挪到名额之外跑（见 auto_manage_in_flight）。上一份还没结束就跳过
+        # 这一拍：下一拍拿到的是更新的持仓，由它来评估。
+        # Auto-management runs outside the slot (see auto_manage_in_flight). If the
+        # previous pass is still running, skip this tick; the next one evaluates
+        # fresher positions anyway.
+        #
+        # 网关断线兜底读来的持仓（rows_are_stale）不拿来跑自动仓管：仓位是真的，但现价 /
+        # 浮盈可能停在旧值，按它移止损、保本会做出错误动作。等实时数据回来再评估。
+        # Rows from the gateway's outage fallback are kept out: the positions are real but
+        # price / profit may be frozen, and acting on them could move stops wrongly.
+        if user_id not in auto_manage_in_flight and not rows_are_stale(data):
+            auto_manage_in_flight.add(user_id)
+            _spawn(_run_auto_manage(user_id, data))
+
+    async def _process_user(user_id: str, logins: list[str]) -> None:
+        """处理单个用户：拉持仓、推送，再刷资金、对账、自动仓管，最后扫平仓和挂单。
+
+        持仓排最前：资金要写库、平仓扫描可能回看几天，以前都挡在持仓推送前面。
+        Handle one user: fetch and push positions, then refresh funds, reconcile and
+        auto-manage, and scan closes and pending orders last. Positions go first because the funds write and
+        the close scan (which may look back days) used to hold them up.
 
         用户之间互不相关，所以这一层可以并发跑；但单个用户内部仍保持串行 ——
         资金刷新和平仓扫描共用节流时间戳，并发会让节流失效。
@@ -2305,44 +2418,10 @@ async def gateway_positions_loop() -> None:
             now = time.monotonic()
             data: list[dict] = []
             failed = False
-            # 本拍刷到资金的账号 -> 读回的资金，等这一拍的持仓读完再算 adj。
-            # Logins whose funds were refreshed this tick; adj is computed once positions are read.
-            fresh_acc: dict[str, object] = {}
+            # 本拍读到的各账号持仓行，刷完资金后拿来算 adj。
+            # This tick's rows per login, used for adj once funds are refreshed.
+            rows_by_login: dict[str, list[dict]] = {}
             for login in logins:
-                # --- 账号资金刷新（低频）---
-                if now - last_account_refresh.get((user_id, login), 0.0) >= GATEWAY_ACCOUNT_REFRESH_INTERVAL:
-                    last_account_refresh[(user_id, login)] = now
-                    try:
-                        acc_rsp = _take_prefetch("acc", login)
-                        if acc_rsp is None:
-                            acc_rsp = await gw_get_account(int(login))
-                        if acc_rsp is not None:
-                            bal = await run_in_threadpool(
-                                _save_account_funds, user_id, login, acc_rsp
-                            )
-                            if bal is not None:
-                                known_balances[login] = bal
-                                fresh_acc[login] = acc_rsp
-                        else:
-                            logger.warning("Gateway 账号资金读取失败 login=%s", login)
-                    except Exception:
-                        logger.exception("gateway account refresh failed (login=%s)", login)
-
-                # --- 平仓明细扫描（兜底节奏）---
-                # 成交订阅可用时放宽到 15 秒：此时发现平仓的主路径是快拍里的
-                # /deal-events 即时触发，这条定时扫描只负责兜底（事件丢了/读失败）。
-                # 订阅不可用则回落到 3 秒，与改造前完全一致。
-                # Relaxed to 15s while the deal subscription is alive: discovery then
-                # happens in the event pump and this timer is only a safety net.
-                # Falls back to 3s when unsubscribed, exactly as before.
-                scan_interval = (
-                    GATEWAY_DEALS_SCAN_INTERVAL_SUBSCRIBED
-                    if deal_subscription_state["alive"]
-                    else GATEWAY_DEALS_SCAN_INTERVAL
-                )
-                if now - last_deals_scan.get((user_id, login), 0.0) >= scan_interval:
-                    await _scan_deals(user_id, login, use_prefetch=True)
-
                 # 已确认空仓的账号跳过：没有持仓就没有浮盈要刷，这一次 MT5 往返
                 # 纯属浪费。安全性靠两点保证：
                 #   1. 只有真的轮询到空列表才会进这个集合（不是猜的）
@@ -2360,8 +2439,7 @@ async def gateway_positions_loop() -> None:
                 # Except for the periodic recheck: ADD events can be lost, and one lost
                 # event must not hide the account forever.
                 if _skips_flat(login, now):
-                    if login in fresh_acc:
-                        _note_funds(login, fresh_acc[login], [])
+                    rows_by_login[login] = []
                     continue
 
                 last_positions_read[login] = now
@@ -2369,7 +2447,13 @@ async def gateway_positions_loop() -> None:
                 if pre_rows is not None:
                     rows, ok = pre_rows, True
                 else:
-                    rows, ok = await _read_positions(login)
+                    try:
+                        rows, ok = await _read_positions(login)
+                    except Exception:
+                        # 当读失败处理：资金刷新与平仓扫描排在后面，不能跟着丢。
+                        # Treat as a failed read; the funds refresh and close scan below must still run.
+                        logger.exception("gateway positions read failed (login=%s)", login)
+                        rows, ok = [], False
                 if not ok:
                     # 读失败就放弃整轮推送，与快拍保持一致（见 _push_user_snapshot）。
                     # 只 continue 会把该账号的持仓从 data 里漏掉，然后照样推出去，
@@ -2390,9 +2474,7 @@ async def gateway_positions_loop() -> None:
                 else:
                     known_flat.add(login)
 
-                if login in fresh_acc:
-                    _note_funds(login, fresh_acc[login], rows)
-
+                rows_by_login[login] = rows
                 data.extend(rows)
 
             # 本轮有账号读失败：data 不是完整快照，推它会让前端丢行。下游的
@@ -2403,76 +2485,42 @@ async def gateway_positions_loop() -> None:
             # flicker, mark_positions_seen consumes it for reconciliation and auto
             # position management, where a missing row could read as "closed".
             # Skip the whole round and let the next tick handle it.
+            pushed = False
             if failed:
                 await _note_positions_unavailable(user_id, now)
-                return
-            await _note_positions_ok(user_id)
+            else:
+                try:
+                    await _push_tick_positions(user_id, data, read_wall)
+                    pushed = True
+                except Exception:
+                    # 推送失败不能连累下面的资金刷新与平仓扫描。
+                    # A failed push must not cost the funds refresh and close scan below.
+                    logger.exception("gateway positions push failed (user=%s)", user_id)
 
-            # 与 /bridge/positions 走同一个方法：缓存快照 + 附带按 login 汇总的
-            # 浮动盈亏 + 跳过重复推送。gateway 的资金刷新是 15 秒一次，光靠它
-            # 账户卡片会明显滞后于持仓表。
-            # Same path as /bridge/positions: cache the snapshot, attach per-login
-            # floating P/L, skip unchanged ticks. The gateway funds refresh runs
-            # every 15s, which would leave the account card behind.
-            #
-            # 这一拍的读若早于最近一次即时快照（成交 / 开平仓事件后推的那帧），手里的数据
-            # 可能是成交前的：不推，免得刚出现的仓位被盖掉又冒出来。下一拍照常推。
-            # If this tick's read began before the latest instant snapshot (pushed right
-            # after a fill or position event), the data may predate the fill: skip the
-            # push so the new position doesn't flicker out. The next tick pushes as usual.
-            tickets = frozenset((str(r.get("login")), r.get("ticket")) for r in data)
-            changed = last_tick_tickets.get(user_id) != tickets
-            if await asyncio.to_thread(claim_periodic_push, user_id, read_wall, changed):
-                last_tick_tickets[user_id] = tickets
-                await manager.push_positions(user_id, data, source="gateway")
+            # 资金刷新要在自动仓管之前：改密撤销就在这一步判定（见 _save_account_funds）。
+            # Funds before auto-management: password-change revocation is decided in this step.
+            fresh_acc = await _refresh_funds(user_id, logins, now)
+            for login, acc in fresh_acc.items():
+                if login in rows_by_login:
+                    _note_funds(login, acc, rows_by_login[login])
+
+            if pushed:
+                try:
+                    await _after_positions(user_id, logins, data, fresh_acc)
+                except Exception:
+                    logger.exception("gateway post-positions step failed (user=%s)", user_id)
+
+            for login in logins:
+                await _scan_deals_if_due(user_id, login, now)
 
             # --- 挂单快照 ---
             # 单独一趟、单独节奏，不搭持仓那趟车：上面的循环会跳过"已确认空仓"的
             # 账号，而空仓账号照样可以挂着单——搭车会让这些账号的挂单永远读不到。
             # A separate pass on its own cadence: the loop above skips accounts known
             # to be flat, yet a flat account can still hold pending orders.
-            if now - last_pending_scan.get(user_id, 0.0) >= GATEWAY_PENDING_INTERVAL:
+            if pushed and now - last_pending_scan.get(user_id, 0.0) >= GATEWAY_PENDING_INTERVAL:
                 last_pending_scan[user_id] = now
                 await push_gateway_pending_orders(user_id, logins, skip_known_empty=True)
-
-            # 余额变化时推 ACCOUNTS_STATUS，让账户卡片不必等前端 5 秒轮询。
-            # 用只管余额的那个函数：gateway 账号没有心跳，不能参与在线状态判定。
-            # Push ACCOUNTS_STATUS on balance changes so the account card doesn't
-            # wait for the frontend's 5s poll. Uses the balance-only helper since
-            # gateway accounts have no heartbeat and must not affect liveness.
-            mine = {lg: known_balances[lg] for lg in logins if lg in known_balances}
-            if mine:
-                await push_balances_if_changed(user_id, mine)
-
-            # 资金一刷新就推 ACCOUNT_FUNDS（约 15 秒一次，开平仓后下一拍提前刷）。不去重：
-            # 新连上的页面最多等一个刷新周期就能拿到 adj。
-            # Push ACCOUNT_FUNDS whenever funds were refreshed (~15s, sooner after an open or
-            # close). Not de-duplicated, so a freshly connected page gets adj within one cycle.
-            if fresh_acc:
-                funds = {lg: known_funds[lg] for lg in logins if lg in known_funds}
-                if funds:
-                    await manager.push_to_client(user_id, {"type": "ACCOUNT_FUNDS", "data": funds})
-
-            # 与 /bridge/positions 保持一致：驱动胜率对账与自动仓管。
-            # 任一步失败都不影响持仓推送本身。
-            try:
-                await run_in_threadpool(_reconcile_sync, user_id, data)
-            except Exception:
-                logger.exception("gateway position reconciliation failed (user=%s)", user_id)
-
-            # 自动仓管挪到名额之外跑（见 auto_manage_in_flight）。上一份还没结束就跳过
-            # 这一拍：下一拍拿到的是更新的持仓，由它来评估。
-            # Auto-management runs outside the slot (see auto_manage_in_flight). If the
-            # previous pass is still running, skip this tick; the next one evaluates
-            # fresher positions anyway.
-            #
-            # 网关断线兜底读来的持仓（rows_are_stale）不拿来跑自动仓管：仓位是真的，但现价 /
-            # 浮盈可能停在旧值，按它移止损、保本会做出错误动作。等实时数据回来再评估。
-            # Rows from the gateway's outage fallback are kept out: the positions are real but
-            # price / profit may be frozen, and acting on them could move stops wrongly.
-            if user_id not in auto_manage_in_flight and not rows_are_stale(data):
-                auto_manage_in_flight.add(user_id)
-                _spawn(_run_auto_manage(user_id, data))
 
     async def _run_user(user_id: str, logins: list[str]) -> None:
         """慢拍里一个用户的任务：跑完（或失败）才清掉在飞标记。
@@ -2644,6 +2692,9 @@ async def gateway_positions_loop() -> None:
                         if e.action in ("add", "delete"):
                             for uid in uids:
                                 last_account_refresh.pop((uid, login), None)
+                            # 事件之前预取的资金已过时，不能再拿来写库。
+                            # Funds prefetched before the event are stale; don't persist them.
+                            prefetch["acc"].pop(login, None)
                         # 绑了这个 login 的每个在线用户都要收到快照，不能只推一个。
                         # Every online user bound to this login gets the snapshot.
                         affected.update(uid for uid in uids if uid in connected)
@@ -2805,10 +2856,13 @@ async def gateway_positions_loop() -> None:
                     # instead of holding everyone else. Failures are contained in _run_user.
                     eligible = [(uid, lg) for uid, lg in targets if uid not in users_in_flight]
                     tick_wall["at"] = time.time()
-                    # 上一拍没用完的预取结果作废：它只属于取回它的那一拍。
-                    # Leftovers from the previous tick are dropped; they belong to that tick.
-                    for kind in prefetch:
-                        prefetch[kind].clear()
+                    # 上一拍没用完的预取结果作废：它只属于取回它的那一拍。还没走完的用户除外，
+                    # 资金与平仓排在推送之后，清了它就得逐人重读；太旧的由有效期挡住。
+                    # Leftovers from the previous tick are dropped, except for users still in flight:
+                    # they use funds and deals after the push and would re-read one by one. Age is
+                    # still capped by GATEWAY_PREFETCH_MAX_AGE.
+                    busy_logins = {x for uid, lg in targets if uid in users_in_flight for x in lg}
+                    _drop_prefetch(busy_logins)
 
                     # 批量预取：网关声明支持才做，任何异常只是没有缓存、逐人读照旧。
                     # Batch prefetch only when the gateway advertises it; any failure just
@@ -2820,8 +2874,7 @@ async def gateway_positions_loop() -> None:
                             raise
                         except Exception:
                             logger.exception("gateway 批量预取失败，本拍逐人读取")
-                            for kind in prefetch:
-                                prefetch[kind].clear()
+                            _drop_prefetch(busy_logins)
 
                     spawned = []
                     for uid, lg in targets:

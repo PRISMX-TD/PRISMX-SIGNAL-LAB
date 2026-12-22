@@ -75,6 +75,9 @@ export default function OverviewPanel() {
   const overview = useLoadable<AdminOverview>(() => adminApi.overview(toQuery(range)), key)
   const pageStats = useLoadable<AdminPageStats>(() => adminApi.pageStats(toQuery(range)), key)
 
+  // 出错时不显示旧数据，和原来一样 / as before, stale data is hidden on error
+  const data = overview.error ? null : overview.data
+
   return (
     <>
       <RangePicker
@@ -86,28 +89,30 @@ export default function OverviewPanel() {
 
       {overview.error ? (
         <FailedCard message={overview.error} onRetry={overview.reload} />
-      ) : !overview.data ? (
+      ) : !data ? (
         <div className="glass mb-5 p-5"><SkeletonLine height={96} /></div>
       ) : (
+        <HeadlineCards headline={data.headline} />
+      )}
+      {/* 连接质量、用户分布、交易员等级各自拉数据、各自成败，不等 overview 回来就挂上。
+          Network, geography and trader levels fetch and fail on their own, so they mount at once
+          instead of waiting for the overview request. */}
+      <NetQualityCard />
+      {data && <ActivityChart daily={data.activityDaily} dataSince={data.visitorDataSince} />}
+      <GeoDistributionCard />
+      {data && (
         <>
-          <HeadlineCards headline={overview.data.headline} />
-          {/* 实时数据，自己拉、自己刷新 / live, self-fetching */}
-          <NetQualityCard />
-          <ActivityChart daily={overview.data.activityDaily} dataSince={overview.data.visitorDataSince} />
-          {/* 用户分布自己拉数据、自己切范围，与 overview 请求各自成败。
-              Self-fetching with its own scope switch; fails independently. */}
-          <GeoDistributionCard />
-          <FunnelCard funnel={overview.data.funnel} />
-          <RetentionCard retention={overview.data.retention} dataSince={overview.data.visitorDataSince} />
-          <PlanBreakdown plans={overview.data.plans} />
-          {/* 交易员等级自己拉数据、自己管展开的名单，与上面的 overview 请求各自成败。
-              Fetches and fails on its own, independently of the overview request. */}
-          <TraderLevelsCard range={range} />
-          <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <StrategyUsageCard rows={overview.data.strategies} />
-            <TradingUsageCard trading={overview.data.trading} />
-          </div>
+          <FunnelCard funnel={data.funnel} />
+          <RetentionCard retention={data.retention} dataSince={data.visitorDataSince} />
+          <PlanBreakdown plans={data.plans} />
         </>
+      )}
+      <TraderLevelsCard range={range} />
+      {data && (
+        <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <StrategyUsageCard rows={data.strategies} />
+          <TradingUsageCard trading={data.trading} />
+        </div>
       )}
 
       {pageStats.error ? (

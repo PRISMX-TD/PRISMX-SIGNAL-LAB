@@ -358,6 +358,11 @@ export function mountMedal(host: HTMLElement, o0: MedalOpts): MedalApi | null {
   function tick(ts: number) {
     raf = 0
     if (dead) return
+    // 自己慢慢摆的时候 60 帧就够，高刷屏不用每次刷新都画；手拖、转动、亮起来时照样满帧。间隔 9.5 毫秒：120 Hz 隔一帧画一次，90 Hz 以下不受影响
+    // The idle sway needs only 60 fps on high-refresh screens; dragging, spinning and lighting up still run at full rate.
+    // The 9.5 ms gate draws every other refresh at 120 Hz and never touches screens of 100 Hz or less.
+    const idle = !S.drag && !S.free && !S.swap && S.lit >= 1 && Math.abs(S.vy) < 0.2 && Math.abs(S.vx) < 0.2
+    if (idle && last && ts - last < 9.5) { raf = requestAnimationFrame(tick); return }
     const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016
     last = ts
     const c = calm()

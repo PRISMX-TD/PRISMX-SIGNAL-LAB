@@ -4,6 +4,7 @@
 import type { FxDef } from './core'
 import { pacer } from './pace'
 import { liftLoops } from './lift'
+import { linker, veil, warmUp } from './warm'
 
 const w = window as any
 const prev = w.SLFX
@@ -36,10 +37,11 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   /* ───────────────────────── 样式（挂饰） ───────────────────────── */
   var CSS = [
     /* 入场：开场期间藏着，开场结束（或直接打开节日）后依次落下、淡入 */
-    '.' + P + 'p { opacity: 0; transform: translateY(-7px); transition: opacity .8s cubic-bezier(.3,.7,.4,1), transform 1.1s cubic-bezier(.2,.9,.25,1.15); }',
+    '.' + P + 'p { opacity: .001; transform: translateY(-7px); transition: opacity .8s cubic-bezier(.3,.7,.4,1), transform 1.1s cubic-bezier(.2,.9,.25,1.15); }',
     '.' + P + 'p.' + P + 'first { transform: none; }',
     '.' + P + 'p.' + P + 'in { opacity: 1; transform: none; }',
-    'html.fx-intro-on .' + P + 'p, html.' + P + 'hold .' + P + 'p { opacity: 0; transition: none; }',
+    'html.fx-intro-on .' + P + 'p, html.' + P + 'hold .' + P + 'p { opacity: .001; transition: none; }', /* 不用 0：先在底下画好，露出来时不用现画 / not 0, so it is already painted when revealed */
+    ['', ' *', '::before'].map(function (x) { return 'html.fx-intro-on .' + P + 'p' + x + ', html.' + P + 'hold .' + P + 'p' + x; }).join(', ') + ' { animation-play-state: paused !important; }',
     '.' + P + 'layer { position: absolute !important; left: 0 !important; top: 0 !important; width: 0; height: 0; pointer-events: none; z-index: 3 !important; }',
     '.' + P + 'layer > .' + P + 'p, .' + P + 'q { position: absolute; display: block; pointer-events: none; }',
     '.' + P + 'q svg, .' + P + 'layer svg { display: block; overflow: visible; }',
@@ -329,11 +331,9 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var IF = halfF ? gl.RGBA16F : gl.RGBA8, TY = halfF ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
 
     /* —— GL 工具 —— */
-    function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+    var LK = linker(gl);
     function prog(vs, fs) {
-      var p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-      var u = {}; p.u = function (n) { return n in u ? u[n] : (u[n] = gl.getUniformLocation(p, n)); }; return p;
+      var p = LK.add(vs, fs), u = {}; p.u = function (n) { return n in u ? u[n] : (u[n] = gl.getUniformLocation(p, n)); }; return p;
     }
     function tex(w, h, ifmt, fmt, type) {
       var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -344,11 +344,9 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     }
     function target(w, h) { var t = tex(w, h, IF, gl.RGBA, TY), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t: t, f: f, w: w, h: h }; }
 
-    var pBg, pSpr, pLine, pBau, pDown, pUp, pComp;
-    try {
-      pBg = prog(V_FULL, F_BG); pSpr = prog(V_SPR, F_SPR); pLine = prog(V_LINE, F_LINE); pBau = prog(V_BAU, F_BAU);
-      pDown = prog(V_FULL, F_DOWN); pUp = prog(V_FULL, F_UP); pComp = prog(V_FULL, F_COMP);
-    } catch (err) { if (g.console) console.warn('[fx-christmas]', err.message); var t2 = setTimeout(ctx.done, 60); return function () { clearTimeout(t2); doc.documentElement.classList.remove(P + 'hold'); }; }
+    /* 先全部交给驱动编译，结果在预热时查 / start every compile now, check the results while warming up */
+    var pBg = prog(V_FULL, F_BG), pSpr = prog(V_SPR, F_SPR), pLine = prog(V_LINE, F_LINE), pBau = prog(V_BAU, F_BAU),
+      pDown = prog(V_FULL, F_DOWN), pUp = prog(V_FULL, F_UP), pComp = prog(V_FULL, F_COMP);
 
     var scene = target(SW, SH);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && halfF) { IF = gl.RGBA8; TY = gl.UNSIGNED_BYTE; scene = target(SW, SH); }
@@ -538,10 +536,26 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
+    /* 预热：画布先藏着，反复画 3.3 秒那一帧（所有着色器都用到，也没有副作用），稳了把时间拨回 0 开演（见 warm.ts）
+       Warm-up: with the canvas hidden, paint the 3.3 s frame (every shader, no side effects), then rewind to 0 and start */
+    var linked = false, warmed = false, unveil = veil(canvas);
+    var warm = warmUp(gl, function () { t = 3.3; paint(); t = 0; });
     function frame(now) {
       raf = requestAnimationFrame(frame);
+      if (!warmed) {
+        if (!linked) {
+          if (!LK.ready()) return;
+          try { LK.check(); } catch (err) { if (g.console) console.warn('[fx-christmas]', err.message); cancelAnimationFrame(raf); ctx.done(); return; }
+          linked = true;
+        }
+        if (!warm(now)) return;
+        warmed = true; last = now; paint(); unveil(); if (ctx.ready) ctx.ready(); return;
+      }
       var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now; t += dt;
       if (t >= TEND && !ended) { ended = true; ctx.done(); }
+      paint();
+    }
+    function paint() {
       cam = camAt(t);
       focusZ = mix(520, TZ, eInOut((t - 0.85) / 1.15)) - cam.z;
       var light = sstep(0.05, 1.3, t), warm = sstep(2.3, 3.3, t) * (1 - 0.4 * sstep(4.3, 4.95, t));
@@ -1478,7 +1492,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     };
   }
 
-  g.SLFX.register('christmas', { name: '圣诞', intro: intro, ambient: ambient, decor: decor });
+  g.SLFX.register('christmas', { name: '圣诞', warm: true, intro: intro, ambient: ambient, decor: decor });
 })(window);
 
 

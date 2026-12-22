@@ -25,6 +25,7 @@ from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.responses import HTMLResponse
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
@@ -425,6 +426,15 @@ def unsubscribe_page(request: Request, t: str = Query("", max_length=200)):
     )
 
 
+def _set_opted_out(db: Session, user_id: str, opted_out: bool) -> None:
+    """写退订状态（同步，放线程池）。退订时用户已不在就跳过。
+    Store the opt-out (blocking, thread pool). Unsubscribing a deleted user is a no-op."""
+    if opted_out and db.get(User, user_id) is None:
+        return
+    eb.set_opted_out(db, user_id, opted_out)
+    db.commit()
+
+
 @router.post("/unsubscribe")
 @limiter.limit("60/minute")
 async def unsubscribe(request: Request, db: Session = Depends(get_db)):
@@ -432,9 +442,7 @@ async def unsubscribe(request: Request, db: Session = Depends(get_db)):
     user_id = eb.read_unsubscribe_token(token)
     if not user_id:
         return _invalid_page()
-    if db.get(User, user_id) is not None:
-        eb.set_opted_out(db, user_id, True)
-        db.commit()
+    await run_in_threadpool(_set_opted_out, db, user_id, True)
     if one_click:
         # 邮件客户端的一键退订不看页面，回个 200 就行 / mail clients only need a 200
         return HTMLResponse("ok", headers=_PAGE_HEADERS)
@@ -454,8 +462,7 @@ async def resubscribe(request: Request, db: Session = Depends(get_db)):
     user_id = eb.read_unsubscribe_token(token)
     if not user_id:
         return _invalid_page()
-    eb.set_opted_out(db, user_id, False)
-    db.commit()
+    await run_in_threadpool(_set_opted_out, db, user_id, False)
     return _page(
         "已重新订阅 / Resubscribed",
         '<h1 style="margin:0 0 12px;font-size:20px">已重新订阅 / You are subscribed again</h1>'

@@ -6,7 +6,7 @@
 // (one list plane, dot-and-word status, left / right bubbles, composer at the bottom). Admins no
 // longer enter the support console (2026-10-17), so assigning a ticket to an agent or clearing a
 // claim happens here too.
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { adminApi, adminSupportApi, isAbortError } from '../../api/client'
@@ -26,6 +26,8 @@ import { OpenUserButton, UserOverviewBody, useUserDrawer } from './users/UserOve
 import { useFirstReveal } from '../../utils/useFirstReveal'
 
 const STATUSES: TicketStatusValue[] = ['open', 'in_progress', 'closed']
+// 每页张数，与客服后台的队列一致 / rows per page, same as the support queue
+const PAGE = 50
 const PRIORITIES: TicketPriority[] = ['low', 'normal', 'urgent']
 const CATEGORIES: TicketCategory[] = TICKET_CATEGORIES
 
@@ -48,14 +50,12 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
   const rowsReveal = useFirstReveal(!loading)
   const [statusFilter, setStatusFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
+  const [page, setPage] = useState(0)
+  // 符合筛选的总张数；null = 后端还没有计数接口 / total matching the filters; null = the backend has no count endpoint yet
+  const [total, setTotal] = useState<number | null>(null)
   const [detail, setDetail] = useState<Ticket | null>(null)
-  const [replyText, setReplyText] = useState('')
-  const [replyStatus, setReplyStatus] = useState<TicketStatusValue | ''>('')
-  const [replyPriority, setReplyPriority] = useState<TicketPriority | ''>('')
-  const [sending, setSending] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const replyImages = useTicketImages((msg) => onToast('err', msg))
   // 当前打开的工单 id，给在途的删除请求回来时核对 / the open ticket's id, checked when a delete returns
   const openId = useRef<string | null>(null)
   useEffect(() => { openId.current = detail?.id ?? null }, [detail])
@@ -72,6 +72,9 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
   // controller aborts on unmount, which also removes the setState-after-unmount
   // warning.
   const loadCtrl = useRef<AbortController | null>(null)
+  // 回复发送途中可能已回列表翻了页：重新加载要按眼下的筛选和页码 / a save may finish after paging elsewhere: reload the current view
+  const view = useRef({ statusFilter, categoryFilter, page })
+  view.current = { statusFilter, categoryFilter, page }
 
   const load = async () => {
     loadCtrl.current?.abort()
@@ -79,11 +82,21 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
     loadCtrl.current = ctrl
     setLoading(true)
     try {
-      const rows = await adminApi.listTickets({
-        status: statusFilter || undefined,
-        category: categoryFilter || undefined,
-      }, ctrl.signal)
+      const { statusFilter, categoryFilter, page } = view.current
+      const filter = { status: statusFilter || undefined, category: categoryFilter || undefined }
+      const [rows, count] = await Promise.all([
+        adminApi.listTickets({ ...filter, limit: PAGE, offset: page * PAGE }, ctrl.signal),
+        // 计数拿不到不影响列表 / the list still shows when the count fails
+        adminApi.ticketCount(filter, ctrl.signal).catch(() => null),
+      ])
+      if (loadCtrl.current !== ctrl) return
+      // 这一页空了（最后一张被删或改了状态）：退回上一页 / the page emptied out: step back
+      if (rows.length === 0 && page > 0) {
+        setPage(count === null ? page - 1 : Math.min(page - 1, Math.max(0, Math.ceil(count / PAGE) - 1)))
+        return
+      }
       setTickets(rows)
+      setTotal(count)
     } catch (err) {
       if (isAbortError(err)) return
       onToast('err', err instanceof Error ? err.message : 'Load failed')
@@ -97,7 +110,7 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
     }
   }
 
-  useEffect(() => { void load() }, [statusFilter, categoryFilter])
+  useEffect(() => { void load() }, [statusFilter, categoryFilter, page])
   useEffect(() => () => loadCtrl.current?.abort(), [])
   useEffect(() => {
     adminSupportApi.members().then((r) => setStaff(r.items.filter((m) => !m.disabled))).catch(() => {})
@@ -129,37 +142,8 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
   const openDetail = async (id: string) => {
     try {
       setDetail(await adminApi.getTicket(id))
-      setReplyText('')
-      setReplyStatus('')
-      setReplyPriority('')
-      replyImages.clear()
     } catch (err) {
       onToast('err', err instanceof Error ? err.message : 'Load failed')
-    }
-  }
-
-  const canSend = (!!replyText.trim() || replyImages.keys.length > 0) && !replyImages.uploading
-
-  const sendReply = async () => {
-    if (!canSend || !detail) return
-    setSending(true)
-    try {
-      const updated = await adminApi.replyTicket(detail.id, replyText.trim(), {
-        ...(replyStatus ? { status: replyStatus as TicketStatusValue } : {}),
-        ...(replyPriority ? { priority: replyPriority as TicketPriority } : {}),
-        images: replyImages.keys,
-      })
-      setDetail(updated)
-      setReplyText('')
-      replyImages.clear()
-      setReplyStatus('')
-      setReplyPriority('')
-      onToast('ok', t('tickets.admin.replySent'))
-      void load()
-    } catch (err) {
-      onToast('err', err instanceof Error ? err.message : 'Save failed')
-    } finally {
-      setSending(false)
     }
   }
 
@@ -195,10 +179,7 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
       await adminApi.deleteTicket(id)
       onToast('ok', t('admin.ticketDelete.done'))
       // 只在打开的还是这张工单时才退回列表 / only leave the detail view if this ticket is still the open one
-      if (openId.current === id) {
-        replyImages.clear()
-        setDetail(null)
-      }
+      if (openId.current === id) setDetail(null)
       void load()
     } catch (err) {
       onToast('err', err instanceof Error ? err.message : 'Delete failed')
@@ -208,11 +189,13 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
     }
   }
 
+  const hasNext = total === null ? tickets.length === PAGE : (page + 1) * PAGE < total
+
   if (detail) {
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => { replyImages.clear(); setDetail(null) }} className="adm-btn is-quiet">
+          <button type="button" onClick={() => setDetail(null)} className="adm-btn is-quiet">
             &larr; {t('tickets.backToList')}
           </button>
           <button type="button" className="adm-btn is-danger" disabled={deleting} onClick={() => setDeleteConfirm(true)}>
@@ -272,108 +255,22 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
             </div>
           </header>
 
-          <div className="adm-well space-y-4 px-4 py-5 sm:px-6">
-            {detail.replies.map((r) => {
-              const fromStaff = r.authorRole !== 'user'
-              const name = fromStaff && r.authorName ? r.authorName : r.authorEmail
-              return (
-                <div key={r.id} className={`flex gap-2.5 ${fromStaff ? 'flex-row-reverse' : ''}`}>
-                  <Avatar name={name} size={28} tone={r.internal ? 'note' : fromStaff ? 'staff' : 'neutral'} />
-                  <div className={`flex min-w-0 max-w-[85%] flex-col sm:max-w-[72%] ${fromStaff ? 'items-end' : 'items-start'}`}>
-                    <div className={`mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-1 text-xs text-neutral-500 ${fromStaff ? 'justify-end' : ''}`}>
-                      <span className="max-w-full truncate font-medium text-neutral-300">{name}</span>
-                      {fromStaff && <span className="adm-pill is-brand">{r.authorRole === 'support' ? t('supportDesk.role.support') : t('admin.staff')}</span>}
-                      {/* 内部备注（rev 41）：用户永远看不到 / internal notes (rev 41): never user-visible */}
-                      {r.internal && <span className="adm-pill is-warn">{t('supportDesk.thread.internalTag')}</span>}
-                      {/* 统一走 api/utils 的格式化（固定 UTC+8）：裸 toLocaleString 按浏览器时区渲染，
-                          欧美时区的管理员看到的时刻整段偏移，且没有任何后缀说明。
-                          Formatted through api/utils (pinned to UTC+8): a bare toLocaleString
-                          renders in the browser's zone with nothing saying which. */}
-                      <span className="num">{fmtDate(r.createdAt)}</span>
-                    </div>
-                    <div
-                      className={`rounded-panel px-3.5 py-2.5 ${
-                        r.internal
-                          ? 'rounded-tr-lg border border-dashed border-warn/45 bg-warn/[0.07]'
-                          : fromStaff
-                            ? 'rounded-tr-lg border border-[rgb(var(--purple-rgb)/0.38)] bg-[rgb(var(--purple-rgb)/0.2)]'
-                            : 'rounded-tl-lg bg-[var(--surface-2)]'
-                      }`}
-                    >
-                      {r.body && (
-                        <p className="selectable whitespace-pre-wrap break-words text-sm leading-relaxed text-neutral-100">
-                          <CopyableText text={r.body} />
-                        </p>
-                      )}
-                      <TicketImageGrid urls={r.images} count={r.imageCount} />
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          <AdminMessages replies={detail.replies} />
 
-          <div className="border-t border-[var(--line)] p-4 sm:p-5" {...replyImages.dropProps}>
-            <div className="adm-composer">
-              <textarea
-                rows={3}
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                onPaste={replyImages.onPaste}
-                placeholder={t('tickets.replyPlaceholder')}
-                aria-label={t('tickets.replyPlaceholder')}
-                maxLength={5000}
-              />
-              <div className="flex flex-wrap items-center gap-3 px-3 pb-2">
-                <div className="min-w-0 flex-1">
-                  <TicketImagePicker state={replyImages} disabled={sending} />
-                </div>
-                <SaveTemplateButton body={replyText} admin onSaved={loadTemplates} onToast={onToast} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] px-3 py-2.5">
-                {templates.length > 0 && (
-                  <Select
-                    value=""
-                    onChange={(id) => {
-                      const tpl = templates.find((x) => x.id === id)
-                      if (!tpl) return
-                      const body = fillTemplate(tpl.body, detail)
-                      setReplyText((prev) => (prev.trim() ? `${prev}\n${body}` : body))
-                    }}
-                    openUpward
-                    className="select-tight"
-                    ariaLabel={t('supportDesk.thread.insertTemplate')}
-                    options={[{ value: '', label: t('supportDesk.thread.insertTemplate') }, ...templates.map((x) => ({ value: x.id, label: x.title }))]}
-                  />
-                )}
-                <div className="adm-filter">
-                  <span>{t('tickets.admin.colStatus')}</span>
-                  <Select
-                    value={replyStatus}
-                    onChange={(v) => setReplyStatus(v as TicketStatusValue | '')}
-                    openUpward
-                    className="select-tight"
-                    ariaLabel={t('tickets.admin.colStatus')}
-                    options={[{ value: '', label: t('common.noChange') }, ...STATUSES.map((s) => ({ value: s, label: t(`tickets.status.${s}`) }))]}
-                  />
-                </div>
-                <div className="adm-filter">
-                  <span>{t('tickets.admin.colPriority')}</span>
-                  <Select
-                    value={replyPriority}
-                    onChange={(v) => setReplyPriority(v as TicketPriority | '')}
-                    openUpward
-                    className="select-tight"
-                    ariaLabel={t('tickets.admin.colPriority')}
-                    options={[{ value: '', label: t('common.noChange') }, ...PRIORITIES.map((p) => ({ value: p, label: t(`tickets.priority.${p}`) }))]}
-                  />
-                </div>
-                <button type="button" onClick={() => void sendReply()} className="adm-btn is-primary ml-auto" disabled={sending || !canSend}>
-                  {sending ? t('common.loading') : replyImages.uploading ? t('tickets.images.uploading') : t('tickets.reply')}
-                </button>
-              </div>
-            </div>
-          </div>
+          {/* 不加 key：深链换到另一张工单时草稿照旧留着 / no key, so a deep link to another ticket keeps the draft as before */}
+          <AdminComposer
+            detail={detail}
+            templates={templates}
+            onTemplatesChanged={loadTemplates}
+            onSent={(updated) => {
+              // 发送途中已离开这张工单就不拉回来，免得正在给别人写的草稿落到这张下面
+              // Left this ticket mid-send: don't pull it back, or a draft for another one would end up under it
+              if (openId.current === updated.id) setDetail(updated)
+              onToast('ok', t('tickets.admin.replySent'))
+              void load()
+            }}
+            onToast={onToast}
+          />
         </div>
 
         <aside className="adm-card hidden p-5 xl:block">
@@ -405,7 +302,7 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
           <span>{t('tickets.admin.colStatus')}</span>
           <Select
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(v) => { setStatusFilter(v); setPage(0) }}
             ariaLabel={t('tickets.admin.colStatus')}
             options={[{ value: '', label: t('tickets.admin.all') }, ...STATUSES.map((s) => ({ value: s, label: t(`tickets.status.${s}`) }))]}
           />
@@ -414,14 +311,14 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
           <span>{t('tickets.admin.colCategory')}</span>
           <Select
             value={categoryFilter}
-            onChange={setCategoryFilter}
+            onChange={(v) => { setCategoryFilter(v); setPage(0) }}
             ariaLabel={t('tickets.admin.colCategory')}
             options={[{ value: '', label: t('tickets.admin.all') }, ...CATEGORIES.map((c) => ({ value: c, label: t(`tickets.category.${c}`) }))]}
           />
         </div>
         {!loading && (
           <div className="adm-toolbar-end">
-            <span className="adm-count">{t('admin.console.ticketCount', { n: tickets.length })}</span>
+            <span className="adm-count">{t('admin.console.ticketCount', { n: total ?? tickets.length })}</span>
           </div>
         )}
       </div>
@@ -479,6 +376,170 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
             ))}
           </ul>
         )}
+      </div>
+
+      {(page > 0 || hasNext) && (
+        <div className="flex items-center justify-center gap-3 pt-1 text-xs">
+          <button type="button" className="adm-btn" disabled={page === 0 || loading} onClick={() => setPage(page - 1)}>{t('common.prevPage')}</button>
+          <span className="num text-neutral-500">{page + 1}{total !== null && ` / ${Math.max(page + 1, Math.ceil(total / PAGE))}`}</span>
+          <button type="button" className="adm-btn" disabled={!hasNext || loading} onClick={() => setPage(page + 1)}>{t('common.nextPage')}</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 会话内容。单独 memo，打字不重画 / the thread, memoised so typing never re-renders it
+const AdminMessages = memo(function AdminMessages({ replies }: { replies: Ticket['replies'] }) {
+  const { t } = useTranslation()
+  return (
+    <div className="adm-well space-y-4 px-4 py-5 sm:px-6">
+      {replies.map((r) => {
+        const fromStaff = r.authorRole !== 'user'
+        const name = fromStaff && r.authorName ? r.authorName : r.authorEmail
+        return (
+          <div key={r.id} className={`flex gap-2.5 ${fromStaff ? 'flex-row-reverse' : ''}`}>
+            <Avatar name={name} size={28} tone={r.internal ? 'note' : fromStaff ? 'staff' : 'neutral'} />
+            <div className={`flex min-w-0 max-w-[85%] flex-col sm:max-w-[72%] ${fromStaff ? 'items-end' : 'items-start'}`}>
+              <div className={`mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-1 text-xs text-neutral-500 ${fromStaff ? 'justify-end' : ''}`}>
+                <span className="max-w-full truncate font-medium text-neutral-300">{name}</span>
+                {fromStaff && <span className="adm-pill is-brand">{r.authorRole === 'support' ? t('supportDesk.role.support') : t('admin.staff')}</span>}
+                {/* 内部备注（rev 41）：用户永远看不到 / internal notes (rev 41): never user-visible */}
+                {r.internal && <span className="adm-pill is-warn">{t('supportDesk.thread.internalTag')}</span>}
+                {/* 统一走 api/utils 的格式化（固定 UTC+8）：裸 toLocaleString 按浏览器时区渲染，
+                    欧美时区的管理员看到的时刻整段偏移，且没有任何后缀说明。
+                    Formatted through api/utils (pinned to UTC+8): a bare toLocaleString
+                    renders in the browser's zone with nothing saying which. */}
+                <span className="num">{fmtDate(r.createdAt)}</span>
+              </div>
+              <div
+                className={`rounded-panel px-3.5 py-2.5 ${
+                  r.internal
+                    ? 'rounded-tr-lg border border-dashed border-warn/45 bg-warn/[0.07]'
+                    : fromStaff
+                      ? 'rounded-tr-lg border border-[rgb(var(--purple-rgb)/0.38)] bg-[rgb(var(--purple-rgb)/0.2)]'
+                      : 'rounded-tl-lg bg-[var(--surface-2)]'
+                }`}
+              >
+                {r.body && (
+                  <p className="selectable whitespace-pre-wrap break-words text-sm leading-relaxed text-neutral-100">
+                    <CopyableText text={r.body} />
+                  </p>
+                )}
+                <TicketImageGrid urls={r.images} count={r.imageCount} />
+              </div>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+})
+
+// 回复框：草稿、附图、随回复改的状态 / 优先级都在这里 / the composer owns the draft, images and the status / priority sent with it
+function AdminComposer({
+  detail,
+  templates,
+  onTemplatesChanged,
+  onSent,
+  onToast,
+}: {
+  detail: Ticket
+  templates: SupportTemplate[]
+  onTemplatesChanged: () => void
+  onSent: (updated: Ticket) => void
+  onToast: (kind: 'ok' | 'err', text: string) => void
+}) {
+  const { t } = useTranslation()
+  const [replyText, setReplyText] = useState('')
+  const [replyStatus, setReplyStatus] = useState<TicketStatusValue | ''>('')
+  const [replyPriority, setReplyPriority] = useState<TicketPriority | ''>('')
+  const [sending, setSending] = useState(false)
+  const replyImages = useTicketImages((msg) => onToast('err', msg))
+
+  const canSend = (!!replyText.trim() || replyImages.keys.length > 0) && !replyImages.uploading
+
+  const sendReply = async () => {
+    if (!canSend) return
+    setSending(true)
+    try {
+      const updated = await adminApi.replyTicket(detail.id, replyText.trim(), {
+        ...(replyStatus ? { status: replyStatus as TicketStatusValue } : {}),
+        ...(replyPriority ? { priority: replyPriority as TicketPriority } : {}),
+        images: replyImages.keys,
+      })
+      setReplyText('')
+      replyImages.clear()
+      setReplyStatus('')
+      setReplyPriority('')
+      onSent(updated)
+    } catch (err) {
+      onToast('err', err instanceof Error ? err.message : 'Save failed')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="border-t border-[var(--line)] p-4 sm:p-5" {...replyImages.dropProps}>
+      <div className="adm-composer">
+        <textarea
+          rows={3}
+          value={replyText}
+          onChange={(e) => setReplyText(e.target.value)}
+          onPaste={replyImages.onPaste}
+          placeholder={t('tickets.replyPlaceholder')}
+          aria-label={t('tickets.replyPlaceholder')}
+          maxLength={5000}
+        />
+        <div className="flex flex-wrap items-center gap-3 px-3 pb-2">
+          <div className="min-w-0 flex-1">
+            <TicketImagePicker state={replyImages} disabled={sending} />
+          </div>
+          <SaveTemplateButton body={replyText} admin onSaved={onTemplatesChanged} onToast={onToast} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] px-3 py-2.5">
+          {templates.length > 0 && (
+            <Select
+              value=""
+              onChange={(id) => {
+                const tpl = templates.find((x) => x.id === id)
+                if (!tpl) return
+                const body = fillTemplate(tpl.body, detail)
+                setReplyText((prev) => (prev.trim() ? `${prev}\n${body}` : body))
+              }}
+              openUpward
+              className="select-tight"
+              ariaLabel={t('supportDesk.thread.insertTemplate')}
+              options={[{ value: '', label: t('supportDesk.thread.insertTemplate') }, ...templates.map((x) => ({ value: x.id, label: x.title }))]}
+            />
+          )}
+          <div className="adm-filter">
+            <span>{t('tickets.admin.colStatus')}</span>
+            <Select
+              value={replyStatus}
+              onChange={(v) => setReplyStatus(v as TicketStatusValue | '')}
+              openUpward
+              className="select-tight"
+              ariaLabel={t('tickets.admin.colStatus')}
+              options={[{ value: '', label: t('common.noChange') }, ...STATUSES.map((s) => ({ value: s, label: t(`tickets.status.${s}`) }))]}
+            />
+          </div>
+          <div className="adm-filter">
+            <span>{t('tickets.admin.colPriority')}</span>
+            <Select
+              value={replyPriority}
+              onChange={(v) => setReplyPriority(v as TicketPriority | '')}
+              openUpward
+              className="select-tight"
+              ariaLabel={t('tickets.admin.colPriority')}
+              options={[{ value: '', label: t('common.noChange') }, ...PRIORITIES.map((p) => ({ value: p, label: t(`tickets.priority.${p}`) }))]}
+            />
+          </div>
+          <button type="button" onClick={() => void sendReply()} className="adm-btn is-primary ml-auto" disabled={sending || !canSend}>
+            {sending ? t('common.loading') : replyImages.uploading ? t('tickets.images.uploading') : t('tickets.reply')}
+          </button>
+        </div>
       </div>
     </div>
   )

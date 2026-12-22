@@ -558,3 +558,54 @@ def test_account_funds_push_carries_equity_adjustment(harness, monkeypatch):
     funds = funds()
     assert funds, "资金刷新后应推 ACCOUNT_FUNDS / ACCOUNT_FUNDS expected after a funds refresh"
     assert funds[0][FAST_LOGIN] == {"balance": 1000.0, "equity": 1000.5, "margin": 40.0, "adj": -0.5}
+
+
+# ---- 持仓先推，资金 / 平仓扫描在后（方案 35）/ positions first, funds and close scan after ----
+
+def test_positions_are_pushed_before_funds(harness, monkeypatch):
+    """资金读取卡住，持仓也已经推出去了。/ A hung funds read no longer holds back the positions."""
+    async def hung_account(login, timeout=None):
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(gw, "gw_get_account", hung_account)
+    _run_loop_until(lambda: all(harness["pushes"].values()))
+    assert all(harness["pushes"].values())
+
+
+def test_funds_and_scan_still_run_when_positions_read_fails(harness, monkeypatch):
+    seen = {"funds": 0, "deals": 0}
+
+    async def broken_positions(login, timeout=None):
+        raise RuntimeError("gateway down")
+
+    async def account(login, timeout=None):
+        seen["funds"] += 1
+        return None
+
+    async def deals(login, from_unix, to_unix, timeout=None):
+        seen["deals"] += 1
+        return [], ""
+
+    monkeypatch.setattr(gw, "gw_get_positions", broken_positions)
+    monkeypatch.setattr(gw, "gw_get_account", account)
+    monkeypatch.setattr(gw, "gw_get_deals", deals)
+    _run_loop_until(lambda: all(seen.values()))
+    assert all(seen.values()) and not any(harness["pushes"].values())
+
+
+def test_funds_refresh_runs_before_auto_management(harness, monkeypatch):
+    """改密撤销在资金刷新里判定，必须先于自动仓管。
+    Password-change revocation is decided in the funds refresh, so it must precede auto-management."""
+    log: list[tuple[str, str]] = []
+
+    async def account(login, timeout=None):
+        log.append(("funds", str(login)))
+        return None
+
+    users = {SLOW_USER: SLOW_LOGIN, FAST_USER: FAST_LOGIN}
+    monkeypatch.setattr(gw, "gw_get_account", account)
+    monkeypatch.setattr(auto_manage, "evaluate_positions",
+                        lambda db, uid, data: log.append(("auto", users[uid])) or 0)
+    _run_loop_until(lambda: sum(1 for k, _ in log if k == "auto") >= 2)
+    for login in users.values():
+        assert log.index(("funds", login)) < log.index(("auto", login))

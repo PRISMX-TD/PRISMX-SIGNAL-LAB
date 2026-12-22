@@ -19,7 +19,8 @@ import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile, status
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload, selectinload
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
@@ -64,21 +65,6 @@ from app.services.ticket_notify import (
 logger = logging.getLogger("prismx.tickets")
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
-
-# 列表端点的预加载：两个列表都要为每一行取最新一条回复（_latest_reply）及其作者，
-# 懒加载下这就是每行 2 条查询，管理端一页 200 条 = 400+ 条查询，全是 by-id 的小
-# 查询，看不出慢但把一次列表变成一轮扫射。selectinload 把它压成"每种关系一条
-# IN 查询"，与这个文件里其余批量取数的写法一致。
-# 管理端还要 Ticket.user（列表要显示提交者邮箱），那一条在用到的地方单独加——
-# 用户端列表用的是自己的 user.email，不需要。
-# Eager loads for the list endpoints: both need the newest reply and its author
-# per row (_latest_reply), which lazily is two queries per row — 400+ on a
-# 200-row admin page. All tiny by-id lookups, individually invisible, together a
-# burst. selectinload collapses them to one IN query per relationship. The admin
-# list additionally needs Ticket.user for the submitter's email; the user-facing
-# list already has that user in hand.
-_LIST_EAGER_LOADS = selectinload(Ticket.replies).selectinload(TicketReply.author)
-
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -194,18 +180,32 @@ def _ticket_out(ticket: Ticket, replies: list[TicketReply], viewer_is_admin: boo
     )
 
 
-def _latest_reply(ticket: Ticket, viewer_is_admin: bool) -> TicketReplyOut | None:
-    """最新的那条回复（可能有也可能没有）/ the most recent reply, if any."""
-    # relationship 上配了 order_by="TicketReply.created_at"（见 models），所以
-    # ticket.replies 已经按时间升序，取最后一个就是最新的那条。
-    # 别按"默认按 id 排序"去理解这一段——那是这条注释以前的说法，早就不成立了。
-    # The relationship carries order_by="TicketReply.created_at" (see models), so
-    # replies is already oldest-first and the last element is the newest. (This
-    # comment used to claim "ordered by id by default"; that stopped being true.)
-    replies = _visible(list(ticket.replies or []), viewer_is_admin)
-    if replies:
-        return _reply_out(replies[-1], viewer_is_admin)
-    return None
+def _latest_replies(db: Session, tickets: list[Ticket], viewer_is_admin: bool) -> dict[str, TicketReplyOut]:
+    """每张工单最新一条看得见的回复：工单 id -> 预览，没有的不在里面。库里先挑出那一条再读，
+    不把整串对话都拉回来；内部备注在挑之前就按 _visible 的规则剔掉。
+    Newest visible reply per ticket (ticket id -> preview; absent when there is none). The
+    database picks the row, so whole threads are never loaded; internal notes are excluded
+    before picking, by the same rule as _visible."""
+    if not tickets:
+        return {}
+    ranked = db.query(
+        TicketReply.id,
+        func.row_number().over(
+            partition_by=TicketReply.ticket_id,
+            order_by=(TicketReply.created_at.desc(), TicketReply.id.desc()),
+        ).label("rn"),
+    ).filter(TicketReply.ticket_id.in_([t.id for t in tickets]))
+    if not viewer_is_admin:
+        ranked = ranked.filter(TicketReply.internal.is_(False))
+    ranked = ranked.subquery()
+    rows = (
+        db.query(TicketReply)
+        .join(ranked, ranked.c.id == TicketReply.id)
+        .filter(ranked.c.rn == 1)
+        .options(joinedload(TicketReply.author))
+        .all()
+    )
+    return {r.ticket_id: _reply_out(r, viewer_is_admin) for r in rows}
 
 
 # ---- 用户端 / user endpoints ----
@@ -313,11 +313,13 @@ def list_my_tickets(
     Current user's tickets, newest first, each with a latest-reply preview."""
     tickets = (
         db.query(Ticket)
-        .options(_LIST_EAGER_LOADS)
         .filter(Ticket.user_id == user.id)
         .order_by(Ticket.updated_at.desc())
         .all()
     )
+    # 用户侧列表恒按用户视角：自己工单里的内部备注不给
+    # The user-side list is always the user view: no internal notes
+    latest = _latest_replies(db, tickets, False)
     return [
         TicketListItem(
             id=t.id,
@@ -327,9 +329,7 @@ def list_my_tickets(
             priority=t.priority,
             status=t.status,
             updatedAt=t.updated_at,
-            # 用户侧列表恒按用户视角：自己工单里的内部备注不给
-            # The user-side list is always the user view: no internal notes
-            latestReply=_latest_reply(t, False),
+            latestReply=latest.get(t.id),
         )
         for t in tickets
     ]
@@ -491,23 +491,9 @@ def _staff(ctx) -> StaffCtx:
 SUPPORT_PAGE_MAX = 50
 
 
-@admin_router.get("", response_model=list[TicketListItem])
-def list_all_tickets(
-    status_filter: str | None = Query(default=None, alias="status"),
-    category: str | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=200),
-    offset: int = Query(default=0, ge=0),
-    db: Session = Depends(get_db),
-    _admin: StaffCtx = Depends(require_staff),
-    assignee: str | None = Query(default=None),
-):
-    """全部工单列表，支持按 status / category / assignee（me / none / <用户 id>）筛选，分页。
-    客服与管理员都能看全部工单（处理工单需要，设计 §2.4）；客服单页最多 50。
-    All tickets, filterable by status / category / assignee (me / none / <user id>),
-    paginated. Support agents see every ticket too (design §2.4), 50 per page max."""
-    ctx = _staff(_admin)
-    if not ctx.is_admin:
-        limit = min(limit, SUPPORT_PAGE_MAX)
+def _filtered_tickets(db: Session, ctx: StaffCtx, status_filter, category, assignee):
+    """列表与计数共用的筛选，两边的口径不会分叉。
+    Filters shared by the list and the count, so the two can't disagree."""
     query = db.query(Ticket)
     # status=active = 未关闭（open + in_progress），客服台「待回复」用 / not closed, for the desk's awaiting-reply tab
     if status_filter == "active":
@@ -525,13 +511,36 @@ def list_all_tickets(
             query = query.filter(Ticket.assignee_id.is_(None))
         else:
             query = query.filter(Ticket.assignee_id == assignee)
+    return query
+
+
+@admin_router.get("", response_model=list[TicketListItem])
+def list_all_tickets(
+    status_filter: str | None = Query(default=None, alias="status"),
+    category: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _admin: StaffCtx = Depends(require_staff),
+    assignee: str | None = Query(default=None),
+):
+    """全部工单列表，支持按 status / category / assignee（me / none / <用户 id>）筛选，分页。
+    客服与管理员都能看全部工单（处理工单需要，设计 §2.4）；客服单页最多 50。
+    All tickets, filterable by status / category / assignee (me / none / <user id>),
+    paginated. Support agents see every ticket too (design §2.4), 50 per page max."""
+    ctx = _staff(_admin)
+    if not ctx.is_admin:
+        limit = min(limit, SUPPORT_PAGE_MAX)
     tickets = (
-        query.options(selectinload(Ticket.user), _LIST_EAGER_LOADS)
-        .order_by(Ticket.updated_at.desc())
+        _filtered_tickets(db, ctx, status_filter, category, assignee)
+        .options(selectinload(Ticket.user))
+        # 同一刻更新的按 id 定序，翻页不重不漏 / id breaks ties so pages never repeat or skip a row
+        .order_by(Ticket.updated_at.desc(), Ticket.id.desc())
         .offset(offset)
         .limit(limit)
         .all()
     )
+    latest = _latest_replies(db, tickets, True)
     assignee_ids = {t.assignee_id for t in tickets if t.assignee_id}
     names = {
         u.id: (u.nickname or u.email)
@@ -547,12 +556,29 @@ def list_all_tickets(
             priority=t.priority,
             status=t.status,
             updatedAt=t.updated_at,
-            latestReply=_mask_reply_for(_latest_reply(t, True), t, ctx),
+            latestReply=_mask_reply_for(latest.get(t.id), t, ctx),
             assigneeId=t.assignee_id,
             assigneeName=names.get(t.assignee_id) if t.assignee_id else None,
         )
         for t in tickets
     ]
+
+
+# 必须排在 /{ticket_id} 前面，否则 count 会被当成工单号。旧后端没有这个地址，会回「工单不存在」
+# 的 404，前端据此退回数列表。
+# Must come before /{ticket_id}, or "count" is read as a ticket id. An older backend answers
+# 404 for this path, which tells the frontend to fall back to counting the list.
+@admin_router.get("/count", response_model=dict)
+def count_all_tickets(
+    status_filter: str | None = Query(default=None, alias="status"),
+    category: str | None = Query(default=None),
+    assignee: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    _admin: StaffCtx = Depends(require_staff),
+):
+    """与列表同一套筛选，只回张数（角标与翻页用）。/ Same filters as the list, count only (badges, paging)."""
+    query = _filtered_tickets(db, _staff(_admin), status_filter, category, assignee)
+    return {"count": query.with_entities(func.count(Ticket.id)).scalar() or 0}
 
 
 def _customer_email(user: User, ctx: StaffCtx) -> str:

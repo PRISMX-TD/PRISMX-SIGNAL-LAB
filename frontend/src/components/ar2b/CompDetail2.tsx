@@ -35,6 +35,7 @@ import GlassPop from '../pops/GlassPop'
 import ProfileLink from '../ProfileLink'
 import ShareSheet, { type ShareSpec } from '../share/ShareSheet'
 import { compCard, compPublicLink } from '../share/cardData'
+import { usePollWhileVisible } from '../../utils/usePollWhileVisible'
 import { SkeletonPage } from '../Skeleton'
 import Switch from '../lq/LqSwitch'
 import { CdCells, DAY_MS, Podium, StatusRow, cdAria, cls, fmtCompPct, fmtGap, goalOf, mdRange, scoreTone, useSecond, type PodiumSeat } from './parts'
@@ -180,25 +181,15 @@ export default function CompDetail2({ id, onBack, t }: { id: string; onBack: () 
     if (shouldClearIntent(detail, Date.now())) clearCompIntent()
   }, [detail])
 
-  // 进行中每 60 秒重拉一次，切回前台立刻拉一次；其余状态榜单不会再变，不拉。
-  // Running: refetch every 60 s and on returning to the foreground; other states don't change, no polling.
-  useEffect(() => {
-    if (detail?.status !== 'running') return
-    let cancelled = false
-    const pull = () => {
-      competitionApi.detail(id)
-        .then((res) => { if (!cancelled) setDetail(res) })
-        .catch(() => { /* 静默：屏幕上已有数据 / silent: data is already on screen */ })
-    }
-    const timer = setInterval(pull, 60_000)
-    const onVisibility = () => { if (!document.hidden) pull() }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      cancelled = true
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [id, detail?.status])
+  // 进行中每 60 秒重拉一次，后台不拉、回前台补一次；其余状态榜单不会再变，不拉。失败不提示，屏幕上已有数据。
+  // Running: refetch every 60 s, paused while hidden and caught up on return; other states don't change.
+  // Failures stay silent: data is already on screen.
+  usePollWhileVisible(
+    (isCurrent) => competitionApi.detail(id).then((res) => { if (isCurrent()) setDetail(res) }),
+    60_000,
+    [id],
+    { immediate: false, enabled: detail?.status === 'running' },
+  )
 
   useEffect(() => {
     if (!detail) return

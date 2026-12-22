@@ -171,6 +171,12 @@ def get_account(
         .filter(MT5Account.user_id == current_user.id, not_removed())
         .all()
     )
+    return account_info(db, current_user, bindings)
+
+
+def account_info(db: Session, current_user: User, bindings: list[MT5Account]) -> AccountInfoOut:
+    """/auth/me 的响应体；bindings 为该用户未删除的账号，/bootstrap 传入同一次请求里已查到的行。
+    Response body from the user's non-removed rows; /bootstrap passes the ones it already loaded."""
     gamification_visible = (
         True if current_user.role == "admin"
         else bool(get_gamification_settings(db).get("user_visible"))

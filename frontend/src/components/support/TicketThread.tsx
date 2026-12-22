@@ -5,7 +5,7 @@
 // conversation split by day (user left, staff right, internal notes in amber dashed frames that the
 // user never sees), and one docked composer (reply / internal tabs, templates, images,
 // Ctrl/Cmd+Enter to send).
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi, adminSupportApi, supportApi } from '../../api/client'
 import { fmtDate, fmtDay, parseTime } from '../../api/utils'
@@ -54,29 +54,8 @@ export default function TicketThread({
   const { t } = useTranslation()
   const [ticket, setTicket] = useState<Ticket | null>(null)
   const [loadErr, setLoadErr] = useState<string | null>(null)
-  const [text, setText] = useState('')
-  const [internal, setInternal] = useState(false)
-  const [sending, setSending] = useState(false)
   const [templates, setTemplates] = useState<SupportTemplate[]>([])
   const [staff, setStaff] = useState<SupportMember[]>([])
-  const images = useTicketImages((msg) => onToast('err', msg))
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  const replyCount = ticket?.replies.length ?? 0
-
-  // 新消息进来时把会话滚到底 / keep the conversation pinned to the newest message
-  useEffect(() => {
-    const el = scrollRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [replyCount, ticketId])
-
-  // 回复框随内容长高，最高 220px，之后内部滚动 / the composer grows with its text up to 220px
-  useLayoutEffect(() => {
-    const el = inputRef.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 220)}px`
-  }, [text, ticket])
 
   const load = useCallback(async () => {
     setLoadErr(null)
@@ -92,9 +71,6 @@ export default function TicketThread({
 
   useEffect(() => {
     setTicket(null)
-    setText('')
-    setInternal(false)
-    images.clear()
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticketId])
@@ -133,29 +109,6 @@ export default function TicketThread({
     }
   }
 
-  const canSend = (!!text.trim() || images.keys.length > 0) && !images.uploading && !sending
-
-  const send = async () => {
-    if (!ticket || !canSend) return
-    setSending(true)
-    try {
-      const next = await adminApi.replyTicket(ticket.id, text.trim(), {
-        images: images.keys,
-        internal,
-        // 回复用户时把「待处理」顺手转成「处理中」；内部备注不动状态
-        // Replying to the user moves open → in progress; an internal note leaves status alone
-        ...(!internal && ticket.status === 'open' ? { status: 'in_progress' as TicketStatusValue } : {}),
-      })
-      setText('')
-      images.clear()
-      apply(next, internal ? t('supportDesk.thread.noteSaved') : t('tickets.admin.replySent'))
-    } catch (err) {
-      onToast('err', errText(err, t('common.error')))
-    } finally {
-      setSending(false)
-    }
-  }
-
   if (loadErr) {
     return (
       <div className="flex h-full flex-col">
@@ -187,7 +140,6 @@ export default function TicketThread({
   }
 
   const mine = ticket.assigneeId === me.id
-  const staffName = (r: Ticket['replies'][number]) => r.authorName || r.authorEmail || t('admin.staff')
 
   // ---- 会话头 / header ----
   const header = (
@@ -272,11 +224,32 @@ export default function TicketThread({
     </header>
   )
 
-  // ---- 对话 / conversation ----
-  const messages = (
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {header}
+      <MessageList replies={ticket.replies} />
+      <ThreadComposer key={ticket.id} ticket={ticket} me={me} templates={templates} onTemplatesChanged={loadTemplates} onSent={apply} onToast={onToast} />
+    </div>
+  )
+}
+
+// 对话。单独 memo：打字、模板、成员表变化都不重画整段会话。
+// The conversation, memoised so typing, templates and the staff list never re-render it.
+const MessageList = memo(function MessageList({ replies }: { replies: Ticket['replies'] }) {
+  const { t } = useTranslation()
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const staffName = (r: Ticket['replies'][number]) => r.authorName || r.authorEmail || t('admin.staff')
+
+  // 新消息进来时把会话滚到底 / keep the conversation pinned to the newest message
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [replies.length])
+
+  return (
     <div ref={scrollRef} className="sd-scroll min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-      {ticket.replies.map((r, i) => {
-        const prev = ticket.replies[i - 1]
+      {replies.map((r, i) => {
+        const prev = replies[i - 1]
         const day = bjDayKey(r.createdAt)
         const newDay = !prev || bjDayKey(prev.createdAt) !== day
         const fromStaff = r.authorRole !== 'user'
@@ -328,9 +301,63 @@ export default function TicketThread({
       })}
     </div>
   )
+})
 
-  // ---- 回复框 / composer ----
-  const composer = (
+// 回复框：草稿、附图、内部备注开关都在这里 / the composer owns the draft, attachments and the internal-note switch
+function ThreadComposer({
+  ticket,
+  me,
+  templates,
+  onTemplatesChanged,
+  onSent,
+  onToast,
+}: {
+  ticket: Ticket
+  me: SupportMe
+  templates: SupportTemplate[]
+  onTemplatesChanged: () => void
+  onSent: (next: Ticket, msg: string) => void
+  onToast: (kind: 'ok' | 'err', text: string) => void
+}) {
+  const { t } = useTranslation()
+  const [text, setText] = useState('')
+  const [internal, setInternal] = useState(false)
+  const [sending, setSending] = useState(false)
+  const images = useTicketImages((msg) => onToast('err', msg))
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+
+  // 回复框随内容长高，最高 220px，之后内部滚动 / the composer grows with its text up to 220px
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`
+  }, [text])
+
+  const canSend = (!!text.trim() || images.keys.length > 0) && !images.uploading && !sending
+
+  const send = async () => {
+    if (!canSend) return
+    setSending(true)
+    try {
+      const next = await adminApi.replyTicket(ticket.id, text.trim(), {
+        images: images.keys,
+        internal,
+        // 回复用户时把「待处理」顺手转成「处理中」；内部备注不动状态
+        // Replying to the user moves open → in progress; an internal note leaves status alone
+        ...(!internal && ticket.status === 'open' ? { status: 'in_progress' as TicketStatusValue } : {}),
+      })
+      setText('')
+      images.clear()
+      onSent(next, internal ? t('supportDesk.thread.noteSaved') : t('tickets.admin.replySent'))
+    } catch (err) {
+      onToast('err', errText(err, t('common.error')))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
     <div className="shrink-0 px-3 pb-3 pt-1 sm:px-5 sm:pb-5" {...images.dropProps}>
       <div className={`sd-composer ${internal ? 'is-note' : ''}`}>
         <div className="flex items-center gap-4 border-b border-[var(--line)] px-4">
@@ -381,7 +408,7 @@ export default function TicketThread({
           {/* 外包客服只读模板，不给「存为快捷回复」/ outsourced agents only read templates */}
           {(me.isAdmin || me.tier === 'internal') && (
             <span className="pb-2">
-              <SaveTemplateButton body={text} admin={me.isAdmin} onSaved={loadTemplates} onToast={onToast} />
+              <SaveTemplateButton body={text} admin={me.isAdmin} onSaved={onTemplatesChanged} onToast={onToast} />
             </span>
           )}
           <span className="hidden pb-2 text-xs text-neutral-500 lg:inline">{t('supportDesk.thread.sendHint')}</span>
@@ -397,14 +424,6 @@ export default function TicketThread({
         </div>
       </div>
       {internal && <p className="mt-2 px-1 text-xs text-warn/90">{t('supportDesk.thread.internalHint')}</p>}
-    </div>
-  )
-
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      {header}
-      {messages}
-      {composer}
     </div>
   )
 }

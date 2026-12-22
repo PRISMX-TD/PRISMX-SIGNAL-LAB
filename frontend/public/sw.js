@@ -54,7 +54,9 @@
 // network-first — online users always get the latest page, no timed race, so no stale
 // shell for them. The shell is fetched once on activate; no navigation response is ever
 // cached (/ and the public pages are prerendered HTML, not the shell). Cache bumped to v2.
-const CACHE = "prismx-shell-v2"
+// v3（2026-12-22）：从这一版起存进来的壳一定成套；旧的 v2 壳可能缺文件，不能拿来做超时兜底，直接丢掉重拉。
+// v3 (2026-12-22): shells stored from here on are always complete; a v2 one may miss files, so it is dropped.
+const CACHE = "prismx-shell-v3"
 const OFFLINE_URL = "/offline.html"
 const APP_SHELL_URL = "/app.html"
 const SHELL = [OFFLINE_URL, "/icons/icon-192.png"]
@@ -76,12 +78,45 @@ const SHELL = [OFFLINE_URL, "/icons/icon-192.png"]
 // Every successful /assets/ response is stored (lazy chunks included) and the shell's direct
 // references are prefetched when the shell refreshes; HTML responses are never stored (Vercel
 // answers missing /assets/ with app.html); capped at ASSET_MAX, oldest first out.
+//
+// 2026-12-22 改：/assets/ 改为缓存优先，页面导航加超时（上面几段里与此不同的说法以这里为准）。
+//   · 文件名带内容哈希，同名必同内容，本地有就直接用，不会把人钉在旧版——版本由 HTML 决定，
+//     而 HTML 仍是先走网络。浏览器强制刷新（cache: reload / no-cache）照样走网络。
+//   · 导航先等网络，超过 NAV_TIMEOUT_MS 还没应答、且本地有成套的壳，才先用壳打开；这次的网络响应
+//     到了以后立刻刷新壳，下次打开就是新版。用户主动刷新、地址带扩展名的不走超时，一直等网络。
+//   · 壳和它直接引用的文件成套：文件全部到手才换壳，缺一个就保留旧壳；清理时不删当前壳引用的文件。
+//   · 接口、登录响应从来不进缓存：这里只碰本站 /assets/ 和 /app.html。
+// Changed 2026-12-22 (supersedes the notes above where they differ): /assets/ is cache-first, navigations time out.
+//   · Names carry a content hash, so a local copy is always right and never pins anyone to an old build: the
+//     HTML decides the version and is still network-first. A forced refresh still goes to the network.
+//   · Navigations wait for the network; only after NAV_TIMEOUT_MS, and only with a complete shell cached, does
+//     the shell open first. When the network answers, the shell is refreshed at once, so the next open is
+//     current. User reloads and addresses with a file extension never time out.
+//   · The shell and its files are one set: it is replaced only once every file is in, else the old one stays,
+//     and trimming never drops files the current shell references.
+//   · API and auth responses are never cached: only same-origin /assets/ and /app.html are touched.
 const ASSET_CACHE = "prismx-assets-v1"
 const ASSET_MAX = 400
+const NAV_TIMEOUT_MS = 5000
 
 function isStorableAsset(res) {
   if (!res || !res.ok || res.redirected) return false
   return !(res.headers.get("content-type") || "").includes("text/html")
+}
+
+function shellAssetUrls(html) {
+  return Array.from(new Set(html.match(/\/assets\/[^"'\s)]+/g) || []))
+}
+
+// 壳连同它直接引用的文件都在本地才返回壳，否则 undefined
+// The cached shell, only if every file it references is cached too; else undefined
+function completeShell() {
+  return caches.match(APP_SHELL_URL, { cacheName: CACHE }).then((shell) => {
+    if (!shell) return undefined
+    return Promise.all([shell.clone().text(), caches.open(ASSET_CACHE)])
+      .then(([html, c]) => Promise.all(shellAssetUrls(html).map((u) => c.match(u))))
+      .then((hits) => (hits.every(Boolean) ? shell : undefined))
+  })
 }
 
 function trimAssets() {
@@ -89,31 +124,38 @@ function trimAssets() {
     c.keys().then((keys) => {
       const extra = keys.length - ASSET_MAX
       if (extra <= 0) return
-      return Promise.all(keys.slice(0, extra).map((k) => c.delete(k)))
+      return caches
+        .match(APP_SHELL_URL, { cacheName: CACHE })
+        .then((r) => (r ? r.text() : ""))
+        .then((html) => {
+          const keep = new Set(shellAssetUrls(html))
+          const old = keys.filter((k) => !keep.has(new URL(k.url).pathname))
+          return Promise.all(old.slice(0, extra).map((k) => c.delete(k)))
+        })
     })
   )
 }
 
-// 把壳里直接引用的 /assets/ 文件拉进缓存（已有的跳过）。失败不影响任何流程。
-// Prefetch the /assets/ files the shell references directly (skipping cached ones).
+// 把壳里直接引用的 /assets/ 文件拉进缓存（已有的跳过）。返回是否全部到手。
+// Prefetch the /assets/ files the shell references directly (skipping cached ones); resolves to
+// whether every one of them is in.
 function cacheShellAssets(html) {
-  const urls = Array.from(new Set(html.match(/\/assets\/[^"'\s)]+/g) || []))
   return caches
     .open(ASSET_CACHE)
     .then((c) =>
       Promise.all(
-        urls.map((u) =>
+        shellAssetUrls(html).map((u) =>
           c.match(u).then((hit) => {
-            if (hit) return
+            if (hit) return true
             return fetch(u)
-              .then((res) => (isStorableAsset(res) ? c.put(u, res) : undefined))
-              .catch(() => {})
+              .then((res) => (isStorableAsset(res) ? c.put(u, res).then(() => true) : false))
+              .catch(() => false)
           })
         )
       )
     )
-    .then(trimAssets)
-    .catch(() => {})
+    .then((got) => got.every(Boolean))
+    .catch(() => false)
 }
 
 // 拉一份最新的 SPA 壳进缓存。失败不影响任何流程（离线时最多少一个兜底）。
@@ -126,11 +168,17 @@ function cacheAppShell() {
       if (!res || !res.ok || res.redirected) return
       if (!(res.headers.get("content-type") || "").includes("text/html")) return
       const copy = res.clone()
-      return caches
-        .open(CACHE)
-        .then((c) => c.put(APP_SHELL_URL, res))
-        .then(() => copy.text())
+      return copy
+        .text()
         .then(cacheShellAssets)
+        .then((complete) => {
+          // 缺文件就不换壳，下次导航再试 / incomplete: keep the old shell, retry on the next navigation
+          if (!complete) {
+            _shellRefreshedAt = 0
+            return
+          }
+          return caches.open(CACHE).then((c) => c.put(APP_SHELL_URL, res)).then(trimAssets)
+        })
     })
     .catch(() => {})
 }
@@ -202,33 +250,38 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request
-  // 本站 /assets/ 构建产物：network-first，成功就顺手存一份，失败才回缓存（见顶部 2026-11-11）。
-  // Same-origin /assets/: network-first, store on success, cache only on failure (see top).
+  // 本站 /assets/ 构建产物：本地有就用，没有再下并存一份（见顶部 2026-12-22）。
+  // Same-origin /assets/: local copy first, else fetch and store (see top, 2026-12-22).
   if (req.method === "GET" && req.mode !== "navigate") {
     const url = new URL(req.url)
     if (url.origin === self.location.origin && url.pathname.startsWith("/assets/")) {
-      event.respondWith(
-        fetch(req)
-          .then((res) => {
-            if (isStorableAsset(res)) {
-              const copy = res.clone()
-              event.waitUntil(
-                caches
-                  .open(ASSET_CACHE)
-                  .then((c) => c.put(url.pathname, copy))
-                  .then(trimAssets)
-                  .catch(() => {})
-              )
-            }
-            return res
-          })
-          .catch((err) =>
-            caches.match(url.pathname, { cacheName: ASSET_CACHE }).then((hit) => {
+      const local = () => caches.match(url.pathname, { cacheName: ASSET_CACHE }).catch(() => undefined)
+      const fromNetwork = () =>
+        fetch(req).then((res) => {
+          if (isStorableAsset(res)) {
+            const copy = res.clone()
+            const stored = caches
+              .open(ASSET_CACHE)
+              .then((c) => c.put(url.pathname, copy))
+              .then(trimAssets)
+              .catch(() => {})
+            // 事件可能已经结束，那就不等存完 / the event may be over; then don't hold it open
+            try { event.waitUntil(stored) } catch (e) { /* ignore */ }
+          }
+          return res
+        })
+      if (req.cache === "reload" || req.cache === "no-cache" || req.cache === "no-store") {
+        event.respondWith(
+          fromNetwork().catch((err) =>
+            local().then((hit) => {
               if (hit) return hit
               throw err
             })
           )
-      )
+        )
+      } else {
+        event.respondWith(local().then((hit) => hit || fromNetwork()))
+      }
       return
     }
   }
@@ -241,14 +294,18 @@ self.addEventListener("fetch", (event) => {
   // 万一 SW 里的 fetch 失败，下面的兜底会回 app.html，用户扫码就只看到网页、下不到 APK。
   // /dl/ is the APK download redirect; leave it to the browser so a failed fetch can never
   // fall back to the app shell (scan → just the website, no APK).
-  if (new URL(req.url).pathname.startsWith("/dl/")) return
-  event.respondWith(
+  const path = new URL(req.url).pathname
+  if (path.startsWith("/dl/")) return
+  let servedShell = false
+  const network =
     // 先用导航预加载的响应（activate 里开的），没有（不支持 / 没开上）再自己 fetch。
     // preloadResponse 在不支持的浏览器上是 undefined，Promise.resolve 一并接住。
     // 仍是 network-first：预加载失败（断网）与 fetch 失败一样落到离线页。
     // Prefer the navigation-preload response (enabled on activate), else fetch.
     // preloadResponse is undefined where unsupported; Promise.resolve covers it.
     // Still network-first: a failed preload falls back to the offline page like fetch.
+    // 冷启动拿到的壳可能已经旧了：超时先用了壳的那次，网络到了要立刻刷新壳，不受节流限制。
+    // If the shell was served on timeout, refresh it right away once the network answers, unthrottled.
     Promise.resolve(event.preloadResponse)
       .then((pre) => pre || fetch(req))
       .then((res) => {
@@ -257,18 +314,42 @@ self.addEventListener("fetch", (event) => {
         // waitUntil 在 respondWith 的 promise 解决前调用，事件仍处于活跃期；保险起见仍包 try。
         // Called before respondWith's promise settles, so the event is still active; try anyway.
         if (res && res.ok) {
+          if (servedShell) _shellRefreshedAt = 0
           try { event.waitUntil(maybeRefreshAppShell()) } catch (e) { /* ignore */ }
         }
         return res
       })
-      .catch(() =>
-        // 缓存的 SPA 壳 → 离线页 → 纯文本 503 / cached SPA shell → offline page → plain 503
-        caches
-          .match(APP_SHELL_URL)
-          .then((r) => r || caches.match(OFFLINE_URL))
-          .then((r) => r || new Response("offline", { status: 503 }))
+  const fallback = () =>
+    // 缓存的 SPA 壳 → 离线页 → 纯文本 503 / cached SPA shell → offline page → plain 503
+    caches
+      .match(APP_SHELL_URL)
+      .then((r) => r || caches.match(OFFLINE_URL))
+      .then((r) => r || new Response("offline", { status: 503 }))
+  // 主动刷新（含 lazyRetry 发版后的整页重载）必须拿到新页面；带扩展名的是文件，不是站内页面。
+  // A reload (lazyRetry's post-release one included) must get the fresh page; a path with an extension is a file.
+  const isReload = req.cache === "reload" || req.cache === "no-cache" || req.isReloadNavigation === true
+  const canTimeOut = req.method === "GET" && !isReload && !/\.[^/]*$/.test(path)
+  event.respondWith(
+    new Promise((resolve) => {
+      let timer
+      network.then(
+        (res) => { clearTimeout(timer); resolve(res) },
+        () => { clearTimeout(timer); resolve(fallback()) }
       )
+      if (!canTimeOut) return
+      timer = setTimeout(() => {
+        completeShell().then((shell) => {
+          // 没有成套的壳就接着等网络 / no complete shell: keep waiting for the network
+          if (!shell) return
+          servedShell = true
+          resolve(shell)
+        }).catch(() => {})
+      }, NAV_TIMEOUT_MS)
+    })
   )
+  // 先用壳打开后，仍让网络请求跑完，好把壳刷新到新版
+  // Let the network request finish even after the shell was served, so the shell gets refreshed
+  event.waitUntil(network.catch(() => {}))
 })
 
 // ---------- Web Push ----------

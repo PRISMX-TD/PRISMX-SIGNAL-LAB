@@ -559,7 +559,8 @@ def notification_feed(
         .limit(limit)
         .all()
     )
-    unread = (
+    # 这一页没装满就已经是全部，直接数；装满了才另查 / a page that isn't full is everything: count it here
+    unread = sum(1 for r in rows if r.read_at is None) if len(rows) < limit else (
         db.query(UserNotification)
         .filter(
             UserNotification.user_id == current_user.id,

@@ -481,7 +481,9 @@ export default function ChartsPage() {
     if (i !== activeRef.current) return
     setInfo((prev) => (samePaneInfo(prev, inf) ? prev : inf))
   }, [])
-  const { hasData, stale, lastPrice, dayStats, drawReady } = info
+  const { hasData, stale, dayStats, drawReady } = info
+  // 换品种的那次渲染里 info 还是上一个品种的：它的价不能当新品种的参考价 / right after a symbol switch info is still the old symbol's; its price must not be the new one's reference
+  const lastPrice = info.symbol === activeSymbol ? info.lastPrice : 0
 
   // 手机端全屏模式（CSS 全屏 + 原生 Fullscreen API + 横屏锁定）与全屏工具栏拖动
   // Mobile fullscreen + floating toolbar drag: see useChartFullscreen

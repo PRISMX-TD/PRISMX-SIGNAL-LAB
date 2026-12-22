@@ -2620,6 +2620,18 @@ export interface ParticipantAdminRow {
   publicName?: boolean | null
 }
 
+// 参赛名单的一页与查询条件 / one page of the participant list, and its query
+export interface ParticipantAdminPage {
+  total: number
+  items: ParticipantAdminRow[]
+}
+export interface ParticipantQuery {
+  limit: number
+  offset: number
+  q?: string
+  status?: ParticipantStatus
+}
+
 export type ParticipantStatus =
   | 'ranked'
   | 'disqualified'

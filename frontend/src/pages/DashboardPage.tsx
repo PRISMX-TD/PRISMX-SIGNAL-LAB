@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useGlobalQuote, useLive } from '../store/live'
+import { useLive } from '../store/live'
 import { useAuth } from '../store/auth'
 import { useSentiment } from '../api/useSentiment'
 import { fundamentalsApi, signalApi } from '../api/client'
@@ -37,7 +37,7 @@ import EconTile from '../components/dash2/EconTile'
 import Dock from '../components/dash2/Dock'
 import { useSearchTarget } from '../lib/searchBus'
 import { parseTime } from '../api/utils'
-import { hourRateOf, useAcctFigures, useClosedSummary, useCurrentAccount, useFocusSeries, useSparks, type RangeKey } from '../components/dash2/data'
+import { hourRateOf, useClosedSummary, useCurrentAccount, useFocusSeries, useSparks, type RangeKey } from '../components/dash2/data'
 import { useBackToClose } from '../utils/useBackToClose'
 import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
 import { useDelayedFlag } from '../utils/useDelayedFlag'
@@ -112,7 +112,6 @@ export default function DashboardPage() {
   const range = getPref<RangeKey>('dash', 'range', '1D')
   const bars = useFocusSeries(focus, range)
   const series = useMemo(() => (bars ?? []).map((b) => ({ t: b.t * 1000, v: b.c })), [bars])
-  const quote = useGlobalQuote(focus)
   const refs = useDayRefs()
   const sparks = useSparks(railSymbols)
 
@@ -144,7 +143,6 @@ export default function DashboardPage() {
 
   /* 账户 / account */
   const { acct, login, choose } = useCurrentAccount(accounts)
-  const figs = useAcctFigures(acct)
   const closed = useClosedSummary(acct ? login : null)
 
   /* 下单（和原来一样）/ ordering, unchanged */
@@ -189,11 +187,10 @@ export default function DashboardPage() {
         <SkeletonPage cards={3} />
       ) : !loaded ? null : (
         <div className={cameFromSkeleton ? 'content-fade' : undefined}>
-          {acct && <AcctStrip acct={acct} accounts={accounts} figs={figs} todayClosed={closed.today} monthClosed={closed.month} onChoose={choose} />}
+          {acct && <AcctStrip acct={acct} accounts={accounts} todayClosed={closed.today} monthClosed={closed.month} onChoose={choose} />}
           {focus && (
             <FocusHero
               symbol={focus}
-              quote={quote}
               refs={refs}
               series={series}
               range={range}

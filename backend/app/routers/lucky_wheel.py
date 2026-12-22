@@ -19,7 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.strategy_limits import user_limiter
 from app.models import LuckyDraw, LuckyRound, LuckyTicket, LuckyTicketBatch, User
 from app.schemas import (
@@ -130,7 +130,9 @@ def admin_set_visible(round_id: str, body: LuckyVisibleIn, db: Session = Depends
     opens_at = _opens_at(r, now)
     db.commit()
     _after_notify(background_tasks, groups, opens_at if groups else None)
-    return rounds.admin_out_one(db, r, now)
+    out = rounds.admin_out_one(db, r, now)
+    release_connection(db)  # 推送期间不占连接 / no connection held during the push
+    return out
 
 
 @admin_router.put("/rounds/{round_id}/prizes")
@@ -204,8 +206,10 @@ def admin_issue(body: LuckyIssueIn, db: Session = Depends(get_db), admin: User =
     if fresh and notified:
         uids = [i.userId for i in body.items]
         _after_notify(background_tasks, {batch.reason: uids}, opens_at)
-    return {"id": batch.id, "userCount": batch.user_count, "ticketCount": batch.ticket_count,
-            "notified": notified}
+    out = {"id": batch.id, "userCount": batch.user_count, "ticketCount": batch.ticket_count,
+           "notified": notified}
+    release_connection(db)  # 推送期间不占连接 / no connection held during the push
+    return out
 
 
 @admin_router.post("/revoke")

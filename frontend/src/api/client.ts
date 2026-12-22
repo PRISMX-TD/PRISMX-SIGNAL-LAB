@@ -1,7 +1,7 @@
 // REST 客户端封装 / REST client wrapper
 import type { EconGroup, EconSettings, EconStatus } from './econTypes'
 import type { OpsStatus } from './types'
-import type { Signal, Order, OrderEntryType, CloseAllResult, User, MT5Account, Trend, PersonalWinRate, ClosedTrade, AdminUser, AdminPageStats, AdminNetQuality, AdminSystemStatus, AdminOverview, AdminPotentialCustomers, AdminTraderLevels, AdminTraderLevelUsers, AdminStrategyWinRate, AdminEmailGateSettings, AdminGuestPreview, AdminPricingSettings, AdminSocialSettings, AdminTrialSettings, AdminCandleSettings, AdminStrategySettings, AdminWinrateSettings, PlatformStrategy, TrialStatus, SimulateResult, UserRole, UserPlan, BrokerLock, AdminBrokerSettings, AutoManageSettings, Candle, SentimentRatio, Quote, StrategyPresets, UserStrategy, StrategyBacktestResult, StrategySignal, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategyCoverageResponse, StrategyPerformance, StrategySessionFilter, Ticket, TicketListItem, TicketCategory, TicketPriority, TicketStatus, InviteLink, InviteLinkCreate, InviteLinkPatch, InviteLinkListParams, PublicCompetitionPayload, CompetitionFunnel, CompetitionIntegrity, GamificationMe, GamificationWinRateSummary, ProfilePatch, ProfileOut, LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory, PublicProfile, GamificationSettings, GamificationSettingsPatch, CompetitionListGrouped, CompetitionDetail, CompetitionRegisterResult, CompetitionAdminRow, CompetitionCreate, CompetitionPatch, ParticipantAdminRow, ParticipantPatch, CompetitionSettleResult, AgentLink, AgentLinkUser, AgentLinkUsers, AgentOverview, AgentPlanChange, SocialLinks, StatsRangeQuery, GeoScope, AdminGeoDistribution, AdminUserIp, AdminIpUser } from './types'
+import type { Signal, Order, OrderEntryType, CloseAllResult, User, MT5Account, Trend, PersonalWinRate, ClosedTrade, AdminUser, AdminPageStats, AdminNetQuality, AdminSystemStatus, AdminOverview, AdminPotentialCustomers, AdminTraderLevels, AdminTraderLevelUsers, AdminStrategyWinRate, AdminEmailGateSettings, AdminGuestPreview, AdminPricingSettings, AdminSocialSettings, AdminTrialSettings, AdminCandleSettings, AdminStrategySettings, AdminWinrateSettings, PlatformStrategy, TrialStatus, SimulateResult, UserRole, UserPlan, BrokerLock, AdminBrokerSettings, AutoManageSettings, Candle, SentimentRatio, Quote, StrategyPresets, UserStrategy, StrategyBacktestResult, StrategySignal, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategyCoverageResponse, StrategyPerformance, StrategySessionFilter, Ticket, TicketListItem, TicketCategory, TicketPriority, TicketStatus, InviteLink, InviteLinkCreate, InviteLinkPatch, InviteLinkListParams, PublicCompetitionPayload, CompetitionFunnel, CompetitionIntegrity, GamificationMe, GamificationWinRateSummary, ProfilePatch, ProfileOut, LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory, PublicProfile, GamificationSettings, GamificationSettingsPatch, CompetitionListGrouped, CompetitionDetail, CompetitionRegisterResult, CompetitionAdminRow, CompetitionCreate, CompetitionPatch, ParticipantAdminRow, ParticipantAdminPage, ParticipantPatch, ParticipantQuery, CompetitionSettleResult, AgentLink, AgentLinkUser, AgentLinkUsers, AgentOverview, AgentPlanChange, SocialLinks, StatsRangeQuery, GeoScope, AdminGeoDistribution, AdminUserIp, AdminIpUser } from './types'
 import type { PendingCompetition } from './types'
 import type { MarketStatus } from './types'
 import type { ManualStrategy, ManualStrategyList } from './types'
@@ -20,7 +20,7 @@ import type { AdminFollowUpRecord, AssignBlocker, AssignInput, FollowUp, FollowU
 import type { ConditionPayload, UsageCatalog } from '../components/strategies/conditionTypes'
 import { readJson, readStorage, removeStorage, writeJson, writeStorage } from '../utils/safeStorage'
 import { recordServerTime } from '../utils/serverClock'
-import { API_BASE, API_CANDIDATES, reportApiFailure } from './apiBase'
+import { API_BASE, API_CANDIDATES, noteApiAlive, reportApiFailure } from './apiBase'
 import { beginPrefetch, takePrefetched } from './prefetch'
 
 export { API_BASE }
@@ -322,9 +322,11 @@ export interface ApiRequestInit extends RequestInit {
   authToken?: string
 }
 
-// GET/HEAD 响应头 8 秒没到就并行探测备用入口（主域名被封时不必等满 30 秒超时）。
-// GET/HEAD whose headers haven't arrived after 8s probe the backup entry in parallel.
-export const HEADERS_GATE_MS = 8_000
+// GET/HEAD 响应头 3 秒没到就去问入口还通不通（原来 8 秒）。只是慢、入口仍应答的不会换，
+// 见 apiBase.ts 的 'slow'。写请求没有这道门槛。
+// GET/HEAD whose headers haven't arrived after 3s (was 8s) check the entry point. One that is merely
+// slow but still answers is kept (see 'slow' in apiBase.ts). Writes have no such gate.
+export const HEADERS_GATE_MS = 3_000
 // 幂等写请求在入口没切换时的重发等待。 / Wait before resending an idempotent write.
 export const IDEMPOTENT_RETRY_DELAY_MS = 800
 
@@ -386,14 +388,16 @@ async function request<T>(path: string, options: ApiRequestInit = {}): Promise<T
   const token = authToken ?? getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
-  // 8 秒门槛切换入口后，被我们 abort 掉的那条挂着的 fetch 会以 AbortError 结束；
+  // 门槛（HEADERS_GATE_MS）切换入口后，被我们 abort 掉的那条挂着的 fetch 会以 AbortError 结束；
   // 用这个标记区分它与「调用方取消 / 30 秒超时」。
-  // After the 8s gate switches entry points we abort the hanging fetch ourselves; this flag
+  // After the header gate switches entry points we abort the hanging fetch ourselves; this flag
   // tells that AbortError apart from a caller cancel / the 30s timeout.
   let gateSwitched = false
   // 响应体读取的计时器（见 send 的 finally）；读完或放弃时调用 finishBody 撤掉。
   // The body-read timer (see send's finally); finishBody drops it once the body is read.
   let finishBody = () => {}
+  // 这次请求实际发往的入口 / the entry point this request actually went to
+  let sentBase = API_BASE
   const send = async (gate: boolean) => {
     const { signal, cleanup, abort } = withTimeout(
       callerSignal,
@@ -401,23 +405,27 @@ async function request<T>(path: string, options: ApiRequestInit = {}): Promise<T
     )
     let done = false
     let gateTimer: number | undefined
+    const base = API_BASE
+    sentBase = base
     if (gate && isRead && API_CANDIDATES.length > 1) {
       gateTimer = window.setTimeout(() => {
-        const base = API_BASE
-        void reportApiFailure().then(() => {
-          // 探到了新入口：撤掉挂着的请求，交给 catch 用新 API_BASE 重发（写操作不走这里）。
-          // A new entry point won: cancel the hanging request; the catch resends on the new base.
+        // 已经换了入口（或探到了新入口）：撤掉挂着的请求，交给 catch 用新 API_BASE 重发（写操作不走这里）。
+        // Already switched, or a new entry point won: cancel the hanging request; the catch resends on the new base.
+        const moveOn = () => {
           if (!done && API_BASE !== base) {
             gateSwitched = true
             abort()
           }
-        })
+        }
+        if (API_BASE !== base) moveOn()
+        else void reportApiFailure('slow').then(moveOn)
       }, HEADERS_GATE_MS)
     }
     let ok = false
     try {
-      const r = await fetch(`${API_BASE}/api${path}`, { ...init, headers, signal })
+      const r = await fetch(`${base}/api${path}`, { ...init, headers, signal })
       ok = true
+      if (r.status < 500) noteApiAlive(base)
       return r
     } finally {
       done = true
@@ -467,8 +475,11 @@ async function request<T>(path: string, options: ApiRequestInit = {}): Promise<T
         void reportApiFailure()
         throw err
       }
-      const before = API_BASE
-      await reportApiFailure()
+      // 读请求和它实际发往的入口比：别的请求已经换过入口时也能重发。写请求照旧和此刻的入口比。
+      // Reads compare with the entry they were sent to, so a switch made by another request counts;
+      // writes compare with the current entry, as before.
+      const before = isRead ? sentBase : API_BASE
+      if (API_BASE === before) await reportApiFailure(isRead ? 'failed' : undefined)
       if (API_BASE !== before) {
         res = await send(false)
       } else if (!isRead && err instanceof TypeError) {
@@ -2047,6 +2058,16 @@ export const adminApi = {
       const suffix = qs.toString() ? `?${qs.toString()}` : ''
       return request<TicketListItem[]>(`/admin/tickets${suffix}`, { signal })
     },
+    // 与列表同一套筛选的张数。旧后端没有这个接口会回 404，角标请用 countTicketsOrList。
+    // Count with the list's filters. Older backends answer 404; badges should use countTicketsOrList.
+    ticketCount: (params: TicketFilter = {}, signal?: AbortSignal) => {
+      const qs = new URLSearchParams()
+      if (params.status) qs.set('status', params.status)
+      if (params.category) qs.set('category', params.category)
+      if (params.assignee) qs.set('assignee', params.assignee)
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return request<{ count: number }>(`/admin/tickets/count${suffix}`, { signal }).then((r) => r.count)
+    },
     getTicket: (id: string) => request<Ticket>(`/admin/tickets/${encodeURIComponent(id)}`),
     // internal=true：内部备注，用户永远看不到（rev 41）/ internal note, never shown to the user
     replyTicket: (id: string, body: string, opts?: { status?: TicketStatus; priority?: TicketPriority; images?: string[]; internal?: boolean }) =>
@@ -2134,6 +2155,18 @@ export const adminApi = {
       ),
     competitionParticipants: (id: string) =>
       request<ParticipantAdminRow[]>(`/admin/competitions/${encodeURIComponent(id)}/participants`),
+    // 分页 + 搜索。旧后端不认这些参数、照旧回整份数组，就在本地筛选切页。
+    // Paged and searchable. An older backend ignores the parameters and returns the full array,
+    // which is then filtered and sliced locally.
+    competitionParticipantsPage: (id: string, query: ParticipantQuery, signal?: AbortSignal) => {
+      const qs = new URLSearchParams({ limit: String(query.limit), offset: String(query.offset) })
+      if (query.q) qs.set('q', query.q)
+      if (query.status) qs.set('status', query.status)
+      return request<ParticipantAdminPage | ParticipantAdminRow[]>(
+        `/admin/competitions/${encodeURIComponent(id)}/participants?${qs.toString()}`,
+        { signal },
+      ).then((r) => (Array.isArray(r) ? pageParticipants(r, query) : r))
+    },
     // 取消/恢复参赛资格。compId/pid 顺序与路径 /admin/competitions/{compId}/participants/{pid} 一致。
     // Disqualify/restore a participant. compId/pid order matches the path
     // /admin/competitions/{compId}/participants/{pid}.
@@ -2479,6 +2512,32 @@ export const opsApi = {
 const sid = (id: string) => encodeURIComponent(id)
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
+
+export interface TicketFilter { status?: string; category?: string; assignee?: string }
+
+/** 工单张数（角标用）：计数接口还没上线（404）时退回数列表，最多数到 50，与以前一样。
+ *  Ticket count for badges; falls back to counting the list (up to 50, as before) while the
+ *  count endpoint isn't deployed yet (404). */
+export async function countTicketsOrList(filter: TicketFilter): Promise<number> {
+  try {
+    return await adminApi.ticketCount(filter)
+  } catch (err) {
+    if (!(err instanceof ApiHttpError) || err.status !== 404) throw err
+    return (await adminApi.listTickets({ ...filter, limit: 50, offset: 0 })).length
+  }
+}
+
+/** 旧后端给的是整份名单：按同样的规则在本地筛选切页。
+ *  An older backend returns the whole list: filter and slice it here by the same rules. */
+export function pageParticipants(rows: ParticipantAdminRow[], query: ParticipantQuery): ParticipantAdminPage {
+  const q = (query.q ?? '').trim().toLowerCase()
+  const hit = rows.filter(
+    (r) =>
+      (!query.status || r.status === query.status) &&
+      (!q || [r.email, r.nickname, r.login].some((v) => v?.toLowerCase().includes(q))),
+  )
+  return { total: hit.length, items: hit.slice(query.offset, query.offset + query.limit) }
+}
 
 export const supportApi = {
   me: () => request<SupportMe>('/support/me'),

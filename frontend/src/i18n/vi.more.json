@@ -3802,6 +3802,9 @@
       "participants": {
         "title": "Người tham gia",
         "empty": "Chưa có người tham gia",
+        "noMatch": "Không có tài khoản phù hợp",
+        "searchPlaceholder": "Tìm email, biệt danh hoặc tài khoản",
+        "count": "{{n}} tài khoản tham gia",
         "colEmail": "Email",
         "colLogin": "Tài khoản",
         "colRegisteredAt": "Đăng ký / số dư",
@@ -3819,6 +3822,7 @@
         "unbound": "Đã hủy liên kết",
         "status": {
           "sample": "Tính {{n}} lệnh / tối thiểu {{min}}",
+          "ranked": "Đã lên bảng",
           "capital_out_of_range": "Vốn đăng ký không hợp lệ",
           "min_trades": "Chưa đủ số lệnh",
           "no_baseline": "Chưa có mốc vốn",

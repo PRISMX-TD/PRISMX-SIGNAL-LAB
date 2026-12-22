@@ -183,11 +183,17 @@ export default function UsersPanel({
     loadCtrl.current = null
   }, [])
 
+  // 链接表和代理树不随搜索、筛选、翻页变：拉到一次就留着，批量改过归因 / 归属后再拉；上次没拉到的，下次 load 补。
+  // The links and the agent tree don't depend on search, filters or page: loaded once, again after a
+  // bulk attribution / agent edit, and retried by the next load if they failed.
+  const auxLoaded = useRef(false)
+
   const load = async (opts: { q?: string; plan?: string; invite?: string; agent?: string; size?: number; page?: number } = {}) => {
     loadCtrl.current?.abort()
     const ctrl = new AbortController()
     loadCtrl.current = ctrl
     const wantedPage = opts.page ?? page
+    const wantAux = !auxLoaded.current
     // 新值走 opts：setState 是异步的，改完每页条数紧接着 load()，这里读到的还是旧值，
     // 于是第一次请求仍按旧条数发，表格与下拉说的不是一回事。
     // The new value comes through opts: setState is async, so a load() fired right
@@ -216,8 +222,8 @@ export default function UsersPanel({
           },
           ctrl.signal,
         ),
-        adminApi.listInviteLinks({ includeDeleted: true }),
-        adminApi.agentTree(),
+        wantAux ? adminApi.listInviteLinks({ includeDeleted: true }) : null,
+        wantAux ? adminApi.agentTree() : null,
       ])
       // 这一批已经被后来的一次 load 取代：链接请求没有 signal、照样会成功返回，若继续往下走
       // 就会用上一次的数据把新的一次盖掉——正是这里要防的那件事。
@@ -232,14 +238,15 @@ export default function UsersPanel({
         setTotal(usersRes.value.total)
         setDrafts(Object.fromEntries(usersRes.value.users.map((u) => [u.id, toDraft(u)])))
       }
-      if (linksRes.status === 'fulfilled') setInviteLinks(linksRes.value.links)
-      if (treeRes.status === 'fulfilled') setAgents(treeRes.value.nodes)
+      if (linksRes.status === 'fulfilled' && linksRes.value) setInviteLinks(linksRes.value.links)
+      if (treeRes.status === 'fulfilled' && treeRes.value) setAgents(treeRes.value.nodes)
+      if (wantAux) auxLoaded.current = linksRes.status === 'fulfilled' && treeRes.status === 'fulfilled'
       const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
       // 被中止的那次不算失败：那是我们自己取消的 / an abort is our own cancellation, not a failure
       if (rejected.length && !rejected.every((r) => isAbortError(r.reason))) {
         const reason = rejected[0].reason
         const detail = reason instanceof Error ? localizeApiError(reason.message) : ''
-        onToast('err', t('admin.loadPartialError', { n: rejected.length, total: results.length }) + (detail ? ` (${detail})` : ''))
+        onToast('err', t('admin.loadPartialError', { n: rejected.length, total: wantAux ? results.length : 1 }) + (detail ? ` (${detail})` : ''))
       }
     } finally {
       if (loadCtrl.current === ctrl) setLoading(false)
@@ -459,6 +466,7 @@ export default function UsersPanel({
       const { payload } = bulkPayload()
       const res = await adminApi.bulkUpdateUsers(Array.from(selectedIds), payload)
       onToast('ok', t('admin.bulkSaved', { n: res.updated }))
+      if ('inviteCode' in payload || 'agentUserId' in payload) auxLoaded.current = false
       clearBulk()
       void load()
     } catch (err) {

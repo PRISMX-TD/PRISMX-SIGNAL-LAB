@@ -112,11 +112,11 @@ def test_extras_failure_only_drops_that_entry(db_session, monkeypatch):
     u = _seed(db_session)
     _quotes_async(monkeypatch, [], [])
 
-    def _boom(**kw):
+    def _boom(*a, **kw):
         raise RuntimeError("boom")
 
     from app.routers import announcements
-    monkeypatch.setattr(announcements, "get_popup_announcement", _boom)
+    monkeypatch.setattr(announcements, "popup_for", _boom)
     out = asyncio.run(bs.get_bootstrap(extras=True, user=u, db=db_session))
     assert "/announcements/popup" not in out["extras"], "失败的那份不放进来，前端照常单独请求"
     assert "/orders" in out["extras"] and out["failed"] == []

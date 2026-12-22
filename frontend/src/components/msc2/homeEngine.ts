@@ -2,11 +2,14 @@
 /* 首页影片的引擎：样稿 03 页面样稿/assets/home-film.js（立体行情的渲染器，WebGL2，没有就退成平面 2D）
    和 home-story.js（滚动条就是时间：行情、镜头、价位线）原样搬过来，只改了四处：
    不再挂到 window 上、加了 destroy()（React 卸载时解绑监听、还掉 GL 上下文）、可以直接要平面版、减少动态时也能进收尾镜头。
-   改样稿后重新跑 scratchpad 里的 msc2-pub-engine.js 生成这份文件，不要手改。
+   之后又在这里直接改过：分辨率慢了自动降、着色器在后台一起编、按真实时间走（见 glPace.ts）。再从样稿生成会盖掉这些。
    Home page film engine, ported verbatim from the sample (home-film.js renderer, WebGL2 with a flat
    2D fallback; home-story.js scroll timeline). Only changes: no window globals, a destroy() for React
-   unmount, an explicit flat option, and the closing scene under reduced motion. Regenerate from the sample rather than hand-editing. */
+   unmount, an explicit flat option, and the closing scene under reduced motion. Edited here since: resolution that drops when slow, background shader
+   compile, real-time stepping (glPace.ts). Regenerating from the sample would lose those. */
 /* eslint-disable */
+import { governor, programs, renderScale } from './glPace'
+
 export interface HomeStoryApi {
   S: Record<string, number>; GO: number[]
   cv(): HTMLCanvasElement
@@ -91,10 +94,6 @@ export function homeStory(): HomeStoryModule {
   ].join('\n');
 
 
-  function prog(gl, v, f) {
-    var p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(function (a) { var s = gl.createShader(a[0]); gl.shaderSource(s, a[1]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (var i = 0; i < n; i++) { var k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p: p, u: u };
-  }
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function norm(a) { var l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; }
@@ -114,7 +113,14 @@ export function homeStory(): HomeStoryModule {
     opt = opt || {}; if (opt.flat || /[#&]gl=0/.test(g.location.hash)) return flat(cv);
     var gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!gl) return flat(cv);
     if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null; gl.getExtension('OES_texture_float_linear');
-    var P = {}; try { P.s = prog(gl, VS, FS); P.f = prog(gl, FV, FF); P.l = prog(gl, LV, LF); P.z = prog(gl, ZV, ZF); P.b = prog(gl, QV, BLUR); P.d = prog(gl, QV, DOF); P.g = prog(gl, QV, DOF2); P.h = prog(gl, QV, BRI); P.a = prog(gl, QV, HALF); P.e = prog(gl, QV, FIN); } catch (e) { console.warn(e.message); return null; }
+    var P = null, t0 = 0, fadeT = 0, compiled = programs(gl, { s: [VS, FS], f: [FV, FF], l: [LV, LF], z: [ZV, ZF], b: [QV, BLUR], d: [QV, DOF], g: [QV, DOF2], h: [QV, BRI], a: [QV, HALF], e: [QV, FIN] });
+    /* 着色器在后台编，编好之前页面照常能用；真的等过就淡入，不突然跳出来。编译失败走 lost()，换成平面版
+       Shaders compile in the background; if that took a while the film fades in. A failure goes through lost(), i.e. the flat version */
+    function ready() {
+      if (P) return true; if (dead) return false; if (!t0) t0 = performance.now();
+      try { P = compiled(); } catch (e) { console.warn(e.message); dead = true; if (opt.lost) opt.lost(); return false; }
+      if (P && !opt.calm && performance.now() - t0 > 120) fadeT = performance.now(); return !!P;
+    }
     var MAXN = 160, ms = mesh(6), vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), nb = gl.createBuffer(), I = new Float32Array(MAXN * 12), cnt = 0;
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, ms.v, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, I.byteLength, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribDivisor(2, 1); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 24, 16); gl.vertexAttribDivisor(3, 1);
@@ -131,7 +137,7 @@ export function homeStory(): HomeStoryModule {
     }
     function drop(o) { if (!o) return; if (o.t) gl.deleteTexture(o.t); if (o.c) gl.deleteRenderbuffer(o.c); if (o.d) gl.deleteRenderbuffer(o.d); gl.deleteFramebuffer(o.f); }
     function size() {
-      var r = cv.getBoundingClientRect(); w = Math.max(2, Math.round(r.width)); h = Math.max(2, Math.round(r.height)); dpr = Math.min(2, Math.sqrt(3.4e6 * slow / (w * h))); W = Math.round(w * dpr); H = Math.round(h * dpr); cv.width = W; cv.height = H;
+      var r = cv.getBoundingClientRect(); w = Math.max(2, Math.round(r.width)); h = Math.max(2, Math.round(r.height)); dpr = renderScale(w, h, slow); W = Math.round(w * dpr); H = Math.round(h * dpr); cv.width = W; cv.height = H;
       for (var k in RT) drop(RT[k]); var a = W >> 1, b = H >> 1, c = W >> 2, d = H >> 2; RT = { m: multi(W, H), c: target(W, H), r: target(a, b, true), r1: target(c, d), r2: target(c, d), f: target(a, b), f1: target(a, b), hf: target(a, b), b1: target(c, d), b2: target(c, d) };
     }
     function camera(F, mir) {
@@ -150,7 +156,7 @@ export function homeStory(): HomeStoryModule {
       cnt = n * 2; gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I.subarray(0, j));
     }
     function draw(F) {
-      if (dead) return; upload(F); var c = cam = camera(F), m = camera(F, true); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0);
+      cam = camera(F); if (dead || !P) return; upload(F); var c = cam, m = camera(F, true), fd = 1; if (fadeT) { fd = Math.min(1, (performance.now() - fadeT) / 400); if (fd >= 1) fadeT = 0; } gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, RT.r.f); gl.viewport(0, 0, RT.r.w, RT.r.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW); common(P.s, c, F, m); gl.bindVertexArray(vao); if (cnt) gl.drawElementsInstanced(gl.TRIANGLES, ms.i.length, gl.UNSIGNED_SHORT, 0, cnt); gl.frontFace(gl.CCW); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
       quad(P.b, RT.r1, [['T', RT.r.t]], function (u) { gl.uniform2f(u.D, 1.5 / RT.r1.w, 0); }); quad(P.b, RT.r2, [['T', RT.r1.t]], function (u) { gl.uniform2f(u.D, 0, 2.4 / RT.r1.h); }); quad(P.b, RT.r1, [['T', RT.r2.t]], function (u) { gl.uniform2f(u.D, 1.1 / RT.r1.w, 0); }); quad(P.b, RT.r2, [['T', RT.r1.t]], function (u) { gl.uniform2f(u.D, 0, 3.4 / RT.r1.h); });
       gl.bindFramebuffer(gl.FRAMEBUFFER, RT.m.f); gl.viewport(0, 0, W, H); gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -166,12 +172,12 @@ export function homeStory(): HomeStoryModule {
       quad(P.g, RT.f, [['T', RT.f1.t]], function (u) { gl.uniform2f(u.PX, 1 / RT.f.w, 1 / RT.f.h); gl.uniform1f(u.RAD, F.cam.blur * dpr / 2); });
       quad(P.h, RT.b1, [['T', RT.f.t]]); quad(P.b, RT.b2, [['T', RT.b1.t]], function (u) { gl.uniform2f(u.D, 1 / RT.b1.w, 0); }); quad(P.b, RT.b1, [['T', RT.b2.t]], function (u) { gl.uniform2f(u.D, 0, 1 / RT.b1.h); });
       [2, 4].forEach(function (k) { quad(P.b, RT.b2, [['T', RT.b1.t]], function (u) { gl.uniform2f(u.D, k / RT.b1.w, 0); }); quad(P.b, RT.b1, [['T', RT.b2.t]], function (u) { gl.uniform2f(u.D, 0, k / RT.b1.h); }); });
-      quad(P.e, null, [['T', RT.c.t], ['D', RT.f.t], ['B', RT.b1.t]], function (u) { var s = F.cam.sh; gl.uniform2f(u.PX, 1 / RT.f.w, 1 / RT.f.h); gl.uniform4f(u.SH, s[0], s[1], s[2], 1); gl.uniform1f(u.EX, 1.15 * F.ex); gl.uniform1f(u.AL, F.al == null ? 1 : F.al); if (u.TM) gl.uniform1f(u.TM, F.t); });
+      quad(P.e, null, [['T', RT.c.t], ['D', RT.f.t], ['B', RT.b1.t]], function (u) { var s = F.cam.sh; gl.uniform2f(u.PX, 1 / RT.f.w, 1 / RT.f.h); gl.uniform4f(u.SH, s[0], s[1], s[2], 1); gl.uniform1f(u.EX, 1.15 * F.ex); gl.uniform1f(u.AL, (F.al == null ? 1 : F.al) * fd); if (u.TM) gl.uniform1f(u.TM, F.t); });
     }
     function project(x, y, z) { var M = cam.M, q = [0, 0, 0, 0], i; for (i = 0; i < 4; i++) q[i] = M[i] * x + M[4 + i] * y + M[8 + i] * z + M[12 + i]; return [(q[0] / q[3] * 0.5 + 0.5) * w, (0.5 - q[1] / q[3] * 0.5) * h]; }
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); dead = true; if (opt.lost) opt.lost(); });
     size();
-    return { gl: true, dispose: function () { dead = true; var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, draw: draw, project: project, size: size, info: function () { return [W, H, slow]; }, dim: function () { return [w, h]; }, slower: function () { if (slow > 0.3) { slow *= 0.6; size(); return true; } return false; } };
+    return { gl: true, ready: ready, dispose: function () { dead = true; var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, draw: draw, project: project, size: size, info: function () { return [W, H, slow]; }, dim: function () { return [w, h]; }, scale: function (k) { slow = k; size(); } };
   }
 
   /* ══════════ 平面版：没有 WebGL2 的浏览器、地址里带 gl=0 ══════════ */
@@ -186,7 +192,7 @@ export function homeStory(): HomeStoryModule {
       F.lines.forEach(function (l) { x.strokeStyle = rgb(l.c, l.a); x.lineWidth = 1.5; x.beginPath(); x.moveTo(px(l.x0), py(l.y0)); x.lineTo(px(l.x1), py(l.y1)); x.stroke(); });
       for (i = 0; i < F.n; i++) { var k = i * 6, X = px(b[k]); if (X < -30 || X > w + 30) continue; var o = b[k + 1], c = b[k + 2], up = c >= o, v = b[k + 5] > 0.5, bw = C.unit * 0.58, t = py(Math.max(o, c)), hh = Math.max(2, Math.abs(o - c) * C.unit); x.fillStyle = v ? (up ? 'rgba(146,124,255,' + (0.35 + 0.65 * Math.min(1, F.lit)) * al + ')' : 'rgba(75,58,158,' + al + ')') : 'rgba(255,255,255,' + (up ? 0.8 : 0.26) * al + ')'; x.fillRect(X - 0.75, py(b[k + 3]), 1.5, (b[k + 3] - b[k + 4]) * C.unit); x.beginPath(); if (x.roundRect) x.roundRect(X - bw / 2, t, bw, hh, Math.min(bw / 2, hh / 2)); else x.rect(X - bw / 2, t, bw, hh); x.fill(); }
     }
-    size(); return { gl: false, draw: draw, size: size, project: function (a, b) { return [px(a), py(b)]; }, info: function () { return [w, h, 0]; }, dim: function () { return [w, h]; }, slower: function () { return false; } };
+    size(); return { gl: false, ready: function () { return true; }, draw: draw, size: size, project: function (a, b) { return [px(a), py(b)]; }, info: function () { return [w, h, 0]; }, dim: function () { return [w, h]; }, scale: function () {} };
   }
   H.HomeFilm = { make: make };
 
@@ -247,8 +253,8 @@ export function homeStory(): HomeStoryModule {
   function mixCam(a, b, t) { var o = {}; ['x', 'y', 'unit', 'yaw', 'pitch', 'dist', 'blur'].forEach(function (k) { o[k] = k === 'unit' || k === 'dist' ? Math.exp(lerp(Math.log(a[k]), Math.log(b[k]), t)) : lerp(a[k], b[k], t); }); o.at = [lerp(a.at[0], b.at[0], t), lerp(a.at[1], b.at[1], t), 0]; o.sh = [lerp(a.sh[0], b.sh[0], t), lerp(a.sh[1], b.sh[1], t), lerp(a.sh[2], b.sh[2], t)]; return o; }
 
   function make(cv, o) {
-    var B = H.HomeFilm.make(cv, { flat: o.flat, lost: function () { if (o.lost) o.lost(); } }); if (!B) { var c2 = cv.cloneNode(false); cv.parentNode.replaceChild(c2, cv); cv = c2; B = H.HomeFilm.make(cv, { flat: true }); if (!B) return null; }
-    var D = build(), CALM = o.calm, film = o.film, end = o.end, C = null, vh = 0, fw = 0, fh = 0, top = 0, etop = 0, s = 0, sT = 0, e = 0, t = 0, px = 0, py = 0, gx = 0, gy = 0, raf = 0, last = 0, seen = true, ch = null, vk = 'win', cur = D.V.win.map(function (b) { return b.slice().concat(1); }), tw = null, age = 0, fr = [], bars = new Float32Array(160 * 6), tmp = [0, 0, 0, 0], stopAt = -1, stopT = 9, F = { bars: bars, n: 0, lines: [], zones: [], cam: null, lit: 1, a0: [A, EN, 0], a1: [Z, TP - 0.8, 0], fl: FL, t: 0, px: 0, py: 0, ex: 1, al: 1 }, VIO = [0.70, 0.58, 1.7], WHT = [1, 1, 1];
+    var B = H.HomeFilm.make(cv, { flat: o.flat, calm: o.calm, lost: function () { if (o.lost) o.lost(); } }); if (!B) { var c2 = cv.cloneNode(false); cv.parentNode.replaceChild(c2, cv); cv = c2; B = H.HomeFilm.make(cv, { flat: true }); if (!B) return null; }
+    var D = build(), CALM = o.calm, film = o.film, end = o.end, C = null, vh = 0, fw = 0, fh = 0, top = 0, etop = 0, s = 0, sT = 0, e = 0, t = 0, px = 0, py = 0, gx = 0, gy = 0, raf = 0, last = 0, seen = true, ch = null, vk = 'win', cur = D.V.win.map(function (b) { return b.slice().concat(1); }), tw = null, age = 0, gov = B.gl ? governor() : null, warmed = B.ready(), drawn = 0, bars = new Float32Array(160 * 6), tmp = [0, 0, 0, 0], stopAt = -1, stopT = 9, F = { bars: bars, n: 0, lines: [], zones: [], cam: null, lit: 1, a0: [A, EN, 0], a1: [Z, TP - 0.8, 0], fl: FL, t: 0, px: 0, py: 0, ex: 1, al: 1 }, VIO = [0.70, 0.58, 1.7], WHT = [1, 1, 1];
     function isM() { return g.innerWidth <= 760; }
     function size() { B.size(); var d = B.dim(); fw = d[0]; fh = d[1]; vh = o.stage.getBoundingClientRect().height || g.innerHeight; C = shots(fw, fh, vh, isM()); measure(); last = 0; kick(); }
     function measure() { var y = g.pageYOffset; top = film.getBoundingClientRect().top + y; etop = end.getBoundingClientRect().top + y; }
@@ -302,13 +308,13 @@ export function homeStory(): HomeStoryModule {
     }
 
     function tick(ts) {
-      raf = 0; if (gone || !seen || doc.hidden) return; var dt = Math.min(0.05, (ts - (last || ts)) / 1000), gap = ts - last; read();
-      var mv = Math.abs(sT - s) > 0.0006 || !!tw || Math.abs(gx - px) > 0.002 || Math.abs(gy - py) > 0.002 || stopT < 1.7 || age < 1.2 || e > 0.001 && e < 1; if (last && gap < (mv ? 7 : 30)) { raf = g.requestAnimationFrame(tick); return; } last = ts;
+      raf = 0; if (gone || !seen || doc.hidden) return; if (!warmed) warmed = B.ready(); var gap = ts - last, dt = Math.min(drawn < 3 ? 0.05 : 0.25, (ts - (last || ts)) / 1000); read();   // 按真实时间走，慢设备也不变成慢动作；头几帧除外 / real time, so slow devices aren't in slow motion; the first frames excepted
+      var mv = Math.abs(sT - s) > 0.0006 || !!tw || Math.abs(gx - px) > 0.002 || Math.abs(gy - py) > 0.002 || stopT < 1.7 || age < 1.2 || e > 0.001 && e < 1; if (last && gap < (mv ? 7 : 30)) { raf = g.requestAnimationFrame(tick); return; } 
+      if (gov && warmed && mv && last && gap < 400) { var k = gov(gap / 22); if (k) B.scale(k); } last = ts; if (warmed) drawn++;
       if (CALM) s = [0, 0, 1.75, 2.95, 4.75, 5.6, 6.8][[0, 1, 2, 3, 4, 5].indexOf(Math.max(0, chap(sT))) + 1]; else { s += (sT - s) * (1 - Math.exp(-dt * 9)); if (Math.abs(sT - s) < 0.0006) s = sT; }
       if (CALM && sT < 0.7) s = 0; if (CALM && sT >= S.end) s = sT; if (!CALM) t += dt; age += dt; px += (gx - px) * (1 - Math.exp(-dt * 2.6)); py += (gy - py) * (1 - Math.exp(-dt * 2.6)); tween(dt);
       var c = chap(sT), R = scene(dt); B.draw(F); if (o.on) o.on(c, R, B.project, { en: EN, sl: SL, tp: TP, a: A, z: Z, price: price, vk: vk, tw: !!tw, e: e });
-      if (mv && fr && gap < 200) { fr.push(gap); if (fr.length === 50) { var av = fr.slice(10).reduce(function (a, b) { return a + b; }, 0) / 40; fr = av > 30 && B.slower() ? [] : av > 30 ? null : []; } }
-      if (!CALM || mv) raf = g.requestAnimationFrame(tick);
+      if (!CALM || mv || !warmed) raf = g.requestAnimationFrame(tick);
     }
     function kick() { if (!gone && !raf && seen) raf = g.requestAnimationFrame(tick); }
     function see() { var y = g.pageYOffset, f = film.offsetHeight; measure(); var on = y < top + f + 40 || y + g.innerHeight > etop - 40; if (on !== seen) { seen = on; cv.style.visibility = on ? 'visible' : 'hidden'; last = 0; } kick(); }

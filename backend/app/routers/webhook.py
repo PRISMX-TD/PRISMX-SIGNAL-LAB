@@ -7,6 +7,7 @@ TradingView 的 webhook 只能 POST 一个 URL + JSON body，不能自定义请�
 TradingView can only POST a URL + JSON body without custom headers, so source
 authentication relies on the "secret" field compared (constant-time) to WEBHOOK_SECRET.
 """
+import asyncio
 import logging
 import secrets
 import threading
@@ -54,8 +55,9 @@ SIGNAL_FAIL_RATE = "60/minute"
 
 
 def _signal_gate(request: Request, endpoint: str, ok: bool, detail: str) -> None:
-    """密钥校验之后再扣额度；失败的计入失败桶，超了 429，否则 401。
-    Charge the budget after the secret check; failures go to their own bucket."""
+    """密钥校验之后再扣额度；失败的计入失败桶，超了 429，否则 401。同步读写 Redis，放线程池调。
+    Charge the budget after the secret check; failures go to their own bucket. Blocking (Redis):
+    call it on the thread pool."""
     ip = client_ip_key(request)
     if ok:
         if not hit_limit(SIGNAL_RATE, f"webhook:{endpoint}:ok", ip):
@@ -196,7 +198,7 @@ def _persist_signal_sync(payload: TradingViewSignal, source: str = "tradingview"
 
 
 async def _fan_out_new_signal(data: dict, sig: Signal) -> None:
-    """新信号落库之后的推送：WS 广播给实时等级的在线用户，再发 Web Push。
+    """新信号落库之后的推送：WS 广播给实时等级的在线用户，同时发 Web Push。
 
     作为响应之后的后台任务跑（见两个信号 webhook）：以前 webhook 要等 WS 广播和
     **全部** Web Push 逐条发完才返回——订阅一多就是几秒到几十秒，而调用方是 EA 的
@@ -206,8 +208,8 @@ async def _fan_out_new_signal(data: dict, sig: Signal) -> None:
     两步各自兜住异常并记日志：后台任务里抛出去的异常没人接，只会在 ASGI 层留一行
     难以对应的报错；WS 广播失败也不该让 Web Push 跟着不发。
 
-    Post-persist fan-out for a new signal: WS broadcast to real-time users, then
-    Web Push. Runs as a background task after the response (see the two signal
+    Post-persist fan-out for a new signal: WS broadcast to real-time users and,
+    in parallel, Web Push. Runs as a background task after the response (see the two signal
     webhooks): the webhook used to return only once the broadcast and *every* Web
     Push had gone out — seconds with many subscriptions — while its callers are
     the EA's synchronous WebRequest (the EA's timer is frozen meanwhile) and
@@ -216,14 +218,20 @@ async def _fan_out_new_signal(data: dict, sig: Signal) -> None:
     Each step catches and logs its own failure: nothing would catch an exception
     escaping a background task, and a failed broadcast must not skip Web Push.
     """
-    try:
-        await broadcast_signal_new_realtime(data)
-    except Exception:
-        logger.exception("新信号 WS 广播失败 / new-signal WS broadcast failed (id=%s)", data.get("id"))
-    try:
-        await dispatch_push_async(sig)
-    except Exception:
-        logger.exception("新信号 Web Push 派发失败 / new-signal web push failed (id=%s)", data.get("id"))
+    async def _broadcast() -> None:
+        try:
+            await broadcast_signal_new_realtime(data)
+        except Exception:
+            logger.exception("新信号 WS 广播失败 / new-signal WS broadcast failed (id=%s)", data.get("id"))
+
+    async def _push() -> None:
+        try:
+            await dispatch_push_async(sig)
+        except Exception:
+            logger.exception("新信号 Web Push 派发失败 / new-signal web push failed (id=%s)", data.get("id"))
+
+    # 两路并行：手机推送不必等站内广播走完。/ In parallel: phones don't wait for the WS broadcast.
+    await asyncio.gather(_broadcast(), _push())
 
 
 @router.post("/tradingview", response_model=dict)
@@ -238,7 +246,7 @@ async def tradingview_webhook(request: Request, payload: TradingViewSignal, back
     ok = bool(settings.WEBHOOK_SECRET) and secrets.compare_digest(
         payload.secret.encode("utf-8"), settings.WEBHOOK_SECRET.encode("utf-8")
     )
-    _signal_gate(request, "tradingview", ok, "Webhook 密钥无效 / invalid webhook secret")
+    await run_in_threadpool(_signal_gate, request, "tradingview", ok, "Webhook 密钥无效 / invalid webhook secret")
 
     # 落库整段是同步 SQLAlchemy，走线程池。去重的并发竞态由 external_id 的唯一
     # 约束 + IntegrityError 回退兜底，与改造前一致，不需要额外加锁。
@@ -272,7 +280,7 @@ async def mt5_signal_webhook(request: Request, payload: TradingViewSignal, backg
     ok = bool(expected) and secrets.compare_digest(
         payload.secret.encode("utf-8"), expected.encode("utf-8")
     )
-    _signal_gate(request, "mt5-signal", ok, "EA Token 无效 / invalid EA token")
+    await run_in_threadpool(_signal_gate, request, "mt5-signal", ok, "EA Token 无效 / invalid EA token")
 
     deduped_id, data, sig = await run_in_threadpool(_persist_signal_sync, payload, "mt5", "MT5")
     if deduped_id is not None:

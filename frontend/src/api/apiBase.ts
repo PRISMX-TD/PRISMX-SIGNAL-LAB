@@ -36,6 +36,10 @@
 //     reportApiFailure()：并发探测所有入口的根路径 `/`，**按优先级**取能用的那个——排在前面的
 //     还没出结果就等它（最多 6 秒），不再是「谁先应答用谁」。否则大陆某些线路上新加坡偶尔
 //     比香港先回，用户就被平白换到慢的那条。同一时刻只探一次，失败后 30 秒内不重复探。
+//   · 只读请求（2026-12-22）用更快的两档，写请求、WebSocket 仍是上面那套：
+//       'failed' 读请求已经失败：有备用入口应答后，排在前面的只再等 0.8 秒；
+//       'slow'   读请求迟迟没有响应头：先单独问当前入口 0.5 秒，它答得上来就是「慢但通」，不换；
+//                否则再探其余入口，规则同 'failed'。探测期间当前入口只要应答过任何请求，也不换。
 //   · 当前不在首选入口上时，启动 15 秒后、之后每 5 分钟回头探一次排在前面的入口，通了就换回去
 //     ——一次网络抖动落到后面入口的用户不会一直留在那里。
 //   · API_BASE 是 `export let`：ES 模块的导出是活绑定，切换后所有 import 它的模块
@@ -91,6 +95,11 @@
 //     in flight is waited for (up to 6 s) instead of "first to answer wins", which on some
 //     mainland routes would let SG beat HK and move users to the slow path for no reason.
 //     One probe at a time, and none within 30 s of the last.
+//   · Reads (2026-12-22) use two quicker modes; writes and the WebSocket keep the rule above:
+//       'failed' the read already failed: once a backup answers, those ahead get only 0.8 s more;
+//       'slow'   no response headers yet: ask the current base alone for 0.5 s first — if it answers
+//                it is slow but working and we stay; otherwise probe the rest as in 'failed'. Any
+//                response from the current base while probing also keeps us on it.
 //   · While not on the preferred base, the higher-priority ones are re-probed 15 s after start and
 //     every 5 min after; the first that answers is switched back to, so a blip doesn't leave a
 //     user on a later entry for good.
@@ -144,6 +153,10 @@ const ENTRIES_FIRST_MS = 20_000
 const ENTRIES_EVERY_MS = 6 * 60 * 60_000
 const PROBE_TIMEOUT_MS = 6_000
 const PROBE_COOLDOWN_MS = 30_000
+// 只读请求的快档：备用入口应答后再等前面的多久 / 'slow' 时先单独问当前入口多久
+// Quick modes for reads: how long those ahead get after a backup answers / the current base's head start
+export const BACKUP_GRACE_MS = 800
+export const CURRENT_HEAD_START_MS = 500
 const RECHECK_FIRST_MS = 15_000
 const RECHECK_EVERY_MS = 5 * 60_000
 
@@ -256,6 +269,16 @@ export let API_BASE = initialBase()
 
 let probing: Promise<void> | null = null
 let lastProbeAt = -Infinity
+let lastSlowProbeAt = -Infinity
+// 正在进行的那次探测的提速开关 / switches the probe in flight to the quick rule
+let hurryProbe: (() => void) | null = null
+// 当前入口应答过的次数（client.ts 收到响应头时加一）/ responses seen from the current base
+let aliveCount = 0
+
+/** 某个入口刚应答了一个业务请求 / an entry point has just answered a real request */
+export function noteApiAlive(base: string) {
+  if (base === API_BASE) aliveCount++
+}
 let recheckTimer: ReturnType<typeof setTimeout> | undefined
 
 async function probe(base: string): Promise<string> {
@@ -277,29 +300,66 @@ async function probe(base: string): Promise<string> {
 // Probe in parallel and take the first in the given (priority) order that answers: it only counts
 // once every base ahead of it has failed, so a higher-priority probe still in flight is waited for.
 // Rejects only if all fail.
-function bestByPriority(bases: readonly string[]): Promise<string> {
-  return new Promise((resolve, reject) => {
+// first：先单独探它，应答就用它；失败或 CURRENT_HEAD_START_MS 没答再探其余的。
+// hurry()：改用快档，有入口应答后排在前面的只再等 BACKUP_GRACE_MS（中途调用也生效）。
+// first: probe it alone; if it answers it wins, else the rest start on failure or after the head start.
+// hurry(): quick rule — once any base answers, those ahead get only BACKUP_GRACE_MS (works mid-race).
+function raceByPriority(bases: readonly string[], first?: string): { best: Promise<string>; hurry: () => void } {
+  let hurry = () => {}
+  const best = new Promise<string>((resolve, reject) => {
     const state: (boolean | undefined)[] = bases.map(() => undefined)
+    const started = bases.map(() => false)
+    let quick = false
+    let grace: ReturnType<typeof setTimeout> | undefined
     const settle = () => {
       for (let i = 0; i < bases.length; i++) {
-        if (state[i] === undefined) return
-        if (state[i]) return resolve(bases[i])
+        if (state[i] === undefined) {
+          if (quick && grace === undefined && state.includes(true)) {
+            grace = setTimeout(() => resolve(bases[state.indexOf(true)]), BACKUP_GRACE_MS)
+          }
+          return
+        }
+        if (state[i]) {
+          if (grace !== undefined) clearTimeout(grace)
+          return resolve(bases[i])
+        }
       }
       reject(new Error('all failed'))
     }
-    bases.forEach((b, i) => {
-      probe(b).then(
-        () => {
-          state[i] = true
-          settle()
-        },
-        () => {
-          state[i] = false
-          settle()
-        },
-      )
+    const start = (i: number, onDone?: (ok: boolean) => void) => {
+      if (started[i]) return
+      started[i] = true
+      const done = (ok: boolean) => {
+        state[i] = ok
+        onDone?.(ok)
+        settle()
+      }
+      probe(bases[i]).then(() => done(true), () => done(false))
+    }
+    const startAll = () => bases.forEach((_, i) => start(i))
+    hurry = () => {
+      quick = true
+      settle()
+    }
+    const lead = first === undefined ? -1 : bases.indexOf(first)
+    if (lead < 0) return startAll()
+    let fanned = false
+    const fan = () => {
+      if (fanned) return
+      fanned = true
+      startAll()
+    }
+    const head = setTimeout(fan, CURRENT_HEAD_START_MS)
+    start(lead, (ok) => {
+      if (fanned) return
+      clearTimeout(head)
+      if (ok) {
+        fanned = true
+        resolve(bases[lead])
+      } else fan()
     })
   })
+  return { best, hurry: () => hurry() }
 }
 
 function switchTo(base: string) {
@@ -327,7 +387,7 @@ async function recheck() {
   // A failure probe is running and will pick the base itself; try again next round.
   if (probing || better.length === 0) return scheduleRecheck(RECHECK_EVERY_MS)
   try {
-    switchTo(await bestByPriority(better))
+    switchTo(await raceByPriority(better).best)
   } catch {
     scheduleRecheck(RECHECK_EVERY_MS)
   }
@@ -379,19 +439,42 @@ scheduleEntries(ENTRIES_FIRST_MS)
 // 调用方可以 await 它再重试，也可以不管。
 // Report a network-level failure and switch entry points if needed. The promise resolves once
 // probing is done (never rejects); callers may await it before retrying, or ignore it.
-export function reportApiFailure(): Promise<void> {
+// mode 只给只读请求用（见文件头）；不传就是原来的规则。
+// mode is for reads only (see the header); omitted means the original rule.
+export function reportApiFailure(mode?: 'failed' | 'slow'): Promise<void> {
   if (API_CANDIDATES.length < 2) return Promise.resolve()
-  if (probing) return probing
-  if (performance.now() - lastProbeAt < PROBE_COOLDOWN_MS) return Promise.resolve()
-  lastProbeAt = performance.now()
-  probing = bestByPriority(API_CANDIDATES)
-    .then(switchTo)
+  if (probing) {
+    if (mode) hurryProbe?.()
+    return probing
+  }
+  const now = performance.now()
+  if (now - lastProbeAt < PROBE_COOLDOWN_MS) return Promise.resolve()
+  // 'slow' 的冷却单独记：它判定「慢但通」之后线路真断了，失败上报仍能马上探。
+  // 'slow' has its own cooldown, so a real failure right after a "slow but working" verdict still probes.
+  if (mode === 'slow') {
+    if (now - lastSlowProbeAt < PROBE_COOLDOWN_MS) return Promise.resolve()
+    lastSlowProbeAt = now
+  } else lastProbeAt = now
+  const from = API_BASE
+  const alive = aliveCount
+  const race = raceByPriority(API_CANDIDATES, mode === 'slow' ? from : undefined)
+  hurryProbe = race.hurry
+  if (mode) race.hurry()
+  probing = race.best
+    .then((best) => {
+      // 慢线路保护：探测期间当前入口应答过，就不往后面的入口换。
+      // Slow-line guard: never move to a later entry if the current one answered while probing.
+      const later = API_CANDIDATES.indexOf(best) > API_CANDIDATES.indexOf(from)
+      if (mode === 'slow' && later && API_BASE === from && aliveCount !== alive) return
+      switchTo(best)
+    })
     .catch(() => {
       // 全都连不上：多半是用户自己断网了，保持现状。
       // Nothing reachable: most likely the user is offline; keep the current base.
     })
     .finally(() => {
       probing = null
+      hurryProbe = null
     })
   return probing
 }

@@ -59,6 +59,7 @@ import { blendColor, fillStyle, hlineStyle, plotStyle, resolveColor } from './in
 import { IndFillPrimitive, type FillBetween, type FillBand } from './ind/fillPrimitive'
 import { EMPTY_SCENE, IndShapePrimitive, type ShapeScene } from './ind/shapePrimitive'
 import { otherBars, subscribeOtherBars } from './ind/otherBars'
+import { RecomputeGate } from './ind/recomputeGate'
 import { intrabarBars, subscribeIntrabar } from './draw/intrabar'
 import type { IndDef, IndExtras, IndInstance, IndPane, PlotKind } from './ind/types'
 
@@ -229,6 +230,9 @@ export function useChartEngine(
   const candlesRef = useRef<Candle[]>([])
 
   const instRef = useRef<Map<string, InstHandle>>(new Map())
+  const [gate] = useState(() => new RecomputeGate())
+  // 已经按「没有 K 线」清空过的那批序列 / the set of series already emptied for "no candles"
+  const clearedRef = useRef<Map<string, InstHandle> | null>(null)
   const resultsRef = useRef<Map<string, InstResult>>(new Map())
 
   const latestLegendRef = useRef<LegendValues>(EMPTY_LEGEND)
@@ -513,15 +517,39 @@ export function useChartEngine(
       resultsRef.current = new Map()
       markersRef.current?.setMarkers([])
       zonesRef.current?.setZones([], [])
-      handles.forEach((h) => { if (h.shp && h.shp.scene !== EMPTY_SCENE) h.shp.set(EMPTY_SCENE) })
+      // 指标线和填充也要清，否则换品种后旧指标还留在图上 / clear plots and fills too, or the old symbol's indicators stay on the chart
+      if (clearedRef.current !== handles) {
+        clearedRef.current = handles
+        handles.forEach((h) => {
+          for (const p of h.plots) { try { (p.api as ISeriesApi<'Line'>).setData([]) } catch { /* 切换中 / switching */ } }
+          h.prim?.set([], [], null, true)
+          if (h.shp && h.shp.scene !== EMPTY_SCENE) h.shp.set(EMPTY_SCENE)
+        })
+      }
+      gate.reset()
       latestLegendRef.current = {}
       if (!hoveringRef.current) legendStore.set({})
       return
     }
     const list = iv.list.filter((i) => handles.has(i.uid))
+    // 这里列全了下面会读到的一切（K 线另比数值）：都没变就跳过，图上与图例已经是这份结果。
+    // Everything read below, in full (candles are compared by value): unchanged = skip, the chart and
+    // legend already hold this result.
+    const inputs = [
+      handles, iv.symbol, iv.interval, iv.digits, onBricks, candleColorsRef.current, markerTextRef.current,
+      viewRef.current?.palette, markersRef.current, zonesRef.current, ...list,
+    ]
+    if (gate.same(bars, inputs)) {
+      if (!hoveringRef.current) legendStore.set(latestLegendRef.current)
+      return
+    }
+    clearedRef.current = null
+    let external = false
     // 小周期 K 线（周期成交量分布用）：与画线的成交量分布共用一份缓存 / lower-timeframe bars (periodic volume profile), shared with the drawing tools' cache
-    const intrabar = (code: string, t0: number, key: string, opt?: { max?: number; partial?: boolean }) => intrabarBars(iv.symbol, iv.interval, t0, Infinity, key, code, opt)?.bars ?? null
-    const results = computeAll({ list, bars, interval: iv.interval, digits: iv.digits, priceBased: onBricks, symbol: iv.symbol, other: otherBars, intrabar })
+    const intrabar = (code: string, t0: number, key: string, opt?: { max?: number; partial?: boolean }) => { external = true; return intrabarBars(iv.symbol, iv.interval, t0, Infinity, key, code, opt)?.bars ?? null }
+    const other = (s: string, i: string) => { external = true; return otherBars(s, i) }
+    const results = computeAll({ list, bars, interval: iv.interval, digits: iv.digits, priceBased: onBricks, symbol: iv.symbol, other, intrabar })
+    gate.done(bars, inputs, external)
     resultsRef.current = results
     const n = bars.length
     const times = bars.map((b) => b.t)
@@ -634,7 +662,7 @@ export function useChartEngine(
     latestLegendRef.current = next
     if (!hoveringRef.current) legendStore.set(next)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- refs only
-  }, [legendStore])
+  }, [legendStore, gate])
   recomputeRef.current = recomputeIndicators
 
   // 别的品种 / 日线到了就重算 / recompute when another symbol's or the daily bars arrive

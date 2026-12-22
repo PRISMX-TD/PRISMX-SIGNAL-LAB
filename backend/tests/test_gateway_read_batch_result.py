@@ -297,6 +297,26 @@ def test_prefetch_replaces_per_login_reads(batch):
     assert rec["batch_pos"] >= 1
 
 
+def test_prefetch_survives_the_next_tick_while_a_push_is_slow(batch, monkeypatch):
+    """推送拖过一拍时，下一拍不能清掉它预取好的资金，否则要向网关多读一次。
+    A push that outlasts its tick must keep its prefetched funds, or the gateway gets an extra read."""
+    from app.services.connection_manager import manager
+
+    push = manager.push_positions
+
+    async def slow_push(user_id, *a, **k):
+        if user_id == SLOW_USER:
+            await asyncio.sleep(0.3)
+        return await push(user_id, *a, **k)
+
+    monkeypatch.setattr(manager, "push_positions", slow_push)
+    monkeypatch.setattr(gw, "GATEWAY_TICK_WAIT", 0.02)
+    monkeypatch.setattr(gw, "GATEWAY_ACCOUNT_REFRESH_INTERVAL", 0.0)
+    _run_loop_for(1.0)
+
+    assert batch["batch"]["batch_acc"] >= 1 and batch["batch"]["single_acc"] == 0
+
+
 def test_deals_batch_only_after_first_scan_and_never_for_events(batch):
     _run_loop_for(1.0)
 

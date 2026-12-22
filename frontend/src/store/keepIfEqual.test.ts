@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { keepIfEqual, shallowEqual } from './keepIfEqual'
+import { keepIfEqual, keepRows, shallowEqual } from './keepIfEqual'
 
 describe('shallowEqual', () => {
   it('同字段同值视为相等 / same flat fields are equal', () => {
@@ -66,5 +66,41 @@ describe('keepIfEqual', () => {
     const next = { A: { spec: { tickSize: 1 } } }
     // 第三层按引用比，保守地判为「变了」/ third level compares by reference: conservatively "changed"
     expect(keepIfEqual(prev, next)).toBe(next)
+  })
+})
+
+describe('keepRows', () => {
+  type Row = { ticket?: number; login?: string; profit: number; swap?: number }
+  const key = (r: Row) => (r.ticket ? `${r.login ?? ''}:${r.ticket}` : null)
+  const a: Row = { ticket: 1, login: 'x', profit: 2 }
+  const b: Row = { ticket: 2, login: 'x', profit: 3 }
+
+  it('只有变了的行换新对象 / only changed rows get a new object', () => {
+    const out = keepRows([a, b], [{ ...a }, { ...b, profit: 4 }], key)
+    expect(out[0]).toBe(a)
+    expect(out[1]).toEqual({ ...b, profit: 4 })
+  })
+  it('全没变就是旧数组 / nothing changed keeps the old array', () => {
+    const prev = [a, b]
+    expect(keepRows(prev, [{ ...a }, { ...b }], key)).toBe(prev)
+  })
+  it('平掉一笔或换了顺序也按单号认，新数组顺序以服务器为准 / matched by ticket across removals and reorders', () => {
+    expect(keepRows([a, b], [{ ...b }], key)[0]).toBe(b)
+    const out = keepRows([a, b], [{ ...b }, { ...a }], key)
+    expect(out[0]).toBe(b)
+    expect(out[1]).toBe(a)
+  })
+  it('多一个字段、少一个字段、换账户都算变了 / an added or dropped field, or another account, is a change', () => {
+    const more = { ...a, swap: 1 }
+    expect(keepRows([a], [more], key)[0]).toBe(more)
+    const less = { ...a }
+    expect(keepRows([more], [less], key)[0]).toBe(less)
+    const other = { ...a, login: 'y' }
+    expect(keepRows([a], [other], key)[0]).toBe(other)
+  })
+  it('没有单号的行不复用 / rows without a key are never reused', () => {
+    const n: Row = { profit: 1 }
+    const next = { ...n }
+    expect(keepRows([n, a], [next, { ...a, profit: 9 }], key)[0]).toBe(next)
   })
 })

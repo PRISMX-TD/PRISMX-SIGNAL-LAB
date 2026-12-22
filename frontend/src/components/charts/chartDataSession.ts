@@ -85,9 +85,27 @@ export interface ChartDataSessionDeps {
   setStale: Dispatch<SetStateAction<boolean>>
   setLastPrice: Dispatch<SetStateAction<number>>
   setDayStats: Dispatch<SetStateAction<DayStats | null>>
+  // 图上画着哪个品种（跨会话保留，由 useChartData 持有）。不填 = 当作换了品种。
+  // The symbol painted on the chart (outlives a session, held by useChartData). Absent = treated as changed.
+  chartSymbolRef?: { current: string }
+  // 图已经属于哪个品种：数据到了、确认没有、或第一次失败后设上；空串 = 还在等，图上下单先锁住。
+  // Which symbol the chart has settled on: set once data lands, is confirmed empty, or first fails;
+  // '' = still waiting, on-chart trading stays locked.
+  setSettledSymbol?: (symbol: string) => void
   /** 测试用：替换数据源 / tests: replace the data source */
   feed?: ChartFeed
 }
+
+// 历史请求一直没有结果时，最多锁这么久图上下单 / cap on the trading lock when the history request hangs
+export const SETTLE_MAX_MS = 8000
+
+// 拖动中翻回来的那页历史先拿着：可视范围停住这么久才并进图（并一次要整段重画 + 重算指标，手势中做会顿一下）；
+// 左边只剩这么几根时不等，免得露出空白。
+// An older page that lands mid-pan is held until the visible range has been still this long (merging
+// redraws everything and recomputes indicators — a hitch during a gesture); with only this many bars
+// left on the left it merges at once, so no blank space shows.
+export const PAN_STILL_MS = 200
+export const PAN_EDGE_BARS = 20
 
 // 起一个会话，返回停止函数。/ Start a session; returns its stop function.
 export function startChartDataSession(d: ChartDataSessionDeps): () => void {
@@ -110,6 +128,25 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
   loadingOlderRef.current = false
   hasMoreHistoryRef.current = true
   isFollowingLiveRef.current = true
+  // 换了品种就立刻把旧 K 线和指标从图上清掉：以前只清引用、不重画，新数据到之前图上还是上一个品种，
+  // 价格轴也是它的，图上下单会按错价。同品种换周期价格轴不变，照旧留着旧图直到新数据到。
+  // On a symbol change wipe the old candles and indicators at once: only the refs used to be cleared,
+  // so until the new data landed the chart (and its price scale) still showed the previous symbol and
+  // an on-chart order took a wrong price. An interval change keeps the scale, so the old picture stays.
+  const { chartSymbolRef, setSettledSymbol } = d
+  let settleTimer: ReturnType<typeof setTimeout> | undefined
+  const settle = () => {
+    if (settleTimer !== undefined) { clearTimeout(settleTimer); settleTimer = undefined }
+    if (chartSymbolRef) chartSymbolRef.current = symbol
+    setSettledSymbol?.(symbol)
+  }
+  if (!chartSymbolRef || chartSymbolRef.current !== symbol) {
+    if (chartSymbolRef) chartSymbolRef.current = ''
+    setSettledSymbol?.('')
+    renderAll()
+    recomputeIndicators()
+    settleTimer = setTimeout(settle, SETTLE_MAX_MS)
+  }
   // 回放绑到这次的品种 / 周期（换了就放弃旧的回放）。退出回放时放回实时数据后立即补拉最新价。
   // Bind replay to this symbol / interval (a different one abandons the old replay). On exit,
   // after the live data is back, fetch latest at once.
@@ -209,6 +246,7 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
     // First frame: put the latest bar at the right margin (once on load; never pulled back afterwards)
     chartRef.current?.timeScale().scrollToRealTime()
     setHasData(true)
+    settle()
   }
 
   // 首页历史失败会退避重试（以前失败一次就只剩快照 / 轮询那几根，要刷新才完整）。
@@ -218,6 +256,7 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
   const loadFirst = (attempt: number): void => { feed.history(HISTORY_FIRST_PAGE).then((r) => {
     if (!alive) return
     historyApplied = true
+    settle()
     // 回放已经开始（快照秒开后就点了回放）：历史只更新存着的实时数据，图上不动。
     // A replay already started (picked right after the snapshot paint): only update the stash.
     if (replayCtl.isActive()) {
@@ -275,6 +314,7 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
     historyApplied = true
     if (!snap) setHasData(false)
     if (pendingLatest) handleLatest(pendingLatest)
+    settle()
   }) }
   loadFirst(0)
 
@@ -307,14 +347,31 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
   //    is in flight (a retried first page, a tail refill that couldn't connect, replay in / out). A
   //    page whose cursor is no longer the current first bar is dropped — gluing it on can only leave
   //    a hole or an overlap.
-  const loadOlder = (): Promise<boolean> => {
+  let movedAt = -Infinity
+  let releaseHeld: (() => void) | null = null
+  const nearLeftEdge = () => (chartRef.current?.timeScale().getVisibleLogicalRange()?.from ?? 0) <= PAN_EDGE_BARS
+  const untilStill = () => new Promise<void>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const done = () => { clearTimeout(timer); releaseHeld = null; resolve() }
+    const check = () => {
+      const still = Date.now() - movedAt
+      // still < 0：系统时钟被往回拨过，不等 / still < 0: the clock was set back, don't wait
+      if (still >= PAN_STILL_MS || still < 0 || nearLeftEdge()) done()
+      else timer = setTimeout(check, PAN_STILL_MS - still)
+    }
+    releaseHeld = done
+    check()
+  })
+  // hold：拖动触发的翻页才等手势停下；跳转日期这类主动翻页拿到就并。
+  // hold: only pages triggered by panning wait for the gesture; go-to-date merges on arrival.
+  const loadOlder = (hold = false): Promise<boolean> => {
     if (!alive || !historyApplied || loadingOlderRef.current || !hasMoreHistoryRef.current) return Promise.resolve(false)
     const arr = candlesRef.current
     if (arr.length === 0) return Promise.resolve(false)
     loadingOlderRef.current = true
     const before = arr[0].t
     let outdated = false
-    return feed.history(HISTORY_PAGE_SIZE, before).then((r) => {
+    return feed.history(HISTORY_PAGE_SIZE, before).then((r) => (hold && alive ? untilStill().then(() => r) : r)).then((r) => {
       if (!alive) return false
       if (candlesRef.current.length === 0 || candlesRef.current[0].t !== before) { outdated = true; return false }
       hasMoreHistoryRef.current = r.hasMore
@@ -371,7 +428,7 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
   // 左边快到头就翻页（可视范围取当前值）/ page left when the visible range is near the first bar
   const maybeLoadOlder = () => {
     const range = chartRef.current?.timeScale().getVisibleLogicalRange()
-    if (range && range.from < HISTORY_PREFETCH_BARS) void loadOlder()
+    if (range && range.from < HISTORY_PREFETCH_BARS) void loadOlder(true)
   }
 
   // 整段重画前记下视窗，重画后放回去。贴着最新时什么都不做（图表库自己保持右边距）；离开了最新，
@@ -398,9 +455,11 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
     }
   }
 
-  loadOlderOnceRef.current = loadOlder
+  loadOlderOnceRef.current = () => loadOlder()
   const onRangeChange = (range: { from: number; to: number } | null) => {
-    if (range && range.from < HISTORY_PREFETCH_BARS) void loadOlder()
+    movedAt = Date.now()
+    if (releaseHeld && range && range.from <= PAN_EDGE_BARS) releaseHeld()
+    if (range && range.from < HISTORY_PREFETCH_BARS) void loadOlder(true)
     // 跟踪用户是否还贴在最新那根上：range.to 是**逻辑下标**，所以要和"总根数"
     // 比，不是和时间戳比。这里原先写的是 `lastTimeRef.current - range.to < 300`
     // ——左边是 epoch 秒（约 1.7e9）、右边是几十到几百的下标，差值恒为天文数字，
@@ -683,7 +742,9 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
     if (auditTimer !== undefined) clearTimeout(auditTimer)
     offForeground()
     if (historyTimer !== undefined) clearTimeout(historyTimer)
+    if (settleTimer !== undefined) clearTimeout(settleTimer)
     alive = false
+    releaseHeld?.()
     loadOlderOnceRef.current = null
     // 回放中收尾：快照存实时数据而不是回放数据 / ending mid-replay: snapshot the live data, not the replay
     const liveBars = replayCtl.detach()

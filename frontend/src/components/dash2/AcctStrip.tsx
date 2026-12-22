@@ -19,7 +19,7 @@ import { Link } from 'react-router-dom'
 import LqSwitch from '../lq/LqSwitch'
 import { GrowBody, useGrow } from './Grow'
 import { ShellIc } from './Shell'
-import { fmtMoney, fmtSignedPct, toneOf, type AcctFigures } from './data'
+import { fmtMoney, fmtSignedPct, toneOf, useAcctFigures } from './data'
 
 const MASK = '••••'
 
@@ -33,16 +33,17 @@ function kindOf(a: MT5Account): 'real' | 'demo' | 'contest' | null {
   return a.tradeMode === 2 ? 'real' : a.tradeMode === 0 ? 'demo' : a.tradeMode === 1 ? 'contest' : null
 }
 
-export default function AcctStrip({ acct, accounts, figs, todayClosed, monthClosed, onChoose }: {
+export default function AcctStrip({ acct, accounts, todayClosed, monthClosed, onChoose }: {
   acct: MT5Account
   accounts: MT5Account[]
-  figs: AcctFigures
   todayClosed: number | null
   // 本月已平仓净盈亏（当前账户）/ this month's closed net P&L, current account
   monthClosed: number | null
   onChoose: (login: string) => void
 }) {
   const { t } = useTranslation()
+  // 净值、浮盈跟着持仓跳，订阅放在这里，整页不跟着重画 / equity and floating P/L tick here, not at page level
+  const figs = useAcctFigures(acct)
   // 胜率：原来「我的交易表现」卡里的那个数（全部账户、近 N 天），卡拿掉以后并进这一排
   // The win rate from the former trading-performance card (all accounts, last N days)
   const { closedTradeTick, wsConnected, wsDisconnected } = useLive()

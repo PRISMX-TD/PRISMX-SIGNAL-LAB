@@ -70,6 +70,9 @@ export function useGrow(opts: GrowOpts): Grow {
   const [open, setOpenS] = useState(false)
   const [host] = useState<HTMLDivElement | null>(() => (typeof document === 'undefined' ? null : document.createElement('div')))
   const pop = useRef<LqPop | null>(null)
+  // 返回手势关掉的那一次已经用掉了历史记录；缩回途中又打开，要重新压一条（onOpen 里置回 true）
+  // A close by the back gesture has spent its history entry; reopening while it shrinks must push a new one (reset in onOpen)
+  const [owed, setOwed] = useState(true)
   const o = useRef(opts)
   o.current = opts
 
@@ -94,7 +97,7 @@ export function useGrow(opts: GrowOpts): Grow {
       guard: () => (o.current.guard ? o.current.guard() : true),
       dismiss: () => !!o.current.dismiss?.(),
       render: (inner: HTMLElement) => { if (host.parentNode !== inner) inner.appendChild(host) },
-      onOpen: () => { setOpenS(true); o.current.onOpen?.() },
+      onOpen: () => { setOpenS(true); setOwed(true); o.current.onOpen?.() },
       onClose: () => { setOpenS(false); o.current.onClose?.() },
     })
     pop.current = p
@@ -109,7 +112,9 @@ export function useGrow(opts: GrowOpts): Grow {
   const close = useCallback(() => { pop.current?.close() }, [])
   const doOpen = useCallback(() => {
     const p = pop.current, b = btn.current
-    if (!p || !b || p.state !== 0) return
+    if (!p || !b || p.state === 1) return
+    // 正在缩回去：从当下的大小重新长开 / still shrinking: grow back from where it is
+    if (p.state === 2) { p.open(); return }
     // 起步材质 + 钮的拷贝的样子 / starting material and the ghost's look
     const f = o.current.from
     ;(p as unknown as { from: Mat }).from = f === 'glass' ? GLASS : f ?? matOf(b)
@@ -120,13 +125,13 @@ export function useGrow(opts: GrowOpts): Grow {
     const p = pop.current
     if (!p) return
     if (p.state === 1) p.close()
-    else if (p.state === 0) doOpen()
+    else doOpen()
   }, [doOpen])
   const setOpen = useCallback((v: boolean) => {
     const p = pop.current
     if (!p) return
-    if (v && p.state === 0) doOpen()
-    else if (!v && p.state === 1) p.close()
+    if (v) doOpen()
+    else if (p.state === 1) p.close()
   }, [doOpen])
   const closeAfterPick = useCallback(() => {
     requestAnimationFrame(() => {
@@ -143,7 +148,48 @@ export function useGrow(opts: GrowOpts): Grow {
     })
   }, [])
   const refit = useCallback(() => { pop.current?.refit() }, [])
-  useBackToClose(open, close)
+  const closeByBack = useCallback(() => { setOwed(false); pop.current?.close() }, [])
+  useBackToClose(open && owed, closeByBack)
+  // 面板缩回去的那一下里，钮还藏着、点不到：点在它的位置上就当点了它，立刻重新长开
+  // While the panel shrinks the button is still hidden and can't be hit: a tap on its spot counts as pressing it
+  useEffect(() => {
+    let id = -1, swallow = 0
+    const hit = (e: MouseEvent) => {
+      const b = btn.current
+      if (!b || !b.isConnected || b.disabled) return false
+      // 点在盖着它的别的弹窗上不算 / a tap on another popup covering it doesn't count
+      const over = e.target instanceof Element ? e.target.closest('.lq-pop, .lq-scrim') : null
+      if (over && !over.contains(b)) return false
+      const r = b.getBoundingClientRect()
+      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+    }
+    const down = (e: PointerEvent) => { id = !e.button && pop.current?.state === 2 && hit(e) ? e.pointerId : -1 }
+    const up = (e: PointerEvent) => {
+      if (id < 0 || e.pointerId !== id) return
+      id = -1
+      if (!hit(e)) return
+      swallow = performance.now() + 380
+      doOpen()
+    }
+    const cancel = () => { id = -1 }
+    // 松手后补来的那一下点击不再算一次（触屏上来得晚）/ the click that follows must not toggle it again
+    const click = (e: MouseEvent) => {
+      if (performance.now() >= swallow) return
+      const b = btn.current?.getBoundingClientRect()
+      if (!b || e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return
+      swallow = 0; e.preventDefault(); e.stopPropagation()
+    }
+    document.addEventListener('pointerdown', down, true)
+    document.addEventListener('pointerup', up, true)
+    document.addEventListener('pointercancel', cancel, true)
+    document.addEventListener('click', click, true)
+    return () => {
+      document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('pointerup', up, true)
+      document.removeEventListener('pointercancel', cancel, true)
+      document.removeEventListener('click', click, true)
+    }
+  }, [doOpen])
   // trap：Tab 在面板里转圈（跳过长出来那一下的钮拷贝）；焦点跑到外面就拉回第一个
   // trap: Tab cycles inside the panel (skipping the growing ghost); focus that got outside comes back to the first item
   const trap = !!opts.trap

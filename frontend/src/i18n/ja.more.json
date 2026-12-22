@@ -3802,6 +3802,9 @@
       "participants": {
         "title": "参加者",
         "empty": "参加者はまだいません",
+        "noMatch": "条件に合う参加口座はありません",
+        "searchPlaceholder": "メール・ニックネーム・口座で検索",
+        "count": "参加口座 {{n}} 件",
         "colEmail": "メール",
         "colLogin": "口座",
         "colRegisteredAt": "エントリー日時 / 残高",
@@ -3819,6 +3822,7 @@
         "unbound": "連携解除",
         "status": {
           "sample": "集計 {{n}} 件 / 下限 {{min}}",
+          "ranked": "ランクイン",
           "capital_out_of_range": "エントリー資金が条件外",
           "min_trades": "取引数不足",
           "no_baseline": "基準未取得",

@@ -39,16 +39,25 @@ import { newRequestId } from '../utils/luckyWheel'
 import { onRovingKeyDown } from '../utils/rovingTabs'
 import '../components/lucky/luckyPage.css'
 
-function useCountdown(to: string | undefined) {
+const pad = (n: number) => (n < 10 ? `0${n}` : String(n))
+
+// 倒计时自己每秒走，转盘和奖池不跟着重画 / the countdown ticks on its own; the wheel and pool don't re-render
+function LuckyClock({ to, label }: { to: string | undefined; label: string }) {
+  const { t } = useTranslation()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
   }, [])
-  return countdownParts(to, now)
+  const cd = countdownParts(to, now)
+  if (!cd || cd.done) return null
+  return (
+    <div className="dsh-lz-clk" role="timer" aria-label={`${label} ${cd.d} ${t('lucky.unitD')} ${pad(cd.h)}:${pad(cd.m)}:${pad(cd.s)}`}>
+      <p className="dsh-ab-k">{label}</p>
+      <CdCells ms={(((cd.d * 24 + cd.h) * 60 + cd.m) * 60 + cd.s) * 1000} t={t} className="dsh-ab-metal" />
+    </div>
+  )
 }
-
-const pad = (n: number) => (n < 10 ? `0${n}` : String(n))
 
 type Reveal = { draw: LuckySpinResult; color: string }
 
@@ -169,20 +178,25 @@ export default function LuckyPage() {
   const cur = pickRound(rounds, selId)
   const round = cur?.round
   const target = round?.phase === 'upcoming' ? round.startsAt : round?.endsAt
-  const cd = useCountdown(target)
 
   // 倒计时走到 0（开始 / 结束）时重新拉一次状态，阶段才会自己翻过去；每个目标时间只拉一次，
   // 万一服务器时钟略慢、阶段还没翻，也不会每秒重拉。切到另一期时按那一期的时间算。
   // When the countdown reaches zero (start / end) reload once so the phase flips by itself; once per
   // target time, so a server clock a hair behind can't turn this into a once-a-second refetch.
   const reloadedFor = useRef<string | null>(null)
-  const cdDone = !!cd?.done
   useEffect(() => {
-    if (!cdDone || !target || reloadedFor.current === target) return
-    reloadedFor.current = target
-    void load()
+    if (!target || reloadedFor.current === target) return
+    const id = window.setInterval(() => check(), 1000)
+    const check = () => {
+      if (!countdownParts(target, Date.now())?.done) return
+      window.clearInterval(id)
+      reloadedFor.current = target
+      void load()
+    }
+    check()
+    return () => window.clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cdDone, target])
+  }, [target])
 
   const select = (id: string) => {
     // 转动中不许换期：转盘画的是这一期的格子 / no switching mid-spin: the wheel shows this round's slots
@@ -309,7 +323,6 @@ export default function LuckyPage() {
   const cheer = cheerKey({ phase: round.phase, spinning, unused, hadTickets, last, missStreak })
   const hubSub = !active ? t('lucky.hub.soon') : unused > 0 ? t('lucky.hub.left', { n: unused }) : t('lucky.hub.none')
 
-  const cdMs = cd && !cd.done ? (((cd.d * 24 + cd.h) * 60 + cd.m) * 60 + cd.s) * 1000 : 0
   const cdLabel = t(active ? 'lucky.endsLabel' : 'lucky.startsLabel')
   const soundBtn = (
     <button type="button" className={cls('dsh-lz-snd', sound && 'is-on')} aria-pressed={sound}
@@ -363,12 +376,7 @@ export default function LuckyPage() {
               <h1 className="dsh-lz-nm">{round.name}</h1>
               <p className="dsh-lz-win num">{fmtWindow(round.startsAt, round.endsAt).replace(' ～ ', ' – ')}</p>
             </div>
-            {cd && !cd.done && (
-              <div className="dsh-lz-clk" role="timer" aria-label={`${cdLabel} ${cd.d} ${t('lucky.unitD')} ${pad(cd.h)}:${pad(cd.m)}:${pad(cd.s)}`}>
-                <p className="dsh-ab-k">{cdLabel}</p>
-                <CdCells ms={cdMs} t={t} className="dsh-ab-metal" />
-              </div>
-            )}
+            <LuckyClock to={target} label={cdLabel} />
           </>
         )}
         dock={(

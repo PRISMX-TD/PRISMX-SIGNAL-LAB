@@ -24,6 +24,8 @@ interface Props {
   touch: boolean
   onPlace: ChartPlace
   quotesDown?: boolean
+  /** 图上还不是这个品种的数据 / the chart doesn't hold this symbol's data yet */
+  locked?: boolean
 }
 
 function PriceText({ v, digits }: { v: number | null; digits: number }) {
@@ -33,7 +35,7 @@ function PriceText({ v, digits }: { v: number | null; digits: number }) {
   return <span>{s.slice(0, -2)}<b>{s.slice(-2)}</b></span>
 }
 
-function TradeButtons({ symbol, digits, login, oneClick, touch, onPlace, quotesDown = false }: Props) {
+function TradeButtons({ symbol, digits, login, oneClick, touch, onPlace, quotesDown = false, locked = false }: Props) {
   const { t } = useTranslation()
   const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
   const q = useGlobalQuote(symbol)
@@ -57,7 +59,7 @@ function TradeButtons({ symbol, digits, login, oneClick, touch, onPlace, quotesD
 
   const fire = async (side: Side) => {
     const volume = parseFloat(normalizeVolume(vol, symbol))
-    if (!(volume > 0) || disabledWhy) return
+    if (!(volume > 0) || disabledWhy || locked) return
     setAsk(null)
     setBusy(side)
     try {
@@ -69,7 +71,7 @@ function TradeButtons({ symbol, digits, login, oneClick, touch, onPlace, quotesD
     }
   }
   const press = (side: Side) => {
-    if (disabledWhy) return
+    if (disabledWhy || locked) return
     if (oneClick) void fire(side)
     else setAsk(ask_ === side ? null : side)
   }
@@ -77,7 +79,7 @@ function TradeButtons({ symbol, digits, login, oneClick, touch, onPlace, quotesD
   return (
     <div className={`chart-tbtns ${oneClick ? 'oneclick' : ''}`} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
       <div className="chart-tbtns-row" title={disabledWhy ?? undefined}>
-        <button type="button" className="chart-tbtn sell" disabled={!!disabledWhy || busy != null} aria-label={`${tt('charts.dock.sell')} ${bid?.toFixed(digits) ?? ''}`} onClick={() => press('SELL')}>
+        <button type="button" className="chart-tbtn sell" disabled={!!disabledWhy || locked || busy != null} aria-label={`${tt('charts.dock.sell')} ${bid?.toFixed(digits) ?? ''}`} onClick={() => press('SELL')}>
           <small>{tt('charts.dock.sell')}</small>
           <PriceText v={bid} digits={digits} />
         </button>
@@ -96,7 +98,7 @@ function TradeButtons({ symbol, digits, login, oneClick, touch, onPlace, quotesD
             }}
           />
         </div>
-        <button type="button" className="chart-tbtn buy" disabled={!!disabledWhy || busy != null} aria-label={`${tt('charts.dock.buy')} ${ask?.toFixed(digits) ?? ''}`} onClick={() => press('BUY')}>
+        <button type="button" className="chart-tbtn buy" disabled={!!disabledWhy || locked || busy != null} aria-label={`${tt('charts.dock.buy')} ${ask?.toFixed(digits) ?? ''}`} onClick={() => press('BUY')}>
           <small>{tt('charts.dock.buy')}</small>
           <PriceText v={ask} digits={digits} />
         </button>

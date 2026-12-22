@@ -44,11 +44,12 @@ import logging
 
 from fastapi import APIRouter, Depends
 from fastapi.encoders import jsonable_encoder
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.core.database import get_db
-from app.models import User
+from app.models import MT5Account, User
 from app.routers import account as account_router
 from app.routers import announcements as announcements_router
 from app.routers import bridge as bridge_router
@@ -61,20 +62,51 @@ from app.routers import site as site_router
 from app.schemas import AnnouncementListOut, AnnouncementPopupOut, NotificationFeedOut
 from app.services import quotes_store
 from app.services.deps import get_current_user
+from app.services.gateway_binding import is_removed
 
 logger = logging.getLogger("prismx.bootstrap")
 
 router = APIRouter(prefix="/bootstrap", tags=["bootstrap"])
 
 
-def _sync_sections(user: User, db: Session) -> tuple[dict, list[str]]:
+class _Shared:
+    """本次请求内多段共用的行，只查一次；随请求丢弃，不跨请求缓存。
+    Rows several sections need, loaded once per request and dropped with it — never cached across
+    requests."""
+
+    def __init__(self, user_id: str, db: Session) -> None:
+        self._user_id, self._db = user_id, db
+        self._accounts: list[MT5Account] | None = None
+        self._reads: list[tuple[str, str]] | None = None
+
+    def all_accounts(self) -> list[MT5Account]:
+        """含软删的行（胜率要算它们），按 login 升序。中途有提交 / 回滚让行过期就整批重查，
+        不逐行重读。/ Soft-removed rows included (win rate counts them), by login. If a commit
+        or rollback expired them, reload in one query rather than row by row."""
+        rows = self._accounts
+        if rows is None or any(sa_inspect(r).expired for r in rows):
+            rows = self._accounts = (
+                self._db.query(MT5Account).filter(MT5Account.user_id == self._user_id)
+                .order_by(MT5Account.login.asc()).all())
+        return rows
+
+    def accounts(self) -> list[MT5Account]:
+        return [r for r in self.all_accounts() if not is_removed(r)]
+
+    def reads(self) -> list[tuple[str, str]]:
+        if self._reads is None:
+            self._reads = announcements_router._user_reads(self._db, self._user_id)
+        return self._reads
+
+
+def _sync_sections(user: User, db: Session, shared: _Shared) -> tuple[dict, list[str]]:
     """三段同步 DB 读，各自兜底：一段挂了不拖累其它段。
     The three blocking DB sections, each guarded so one failure doesn't sink the rest."""
     out: dict = {}
     failed: list[str] = []
     for name, fn in (
         ("signals", lambda: signals_router.list_signals(user=user, db=db)),
-        ("accounts", lambda: bridge_router.list_accounts(user=user, db=db)),
+        ("accounts", lambda: bridge_router.accounts_payload(db, user, shared.accounts())),
         ("trends", lambda: trends_router.list_trends(user=user, db=db)),
     ):
         try:
@@ -91,7 +123,7 @@ def _sync_sections(user: User, db: Session) -> tuple[dict, list[str]]:
 # 2026-10-11 生产压测：几百人同时打开页面时最慢的就是这几个首屏请求（通知、公告弹窗、情绪、
 # 胜率……p50 1–2 秒），每个都要单独走一遍鉴权与请求开销。带上 ?extras=1 时把它们一并算好，
 # 按**前端请求时的路径**做键，前端的 request() 先查这份预取再决定要不要发请求
-# （frontend/src/api/prefetch.ts）。每一份都是直接调用对应端点函数、按它的 response_model
+# （frontend/src/api/prefetch.ts）。每一份都走对应端点的同一个函数、按它的 response_model
 # 序列化，与单独请求逐字相同；某一份失败就不放进来，前端照常单独请求。旧前端不带这个参数，
 # 响应与以前完全一样。这里只收「无限流装饰器」的端点：带 IP 限流的（比赛、勋章、排行榜）
 # 放进来就等于绕开了限流。
@@ -115,16 +147,17 @@ def _encode(value, model=None):
     return jsonable_encoder(value)
 
 
-def _extra_sections(user: User, db: Session) -> dict:
+def _extra_sections(user: User, db: Session, shared: _Shared) -> dict:
     extras: dict = {}
     for path, fn in (
         ("/orders", lambda: _encode(orders_router.list_orders(
             limit=100, offset=0, since=None, until=None, login=None, user=user, db=db))),
         ("/auth/me", lambda: _encode(
-            account_router.get_account(db=db, current_user=user), account_router.AccountInfoOut)),
-        ("/orders/winrate", lambda: _encode(orders_router.order_winrate(login=None, user=user, db=db))),
+            account_router.account_info(db, user, shared.accounts()), account_router.AccountInfoOut)),
+        ("/orders/winrate", lambda: _encode(orders_router.winrate_with_logins(
+            db, user.id, lambda: [r.login for r in shared.all_accounts()]))),
         ("/announcements/popup", lambda: _encode(
-            announcements_router.get_popup_announcement(db=db, user=user), AnnouncementPopupOut)),
+            announcements_router.popup_for(db, user.id, shared.reads()), AnnouncementPopupOut)),
         (f"/notifications/feed?limit={NOTIFICATION_PANEL_LIMIT}", lambda: _encode(
             notifications_router.notification_feed(limit=NOTIFICATION_PANEL_LIMIT, db=db, current_user=user),
             NotificationFeedOut)),
@@ -132,7 +165,8 @@ def _extra_sections(user: User, db: Session) -> dict:
         ("/notifications/prefs", lambda: _encode(
             notifications_router.get_prefs(db=db, current_user=user), notifications_router.NotificationPrefsOut)),
         ("/announcements", lambda: _encode(
-            announcements_router.list_announcements(db=db, user=user, limit=100), AnnouncementListOut)),
+            announcements_router.announcement_list(
+                db, {aid for aid, _source in shared.reads()}, 100), AnnouncementListOut)),
         ("/site/social", lambda: _encode(site_router.get_social_links(db=db))),
     ):
         try:
@@ -146,9 +180,10 @@ def _extra_sections(user: User, db: Session) -> dict:
 def _db_sections(user: User, db: Session, extras: bool) -> tuple[dict, list[str]]:
     """所有 DB 段在同一个线程、同一个会话里跑完（一次线程切换，一条连接）。
     Every DB section in one thread on one session: one hop, one pooled connection."""
-    out, failed = _sync_sections(user, db)
+    shared = _Shared(user.id, db)
+    out, failed = _sync_sections(user, db, shared)
     if extras:
-        out["extras"] = _extra_sections(user, db)
+        out["extras"] = _extra_sections(user, db, shared)
     return out, failed
 
 

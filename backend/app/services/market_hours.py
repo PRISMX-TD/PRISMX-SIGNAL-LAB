@@ -148,6 +148,16 @@ async def market_status_async(symbol: str, login: int | None = None) -> MarketSt
     return status
 
 
+def needs_gateway(symbol: str) -> bool:
+    """接下来判时段会不会去等网关（闸门开着、且 30 秒缓存没有这个品种）。
+    Whether the next check will wait on the gateway (gate on, symbol not in the 30s cache)."""
+    if not settings.MARKET_HOURS_GATE:
+        return False
+    with _lock:
+        hit = _cache.get(broker_symbol(symbol.strip().upper()))
+    return hit is None or time.monotonic() - hit.checked_at >= CACHE_TTL_SECONDS
+
+
 def market_status(symbol: str, login: int | None = None) -> MarketStatus:
     """同步版，供线程池里的下单端点用。主循环排不上（超时）也退回日历，绝不让下单
     端点因为这一步挂住。

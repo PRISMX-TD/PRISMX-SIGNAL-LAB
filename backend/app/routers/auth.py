@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.rate_limit import (
     clear_failed_logins,
     is_login_locked,
@@ -260,7 +260,10 @@ def register(
     background.add_task(email_verification.send_verification_email, user.email, raw, code)
 
     token = create_access_token(user.id, user.token_version)
-    return AuthResponse(token=token, user=_user_out(user, db))
+    out = AuthResponse(token=token, user=_user_out(user, db))
+    # 后台发信跑完会话才关，先把连接还掉 / don't pin a connection through the background task
+    release_connection(db)
+    return out
 
 
 @router.post("/google", response_model=AuthResponse)
@@ -386,7 +389,12 @@ def google_login(
         # lockout), so new_source is None — unknown — rather than a guessed False.
         _queue_login_event(background, db, user.id, "google", None)
     token = create_access_token(user.id, user.token_version)
-    return AuthResponse(token=token, user=_user_out(user, db))
+    out = AuthResponse(token=token, user=_user_out(user, db))
+    # 登录日志在后台写，用自己的连接；这条先还掉。响应已经建好，直接关会话，登录仍然零提交。
+    # The login row is written afterwards on its own connection, so give this one back. The
+    # response is already built: just close, and login still commits nothing.
+    db.close()
+    return out
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -438,7 +446,12 @@ def login(
     # Activity log, written after the response; this request gains no statement.
     _queue_login_event(background, db, user.id, "password", new_source)
     token = create_access_token(user.id, user.token_version)
-    return AuthResponse(token=token, user=_user_out(user, db))
+    out = AuthResponse(token=token, user=_user_out(user, db))
+    # 登录日志在后台写，用自己的连接；这条先还掉。响应已经建好，直接关会话，登录仍然零提交。
+    # The login row is written afterwards on its own connection, so give this one back. The
+    # response is already built: just close, and login still commits nothing.
+    db.close()
+    return out
 
 
 # ---------- 找回密码 / password reset ----------
@@ -687,6 +700,8 @@ def resend_verification(
     code = email_verification.issue_code(db, user)
     db.commit()
     background.add_task(email_verification.send_verification_email, user.email, raw, code)
+    # user.email 刚触发过一次重读，把连接还掉再去发信 / reading user.email reopened a transaction
+    release_connection(db)
     return MessageOut(message="验证邮件已发送 / Verification email sent")
 
 

@@ -38,12 +38,14 @@ def _guard(user: User, db: Session) -> None:
 
 
 @router.get("")
-async def get_fundamentals(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_fundamentals(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    # 普通 def：里面是同步的缓存 / 查库，由 FastAPI 放线程池跑，不占事件循环。
+    # A plain def: the body is blocking cache / DB work and belongs on the thread pool.
     _guard(user, db)
     data = service.latest()
     if data is None and user.role == "admin":
         # 刚部署、循环还没跑过：管理员打开时当场算一次 / first open before the loop ran: compute now
-        data = await run_in_threadpool(service.run_once)
+        data = service.run_once()
     return {"ready": data is not None, **(data or {}), "public": service.get_settings(db)["public"]}
 
 

@@ -66,9 +66,11 @@ function view(Q: Q3) {
 interface Api { hero: (k: AuthHero, lit: number) => void; grey: (on: boolean) => void; jolt: () => void; aim: (x: number, y: number) => void; off: () => void }
 
 /* ───────── 立体版 / 3D ───────── */
-function chart3d(stage: HTMLElement, cv: HTMLCanvasElement, ta: HTMLElement, tb: HTMLElement, lay: HTMLElement, Q: Q3): Api | null {
+function chart3d(stage: HTMLElement, cv: HTMLCanvasElement, ta: HTMLElement, tb: HTMLElement, lay: HTMLElement, Q: Q3, onFail: () => void): Api | null {
   const put = (el: HTMLElement, p: number[]) => { el.style.transform = `translate3d(${p[0].toFixed(2)}px,${p[1].toFixed(2)}px,0)` }
-  const B = authBars(window).make(cv, Q, view(Q), calm(), (pr: (x: number, y: number, z: number) => number[]) => { put(ta, pr(Q.z + 0.5, Q.en, -0.5)); put(tb, pr(Q.z + 0.5, Q.tp, -0.5)) })
+  const B = authBars(window).make(cv, Q, view(Q), calm(), (pr: (x: number, y: number, z: number) => number[]) => { put(ta, pr(Q.z + 0.5, Q.en, -0.5)); put(tb, pr(Q.z + 0.5, Q.tp, -0.5)) },
+    // 着色器编好、K 线开始长的时候两块字才一起出来 / the labels come in with the bars, once the shaders are ready
+    onFail, () => lay.classList.add(calm() ? 'dsh-on' : 'dsh-in'))
   if (!B) return null
   let rt = 0
   const ro = new ResizeObserver(() => {
@@ -203,6 +205,8 @@ const AuthStage = forwardRef<AuthStageHandle, {
   const api = useRef<Api | null>(null)
   const Q = useRef<Q3 | null>(null)
   if (!Q.current) Q.current = build()
+  const now = useRef({ hero, lit, grey })
+  now.current = { hero, lit, grey }
 
   useImperativeHandle(ref, () => ({ jolt: () => api.current?.jolt() }), [])
 
@@ -214,14 +218,20 @@ const AuthStage = forwardRef<AuthStageHandle, {
     const mk = () => { const c = document.createElement('canvas'); c.className = 'dsh-au-cv'; c.setAttribute('aria-hidden', 'true'); s.insertBefore(c, s.firstChild); return c }
     let cv = mk()
     let a: Api | null = null
-    try { a = chart3d(s, cv, aRef.current!, tRef.current!, layRef.current!, Q.current!) } catch { a = null }
-    if (a) { flatRef.current!.hidden = true; layRef.current!.classList.add(calm() ? 'dsh-on' : 'dsh-in') }
-    else {
+    const flat = () => {
       // 拿过 webgl2 上下文的 canvas 不能再拿 2d，平面版换一块 / a canvas that tried webgl2 can't give a 2d context
       cv.remove(); cv = mk()
-      layRef.current!.hidden = true
+      layRef.current!.hidden = true; flatRef.current!.hidden = false
       a = chartFlat(s, cv, caRef.current!, ctRef.current!, cpRef.current!, flatRef.current!)
     }
+    // 着色器在后台编译，编不过要晚一点才知道，那时再换平面版 / shaders compile in the background, so a failure shows up late
+    const late = () => {
+      a?.off(); flat(); api.current = a
+      a?.hero(now.current.hero, now.current.lit); a?.grey(now.current.grey)
+    }
+    try { a = chart3d(s, cv, aRef.current!, tRef.current!, layRef.current!, Q.current!, late) } catch { a = null }
+    if (a) flatRef.current!.hidden = true
+    else flat()
     api.current = a
     const onMove = (e: PointerEvent) => { if (e.pointerType !== 'touch') a?.aim((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1) }
     window.addEventListener('pointermove', onMove, { passive: true })

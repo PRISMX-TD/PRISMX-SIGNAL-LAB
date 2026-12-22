@@ -8,8 +8,9 @@
 // Sending only enqueues — the backend loop delivers one by one (rate-limited,
 // daily cap) — so the history list is polled for progress. The preview is
 // rendered by the backend with the same code that builds the real message.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePollWhileVisible } from '../../utils/usePollWhileVisible'
 import { useToast } from '../../utils/useToast'
 import { adminApi, isAbortError } from '../../api/client'
 import { fmtTime, localizeApiError } from '../../api/utils'
@@ -154,6 +155,8 @@ export default function EmailPanel({
   const showErr = (err: unknown, fallbackKey: string) =>
     showToast('err', err instanceof Error ? localizeApiError(err.message) : t(fallbackKey))
 
+  const onPickerError = useCallback((text: string) => showToast('err', text), [showToast])
+
   const [status, setStatus] = useState<EmailStatus | null>(null)
   const [campaigns, setCampaigns] = useState<EmailCampaign[] | null>(null)
   const [content, setContent] = useState<EmailContentInput>(EMPTY_CONTENT)
@@ -197,7 +200,7 @@ export default function EmailPanel({
 
   const refresh = () => {
     adminApi.emailStatus().then(setStatus).catch(() => {})
-    adminApi
+    return adminApi
       .listEmails()
       .then((res) => setCampaigns(res.campaigns))
       .catch((err) => {
@@ -205,15 +208,11 @@ export default function EmailPanel({
         showErr(err, 'admin.loadError')
       })
   }
-  useEffect(refresh, [])
+  useEffect(() => { void refresh() }, [])
 
-  // 有在发的就每 5 秒刷一次进度 / poll every 5s while something is sending
+  // 有在发的就每 5 秒刷一次进度，后台暂停、回前台补一次 / poll every 5s while sending; paused while hidden, caught up on return
   const anySending = !!campaigns?.some((c) => c.status === 'sending')
-  useEffect(() => {
-    if (!anySending) return
-    const id = window.setInterval(refresh, 5000)
-    return () => window.clearInterval(id)
-  }, [anySending])
+  usePollWhileVisible(refresh, 5000, [], { immediate: false, enabled: anySending })
 
   // 人数：条件一变就重数（防抖 + 撤掉上一个请求）/ recount on change, debounced and abortable
   const debouncedAudience = useDebounced(audience, 400)
@@ -287,7 +286,7 @@ export default function EmailPanel({
       setEmailsText('')
       onPresetCleared?.()
       setCampaigns((prev) => [c, ...(prev ?? [])])
-      refresh()
+      void refresh()
     } catch (err) {
       setConfirmSend(false)
       showErr(err, 'admin.saveError')
@@ -354,6 +353,77 @@ export default function EmailPanel({
     if (c.status === 'paused' && c.lastError === 'quota_monthly') return t('admin.email.status.pausedQuotaMonthly')
     return t(`admin.email.status.${c.status}`)
   }
+
+  // 写信打字时不重画发送历史（busy 变了要重画：按钮要变灰）
+  // Typing the mail doesn't re-render the history; busy does, since it disables the buttons
+  const historyTable = useMemo(() => campaigns && (
+      <table className="mt-3 w-full min-w-[820px] text-left text-sm">
+        <thead className="border-b border-white/5 text-xs text-neutral-500">
+          <tr>
+            <th className="px-4 py-2 font-normal">{t('admin.email.colTime')}</th>
+            <th className="px-4 py-2 font-normal">{t('admin.email.colSubject')}</th>
+            <th className="px-4 py-2 font-normal">{t('admin.email.colAudience')}</th>
+            <th className="px-4 py-2 font-normal">{t('admin.email.colProgress')}</th>
+            <th className="px-4 py-2 font-normal">{t('admin.colStatus')}</th>
+            <th className="px-4 py-2 font-normal">{t('admin.colAction')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {campaigns.map((c) => (
+            <tr key={c.id} className="border-b border-white/5 align-top last:border-0">
+              <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-neutral-400">
+                {fmtTime(c.createdAt)}
+                {c.createdByEmail && <div className="mt-0.5 font-sans text-neutral-500">{c.createdByEmail}</div>}
+              </td>
+              <td className="max-w-[260px] px-4 py-2.5 text-neutral-200">
+                <div className="truncate" title={c.subject}>{c.subject}</div>
+                <div className="mt-0.5 text-xs text-neutral-500">{t(`admin.email.kind_${c.kind}`)}</div>
+              </td>
+              <td className="px-4 py-2.5 text-xs text-neutral-400">{audienceLabel(c)}</td>
+              <td className="whitespace-nowrap px-4 py-2.5 text-xs text-neutral-300">
+                <div>{t('admin.email.progress', { sent: c.sent, total: c.total })}</div>
+                <div className="mt-0.5 text-neutral-500">
+                  {[
+                    c.pending > 0 && t('admin.email.pendingN', { n: c.pending }),
+                    c.failed > 0 && t('admin.email.failedN', { n: c.failed }),
+                    c.skipped > 0 && t('admin.email.skippedN', { n: c.skipped }),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </td>
+              <td className={`px-4 py-2.5 text-xs ${c.status === 'paused' ? 'text-warn' : 'text-neutral-300'}`}>
+                {statusText(c)}
+              </td>
+              <td className="whitespace-nowrap px-4 py-2.5">
+                {c.status === 'paused' && (
+                  <button
+                    type="button"
+                    className="mr-2 rounded px-2 py-1 text-xs text-prism-200 hover:bg-white/10 disabled:opacity-40"
+                    disabled={!!busy}
+                    onClick={() => act(c, 'resume')}
+                  >
+                    {t('admin.email.resume')}
+                  </button>
+                )}
+                {(c.status === 'sending' || c.status === 'paused') && (
+                  <button
+                    type="button"
+                    className="rounded px-2 py-1 text-xs text-down hover:bg-white/10 disabled:opacity-40"
+                    disabled={!!busy}
+                    onClick={() => setCancelTarget(c)}
+                  >
+                    {t('admin.email.cancel')}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    // statusText / audienceLabel 只依赖 t / statusText and audienceLabel only depend on t
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [campaigns, busy, t])
 
   return (
     <div>
@@ -484,7 +554,7 @@ export default function EmailPanel({
               kind={content.kind}
               picked={picked}
               onChange={setPicked}
-              onError={(text) => showToast('err', text)}
+              onError={onPickerError}
             />
             {/* 粘贴邮箱留作补充：手里已经有一份名单时比逐个勾快 / pasting stays as a shortcut for a ready-made list */}
             <details className="group" open={!!emailsText}>
@@ -557,7 +627,7 @@ export default function EmailPanel({
       <div className="glass mt-4 overflow-x-auto p-0">
         <div className="flex items-center gap-3 px-4 pt-4">
           <h3 className="flex-1 font-display text-base font-semibold text-neutral-100">{t('admin.email.history')}</h3>
-          <button type="button" className="btn-ghost px-3 py-1 text-xs" onClick={refresh}>
+          <button type="button" className="btn-ghost px-3 py-1 text-xs" onClick={() => void refresh()}>
             {t('admin.email.refresh')}
           </button>
         </div>
@@ -569,70 +639,7 @@ export default function EmailPanel({
         ) : campaigns.length === 0 ? (
           <div className="py-10 text-center text-sm text-neutral-500">{t('admin.email.historyEmpty')}</div>
         ) : (
-          <table className="mt-3 w-full min-w-[820px] text-left text-sm">
-            <thead className="border-b border-white/5 text-xs text-neutral-500">
-              <tr>
-                <th className="px-4 py-2 font-normal">{t('admin.email.colTime')}</th>
-                <th className="px-4 py-2 font-normal">{t('admin.email.colSubject')}</th>
-                <th className="px-4 py-2 font-normal">{t('admin.email.colAudience')}</th>
-                <th className="px-4 py-2 font-normal">{t('admin.email.colProgress')}</th>
-                <th className="px-4 py-2 font-normal">{t('admin.colStatus')}</th>
-                <th className="px-4 py-2 font-normal">{t('admin.colAction')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {campaigns.map((c) => (
-                <tr key={c.id} className="border-b border-white/5 align-top last:border-0">
-                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-neutral-400">
-                    {fmtTime(c.createdAt)}
-                    {c.createdByEmail && <div className="mt-0.5 font-sans text-neutral-500">{c.createdByEmail}</div>}
-                  </td>
-                  <td className="max-w-[260px] px-4 py-2.5 text-neutral-200">
-                    <div className="truncate" title={c.subject}>{c.subject}</div>
-                    <div className="mt-0.5 text-xs text-neutral-500">{t(`admin.email.kind_${c.kind}`)}</div>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs text-neutral-400">{audienceLabel(c)}</td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-xs text-neutral-300">
-                    <div>{t('admin.email.progress', { sent: c.sent, total: c.total })}</div>
-                    <div className="mt-0.5 text-neutral-500">
-                      {[
-                        c.pending > 0 && t('admin.email.pendingN', { n: c.pending }),
-                        c.failed > 0 && t('admin.email.failedN', { n: c.failed }),
-                        c.skipped > 0 && t('admin.email.skippedN', { n: c.skipped }),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </div>
-                  </td>
-                  <td className={`px-4 py-2.5 text-xs ${c.status === 'paused' ? 'text-warn' : 'text-neutral-300'}`}>
-                    {statusText(c)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5">
-                    {c.status === 'paused' && (
-                      <button
-                        type="button"
-                        className="mr-2 rounded px-2 py-1 text-xs text-prism-200 hover:bg-white/10 disabled:opacity-40"
-                        disabled={!!busy}
-                        onClick={() => act(c, 'resume')}
-                      >
-                        {t('admin.email.resume')}
-                      </button>
-                    )}
-                    {(c.status === 'sending' || c.status === 'paused') && (
-                      <button
-                        type="button"
-                        className="rounded px-2 py-1 text-xs text-down hover:bg-white/10 disabled:opacity-40"
-                        disabled={!!busy}
-                        onClick={() => setCancelTarget(c)}
-                      >
-                        {t('admin.email.cancel')}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          historyTable
         )}
       </div>
 

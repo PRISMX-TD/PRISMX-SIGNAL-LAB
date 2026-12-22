@@ -3,6 +3,8 @@
 // 没有 WebGL2（Safari 12、老安卓）时 make() 返回 null，由 AuthStage 换成平面版。
 // Login backdrop: the 3D candlesticks (WebGL2), ported verbatim from the sample; only the IIFE wrapper became an export.
 // Without WebGL2 make() returns null and AuthStage falls back to the flat canvas.
+// 之后在这里直接改过：分辨率慢了自动降、着色器在后台一起编、按真实时间走（见 glPace.ts）。
+// Edited here since: resolution that drops when slow, background shader compile, real-time stepping (glPace.ts).
 /* ══════════════════════════════════════════════════════════════════════════
    登录注册 · 背景「行情」
    一段真的立体的 K 线：涨是缎面的银，跌是抛光的黑，走到止盈的那一段从里面透出紫光。
@@ -10,6 +12,8 @@
    步骤：地面倒影 → 主画面（抗锯齿）→ 景深 → 一点点辉光 → 调色和细颗粒（压掉暗部色带）。
    没有 WebGL2 的浏览器返回 null，由 auth-stage.js 换成平面的那一版。
    ══════════════════════════════════════════════════════════════════════════ */
+import { governor, programs, renderScale } from './glPace'
+
 export function authBars(g: Window) {
   'use strict';
   var HEAD = '#version 300 es\nprecision highp float;\n';
@@ -75,10 +79,6 @@ export function authBars(g: Window) {
     '  c += (h(gl_FragCoord.xy + fract(TM) * 61.) + h(gl_FragCoord.yx + 17.) - 1.) * 1.4 / 255.; o = vec4(max(c, 0.) * AL, 1.); }'
   ].join('\n');
 
-  function prog(gl, v, f) {
-    var p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(function (a) { var s = gl.createShader(a[0]); gl.shaderSource(s, a[1]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (var i = 0; i < n; i++) { var k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p: p, u: u };
-  }
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function norm(a) { var l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; }
@@ -94,11 +94,10 @@ export function authBars(g: Window) {
   }
 
   /* data：{ k:[{o,c,h,l}], a, z, en, tp, sl, fl }，都是画面里的单位；view(w,h) 给出焦点落在哪、每个单位多少像素 */
-  function make(cv, data, view, calm, onframe) {
-    
+  function make(cv, data, view, calm, onframe, onfail, onready) {
     var gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!gl) return null;
     if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null; gl.getExtension('OES_texture_float_linear');
-    var P = {}; try { P.s = prog(gl, VS, FS); P.f = prog(gl, FV, FF); P.p = prog(gl, PV, PF); P.b = prog(gl, QV, BLUR); P.d = prog(gl, QV, DOF); P.h = prog(gl, QV, BRI); P.a = prog(gl, QV, HALF); P.e = prog(gl, QV, FIN); } catch (e) { console.warn(e.message); return null; }
+    var P = null, compiled = programs(gl, { s: [VS, FS], f: [FV, FF], p: [PV, PF], b: [QV, BLUR], d: [QV, DOF], h: [QV, BRI], a: [QV, HALF], e: [QV, FIN] });
 
     /* 几何 */
     var ms = mesh(6), vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), nb = gl.createBuffer(), n = data.k.length, I = [];
@@ -108,7 +107,7 @@ export function authBars(g: Window) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ms.i, gl.STATIC_DRAW); gl.bindVertexArray(null);
     var qa = gl.createVertexArray(), qb = gl.createBuffer(); gl.bindVertexArray(qa); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
 
-    var RT = {}, w = 0, h = 0, W = 0, H = 0, MS = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), vw = null, raf = 0, last = 0, on = !document.hidden, dead = false, dip = 0, cam = null, slow = 1, fr = [];
+    var RT = {}, w = 0, h = 0, W = 0, H = 0, MS = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), vw = null, raf = 0, last = 0, on = !document.hidden, dead = false, dip = 0, cam = null, slow = 1, gov = governor(), drawn = 0;
     var S = { t: 0, gr: calm ? 1 : 0, lit: calm ? 1 : 0, grey: 0, al: calm ? 1 : 0, yaw: 0, zoom: 0, px: 0, py: 0 }, G = { lit: 1, grey: 0, al: 1, yaw: 0, zoom: 0, px: 0, py: 0 };
     function target(ww, hh, depth) {
       var t = gl.createTexture(), f = gl.createFramebuffer(), d = null; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, ww, hh); [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); }); [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (k) { gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); });
@@ -120,7 +119,7 @@ export function authBars(g: Window) {
     }
     function drop(o) { if (!o) return; if (o.t) gl.deleteTexture(o.t); if (o.c) gl.deleteRenderbuffer(o.c); if (o.d) gl.deleteRenderbuffer(o.d); gl.deleteFramebuffer(o.f); }
     function size() {
-      var r = cv.parentNode.getBoundingClientRect(); w = Math.round(r.width); h = Math.round(r.height); var dpr = Math.min(2, Math.sqrt(3.6e6 * slow / (w * h)));   // 普通屏也按两倍画再缩下来，细线才干净；跑不动就自己降
+      var r = cv.parentNode.getBoundingClientRect(); w = Math.round(r.width); h = Math.round(r.height); var dpr = renderScale(w, h, slow, 3.6e6);   // 普通屏也多画一些再缩下来，细线才干净；跑不动就自己降
        W = Math.round(w * dpr); H = Math.round(h * dpr); cv.width = W; cv.height = H; cv.style.height = h + 'px';
       for (var k in RT) drop(RT[k]); var a = W >> 1, b = H >> 1, c = W >> 2, d = H >> 2; RT = { m: multi(W, H), c: target(W, H), r: target(a, b, true), r1: target(c, d), r2: target(c, d), f: target(a, b), hf: target(a, b), b1: target(c, d), b2: target(c, d) };
       vw = view(w, h); vw.dpr = dpr; wake();
@@ -158,10 +157,13 @@ export function authBars(g: Window) {
     }
     function project(x, y, z) { var M = cam.M, q = [0, 0, 0, 0], i; for (i = 0; i < 4; i++) q[i] = M[i] * x + M[4 + i] * y + M[8 + i] * z + M[12 + i]; return [(q[0] / q[3] * 0.5 + 0.5) * w, (0.5 - q[1] / q[3] * 0.5) * h]; }
     function tick(ts) {
-      raf = 0; if (!on || dead) return; var dt = Math.min(0.05, (ts - (last || ts)) / 1000), hot = S.gr < 1 || G.zoom !== S.zoom || dip > 0; if (last && ts - last < (hot ? 12 : 28)) { raf = g.requestAnimationFrame(tick); return; } last = ts;   // 平时 30 帧就够，动的时候才跑满
-      if (fr && !calm) { fr.push(dt); if (fr.length === 45) { var av = fr.slice(15).reduce(function (a, b) { return a + b; }, 0) / 30; fr = []; if (av > 0.038 && slow > 0.3) { slow *= 0.55; size(); } else if (S.gr >= 1) fr = null; } }
+      raf = 0; if (!on || dead) return;
+      /* 着色器还在后台编：不占主线程，时间线停在开头 / still compiling in the background: the timeline waits at the start */
+      if (!P) { try { P = compiled(); } catch (e) { console.warn(e.message); dead = true; if (onfail) onfail(); return; } last = 0; if (!P) { if (onframe && !cam) { cam = camera(); onframe(project); } wake(); return; } if (onready) onready(); }
+      var gap = ts - last, dt = Math.min(drawn < 3 ? 0.05 : 0.25, (ts - (last || ts)) / 1000), hot = S.gr < 1 || G.zoom !== S.zoom || dip > 0; if (last && ts - last < (hot ? 12 : 28)) { raf = g.requestAnimationFrame(tick); return; }   // 平时 30 帧就够，动的时候才跑满
+      if (!calm && last && gap < 400) { var sl = gov(gap / (hot ? 22 : 44)); if (sl) { slow = sl; size(); } } last = ts; drawn++;
       var busy = false; [['lit', 2.2], ['grey', 4], ['al', 2.6], ['yaw', 2.2], ['zoom', 3.4], ['px', 2.4], ['py', 2.4]].forEach(function (a) { var k = a[0], d = G[k] - S[k]; if (k === 'lit' && S.gr < 0.8 && d > 0) return; if (Math.abs(d) > 0.0015) { S[k] += d * (calm ? 1 : 1 - Math.exp(-dt * a[1])); busy = true; } else S[k] = G[k]; });
-      if (S.gr < 1) S.gr = Math.min(1, S.gr + dt / 2.4); if (dip > 0) dip = Math.max(0, dip - dt * 2.6); if (!calm) S.t += dt; draw(); if (!calm || busy) raf = g.requestAnimationFrame(tick);
+      if (S.gr < 1) S.gr = Math.min(1, S.gr + dt / 2.4); if (dip > 0) dip = Math.max(0, dip - dt * 2.6); if (!calm) S.t += dt; draw(); if (!calm || busy) wake();
     }
     function wake() { if (!raf && on && !dead) raf = g.requestAnimationFrame(tick); }
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); dead = true; });

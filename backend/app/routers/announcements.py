@@ -149,11 +149,19 @@ def list_announcements(
     user: User = Depends(get_current_user),
     limit: int = Query(default=100, ge=1, le=200),
 ):
+    return announcement_list(db, {aid for aid, _source in _user_reads(db, user.id)}, limit)
+
+
+def _user_reads(db: Session, user_id: str) -> list[tuple[str, str]]:
+    """该用户的已读行 (公告 id, 来源)。/ The user's read rows as (announcement id, source)."""
+    return [tuple(r) for r in db.query(AnnouncementRead.announcement_id, AnnouncementRead.source)
+            .filter(AnnouncementRead.user_id == user_id).all()]
+
+
+def announcement_list(db: Session, read_ids: set[str], limit: int) -> AnnouncementListOut:
+    """列表响应体；/bootstrap 传入同一次请求里已查到的已读集合。
+    List body; /bootstrap passes the read set it already loaded in the same request."""
     rows = _published_payload(db)
-    read_ids = {
-        r[0] for r in db.query(AnnouncementRead.announcement_id)
-        .filter(AnnouncementRead.user_id == user.id).all()
-    }
     unread = sum(1 for a in rows if a["id"] not in read_ids)
     return AnnouncementListOut(
         items=[_out_from_cached(a, read=a["id"] in read_ids) for a in rows[:limit]],
@@ -187,23 +195,23 @@ def get_popup_announcement(
     several candidates the newest wins — two modals at once is pointless, and the
     later one is likelier to be the campaign actually running.
     """
+    return popup_for(db, user.id, _user_reads(db, user.id))
+
+
+def popup_for(db: Session, user_id: str, reads: list[tuple[str, str]]) -> AnnouncementPopupOut | None:
+    """弹窗响应体；/bootstrap 传入同一次请求里已查到的已读行。
+    Popup body; /bootstrap passes the read rows it already loaded in the same request."""
     now = datetime.now(timezone.utc)
     # 只认 source == "open" 的已读行。按过「全部已读」（read_all）的人并没有看过
     # 这条公告的内容，那一按是为了清角标，不该顺手把一个还没看过的活动弹窗永久关掉。
     # Only `open` rows count. Someone who pressed mark-all-read has not seen this
     # announcement's content — that press was about clearing a badge, and it should
     # not silently retire a campaign popup they never looked at.
-    opened_ids = {
-        r[0] for r in db.query(AnnouncementRead.announcement_id)
-        .filter(
-            AnnouncementRead.user_id == user.id,
-            AnnouncementRead.source == "open",
-        ).all()
-    }
+    opened_ids = {aid for aid, source in reads if source == "open"}
     snoozed_ids = {
         r[0] for r in db.query(AnnouncementPopupSnooze.announcement_id)
         .filter(
-            AnnouncementPopupSnooze.user_id == user.id,
+            AnnouncementPopupSnooze.user_id == user_id,
             AnnouncementPopupSnooze.snooze_until > now,
         ).all()
     }

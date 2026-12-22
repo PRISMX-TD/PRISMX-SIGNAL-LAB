@@ -15,7 +15,7 @@ import { lazyRetry } from '../utils/lazyRetry'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
-import { adminApi, adminSupportApi } from '../api/client'
+import { adminApi, adminSupportApi, countTicketsOrList } from '../api/client'
 import { useAuth } from '../store/auth'
 import { useToast } from '../utils/useToast'
 import { Avatar } from '../components/support/supportUi'
@@ -127,9 +127,8 @@ function AdminConsole({ section }: { section: AdminSection }) {
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null)
   useEffect(() => {
     let alive = true
-    adminApi
-      .listTickets({ assignee: 'none', status: 'active', limit: 50, offset: 0 })
-      .then((rows) => { if (alive) setAwaiting(rows.length) })
+    countTicketsOrList({ assignee: 'none', status: 'active' })
+      .then((n) => { if (alive) setAwaiting(n) })
       .catch(() => {})
     Promise.all([adminSupportApi.requests('pending'), adminSupportApi.conversions({ status: 'pending_review' })])
       .then(([r, c]) => { if (alive) setPendingApprovals(r.items.length + c.items.length) })

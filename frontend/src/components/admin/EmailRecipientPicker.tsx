@@ -9,7 +9,7 @@
 // 客服「分配跟进」复用这张表时多一个「是否已分配客服」筛选（assignedFilter），群发邮件里不显示。
 // The support assign tab reuses this table with an extra "assigned to support" filter
 // (assignedFilter); the email broadcast does not show it.
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi, isAbortError } from '../../api/client'
 import { fmtDay, localizeApiError } from '../../api/utils'
@@ -35,7 +35,8 @@ function activityFields(a: Activity): Pick<EmailPickerQuery, 'activeWithinDays' 
   return { activeWithinDays: null, inactiveForDays: null }
 }
 
-export default function EmailRecipientPicker({
+// memo：写信面板打字时不重画这张名单 / memo: typing in the mail panel doesn't re-render this list
+export default memo(function EmailRecipientPicker({
   kind,
   picked,
   onChange,
@@ -356,4 +357,4 @@ export default function EmailRecipientPicker({
       )}
     </div>
   )
-}
+})

@@ -3,6 +3,7 @@
 // Festival effect: newyear, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
 import { pacer } from './pace'
+import { warmUp } from './warm'
 
 const w = window as any
 const prev = w.SLFX
@@ -913,39 +914,22 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
        frames are steady. It used to run at once, so "3" and "2" went by while the GPU was still compiling and uploading.
        It also times a frame: a struggling GPU gets a lower internal resolution (same particles, motion and length; the
        greeting is drawn at full screen resolution in the last pass, so it stays sharp). */
-    var warmN = 0, warmAt = 0, prevNow = 0, steady = 0, cost = 1e9, warmed = false, fence = null, px1 = new Uint8Array(4);
-    var WARM_MAX = 3000; /* 这期间页面照常显示、照常能点，不是黑屏等着 / the page stays visible and usable meanwhile */
+    var warmN = 0, cost = 1e9, warmed = false, px1 = new Uint8Array(4);
     function timedDraw() {
       var t1 = performance.now();
       render([1, 1]); /* 实例缓冲还是 0：画了但看不见 / instance buffers are still zero: drawn, not visible */
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1);
       return performance.now() - t1;
     }
-    function warm(now) {
-      var clock = performance.now(); /* 页面刚卡过时，回调给的 now 会偏旧，不能拿来计时 / the callback's now is stale after a long stall */
-      if (!warmAt) warmAt = clock;
-      if (clock - warmAt > WARM_MAX) return true;
-      /* 每一遍都放一道栅栏问「画完没有」，不干等，页面不会被卡住。只看回调间隔不够：显卡忙着编译时回调照样准时。
-         A fence after every pass, polled rather than waited on, so the page never blocks. Callback spacing alone is not
-         enough: callbacks stay on time while the GPU is busy compiling. */
-      if (fence) {
-        if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) { steady = 0; return false; }
-        gl.deleteSync(fence); fence = null;
-        steady = now - prevNow < 40 ? steady + 1 : 0;
+    var warm = warmUp(gl, function () { render([1, 1]); }, function () { /* 显卡闲下来了才量得准 / time it only once the GPU is idle */
+      if (warmN >= 3) return;
+      cost = Math.min(cost, timedDraw());
+      if (++warmN === 3 && cost > 12) {
+        var k = Math.max(0.6, Math.sqrt(10 / cost));
+        rs *= k; RW = Math.max(2, Math.round(W * rs)); RH = Math.max(2, Math.round(H * rs)); uS = S * rs;
+        makeTargets();
       }
-      prevNow = now;
-      if (steady >= 12) return true;
-      if (steady >= 4 && warmN < 3) { /* 显卡闲下来了才量得准 / time it only once the GPU is idle */
-        cost = Math.min(cost, timedDraw());
-        if (++warmN === 3 && cost > 12) {
-          var k = Math.max(0.6, Math.sqrt(10 / cost));
-          rs *= k; RW = Math.max(2, Math.round(W * rs)); RH = Math.max(2, Math.round(H * rs)); uS = S * rs;
-          makeTargets();
-        }
-      }
-      render([1, 1]); fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
-      return false;
-    }
+    });
     function frame(now) {
       if (stopped) return;
       raf = g.requestAnimationFrame(frame);

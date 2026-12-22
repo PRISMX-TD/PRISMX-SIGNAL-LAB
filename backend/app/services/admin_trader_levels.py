@@ -31,6 +31,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from sqlalchemy import Row
 from sqlalchemy.orm import Session
 
 from app.models import User, UserTask
@@ -52,7 +53,7 @@ _TIME_FLOOR = datetime.min.replace(tzinfo=timezone.utc)
 @dataclass(frozen=True)
 class UserLevel:
     """一名用户的当前等级，外加他升到每一级的时刻（键是 1..level）。"""
-    user: User
+    user: Row  # id / email / nickname / phone / created_at
     level: int
     reached: dict[int, datetime | None]
 
@@ -86,7 +87,9 @@ def _reached_map(level: int, done: dict[str, datetime], created_at: datetime | N
 
 def compute_levels(db: Session) -> list[UserLevel]:
     """全部非管理员用户的当前等级与各级达成时刻。"""
-    users = db.query(User).filter(User.role != "admin").all()
+    # 只取名单要用的列，不把整行用户都读进来 / only the columns the list shows, not whole user rows
+    users = db.query(User.id, User.email, User.nickname, User.phone, User.created_at).filter(
+        User.role != "admin").all()
     done_by_user: dict[str, dict[str, datetime]] = defaultdict(dict)
     for user_id, task_id, completed_at in db.query(
         UserTask.user_id, UserTask.task_id, UserTask.completed_at

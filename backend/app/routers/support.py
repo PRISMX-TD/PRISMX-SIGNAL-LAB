@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.rate_limit import hit_limit
 from app.core.strategy_limits import user_limiter
 from app.models import (
@@ -567,6 +567,7 @@ def support_resend_verification(
     desk.log(db, ctx, activity_log.SUPPORT_ACTION, user_id=user.id, data={"action": "resend_verification"})
     db.commit()
     background.add_task(email_verification.send_verification_email, user.email, raw, code)
+    release_connection(db)  # 发信期间不占连接 / no connection held while the mail is sent
     return {"ok": True, "alreadyVerified": False}
 
 
@@ -652,6 +653,7 @@ def support_lucky_deliver(
     notify_ws(user.id)
     if background_tasks is not None:
         background_tasks.add_task(claims.push_handled, user.id, True, name, None)
+        release_connection(db)  # 推送期间不占连接 / no connection held during the push
     return {"ok": True}
 
 

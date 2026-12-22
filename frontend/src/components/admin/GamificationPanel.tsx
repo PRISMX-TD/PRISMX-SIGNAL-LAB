@@ -41,7 +41,7 @@
 // AchievementsPage's TaskRow/CheckIcon aren't extracted for reuse — the two
 // views want different sizing and progress-bar needs, and a shared component
 // would just grow a pile of variant props instead of two small local ones.
-import { useEffect, useState, type FormEvent } from 'react'
+import { memo, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { adminApi } from '../../api/client'
@@ -387,122 +387,6 @@ export default function GamificationPanel() {
     }
   }
 
-  // ---- 榜单预览 / leaderboard preview ----
-  // 内测核数工具：开关关着也能看，因为管理员打这条接口本身不受
-  // leaderboardVisible 门控（见 client.ts 的 gamificationLeaderboard 注释）。
-  // A beta-window verification tool: usable while the switch is off, because
-  // the admin's own call to this endpoint isn't gated on leaderboardVisible
-  // (see the comment on gamificationLeaderboard in client.ts).
-  const [previewBoard, setPreviewBoard] = useState<LeaderboardBoard>('return_pct')
-  const [previewPeriod, setPreviewPeriod] = useState<PreviewPeriod>('week')
-  const [previewData, setPreviewData] = useState<LeaderboardPayload | null>(null)
-  const [previewLoading, setPreviewLoading] = useState(true)
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  // 期数：'' = 进行中的那一期；选了往期就是显式 key（快照永不清理，封存后的名次都在）。
-  // Issue: '' = the running period; a past one is its explicit key (snapshots are kept).
-  const [previewKey, setPreviewKey] = useState('')
-  const [periodOptions, setPeriodOptions] = useState<AdminLeaderboardPeriod[]>([])
-
-  useEffect(() => {
-    let cancelled = false
-    setPreviewKey('')
-    setPeriodOptions([])
-    adminApi
-      .gamificationLeaderboardPeriods(previewPeriod)
-      .then((res) => {
-        if (!cancelled) setPeriodOptions(res.periods)
-      })
-      .catch(() => {
-        // 下拉拉不到就只剩「本期」，榜单本身照常 / without the list only "current" remains
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [previewPeriod])
-
-  useEffect(() => {
-    let cancelled = false
-    setPreviewLoading(true)
-    setPreviewError(null)
-    adminApi
-      .gamificationLeaderboard(previewBoard, previewKey || previewPeriod)
-      .then((res) => {
-        if (!cancelled) setPreviewData(res)
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setPreviewError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
-          setPreviewData(null)
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setPreviewLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [previewBoard, previewPeriod, previewKey])
-
-  // ---- 某人的周 / 月榜历史 / one user's board history ----
-  const [history, setHistory] = useState<AdminBoardHistory | null>(null)
-  const [historyLoading, setHistoryLoading] = useState(false)
-  const [historyError, setHistoryError] = useState<string | null>(null)
-
-  const openHistory = (userId: string) => {
-    setHistoryLoading(true)
-    setHistoryError(null)
-    setHistory(null)
-    adminApi
-      .gamificationBoardHistory(userId)
-      .then(setHistory)
-      .catch((err) => setHistoryError(err instanceof Error ? localizeApiError(err.message) : 'Load failed'))
-      .finally(() => setHistoryLoading(false))
-  }
-  const closeHistory = () => {
-    setHistory(null)
-    setHistoryError(null)
-    setHistoryLoading(false)
-  }
-
-  // ---- 用户检查器 / user inspector ----
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<AdminUser[]>([])
-  const [searching, setSearching] = useState(false)
-  const [searchError, setSearchError] = useState<string | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [selected, setSelected] = useState<SelectedUser | null>(null)
-  const [selectedLoading, setSelectedLoading] = useState(false)
-  const [selectedError, setSelectedError] = useState<string | null>(null)
-
-  const handleSearch = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!query.trim()) return
-    setSearching(true)
-    setSearchError(null)
-    try {
-      const res = await adminApi.listUsers({ q: query.trim(), limit: 20 })
-      setResults(res.users)
-    } catch (err) {
-      setSearchError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
-    } finally {
-      setSearching(false)
-    }
-  }
-
-  const selectUser = async (id: string) => {
-    setSelectedId(id)
-    setSelected(null)
-    setSelectedError(null)
-    setSelectedLoading(true)
-    try {
-      setSelected(await adminApi.gamificationUser(id))
-    } catch (err) {
-      setSelectedError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
-    } finally {
-      setSelectedLoading(false)
-    }
-  }
-
   return (
     <div className="space-y-5">
       {/* 设置卡：三开关 + 下限 / settings card: three switches + baseline */}
@@ -710,305 +594,444 @@ export default function GamificationPanel() {
         )}
       </div>
 
-      {/* 榜单预览 / leaderboard preview */}
-      <div className="glass p-5">
-        <h3 className="font-display text-lg font-semibold text-neutral-100">
-          {t('leaderboard.admin.preview')}
-        </h3>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Select
-            ariaLabel={t('leaderboard.admin.pickBoard')}
-            value={previewBoard}
-            options={PREVIEW_BOARDS.map((b) => ({ value: b, label: t(`leaderboard.boards.${b}`) }))}
-            onChange={(v) => setPreviewBoard(v as LeaderboardBoard)}
-          />
-          <Select
-            ariaLabel={t('leaderboard.admin.pickPeriod')}
-            value={previewPeriod}
-            options={PREVIEW_PERIODS.map((p) => ({ value: p, label: t(`leaderboard.periods.${p}`) }))}
-            onChange={(v) => setPreviewPeriod(v as PreviewPeriod)}
-          />
-          <Select
-            ariaLabel={t('leaderboard.admin.pickPeriodKey')}
-            value={previewKey}
-            options={[
-              { value: '', label: t('leaderboard.admin.currentPeriod') },
-              ...periodOptions
-                .filter((p) => !p.current)
-                .map((p) => ({ value: p.periodKey, label: `${periodLabel(p)} (${p.counts[previewBoard]})` })),
-            ]}
-            onChange={setPreviewKey}
-          />
+      <LeaderboardPreview />
+      <UserInspector />
+    </div>
+  )
+}
+
+// 榜单预览、用户检查器各管各的状态并 memo：调设置、搜人打字时互不重画。
+// The preview and the inspector own their state and are memoised, so editing settings or typing a
+// search never re-renders the other cards.
+const LeaderboardPreview = memo(function LeaderboardPreview() {
+  const { t } = useTranslation()
+  // ---- 榜单预览 / leaderboard preview ----
+  // 内测核数工具：开关关着也能看，因为管理员打这条接口本身不受
+  // leaderboardVisible 门控（见 client.ts 的 gamificationLeaderboard 注释）。
+  // A beta-window verification tool: usable while the switch is off, because
+  // the admin's own call to this endpoint isn't gated on leaderboardVisible
+  // (see the comment on gamificationLeaderboard in client.ts).
+  const [previewBoard, setPreviewBoard] = useState<LeaderboardBoard>('return_pct')
+  const [previewPeriod, setPreviewPeriod] = useState<PreviewPeriod>('week')
+  const [previewData, setPreviewData] = useState<LeaderboardPayload | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(true)
+  const [previewError, setPreviewError] = useState<string | null>(null)
+  // 期数：'' = 进行中的那一期；选了往期就是显式 key（快照永不清理，封存后的名次都在）。
+  // Issue: '' = the running period; a past one is its explicit key (snapshots are kept).
+  const [previewKey, setPreviewKey] = useState('')
+  const [periodOptions, setPeriodOptions] = useState<AdminLeaderboardPeriod[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    setPreviewKey('')
+    setPeriodOptions([])
+    adminApi
+      .gamificationLeaderboardPeriods(previewPeriod)
+      .then((res) => {
+        if (!cancelled) setPeriodOptions(res.periods)
+      })
+      .catch(() => {
+        // 下拉拉不到就只剩「本期」，榜单本身照常 / without the list only "current" remains
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [previewPeriod])
+
+  useEffect(() => {
+    let cancelled = false
+    setPreviewLoading(true)
+    setPreviewError(null)
+    adminApi
+      .gamificationLeaderboard(previewBoard, previewKey || previewPeriod)
+      .then((res) => {
+        if (!cancelled) setPreviewData(res)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPreviewError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
+          setPreviewData(null)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [previewBoard, previewPeriod, previewKey])
+
+  // ---- 某人的周 / 月榜历史 / one user's board history ----
+  const [history, setHistory] = useState<AdminBoardHistory | null>(null)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState<string | null>(null)
+
+  // 连点两个人或点开又关掉时，只认最后一次 / only the latest open counts, and closing drops a pending one
+  const historySeq = useRef(0)
+  const openHistory = (userId: string) => {
+    const mine = ++historySeq.current
+    const latest = () => mine === historySeq.current
+    setHistoryLoading(true)
+    setHistoryError(null)
+    setHistory(null)
+    adminApi
+      .gamificationBoardHistory(userId)
+      .then((h) => { if (latest()) setHistory(h) })
+      .catch((err) => { if (latest()) setHistoryError(err instanceof Error ? localizeApiError(err.message) : 'Load failed') })
+      .finally(() => { if (latest()) setHistoryLoading(false) })
+  }
+  const closeHistory = () => {
+    historySeq.current++
+    setHistory(null)
+    setHistoryError(null)
+    setHistoryLoading(false)
+  }
+
+  return (
+    <div className="glass p-5">
+      <h3 className="font-display text-lg font-semibold text-neutral-100">
+        {t('leaderboard.admin.preview')}
+      </h3>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Select
+          ariaLabel={t('leaderboard.admin.pickBoard')}
+          value={previewBoard}
+          options={PREVIEW_BOARDS.map((b) => ({ value: b, label: t(`leaderboard.boards.${b}`) }))}
+          onChange={(v) => setPreviewBoard(v as LeaderboardBoard)}
+        />
+        <Select
+          ariaLabel={t('leaderboard.admin.pickPeriod')}
+          value={previewPeriod}
+          options={PREVIEW_PERIODS.map((p) => ({ value: p, label: t(`leaderboard.periods.${p}`) }))}
+          onChange={(v) => setPreviewPeriod(v as PreviewPeriod)}
+        />
+        <Select
+          ariaLabel={t('leaderboard.admin.pickPeriodKey')}
+          value={previewKey}
+          options={[
+            { value: '', label: t('leaderboard.admin.currentPeriod') },
+            ...periodOptions
+              .filter((p) => !p.current)
+              .map((p) => ({ value: p.periodKey, label: `${periodLabel(p)} (${p.counts[previewBoard]})` })),
+          ]}
+          onChange={setPreviewKey}
+        />
+      </div>
+      {previewData?.periodKey && (
+        <p className="mt-2 text-xs text-neutral-500">{previewData.periodKey}</p>
+      )}
+
+      {previewError && <p className="mt-2 text-sm text-down">{previewError}</p>}
+
+      {previewLoading ? (
+        <div className="mt-4 space-y-2" aria-busy="true">
+          <SkeletonLine width="100%" />
+          <SkeletonLine width="100%" />
+          <SkeletonLine width="100%" />
         </div>
-        {previewData?.periodKey && (
-          <p className="mt-2 text-xs text-neutral-500">{previewData.periodKey}</p>
-        )}
-
-        {previewError && <p className="mt-2 text-sm text-down">{previewError}</p>}
-
-        {previewLoading ? (
-          <div className="mt-4 space-y-2" aria-busy="true">
-            <SkeletonLine width="100%" />
-            <SkeletonLine width="100%" />
-            <SkeletonLine width="100%" />
-          </div>
-        ) : previewData && previewData.rows.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="text-neutral-500">
-                  <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colRank')}</th>
-                  <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colTrader')}</th>
-                  <th className="py-1.5 pr-4 font-medium">{t('leaderboard.admin.colIdentity')}</th>
-                  <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colAccount')}</th>
-                  <th className="py-1.5 pr-4 font-medium">{t(`leaderboard.colScore.${previewBoard}`)}</th>
-                  <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colSample')}</th>
-                  <th className="py-1.5 font-medium">{t('leaderboard.admin.colHistory')}</th>
+      ) : previewData && previewData.rows.length > 0 ? (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="text-neutral-500">
+                <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colRank')}</th>
+                <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colTrader')}</th>
+                <th className="py-1.5 pr-4 font-medium">{t('leaderboard.admin.colIdentity')}</th>
+                <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colAccount')}</th>
+                <th className="py-1.5 pr-4 font-medium">{t(`leaderboard.colScore.${previewBoard}`)}</th>
+                <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colSample')}</th>
+                <th className="py-1.5 font-medium">{t('leaderboard.admin.colHistory')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {previewData.rows.map((row) => (
+                <tr key={row.rank} className="border-t border-white/5">
+                  <td className="num py-1.5 pr-4 text-neutral-300">{row.rank}</td>
+                  <td className="py-1.5 pr-4 text-neutral-200"><Copyable text={row.displayName} /></td>
+                  {/* 管理端看真实身份（后端 reveal=True 下发）：昵称原文优先，没设昵称
+                      就显示邮箱，两者都缺才回落展示名。
+                      Admins see the real identity (backend sends it with reveal=True):
+                      raw nickname first, email when no nickname is set, falling back to
+                      the display name only if both are absent. */}
+                  <td className="py-1.5 pr-4 font-mono text-xs text-neutral-400">
+                    <span className="block truncate">{row.nickname || row.email || row.displayName}</span>
+                    {row.nickname && row.email && (
+                      <span className="block truncate text-neutral-500"><Copyable text={row.email} label={t('supportDesk.copy.email')} /></span>
+                    )}
+                  </td>
+                  <td className="num py-1.5 pr-4 text-neutral-400">
+                    {row.login}
+                    {/* 实盘身份只是桥接自报、没经过券商组名或后台规则核实的账户，标出来供抽查。
+                        Accounts whose real-account status is only self-reported by the
+                        bridge (not verified by broker group / admin rule) get a tag. */}
+                    {row.tradeModeSource === 'self' && (
+                      <span
+                        className="ml-1.5 rounded border border-warn/40 px-1 py-px text-xs font-medium text-warn"
+                        title={t('leaderboard.admin.selfReportedHint')}
+                      >
+                        {t('leaderboard.admin.selfReported')}
+                      </span>
+                    )}
+                  </td>
+                  <td className="num py-1.5 pr-4 text-neutral-100">{fmtScorePct(row.score)}</td>
+                  <td className="num py-1.5 pr-4 text-neutral-500">{row.sample}</td>
+                  <td className="py-1.5">
+                    {row.userId && (
+                      <button
+                        type="button"
+                        className="text-prism-300 hover:text-prism-200"
+                        onClick={() => openHistory(row.userId!)}
+                      >
+                        {t('leaderboard.admin.viewHistory')}
+                      </button>
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {previewData.rows.map((row) => (
-                  <tr key={row.rank} className="border-t border-white/5">
-                    <td className="num py-1.5 pr-4 text-neutral-300">{row.rank}</td>
-                    <td className="py-1.5 pr-4 text-neutral-200"><Copyable text={row.displayName} /></td>
-                    {/* 管理端看真实身份（后端 reveal=True 下发）：昵称原文优先，没设昵称
-                        就显示邮箱，两者都缺才回落展示名。
-                        Admins see the real identity (backend sends it with reveal=True):
-                        raw nickname first, email when no nickname is set, falling back to
-                        the display name only if both are absent. */}
-                    <td className="py-1.5 pr-4 font-mono text-xs text-neutral-400">
-                      <span className="block truncate">{row.nickname || row.email || row.displayName}</span>
-                      {row.nickname && row.email && (
-                        <span className="block truncate text-neutral-500"><Copyable text={row.email} label={t('supportDesk.copy.email')} /></span>
-                      )}
-                    </td>
-                    <td className="num py-1.5 pr-4 text-neutral-400">
-                      {row.login}
-                      {/* 实盘身份只是桥接自报、没经过券商组名或后台规则核实的账户，标出来供抽查。
-                          Accounts whose real-account status is only self-reported by the
-                          bridge (not verified by broker group / admin rule) get a tag. */}
-                      {row.tradeModeSource === 'self' && (
-                        <span
-                          className="ml-1.5 rounded border border-warn/40 px-1 py-px text-xs font-medium text-warn"
-                          title={t('leaderboard.admin.selfReportedHint')}
-                        >
-                          {t('leaderboard.admin.selfReported')}
-                        </span>
-                      )}
-                    </td>
-                    <td className="num py-1.5 pr-4 text-neutral-100">{fmtScorePct(row.score)}</td>
-                    <td className="num py-1.5 pr-4 text-neutral-500">{row.sample}</td>
-                    <td className="py-1.5">
-                      {row.userId && (
-                        <button
-                          type="button"
-                          className="text-prism-300 hover:text-prism-200"
-                          onClick={() => openHistory(row.userId!)}
-                        >
-                          {t('leaderboard.admin.viewHistory')}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          !previewError && <p className="mt-4 text-sm text-neutral-400">{t('leaderboard.empty')}</p>
-        )}
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        !previewError && <p className="mt-4 text-sm text-neutral-400">{t('leaderboard.empty')}</p>
+      )}
 
-        {(history || historyLoading || historyError) && (
-          <div className="mt-5 rounded-lg border border-white/5 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <h4 className="text-sm font-semibold text-neutral-100">
-                {history
-                  ? t('leaderboard.admin.historyTitle', { name: history.displayName })
-                  : t('leaderboard.admin.colHistory')}
-              </h4>
-              <button type="button" className="text-xs text-neutral-400 hover:text-neutral-200" onClick={closeHistory}>
-                {t('leaderboard.admin.closeHistory')}
-              </button>
+      {(history || historyLoading || historyError) && (
+        <div className="mt-5 rounded-lg border border-white/5 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h4 className="text-sm font-semibold text-neutral-100">
+              {history
+                ? t('leaderboard.admin.historyTitle', { name: history.displayName })
+                : t('leaderboard.admin.colHistory')}
+            </h4>
+            <button type="button" className="text-xs text-neutral-400 hover:text-neutral-200" onClick={closeHistory}>
+              {t('leaderboard.admin.closeHistory')}
+            </button>
+          </div>
+          {history && (
+            <p className="mt-1 font-mono text-xs text-neutral-500">
+              <Copyable text={history.email} label={t('supportDesk.copy.email')} />
+            </p>
+          )}
+          {historyError && <p className="mt-2 text-sm text-down">{historyError}</p>}
+          {historyLoading ? (
+            <div className="mt-3 space-y-2" aria-busy="true">
+              <SkeletonLine width="100%" />
+              <SkeletonLine width="100%" />
             </div>
-            {history && (
-              <p className="mt-1 font-mono text-xs text-neutral-500">
-                <Copyable text={history.email} label={t('supportDesk.copy.email')} />
-              </p>
-            )}
-            {historyError && <p className="mt-2 text-sm text-down">{historyError}</p>}
-            {historyLoading ? (
-              <div className="mt-3 space-y-2" aria-busy="true">
-                <SkeletonLine width="100%" />
-                <SkeletonLine width="100%" />
+          ) : history && history.entries.length > 0 ? (
+            <div className="mt-3 max-h-96 overflow-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="text-neutral-500">
+                    <th className="py-1.5 pr-4 font-medium">{t('leaderboard.admin.colPeriod')}</th>
+                    <th className="py-1.5 pr-4 font-medium">{t('leaderboard.admin.colBoard')}</th>
+                    <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colAccount')}</th>
+                    <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colRank')}</th>
+                    <th className="py-1.5 pr-4 font-medium">{t(`leaderboard.colScore.return_pct`)} / {t(`leaderboard.colScore.win_rate`)}</th>
+                    <th className="py-1.5 font-medium">{t('leaderboard.colSample')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.entries.map((e) => (
+                    <tr key={`${e.periodKey}:${e.board}:${e.login}`} className="border-t border-white/5">
+                      <td className="num py-1.5 pr-4 text-neutral-300">
+                        {e.periodKey}
+                        <span className="ml-1.5 text-neutral-500">{t(`leaderboard.periods.${e.kind}`)}</span>
+                      </td>
+                      <td className="py-1.5 pr-4 text-neutral-300">{t(`leaderboard.boards.${e.board}`)}</td>
+                      <td className="num py-1.5 pr-4 text-neutral-400">{e.login}</td>
+                      <td className="num py-1.5 pr-4 text-neutral-100">
+                        {e.rank}
+                        <span className="text-neutral-500"> / {e.total}</span>
+                      </td>
+                      <td className="num py-1.5 pr-4 text-neutral-100">{fmtScorePct(e.score)}</td>
+                      <td className="num py-1.5 text-neutral-500">{e.sample ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            history && <p className="mt-3 text-sm text-neutral-400">{t('leaderboard.admin.historyEmpty')}</p>
+          )}
+          <p className="mt-3 text-xs text-neutral-500">{t('leaderboard.admin.historyHint')}</p>
+        </div>
+      )}
+    </div>
+  )
+})
+
+const UserInspector = memo(function UserInspector() {
+  const { t } = useTranslation()
+  // ---- 用户检查器 / user inspector ----
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<AdminUser[]>([])
+  const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selected, setSelected] = useState<SelectedUser | null>(null)
+  const [selectedLoading, setSelectedLoading] = useState(false)
+  const [selectedError, setSelectedError] = useState<string | null>(null)
+
+  const handleSearch = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!query.trim()) return
+    setSearching(true)
+    setSearchError(null)
+    try {
+      const res = await adminApi.listUsers({ q: query.trim(), limit: 20 })
+      setResults(res.users)
+    } catch (err) {
+      setSearchError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  // 连点两个人时，先点的那个晚到也不能盖掉后点的 / a slow earlier pick must not overwrite the latest one
+  const selectSeq = useRef(0)
+  const selectUser = async (id: string) => {
+    const mine = ++selectSeq.current
+    setSelectedId(id)
+    setSelected(null)
+    setSelectedError(null)
+    setSelectedLoading(true)
+    try {
+      const next = await adminApi.gamificationUser(id)
+      if (mine === selectSeq.current) setSelected(next)
+    } catch (err) {
+      if (mine === selectSeq.current) setSelectedError(err instanceof Error ? localizeApiError(err.message) : 'Load failed')
+    } finally {
+      if (mine === selectSeq.current) setSelectedLoading(false)
+    }
+  }
+
+  return (
+    <div className="glass p-5">
+      <h3 className="font-display text-lg font-semibold text-neutral-100">{t('gamification.admin.inspect')}</h3>
+      <form onSubmit={handleSearch} className="mt-3 flex flex-wrap items-center gap-3">
+        <input
+          className="input flex-1 sm:max-w-xs"
+          placeholder={t('gamification.admin.searchUser')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button type="submit" className="btn-primary px-5 py-2 text-sm disabled:opacity-40" disabled={searching}>
+          {searching ? t('common.loading') : t('admin.search')}
+        </button>
+      </form>
+      {searchError && <p className="mt-2 text-sm text-down">{searchError}</p>}
+
+      {results.length > 0 && (
+        <ul className="mt-3 max-h-64 divide-y divide-white/5 overflow-y-auto rounded-lg border border-white/5">
+          {results.map((u) => (
+            <li key={u.id}>
+              <button
+                type="button"
+                onClick={() => selectUser(u.id)}
+                className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition hover:bg-white/[0.03] ${
+                  selectedId === u.id ? 'bg-prism-600/[0.08] text-prism-200' : 'text-neutral-300'
+                }`}
+              >
+                <span className="truncate font-mono text-xs">{u.email}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="tag bg-white/5 text-xs text-neutral-400">{u.role}</span>
+                  <span className="tag bg-white/5 text-xs text-neutral-400">{u.plan}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {selectedLoading && (
+        <div className="mt-4 space-y-3" aria-busy="true">
+          <SkeletonLine width="60%" /><SkeletonLine width="90%" /><SkeletonLine width="80%" />
+        </div>
+      )}
+      {selectedError && <p className="mt-3 text-sm text-down">{selectedError}</p>}
+
+      {selected && !selectedLoading && (
+        <div className="mt-4 space-y-4 border-t border-white/5 pt-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="truncate font-mono text-xs text-neutral-400">{selected.email}</span>
+            <span className="tag bg-prism-600/20 text-xs text-prism-300">
+              {t('gamification.levelLabel')} L{selected.level}
+            </span>
+            <span className="text-sm font-semibold text-neutral-100">
+              {t(`gamification.titles.${selected.title}`)}
+            </span>
+          </div>
+
+          {/* 五组条件完成态 / the five condition groups */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {selected.groups.map((group) => (
+              <div key={group.group} className="rounded-lg bg-white/[0.02] p-3">
+                <p className="text-xs font-semibold text-neutral-500">
+                  {t(`gamification.groups.${group.group}`)}
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {group.tasks.map((task) => (
+                    <CompactTask key={task.id} task={task} t={t} />
+                  ))}
+                </ul>
               </div>
-            ) : history && history.entries.length > 0 ? (
-              <div className="mt-3 max-h-96 overflow-auto">
+            ))}
+          </div>
+
+          {/* 勋章墙缩略 / badge wall thumbnails */}
+          <div>
+            <p className="text-xs font-semibold text-neutral-500">
+              {t('gamification.badgeWall')}
+            </p>
+            <div className="mt-2 grid grid-cols-6 gap-2 sm:grid-cols-8 md:grid-cols-10">
+              {selected.badges.map((b) => (
+                <div key={b.id} className="flex flex-col items-center gap-1" title={t(`gamification.badges.${b.id}.name`)}>
+                  <BadgeIcon id={b.id} tier={b.tier} earned={b.earned} size={40} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 综合胜率 + perLogin 构成表 / combined win rate + per-login table */}
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-neutral-500">{t('gamification.winRateCard.combined')}</span>
+              <span className="num text-lg font-bold text-up">
+                {selected.winRate.value != null ? fmtPct(selected.winRate.value) : '—'}
+              </span>
+            </div>
+            {selected.winRate.perLogin.length > 0 && (
+              <div className="mt-2 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="text-neutral-500">
-                      <th className="py-1.5 pr-4 font-medium">{t('leaderboard.admin.colPeriod')}</th>
-                      <th className="py-1.5 pr-4 font-medium">{t('leaderboard.admin.colBoard')}</th>
-                      <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colAccount')}</th>
-                      <th className="py-1.5 pr-4 font-medium">{t('leaderboard.colRank')}</th>
-                      <th className="py-1.5 pr-4 font-medium">{t(`leaderboard.colScore.return_pct`)} / {t(`leaderboard.colScore.win_rate`)}</th>
-                      <th className="py-1.5 font-medium">{t('leaderboard.colSample')}</th>
+                      <th className="py-1.5 pr-4 font-medium">{t('gamification.winRateCard.colLogin')}</th>
+                      <th className="py-1.5 pr-4 font-medium">{t('gamification.winRateCard.colTrades')}</th>
+                      <th className="py-1.5 pr-4 font-medium">{t('gamification.winRateCard.colWins')}</th>
+                      <th className="py-1.5 pr-4 font-medium">{t('gamification.winRateCard.colWinRate')}</th>
+                      <th className="py-1.5 font-medium">{t('gamification.winRateCard.colExcluded')}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {history.entries.map((e) => (
-                      <tr key={`${e.periodKey}:${e.board}:${e.login}`} className="border-t border-white/5">
+                    {selected.winRate.perLogin.map((row) => (
+                      <tr key={row.login} className="border-t border-white/5">
+                        <td className="num py-1.5 pr-4 text-neutral-200"><Copyable text={row.login} label={t('supportDesk.copy.account')} /></td>
+                        <td className="num py-1.5 pr-4 text-neutral-300">{row.trades}</td>
+                        <td className="num py-1.5 pr-4 text-neutral-300">{row.wins}</td>
                         <td className="num py-1.5 pr-4 text-neutral-300">
-                          {e.periodKey}
-                          <span className="ml-1.5 text-neutral-500">{t(`leaderboard.periods.${e.kind}`)}</span>
+                          {row.winRate != null ? fmtPct(row.winRate) : '—'}
                         </td>
-                        <td className="py-1.5 pr-4 text-neutral-300">{t(`leaderboard.boards.${e.board}`)}</td>
-                        <td className="num py-1.5 pr-4 text-neutral-400">{e.login}</td>
-                        <td className="num py-1.5 pr-4 text-neutral-100">
-                          {e.rank}
-                          <span className="text-neutral-500"> / {e.total}</span>
-                        </td>
-                        <td className="num py-1.5 pr-4 text-neutral-100">{fmtScorePct(e.score)}</td>
-                        <td className="num py-1.5 text-neutral-500">{e.sample ?? '—'}</td>
+                        <td className="num py-1.5 text-neutral-500">{row.excluded}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            ) : (
-              history && <p className="mt-3 text-sm text-neutral-400">{t('leaderboard.admin.historyEmpty')}</p>
             )}
-            <p className="mt-3 text-xs text-neutral-500">{t('leaderboard.admin.historyHint')}</p>
           </div>
-        )}
-      </div>
-
-      {/* 用户检查器 / user inspector */}
-      <div className="glass p-5">
-        <h3 className="font-display text-lg font-semibold text-neutral-100">{t('gamification.admin.inspect')}</h3>
-        <form onSubmit={handleSearch} className="mt-3 flex flex-wrap items-center gap-3">
-          <input
-            className="input flex-1 sm:max-w-xs"
-            placeholder={t('gamification.admin.searchUser')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <button type="submit" className="btn-primary px-5 py-2 text-sm disabled:opacity-40" disabled={searching}>
-            {searching ? t('common.loading') : t('admin.search')}
-          </button>
-        </form>
-        {searchError && <p className="mt-2 text-sm text-down">{searchError}</p>}
-
-        {results.length > 0 && (
-          <ul className="mt-3 max-h-64 divide-y divide-white/5 overflow-y-auto rounded-lg border border-white/5">
-            {results.map((u) => (
-              <li key={u.id}>
-                <button
-                  type="button"
-                  onClick={() => selectUser(u.id)}
-                  className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition hover:bg-white/[0.03] ${
-                    selectedId === u.id ? 'bg-prism-600/[0.08] text-prism-200' : 'text-neutral-300'
-                  }`}
-                >
-                  <span className="truncate font-mono text-xs">{u.email}</span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    <span className="tag bg-white/5 text-xs text-neutral-400">{u.role}</span>
-                    <span className="tag bg-white/5 text-xs text-neutral-400">{u.plan}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {selectedLoading && (
-          <div className="mt-4 space-y-3" aria-busy="true">
-            <SkeletonLine width="60%" /><SkeletonLine width="90%" /><SkeletonLine width="80%" />
-          </div>
-        )}
-        {selectedError && <p className="mt-3 text-sm text-down">{selectedError}</p>}
-
-        {selected && !selectedLoading && (
-          <div className="mt-4 space-y-4 border-t border-white/5 pt-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="truncate font-mono text-xs text-neutral-400">{selected.email}</span>
-              <span className="tag bg-prism-600/20 text-xs text-prism-300">
-                {t('gamification.levelLabel')} L{selected.level}
-              </span>
-              <span className="text-sm font-semibold text-neutral-100">
-                {t(`gamification.titles.${selected.title}`)}
-              </span>
-            </div>
-
-            {/* 五组条件完成态 / the five condition groups */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {selected.groups.map((group) => (
-                <div key={group.group} className="rounded-lg bg-white/[0.02] p-3">
-                  <p className="text-xs font-semibold text-neutral-500">
-                    {t(`gamification.groups.${group.group}`)}
-                  </p>
-                  <ul className="mt-2 space-y-1.5">
-                    {group.tasks.map((task) => (
-                      <CompactTask key={task.id} task={task} t={t} />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-
-            {/* 勋章墙缩略 / badge wall thumbnails */}
-            <div>
-              <p className="text-xs font-semibold text-neutral-500">
-                {t('gamification.badgeWall')}
-              </p>
-              <div className="mt-2 grid grid-cols-6 gap-2 sm:grid-cols-8 md:grid-cols-10">
-                {selected.badges.map((b) => (
-                  <div key={b.id} className="flex flex-col items-center gap-1" title={t(`gamification.badges.${b.id}.name`)}>
-                    <BadgeIcon id={b.id} tier={b.tier} earned={b.earned} size={40} />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 综合胜率 + perLogin 构成表 / combined win rate + per-login table */}
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-neutral-500">{t('gamification.winRateCard.combined')}</span>
-                <span className="num text-lg font-bold text-up">
-                  {selected.winRate.value != null ? fmtPct(selected.winRate.value) : '—'}
-                </span>
-              </div>
-              {selected.winRate.perLogin.length > 0 && (
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="text-neutral-500">
-                        <th className="py-1.5 pr-4 font-medium">{t('gamification.winRateCard.colLogin')}</th>
-                        <th className="py-1.5 pr-4 font-medium">{t('gamification.winRateCard.colTrades')}</th>
-                        <th className="py-1.5 pr-4 font-medium">{t('gamification.winRateCard.colWins')}</th>
-                        <th className="py-1.5 pr-4 font-medium">{t('gamification.winRateCard.colWinRate')}</th>
-                        <th className="py-1.5 font-medium">{t('gamification.winRateCard.colExcluded')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selected.winRate.perLogin.map((row) => (
-                        <tr key={row.login} className="border-t border-white/5">
-                          <td className="num py-1.5 pr-4 text-neutral-200"><Copyable text={row.login} label={t('supportDesk.copy.account')} /></td>
-                          <td className="num py-1.5 pr-4 text-neutral-300">{row.trades}</td>
-                          <td className="num py-1.5 pr-4 text-neutral-300">{row.wins}</td>
-                          <td className="num py-1.5 pr-4 text-neutral-300">
-                            {row.winRate != null ? fmtPct(row.winRate) : '—'}
-                          </td>
-                          <td className="num py-1.5 text-neutral-500">{row.excluded}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
-}
+})

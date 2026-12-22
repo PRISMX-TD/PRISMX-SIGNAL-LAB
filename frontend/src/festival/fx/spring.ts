@@ -3,6 +3,7 @@
 // Festival effect: spring, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
 import { pacer } from './pace'
+import { veil, warmUp } from './warm'
 
 const w = window as any
 const prev = w.SLFX
@@ -37,7 +38,8 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   var CSS = [
     '.fxspring-p{display:block;opacity:1;translate:0 0;transition:opacity .7s ease var(--fxd,0ms),translate 1s cubic-bezier(.25,1.35,.45,1) var(--fxd,0ms)}',
     /* 开场期间和刚开启时藏着；开场里飞的那盏灯落到 Logo 上以后，按顺序依次出场 */
-    'html.fx-intro-on .fxspring-p,html.fxspring-hold .fxspring-p,html.fxspring-pre .fxspring-p{opacity:0;translate:0 -8px;transition:none}',
+    'html.fx-intro-on .fxspring-p,html.fxspring-hold .fxspring-p,html.fxspring-pre .fxspring-p{opacity:.001;translate:0 -8px;transition:none}', /* 不用 0：先在底下画好 / not 0, so it is already painted when revealed */
+    'html.fx-intro-on .fxspring-p *,html.fxspring-hold .fxspring-p *{animation-play-state:paused!important}',
     '.fxspring-p svg{transform-origin:50% 0}',
     '.fxspring-sway>svg{animation:fxspring-sway 5.4s cubic-bezier(.45,0,.55,1) infinite;animation-delay:var(--fxs,0s)}',
     '@keyframes fxspring-sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}',
@@ -1324,10 +1326,22 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform2f(P_BL.u('uDir'), 0, r / b.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
+    /* 预热：画布先藏着，反复画 3.4 秒那一帧（灯全点亮、福字和祝词都在），稳了把时间拨回 0 开演（见 warm.ts）
+       Warm-up: with the canvas hidden, paint the 3.4 s frame (lanterns lit, glyph and greeting on), then rewind and start */
+    var warmed = false, unveil = veil(cv);
+    var warm = warmUp(gl, function () {
+      update(0); lans.forEach(function (l) { l.A = 1; l.L = 1; });
+      T = 3.4; frameNo = 0; render(null); T = 0;
+    });
     function loop(now) {
       if (dead) return;
       raf = g.requestAnimationFrame(loop);
-      if (!ready) { if (stopAt || !(ready = checkReady())) { if (stopAt) cleanup(); return; } last = now; }
+      if (!warmed) {
+        if (stopAt) { cleanup(); return; }
+        if (!ready && !(ready = checkReady())) return;
+        if (!warm(now)) return;
+        warmed = true; last = now; frameNo = 0; render(update(0)); unveil(); if (ctx.ready) ctx.ready(); return;
+      }
       var dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60; last = now;
       T += dt;
       var tip = update(dt);
@@ -1369,11 +1383,12 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       c.fillText(gt, W / 2, H * 0.48); c.globalAlpha = 1;
       if (t > 2.8) { dead = true; ctx.done(); }
     }
+    if (ctx.ready) ctx.ready(); /* 平面版没有着色器，不用预热 / no shaders to warm up */
     raf = g.requestAnimationFrame(f);
     return function () { dead = true; g.cancelAnimationFrame(raf); };
   }
 
-  g.SLFX.register('spring', { name: '春节', intro: intro, ambient: ambient, decor: decor });
+  g.SLFX.register('spring', { name: '春节', warm: true, intro: intro, ambient: ambient, decor: decor });
 })(window);
 
 

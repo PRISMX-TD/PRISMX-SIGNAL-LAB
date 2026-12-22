@@ -18,10 +18,12 @@ import FollowUpList, { type FuFilter, type FuMode } from './FollowUpList'
 import FollowUpOverview from './FollowUpOverview'
 import type { DeskCtx } from './SupportDeskPage'
 import { IconBack } from './deskIcons'
+import { loadRemainingPages } from './loadPages'
 import { errText, useFitHeight } from './supportUi'
 
 const PAGE = 50
 const MAX_PAGES = 10
+const PARALLEL = 3
 
 export default function FollowUpsView({ ctx }: { ctx: DeskCtx }) {
   const { t } = useTranslation()
@@ -39,22 +41,30 @@ export default function FollowUpsView({ ctx }: { ctx: DeskCtx }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const fit = useFitHeight(frameRef, [isDesktop, userId ? 1 : 0], 16, isDesktop ? 560 : 360)
 
+  // 只认最后一次加载：连着改两次状态时，先发的那轮晚到也不能盖掉新的。换新一轮或卸载后，旧的不再翻页。
+  // Only the latest load counts, so an older one landing late can't overwrite it; superseded or
+  // unmounted loads also stop requesting further pages.
+  const seq = useRef(0)
+  useEffect(() => () => { seq.current++ }, [])
+
+  // 刷新时名单留在屏幕上，只有第一次加载显示骨架屏 / reloads keep the roster on screen; only the first load shows a skeleton
   const load = useCallback(async () => {
+    const mine = ++seq.current
+    const current = () => mine === seq.current
     try {
       const [first, req] = await Promise.all([supportApi.followUps(0), supportApi.myRequests()])
-      let all = first.items
-      for (let page = 1; all.length < first.total && page < MAX_PAGES; page++) {
-        const next = await supportApi.followUps(page * PAGE)
-        if (next.items.length === 0) break
-        all = all.concat(next.items)
-      }
+      if (!current()) return
+      const all = await loadRemainingPages(first, (offset) => supportApi.followUps(offset), {
+        pageSize: PAGE, maxPages: MAX_PAGES, parallel: PARALLEL, isCurrent: current,
+      })
+      if (!current()) return
       setItems(all)
       setTotal(first.total)
       setRequests(req.items)
     } catch (err) {
-      onError(errText(err, t('common.error')))
+      if (current()) onError(errText(err, t('common.error')))
     } finally {
-      setLoading(false)
+      if (current()) setLoading(false)
     }
   }, [onError, t])
 

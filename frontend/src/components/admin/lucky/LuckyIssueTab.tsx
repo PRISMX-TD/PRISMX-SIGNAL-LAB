@@ -8,7 +8,7 @@
 // (named in the card head); an ended round can't be issued to; while the round is hidden the page says
 // users are notified once it is switched on. Batches and revoking are scoped to the round too.
 // Three cards: pick recipients, the confirm list, and this round's batches.
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import type { LuckyBatch, LuckyRoundAdmin, LuckyTier } from '../../../api/luckyTypes'
@@ -65,6 +65,7 @@ export default function LuckyIssueTab({ round, onIssued }: { round: LuckyRoundAd
   // 待确认的动作（发放 / 收回），站内 ConfirmModal 而不是浏览器原生 confirm()，同 CompetitionsPanel。
   // Pending action (issue / revoke), confirmed in-app rather than the browser's native confirm(), as in CompetitionsPanel.
   const [pendingAction, setPendingAction] = useState<{ kind: 'issue' } | { kind: 'revoke'; batch: LuckyBatch } | null>(null)
+  const askRevoke = useCallback((batch: LuckyBatch) => setPendingAction({ kind: 'revoke', batch }), [])
   const searchSeq = useRef(0)
   const loadBatches = () => adminApi.luckyBatches(round.id).then((r) => setBatches(r.batches))
   useEffect(() => {
@@ -243,37 +244,7 @@ export default function LuckyIssueTab({ round, onIssued }: { round: LuckyRoundAd
         {list.length === 0 ? (
           <p className="lka-note">{t('admin.lucky.issue.emptyList')}</p>
         ) : (
-          <div className="lka-scroll-y">
-            <table className="adm-table">
-              <thead>
-                <tr>
-                  <th>{t('admin.lucky.issue.col.user')}</th>
-                  <th>{t('admin.lucky.issue.col.source')}</th>
-                  <th>{t('admin.lucky.issue.col.count')}</th>
-                  <th><span className="sr-only">{t('admin.lucky.remove')}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((x) => (
-                  <tr key={x.userId}>
-                    <td className="lka-cell-user"><b>{x.nickname ? <Copyable text={x.nickname} label={t('supportDesk.copy.nickname')} /> : '—'}</b><span><Copyable text={x.email} label={t('supportDesk.copy.email')} /></span></td>
-                    <td className="text-xs text-neutral-400">
-                      <span className="num">{x.label}{x.rank ? ` #${x.rank}` : ''}</span>
-                      {x.dup && <span className="adm-pill is-warn ml-1.5">{t('admin.lucky.issue.dup')}</span>}
-                    </td>
-                    <td>
-                      <NumBox value={x.count} max={100} label={t('admin.lucky.issue.count')}
-                        onCommit={(n) => setList((l) => l.map((y) => (y.userId === x.userId ? { ...y, count: n } : y)))} />
-                    </td>
-                    <td className="text-right">
-                      <button type="button" className="adm-icon-btn" aria-label={t('admin.lucky.remove')} title={t('admin.lucky.remove')}
-                        onClick={() => setList((l) => l.filter((y) => y.userId !== x.userId))}><Cross /></button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <IssueListTable list={list} setList={setList} />
         )}
         <div className="lka-slots-foot">
           <input className="input w-full sm:w-72" maxLength={80} placeholder={t('admin.lucky.issue.reason')}
@@ -292,34 +263,7 @@ export default function LuckyIssueTab({ round, onIssued }: { round: LuckyRoundAd
           <h4 className="lka-h">{t('admin.lucky.issue.batches')}</h4>
         </div>
         {batches.length === 0 ? <p className="lka-note">{t('admin.lucky.issue.noBatches')}</p> : (
-          <div className="overflow-x-auto">
-            <table className="adm-table">
-              <thead>
-                <tr>
-                  <th>{t('admin.lucky.issue.col.time')}</th>
-                  <th>{t('admin.lucky.issue.col.reason')}</th>
-                  <th>{t('admin.lucky.issue.col.users')}</th>
-                  <th>{t('admin.lucky.issue.col.used')}</th>
-                  <th><span className="sr-only">{t('admin.lucky.issue.revoke')}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {batches.map((b) => (
-                  <tr key={b.id}>
-                    <td className="num whitespace-nowrap text-xs text-neutral-400">{fmtTime(b.createdAt)}</td>
-                    <td className="min-w-[10rem] break-words text-neutral-200">{b.reason}</td>
-                    <td className="num text-neutral-300">{b.userCount}</td>
-                    <td className="num whitespace-nowrap text-neutral-300">{b.used} / {b.ticketCount}</td>
-                    <td className="text-right">
-                      <button type="button" className="adm-btn" disabled={busy}
-                        onClick={() => setPendingAction({ kind: 'revoke', batch: b })}>
-                        {t('admin.lucky.issue.revoke')}</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <BatchTable batches={batches} busy={busy} onRevoke={askRevoke} />
         )}
       </section>
       {pendingAction && (
@@ -343,6 +287,79 @@ export default function LuckyIssueTab({ round, onIssued }: { round: LuckyRoundAd
     </div>
   )
 }
+
+// 清单与发放记录各自 memo：填原因、搜索、改分档时不重画这两张表。
+// The confirm list and the batches are memoised: typing a reason, searching or editing tiers doesn't re-render them.
+const IssueListTable = memo(function IssueListTable({ list, setList }: { list: IssueLine[]; setList: Dispatch<SetStateAction<IssueLine[]>> }) {
+  const { t } = useTranslation()
+  return (
+    <div className="lka-scroll-y">
+      <table className="adm-table">
+        <thead>
+          <tr>
+            <th>{t('admin.lucky.issue.col.user')}</th>
+            <th>{t('admin.lucky.issue.col.source')}</th>
+            <th>{t('admin.lucky.issue.col.count')}</th>
+            <th><span className="sr-only">{t('admin.lucky.remove')}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((x) => (
+            <tr key={x.userId}>
+              <td className="lka-cell-user"><b>{x.nickname ? <Copyable text={x.nickname} label={t('supportDesk.copy.nickname')} /> : '—'}</b><span><Copyable text={x.email} label={t('supportDesk.copy.email')} /></span></td>
+              <td className="text-xs text-neutral-400">
+                <span className="num">{x.label}{x.rank ? ` #${x.rank}` : ''}</span>
+                {x.dup && <span className="adm-pill is-warn ml-1.5">{t('admin.lucky.issue.dup')}</span>}
+              </td>
+              <td>
+                <NumBox value={x.count} max={100} label={t('admin.lucky.issue.count')}
+                  onCommit={(n) => setList((l) => l.map((y) => (y.userId === x.userId ? { ...y, count: n } : y)))} />
+              </td>
+              <td className="text-right">
+                <button type="button" className="adm-icon-btn" aria-label={t('admin.lucky.remove')} title={t('admin.lucky.remove')}
+                  onClick={() => setList((l) => l.filter((y) => y.userId !== x.userId))}><Cross /></button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+})
+
+const BatchTable = memo(function BatchTable({ batches, busy, onRevoke }: { batches: LuckyBatch[]; busy: boolean; onRevoke: (b: LuckyBatch) => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="overflow-x-auto">
+      <table className="adm-table">
+        <thead>
+          <tr>
+            <th>{t('admin.lucky.issue.col.time')}</th>
+            <th>{t('admin.lucky.issue.col.reason')}</th>
+            <th>{t('admin.lucky.issue.col.users')}</th>
+            <th>{t('admin.lucky.issue.col.used')}</th>
+            <th><span className="sr-only">{t('admin.lucky.issue.revoke')}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {batches.map((b) => (
+            <tr key={b.id}>
+              <td className="num whitespace-nowrap text-xs text-neutral-400">{fmtTime(b.createdAt)}</td>
+              <td className="min-w-[10rem] break-words text-neutral-200">{b.reason}</td>
+              <td className="num text-neutral-300">{b.userCount}</td>
+              <td className="num whitespace-nowrap text-neutral-300">{b.used} / {b.ticketCount}</td>
+              <td className="text-right">
+                <button type="button" className="adm-btn" disabled={busy}
+                  onClick={() => onRevoke(b)}>
+                  {t('admin.lucky.issue.revoke')}</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+})
 
 function Cross() {
   return (

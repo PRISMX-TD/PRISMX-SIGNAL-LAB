@@ -5,7 +5,7 @@
 // desktop, three cards on phones. The whole page shares a single focus symbol.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { FundBias, Quote, Trend } from '../../api/types'
+import type { FundBias, Trend } from '../../api/types'
 import type { SentimentRatio } from '../../api/types'
 import { calcRiskReward, displaySymbol, parseTime } from '../../api/utils'
 import { useGlobalQuote } from '../../store/live'
@@ -36,11 +36,10 @@ function FlashPx({ text, sym }: { text: string; sym: string }) {
   return <span ref={ref} className="dsh-fx-px num">{text}</span>
 }
 
-function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext, prevSym, nextSym, signal, picker, why }: {
+function ChartTile({ symbol, refs, series, range, onRange, onPrev, onNext, prevSym, nextSym, signal, picker, why }: {
   symbol: string
   // 左上角的品种选择（仪表盘传 FocusPicker）/ the symbol picker at the top left
   picker: ReactNode
-  quote: Quote | undefined
   refs: ReturnType<typeof useDayRefs>
   series: { t: number; v: number }[]
   range: RangeKey
@@ -54,6 +53,8 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
   why?: ReactNode
 }) {
   const { t } = useTranslation()
+  // 报价只在这张卡里订阅，跳价不重画整页 / the quote is subscribed here so a tick doesn't repaint the page
+  const quote = useGlobalQuote(symbol)
   // 手机上左右滑主卡换品种（v1 的手势，12-21 补回）/ swipe the card to change symbol on touch screens (restored from v1)
   const { ref: swipeRef, ...swipe } = useFocusSwipe(onPrev, onNext)
   // 休市小牌（v1 报价表每行都有，12-21 补到主卡上）：问的是下单弹窗同一个接口
@@ -371,7 +372,6 @@ function SigTile({ symbol, signal, hourRate, onTrade, urgent, onFocus }: {
 
 export default function FocusHero(props: {
   symbol: string
-  quote: Quote | undefined
   refs: ReturnType<typeof useDayRefs>
   series: { t: number; v: number }[]
   range: RangeKey

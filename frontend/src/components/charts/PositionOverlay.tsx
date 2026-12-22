@@ -54,6 +54,7 @@ import DraftTicket, { type Draft } from './trade/DraftTicket'
 import ClosePopover from './trade/ClosePopover'
 import { useBackToClose } from '../../utils/useBackToClose'
 import { hideLoupe, showLoupe } from './ChartLoupe'
+import { createDragPainter } from './trade/dragPainter'
 
 // 触摸屏放宽命中容差（手指没有像素级精度）/ looser hit tolerance on touch screens
 const isTouchDevice = typeof window !== 'undefined'
@@ -604,6 +605,8 @@ interface Props {
   // Reference price (latest close) for local checks only; null defers to the gateway.
   refPrice?: number | null
   visible: boolean
+  // 换品种后新数据还没到：线照画，但不能拖、不能点、不能提交 / a symbol switch is still loading: lines stay, no dragging, clicking or submitting
+  locked?: boolean
   onToast: (msg: string, kind: 'success' | 'error' | 'info') => void
   trading: TradingPrefs
   // 下单账户的合约规格、余额、币种：拖动读数与盈亏换算用 / spec, balance and currency for readouts
@@ -621,7 +624,7 @@ interface Props {
 }
 
 export default function PositionOverlay({
-  chart, series, positions, pendingOrders, symbol, digits, exactDigits, refPrice, visible, onToast,
+  chart, series, positions, pendingOrders, symbol, digits, exactDigits, refPrice, visible, locked = false, onToast,
   trading, spec, balance = null, currency = '', login, quote, onPlace, draftRequest, look = 'pro',
 }: Props) {
   const v2 = look === 'v2'
@@ -638,6 +641,11 @@ export default function PositionOverlay({
   const scrollBeforeDragRef = useRef<HandleScrollOptions | boolean | null>(null)
   const [dragKey, setDragKey] = useState<string | null>(null)
   const [dragPrice, setDragPrice] = useState<number | null>(null)
+  // dragPrice 只管画面；提交用的是 dragRef 里逐事件更新的 price / dragPrice is for drawing only; submits use dragRef's per-event price
+  const [painter] = useState(() => createDragPainter(setDragPrice))
+  useEffect(() => () => painter.drop(), [painter])
+  const lockedRef = useRef(locked)
+  lockedRef.current = locked
   const [hovered, setHovered] = useState<string | null>(null)
   const [hoveredBtn, setHoveredBtn] = useState<{ id: string; tip: string; x: number; y: number } | null>(null)
   const pressedBtnRef = useRef<string | null>(null)
@@ -1324,7 +1332,7 @@ export default function PositionOverlay({
     const onClick = (p: MouseEventParams) => {
       const el = overlayRef.current
       const src = p.sourceEvent
-      if (!el || !src) return
+      if (!el || !src || lockedRef.current) return
       const r = el.getBoundingClientRect()
       const x = src.clientX - r.left, y = src.clientY - r.top
       if (lastTouchRef.current) {
@@ -1348,21 +1356,24 @@ export default function PositionOverlay({
     }
   }, [chart, hitBtn, hitLine, unstage, visible])
 
-  // 隐藏时清掉悬停 / 拖动态（拖到一半被隐藏：onUp 不会再来，这里把图表平移还回去）。
-  // Clear hover / drag state when hidden (mid-drag: give the chart its pan back here).
+  // 隐藏或锁住时清掉悬停 / 拖动态（拖到一半被隐藏：onUp 不会再来，这里把图表平移还回去）。
+  // Clear hover / drag state when hidden or locked (mid-drag: give the chart its pan back here).
   useEffect(() => {
-    if (!visible) {
+    if (!visible || locked) {
       setHovered(null)
       setHoveredBtn(null)
       touchSelRef.current = null
       const before = scrollBeforeDragRef.current
       scrollBeforeDragRef.current = null
       if (before != null && isChartAlive(chart)) chart.applyOptions({ handleScroll: scrollAfterDrag(before) })
+      if (dragRef.current) hideLoupe()
       dragRef.current = null
+      pressedBtnRef.current = null
+      painter.drop()
       setDragKey(null)
       setDragPrice(null)
     }
-  }, [chart, visible])
+  }, [chart, visible, locked, painter])
 
   // 把 y 夹在主图 pane 内（开了副图时往下拖会越过主图底边，价格会被线性外推成离谱值）。
   // Clamp y into the main pane, or dragging into a sub-pane extrapolates a nonsense price.
@@ -1392,7 +1403,7 @@ export default function PositionOverlay({
   }, [chart, series])
 
   const onDown = useCallback((e: RPointerEvent<HTMLDivElement>) => {
-    if (!e.isPrimary || dragRef.current) return
+    if (!e.isPrimary || dragRef.current || lockedRef.current) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const el = overlayRef.current
     if (!el) return
@@ -1449,10 +1460,11 @@ export default function PositionOverlay({
     hideLoupe()
     if (overlayRef.current?.hasPointerCapture?.(e.pointerId)) overlayRef.current.releasePointerCapture(e.pointerId)
     restoreScroll()
+    painter.end()
     setDragKey(null)
     setDragPrice(null)
     return drag
-  }, [restoreScroll])
+  }, [restoreScroll, painter])
 
   const onMove = useCallback((e: RPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
@@ -1470,11 +1482,10 @@ export default function PositionOverlay({
     const lineY = clampY(rawY + drag.grab)
     const price = series.coordinateToPrice(lineY) as number | null
     if (price == null) return
-    drag.price = price
-    setDragPrice(price)
+    painter.move(drag, price)
     // 触屏：线在手指底下，放大镜里看它落在哪 / touch: the line is under the finger, the loupe shows where it lands
     if (isTouchLike(e.pointerType)) showLoupe(chart, e.clientX, top + lineY)
-  }, [clampY, series, chart])
+  }, [clampY, series, chart, painter])
 
   const onUp = useCallback((e: RPointerEvent<HTMLDivElement>) => {
     // 按钮：按下和抬起都在同一颗上才算点击 / a button click needs press and release on the same one
@@ -1579,7 +1590,7 @@ export default function PositionOverlay({
   // ── 投影单提交 / submit the draft ──
   const submitDraft = useCallback(async () => {
     const d = draftRef.current
-    if (!d || !onPlace || draftBusy) return
+    if (!d || !onPlace || draftBusy || lockedRef.current) return
     const isBuy = d.side === 'BUY'
     const q = quote()
     const type = autoEntryType(d.side, d.price, q.bid, q.ask)

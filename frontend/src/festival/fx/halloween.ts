@@ -3,6 +3,7 @@
 // Festival effect: halloween, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
 import { pacer } from './pace'
+import { linker, veil, warmUp } from './warm'
 
 const w = window as any
 const prev = w.SLFX
@@ -137,13 +138,15 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     'uniform vec2 uRes;uniform float uPx;uniform float uTime;uniform float uFade;uniform float uFog;uniform float uRise;',
     'uniform vec3 uMoon;uniform float uMoonA;uniform vec3 uPump;uniform vec3 uPump2;uniform float uIgn;uniform float uIgn2;uniform float uFlick;uniform vec2 uFlame;',
     'uniform float uHor;uniform float uRoll;uniform float uZoom;uniform vec2 uPan;uniform sampler2D uTree;uniform float uPortrait;',
+    /* 恒为 1，只为不让 Windows 的编译器把循环全展开（第一次编译 6 秒 → 2 秒）/ always 1: keeps the Windows compiler from unrolling every loop */
+    'uniform int uK;',
     'out vec4 o;',
     'float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
     'float vn(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),u.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x),u.y);}',
     'const mat2 M=mat2(1.6,1.2,-1.2,1.6);',
-    'float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=M*p;a*=.5;}return s;}',
-    'float fbm4(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=M*p;a*=.5;}return s;}',
-    'float fbm3(vec2 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*vn(p);p=M*p;a*=.5;}return s;}',
+    'float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5*uK;i++){s+=a*vn(p);p=M*p;a*=.5;}return s;}',
+    'float fbm4(vec2 p){float a=.5,s=0.;for(int i=0;i<4*uK;i++){s+=a*vn(p);p=M*p;a*=.5;}return s;}',
+    'float fbm3(vec2 p){float a=.5,s=0.;for(int i=0;i<3*uK;i++){s+=a*vn(p);p=M*p;a*=.5;}return s;}',
     'vec2 cam(vec2 p,float d){vec2 c=uRes*vec2(.5,.45);return c+(p-c)/mix(1.,uZoom,d)-uPan*d;}',
     'float sdSeg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h);}',
     'float sdTri(vec2 p,vec2 p0,vec2 p1,vec2 p2){vec2 e0=p1-p0,e1=p2-p1,e2=p0-p2;vec2 v0=p-p0,v1=p-p1,v2=p-p2;',
@@ -280,7 +283,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     ' if(d2>0.)col=mix(col,fogLight(q2,s2),d2*.74);',
     /* 南瓜（大的在后，小的在前） */
     ' vec2 pp=cam(p,1.);float lit=uIgn*uFlick,lit2=uIgn2*(uFlick*.9+.1);',
-    ' for(int i=0;i<2;i++){vec3 P=i==0?uPump:uPump2;float l=i==0?lit:lit2;',
+    ' for(int i=0;i<2*uK;i++){vec3 P=i==0?uPump:uPump2;float l=i==0?lit:lit2;',
     '  vec2 gq=(pp-vec2(P.x,P.y+.74*P.z))/vec2(P.z*2.8,P.z*.45);float gd=dot(gq,gq);',
     '  col*=1.-.6*exp(-gd*3.);col+=vec3(1.,.38,.07)*exp(-gd*.9)*l*.34;}',
     ' float dC,pr2,dC2,pr22;',
@@ -354,26 +357,21 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var gc = doc.createElement('canvas'), gl = null, prog = null, U = {}, glScale = Math.min(DPR, small ? 1.25 : 1.5), tex = null, vbo = null, vao = null;
     try { gl = gc.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
     function sizeGL() { gc.width = Math.round(W * glScale); gc.height = Math.round(H * glScale); if (gl) gl.viewport(0, 0, gc.width, gc.height); }
-    if (gl) {
-      var mk = function (type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn('[fx-halloween]', gl.getShaderInfoLog(s)); return null; } return s; };
-      var vs = mk(gl.VERTEX_SHADER, VS), fs = mk(gl.FRAGMENT_SHADER, FS);
-      if (vs && fs) {
-        prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.bindAttribLocation(prog, 0, 'a'); gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('[fx-halloween]', gl.getProgramInfoLog(prog)); prog = null; }
-      }
-      if (prog) {
-        gl.useProgram(prog);
-        ['uRes', 'uPx', 'uTime', 'uFade', 'uFog', 'uRise', 'uMoon', 'uMoonA', 'uPump', 'uPump2', 'uIgn', 'uIgn2', 'uFlick', 'uFlame', 'uHor', 'uRoll', 'uZoom', 'uPan', 'uTree', 'uPortrait'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
-        vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-        vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-        tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, makeTree(Math.round(W), Math.round(H), portrait));
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.uniform1i(U.uTree, 0);
-      } else gl = null;
+    /* 先把着色器交给驱动编译，编好了再取变量、传贴图 / start compiling now; look up uniforms and upload once it is done */
+    var LK = gl ? linker(gl) : null;
+    if (gl) prog = LK.add(VS, FS, 'a');
+    function setupGL() {
+      gl.useProgram(prog); gl.uniform1i(gl.getUniformLocation(prog, 'uK'), 1);
+      ['uRes', 'uPx', 'uTime', 'uFade', 'uFog', 'uRise', 'uMoon', 'uMoonA', 'uPump', 'uPump2', 'uIgn', 'uIgn2', 'uFlick', 'uFlame', 'uHor', 'uRoll', 'uZoom', 'uPan', 'uTree', 'uPortrait'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+      vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, makeTree(Math.round(W), Math.round(H), portrait));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.uniform1i(U.uTree, 0);
     }
     sizeGL();
 
@@ -750,29 +748,64 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
 
     var perf = [], adapted = false, frameN = 0, revealed = false;
     root.classList.add(K + '-hold');
+    /* 背景那一整屏着色器 / the full-screen background shader */
+    function drawGL() {
+      var ign = ignite(t), fl = flick(t), zoom = 1 + 0.05 * eOut(t / 5), pan = [0, -14 * S * eInOut(t / 5)];
+      gl.useProgram(prog);
+      gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uPx, gc.width / W); gl.uniform1f(U.uTime, t);
+      gl.uniform1f(U.uFade, sstep(0, 0.9, t)); gl.uniform1f(U.uFog, sstep(0.1, 1.9, t)); gl.uniform1f(U.uRise, H * 0.32 * (1 - eOut(t / 2.6)));
+      gl.uniform3f(U.uMoon, L.moon[0], L.moon[1] + H * 0.03 * (1 - eOut(t / 3)), L.moon[2]); gl.uniform1f(U.uMoonA, sstep(0.05, 1.4, t));
+      gl.uniform3f(U.uPump, L.pump[0], L.pump[1], L.pump[2]); gl.uniform1f(U.uIgn, ign); gl.uniform1f(U.uIgn2, ignite(t - 0.4) * 0.85); gl.uniform3f(U.uPump2, L.pump2[0], L.pump2[1], L.pump2[2]); gl.uniform1f(U.uFlick, fl);
+      gl.uniform2f(U.uFlame, (n1(t * 3.1) - 0.5) * 0.03, (n1(t * 5.3 + 2) - 0.5) * 0.02);
+      gl.uniform1f(U.uHor, L.hor); gl.uniform1f(U.uRoll, 1.4 * (1 - eOut(t / 3.4))); gl.uniform1f(U.uZoom, zoom); gl.uniform2f(U.uPan, pan[0], pan[1]); gl.uniform1f(U.uPortrait, portrait ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function copyGL() { c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over'; c2.drawImage(gc, 0, 0, cv.width, cv.height); }
+    /* 量几次着色器的真实耗时，太慢就降渲染分辨率（雾本来就软，看不出来） / time the shader; a slow GPU gets a lower resolution (the fog is soft anyway) */
+    function timed(ms, n) {
+      perf.push(ms); if (perf.length < n) return;
+      perf.sort(function (a, b) { return a - b; }); var m = perf[n >> 1];
+      if (m > 9) { glScale = Math.max(0.55, glScale * (m > 16 ? 0.6 : 0.78)); sizeGL(); }
+      adapted = true;
+    }
+    /* 预热：画布先藏着，反复画 3.2 秒那一帧，显卡闲下来时顺便量速度；稳了把时间拨回 0 开演（见 warm.ts）
+       Warm-up: with the canvas hidden, paint the 3.2 s frame, timing it once the GPU is idle; then rewind and start */
+    var linked = false, warmed = !gl, unveil = gl ? veil(cv) : null, px1 = new Uint8Array(4);
+    var warm = gl && warmUp(gl, function () { t = 3.2; drawGL(); copyGL(); webDraw(1); textDraw(); t = 0; }, function () {
+      if (adapted) return;
+      var g0 = performance.now(); t = 3.2; drawGL(); t = 0;
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1); timed(performance.now() - g0, 3);
+    });
+    /* 开演：先把 0 秒那一帧画好再露出画布 / start: paint the frame at 0 s before showing the canvas */
+    function begin(now) {
+      warmed = true; last = now; perf = [];
+      c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over'; c2.fillStyle = '#000'; c2.fillRect(0, 0, cv.width, cv.height);
+      unveil(); if (ctx.ready) ctx.ready();
+    }
     function frame(now) {
       if (stopped) return;
       raf = g.requestAnimationFrame(frame);
       if (doc.hidden) { last = now; return; }
+      if (!warmed) {
+        if (!linked) {
+          if (!LK.ready()) return;
+          linked = true;
+          try { LK.check(); setupGL(); } catch (e) { console.warn('[fx-halloween]', e.message); gl = null; begin(now); return; }
+        }
+        if (warm(now)) begin(now);
+        return;
+      }
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now;
       t += dt; frameN++;
 
       var fade = sstep(0, 0.9, t), ign = ignite(t), fl = flick(t);
       var zoom = 1 + 0.05 * eOut(t / 5), pan = [0, -14 * S * eInOut(t / 5)];
       if (gl) {
-        gl.useProgram(prog);
-        gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uPx, gc.width / W); gl.uniform1f(U.uTime, t);
-        gl.uniform1f(U.uFade, fade); gl.uniform1f(U.uFog, sstep(0.1, 1.9, t)); gl.uniform1f(U.uRise, H * 0.32 * (1 - eOut(t / 2.6)));
-        gl.uniform3f(U.uMoon, L.moon[0], L.moon[1] + H * 0.03 * (1 - eOut(t / 3)), L.moon[2]); gl.uniform1f(U.uMoonA, sstep(0.05, 1.4, t));
-        gl.uniform3f(U.uPump, L.pump[0], L.pump[1], L.pump[2]); gl.uniform1f(U.uIgn, ign); gl.uniform1f(U.uIgn2, ignite(t - 0.4) * 0.85); gl.uniform3f(U.uPump2, L.pump2[0], L.pump2[1], L.pump2[2]); gl.uniform1f(U.uFlick, fl);
-        gl.uniform2f(U.uFlame, (n1(t * 3.1) - 0.5) * 0.03, (n1(t * 5.3 + 2) - 0.5) * 0.02);
-        gl.uniform1f(U.uHor, L.hor); gl.uniform1f(U.uRoll, 1.4 * (1 - eOut(t / 3.4))); gl.uniform1f(U.uZoom, zoom); gl.uniform2f(U.uPan, pan[0], pan[1]); gl.uniform1f(U.uPortrait, portrait ? 1 : 0);
-        /* 第 6–10 帧用 gl.finish 量一次着色器的真实耗时，太慢就降渲染分辨率（雾本来就软，看不出来） */
+        /* 预热时没量成的，第 6–10 帧补量 / not timed during warm-up: do it on frames 6–10 */
         var probe = !adapted && frameN >= 6, g0 = probe ? performance.now() : 0;
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        if (probe) { gl.finish(); perf.push(performance.now() - g0); if (perf.length >= 5) { perf.sort(function (a, b) { return a - b; }); var m = perf[2]; if (m > 9) { glScale = Math.max(0.55, glScale * (m > 16 ? 0.6 : 0.78)); sizeGL(); } adapted = true; } }
-        c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over';
-        c2.drawImage(gc, 0, 0, cv.width, cv.height);
+        drawGL();
+        if (probe) { gl.finish(); timed(performance.now() - g0, 5); }
+        copyGL();
       } else fallback();
 
       /* 蝙蝠 */
@@ -804,6 +837,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       c2.setTransform(1, 0, 0, 1, 0, 0);
       if (t >= T_DONE && !doneCalled) { doneCalled = true; ctx.done(); }
     }
+    if (warmed && ctx.ready) ctx.ready(); /* 没有 WebGL：不用预热 / no WebGL, nothing to warm up */
     raf = g.requestAnimationFrame(frame);
 
     return function stop() {
@@ -918,7 +952,8 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     /* 开场期间藏着；开场结束（或不带开场打开节日）时依次浮现 */
     '.' + K + '-p{animation:' + K + '-in .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0s)}',
     '.' + K + '-bat.' + K + '-p{animation:' + K + '-fade .6s ease-out both}',
-    'html.' + K + '-hold .' + K + '-p{opacity:0;animation:none}',
+    'html.' + K + '-hold .' + K + '-p{opacity:.001;animation:none}', /* 不用 0：先在底下画好 / not 0, so it is already painted when revealed */
+    'html.' + K + '-hold .' + K + '-p *{animation-play-state:paused!important}',
     '@keyframes ' + K + '-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}',
     '@keyframes ' + K + '-fade{from{opacity:0}to{opacity:1}}',
     '.' + K + '-bat svg,.' + K + '-sw{transform-box:fill-box;transform-origin:50% 0;animation:' + K + '-sway 5.2s cubic-bezier(.45,.05,.55,.95) infinite}',
@@ -1206,6 +1241,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
      尺寸和位置变了（ResizeObserver / resize / 行情卡切换 / 横向滑动）就重排；不改任何宿主的尺寸和布局。 */
   /* 产品里的主按钮（各页叫法不同）/ the product's primary buttons */
   var PRIM = '.dsh-primary,.dsh-lq-go,.dsh-go,.dsh-pc-go,.btn-primary';
+  function cl(l) { return l.map(function (c) { return '.' + K + '-' + c; }).join(','); }
   function decor(api) {
     ensureStyle();
     var out = [], placed = [], d0 = 0, ro = null, timers = [], offs = [];
@@ -1434,7 +1470,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     };
   }
 
-  SLFX.register('halloween', { name: '万圣节', intro: intro, ambient: ambient, decor: decor });
+  SLFX.register('halloween', { name: '万圣节', warm: true, intro: intro, ambient: ambient, decor: decor });
 })(window);
 
 

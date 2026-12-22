@@ -8,9 +8,10 @@ gamification.py 的先例——权限收口方式也一样：admin_router 本身
 gamification.py 的 `require_leaderboard_visible`）。
 """
 from datetime import datetime, timezone
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import func
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -154,6 +155,15 @@ def _get_public_comp_or_404(db: Session, comp_id: str) -> Competition:
     return comp
 
 
+# 列表全员同值（可见性在依赖里按人判，不进缓存），10 秒共享缓存。影响它的写入在提交后主动删键；
+# 到点开赛 / 结束与榜单刷新靠 TTL。
+# The list is identical for everyone (visibility is checked per user in the dependency, never
+# cached): 10s shared cache. Writes that affect it delete the key after commit; scheduled
+# status changes and board refreshes rely on the TTL.
+LIST_CACHE_KEY = "comp:list"
+LIST_CACHE_TTL = 10
+
+
 @router.get("")
 @limiter.limit(settings.RATE_LIMIT_COMPETITION)
 def list_competitions(request: Request, db: Session = Depends(get_db),
@@ -161,6 +171,10 @@ def list_competitions(request: Request, db: Session = Depends(get_db),
     """非 draft 比赛按状态分组；ended/settled 统一归 finished。upcoming 按开赛时间
     正序（最快开始的排前面），running/finished 按开赛时间倒序（最新的排前面）。
     """
+    return shared_cache.cached_json(LIST_CACHE_KEY, LIST_CACHE_TTL, lambda: _list_payload(db))
+
+
+def _list_payload(db: Session) -> dict:
     comps = db.query(Competition).filter(Competition.status != "draft").all()
     upcoming = sorted((c for c in comps if c.status == "upcoming"), key=lambda c: c.starts_at)
     running = sorted((c for c in comps if c.status == "running"),
@@ -253,6 +267,7 @@ def register_for_competition(request: Request, comp_id: str, body: CompetitionRe
                               user: User = Depends(require_competitions_visible)):
     comp = _get_public_comp_or_404(db, comp_id)
     participant = register_participant(db, comp, user, body.mt5Login, now=datetime.now(timezone.utc))
+    shared_cache.delete(LIST_CACHE_KEY)  # 参赛数立刻更新 / participant count updates at once
     return {
         "login": participant.mt5_login,
         "scoringFrom": participant.scoring_from.isoformat() if participant.scoring_from else None,
@@ -551,6 +566,7 @@ def admin_create_competition(body: CompetitionCreateIn, db: Session = Depends(ge
     db.flush()          # 拿到 id 再写审计 / need the id for the audit row
     _log_change(db, admin.id, admin.id, f"competition:{comp.id}:create", None, comp.name)
     db.commit()
+    shared_cache.delete(LIST_CACHE_KEY)
     db.refresh(comp)
     return _comp_out(comp, 0)
 
@@ -675,7 +691,7 @@ def admin_patch_competition(comp_id: str, body: CompetitionPatchIn, db: Session 
         _log_change(db, admin.id, admin.id, f"competition:{comp.id}:{field}", before[field], value)
     notified = _notify_public_flip(db, comp) if (not was_public and comp.public_view) else []
     db.commit()
-    shared_cache.delete(public_cache_key(comp.id))
+    shared_cache.delete(public_cache_key(comp.id), LIST_CACHE_KEY)
     for uid in notified:
         notify_ws(uid)
     db.refresh(comp)
@@ -706,20 +722,61 @@ def admin_delete_competition(comp_id: str, db: Session = Depends(get_db),
     _log_change(db, admin.id, admin.id, f"competition:{comp.id}:delete", comp.name, "deleted")
     db.delete(comp)
     db.commit()
-    shared_cache.delete(public_cache_key(comp_id))
+    shared_cache.delete(public_cache_key(comp_id), LIST_CACHE_KEY)
     return {"deleted": comp_id, "participants": participants}
 
 
+# 名单分页时没给 limit 的默认条数 / rows per page when paging without an explicit limit
+PARTICIPANTS_PAGE = 50
+ParticipantStatus = Literal["ranked", "disqualified", "no_baseline", "not_started",
+                            "capital_out_of_range", "min_trades", "pending"]
+
+
 @admin_router.get("/{comp_id}/participants")
-def admin_list_participants(comp_id: str, db: Session = Depends(get_db)):
+def admin_list_participants(
+        comp_id: str, db: Session = Depends(get_db),
+        limit: Annotated[int | None, Query(ge=1, le=200)] = None,
+        offset: Annotated[int | None, Query(ge=0)] = None,
+        q: Annotated[str | None, Query(max_length=200)] = None,
+        status: Annotated[ParticipantStatus | None, Query()] = None):
+    """参赛名单。不带参数 = 整份数组（旧前端照旧）；带任意一个参数 = {total, items} 的一页。
+    q 找邮箱 / 昵称 / 账户号，status 是明细里的计分状态。
+    Participants. No parameters: the full array, as older frontends expect. Any parameter:
+    one page as {total, items}. q matches email / nickname / login; status is the scoring
+    status from the details."""
     comp = _get_comp_or_404(db, comp_id)
-    rows = (db.query(CompetitionParticipant, User.email, User.nickname)
-              .join(User, User.id == CompetitionParticipant.user_id)
-              .filter(CompetitionParticipant.competition_id == comp_id)
-              .order_by(CompetitionParticipant.registered_at.asc()).all())
-    details = participant_details(db, comp, [p for p, _e, _n in rows])
-    return [_participant_out(p, email, nickname, details.get(p.id))
-            for p, email, nickname in rows]
+    query = (db.query(CompetitionParticipant, User.email, User.nickname)
+               .join(User, User.id == CompetitionParticipant.user_id)
+               .filter(CompetitionParticipant.competition_id == comp_id))
+    # 报名时间相同时按 id 定序，翻页才不会重复或漏行 / id breaks ties so pages never repeat or skip a row
+    order = (CompetitionParticipant.registered_at.asc(), CompetitionParticipant.id.asc())
+
+    def _out(rows, details):
+        return [_participant_out(p, email, nickname, details.get(p.id))
+                for p, email, nickname in rows]
+
+    if limit is None and offset is None and q is None and status is None:
+        rows = query.order_by(*order).all()
+        return _out(rows, participant_details(db, comp, [r[0] for r in rows]))
+
+    limit, offset, term = limit or PARTICIPANTS_PAGE, offset or 0, (q or "").strip()
+    if term:
+        query = query.filter(or_(*(col.icontains(term, autoescape=True) for col in
+                                   (User.email, User.nickname, CompetitionParticipant.mt5_login))))
+    if status is not None:
+        query = query.filter(CompetitionParticipant.disqualified.is_(status == "disqualified"))
+    if status in (None, "disqualified"):
+        total = query.count()
+        rows = query.order_by(*order).offset(offset).limit(limit).all()
+        details = participant_details(db, comp, [r[0] for r in rows])
+    else:
+        # 其余状态是算出来的，不在库里：先算全部再筛 / other statuses are computed, not stored: compute, then filter
+        rows = query.order_by(*order).all()
+        details = participant_details(db, comp, [r[0] for r in rows])
+        rows = [r for r in rows if details[r[0].id]["status"] == status]
+        total = len(rows)
+        rows = rows[offset:offset + limit]
+    return {"total": total, "items": _out(rows, details)}
 
 
 @admin_router.patch("/{comp_id}/participants/{participant_id}")
@@ -770,7 +827,7 @@ def admin_patch_participant(comp_id: str, participant_id: str,
     db.commit()
     # 取消/恢复资格、隐藏名字都会改公开榜内容：丢掉缓存，下个请求按新数据重建。
     # Disqualifying, requalifying and hiding a name all change the public board.
-    shared_cache.delete(public_cache_key(comp.id))
+    shared_cache.delete(public_cache_key(comp.id), LIST_CACHE_KEY)
     db.refresh(participant)
     email = db.query(User.email).filter(User.id == participant.user_id).scalar()
     return _participant_out(participant, email)
@@ -785,6 +842,7 @@ def admin_refresh_competition(comp_id: str, db: Session = Depends(get_db)):
     ended/settled one's rows must not move, so both return refreshed=false."""
     comp = _get_comp_or_404(db, comp_id)
     refreshed = refresh_comp_board(db, comp, force=True)
+    shared_cache.delete(LIST_CACHE_KEY)
     return {"refreshed": refreshed, "status": comp.status}
 
 
@@ -803,8 +861,10 @@ def admin_settle_competition(comp_id: str,
     integrity gate (flagged top-10 entry -> 400 unless acknowledgeFlags, audited).
     The beta-era `force=true` bypass was removed before launch."""
     comp = _get_comp_or_404(db, comp_id)
-    return settle_competition(db, comp, admin.id,
-                              acknowledge_flags=bool(body and body.acknowledgeFlags))
+    out = settle_competition(db, comp, admin.id,
+                             acknowledge_flags=bool(body and body.acknowledgeFlags))
+    shared_cache.delete(LIST_CACHE_KEY)
+    return out
 
 
 @admin_router.get("/{comp_id}/integrity")

@@ -106,6 +106,37 @@ def get_db():
         db.close()
 
 
+def release_connection(db) -> None:
+    """外部等待（发信、支付商、网关、推送）之前把连接还给连接池；会话之后照常可用，再查会重新取。
+
+    get_db 的会话要到响应**和后台任务**都结束才关，期间只要还开着事务就一直占一条连接
+    （每个 worker 只有 12 条）。只在「没有未提交改动」时调用：该提交的先提交，这里只结束只读
+    事务。已加载的对象保留原值（临时关 expire_on_commit），不会变成游离对象，也不会逐个重查。
+    绝不抛异常：还不掉只是多占一会儿。同步阻塞，异步端点里放线程池调。
+
+    Hand the pooled connection back before an outside wait (mail, payment provider, gateway,
+    push). get_db closes only after the response and its background tasks, so an open
+    transaction pins one of 12 connections per worker until then. Call it only with nothing
+    left to commit; it just ends a read-only transaction. Loaded objects keep their values
+    (expire_on_commit is off for this one commit), stay attached and are not re-read. Never
+    raises. Blocking: use the thread pool from async code."""
+    try:
+        if db.new or db.dirty or db.deleted or not db.in_transaction():
+            return
+        keep = db.expire_on_commit
+        db.expire_on_commit = False
+        try:
+            db.commit()
+        finally:
+            db.expire_on_commit = keep
+    except Exception:  # noqa: BLE001
+        logger.warning("提前归还数据库连接失败 / early connection release failed", exc_info=True)
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            logger.debug("release rollback failed", exc_info=True)
+
+
 def init_db() -> None:
     """创建所有数据表 / Create all tables.
 

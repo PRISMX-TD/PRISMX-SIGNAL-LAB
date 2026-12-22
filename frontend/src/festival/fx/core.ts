@@ -250,7 +250,8 @@ function playIntro() {
   }
   window.addEventListener('pointerdown', skip, true)
   window.addEventListener('keydown', skip, true)
-  introTimer = window.setTimeout(finish, 7000)
+  // 预热期间页面照常能用，多给些时间；还没好就这次不播 / the page is usable while warming, so allow longer; after that, skip this time
+  introTimer = window.setTimeout(finish, d.warm ? 12000 : 7000)
 }
 
 function stopAmb() {

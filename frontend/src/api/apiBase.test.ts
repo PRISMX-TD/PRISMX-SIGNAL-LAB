@@ -225,6 +225,68 @@ describe('apiBase failover', () => {
     expect(fetchMock.mock.calls.length).toBe(calls)
   })
 
+  // 只读请求的两个快档 / the two quick modes used by reads
+  describe('quick modes', () => {
+    beforeEach(() => void vi.useFakeTimers())
+    afterEach(() => void vi.useRealTimers())
+
+    // delays[base] 毫秒后应答；没列出的永远不答 / answers after delays[base] ms; unlisted bases never answer
+    function stubDelays(delays: Record<string, number>) {
+      const mock = vi.fn((url: string, init?: RequestInit) => new Promise<Response>((res, rej) => {
+        const d = delays[url.slice(0, -1)]
+        if (d !== undefined) setTimeout(() => res(new Response('{}', { status: 200 })), d)
+        init?.signal?.addEventListener('abort', () => rej(new Error('aborted')))
+      }))
+      vi.stubGlobal('fetch', mock)
+      return mock
+    }
+
+    it('failed: waits only 0.8s for the main one after a backup answers', async () => {
+      stubStorage()
+      stubDelays({ [THIRD]: 100, [BACKUP]: 500 })
+      const m = await load()
+      void m.reportApiFailure('failed')
+      await vi.advanceTimersByTimeAsync(850)
+      expect(m.API_BASE).toBe(MAIN)
+      await vi.advanceTimersByTimeAsync(100)
+      // 宽限期内答上来的里面仍按优先级取 / priority still decides among those that answered
+      expect(m.API_BASE).toBe(BACKUP)
+    })
+
+    it('default (writes, WebSocket): still waits the full probe timeout for the main one', async () => {
+      stubStorage()
+      stubDelays({ [BACKUP]: 100 })
+      const m = await load()
+      void m.reportApiFailure()
+      await vi.advanceTimersByTimeAsync(5_900)
+      expect(m.API_BASE).toBe(MAIN)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(m.API_BASE).toBe(BACKUP)
+    })
+
+    it('slow: a current base that answers is kept without probing the others', async () => {
+      stubStorage()
+      const mock = stubDelays({ [MAIN]: 450, [BACKUP]: 1 })
+      const m = await load()
+      void m.reportApiFailure('slow')
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(m.API_BASE).toBe(MAIN)
+      expect(mock).toHaveBeenCalledTimes(1)
+    })
+
+    it('slow: a "still working" verdict does not block a real failure reported right after', async () => {
+      stubStorage()
+      stubDelays({ [MAIN]: 10 })
+      const m = await load()
+      void m.reportApiFailure('slow')
+      await vi.advanceTimersByTimeAsync(100)
+      stubFetch([BACKUP])
+      void m.reportApiFailure('failed')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(m.API_BASE).toBe(BACKUP)
+    })
+  })
+
   it('does nothing in dev (no VITE_API_BASE)', async () => {
     vi.stubEnv('VITE_API_BASE', '')
     stubStorage()

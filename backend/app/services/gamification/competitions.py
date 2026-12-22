@@ -166,7 +166,7 @@ def _load_end_account_floating(p) -> float | None:
     return v if v is not None and math.isfinite(v) and v < 0 else None
 
 
-def _end_valuation(db, comp: Competition, p, modes) -> list[tuple]:
+def _end_valuation(db, comp: Competition, p, modes, loaded=None) -> list[tuple]:
     """比赛结束时还没平完的平台单，按结束快照计入：返回 [(开仓时刻, ends_at, 盈亏)]。
 
     盈亏 = 结束前已平掉的部分 + 结束到拍照之间平掉的部分 + 拍照时的浮动盈亏。结束前
@@ -178,6 +178,9 @@ def _end_valuation(db, comp: Competition, p, modes) -> list[tuple]:
     Platform positions still open at the end, valued from the end snapshot:
     realised parts + floating P/L at capture. Closes two holes: holding a loser open
     to keep it off the score, and positions open at the end being dropped forever.
+
+    loaded：批量路径预先读好的 (开仓单, 平仓腿)，见 _load_entry_trades；不传就自己查。
+    loaded: (orders, legs) already read by the batch path; queried here when omitted.
     """
     from app.services.trade_performance import position_id_of
     from .stats import _VOL_EPS, _filled_orders, _legs_by_position
@@ -188,11 +191,16 @@ def _end_valuation(db, comp: Competition, p, modes) -> list[tuple]:
     acct_floating = _load_end_account_floating(p)
     ends_at = _aware(comp.ends_at)
     by_pid = {}
-    for o in _filled_orders(db, p.user_id, logins={p.mt5_login}, modes=modes, before=ends_at):
+    if loaded is None:
+        orders = _filled_orders(db, p.user_id, logins={p.mt5_login}, modes=modes, before=ends_at)
+    else:
+        orders = _opened_before(loaded[0], ends_at)
+    for o in orders:
         pid = position_id_of(o)
         if pid and pid not in by_pid:
             by_pid[pid] = o
-    legs_map = _legs_by_position(db, p.user_id, {(p.mt5_login, pid) for pid in by_pid})
+    legs_map = (_legs_by_position(db, p.user_id, {(p.mt5_login, pid) for pid in by_pid})
+                if loaded is None else loaded[1])
     out = []
     unvalued = []                                   # 没平完、快照里也没有的 / open, not in the snapshot
     for pid, o in by_pid.items():
@@ -342,6 +350,81 @@ def compute_comp_rows(db, comp: Competition) -> list[dict]:
     return rows
 
 
+# IN 列表每批多少个 / how many values go into one IN list
+_IN_CHUNK = 1000
+
+
+def _chunks(items):
+    items = list(items)
+    for i in range(0, len(items), _IN_CHUNK):
+        yield items[i:i + _IN_CHUNK]
+
+
+def _opened_before(orders, end: datetime) -> list:
+    """与 stats._filled_orders(before=end) 同义。/ Same rule as _filled_orders(before=end)."""
+    return [o for o in orders if o.created_at is None or _aware(o.created_at) < end]
+
+
+def _load_entry_trades(db, keys: set, modes, score_from: dict) -> tuple[dict, dict]:
+    """一次读齐多个条目的开仓单与平仓腿：({(uid, login): [单]}, {(uid, login): {(login, 仓位号): [腿]}})。
+
+    过滤条件与 stats._filled_orders / _legs_by_position 逐条相同，只取用得到的列。平仓腿只读
+    score_from（条目 -> 计分起点）里的条目、且开仓不早于起点的仓位：更早开的仓反正会被
+    _opened_since 剔除。开仓单不能按时间截：平台外敞口要认出赛前开的平台单。
+    Orders and closing legs for many entries at once, with the filters of _filled_orders /
+    _legs_by_position and only the needed columns. Legs are read only for entries in
+    score_from and positions opened at or after that start (_opened_since drops the rest).
+    Orders keep no lower bound: the off-platform check must recognise earlier platform orders.
+    """
+    from app.models import ClosedTrade, Order
+    from app.services.order_payload import OPENED_POSITION
+    from app.services.trade_performance import position_id_of
+    from .stats import _finite
+    orders, legs = defaultdict(list), defaultdict(lambda: defaultdict(list))
+    wanted = set()                                  # (uid, login, 仓位号 / position id)
+    for part in _chunks(sorted(keys)):
+        for o in (db.query(Order.user_id, Order.mt5_login, Order.volume, Order.created_at,
+                           Order.mt5_ticket, Order.mt5_position)
+                    .filter(OPENED_POSITION, Order.mt5_ticket.isnot(None),
+                            Order.user_id.in_({k[0] for k in part}),
+                            Order.mt5_login.in_({k[1] for k in part}),
+                            Order.trade_mode.in_(list(modes)))):
+            key = (o.user_id, o.mt5_login)
+            if key not in keys:
+                continue
+            orders[key].append(o)
+            pid, start = position_id_of(o), score_from.get(key)
+            if pid and start is not None and (o.created_at is None or _aware(o.created_at) >= start):
+                wanted.add((*key, pid))
+    for part in _chunks(sorted(wanted)):
+        batch = set(part)
+        for l in (db.query(ClosedTrade.user_id, ClosedTrade.mt5_login, ClosedTrade.position_ticket,
+                           ClosedTrade.close_volume, ClosedTrade.profit, ClosedTrade.closed_at)
+                    .filter(ClosedTrade.verified.is_(True),
+                            ClosedTrade.user_id.in_({k[0] for k in part}),
+                            ClosedTrade.mt5_login.in_({k[1] for k in part}),
+                            ClosedTrade.position_ticket.in_({k[2] for k in part}))):
+            # 用本批的集合判断，跨批撞号的腿才不会读两遍 / check this batch only, so a ticket shared across batches isn't added twice
+            if ((l.user_id, l.mt5_login, l.position_ticket) in batch
+                    and _finite(l.profit) and _finite(l.close_volume)):
+                legs[(l.user_id, l.mt5_login)][(l.mt5_login, l.position_ticket)].append(l)
+    return orders, legs
+
+
+def _resolved_from(orders, legs_map, lower: datetime, end: datetime) -> list[tuple]:
+    """boards._resolved_in_period 的内存版（单个条目）：[(开仓, 最后平仓, 盈亏)]。口径必须与它
+    一致，由 test_comp_participant_details_batch 逐行对照。
+    In-memory twin of boards._resolved_in_period for one entry; the batch test pins them equal."""
+    from app.services.trade_performance import position_id_of
+    from .stats import _resolve
+    out = []
+    for o, profit in _resolve(_opened_before(orders, end), legs_map):
+        last_close = _aware(max(l.closed_at for l in legs_map[(o.mt5_login, position_id_of(o))]))
+        if lower <= last_close < end:
+            out.append((_aware(o.created_at) if o.created_at else None, last_close, profit))
+    return out
+
+
 def participant_details(db, comp: Competition, participants: list) -> dict[str, dict]:
     """管理端参赛名单的逐行明细：participant.id -> {报名时余额、计分起点余额、当前余额 /
     净值、资金进出、计分笔数、实时名次 / 收益、没上榜的原因}。
@@ -351,6 +434,8 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
     Per-row detail for the admin participant table, computed with exactly the
     scoring path's functions and gates, so the stated reason for being off the
     board is the one that actually applies. Read-only.
+
+    单子与平仓腿整批读，查询数不随人数线性增长。/ Trades are read in bulk, not per entry.
 
     status：ranked | disqualified | no_baseline | not_started | capital_out_of_range
             | min_trades | pending（够格了，等下一轮快照）
@@ -376,12 +461,37 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
                                             MT5Account.login.in_(logins))}
     board = {r.mt5_login: r for r in
              db.query(LeaderboardSnapshot).filter(LeaderboardSnapshot.period_key == period_key)}
+    modes = track_modes(comp.track)
+
+    # 每个条目的计分起点（没基线 / 已取消资格的没有）/ scoring start per entry (none without a baseline or when disqualified)
+    lowers: dict[tuple, datetime] = {}
+    for p in participants:
+        b = baselines.get((p.user_id, p.mt5_login))
+        if b is not None and not p.disqualified:
+            lowers[(p.user_id, p.mt5_login)] = max(
+                starts_at, _aware(b.taken_at),
+                *([_aware(p.scoring_from)] if p.scoring_from is not None else []))
+
+    # 起点余额只看「报名 ~ 起点」之间的平仓，按全体的时间窗读
+    # The balance at the start only needs closes between signup and it: read that window
+    started = {k: lo for k, lo in lowers.items() if now >= lo}
     closes = defaultdict(list)                     # (uid, login) -> [(closed_at, profit)]
-    for uid, lg, closed_at, profit in (
-            db.query(ClosedTrade.user_id, ClosedTrade.mt5_login, ClosedTrade.closed_at,
-                     ClosedTrade.profit)
-              .filter(ClosedTrade.user_id.in_(uids), ClosedTrade.mt5_login.in_(logins))):
-        closes[(uid, lg)].append((_aware(closed_at), float(profit or 0.0)))
+    if started:
+        for uid, lg, closed_at, profit in (
+                db.query(ClosedTrade.user_id, ClosedTrade.mt5_login, ClosedTrade.closed_at,
+                         ClosedTrade.profit)
+                  .filter(ClosedTrade.user_id.in_({k[0] for k in started}),
+                          ClosedTrade.mt5_login.in_({k[1] for k in started}),
+                          ClosedTrade.closed_at >= min(_aware(baselines[k].taken_at) for k in started),
+                          ClosedTrade.closed_at < max(started.values()))):
+            closes[(uid, lg)].append((_aware(closed_at), float(profit or 0.0)))
+
+    scoring = lowers if now >= starts_at else {}
+    with_snapshot = {(p.user_id, p.mt5_login) for p in participants
+                     if p.end_positions and (p.user_id, p.mt5_login) in baselines}
+    orders, legs = {}, {}
+    if scoring or with_snapshot:
+        orders, legs = _load_entry_trades(db, set(scoring) | with_snapshot, modes, scoring)
 
     from .boards import capital_at
     out: dict[str, dict] = {}
@@ -399,7 +509,8 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
             # 资金进出（含平台外交易）超过报名本金的 CASHFLOW_FLAG_FRAC：标黄人工复核。
             # Cash flow (incl. off-platform trading) beyond the flag share: review.
             "cashflowFlagged": (_cashflow_flagged(b)
-                                or _offplatform_flagged(b, _offplatform_end_exposure(db, comp, p))),
+                                or _offplatform_flagged(b, _offplatform_end_exposure(
+                                    db, comp, p, orders.get(key, [])))),
             "endCaptured": p.end_positions is not None,
             "sample": None,
             "minTrades": min_trades,
@@ -414,8 +525,7 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
         if b is None:
             d["status"] = "no_baseline"
             continue
-        lower = max(starts_at, _aware(b.taken_at),
-                    *([_aware(p.scoring_from)] if p.scoring_from is not None else []))
+        lower = lowers[key]
         if now >= lower:
             # 计分起点余额 = 那一刻的本金 + 报名到起点之间已平仓的盈亏。
             # Balance at the scoring start = capital then + P/L closed between signup and it.
@@ -424,12 +534,9 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
         if now < starts_at:
             d["status"] = "not_started"
             continue
-        modes = track_modes(comp.track)
+        mine = (orders.get(key, []), legs.get(key, {}))
         resolved = _opened_since(
-            _resolved_in_period(db, p.user_id, {p.mt5_login}, period_key,
-                                {p.mt5_login: lower}, bounds=(starts_at, ends_at),
-                                modes=modes).get(p.mt5_login, [])
-            + _end_valuation(db, comp, p, modes),
+            _resolved_from(*mine, lower, ends_at) + _end_valuation(db, comp, p, modes, mine),
             lower)
         d["sample"] = len(resolved)
         if snap is not None:
@@ -474,7 +581,7 @@ def _cashflow_flagged(b) -> bool:
     return moved >= CASHFLOW_FLAG_FRAC * base
 
 
-def _offplatform_end_exposure(db, comp: Competition, p) -> float:
+def _offplatform_end_exposure(db, comp: Competition, p, orders=None) -> float:
     """结束快照里**不是平台单**的仓位的浮动盈亏绝对值之和。
 
     对账只看期内已实现的余额，而且比赛结束就停；同一账户里开一张与平台单反向的手动单、
@@ -484,16 +591,17 @@ def _offplatform_end_exposure(db, comp: Competition, p) -> float:
     Sum of |floating P/L| over end-snapshot tickets that are not platform positions:
     an opposite manual leg held through ends_at never reaches the reconcile, yet the
     platform leg is scored — the hedge the design names. The end snapshot already
-    lists every open ticket; this picks out the non-platform ones."""
+    lists every open ticket; this picks out the non-platform ones.
+
+    orders：批量路径预先读好的开仓单；不传就自己查。/ orders: preloaded by the batch path."""
     snap = _load_end_positions(p)
     if snap is None or not snap[1]:
         return 0.0
     from app.services.trade_performance import position_id_of
     from .stats import _filled_orders
-    platform = {str(pid) for pid in
-                (position_id_of(o) for o in _filled_orders(db, p.user_id, logins={p.mt5_login},
-                                                           modes=track_modes(comp.track)))
-                if pid}
+    if orders is None:
+        orders = _filled_orders(db, p.user_id, logins={p.mt5_login}, modes=track_modes(comp.track))
+    platform = {str(pid) for pid in (position_id_of(o) for o in orders) if pid}
     return sum(abs(v) for k, v in snap[1].items() if k not in platform)
 
 

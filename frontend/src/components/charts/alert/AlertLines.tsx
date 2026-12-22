@@ -1,12 +1,13 @@
 // 图上的警报线：当前品种的价格类警报画成虚线价格线（生效 = 琥珀色，已停止 = 灰），价格轴左边
 // 各有一个铃铛小把手——上下拖改价位（松手即保存），点一下打开编辑。触发时在触发价闪一条线。
-// 把手位置每帧按价格轴重算（缩放 / 平移 / 自动缩放都没有事件），只改 DOM 的 top，不走 React。
+// 把手位置跟着图表自己的重画走（HandleSync：缩放 / 平移 / 自动缩放 / 改尺寸都会重画，图不动就不跑），
+// 只改 DOM 的 top，不走 React。
 // Alert lines on the chart: the current symbol's price alerts as dashed price lines (active =
 // amber, stopped = grey), each with a small bell handle left of the price axis — drag it to
 // move the level (saved on release), click to edit. A fire flashes a line at the fire price.
-// Handles are re-placed every frame from the price scale (zoom / pan / autoscale fire no
-// events); only their DOM top changes, React is not involved.
-import { useEffect, useMemo, useRef, useState } from 'react'
+// Handles are re-placed inside the chart's own redraw (HandleSync: zoom, pan, autoscale and resize
+// all redraw; a still chart runs nothing); only their DOM top changes, React is not involved.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LineStyle, type IChartApi, type IPriceLine } from 'lightweight-charts'
 import type { ChartAlert } from '../../../api/types'
@@ -14,6 +15,7 @@ import { onChartAlertFired } from '../../../utils/chartAlertEvents'
 import type { MainSeriesApi } from '../useChartEngine'
 import { isChartAlive } from '../chartLifecycle'
 import { updateAlert, useChartAlerts } from './alertStore'
+import { HandleSync } from './handleSync'
 import { defaultMessage, priceLevels, toIn } from './model'
 
 const ACTIVE = '#f5c451'
@@ -99,31 +101,36 @@ export default function AlertLines({ chart, series, symbol, digits, bid, label, 
     }, 300)
   }), [chart, series, symbol, label])
 
-  // ── 把手位置（每帧）/ handle positions (per frame) ──
+  // ── 把手位置 / handle positions ──
   const handlesRef = useRef(new Map<string, HTMLButtonElement>())
-  useEffect(() => {
-    if (items.length === 0) return
-    let raf = 0
-    const tick = () => {
-      raf = requestAnimationFrame(tick)
-      if (!isChartAlive(chart)) return
-      let size: { width: number; height: number }
-      try { size = chart.paneSize(0) } catch { return }
-      const d = dragRef.current
-      for (const it of itemsRef.current) {
-        const el = handlesRef.current.get(it.k)
-        if (!el) continue
-        const y = series.priceToCoordinate(d?.k === it.k ? d.price : it.price)
-        const show = y != null && y >= 0 && y <= size.height
-        const top = show ? `${Math.round(y - 9)}px` : '-100px'
-        const left = `${size.width - 52}px`
-        if (el.style.top !== top) el.style.top = top
-        if (el.style.left !== left) el.style.left = left
-      }
+  const place = useCallback(() => {
+    if (!isChartAlive(chart)) return
+    let size: { width: number; height: number }
+    try { size = chart.paneSize(0) } catch { return }
+    const d = dragRef.current
+    for (const it of itemsRef.current) {
+      const el = handlesRef.current.get(it.k)
+      if (!el) continue
+      const y = series.priceToCoordinate(d?.k === it.k ? d.price : it.price)
+      const show = y != null && y >= 0 && y <= size.height
+      const top = show ? `${Math.round(y - 9)}px` : '-100px'
+      const left = `${size.width - 52}px`
+      if (el.style.top !== top) el.style.top = top
+      if (el.style.left !== left) el.style.left = left
     }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [items.length, chart, series])
+  }, [chart, series])
+  // 警报增减、拖动：DOM 一更新就摆好，不等图表下一次重画 / alerts or drag changed: place right after the DOM update, not at the next redraw
+  useLayoutEffect(place, [place, items, drag])
+  const any = items.length > 0
+  useEffect(() => {
+    if (!any) return
+    const sync = new HandleSync(place)
+    series.attachPrimitive(sync)
+    return () => {
+      if (!isChartAlive(chart)) return
+      try { series.detachPrimitive(sync) } catch { /* 已随 series 删除 / gone with its series */ }
+    }
+  }, [any, chart, series, place])
 
   // ── 拖动 / drag ──
   const g = useRef<{ k: string; id: number; y0: number; moved: boolean } | null>(null)

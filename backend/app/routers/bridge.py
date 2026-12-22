@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
-from app.core.database import SessionLocal, get_db
+from app.core.database import SessionLocal, get_db, release_connection
 from app.core.rate_limit import client_ip_key, hit_limit, limit_exhausted
 from app.core.security import authenticate_api_token, hash_api_token
 from app.models import ClosedTrade, MT5Account, Order, Signal, User
@@ -1823,6 +1823,8 @@ async def bridge_result(
         is_child,
         None if is_child else _result_push_args(order),
     )
+    # 后台推送用自己的会话，请求这条连接先还掉 / the follow-ups use their own session; release this one
+    await run_in_threadpool(release_connection, db)
     return {"ok": True}
 
 
@@ -2457,6 +2459,13 @@ def list_accounts(user: User = Depends(get_current_user), db: Session = Depends(
         .order_by(MT5Account.login.asc())
         .all()
     )
+    return accounts_payload(db, user, rows)
+
+
+def accounts_payload(db: Session, user: User, rows: list[MT5Account]) -> dict:
+    """/bridge/accounts 的响应体；rows 为该用户未删除的账号（按 login 升序）。/bootstrap 传入同一次
+    请求里已查到的行。/ Response body from the user's non-removed rows, ordered by login;
+    /bootstrap passes the rows it already loaded in the same request."""
     # 每个组只查一次（缓存命中时是纯内存读）/ one lookup per group (memory read when cached)
     blocked = {r.mt5_group: blocked_symbols(db, r.mt5_group) for r in rows if r.mt5_group}
     accounts = [

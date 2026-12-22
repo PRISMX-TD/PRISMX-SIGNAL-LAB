@@ -3,6 +3,7 @@
 // Festival effect: midautumn, ported from the design sample; the sample registers through SLFX.register, caught here.
 import type { FxDef } from './core'
 import { pacer } from './pace'
+import { veil, warmUp } from './warm'
 
 const w = window as any
 const prev = w.SLFX
@@ -21,13 +22,16 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   var doc = g.document, P = 'fxmidautumn-';
 
   /* ───────────────────────── 公共 GLSL ───────────────────────── */
+  /* 循环次数都乘 uK（恒为 1）：次数写死的话，Windows 的着色器编译器会把循环全部展开，月面这段第一次要编译十几秒。
+     Every loop count is multiplied by uK (always 1): with constant counts the Windows shader compiler unrolls
+     everything, and the moon shader's first compile takes well over ten seconds. */
   var NOISE = [
     'float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}',
     'vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}',
     'float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);',
     ' return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),',
     '  mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z);}',
-    'float fbm(vec3 p,int oc){float a=.5,s=0.;for(int i=0;i<8;i++){if(i>=oc)break;s+=a*vn(p);p=p*2.07+vec3(3.1,1.7,5.3);a*=.5;}return s;}'
+    'float fbm(vec3 p,int oc){float a=.5,s=0.;for(int i=0;i<oc*uK;i++){s+=a*vn(p);p=p*2.07+vec3(3.1,1.7,5.3);a*=.5;}return s;}'
   ].join('\n');
 
   var VS_QUAD = '#version 300 es\nlayout(location=0) in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
@@ -74,17 +78,15 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     '  vec4(.72,.30,.11,.10),vec4(.62,-.12,.12,.17),vec4(.40,-.27,.08,.08),vec4(-.20,-.38,.18,.15),',
     '  vec4(-.52,-.38,.09,.09),vec4(.02,.24,.07,.06),vec4(-.28,-.05,.14,.12),vec4(.0,.04,.06,.05));',
     ' float T[NB]=float[NB](.20,.23,.18,.22,.22,.24,.14,.16,.15,.19,.20,.21,.19,.23,.24,.22);float tw=0.,ts=0.;\n float wob=fbm(n*3.2,5)-.5;float wob2=fbm(n*11.,4)-.5;float mar=0.;',
-    ' vec2 qw=q+(vec2(fbm(n*2.3+1.,5),fbm(n*2.3+9.,5))-.5)*.30+(vec2(fbm(n*7.+3.,3),fbm(n*7.+13.,3))-.5)*.08;\n for(int i=0;i<NB;i++){vec2 d=(qw-B[i].xy)/B[i].zw;float e=length(d)+wob*.35+wob2*.30+(fbm(n*26.,3)-.5)*.16;float w=smoothstep(1.0,.84,e)*(.82+.18*smoothstep(.84,.4,e));mar=max(mar,w);tw+=w;ts+=w*T[i];}',
+    ' vec2 qw=q+(vec2(fbm(n*2.3+1.,5),fbm(n*2.3+9.,5))-.5)*.30+(vec2(fbm(n*7.+3.,3),fbm(n*7.+13.,3))-.5)*.08;\n for(int i=0;i<NB*uK;i++){vec2 d=(qw-B[i].xy)/B[i].zw;float e=length(d)+wob*.35+wob2*.30+(fbm(n*26.,3)-.5)*.16;float w=smoothstep(1.0,.84,e)*(.82+.18*smoothstep(.84,.4,e));mar=max(mar,w);tw+=w;ts+=w*T[i];}',
     ' float hi=.66+(fbm(n*3.5,6)-.5)*.95+(fbm(n*13.+4.,4)-.5)*.38+(fbm(n*40.,3)-.5)*.14;float ma=ts/max(tw,1e-3)*.92+(fbm(n*7.+7.,5)-.5)*.34+(fbm(n*26.,3)-.5)*.06;',
     ' float alb=mix(hi,ma,mar*.93);float hgt=(fbm(n*12.,6)-.5)*.018*(1.-.7*mar);',
     ' vec2 c;float cm=1.-.62*mar;',
-    ' c=crat(n,4.,.32,1.);hgt+=c.x*cm;alb+=c.y*cm;',
-    ' c=crat(n,9.,.36,2.);hgt+=c.x*cm;alb+=c.y*cm;',
-    ' c=crat(n,20.,.30,3.);hgt+=c.x*cm;alb+=c.y*cm*.8;',
-    ' c=crat(n,44.,.26,4.);hgt+=c.x*cm;alb+=c.y*cm*.6;',
-    ' c=crat(n,95.,.3,5.);hgt+=c.x*(cm*.8+.2);alb+=c.y*.4;',
-    ' float ry=rays(n,vec2(-.13,-.72),.028,.55,1.)*1.0+rays(n,vec2(-.33,.18),.032,.22,2.)*.8+rays(n,vec2(-.62,.14),.018,.14,3.)*.7',
-    '  +rays(n,vec2(-.73,.40),.013,.06,4.)*1.0+rays(n,vec2(.66,.27),.012,.10,5.)*.6+rays(n,vec2(.05,-.42),.014,.09,6.)*.5;',
+    ' const vec4 CR[5]=vec4[5](vec4(4.,.32,1.,1.),vec4(9.,.36,2.,1.),vec4(20.,.30,3.,.8),vec4(44.,.26,4.,.6),vec4(95.,.3,5.,.4));',
+    ' for(int i=0;i<5*uK;i++){c=crat(n,CR[i].x,CR[i].y,CR[i].z);hgt+=c.x*(i==4?cm*.8+.2:cm);alb+=c.y*(i==4?1.:cm)*CR[i].w;}',
+    ' const vec4 RA[6]=vec4[6](vec4(-.13,-.72,.028,.55),vec4(-.33,.18,.032,.22),vec4(-.62,.14,.018,.14),vec4(-.73,.40,.013,.06),vec4(.66,.27,.012,.10),vec4(.05,-.42,.014,.09));',
+    ' const float RW[6]=float[6](1.,.8,.7,1.,.6,.5);float ry=0.;',
+    ' for(int i=0;i<6*uK;i++)ry+=rays(n,RA[i].xy,RA[i].z,RA[i].w,float(i+1))*RW[i];',
     ' alb+=ry*.34;',
     ' float rb=smoothstep(.02,-.02,rabbit(q));',
     ' o=vec4(clamp(alb,0.,1.),clamp(hgt*4.+.5,0.,1.),rb,1.);}'
@@ -135,7 +137,11 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     gl.viewport(0, 0, n, n); gl.disable(gl.BLEND);
     gl.useProgram(prog); gl.uniform1f(prog.u.uN, n); if (prog.u.uK) gl.uniform1i(prog.u.uK, 1);
     gl.bindVertexArray(q.vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    var px = null;
+    var px = null, pbo = null;
+    if (wrap === 'pbo') { /* 像素先放在显卡那边，画完了再取，不卡页面 / leave the pixels on the GPU, collect them once drawn */
+      pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, n * n * 4, gl.STREAM_READ);
+      gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    }
     if (wrap === 'read') { px = new Uint8Array(n * n * 4); gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -145,7 +151,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var w = wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
     gl.bindVertexArray(null); gl.deleteVertexArray(q.vao); gl.deleteBuffer(q.buf); gl.deleteProgram(prog);
-    return { tex: tex, px: px };
+    return { tex: tex, px: px, pbo: pbo };
   }
   function loseGL(gl) { try { var x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) {} }
 
@@ -269,9 +275,10 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   var C = '.' + P;
   var CSS = [
     /* 进场：开场期间藏着，开场亮起后依次浮现 */
-    C + 'pc{position:absolute!important;pointer-events:none!important;opacity:0;transform:translateY(-4px) scale(.94);transition:opacity .8s cubic-bezier(.3,.7,.4,1) var(--d,0ms),transform 1s cubic-bezier(.2,.9,.25,1) var(--d,0ms)}',
+    C + 'pc{position:absolute!important;pointer-events:none!important;opacity:.001;transform:translateY(-4px) scale(.94);transition:opacity .8s cubic-bezier(.3,.7,.4,1) var(--d,0ms),transform 1s cubic-bezier(.2,.9,.25,1) var(--d,0ms)}',
     'html.' + P + 'show ' + C + 'pc{opacity:1;transform:none}',
-    'html.' + P + 'await ' + C + 'logo{opacity:0!important}',
+    'html.' + P + 'await ' + C + 'logo{opacity:.001!important}', /* 不用 0：先在底下画好 / not 0, so it is already painted when revealed */
+    'html.fx-intro-on ' + C + 'pc *{animation-play-state:paused!important}',
     C + 'layer{left:0;top:0;width:0;height:0;overflow:visible;z-index:2}',
     C + 'layer > span{position:absolute;pointer-events:none;display:block}',
     C + 'layer svg,' + C + 'pc svg{display:block;width:100%;height:100%;overflow:visible}',
@@ -943,7 +950,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var raf = 0, timers = [], dead = false, root = doc.documentElement;
     function bail() { var t = setTimeout(ctx.done, 300); return function () { clearTimeout(t); }; }
     if (!gl) return bail();
-    var prMain, prPt, prCl, prMoon, q, mapT, clT, txT, vao, buf, text, ready = false;
+    var prMain, prPt, prCl, prMoon, q, mapT, clT, txT, vao, buf, text, ready = false, pbo = null;
     var KPC = gl.getExtension('KHR_parallel_shader_compile');
     try {
       prMain = mkProg(gl, VS_QUAD, FS_MAIN, true);
@@ -952,6 +959,13 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       if (!MAP) prMoon = mkProg(gl, VS_QUAD, FS_MOONMAP, true);
     } catch (e) { loseGL(gl); return bail(); }
     busy = true;
+    /* 取回月面像素；预热没走到这一步也没关系，moonMap() 会自己再烘一次 / collect the moon pixels; moonMap() bakes its own if this never runs */
+    function takeMap() {
+      if (!pbo) return;
+      var d = new Uint8Array(pbo.n * pbo.n * 4);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.deleteBuffer(pbo.b); MAP = { n: pbo.n, d: d }; pbo = null;
+    }
     /* 着色器并行编译完再烘焙贴图、开始计时（不卡主线程） */
     function setup() {
       finProg(gl, prMain); finProg(gl, prPt);
@@ -963,8 +977,8 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       } else {
-        var n = phone ? 512 : 768, r = bakeTex(gl, prMoon, n, 'read');
-        mapT = r.tex; MAP = { n: n, d: r.px }; prMoon = null;
+        var n = phone ? 512 : 768, r = bakeTex(gl, prMoon, n, 'pbo');
+        mapT = r.tex; pbo = { b: r.pbo, n: n }; prMoon = null;
       }
       clT = bakeTex(gl, prCl, 512, 'repeat').tex; prCl = null;
       text = textCanvas(W, dpr, phone, ctx.text && ctx.text.title || '月圆人团圆', ctx.text && ctx.text.sub || '中秋快乐');
@@ -1011,6 +1025,10 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var arrived = false, revealed = false;
 
     var t = 0, last = performance.now();
+    /* 预热：画布先藏着，反复画 3.0 秒那一帧（月、兔、字、花瓣都在），稳了把时间拨回 0 开演（见 warm.ts）
+       Warm-up: with the canvas hidden, paint the 3.0 s frame (moon, rabbit, text, petals), then rewind and start */
+    var warmed = false, unveil = veil(canvas);
+    var warm = warmUp(gl, function () { t = 3; paint(0); t = 0; }, takeMap);
     function frame(now) {
       raf = requestAnimationFrame(frame);
       if (!ready) {
@@ -1018,9 +1036,16 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         try { setup(); } catch (e) { if (g.console) console.warn('[fx-midautumn]', e); stopAll(true); ctx.done(); return; }
         ready = true; last = now; return;
       }
+      if (!warmed) {
+        if (!warm(now)) return;
+        warmed = true; last = now; paint(0); unveil(); if (ctx.ready) ctx.ready(); return;
+      }
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (doc.hidden) return;
       t += dt;
+      paint(dt);
+    }
+    function paint(dt) {
       /* 时间线 */
       var rise = ease.out3(seg(t, 0.0, 2.7));
       var zoom = 1 + 0.085 * ease.io(seg(t, 0, END));
@@ -1124,7 +1149,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       }
       /* 还在后台编译时立刻删会卡住主线程：等编译完再清理 */
       var tries = 0;
-      (function wait() { if (ready || compiled() || ++tries > 40) setTimeout(clean, lose ? 0 : 1000); else setTimeout(wait, 100); })();
+      (function wait() { if (ready || compiled() || ++tries > 300) setTimeout(clean, lose ? 0 : 1000); else setTimeout(wait, 100); })();
     }
     raf = requestAnimationFrame(function (n0) { last = n0; frame(n0); });
     return function () { stopAll(true); };
@@ -1228,7 +1253,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     return function () { dead = true; pace.stop(); stopIdle(); };
   }
 
-  g.SLFX.register('midautumn', { name: '中秋', intro: intro, ambient: ambient, decor: decor });
+  g.SLFX.register('midautumn', { name: '中秋', warm: true, intro: intro, ambient: ambient, decor: decor });
 })(window);
 
 
