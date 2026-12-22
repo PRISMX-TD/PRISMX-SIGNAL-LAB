@@ -143,3 +143,14 @@ body {
   .skeleton::after { animation: none !important; }
   .content-fade { animation: none !important; }
 }
+
+/* 切页更连贯（2026-12-22）：点下去旧页面先淡一点（不等新页面），新页面出来时从 0.5 淡入。
+   顶栏 / 底栏不重画，只有内容区变化。关掉动效（html.lq-calm）时都不播。
+   Smoother page switches: the old page dims on tap, the new one fades in from 0.5;
+   the header and tab bar never redraw. Skipped when motion is off. */
+#main-content > * > * { transition: opacity 0.16s var(--ease-out); }
+#main-content[data-nav-pending] > * > * { opacity: 0.5; transition-delay: 0.04s; }
+@keyframes page-swap { from { opacity: 0.5; } }
+.page-swap { animation: page-swap 0.2s var(--ease-out) backwards; }
+html.lq-calm .page-swap { animation: none; }
+html.lq-calm #main-content > * > * { transition: none; }

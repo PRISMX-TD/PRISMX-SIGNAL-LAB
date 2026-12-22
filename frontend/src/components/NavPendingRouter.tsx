@@ -24,9 +24,15 @@ import { useDelayedFlag } from '../utils/useDelayedFlag'
 // semantics — we just keep isPending and draw a top bar from it.
 
 const NavPendingContext = createContext(false)
+// 点下去那一刻就要去的地址（不进 transition）：导航高亮立刻跟过去，不等新页面渲染完
+// The path a navigation is heading to, set outside the transition so nav highlights move at once
+const NavTargetContext = createContext<string>(typeof window === 'undefined' ? '/' : window.location.pathname)
 
 export function useNavPending(): boolean {
   return useContext(NavPendingContext)
+}
+export function useNavTarget(): string {
+  return useContext(NavTargetContext)
 }
 
 export function NavPendingRouter({ children }: { children: ReactNode }) {
@@ -35,11 +41,16 @@ export function NavPendingRouter({ children }: { children: ReactNode }) {
   const history = historyRef.current
   const [state, setState] = useState({ action: history.action, location: history.location })
   const [isPending, startTransition] = useTransition()
+  const [target, setTarget] = useState(history.location.pathname)
   useLayoutEffect(
-    () => history.listen(({ action, location }) => startTransition(() => setState({ action, location }))),
+    () => history.listen(({ action, location }) => {
+      setTarget(location.pathname)
+      startTransition(() => setState({ action, location }))
+    }),
     [history],
   )
   return (
+    <NavTargetContext.Provider value={target}>
     <NavPendingContext.Provider value={isPending}>
       {/* v7_relativeSplatPath：见 App.tsx 原注释，唯一的 splat 是 path="*" 跳绝对路径，行为不变。
           v7_relativeSplatPath: the only splat route navigates to an absolute path; no change. */}
@@ -52,6 +63,7 @@ export function NavPendingRouter({ children }: { children: ReactNode }) {
         {children}
       </Router>
     </NavPendingContext.Provider>
+    </NavTargetContext.Provider>
   )
 }
 

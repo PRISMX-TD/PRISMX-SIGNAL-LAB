@@ -10,6 +10,7 @@ import { getSharedNotifPrefs } from '../utils/notifPrefsShared'
 import { ensurePushSubscription, pushSupported, reportSubscription } from '../utils/push'
 import { recordDiag } from '../utils/pushDiag'
 import Logo from './Logo'
+import { useNavPending, useNavTarget } from './NavPendingRouter'
 import FestivalFx from '../festival/FestivalFx'
 import SocialLinks from './SocialLinks'
 import PlanExpiryBanner from './PlanExpiryBanner'
@@ -46,15 +47,19 @@ import SymbolSearch from './dash2/SymbolSearch'
 // fronts three routes (achievements / leaderboard / competitions) and must
 // light up on any of them.
 function NavItem({ to, label, match }: { to: string; label: string; match?: string[] }) {
-  const { pathname } = useLocation()
-  const matched = !!match?.some((p) => pathname === p || pathname.startsWith(p + '/'))
+  // 按「要去的地址」点亮，点下去胶囊立刻过去，不等新页面渲染完（切页不再像卡了一下）
+  // Lit from the navigation target, so the thumb moves on tap instead of after the new page renders
+  const pathname = useNavTarget()
+  const on = pathname === to || (to !== '/app' && pathname.startsWith(to + '/'))
+    || !!match?.some((p) => pathname === p || pathname.startsWith(p + '/'))
   return (
     <NavLink
       to={to}
       end={to === '/app'}
       // 2.0：选中项是导航胶囊里一颗浅色玻璃块（.v2-nav a.on，见 v2-shell.css），不再画下划线。
       // 2.0: the current item is a light glass thumb inside the nav capsule (.v2-nav a.on).
-      className={({ isActive }) => (isActive || matched ? 'on' : '')}
+      className={on ? 'on' : ''}
+      aria-current={on ? 'page' : undefined}
     >
       {label}
     </NavLink>
@@ -72,11 +77,15 @@ const INSTANT_ROUTES = ['/app', '/charts', '/dashboard', '/orders', ...ARENA_PAT
 
 // 底部 Tab 项 / bottom tab item
 function TabItem({ to, icon, label }: { to: string; icon: string; label: string }) {
+  const pathname = useNavTarget()
+  const on = pathname === to || pathname.startsWith(to + '/')
   return (
     <NavLink
       to={to}
       // 不带 end：/app/strategy/:id 也点亮「信号」/ no end: strategy detail lights Signals too
-      className={({ isActive }) => `lg-tab ${isActive ? 'on' : ''}`}
+      // 按要去的地址点亮（同上）/ lit from the navigation target (as above)
+      className={`lg-tab ${on ? 'on' : ''}`}
+      aria-current={on ? 'page' : undefined}
     >
       <span className="lg-ico">
         <ShellIc n={icon} />
@@ -177,6 +186,8 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  // 切页还没完成时旧内容先淡一点，点了立刻有反应 / dim the old page while a navigation is in flight
+  const navPending = useNavPending()
   // 移动端登出容易误触（图标按钮/滑动面板里的整宽按钮），加一步确认；
   // 桌面端文字按钮误触概率低，不加这道确认以免多余打扰。
   // Mobile logout is easy to fat-finger (an icon-only button / a full-width
@@ -792,6 +803,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
           id="main-content"
           ref={mainRef}
           tabIndex={-1}
+          data-nav-pending={navPending ? '' : undefined}
           className={`w-full flex-1 ${
             isTerminal
               ? 'p-0'
@@ -843,7 +855,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
                 remount it, refetch identity and replay the fade. */}
             <div
               key={isSupportDesk ? '/support-desk' : isAdminConsole ? '/admin' : location.pathname}
-              className={INSTANT_ROUTES.includes(location.pathname) ? undefined : 'page-enter'}
+              className={INSTANT_ROUTES.includes(location.pathname) ? 'page-swap' : 'page-enter'}
             >
               <Outlet />
             </div>
