@@ -87,12 +87,15 @@ export default function DashboardPage() {
     : (focusEntries.find((e) => e.signal)?.symbol ?? railSymbols[0] ?? activeSymbols[0] ?? null)
   const entry = focus ? focusEntries.find((e) => e.symbol === focus) : undefined
   const signal = (entry?.signal ?? null) as DisplaySignal | null
-  const step = useCallback((d: number) => {
+  // 往前 / 往后一个是谁（只有一个品种时没有）/ who is one step back or forward (none with a single symbol)
+  const stepSym = useCallback((d: number): string | null => {
     const list = railSymbols.length ? railSymbols : activeSymbols
-    if (!list.length) return
+    if (!list.length) return null
     const i = focus ? list.indexOf(focus) : -1
-    setPicked(list[((i < 0 ? 0 : i + d) + list.length) % list.length])
-  }, [railSymbols, activeSymbols, focus, setPicked])
+    const s = list[((i < 0 ? 0 : i + d) + list.length) % list.length]
+    return s === focus ? null : s
+  }, [railSymbols, activeSymbols, focus])
+  const step = useCallback((d: number) => { const s = stepSym(d); if (s) setPicked(s) }, [stepSym, setPicked])
   // 最紧急的那条信号：焦点品种没有信号时，主卡里给一个「去看 XX 的信号」
   // The most urgent signal, offered when the focus symbol has none
   const urgentSig = useMemo(() => {
@@ -195,6 +198,8 @@ export default function DashboardPage() {
               onRange={(r) => setPref('dash', 'range', r)}
               onPrev={() => step(-1)}
               onNext={() => step(1)}
+              prevSym={stepSym(-1)}
+              nextSym={stepSym(1)}
               signal={signal}
               trend={trends[focus]}
               tech={tech}

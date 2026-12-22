@@ -35,7 +35,7 @@ function FlashPx({ text, sym }: { text: string; sym: string }) {
   return <span ref={ref} className="dsh-fx-px num">{text}</span>
 }
 
-function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext, signal, picker, why }: {
+function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext, prevSym, nextSym, signal, picker, why }: {
   symbol: string
   // 左上角的品种选择（仪表盘传 FocusPicker）/ the symbol picker at the top left
   picker: ReactNode
@@ -46,6 +46,9 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
   onRange: (r: RangeKey) => void
   onPrev: () => void
   onNext: () => void
+  // 左右滑时卡边那颗胶囊上写的品种；只有一个品种时没有 / named on the swipe pills; absent with a single symbol
+  prevSym?: string | null
+  nextSym?: string | null
   signal: DisplaySignal | null
   why?: ReactNode
 }) {
@@ -68,6 +71,9 @@ function ChartTile({ symbol, quote, refs, series, range, onRange, onPrev, onNext
   return (
     <div ref={swipeRef} className="dsh-tile dsh-hero-chart" {...swipe}>
       {picker}
+      {/* 手机上左右滑时从卡边滑出来的「要切到谁」（useFocusSwipe 控制）/ the swipe pills, driven by useFocusSwipe */}
+      {prevSym && <span className="dsh-fx-peek" data-dir="prev" aria-hidden="true"><Ic n="left" /><b>{displaySymbol(prevSym)}</b></span>}
+      {nextSym && <span className="dsh-fx-peek" data-dir="next" aria-hidden="true"><b>{displaySymbol(nextSym)}</b><Ic n="right" /></span>}
       <div className="dsh-seg" role="group" aria-label={t('dash2.hero.range')}>
         {(Object.keys(RANGES) as RangeKey[]).map((r) => (
           <button key={r} type="button" aria-pressed={r === range} onClick={() => onRange(r)}>{r}</button>
@@ -371,6 +377,8 @@ export default function FocusHero(props: {
   onRange: (r: RangeKey) => void
   onPrev: () => void
   onNext: () => void
+  prevSym?: string | null
+  nextSym?: string | null
   signal: DisplaySignal | null
   trend: Trend | undefined
   tech: TechSummary | null
