@@ -13,7 +13,7 @@ beforeEach(async () => {
   vi.resetModules()
   css.load.mockReset()
   reload.mockReset()
-  vi.stubGlobal('location', { reload })
+  vi.stubGlobal('location', { reload, hostname: 'localhost' }) // 设了 VITE_API_BASE（Vercel）时 apiBase 一加载就读域名 / read at import when VITE_API_BASE is set
   loader = await import('./proLoader')
   return () => { vi.useRealTimers(); vi.unstubAllGlobals() }
 })
