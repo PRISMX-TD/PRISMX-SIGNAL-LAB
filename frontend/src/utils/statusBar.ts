@@ -11,7 +11,21 @@ interface StatusBarPlugin { hide: () => Promise<void>; show: () => Promise<void>
 
 export const REHIDE_MS = 3000
 
-const plugin = () => (window as unknown as { Capacitor?: { Plugins?: { StatusBar?: StatusBarPlugin } } }).Capacitor?.Plugins?.StatusBar
+interface CapacitorBridge {
+  Plugins?: { StatusBar?: StatusBarPlugin }
+  nativePromise?: (plugin: string, method: string, options?: unknown) => Promise<void>
+}
+
+// 先用现成的插件对象；没注入上就走原生桥的底层通道（与打包工具的 getPlugin 同一套做法）
+// Use the ready-made plugin object; where it was not injected, call through the bridge (same as the packer's getPlugin)
+function plugin(): StatusBarPlugin | null {
+  const cap = (window as unknown as { Capacitor?: CapacitorBridge }).Capacitor
+  if (!cap) return null
+  if (cap.Plugins?.StatusBar) return cap.Plugins.StatusBar
+  if (typeof cap.nativePromise !== 'function') return null
+  const call = (method: string) => () => cap.nativePromise!('StatusBar', method, {})
+  return { hide: call('hide'), show: call('show') }
+}
 
 export function setStatusBar(visible: boolean): boolean {
   try {

@@ -14,6 +14,14 @@ describe('setStatusBar', () => {
     expect(setStatusBar(true)).toBe(true)
     expect(bar.show).toHaveBeenCalledTimes(1)
   })
+  it('插件对象没注入上：走原生桥 / no injected object: goes through the bridge', () => {
+    const nativePromise = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('window', { Capacitor: { Plugins: {}, nativePromise } })
+    expect(setStatusBar(false)).toBe(true)
+    expect(nativePromise).toHaveBeenCalledWith('StatusBar', 'hide', {})
+    expect(setStatusBar(true)).toBe(true)
+    expect(nativePromise).toHaveBeenLastCalledWith('StatusBar', 'show', {})
+  })
   it('网页里没有插件：什么都不做 / on the web there is no plugin and nothing happens', () => {
     vi.stubGlobal('window', {})
     expect(setStatusBar(false)).toBe(false)
