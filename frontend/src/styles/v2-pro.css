@@ -31,7 +31,12 @@ html.is-pro .pt-island-wrap {
   font-feature-settings: normal;
   font-variant-numeric: tabular-nums;
 }
-.term-shell.pt { background: var(--tile); font-size: 13px; color: var(--ink); }
+/* 专业版盖住全站顶栏，外壳自己避开手机状态栏（横屏时是刘海那一侧）。写在外壳上，手机、平板两种顶栏都管到；
+   以前写在 .pt-top--m 上，被 2.0 顶栏的 padding 盖掉，App 里顶栏按钮压在时间和信号下面（2026-12-23）。
+   The pro terminal covers the site header, so the shell itself clears the status bar (and the notch side in
+   landscape). On the shell it serves both the phone and the tablet bar; it used to sit on .pt-top--m, where the
+   2.0 bar's padding overrode it and the App's clock and signal icons lay over the buttons. */
+.term-shell.pt { background: var(--tile); font-size: 13px; color: var(--ink); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
 .term-shell.pt .num, .term-shell.pt .font-mono, html.is-pro .chart-pop .num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .term-shell.pt button { cursor: pointer; }
 .term-shell.pt .term-center, .term-shell.pt .term-cv, .term-shell.pt .term-rail, .term-shell.pt .pt-panel { background: var(--tile); }
@@ -98,6 +103,10 @@ html.is-pro .pt-island-wrap {
 /* ───────── 左画线栏 52 / left draw rail ───────── */
 .term-shell.pt .term-cv { container-type: size; }
 .term-shell.pt .term-rail.ptr.ptr-pro { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 52px; padding: 5px 0; border-right: 1px solid var(--line); background: var(--tile); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+/* 手机全屏时这条栏挂在图表里、浮在左边（v2-charts.css）；上一条权重更高，会让它占位置，把图表整个顶出屏幕（2026-12-23）
+   In phone fullscreen the rail sits inside the chart and floats on its left (v2-charts.css); the rule above outranks
+   that and put it back in flow, pushing the whole chart off screen */
+.term-shell.pt .chart-fullscreen-container > .term-rail.ptr.ptr-pro { position: absolute; gap: 2px; width: 46px; border: 0; background: none; }
 .term-shell.pt .ptr-pro::-webkit-scrollbar { display: none; }
 .ptr-c { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; width: 42px; padding: 2px 0; border-radius: 15px; background: rgba(255, 255, 255, 0.07); }
 .ptr-c.lq { background: transparent; }
@@ -382,7 +391,7 @@ html.is-pro .pt-cmd-tx small { font: 400 11px var(--font-sans); color: rgba(255,
   .term-shell.pt .term-status { left: 10px; right: 76px; top: 6px; font-size: 11px; }
   .term-shell.pt .term-status-ttl { display: none; }
   /* 底栏：四颗标签一条玻璃，右边一颗紫色的下单钮 / bottom: four tabs on one glass bar, a violet order button on the right */
-  .term-shell.pt .pt-tabbar.dsh-pt-tabs { position: fixed; left: 12px; right: 84px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; height: 62px; margin: 0; padding: 0 6px; border: 0; border-radius: 31px; background: rgba(30, 30, 36, 0.6); --lq-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3); }
+  .term-shell.pt .pt-tabbar.dsh-pt-tabs { position: fixed; left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(84px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; height: 62px; margin: 0; padding: 0 6px; border: 0; border-radius: 31px; background: rgba(30, 30, 36, 0.6); --lq-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3); }
   .term-shell.pt .pt-tabbar.dsh-pt-tabs.lq { background: transparent; }
   .dsh-pt-tabs .pt-tab { position: relative; flex: 1 1 0; min-width: 0; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; border-radius: 25px; background: none; font: 400 11px var(--font-sans); color: rgba(255, 255, 255, 0.82); }
   .dsh-pt-tabs .pt-tab:active, .dsh-pt-tabs .pt-tab.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
@@ -390,7 +399,7 @@ html.is-pro .pt-cmd-tx small { font: 400 11px var(--font-sans); color: rgba(255,
   .dsh-pt-tabs .pt-tab-ic svg { width: 22px; height: 22px; }
   .dsh-pt-tabs .pt-tab-lb { font: 400 11px/1.2 var(--font-sans); }
   .dsh-pt-tabs .pt-tab-badge { position: absolute; left: calc(50% + 4px); right: auto; top: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; display: grid; place-items: center; background: #4a4a55; font: 500 10px/1 var(--font-sans); color: #fff; box-shadow: none; }
-  .dsh-pt-go { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; border: 0; border-radius: 50%; background: #5a22ee; font: 500 15px var(--font-sans); color: #fff; }
+  .dsh-pt-go { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; border: 0; border-radius: 50%; background: #5a22ee; font: 500 15px var(--font-sans); color: #fff; }
   .dsh-pt-go.lq { background: transparent; }
   .term-shell.pt .pt-drawbar { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 }

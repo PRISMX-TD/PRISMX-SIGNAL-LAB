@@ -1103,7 +1103,7 @@ svg.pt-ava { display: block; border-radius: 0; }
   flex-shrink: 0;
   gap: 0;
   height: auto;
-  padding: env(safe-area-inset-top, 0px) 0 0;
+  padding: 0;   /* 状态栏由外壳避开，见 v2-pro.css / the shell clears the status bar */
 }
 .pt-top-row { display: flex; align-items: center; gap: 4px; min-width: 0; height: 52px; padding: 0 8px; }
 .pt-top-row--tools { height: 42px; padding: 0 8px 6px; }
