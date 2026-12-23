@@ -18,10 +18,12 @@
 // so the variables change nothing and the keyboard is never subtracted twice.
 // Mutates style directly instead of setState: resize fires every frame during the
 // keyboard animation and re-rendering the whole sheet for it isn't worth it.
-import { useEffect, type RefObject } from 'react'
+import { useLayoutEffect, type RefObject } from 'react'
 
 export function useVisualViewportVars(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
+  // 画出第一帧之前就写好：晚一拍的话弹窗先按 100vh 量一次高度，下一帧又改一次
+  // Set before the first paint: a beat later and the popup is measured against 100vh first, then resized on the next frame
+  useLayoutEffect(() => {
     const el = ref.current
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
     if (!el || !vv) return

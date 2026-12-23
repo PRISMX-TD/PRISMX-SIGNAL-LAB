@@ -29,7 +29,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 import { planFlight, sampleFlight, flightLength } from './flight';
 import { createMapCache } from './mapCache';
-import { mixTint } from './tint';
+import { dilute, mixTint } from './tint';
 (function (g) {
   'use strict';
   var doc = document, root = doc.documentElement;
@@ -277,6 +277,42 @@ import { mixTint } from './tint';
     n.setAttribute('x', x.toFixed(2)); n.setAttribute('y', y.toFixed(2));
     n.setAttribute('width', Math.max(0.01, w).toFixed(2)); n.setAttribute('height', Math.max(0.01, h).toFixed(2));
   }
+  /* ───────── 弹窗的亮边 ─────────
+     弹窗长大、缩回时每一帧大小都不一样，亮边得跟着重画。样式表里的画法（整块铺三层渐变，用遮罩抠掉中间，再加三层内阴影）画一次没什么，
+     放在弹窗上就是每一帧把整块弹窗大小的画面来回算好几遍：按手机的像素密度量，光这一圈就把展开从六十帧压到三十帧。
+     这里换成几圈描边，只碰边上那几个像素；颜色、粗细、亮点的位置都照原来那几层算，停下来看不出差别
+     The popup's rim. A popup changes size on every frame, so its rim repaints on every frame. The stylesheet's recipe (three full-size
+     gradients, a mask that cuts out the middle, three inset shadows) is fine once, but here it re-shaded the whole popup several times a
+     frame: at a phone's pixel density that alone took the opening from 60 fps to 30. These are strokes that touch only the edge pixels,
+     with colours, widths and glint positions worked out from the same layers */
+  var RIM = [['g1', 12], ['g2', 8], ['g3', 5], ['g4', 2.5], ['hi', 1], ['r0', 1.2], ['r2', 1.2], ['r1', 1.2]], rimN = 0;
+  function rimOf(st) {
+    var id = 'lq-rim-' + (++rimN), s = sv('svg', { 'class': 'lq-rim', 'aria-hidden': 'true' }), d = sv('defs', null, s), R = { el: [], svg: s };
+    function glint(k, cls) { var e = sv('radialGradient', { id: id + k, cx: 0, cy: 0, r: 1 }, d); sv('stop', { offset: 0, 'class': cls }, e); sv('stop', { offset: 0.7, 'class': 's0' }, e); return e; }
+    R.a = glint('a', 's1'); R.b = glint('b', 's2');
+    R.h = sv('linearGradient', { id: id + 'h', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 0 }, d);
+    R.hs = [0.095, 0.0125, 0.0125, 0.035].map(function (o, i) { return sv('stop', { offset: i > 1 ? 1 : 0, 'stop-color': '#fff', 'stop-opacity': o }, R.h); });
+    RIM.forEach(function (x) {
+      var n = sv('rect', { 'class': x[0] }, s), u = { hi: 'h', r1: 'a', r2: 'b' }[x[0]];
+      if (u) n.setAttribute('stroke', 'url(#' + id + u + ')');
+      R.el.push(n);
+    });
+    st.spec.classList.add('is-rim'); st.spec.appendChild(s); st.rim = R;
+    rimLight(st, 0);
+  }
+  function rimLight(st, v) {
+    var x = v / 100;
+    st.rim.a.setAttribute('gradientTransform', 'translate(' + (0.24 + x).toFixed(4) + ' 0) scale(.62 1.5)');
+    st.rim.b.setAttribute('gradientTransform', 'translate(' + (0.76 - x).toFixed(4) + ' 1) scale(.54 1.5)');
+  }
+  /* 位置和粗细都对齐到屏幕的实际像素（浏览器画方框时也是这样对齐的），不然边会虚 / snapped to device pixels, as the browser snaps boxes, or the edge blurs */
+  function rimTo(st, l, t, w, h, r) {
+    var R = st.rim, d = g.devicePixelRatio || 1, i, e, n;
+    w = (Math.round((l + w) * d) - Math.round(l * d)) / d; h = (Math.round((t + h) * d) - Math.round(t * d)) / d; r = Math.min(r, w / 2, h / 2);
+    if (R.d !== d) { R.d = d; R.w = RIM.map(function (x) { return x[1] === 1.2 ? Math.max(1, Math.round(1.2 * d)) / d : x[1]; }); R.el.forEach(function (n, k) { n.setAttribute('stroke-width', R.w[k].toFixed(3)); }); }
+    for (i = 0; i < RIM.length; i++) { e = R.w[i]; n = R.el[i]; n.setAttribute('x', (e / 2).toFixed(3)); n.setAttribute('y', (e / 2).toFixed(3)); n.setAttribute('width', Math.max(0.01, w - e).toFixed(3)); n.setAttribute('height', Math.max(0.01, h - e).toFixed(3)); n.setAttribute('rx', Math.max(0, r - e / 2).toFixed(3)); }
+    R.h.setAttribute('y2', h.toFixed(2)); R.hs[1].setAttribute('offset', (r / h).toFixed(4)); R.hs[2].setAttribute('offset', (1 - r / h).toFixed(4));
+  }
   /* 把八块零件摆到当前尺寸上。只改属性，不画图，所以每一帧都能跑 */
   function layout(st, w, h, r) {
     var T = st.tile;
@@ -307,7 +343,11 @@ import { mixTint } from './tint';
     } else {
       for (i = 0; i < n; i++) { gi = n > 1 ? 1 + (i - 1) * o.disp : 1; st.disp[i].setAttribute('scale', (2 * D * gi).toFixed(2)); }
     }
-    if (st.cr !== r || st.cp !== P) {   /* 玻璃体比可见形状大出 pad 一圈（模糊要从外面取像素），再裁回圆角形状 */
+    /* 和可见形状一样大的（弹窗、滑钮，pad = 0）不用遮罩：圆角由 border-radius: inherit 裁，backdrop-filter 认它。
+       以前弹窗也套着一张和自己一样大的遮罩，长大的每一帧都要整张重画，手机屏上这一张就是十来兆显存
+       Glasses the size of their visible shape (popups, knobs, pad = 0) need no mask: border-radius clips backdrop-filter. A popup
+       used to carry a mask as large as itself, re-rasterised on every frame it grew: some 10 MB on a phone screen */
+    if (P && (st.cr !== r || st.cp !== P)) {   /* 玻璃体比可见形状大出 pad 一圈（模糊要从外面取像素），再裁回圆角形状 */
       st.cr = r; st.cp = P;
       /* 用遮罩裁，不用 clip-path：Chrome 给 backdrop-filter 只按 clip-path 的外接矩形裁，圆角外那块会被压暗，胶囊两头露出黑角。
          遮罩画在内容框里（padding = pad），四个角各一个圆、中间两条十字，合起来就是圆角矩形 */
@@ -339,6 +379,8 @@ import { mixTint } from './tint';
     var had = st.once ? null : MAPS.get(mapKey(st));
     st.once = true;
     if (had) { wear(st, st.key, had); return; }
+    /* 弹窗里面的玻璃和弹窗自己一样，不当着人的面拆装滤镜（见 Pop.place 上面那段）/ glasses inside a popup are left alone too, like the popup itself */
+    if (st.el.closest && st.el.closest('.lq-pop')) return;
     st.bt = setTimeout(function () { st.bt = 0; idle(function () { bake(st); }); }, 400);
   }
   function bake(st) {
@@ -496,8 +538,11 @@ import { mixTint } from './tint';
       if (seer) seer.unobserve(st.el);
       return false;
     });
+    pops.forEach(function (p) { if (!p.panel.isConnected) lift(p.sh); });   // 用它的组件被拆掉了，面板没来得及关 / its component went away without closing it
   }
-  function ghosted(el) { return !!(el.closest && el.closest('.lq-pop-ghost')); }
+  /* 拷贝出来的东西（弹窗里那份钮的影子、关上时留下的快照，标 data-lq-skip）已经是画好的样子，不再接管一遍
+     Copies (the ghost of the button, the snapshot left while closing, marked data-lq-skip) already look finished: never claim them again */
+  function ghosted(el) { return !!(el.closest && el.closest('.lq-pop-ghost, [data-lq-skip]')); }
   function mount(scope) { [].forEach.call((scope || doc).querySelectorAll('[data-lq]'), function (el) { if (!ghosted(el)) apply(el); }); }
 
   /* 之后才渲染出来的元素（下单按钮每次切品种都会重画）：登记选择器，出现就接管 */
@@ -558,10 +603,10 @@ import { mixTint } from './tint';
         /* 只换了文字（每秒跳动的报价）不用管；有元素进来才扫那一棵子树，有元素被拿走才清点 */
         for (j = 0; j < a.length; j++) {
           var n = a[j];
-          if (n.nodeType !== 1 || n.classList.contains('lq-b') || n.classList.contains('lq-s') || n.classList.contains('lq-thumb')) continue;
+          if (n.nodeType !== 1 || n.classList.contains('lq-b') || n.classList.contains('lq-s') || n.classList.contains('lq-thumb') || n.hasAttribute('data-lq-skip')) continue;
           later(n);
         }
-        if (!gone) for (j = 0; j < r.length; j++) if (r[j].nodeType === 1) { gone = true; later(null); break; }
+        if (!gone) for (j = 0; j < r.length; j++) if (r[j].nodeType === 1 && !r[j].hasAttribute('data-lq-skip')) { gone = true; later(null); break; }
       }
     });
     mo.observe(doc.body, { childList: true, subtree: true });
@@ -602,7 +647,10 @@ import { mixTint } from './tint';
     moving = on;
     for (var i = 0; i < items.length; i++) if (items[i].tail) items[i].tail.setAttribute('in', on ? 'd1' : 'out');
   }
-  function onMove() {
+  function onMove(e) {
+    /* 弹窗里面滚：底下的玻璃没动，不用切。以前切一下，整页每块玻璃的彩边都灭一下再亮回来
+       Scrolling inside a popup moves nothing under the page's glasses; switching used to blink the fringe of every one of them */
+    if (e && e.target && e.target.closest && e.target.closest('.lq-pop')) return;
     if (!moving) motion(true);
     clearTimeout(moveT);
     moveT = setTimeout(function () { motion(false); }, 200);
@@ -616,18 +664,28 @@ import { mixTint } from './tint';
      Written onto each glass's own highlight layer (only .lq > .lq-s::before reads --lq-x). It used to go on <html>,
      and an inherited custom property there restyled the whole page (2,000+ elements, 30+ ms) on every scroll frame. */
   function lightPaint(st) {
-    var v = (light.cur * 0.72).toFixed(2);
+    var v = (light.cur * 0.72).toFixed(1);
     if (st.lx === v) return;   // 没变就不写 / unchanged: no write
-    st.lx = v; st.spec.style.setProperty('--lq-x', v);
+    st.lx = v; if (st.rim) rimLight(st, Number(v)); else st.spec.style.setProperty('--lq-x', v);
   }
   /* 只更新看得见的玻璃；重新露面的那一刻补上当前值。没有 IntersectionObserver（Safari 12.0）就照旧全部更新
      Only on-screen glasses are updated; one coming back into view catches up at once. Without IntersectionObserver, all are */
   var seer = !CALM && byEl && g.IntersectionObserver ? new IntersectionObserver(function (list) {
     for (var i = 0; i < list.length; i++) { var s = byEl.get(list[i].target); if (s) { s.vis = list[i].isIntersecting; if (s.vis) lightPaint(s); } }
   }, { rootMargin: '80px' }) : null;
-  function lightTick() {
-    light.cur += (light.to - light.cur) * 0.12;
-    for (var i = 0; i < items.length; i++) if (items[i].vis && items[i].el.isConnected) lightPaint(items[i]);
+  /* 有遮罩的弹窗开着时只走弹窗里面的高光：底下的玻璃一重画，弹窗背后那一大块模糊就要整块重算，手机拿在手里一直在微微地晃，就一直在算。
+     弹窗关上的那一刻再补齐（relight）
+     While a modal is open only the glints inside it move: repainting any glass below makes the popup re-blur its whole backdrop,
+     and a phone held in the hand never stops swaying. The others catch up as the modal closes (relight) */
+  function modalOn() { return pops.some(function (p) { return p.state === 1 && p.o.modal; }); }
+  function relight(all) {
+    var only = !all && modalOn();
+    for (var i = 0; i < items.length; i++) { var st = items[i]; if (st.vis && st.el.isConnected && (!only || (st.el.closest && st.el.closest('.lq-pop')))) lightPaint(st); }
+  }
+  function lightTick(dt) {
+    if (busy()) return true;   // 弹窗正在长大 / 收回：让它先走完 / a popup is moving: let it finish first
+    light.cur += (light.to - light.cur) * (1 - Math.exp(-7.7 * dt));   // 按时间追，120 赫兹的屏幕上不会快一倍 / time-based: the same pace at 120 Hz
+    relight();
     if (Math.abs(light.to - light.cur) > 0.15) return true;
     light.on = false;
     return false;
@@ -638,10 +696,19 @@ import { mixTint } from './tint';
     g.addEventListener('scroll', function () { light.sc = Math.sin((g.pageYOffset || 0) / 420) * 18; lightAim(); }, { passive: true });
     /* 安卓上不用授权就能读到倾斜角；iOS 要先弹窗授权，样稿里不去打扰。这一条没在真机上验证过 */
     if (g.DeviceOrientationEvent && typeof g.DeviceOrientationEvent.requestPermission !== 'function') {
-      /* 手拿着不动时传感器也在抖：离上次采用的角度不到半度不理，最多每 33 毫秒采用一次；亮点本来就是慢慢追过去的，看不出差别
-         Sensors jitter in a still hand: ignore under half a degree from the last accepted angle and accept at most every 33 ms; the glint eases anyway */
-      var tiltG = null, tiltT = 0;
-      g.addEventListener('deviceorientation', function (e) { if (e.gamma == null) return; var t = now(); if (tiltG != null && (Math.abs(e.gamma - tiltG) < 0.5 || t - tiltT < 33)) return; tiltG = e.gamma; tiltT = t; light.tilt = clamp(e.gamma, -40, 40) * 0.9; lightAim(); }, { passive: true });
+      /* 用的是手机左右歪了多少度（重力落在屏幕横轴上的那一份），不是 gamma 本身：手机竖着拿的时候 gamma 会从 +90 一下跳到 -90，
+         亮点就跟着整条边来回闪。手拿着不动时传感器也在抖：离上次采用的角度不到一度不理，最多每 33 毫秒采用一次；亮点本来就是慢慢追过去的，看不出差别
+         Uses how far the phone leans sideways (gravity along the screen's x axis), not gamma itself: held upright, gamma jumps from +90 to -90
+         and the glint flickered from edge to edge. Sensors also jitter in a still hand: ignore under one degree from the last accepted lean and
+         accept at most every 33 ms; the glint eases anyway */
+      var lean = null, leanT = 0, D2R = Math.PI / 180;
+      g.addEventListener('deviceorientation', function (e) {
+        if (e.gamma == null) return;
+        var t = now(); if (t - leanT < 33) return;
+        var v = Math.asin(clamp(Math.cos((e.beta || 0) * D2R) * Math.sin(e.gamma * D2R), -1, 1)) / D2R;
+        if (lean != null && Math.abs(v - lean) < 1) return;
+        lean = v; leanT = t; light.tilt = clamp(v, -30, 30) * 1.2; lightAim();
+      }, { passive: true });
     }
   }
 
@@ -651,7 +718,7 @@ import { mixTint } from './tint';
   var lives = g.WeakMap ? new WeakMap() : null, pressed = null;
   function Live(el) {
     var self = this;
-    this.el = el; this.hover = false; this.down = null;
+    this.el = el; this.hover = false; this.down = null; this.up = -1e4;
     this.sx = new Spring(1, 17, 0.42, 0.0004); this.sy = new Spring(1, 12, 0.34, 0.0004);
     this.tx = new Spring(0, 34, 1, 0.02); this.ty = new Spring(0, 34, 1, 0.02);
     this.tick = function (dt) { var a = self.sx.step(dt), b = self.sy.step(dt), c = self.tx.step(dt), d = self.ty.step(dt); self.paint(); return a || b || c || d; };
@@ -686,6 +753,14 @@ import { mixTint } from './tint';
     var st = byEl && byEl.get(this.el), to = st ? st.spec : this.el, r = this.el.getBoundingClientRect();
     to.style.setProperty('--gx', (e.clientX - r.left).toFixed(1) + 'px'); to.style.setProperty('--gy', (e.clientY - r.top).toFixed(1) + 'px');
   };
+  /* 那团光现在有多亮，和样式里写的一样：按着是全亮，松手后半秒里暗下去，鼠标停在上面时留一半。
+     自己记，不去读样式：点下去的同一刻 React 常常刚把 lq 这个类冲掉，读到的会是一颗没人按过的按钮
+     How bright the glow is right now, as the stylesheet has it: full while held, fading over half a second after release, half under a mouse.
+     Remembered, not read back: React has often just wiped the lq class in the same commit, and the styles then show a button nobody pressed */
+  Live.prototype.lit = function () {
+    var low = this.hover ? 0.5 : 0, t = this.down ? 0 : clamp((now() - this.up) / 500, 0, 1);
+    return low + (1 - low) * Math.pow(1 - t, 1.7);
+  };
   function liveOf(t) {
     var el = t && t.closest ? t.closest('[data-lq-live]') : null;
     if (!el || el.disabled) return null;
@@ -696,7 +771,7 @@ import { mixTint } from './tint';
   function letGo() {
     if (!pressed) return;
     var L = pressed; pressed = null;
-    L.down = null; L.el.classList.remove('is-press'); L.mode('release'); L.aim();
+    L.down = null; L.up = now(); L.el.classList.remove('is-press'); L.mode('release'); L.aim();
   }
   if (lives) {
     doc.addEventListener('pointerover', function (e) {
@@ -1161,6 +1236,22 @@ import { mixTint } from './tint';
       for (var i = n.attributes.length - 1; i >= 0; i--) { var a = n.attributes[i].name; if (a === 'id' || a === 'tabindex' || (a.indexOf('data-') === 0 && a !== 'data-tone')) n.removeAttribute(a); }
     });
   }
+  /* 拷贝里的字照钮自己的样子排（字号、字重、颜色、图标和字怎么并排），刚按下去的那团光也带过去（返回它的位置和亮度，由 paint 画在玻璃上：
+     画在拷贝里会被钮的形状裁出一圈硬边，面板一长大就露出一块圆斑）。
+     不然打开的第一帧里字突然换个大小、光突然灭掉，关上的最后一帧再跳回来，头尾各闪一下。只管停在正中的弹窗、触发它的是一颗钮的时候
+     The ghost copies the button's own type and layout, and the glow of the press comes along too (its place and strength are returned and paint
+     draws it on the glass: inside the ghost it was clipped to the button's shape and showed as a disc once the panel grew). Otherwise the label
+     changes size and the glow goes out on the first frame, and it all jumps back on the last: a blink at each end. Only for centred popups grown
+     from a button */
+  var LOOK = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color'], ROW = ['display', 'flexDirection', 'alignItems', 'justifyContent', 'gap', 'padding'];
+  function echo(gh, tr) {
+    var s = gh.style, on = !!tr && /^button$/i.test(tr.tagName), cs = on ? getComputedStyle(tr) : null, row = on && /flex|grid/.test(cs.display);
+    LOOK.concat(ROW).forEach(function (k) { s[k] = on && (row || ROW.indexOf(k) < 0) ? cs[k] || '' : ''; });
+    var st = on && byEl ? byEl.get(tr) : null, L = st && lives ? lives.get(tr) : null, a = L ? L.lit() : 0;
+    if (!(a > 0.02)) return null;
+    var x = parseFloat(st.spec.style.getPropertyValue('--gx')), y = parseFloat(st.spec.style.getPropertyValue('--gy'));
+    return [x === x ? x : tr.offsetWidth / 2, y === y ? y : tr.offsetHeight / 2, 0.28 * a];
+  }
   /* 弹窗关闭钮和面板圆角同心：关闭钮离上边多远，离右边就多远（iOS 的做法），不管标题栏怎么排、内容离边多少。
      量出来再挪，不写死 / the close button sits concentric with the panel's rounded corner: its right gap equals its top gap */
   function alignHead(inner) {
@@ -1212,18 +1303,28 @@ import { mixTint } from './tint';
     var alignQ = 0; this.align = function () { if (alignQ) return; alignQ = g.requestAnimationFrame(function () { alignQ = 0; if (self.state === 1) alignHead(inn); }); };
     if (g.MutationObserver) new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var a = ms[i].addedNodes, r = ms[i].removedNodes, j; for (j = 0; j < a.length; j++) if (a[j].nodeType === 1) return self.align(); for (j = 0; j < r.length; j++) if (r[j].nodeType === 1) return self.align(); } }).observe(inn, { childList: true, subtree: true });
     doc.body.appendChild(p);
-    var st = apply(p);
+    var st = this.st = apply(p);
+    if (st) rimOf(st);
+    /* 影子单独一层：按最后的大小只画一次，之后跟着面板缩放、淡入。以前写在面板上，一圈能盖满手机屏幕的模糊影子每一帧都要重画。只在开着的时候待在页面里
+       The shadow on a layer of its own: painted once at the final size, then scaled and faded with the panel. On the panel itself, a blur large
+       enough to cover a phone screen was repainted on every frame. In the page only while the popup is open */
+    var sh = this.sh = doc.createElement('div');
+    sh.className = 'lq-pop-sh'; sh.setAttribute('aria-hidden', 'true'); sh.setAttribute('data-lq-skip', '');
     this.px = new Spring(0, 15, 0.74, 0.0008); this.py = new Spring(0, 12.5, 0.66, 0.0008); this.oy = new Spring(0, 18, 0.8, 0.05);
     this.A = null; this.B = null; this.rA = 0; this.rB = val(o.radius) || 26; this.trig = null; this.drag = null; this.mark = null;
     this.from = o.from || { blur: 3.5, dim: 0.68, tint: [255, 255, 255, 0.07] };
     this.to = o.to || { blur: 20, dim: 0.6, tint: [26, 26, 33, 0.56] };
+    this.memo = {};
+    /* 开到底的材质写在面板上一次就够，给里面没写自己材质的小玻璃继承；过渡中的值只写在玻璃体那一层（见 paint）
+       The resting material goes on the panel once, for glasses inside that inherit it; the values in between go on the glass layer only (see paint) */
+    if (o.to) { p.style.setProperty('--lq-blur', o.to.blur + 'px'); p.style.setProperty('--lq-dim', String(o.to.dim)); p.style.setProperty('--lq-tint', mixTint(o.to.tint, o.to.tint, 1)); }
     if (st && st.filter) { st.lock = true; retile(st, Math.round(this.rB), Math.round(st.o.bezel)); }   // 先把最终形状的零件备好，第一次打开就不用等
     this.tick = function (dt) {
       var a = self.px.step(dt), b = self.py.step(dt), c = self.oy.step(dt);
       if (self.mid) { a = self.tx.step(dt) || a; b = self.ty.step(dt) || b; c = self.hx.step(dt) || c; }
       self.paint();
-      if (self.state === 2 && self.px.x < 0.012 && self.py.x < 0.012 && (!self.mid || (self.tx.x < 0.012 && self.ty.x < 0.012))) { self.finishClose(); return false; }
-      if (!a && !b && !c && !self.drag) { if (self.state === 2) self.finishClose(); return false; }
+      if (self.state === 2 && self.px.x < 0.006 && self.py.x < 0.006 && (!self.mid || (self.tx.x < 0.006 && self.ty.x < 0.006))) { self.finishClose(); return false; }   // 剩不到千分之六（两像素）才换回钮 / hand back to the button within ~2 px
+      if (!a && !b && !c && !self.drag) { if (self.state === 2) self.finishClose(); else self.settled(); return false; }
       return true;
     };
     this.onDown = function (e) {
@@ -1250,6 +1351,7 @@ import { mixTint } from './tint';
     this.mid = o.anchor === 'center';
     this.tx = new Spring(0, 10.5, 0.9, 0.0008); this.ty = new Spring(0, 9.5, 0.88, 0.0008); this.hx = new Spring(0, 17, 0.86, 0.05);
     p.addEventListener('click', function (e) { var c = e.target.closest ? e.target.closest('[data-pop-close]') : null; if (c && p.contains(c)) self.close(); });
+    p.addEventListener('pointerdown', function () { if (self.state === 1) self.settled(); }, true);   // 没停稳就碰到里面：先放开，按住时的透镜要取里面的字 / touched before it landed: the lens under the finger samples the text in here
     /* 手机上：按住面板顶部那一段往下拖，可以把它拖回去 */
     p.addEventListener('pointerdown', function (e) {
       if (!val(o.dismiss) || e.button || self.state !== 1) return;
@@ -1296,24 +1398,46 @@ import { mixTint } from './tint';
      而一块面板烤和不烤一帧只差 0.1 毫秒（实测 2.5 / 2.6 毫秒），不值得（2026-12-22）
      Popups stay locked (pretile) and are never baked, even at rest: baking swaps the filter's insides while the user is looking,
      twice more whenever a tap changes the height, and for a single panel it only saves about 0.1 ms a frame (2.5 vs 2.6 measured) */
-  /* 量出起点（触发它的那块玻璃）和终点（面板自己的位置与大小） */
+  /* 量起点：触发它的那块玻璃在哪、多大、多圆。
+     停在正中的弹窗量的是眼前这颗钮真实的样子（按下去是鼓起来的），第一帧才严丝合缝；而且只在打开和关上的那一刻量：
+     开着的时候起点用不上，以前里面的高度每变一次就重新量一遍，半路上量到挪了位置的钮，面板会跳一下。
+     贴着钮排的菜单照旧用没鼓起来的尺寸，跟着钮走
+     Measure the start: where the trigger is, how big, how round. A centred popup takes the button exactly as it looks now (swollen by the
+     press) so the first frame matches, and only when opening and closing: re-measuring on every height change could catch a button that had
+     moved and jerk the panel. Menus anchored to their button keep using its unswollen size and follow it. */
+  Pop.prototype.aim = function () {
+    var tr = this.trig, b = tr.getBoundingClientRect(), w = tr.offsetWidth, h = tr.offsetHeight, mid = this.mid;
+    if (this.A && !(b.width > 0 && b.height > 0)) return;   // 钮已经不在页面上了：用上一次量到的 / the trigger is gone: keep the last box
+    this.A = mid ? { l: b.left, t: b.top, w: b.width, h: b.height } : { l: b.left + b.width / 2 - w / 2, t: b.top + b.height / 2 - h / 2, w: w, h: h };
+    this.gw = w; this.gh = h;
+    this.rA = radiusOf(tr, w, h) * (mid && h ? b.height / h : 1);
+    this.ghost.style.width = w + 'px'; this.ghost.style.height = h + 'px';
+  };
+  function lift(n) { if (n.parentNode) n.parentNode.removeChild(n); }
+  Pop.prototype.shadeBox = function () { var s = this.sh.style, B = this.B; s.width = B.w + 'px'; s.height = B.h + 'px'; s.borderRadius = this.rB + 'px'; };
+  /* 量出终点（面板自己的位置与大小）/ measure the end: the panel's own place and size */
   Pop.prototype.place = function () {
     var o = this.o, tr = this.trig, p = this.panel, inn = this.inner;
-    var b = tr.getBoundingClientRect(), w = tr.offsetWidth, h = tr.offsetHeight, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-    var A = this.A = { l: cx - w / 2, t: cy - h / 2, w: w, h: h };
-    this.rA = radiusOf(tr, w, h);
     this.rB = val(o.radius) || 26;
     var vw = root.offsetWidth || root.clientWidth, vh = g.innerHeight, m = val(o.margin, vw);   // 用 offsetWidth：弹窗打开时滚动条会藏起来，clientWidth 会跟着变，重新量高度时就会横跳
     if (m == null) m = 12;
-    var Bw = Math.min(val(o.width, vw) || 320, vw - 2 * m);
-    inn.style.width = Bw + 'px'; inn.style.height = 'auto';
-    var sa = safeInsets(), mt = m + sa.t, mb = m + sa.b;
-    var Bh = Math.min(inn.offsetHeight, vh - mt - mb);
-    inn.style.height = Bh + 'px';
-    var B = { w: Bw, h: Bh, l: 0, t: 0 }, an = val(o.anchor, vw) || 'tr';
+    var an = val(o.anchor, vw) || 'tr';
     // 阿拉伯语：写死的对齐边左右对调，面板朝屏幕里面长；anchor 是函数的自己会判断 / RTL: swap fixed anchors
     if (typeof o.anchor !== 'function' && g.getComputedStyle(tr).direction === 'rtl') an = { tr: 'tl', tl: 'tr', br: 'bL', bl: 'be', be: 'bl', al: 'ae', ae: 'al', r: 'l' }[an] || an;
     if (this.mid !== (an === 'center')) { this.mid = an === 'center'; inn.style.transformOrigin = this.mid ? '0 0' : ''; }
+    if (!this.mid || !this.A) this.aim();
+    var A = this.A, Bw = Math.min(val(o.width, vw) || 320, vw - 2 * m), sc = inn.scrollTop;
+    inn.style.width = Bw + 'px'; inn.style.height = 'auto';
+    var sa = safeInsets(), mt = m + sa.t, mb = m + sa.b, nh = inn.offsetHeight, fh = parseFloat(getComputedStyle(inn).height);
+    if (fh > nh) nh = Math.ceil(fh - 0.01);   // offsetHeight 四舍五入会少掉零点几像素，里面就多出一截能滚的 / offsetHeight rounds down and would leave a sliver to scroll
+    var Bh = Math.min(nh, vh - mt - mb);
+    if (an === 'center') {   // 手机键盘弹出来时，以还看得见的那一块为准居中
+      var vv = g.visualViewport, H = vv ? Math.min(vv.height, vh) : vh, off = vv ? vv.offsetTop : 0;
+      if (Bh > H - mt - mb) Bh = H - mt - mb;
+    }
+    inn.style.height = Bh + 'px';
+    if (sc) inn.scrollTop = sc;   // 量高度时放开了一下，滚动位置会回到顶上：放回去 / measuring let go of the height and reset the scroll position: put it back
+    var B = { w: Bw, h: Bh, l: 0, t: 0 };
     if (an === 'tl') { B.l = A.l; B.t = A.t; }
     else if (an === 'bc') { B.l = A.l + A.w / 2 - Bw / 2; B.t = A.t + A.h - Bh; }
     else if (an === 'br') { B.l = A.l + A.w - Bw; B.t = A.t + A.h - Bh; }
@@ -1324,19 +1448,15 @@ import { mixTint } from './tint';
     else if (an === 'be') { B.l = A.l + A.w - Bw; B.t = A.t + A.h + 8; }
     else if (an === 'al') { B.l = A.l; B.t = A.t - Bh - 8; }                          // 在上面展开（底栏）
     else if (an === 'ae') { B.l = A.l + A.w - Bw; B.t = A.t - Bh - 8; }
-    else if (an === 'center') {   // 手机键盘弹出来时，以还看得见的那一块为准居中
-      var vv = g.visualViewport, H = vv ? Math.min(vv.height, vh) : vh, off = vv ? vv.offsetTop : 0;
-      if (Bh > H - mt - mb) { Bh = B.h = H - mt - mb; inn.style.height = Bh + 'px'; }
-      B.l = Math.round((vw - Bw) / 2); B.t = Math.round(Math.max(off + mt, off + (H - Bh) / 2)); this.B = B;   // 停在整像素上：内容高度变了重新居中时字不会糊一下 / whole pixels, so text stays crisp when it re-centres
-      this.ghost.style.width = A.w + 'px'; this.ghost.style.height = A.h + 'px';
+    else if (an === 'center') {
+      B.l = Math.round((vw - Bw) / 2); B.t = Math.round(Math.max(off + mt, off + (H - Bh) / 2)); this.B = B; this.shadeBox();   // 停在整像素上：内容高度变了重新居中时字不会糊一下 / whole pixels, so text stays crisp when it re-centres
       pretile(p, this.rB, Bw, Bh);
       return;
     }
     else if (an === 'bottom') { B.l = (vw - Bw) / 2; B.t = vh - mb - Bh; }
     else { B.l = A.l + A.w - Bw; B.t = A.t; }
     B.l = clamp(B.l, m, Math.max(m, vw - m - Bw)); B.t = clamp(B.t, mt, Math.max(mt, vh - mb - Bh));
-    this.B = B;
-    this.ghost.style.width = A.w + 'px'; this.ghost.style.height = A.h + 'px';
+    this.B = B; this.shadeBox();
     pretile(p, this.rB, Bw, Bh);
   };
   Pop.prototype.open = function () {
@@ -1347,15 +1467,24 @@ import { mixTint } from './tint';
     if (this.state === 0) {
       var tr = val(o.trigger);
       if (!tr) return;
+      if (byEl && byEl.get(tr)) tr.classList.add('lq');   // 这一刻可能刚被 React 冲掉（见 keepClass），少了它下面读到的都不对 / React may have wiped it just now (see keepClass)
       this.trig = tr; this.bare = isBare(tr);
       this.mark = (o.mark && o.mark(tr)) || tr;   // 「已展开」标在谁身上（默认就是触发它的那个元素）
       this.focusBack = doc.activeElement;
       p.hidden = false;
+      this.sh.style.zIndex = getComputedStyle(p).zIndex; p.parentNode.insertBefore(this.sh, p);
       var gs = byEl && byEl.get(p); if (gs && light.cur) lightPaint(gs);   // 高光先对上，不等它「露面」/ glint in place before the first frame
       p.style.left = '-9999px'; p.style.top = '0px'; p.style.width = '10px'; p.style.height = '10px';
       if (o.render) o.render(this.inner, this);
       ghostify(this.ghost, o.ghost === false ? '' : (typeof o.ghost === 'function' ? o.ghost(tr) : tr.innerHTML));
+      this.A = null;
       this.place();
+      this.glow = echo(this.ghost, this.mid ? tr : null);
+      /* 停在正中的弹窗，里面的内容是跟着面板一起放大的：不说一声的话，浏览器每一帧都按新的大小把字重新画一遍，手机上一帧画不完就闪。
+         说了就只按最终大小画一次，之后只缩放那张画好的。关上时才撤，免得停下来那一刻又换一次画法
+         A centred popup scales its content as it grows. Unless told, the browser re-rasterises every glyph at every size, and a phone that
+         can't finish in one frame blinks. Told, it paints once at full size and scales the picture. Kept until it closes, so nothing switches at rest */
+      this.inner.style.willChange = this.mid ? 'transform' : '';
       alignHead(this.inner);   // place() 把里面定成最终宽度之后才量 / after place() fixes the final width
       this.px.snap(0); this.py.snap(0); this.oy.snap(0); this.tx.snap(0); this.ty.snap(0); this.hx.snap(0);
       if (this.mid) this.inner.style.transformOrigin = '0 0';
@@ -1367,7 +1496,7 @@ import { mixTint } from './tint';
       if (this.mid && g.visualViewport) { g.visualViewport.addEventListener('resize', this.onResize); g.visualViewport.addEventListener('scroll', this.onResize); }
     }
     if (this.state === 2) this.swap();
-    this.state = 1;
+    this.state = 1; this.still = false;
     if (o.modal) { scrimEl().classList.add('on'); root.classList.add('lq-lock'); }
     p.classList.add('is-open'); p.classList.remove('is-closing');
     this.px.tune(15, 0.74); this.py.tune(12.5, 0.66);
@@ -1384,16 +1513,15 @@ import { mixTint } from './tint';
   Pop.prototype.close = function () {
     if (this.state !== 1 || (this.o.guard && !this.o.guard(this))) return;
     hold(450);
-    this.state = 2;
+    this.state = 2; this.still = false;
     this.panel.classList.remove('is-open'); this.panel.classList.add('is-closing');
     this.px.tune(20, 1); this.py.tune(22, 1);
     if (this.mid) {   // 回去之前再量一次按钮在哪：开着的时候页面可能多了一行
-      var tr = this.trig, b = tr && doc.contains(tr) ? tr.getBoundingClientRect() : null;
-      if (b && b.width) this.A = { l: b.left, t: b.top, w: b.width, h: b.height };
+      this.aim(); this.glow = null;
       this.swap(); this.px.tune(21, 1); this.py.tune(21, 1); this.tx.tune(15.5, 1); this.ty.tune(15.5, 1); this.hx.to = 0;
     }
     this.px.to = 0; this.py.to = 0; this.oy.to = 0; this.tx.to = 0; this.ty.to = 0;
-    if (this.o.modal) { scrimEl().classList.remove('on'); root.classList.remove('lq-lock'); }
+    if (this.o.modal) { scrimEl().classList.remove('on'); root.classList.remove('lq-lock'); relight(true); }
     run(this.tick);
     if (CALM) this.finishClose();
   };
@@ -1401,7 +1529,7 @@ import { mixTint } from './tint';
     if (this.state !== 2) return;
     this.state = 0;
     var p = this.panel, tr = this.trig, had = p.contains(doc.activeElement) || doc.activeElement === p;
-    p.hidden = true; p.classList.remove('is-closing');
+    p.hidden = true; p.classList.remove('is-closing'); this.inner.style.willChange = ''; lift(this.sh);
     if (tr) tr.style.visibility = '';
     if (this.mark) this.mark.setAttribute('aria-expanded', 'false');
     doc.removeEventListener('pointerdown', this.onDown, true);
@@ -1415,8 +1543,9 @@ import { mixTint } from './tint';
   Pop.prototype.refit = function () {
     if (this.state !== 1 || !this.A || !this.B) return;
     if (this.mid) {   // 停在中间的：上下两边一起挪，中心不动
-      var bh = this.B.h + this.hx.x;
+      var was = this.B, bh = was.h + this.hx.x;
       this.place();
+      if (this.B.h === was.h && this.B.w === was.w && this.B.l === was.l && this.B.t === was.t) return;   // 大小没变，什么都不用重画 / same box: nothing to repaint
       if (!CALM && Math.abs(bh - this.B.h) > 1) { this.hx.snap(bh - this.B.h); this.hx.to = 0; run(this.tick); }
       this.paint(); run(this.tick);
       return;
@@ -1443,6 +1572,17 @@ import { mixTint } from './tint';
     var x = axis(A.l, A.l + A.w, B.l, B.l + B.w, this.px.x, this.tx.x), y = axis(A.t, A.t + A.h, B.t - hx / 2, B.t + B.h + hx / 2, this.py.x, this.ty.x);
     return { L: x[0], R: x[1], T: y[0], Bt: y[1], q: clamp((this.px.x + this.py.x + this.tx.x + this.ty.x) / 4, 0, 1) };
   };
+  /* 只写变了的值 / write only what changed */
+  Pop.prototype.put = function (id, s, k, v) { if (this.memo[id] === v) return; this.memo[id] = v; if (k.charAt(0) === '-') s.setProperty(k, v); else s[k] = v; };
+  /* 停稳了：里面的内容放到完全不透明。透明度一到 1，浏览器就把整块内容换一种画法重画一遍；以前是飞到四分之三的时候到 1 的，手机正好在那里卡一下。
+     现在路上最多到千分之九百九十九，停稳了、画面不动的时候才放开，看不出来
+     Landed: the content goes fully opaque. Reaching exactly 1 makes the browser repaint all of it another way, and that used to fall three
+     quarters into the flight, where a phone hitched. It now stops at 0.999 on the way and lets go once nothing moves */
+  Pop.prototype.settled = function () {
+    if (!this.mid || this.still) return;
+    this.still = true; this.paint();
+  };
+  var SHADE = [12, 34, 0, 0, 0, 0.42];   // 起点的影子：往下、多散、颜色 / the starting shadow: y, blur, colour
   Pop.prototype.paint = function () {
     var A = this.A, B = this.B;
     if (!A || !B) return;
@@ -1451,32 +1591,120 @@ import { mixTint } from './tint';
     if (this.mid) { var E = this.edges(); L = E.L; R = E.R; T = E.T; Bt = E.Bt; q = E.q; }
     var w = Math.max(8, R - L), h = Math.max(8, Bt - T), t = this.to, f = this.from;
     s.left = L.toFixed(2) + 'px'; s.top = T.toFixed(2) + 'px'; s.width = w.toFixed(2) + 'px'; s.height = h.toFixed(2) + 'px';
-    s.borderRadius = lerp(this.rA, this.rB, q).toFixed(2) + 'px';
+    var rad = Math.round(lerp(this.rA, this.rB, q) * 4) / 4;
+    this.put('r', s, 'borderRadius', rad + 'px');
+    if (this.st.rim) rimTo(this.st, L, T, w, h, rad);
     /* 玻璃一边长大一边「变厚」：从清玻璃过渡到磨砂，里面的内容才读得清；影子也跟着变深变远 */
-    var m = smooth(0.05, 0.75, q);
-    s.setProperty('--lq-blur', lerp(f.blur, t.blur, m).toFixed(2) + 'px');
-    s.setProperty('--lq-dim', lerp(f.dim, t.dim, m).toFixed(3));
-    s.setProperty('--lq-tint', mixTint(f.tint, t.tint, m));   // 颜色和透明度要一起过渡，见 tint.ts / see tint.ts
+    var m = smooth(0.05, 0.75, q), gs = this.st, b = gs.body.style;
+    if (f.tint[3] > t.tint[3]) m = dilute(m, A.w * A.h, w * h);   // 从实心的钮长出来：颜色按面积摊薄，见 tint.ts / grown from a solid button: thin the colour out by area
+    /* 写在玻璃体自己那一层上。以前写在面板上，这三个量会往下继承：每一帧弹窗里几百个元素都要重算样式，里面的小玻璃还跟着变紫
+       Written on the glass layer itself. On the panel they are inherited: every element inside was restyled on every frame, and the small
+       glasses in there turned violet along the way */
+    /* 普通按钮没有玻璃的模糊和压暗：第一帧照按钮的样子，一离开按钮就很快变成玻璃，不然底下的字和线会清清楚楚地穿过弹窗
+       A plain button has none of the glass's blur or dimming. The first frame looks like the button; it turns to glass as soon as it leaves,
+       or the text and lines underneath would show sharply through the popup */
+    var fb = lerp(f.blur, Math.max(f.blur, 3.5), smooth(0, 0.1, q)), fd = lerp(f.dim, Math.min(f.dim, 0.68), smooth(0, 0.3, q));
+    this.put('bl', b, '--lq-blur', (m >= 1 ? t.blur : m <= 0 && (q <= 0 || f.blur >= 3.5) ? f.blur : Math.round(lerp(fb, t.blur, m))) + 'px');   // 半路上取整数：每一种模糊半径显卡都要现编一段程序 / whole pixels on the way: the GPU compiles one program per radius
+    this.put('di', b, '--lq-dim', lerp(fd, t.dim, m).toFixed(3));
+    this.put('ti', b, '--lq-tint', mixTint(f.tint, t.tint, m));   // 颜色和透明度要一起过渡，见 tint.ts / see tint.ts
+    /* 紫钮上半截那层反光、刚按下去的那团光，都跟着化开 / the sheen on a violet button and the glow of the press both dissolve on the way */
+    var sheen = (f.sheen || 0) * (1 - m), G = this.glow, ga = G ? G[2] * (1 - smooth(0, 0.3, q)) : 0, bi = [];
+    if (ga > 0.004) bi.push('radial-gradient(130px circle at ' + ((w - this.gw) / 2 + G[0]).toFixed(1) + 'px ' + ((h - this.gh) / 2 + G[1]).toFixed(1) + 'px,rgba(255,255,255,' + ga.toFixed(3) + '),rgba(255,255,255,0) 72%)');
+    if (sheen > 0.004) bi.push('linear-gradient(180deg,rgba(255,255,255,' + sheen.toFixed(3) + '),rgba(255,255,255,0) 52%)');
+    this.put('sh', b, 'backgroundImage', bi.join(','));
     /* 没有底的钮：玻璃从无到有地长出来，缩回去时也慢慢化掉。以前第一帧凭空冒出一颗玻璃、最后一帧整颗消失，底栏像眨了一下。
        淡的是玻璃自己那两层，不是面板：面板带透明度的话，玻璃就取不到后面的画面了
        A trigger with no surface: the glass fades in from nothing and dissolves on the way back. It used to appear whole on the first
        frame and vanish on the last, so the tab bar blinked. The two glass layers fade, not the panel: opacity on the panel would cut off its backdrop */
-    var v = this.bare ? smooth(0, 0.2, q) : 1, gs = byEl && byEl.get(p);
-    if (gs && gs.veil !== v) { gs.veil = v; gs.body.style.opacity = gs.spec.style.opacity = v < 1 ? v.toFixed(3) : ''; }
-    s.setProperty('--lq-shadow', '0 ' + lerp(12, 30, q).toFixed(1) + 'px ' + lerp(34, 84, q).toFixed(1) + 'px rgba(0,0,0,' + (v * lerp(0.42, 0.62, q)).toFixed(3) + '), 0 2px 10px rgba(0,0,0,' + (v * 0.3).toFixed(3) + ')');
+    var v = this.bare ? smooth(0, 0.2, q) : 1, hl = v * (f.spec == null ? 1 : lerp(f.spec, 1, smooth(0, 0.3, q)));   // hl：边缘那圈高光。普通按钮没有这一圈，也从无到有 / the rim light, which a plain button does not have
+    this.put('vb', b, 'opacity', v < 1 ? v.toFixed(3) : ''); this.put('vs', gs.spec.style, 'opacity', hl < 1 ? hl.toFixed(3) : '');
+    /* 影子：钮自己的那一份写在面板上，长大一点就化掉（面板还小，重画很便宜）；弹窗的那一大片在单独一层里跟着缩放、淡入
+       The shadow: the button's own stays on the panel and dissolves early, while the panel is still small and cheap to repaint; the popup's
+       large one lives on its own layer, scaling and fading in with the panel */
+    var c = f.shade || SHADE, e = f.edge == null ? 0.3 : f.edge, z = v * (1 - smooth(0, 0.4, q));
+    this.put('sd', s, 'boxShadow', '0 0 0 .5px rgba(0,0,0,' + (0.5 * hl).toFixed(2) + ')' + (z > 0.004 ? ',0 ' + c[0] + 'px ' + c[1] + 'px rgba(' + c[2] + ',' + c[3] + ',' + c[4] + ',' + (c[5] * z).toFixed(3) + '),0 2px 10px rgba(0,0,0,' + (e * z).toFixed(3) + ')' : ''));
+    var hs = this.sh.style, sx = w / B.w, sy = h / B.h;
+    hs.transform = 'translate3d(' + L.toFixed(2) + 'px,' + T.toFixed(2) + 'px,0)' + (Math.abs(sx - 1) > 0.0004 || Math.abs(sy - 1) > 0.0004 ? ' scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')' : '');
+    this.put('so', hs, 'opacity', Math.max(0.001, v * smooth(0, 0.6, q)).toFixed(3));   // 从头就留一丝，免得飞到一半才开始画 / never fully off, or it would first paint mid-flight
     if (this.mid) {   // 里面的内容跟着面板一起飞、一起变大，从标题开始露出来
-      var k = Math.min(1, w / B.w);
+      /* 还看不见的时候先按原大小摆着：浏览器照第一眼的大小来画，从小钮开始就会先画一张小的，飞到一半发现不够清楚又整块重画一遍，手机正好卡在半路
+         While still invisible the content sits at full size: the browser paints for the size it first sees, so starting small meant painting
+         a small picture and then the whole thing again halfway through, which is exactly where a phone hitched */
+      var k = this.state !== 2 && q <= 0.34 ? 1 : Math.min(1, w / B.w);
       this.inner.style.transform = 'translate3d(' + ((w - B.w * k) / 2).toFixed(2) + 'px,0,0)' + (k < 0.9995 ? ' scale(' + k.toFixed(4) + ')' : '');
-      this.inner.style.opacity = (this.state === 2 ? smooth(0.42, 0.9, q) : smooth(0.34, 0.78, q)).toFixed(3);
-      this.ghost.style.transform = 'translate3d(' + ((w - A.w) / 2).toFixed(2) + 'px,' + ((h - A.h) / 2).toFixed(2) + 'px,0)';
-      this.ghost.style.opacity = (1 - smooth(0, 0.3, q)).toFixed(3);
+      /* 打开时从第一帧起就留一丝（千分之一，看不见）：全透明的内容浏览器先不画，等到飞到一半才开始画，正好卡在最显眼的地方
+         While opening it starts at 0.001, invisible: fully transparent content isn't painted until halfway through the flight, where the stall shows most */
+      var op = this.state === 2 ? smooth(0.42, 0.9, q) : Math.max(0.001, smooth(0.34, 0.78, q));
+      this.put('io', this.inner.style, 'opacity', this.still && op > 0.999 ? '' : Math.min(0.999, op).toFixed(3));   // 见 settled / see settled
+      var gk = this.gw ? A.w / this.gw : 1, go = 1 - smooth(0, 0.3, q);
+      this.ghost.style.transform = 'translate3d(' + ((w - this.gw) / 2).toFixed(2) + 'px,' + ((h - this.gh) / 2).toFixed(2) + 'px,0)' + (Math.abs(gk - 1) > 0.0005 ? ' scale(' + gk.toFixed(4) + ')' : '');
+      this.put('go', this.ghost.style, 'opacity', go.toFixed(3)); this.put('gv', this.ghost.style, 'visibility', go > 0 ? '' : 'hidden');
       return;
     }
     this.inner.style.transform = 'translate3d(' + (B.l - L).toFixed(2) + 'px,' + (B.t + oy * q - T).toFixed(2) + 'px,0)';
-    this.inner.style.opacity = (this.state === 2 ? smooth(0.5, 0.96, q) : smooth(0.3, 0.8, q)).toFixed(3);
+    this.put('io', this.inner.style, 'opacity', (this.state === 2 ? smooth(0.5, 0.96, q) : Math.max(0.001, smooth(0.3, 0.8, q))).toFixed(3));
     this.ghost.style.transform = 'translate3d(' + (A.l - L).toFixed(2) + 'px,' + (A.t + oy * q - T).toFixed(2) + 'px,0)';
-    this.ghost.style.opacity = (1 - smooth(0, 0.3, q)).toFixed(3);
+    this.put('go', this.ghost.style, 'opacity', (1 - smooth(0, 0.3, q)).toFixed(3));
   };
+
+  /* ───────── 第一次打开弹窗之前，先在看不见的地方排练一遍 ─────────
+     每次打开 App 后的第一个弹窗，显卡要现编二十来段模糊程序、铺一整块画布，手机上会愣住小半秒：钮没了、弹窗还没出来，看着就是闪一下。
+     趁没人碰屏幕，按真实大小从小到大画一遍（透明度千分之一，看不见），这些就都备好了。一有人碰屏幕马上收摊。
+     样板里标了 data-rehearse 的是按住才出现的透镜（选中块、滑动确认的钮），最后也各画几帧：不然第一次按下去，正好在手指底下愣一下。
+     p 是一块闲着的面板，html 是里面放的样板；done(true) 排练完了，done(false) 被打断，过一会儿再来。返回一个「马上停」
+     Rehearse once, out of sight, before the first popup opens. The first one after every app start made the GPU compile twenty-odd blur
+     programs and allocate a full panel: a phone froze for a good part of a second with the button gone and no popup yet, which reads as a
+     flash. While nobody touches the screen, draw it once at real size from small to large at 0.001 opacity. Any touch stops it at once.
+     Elements marked data-rehearse are the lenses that only exist under a finger (the selected pill, the slide knob); they get a few frames
+     at the end too, or the very first press stalls right under the finger.
+     p is an idle panel, html the sample to put in it; done(true) = finished, done(false) = interrupted, try later. Returns a stop function */
+  function rehearse(p, html, done) {
+    var w = doc.createElement('div'), n = 0, off = false, EV = ['pointerdown', 'wheel', 'keydown'], X = [p.px, p.py, p.tx, p.ty], bw = 0, bh = 0;
+    function end(ok) {
+      if (off) return;
+      off = true;
+      EV.forEach(function (k) { doc.removeEventListener(k, stop, true); });
+      p.panel.hidden = true; p.inner.innerHTML = ''; p.inner.style.willChange = '';
+      lift(p.sh); doc.body.appendChild(p.panel); lift(w); prune();
+      X.forEach(function (s) { s.snap(0); }); p.A = p.B = null;
+      done(ok);
+    }
+    function stop() { end(false); }
+    function step() {
+      if (off) return;
+      if (doc.hidden || busy()) return end(false);
+      if (n > 20) return press();
+      X.forEach(function (s) { s.x = n / 20; });
+      p.paint();
+      p.st.body.style.setProperty('--lq-blur', n + 'px'); p.memo.bl = '';   // 0–20 的每一种模糊都画到 / every blur radius from 0 to 20
+      n++;
+      g.requestAnimationFrame(function () { g.requestAnimationFrame(function () { g.setTimeout(step, 40); }); });   // 每一步之间歇一口气，页面上在动的东西不会跟着顿 / a breather between steps so whatever moves on the page stays smooth
+    }
+    function press() {
+      [].forEach.call(p.inner.querySelectorAll('[data-rehearse]'), function (el) { apply(el, el.getAttribute('data-rehearse')); });
+      g.setTimeout(function () { end(true); }, 450);
+    }
+    function stage() {
+      if (off) return;
+      if (doc.hidden || busy()) return end(false);
+      scrimEl();
+      bw = Math.min(448, root.clientWidth - 24);
+      w.setAttribute('aria-hidden', 'true'); w.setAttribute('data-lq-skip', ''); if ('inert' in w) w.inert = true;
+      w.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;overflow:hidden;opacity:.001;pointer-events:none;z-index:70';
+      p.inner.innerHTML = html;
+      p.inner.style.width = bw + 'px'; p.inner.style.height = 'auto'; p.inner.style.transformOrigin = '0 0'; p.inner.style.willChange = 'transform';
+      p.mid = true; p.gw = 96; p.gh = 40; p.rA = 20; p.rB = 34;
+      w.appendChild(p.sh); w.appendChild(p.panel); doc.body.appendChild(w); p.panel.hidden = false;
+      bh = Math.min(p.inner.offsetHeight || 600, g.innerHeight - 60); p.inner.style.height = bh + 'px';
+      p.A = { l: 12, t: g.innerHeight * 0.7, w: 96, h: 40 }; p.B = { l: 12, t: 30, w: bw, h: bh }; p.shadeBox();
+      step();
+    }
+    EV.forEach(function (k) { doc.addEventListener(k, stop, true); });
+    /* 边缘折射用的零件图也先画好，一次空闲画一套 / the refraction tiles too, one set per idle slot */
+    var R = [34, 32, 30];
+    (function tiles() { if (off) return; var r = R.shift(); if (!r) { whenReady(makeTiles(34, 22, p.st.o.curve), stage); return; } makeTiles(r, 22, p.st.o.curve); idle(tiles); })();
+    return stop;
+  }
 
   var LQ = g.LQ = {
     refract: REFRACT, calm: CALM, motion: { system: SYS_CALM, pref: MPREF, choose: chooseMotion }, strength: 1, presets: PRESETS,
@@ -1485,7 +1713,7 @@ import { mixTint } from './tint';
     toggle: function (el, o) { return el ? new Toggle(el, o) : null; },
     slider: function (el, o) { return el ? new Slider(el, o) : null; },
     confirm: function (el, o) { return el ? new Confirm(el, o) : null; },
-    pop: function (o) { return new Pop(o); },
+    pop: function (o) { return new Pop(o); }, rehearse: rehearse,
     closeAll: closeAll,
     hold: hold, busy: busy, safe: safeInsets,
     slow: function (n) { if (n != null) SLOW = clamp(Number(n) || 1, 1, 20); return SLOW; },
