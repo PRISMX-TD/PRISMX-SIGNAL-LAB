@@ -16,6 +16,7 @@ import LQ from '../../lib/liquid/liquid.js'
 import type { FestivalKey } from '../calendar'
 import type { Scene, Size } from './amb/env'
 import { prepareAmbient, releaseAmbient, runAmbient } from './amb/host'
+import { hideWhenLost } from './lost'
 import './fx.css'
 
 export interface FxText {
@@ -98,6 +99,7 @@ function mkCanvas(cls: string): HTMLCanvasElement {
   const c = doc.createElement('canvas')
   c.className = cls
   c.setAttribute('aria-hidden', 'true')
+  hideWhenLost(c)
   doc.body.appendChild(c)
   return c
 }

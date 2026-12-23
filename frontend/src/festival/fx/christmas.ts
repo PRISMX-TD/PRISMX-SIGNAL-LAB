@@ -740,7 +740,12 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
 
     return function stop() {
       cancelAnimationFrame(raf); raf = 0; doc.documentElement.classList.remove(P + 'hold');
-      var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+      /* 最后一帧留在画布上给框架淡出（0.8 秒），画布拿掉以后再释放。以前一停就释放，浏览器把还在淡出的画布画成一整块白，
+         开场播完整个屏幕就闪一下白光
+         Leave the last frame on the canvas for the 0.8 s fade-out and release only once the canvas is gone. Releasing at once
+         made the browser paint the fading canvas solid white: the whole screen flashed as the intro ended */
+      function free() { var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
+      setTimeout(free, 1000);
     };
   }
 

@@ -960,7 +960,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       raf = requestAnimationFrame(frame);
       if (!ready) {
         if (!compiled()) return;
-        try { setup(); } catch (e) { if (g.console) console.warn('[fx-midautumn]', e); stopAll(true); ctx.done(); return; }
+        try { setup(); } catch (e) { if (g.console) console.warn('[fx-midautumn]', e); stopAll(); ctx.done(); return; }
         ready = true; last = now; return;
       }
       if (!warmed) {
@@ -1003,7 +1003,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
           var el = doc.querySelector('.' + P + 'logo'); if (el) { el.classList.remove('is-arrive'); void el.offsetWidth; el.classList.add('is-arrive'); }
         }
       }
-      if (t >= END) { stopAll(false); ctx.done(); return; }
+      if (t >= END) { stopAll(); ctx.done(); return; }
 
       var cw = canvas.width, ch = canvas.height;
       gl.viewport(0, 0, cw, ch);
@@ -1061,7 +1061,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         gl.bindVertexArray(null);
       }
     }
-    function stopAll(lose) {
+    function stopAll() {
       if (dead) return; dead = true;
       cancelAnimationFrame(raf); timers.forEach(clearTimeout);
       root.classList.remove(P + 'await');
@@ -1074,12 +1074,14 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         } catch (e) {}
         loseGL(gl);
       }
-      /* 还在后台编译时立刻删会卡住主线程：等编译完再清理 */
+      /* 还在后台编译时立刻删会卡住主线程：等编译完再清理。再等 1 秒是因为画布还要淡出 0.8 秒，提前释放的话整屏会闪一下白（见 lost.ts）
+         Deleting mid-compile blocks the main thread, so wait for it; then 1 s more, because the canvas is still fading out and
+         releasing early flashes the whole screen white (see lost.ts) */
       var tries = 0;
-      (function wait() { if (ready || compiled() || ++tries > 300) setTimeout(clean, lose ? 0 : 1000); else setTimeout(wait, 100); })();
+      (function wait() { if (ready || compiled() || ++tries > 300) setTimeout(clean, 1000); else setTimeout(wait, 100); })();
     }
     raf = requestAnimationFrame(function (n0) { last = n0; frame(n0); });
-    return function () { stopAll(true); };
+    return stopAll;
   }
 
   g.SLFX.register('midautumn', { name: '中秋', warm: true, intro: intro, ambient: ambient, asset: moonAsset, decor: decor });
