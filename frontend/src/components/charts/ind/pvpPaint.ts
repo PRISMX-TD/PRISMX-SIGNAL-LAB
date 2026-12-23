@@ -3,7 +3,7 @@
 // Painting PVP-R. The script has behind_chart = true: bars, boxes, lines and labels sit under the candles; the table on top.
 // X positions are bar centres (as Pine's box / line); the stretch left of the loaded chart uses negative indices.
 import type { LineDash } from './types'
-import type { PvpScene } from './pvpView'
+import type { PvpScene, PvpTableRow } from './pvpView'
 
 type Ctx = CanvasRenderingContext2D
 const FAMILY = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
@@ -112,6 +112,26 @@ export function paintPvp(ctx: Ctx, s: PvpScene, width: number, height: number, X
 }
 
 const TONE = { up: '#26a69a', down: '#ef5350' }
+export interface PvpTableBlock { rows: PvpTableRow[]; x: number; y: number; w1: number; w2: number }
+// 表格怎么摆：平常一竖条（原脚本的样子）。窗格又矮又宽时（手机横屏、上下分屏）一竖条会从顶盖到底、把最新的 K 线全遮住，
+// 改成日、周、月三块并排，内容不变，只占上面一小条；左边留 230 给卖买钮和图例，摆不下就还是一竖条。坐标从表格左上角算。
+// How the table is laid out: one column as in the script. On a short, wide pane (a phone in landscape, a stacked split) that
+// column runs from top to bottom over the newest candles, so day, week and month sit side by side instead: same content, a
+// short strip. 230px stay free for the sell / buy buttons and the legend; if it does not fit, one column again.
+export function pvpTableLayout(rows: PvpTableRow[], w1: number, w2: number, rowH: number, width: number, height: number): { w: number; h: number; blocks: PvpTableBlock[] } {
+  const one = { w: w1 + w2, h: rows.length * rowH, blocks: [{ rows, x: 0, y: 0, w1, w2 }] }
+  const groups: PvpTableRow[][] = []
+  for (const r of rows.slice(1)) { if (r.v == null) groups.push([r]); else groups[groups.length - 1]?.push(r) }
+  const w = groups.length * (w1 + w2)
+  if (groups.length < 2 || one.h < height * 0.62 || w + 10 > width - 230) return one
+  const half = Math.round(w / 2)
+  return {
+    w,
+    h: (1 + Math.max(...groups.map((g) => g.length))) * rowH,
+    blocks: [{ rows: rows.slice(0, 1), x: 0, y: 0, w1: half, w2: w - half }, ...groups.map((g, i) => ({ rows: g, x: i * (w1 + w2), y: rowH, w1, w2 }))],
+  }
+}
+
 // 表格：两列、带格线、标题金色（原脚本的颜色）。窄屏自动缩小，窗格放不下时再缩
 // The table: two columns with cell borders and gold titles (the script's colours). Smaller on narrow panes, and again when the pane is too short
 export function paintPvpTable(ctx: Ctx, tb: NonNullable<PvpScene['table']>, width: number, height: number, topAt: number) {
@@ -119,27 +139,33 @@ export function paintPvpTable(ctx: Ctx, tb: NonNullable<PvpScene['table']>, widt
   if (n === 0) return
   const top = tb.pos.startsWith('t') ? topAt : 10
   const room = height - top - 10
-  let fs = width < 520 ? Math.max(8, tb.size - 2) : tb.size
-  let pad = width < 520 ? 5 : 7
-  if (n * (fs + pad) > room) { fs = Math.max(7, Math.min(fs, Math.floor(room / n) - 3)); pad = 3 }
-  const rowH = fs + pad
   const padX = width < 520 ? 5 : 8
-  ctx.font = `${fs}px ${FAMILY}`
-  let w1 = 0
-  let w2 = 0
-  for (const r of tb.rows) {
-    if (r.v == null) continue
-    w1 = Math.max(w1, ctx.measureText(r.k).width)
-    w2 = Math.max(w2, ctx.measureText(r.v).width)
+  const lay = (fs: number, rowH: number) => {
+    ctx.font = `${fs}px ${FAMILY}`
+    let w1 = 0
+    let w2 = 0
+    for (const r of tb.rows) {
+      if (r.v == null) continue
+      w1 = Math.max(w1, ctx.measureText(r.k).width)
+      w2 = Math.max(w2, ctx.measureText(r.v).width)
+    }
+    return { rowH, ...pvpTableLayout(tb.rows, Math.ceil(w1 + padX * 2), Math.ceil(w2 + padX * 2), rowH, width, height) }
   }
-  w1 = Math.ceil(w1 + padX * 2)
-  w2 = Math.ceil(w2 + padX * 2)
-  const w = w1 + w2
-  const h = n * rowH
+  const fs = width < 520 ? Math.max(8, tb.size - 2) : tb.size
+  let box = lay(fs, fs + (width < 520 ? 5 : 7))
+  if (box.h > room) { const f = Math.max(7, Math.min(fs, Math.floor(room / n) - 3)); box = lay(f, f + 3) }
+  const { w, h, blocks, rowH } = box
   const v = tb.pos[0]
   const a = tb.pos[1]
   const x = Math.round(a === 'l' ? 10 : a === 'c' ? (width - w) / 2 : width - w - 10)
   const y = Math.round(v === 't' ? top : v === 'm' ? (height - h) / 2 : height - h - 10)
+  for (const b of blocks) paintTableBlock(ctx, b, x + b.x, y + b.y, rowH)
+}
+
+function paintTableBlock(ctx: Ctx, { rows, w1, w2 }: PvpTableBlock, x: number, y: number, rowH: number) {
+  const n = rows.length
+  const w = w1 + w2
+  const h = n * rowH
   ctx.fillStyle = '#232323'
   ctx.fillRect(x, y, w, h)
   ctx.strokeStyle = '#606060'
@@ -148,11 +174,11 @@ export function paintPvpTable(ctx: Ctx, tb: NonNullable<PvpScene['table']>, widt
   ctx.beginPath()
   for (let i = 0; i <= n; i++) { const yy = y + i * rowH + 0.5; ctx.moveTo(x, yy); ctx.lineTo(x + w + 1, yy) }
   for (const xx of [x + 0.5, x + w + 0.5]) { ctx.moveTo(xx, y); ctx.lineTo(xx, y + h + 1) }
-  tb.rows.forEach((r, i) => { if (r.v != null) { ctx.moveTo(x + w1 + 0.5, y + i * rowH); ctx.lineTo(x + w1 + 0.5, y + (i + 1) * rowH) } })
+  rows.forEach((r, i) => { if (r.v != null) { ctx.moveTo(x + w1 + 0.5, y + i * rowH); ctx.lineTo(x + w1 + 0.5, y + (i + 1) * rowH) } })
   ctx.stroke()
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  tb.rows.forEach((r, i) => {
+  rows.forEach((r, i) => {
     const yy = y + i * rowH + rowH / 2 + 1
     ctx.fillStyle = r.head ? '#ffc107' : '#ffffff'
     ctx.fillText(r.k, r.v == null ? x + w / 2 : x + w1 / 2, yy)

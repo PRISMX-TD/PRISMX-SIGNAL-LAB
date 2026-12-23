@@ -4,7 +4,8 @@ import { computeAll } from './compute'
 import { brokerBucketStart, brokerOffsetSec } from '../intervals'
 import { brokerDay } from './periods'
 import { fineOf, foldBars, gridOf, histRows, profOf, pvpEngine, pvpPlan, resetPvpCache, valueArea, type EngineOpt, type Units } from './pvp'
-import { PVPR_DEF, pvpBias, pvpNeedDays, type PvpScene } from './pvpView'
+import { PVPR_DEF, pvpBias, pvpNeedDays, type PvpScene, type PvpTableRow } from './pvpView'
+import { pvpTableLayout } from './pvpPaint'
 import { defaultInputs } from './registry'
 import { cleanInputs } from './store'
 import type { IndInstance, Inputs } from './types'
@@ -274,5 +275,31 @@ describe('the indicator', () => {
     const { s } = run({ pvUnit: 'hour', pvMult: 4 })
     const t = bars[s.levels[0].i1].t
     expect(brokerBucketStart(240, t)).toBe(t + brokerOffsetSec(t)) // 桶起点是券商时间的秒数 / bucket starts are in broker seconds
+  })
+})
+
+describe('the table layout', () => {
+  const rows: PvpTableRow[] = [{ k: 'PVP', v: 'VA', head: true }, ...['D', 'W', 'M'].flatMap((k) => [{ k, head: true }, ...['cur', 'prev', 'early', 'bias'].map((q) => ({ k: k + q, v: 'in' }))])]
+  const at = (width: number, height: number) => pvpTableLayout(rows, 48, 50, 14, width, height)
+
+  it('stays one column on a tall pane, as in the script', () => {
+    for (const [w, h] of [[1200, 560], [326, 560], [1200, 400]]) {
+      const l = at(w, h)
+      expect(l.blocks).toHaveLength(1)
+      expect([l.w, l.h]).toEqual([98, 16 * 14])
+    }
+  })
+
+  // 手机横屏：一竖条会把最新的 K 线全盖住 / a phone in landscape: one column would hide the newest candles
+  it('puts the periods side by side on a short, wide pane', () => {
+    const l = at(720, 300)
+    expect([l.w, l.h]).toEqual([294, 6 * 14])
+    expect(l.blocks.map((b) => [b.x, b.y, b.w1 + b.w2])).toEqual([[0, 0, 294], [0, 14, 98], [98, 14, 98], [196, 14, 98]])
+    expect(l.blocks.flatMap((b) => b.rows)).toEqual(rows)
+  })
+
+  it('keeps clear of the sell / buy buttons: one column when three do not fit', () => {
+    expect(at(533, 270).blocks).toHaveLength(1)
+    expect(at(534, 270).blocks).toHaveLength(4)
   })
 })
