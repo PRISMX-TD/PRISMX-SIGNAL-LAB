@@ -11,7 +11,7 @@ from app.services import gateway_binding as gb
 from app.services import gateway_missing as gm
 from app.services.gateway_client import AccountRsp
 from tests.test_gateway_loop_isolation import (  # noqa: F401 (harness 是 fixture)
-    FAST_LOGIN, FAST_USER, SLOW_LOGIN, _run_loop_until, harness,
+    FAST_LOGIN, FAST_USER, SLOW_LOGIN, _run_loop_until, _serialize_sessions, harness,
 )
 
 GONE = {"ok": True, "exists": False, "retcode": gm.NOT_FOUND}
@@ -146,6 +146,7 @@ def _acc(login, changed=0):
 @pytest.fixture()
 def one_gone(harness, monkeypatch):  # noqa: F811
     """FAST 在券商那边没了，SLOW 正常。时间门槛压到几乎为零。"""
+    _serialize_sessions(monkeypatch)
     rec = {"diag": GONE, "asked": 0, "told": []}
 
     async def account(login, timeout=None):
@@ -181,6 +182,9 @@ def test_loop_keeps_polling_when_the_broker_is_not_explicit(one_gone):
 
 
 def test_loop_restores_an_account_that_comes_back(harness, monkeypatch):  # noqa: F811
+    # done() 每 20ms 查一次库，循环同时在工作线程里写：共用一条 SQLite 连接，不串行化会偶发撞车。
+    # done() polls the DB while a worker thread writes on the same SQLite connection.
+    _serialize_sessions(monkeypatch)
     db = gw.SessionLocal()
     r = db.query(MT5Account).filter_by(login=FAST_LOGIN).one()
     r.pass_change_at = 100
