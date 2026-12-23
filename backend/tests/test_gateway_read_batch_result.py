@@ -28,7 +28,7 @@ from app.services.gateway_client import AccountRsp, DealRsp, PositionRsp
 
 # 复用慢拍测试的整套假依赖 / reuse the slow-tick harness
 from test_gateway_loop_isolation import (  # noqa: F401
-    FAST_LOGIN, FAST_USER, SLOW_LOGIN, SLOW_USER, _position, _run_loop_for, harness,
+    FAST_LOGIN, FAST_USER, SLOW_LOGIN, SLOW_USER, _position, _run_loop_for, _run_loop_until, harness,
 )
 
 
@@ -299,22 +299,41 @@ def test_prefetch_replaces_per_login_reads(batch):
 
 def test_prefetch_survives_the_next_tick_while_a_push_is_slow(batch, monkeypatch):
     """推送拖过一拍时，下一拍不能清掉它预取好的资金，否则要向网关多读一次。
-    A push that outlasts its tick must keep its prefetched funds, or the gateway gets an extra read."""
+    只看慢用户的第一轮：推送压到下一拍预取之后才放行，第二轮开推时数他逐人读过几次。
+    不数整段时间：推送若恰好在下一拍预取途中结束，那一拍会马上接着处理他、逐人读一次，
+    这是正常行为（宁可多读一次也不让他多等一拍）。
+    A push that outlasts its tick must keep its prefetched funds, or the gateway gets an extra read.
+    Only the slow user's first round counts: a push ending in the middle of a later prefetch is
+    picked up at once with a per-login read, which is fine and used to make this test flaky."""
     from app.services.connection_manager import manager
 
     push = manager.push_positions
+    single: list[str] = []
+    rounds = {"n": 0, "single_after_first": None}
+
+    async def single_acc(login, timeout=None):
+        single.append(str(login))
+        return None
 
     async def slow_push(user_id, *a, **k):
         if user_id == SLOW_USER:
-            await asyncio.sleep(0.3)
+            rounds["n"] += 1
+            if rounds["n"] == 1:
+                seen = batch["batch"]["batch_pos"]
+                while batch["batch"]["batch_pos"] == seen:
+                    await asyncio.sleep(0.005)
+            elif rounds["n"] == 2:
+                rounds["single_after_first"] = single.count(SLOW_LOGIN)
         return await push(user_id, *a, **k)
 
+    monkeypatch.setattr(gw, "gw_get_account", single_acc)
     monkeypatch.setattr(manager, "push_positions", slow_push)
     monkeypatch.setattr(gw, "GATEWAY_TICK_WAIT", 0.02)
     monkeypatch.setattr(gw, "GATEWAY_ACCOUNT_REFRESH_INTERVAL", 0.0)
-    _run_loop_for(1.0)
+    _run_loop_until(lambda: rounds["n"] >= 2)
 
-    assert batch["batch"]["batch_acc"] >= 1 and batch["batch"]["single_acc"] == 0
+    assert batch["batch"]["batch_acc"] >= 1
+    assert rounds["single_after_first"] == 0
 
 
 def test_deals_batch_only_after_first_scan_and_never_for_events(batch):
