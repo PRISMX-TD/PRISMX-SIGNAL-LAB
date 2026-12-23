@@ -40,14 +40,17 @@ export interface ProPrefs {
   // 自选页里详情卡占面板高度的百分比（拖分隔条改）；0 = 收起，只留行情列表
   // The detail card's share of the watchlist panel height (drag the divider); 0 = collapsed, list only
   detPct: number
+  // 手机横屏左边那条画线栏：照 TradingView 默认常驻，可收起并记住
+  // The draw rail on a phone in landscape: always there by default as in TradingView; folding it is remembered
+  landRail: boolean
 }
 
 const TECH_TF_CODES = ['chart', '5', '15', '30', '60', '240', 'D', 'W']
 
-// 手机横着拿：高度只有三四百，版面换成一排顶栏 + 右侧竖栏（CSS 在 v2-pro.css 的 .pt-land）。
+// 手机横着拿：高度只有三四百，版面照 TradingView 换成一条平的顶栏 + 左画线栏 + 右图标栏（CSS 在 v2-pro.css 的 .pt-land）。
 // min-width 防的是竖屏弹出键盘：视口变矮、宽大于高，浏览器也会报成横屏。
-// Phone held in landscape: only 300–400px tall, so the shell becomes one top row + a right-hand strip (.pt-land in
-// v2-pro.css). min-width guards the portrait keyboard case, where the shrunken viewport also reports landscape.
+// Phone held in landscape: only 300–400px tall, so the shell becomes TradingView's: one flat toolbar, draw rail left, icon
+// strip right (.pt-land in v2-pro.css). min-width guards the portrait keyboard case, where the shrunken viewport also reports landscape.
 export const PRO_LAND_MQ = '(orientation: landscape) and (min-width: 560px) and (max-width: 1023.98px) and (max-height: 540px)'
 
 export const PANEL_MIN = 260
@@ -73,6 +76,7 @@ export const DEFAULT_PRO_PREFS: ProPrefs = {
   metaPerf: true,
   techTf: 'chart',
   detPct: 55,
+  landRail: true,
 }
 
 const clamp = (v: unknown, d: number, lo: number, hi: number) =>
@@ -98,6 +102,7 @@ export function normalizeProPrefs(raw: unknown): ProPrefs {
     metaPerf: typeof r.metaPerf === 'boolean' ? r.metaPerf : d.metaPerf,
     techTf: typeof r.techTf === 'string' && TECH_TF_CODES.includes(r.techTf) ? r.techTf : d.techTf,
     detPct: clampDet(clamp(r.detPct, d.detPct, 0, DET_MAX)),
+    landRail: typeof r.landRail === 'boolean' ? r.landRail : d.landRail,
   }
 }
 

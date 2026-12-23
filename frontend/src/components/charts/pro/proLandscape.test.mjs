@@ -1,4 +1,4 @@
-// 专业版手机横屏（2026-12-23）：两排顶栏 + 底栏把图表压到 150 高，改成一排顶栏 + 右竖栏。守住几条容易被后来的样式盖掉的
+// 专业版手机横屏（2026-12-23）：两排顶栏 + 底栏把图表压到 150 高，照 TradingView 改成一条顶栏 + 左画线栏 + 右图标栏。守住几条容易被后来的样式盖掉的
 // The pro phone in landscape: guards for the few rules later styles could easily override
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -30,11 +30,12 @@ describe('专业版手机横屏 / the pro phone in landscape', () => {
   it('样式里的弹窗规则用同一条查询 / the dialog rules use the same query', () => {
     expect(css).toContain('@media ' + mq + ' {')
   })
-  it('图表通到底：只留底部安全区，不留底栏的高度 / the chart reaches the bottom: only the safe area is kept', () => {
-    expect(body('.term-shell.pt.pt-m.pt-land')).toMatch(/padding-bottom: env\(safe-area-inset-bottom, 0px\);/)
+  it('顶上不给状态栏留空，图表通到底只让开手势条 / nothing reserved at the top; at the bottom only the home indicator', () => {
+    expect(body('.term-shell.pt.pt-m.pt-land')).toMatch(/padding-top: 0; padding-bottom: 0;/)
+    expect(body('.term-shell.pt.pt-land .term-cv > .term-grid')).toMatch(/margin-bottom: env\(safe-area-inset-bottom, 0px\);/)
   })
-  it('抽屉让开竖栏和刘海 / the side panel clears the strip and the notch', () => {
-    expect(body('.term-sheet.pt-side')).toMatch(/right: calc\(60px \+ env\(safe-area-inset-right, 0px\)\);/)
-    expect(body('.term-sheet.pt-side')).toMatch(/padding: env\(safe-area-inset-top, 0px\)/)
+  it('面板停在顶栏下面、图标栏旁边，图表给它让出同样宽 / the panel docks under the bar beside the strip and the chart makes the same room', () => {
+    expect(body('.term-sheet.pt-side')).toMatch(/top: var\(--land-top\);.*right: calc\(var\(--land-strip\) \+ env\(safe-area-inset-right, 0px\)\);.*width: var\(--land-side\);/)
+    expect(body('.term-shell.pt.pt-land.land-side .term-center')).toMatch(/calc\(var\(--land-side\) \+ var\(--land-strip\)\)/)
   })
 })

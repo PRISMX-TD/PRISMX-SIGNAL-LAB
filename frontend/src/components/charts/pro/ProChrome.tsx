@@ -119,7 +119,8 @@ export type ProTab = 'watch' | 'draw' | 'ind' | 'pos' | 'trade'
 
 // 2.0（样稿）：自选 · 画线 · 指标 · 持仓 四颗在一条玻璃上，下单单独一颗紫色圆钮，挨在右边。
 // 2.0 (the sample): watch · draw · indicators · positions on one glass bar; order is its own violet round button.
-export function ProTabBar({ active, onTab, posBadge }: { active: ProTab | null; onTab: (t: ProTab) => void; posBadge: ReactNode }) {
+// railOn：横屏的画线栏常驻，和面板同时开着，「画线」单独亮 / railOn: the landscape rail stays open beside a panel, so Draw lights up on its own
+export function ProTabBar({ active, onTab, posBadge, railOn = false }: { active: ProTab | null; onTab: (t: ProTab) => void; posBadge: ReactNode; railOn?: boolean }) {
   const { t } = useTranslation()
   const tabs: { id: ProTab; icon: ReactNode; label: string }[] = [
     { id: 'watch', icon: <IcStar size={22} />, label: String(t('charts.pro.tab.watch')) },
@@ -130,8 +131,8 @@ export function ProTabBar({ active, onTab, posBadge }: { active: ProTab | null; 
   return (
     <>
       <nav className="pt-tabbar dsh-pt-tabs" data-lq="bar" aria-label={String(t('charts.pro.name'))}>
-        {tabs.map((x) => (
-          <button key={x.id} type="button" className={`pt-tab ${active === x.id ? 'on' : ''}`} onClick={() => onTab(x.id)} aria-pressed={active === x.id}>
+        {tabs.map((x) => ({ ...x, on: active === x.id || (x.id === 'draw' && railOn) })).map((x) => (
+          <button key={x.id} type="button" className={`pt-tab pt-tab--${x.id} ${x.on ? 'on' : ''}`} onClick={() => onTab(x.id)} aria-pressed={x.on}>
             <span className="pt-tab-ic">
               {x.icon}
               {x.id === 'pos' && posBadge}

@@ -44,6 +44,7 @@ import { usePrefs } from '../store/prefs'
 import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
 import { useOrderPlacement } from '../components/signals/hooks'
+import { useHiddenStatusBar } from '../utils/statusBar'
 import { useBackToClose } from '../utils/useBackToClose'
 import { onIdle, shouldSkipPrefetch } from '../utils/idle'
 import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
@@ -496,6 +497,8 @@ export default function ChartsPage() {
   const {
     isFullscreen, enterFullscreen, exitFullscreen,
   } = useChartFullscreen(containerRef)
+  // 专业版手机横着拿：App 里收起状态栏，顶上不留空（v2-pro.css .pt-land）/ the pro phone in landscape: the App hides the status bar, nothing is reserved at the top
+  useHiddenStatusBar(land, isFullscreen)
   // 全屏容器（当前格的 .term-chart）：全屏时画线栏和它的玻璃挂在这里面 / the fullscreen container hosts the rail there
   const fsHostRef = useMemo(() => ({ get current() { return containerRef.current?.parentElement ?? null } }) as RefObject<HTMLElement>, [containerRef])
 
@@ -509,7 +512,8 @@ export default function ChartsPage() {
   // 下单弹窗不走抽屉：它是 GlassPop，焦点、遮罩、锁滚动、返回键都由引擎管
   // The ticket is not a sheet: GlassPop handles its focus, scrim, scroll lock and back gesture
   const sheetOpen = sheet != null && sheet !== 'trade' && !isFullscreen && !isDesktop
-  useDialogA11y(termSheetRef, () => setSheet(null), { open: sheetOpen })
+  // 横屏时它停在图表旁边，不是弹窗：不困焦点，图表照样能点 / docked beside the chart in landscape it is no dialog: no focus trap, the chart stays usable
+  useDialogA11y(termSheetRef, () => setSheet(null), { open: sheetOpen && !land })
   // 手机抽屉：关闭后多留 240ms 播退场（usePresence，内容按留下来的值渲染，退场途中不会变空）；
   // 打开期间锁页面滚动；把手与抽屉头可下拉关闭，正文不起拖。指标库同样有退场。
   // Phone sheets: kept 240ms after closing for the exit (usePresence; the content renders
@@ -1199,7 +1203,7 @@ export default function ChartsPage() {
   // layout, and only then leave the charts page. Dialogs, popovers, sheets and fullscreen already claim
   // it themselves; these are the page's own modes and floating layers.
   useBackToClose(cmd != null, closeCmd)
-  useBackToClose(proDraw, () => setProDraw(false))
+  useBackToClose(proDraw && !land, () => setProDraw(false))   // 横屏的画线栏是常驻的，返回键不收它 / the landscape rail is permanent, back doesn't fold it
   useBackToClose(quick != null, () => setQuick(null))
   useBackToClose(measureOn, () => setMeasureOn(false))
   useBackToClose(zoomOn, () => setZoomOn(false))
@@ -1222,19 +1226,20 @@ export default function ChartsPage() {
     keys: () => setKeysOpen(true),
     classic: () => setLayout('classic'),
   }) ?? [], [PK, t, isDesktop, openAlert, quoteNow, takeShot, resetView, updatePro, toggleFocus, toggleDocFs, enterFullscreen, setLayout])
-  const proTab: ProTab | null = sheet === 'watchlist' ? 'watch' : sheet === 'positions' ? 'pos' : sheet === 'trade' ? 'trade' : settingsOpen ? 'ind' : proDraw ? 'draw' : null
+  const proTab: ProTab | null = sheet === 'watchlist' ? 'watch' : sheet === 'positions' ? 'pos' : sheet === 'trade' ? 'trade' : settingsOpen ? 'ind' : proDraw && !land ? 'draw' : null
   const onProTab = useCallback((tab: ProTab) => {
-    if (tab === 'draw') { setProDraw((v) => !v); return }
+    if (tab === 'draw') { if (land) updatePro((p) => ({ ...p, landRail: !p.landRail })); else setProDraw((v) => !v); return }
     if (tab === 'ind') { setSettingsOpen(true); return }
-    if (tab === 'pos') { setSheetDockTab('positions'); setSheet('positions'); return }
+    // 横屏的面板停在图表旁边，再点一次图标就收起（TradingView 右侧栏同样）/ in landscape the panel docks beside the chart; the same icon folds it, as TradingView's does
+    if (tab === 'pos') { setSheetDockTab('positions'); setSheet((s) => (land && s === 'positions' ? null : 'positions')); return }
     if (tab === 'trade') {
       // 专业版手机「下单」：同样是 2.0 下单弹窗，从这颗紫色按钮里长出来 / pro phone: the same 2.0 popup, grown from the violet button
       setTradeFrom(document.querySelector<HTMLElement>('.dsh-pt-go'))
       setSheet('trade')
       return
     }
-    setSheet('watchlist')
-  }, [])
+    setSheet((s) => (land && s === 'watchlist' ? null : 'watchlist'))
+  }, [land, updatePro])
 
   // 买卖条：记下点的那颗按钮，下单弹窗从它里面飞出来、关上时缩回去
   // Trade bar: remember the tapped button so the order popup grows out of it and shrinks back
@@ -1244,7 +1249,7 @@ export default function ChartsPage() {
     setSheet('trade')
   }, [])
   const openWatchlistSheet = useCallback(() => setSheet('watchlist'), [])
-  const pickFromSheet = useCallback((s: string) => { setActiveSymbol(s); setSheet(null) }, [setActiveSymbol])
+  const pickFromSheet = useCallback((s: string) => { setActiveSymbol(s); if (!land) setSheet(null) }, [setActiveSymbol, land])
   // 中等宽度：行情列表是一块从品种钮里长出来的玻璃（样稿 wlPop：左上角对齐、380 宽、圆角 28、先聚焦搜索框），
   // 点一个品种 0.14 秒后收回去。下单弹窗从整条买卖条里飞出来（样稿 tkPop 的 trigger 是 .ch-tbar）。
   // Mid widths: the watchlist is glass grown from the symbol button (sample wlPop: top-left, 380 wide, radius 28,
@@ -1279,8 +1284,8 @@ export default function ChartsPage() {
       ?? activeSymbols.find((x) => baseSymbol(x).toUpperCase() === base)
     if (!hit) return
     setActiveSymbol(hit)
-    if (!isDesktop) setSheet(null)
-  }, [activeSymbols, setActiveSymbol, isDesktop])
+    if (!isDesktop && !land) setSheet(null)
+  }, [activeSymbols, setActiveSymbol, isDesktop, land])
 
   // 稳定的下单回调：OrderTicket 已 memo，内联箭头函数会让它每次都重渲染。
   // A stable place callback: OrderTicket is memoized and an inline arrow would defeat it.
@@ -1533,7 +1538,7 @@ export default function ChartsPage() {
   return (
     <ClassicCtx.Provider value={!pro}>
     <div
-      className={`term-shell ${PK ? PK.proShellClass(isDesktop, !!proPrefs.focus, !!proPrefs.widget, land) : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
+      className={`term-shell ${PK ? PK.proShellClass(isDesktop, !!proPrefs.focus, !!proPrefs.widget, land) + (land && sheetOpen ? ' land-side' : '') : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
       style={pro ? ({ '--pt-panel-w': `${proPrefs.panelW}px` } as React.CSSProperties) : undefined}
       // 阿拉伯语：专业版桌面终端照 TradingView，画线栏在左、面板在右不换边（顶栏、面板、底栏里的文字各自回到右到左）
       // Arabic: the desktop pro terminal keeps TradingView's frame (draw bar left, panels right); its bars and panels set dir back to rtl
@@ -1616,7 +1621,7 @@ export default function ChartsPage() {
         )}
 
         {/* 图表区永远从左往右（K 线、图例、画线栏、图上的买卖按钮），照 TradingView 阿拉伯版 / the chart area is always LTR, as in TradingView's Arabic UI */}
-        <div ref={cvRef} dir="ltr" className={`term-cv ${isDesktop && !isFullscreen ? 'has-bb' : ''}${!pro && railOn ? ' rail-on' : ''}${land && proDraw && !isFullscreen ? ' land-rail' : ''}`}>
+        <div ref={cvRef} dir="ltr" className={`term-cv ${isDesktop && !isFullscreen ? 'has-bb' : ''}${!pro && railOn ? ' rail-on' : ''}${land && proPrefs.landRail && !isFullscreen ? ' land-rail' : ''}`}>
           {/* 画线竖轨（桌面；全屏时换成悬浮工具栏）。引擎就绪前先占位，免得网格跳动。
               Draw rail (desktop; fullscreen uses the floating toolbar). A placeholder
               holds the column before the engine is ready so the grid doesn't jump. */}
@@ -1625,7 +1630,7 @@ export default function ChartsPage() {
               Classic and pro share the TradingView-style draw bar since 2026-11-26 (classic
               used to have DrawToolsRow's rail with colour dots; colour lives in the floating bar).
               With several charts it acts on the active cell. */}
-          {!isFullscreen && ((!pro && railOn) || (pro && isDesktop && !proPrefs.focus) || (land && proDraw)) && (drawReady
+          {!isFullscreen && ((!pro && railOn) || (pro && isDesktop && !proPrefs.focus) || (land && proPrefs.landRail)) && (drawReady
             ? (
               <ProDrawRail
                 key={pro ? 'pro' : 'classic'}
@@ -1828,7 +1833,7 @@ export default function ChartsPage() {
           <MobileTradeBar barRef={tbarRef} symbol={activeSymbol} decimals={decimals} lastPrice={lastPrice} onTrade={openTradeFrom} quotesDown={wsDisconnected} />
         )}
         {PK && !isDesktop && !isFullscreen && (
-          <PK.ProTabBar active={proTab} onTab={onProTab} posBadge={<PositionsBadge scopeLogin={scopeLogin} className="pt-tab-badge" />} />
+          <PK.ProTabBar active={proTab} onTab={onProTab} railOn={land && proPrefs.landRail} posBadge={<PositionsBadge scopeLogin={scopeLogin} className="pt-tab-badge" />} />
         )}
       </section>
 
@@ -1882,7 +1887,7 @@ export default function ChartsPage() {
       {shownSheet && createPortal(
         <>
           <div ref={termScrimRef} className={`term-scrim${land ? ' pt-side' : ''}${termSheet.closing ? ' closing' : ''}`} onClick={() => setSheet(null)} />
-          <div ref={termSheetRef} className={`term-sheet${land ? ' pt-side' : ''}${termSheet.closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby={termSheetTitleId} tabIndex={-1} {...termDrag}>
+          <div ref={termSheetRef} className={`term-sheet${land ? ' pt-side' : ''}${termSheet.closing ? ' closing' : ''}`} role="dialog" aria-modal={land ? undefined : true} aria-labelledby={termSheetTitleId} tabIndex={-1} {...termDrag}>
             {/* 把手：拖拽区的一部分（见 terminal.css .term-sheet-grab）。
                 The handle is part of the drag zone (see .term-sheet-grab in terminal.css). */}
             <div className="term-sheet-grab" aria-hidden="true" />

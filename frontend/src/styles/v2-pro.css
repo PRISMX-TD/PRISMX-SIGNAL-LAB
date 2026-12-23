@@ -408,84 +408,157 @@ html.is-pro .pt-cmd-tx small { font: 400 11px var(--font-sans); color: rgba(255,
 .dsh-pt-g.dsh-pt-gid { padding: 0; background: none; }
 
 /* ───────── 手机横着拿 / the phone in landscape（2026-12-23）─────────
-   高度只有三四百：原来两排顶栏 98 + 底栏 86，图表只剩 150。换成电脑版的骨架：一排顶栏、左画线栏、右竖栏，
-   图表一直铺到底。何时进这个版面见 proPrefs.ts 的 PRO_LAND_MQ（类名 pt-land 由 proShellClass 给）。
-   外壳和抽屉写了 dir=ltr / rtl:ignore：照 TradingView，阿拉伯语也是画线在左、竖栏在右。
-   Only 300–400px tall: two top rows (98) plus the bottom bar (86) left the chart about 150. This is the desktop
-   skeleton instead: one top row, draw rail left, strip right, the chart down to the bottom edge. PRO_LAND_MQ in
-   proPrefs.ts decides when; proShellClass adds pt-land. The frame never mirrors, as in TradingView's Arabic UI. */
-.term-shell.pt.pt-m.pt-land { --land-strip: 60px; padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--tile); }
+   高度只有三四百：原来两排顶栏 98 + 底栏 86，图表只剩 150。照 TradingView 横屏的骨架：一条平的工具栏（细竖线分组，
+   不用一颗颗玻璃胶囊）、左画线栏常驻、右图标栏、右上角一颗实心「下单」，其余全给图表；自选、持仓停在图表旁边，
+   图表让位，不盖 K 线。何时进这个版面见 proPrefs.ts 的 PRO_LAND_MQ（类名 pt-land 由 proShellClass 给）。
+   外壳和面板写了 dir=ltr / rtl:ignore：照 TradingView，阿拉伯语也是画线在左、图标栏在右。
+   Only 300–400px tall: two top rows (98) plus the bottom bar (86) left the chart about 150. This follows TradingView in
+   landscape: one flat toolbar (hairlines between groups, no floating capsules), the draw rail always on the left, an icon
+   strip on the right, one solid Order button top right, everything else is chart. Watchlist and positions dock beside the
+   chart, which makes room instead of being covered. PRO_LAND_MQ in proPrefs.ts decides when; proShellClass adds pt-land.
+   The frame never mirrors, as in TradingView's Arabic UI. */
+html.is-pro { --land-top: 40px; --land-strip: 44px; --land-side: 300px; }
+@media (min-width: 840px) { html.is-pro { --land-side: 324px; } }
+@media (max-width: 619.98px) { html.is-pro { --land-side: 280px; } }
+/* 顶上不给手机状态栏留位置（用户定的）：App 里横屏会把它收起来（utils/statusBar.ts），浏览器横屏本来就没有
+   Nothing is reserved for the status bar (the user's call): the App hides it in landscape (utils/statusBar.ts), browsers have none there */
+.term-shell.pt.pt-m.pt-land { padding-top: 0; padding-bottom: 0; background: var(--tile); }
+/* 底部手势条那一段只让图表避开；画线栏、图标栏和分隔线一直通到底 / only the chart steps clear of the home indicator; the rail, the strip and their hairlines run to the edge */
+.term-shell.pt.pt-land .term-cv > .term-grid { margin-bottom: env(safe-area-inset-bottom, 0px); }
+.term-shell.pt.pt-land .term-chart { background: var(--tile); }
 
-/* 顶栏一排：两排的壳摊平（display: contents），按钮不重新挂载，转屏不闪 / one row: the two row boxes dissolve, nothing remounts on rotation */
-.term-shell.pt.pt-land .pt-top.dsh-pt-topm { flex-direction: row; align-items: center; gap: 5px; height: 42px; margin-right: var(--land-strip); padding: 0 6px; border-bottom: 1px solid var(--line); }   /* 右边让给竖栏：竖栏从最顶通到底，抽屉滑出来时不会把这一排切成两半 / the strip runs the full height, so the side panel never cuts this row in half */
+/* 顶栏一条：两排的壳摊平（display: contents），按钮不重新挂载，转屏不闪；玻璃层收掉，只留细线
+   One bar: the two row boxes dissolve so nothing remounts on rotation; the glass layers go, hairlines stay */
+/*rtl:begin:ignore*/
+.term-shell.pt.pt-land .pt-top.dsh-pt-topm { flex-direction: row; align-items: stretch; gap: 0; height: var(--land-top); padding: 0 74px 0 0; border-bottom: 1px solid var(--line); }
+/*rtl:end:ignore*/
 .pt-land .dsh-pt-topm .dsh-pt-row { display: contents; }
-.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-g { height: 36px; border-radius: 18px; padding: 0 3px; }
-.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-gid { order: 1; padding: 0; }
-.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-gs { order: 2; flex: 0 1 auto; }
-.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-tf { order: 3; flex: 1 1 0; min-width: 96px; }
+.term-shell.pt.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-g { position: relative; height: auto; padding: 0 5px; border-radius: 0; background: none; box-shadow: none; }
+.term-shell.pt.pt-land .dsh-pt-topm .dsh-pt-g > .lq-b, .term-shell.pt.pt-land .dsh-pt-topm .dsh-pt-g > .lq-s,
+.term-shell.pt.pt-land .dsh-pt-tabs > .lq-b, .term-shell.pt.pt-land .dsh-pt-tabs > .lq-s,
+.term-shell.pt.pt-land .term-rail.ptr-pro .ptr-c > .lq-b, .term-shell.pt.pt-land .term-rail.ptr-pro .ptr-c > .lq-s { display: none; }
+/*rtl:begin:ignore*/
+.term-shell.pt.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-g + .dsh-pt-g::before, .term-shell.pt.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-tf::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--line); }
+/*rtl:end:ignore*/
+.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-gid { order: 1; padding: 0 2px 0 4px; }
+.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-gs { order: 2; flex: none; }
+.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-tf { order: 3; flex: 0 1 auto; min-width: 92px; }
 .pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-ch { order: 4; }
 .pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-act { order: 5; }
-.pt-land .dsh-pt-topm .dsh-pt-mark { width: 28px; height: 28px; }
-.pt-land .dsh-pt-topm .pt-sym.dsh-pt-sym { height: 30px; gap: 6px; }
-.pt-land .dsh-pt-topm .dsh-pt-sym .dsh-pt-glyph { width: 22px; height: 22px; }
-.pt-land .dsh-pt-topm .pt-ivs.dsh-pt-tfs { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 10px), transparent); }
-.pt-land .dsh-pt-topm .pt-ivs.dsh-pt-tfs > button { min-width: 32px; }
-.pt-land .dsh-pt-topm .dsh-pt-i { height: 30px; }
-.pt-land .dsh-pt-topm .dsh-pt-g .term-tool-btn, .pt-land .dsh-pt-topm .dsh-pt-g .pt-icon { padding: 0 8px; }
-.pt-land .dsh-pt-topm .dsh-pt-g .term-iv-more { width: 28px; padding: 0; }
-/* 手指点的范围上下撑满整排（按钮看着 30，点得到 42）/ touch targets fill the row: 30 drawn, 42 tappable */
-.pt-land .dsh-pt-topm .dsh-pt-app, .pt-land .dsh-pt-topm .dsh-pt-sym { position: relative; }
-.pt-land .dsh-pt-topm .dsh-pt-app::after, .pt-land .dsh-pt-topm .dsh-pt-sym::after, .pt-land .dsh-pt-topm .dsh-pt-i::after, .pt-land .dsh-pt-topm .term-tool-btn::after, .pt-land .dsh-pt-topm .pt-icon::after { content: ''; position: absolute; top: -6px; bottom: -6px; left: 0; right: 0; }
-@media (max-width: 759.98px) { .pt-land .dsh-pt-topm .dsh-pt-sym .pt-chg { display: none; } .pt-land .dsh-pt-topm .dsh-pt-g .term-tool-btn, .pt-land .dsh-pt-topm .dsh-pt-g .pt-icon { padding: 0 6px; } .pt-land .dsh-pt-topm .dsh-pt-i { width: 32px; } }
+.pt-land .dsh-pt-topm .dsh-pt-mark { width: 26px; height: 26px; }
+.pt-land .dsh-pt-topm .dsh-pt-app, .pt-land .dsh-pt-topm .pt-sym.dsh-pt-sym { height: 100%; border-radius: 0; }
+.pt-land .dsh-pt-topm .pt-sym.dsh-pt-sym { gap: 7px; padding: 0 6px; }
+.pt-land .dsh-pt-topm .dsh-pt-sym .dsh-pt-glyph { width: 20px; height: 20px; }
+.pt-land .dsh-pt-topm .dsh-pt-sym .pt-sym-name { font-size: 14px; }
+.pt-land .dsh-pt-topm .pt-ivs.dsh-pt-tfs { height: 100%; align-items: center; }
+.pt-land .dsh-pt-topm .pt-ivs.dsh-pt-tfs > button { min-width: 34px; height: 28px; font-size: 13px; }
+.pt-land .dsh-pt-topm .pt-ivs.dsh-pt-tfs > button::after { content: ''; position: absolute; top: -6px; bottom: -6px; left: 0; right: 0; }   /* 看着 28 高，点得到 40 / drawn 28 tall, tappable 40 */
+/* 选中的周期：平的小圆角块，照旧在按钮之间滑 / the selected interval: a flat rounded block that still slides between buttons */
+.term-shell.pt.pt-land .dsh-pt-tfs > .lq-thumb { --lq-tint: rgba(255, 255, 255, 0.12); --lq-rim: 0; border-radius: 7px; }
+.pt-land .dsh-pt-topm .dsh-pt-g .term-tool-btn, .pt-land .dsh-pt-topm .dsh-pt-g .pt-icon, .pt-land .dsh-pt-topm .dsh-pt-i { width: 36px; height: 100%; padding: 0; border-radius: 0; }
+.pt-land .dsh-pt-topm .dsh-pt-g .term-iv-more { width: 26px; padding: 0; }
+.term-shell.pt.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-g button.on:not([role="radio"]), .term-shell.pt.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-g button[aria-expanded="true"] { background: rgba(255, 255, 255, 0.08); }
+@media (max-width: 759.98px) {
+  .pt-land .dsh-pt-topm .dsh-pt-sym .pt-chg { display: none; }
+  .term-shell.pt.pt-land .dsh-pt-topm .dsh-pt-row > .dsh-pt-g { padding: 0 2px; }
+  .pt-land .dsh-pt-topm .dsh-pt-g .term-tool-btn, .pt-land .dsh-pt-topm .dsh-pt-g .pt-icon, .pt-land .dsh-pt-topm .dsh-pt-i { width: 33px; }
+}
 /* 再窄就不写现价（价格轴、卖买钮上都有），留给周期 / narrower still: drop the price (it is on the axis and the sell / buy buttons) to keep intervals visible */
 @media (max-width: 699.98px) { .pt-land .dsh-pt-topm .dsh-pt-sym .pt-px { display: none; } }
 
-/* 中间：图 ┊ 右竖栏 60（四颗标签一条玻璃，下单钮在右下角，拇指够得到）/ chart ┊ 60px strip: four tabs on one glass bar, the order button at the thumb */
-.term-shell.pt.pt-land .term-center { display: grid; grid-template-columns: minmax(0, 1fr) var(--land-strip); grid-template-rows: minmax(0, 1fr) auto; }
-.term-shell.pt.pt-land .term-center > .term-cv { grid-column: 1; grid-row: 1 / 3; }
-.term-shell.pt.pt-land .pt-tabbar.dsh-pt-tabs { position: relative; left: auto; right: auto; bottom: auto; grid-column: 2; grid-row: 1; flex-direction: column; align-items: stretch; height: auto; min-height: 0; margin: -37px 4px 0; padding: 3px; border-radius: 20px; --lq-shadow: none; }
-.pt-land .dsh-pt-tabs .pt-tab { height: auto; min-height: 0; border-radius: 17px; gap: 1px; }
+/* 中间：图 ┊ 右图标栏 44；面板打开时中间多一格留给它 / chart ┊ 44px icon strip, plus a column for the docked panel while it is open */
+.term-shell.pt.pt-land .term-center { display: grid; grid-template-columns: minmax(0, 1fr) var(--land-strip); grid-template-rows: minmax(0, 1fr); }
+/*rtl:begin:ignore*/
+.term-shell.pt.pt-land.land-side .term-center { padding-right: 0; grid-template-columns: minmax(0, 1fr) calc(var(--land-side) + var(--land-strip)); }
+.term-shell.pt.pt-land .pt-tabbar.dsh-pt-tabs { position: relative; left: auto; right: auto; bottom: auto; grid-column: 2; grid-row: 1; justify-self: end; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; width: var(--land-strip); height: auto; min-height: 0; margin: 0; padding: 5px 4px calc(5px + env(safe-area-inset-bottom, 0px)); border-radius: 0; border-left: 1px solid var(--line); background: none; box-shadow: none; }
+/*rtl:end:ignore*/
+.term-shell.pt.pt-land .term-center > .term-cv { grid-column: 1; grid-row: 1; }
+.pt-land .dsh-pt-tabs .pt-tab { flex: 0 1 44px; min-height: 0; height: auto; border-radius: 8px; }
+.pt-land .dsh-pt-tabs .pt-tab.on { background: rgba(146, 132, 255, 0.16); color: #c3bbff; }
+.pt-land .dsh-pt-tabs .pt-tab--draw.on { background: none; }   /* 画线栏平时就开着，只亮图标，不常驻一块紫底 / the rail is open most of the time: a lit icon, no permanent violet tile */
 .pt-land .dsh-pt-tabs .pt-tab-ic { height: 24px; }
-.pt-land .dsh-pt-tabs .pt-tab-ic svg { width: 20px; height: 20px; }
-.pt-land .dsh-pt-tabs .pt-tab-lb { max-width: 100%; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.pt-land .dsh-pt-go { position: relative; right: auto; bottom: auto; grid-column: 2; grid-row: 2; justify-self: center; width: 50px; height: 50px; margin: 6px 0; font-size: 14px; }
+.pt-land .dsh-pt-tabs .pt-tab-ic svg { width: 21px; height: 21px; }
+.pt-land .dsh-pt-tabs .pt-tab-lb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* 「画线」：左边竖着的那条画线栏，和电脑版同一条；放不下就上下滚 / Draw: the desktop's vertical rail on the left; scrolls when it doesn't fit */
-.term-shell.pt.pt-land .term-cv.land-rail { grid-template-columns: 52px minmax(0, 1fr); }
+/* 「下单」：右上角一颗实心按钮 / Order: one solid button in the top right corner */
+/*rtl:begin:ignore*/
+.term-shell.pt.pt-land .dsh-pt-go { position: absolute; top: 5px; right: calc(7px + env(safe-area-inset-right, 0px)); bottom: auto; width: 60px; height: 30px; margin: 0; border-radius: 8px; background: #5a22ee; font-size: 13px; box-shadow: none; }
+/*rtl:end:ignore*/
+.term-shell.pt.pt-land .dsh-pt-go > .lq-b, .term-shell.pt.pt-land .dsh-pt-go > .lq-s { display: none; }
+.term-shell.pt.pt-land .dsh-pt-go::after { content: ''; position: absolute; inset: -5px -7px; }
+
+/* 画线栏：和电脑版同一条，平的，细线分组；放不下就上下滚 / the draw rail: the desktop's, flat, hairlines between groups; scrolls when it doesn't fit */
+.term-shell.pt.pt-land .term-cv.land-rail { grid-template-columns: var(--land-strip) minmax(0, 1fr); }
 @keyframes pt-land-rail { from { opacity: 0; transform: translateX(-14px); } }
-.term-shell.pt.pt-land .term-cv > .term-rail.ptr.ptr-pro { grid-row: 1; padding-bottom: 22px; -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.term-shell.pt.pt-land .term-cv > .term-rail.ptr.ptr-pro { grid-row: 1; gap: 0; width: var(--land-strip); margin-bottom: env(safe-area-inset-bottom, 0px); padding: 3px 0 10px; border-right: 0; }
+/*rtl:begin:ignore*/
+.term-shell.pt.pt-land .term-cv.land-rail { position: relative; }
+.term-shell.pt.pt-land .term-cv.land-rail::before { content: ''; position: absolute; left: calc(var(--land-strip) - 1px); top: 0; bottom: 0; z-index: 1; width: 1px; background: var(--line); pointer-events: none; }
+/*rtl:end:ignore*/
 html:not(.lq-calm) .term-shell.pt.pt-land .term-cv > .term-rail.ptr.ptr-pro { animation: pt-land-rail 0.32s var(--ease-out) both; }
-.term-shell.pt.pt-land .term-cv > .term-rail.ptr-pro .ptr-btn { height: 38px; }
+.term-shell.pt.pt-land .term-rail.ptr-pro .ptr-c { width: 100%; padding: 2px 0; border-radius: 0; background: none; box-shadow: none; }
+.term-shell.pt.pt-land .term-rail.ptr-pro .ptr-c + .ptr-c::before { content: ''; flex: none; width: 24px; height: 1px; margin: 2px 0 3px; background: var(--line); }
+.term-shell.pt.pt-land .term-cv > .term-rail.ptr-pro .ptr-btn { height: 38px; border-radius: 8px; }
 .term-shell.pt.pt-land .term-cv > .term-rail.ptr-pro .ptr-gap { display: none; }
+.term-shell.pt.pt-land .term-rail.ptr-pro .gl-th { border-radius: 8px; background: rgba(146, 132, 255, 0.2); box-shadow: none; }
+@media (max-width: 699.98px) { .term-shell.pt.pt-land.land-side .term-cv.land-rail { grid-template-columns: 0 minmax(0, 1fr); } .term-shell.pt.pt-land.land-side .term-cv.land-rail::before { display: none; } .term-shell.pt.pt-land.land-side .term-cv > .term-rail.ptr-pro { visibility: hidden; } }   /* 小屏手机开着面板时画线栏先让出来 / small phones: the rail steps aside while the panel is open */
 
-/* 图上的浮件：手数框不再把卖、买撑开 / on-chart items: the lots field no longer pushes sell and buy apart */
-.term-shell.pt.pt-land .chart-tbtn-mid { width: 50px; }
+/* 图上的浮件：方正、贴近，卖 ┊ 手数 ┊ 买连成一组 / on-chart items: squarer and tighter, sell ┊ lots ┊ buy as one group */
+.term-shell.pt.pt-land .chart-tbtns-row { gap: 4px; border-radius: 0; overflow: visible; }
+.term-shell.pt.pt-land .chart-tbtn { border-radius: 8px; }
+.term-shell.pt.pt-land .chart-tbtn-mid { width: 44px; }
+.term-shell.pt.pt-land .draw-favs { border-radius: 10px; }
+.term-shell.pt.pt-land .draw-favs .term-tool-btn { border-radius: 8px; }
 
 /* 选中画线时的快捷栏靠右放，让开左边的卖买钮；更窄的机型放到卖买钮下面一行
    The quick bar for a selected drawing sits right, clear of sell / buy; on narrower phones one line below them */
 /*rtl:begin:ignore*/
 .term-shell.pt.pt-land .draw-fbar { left: auto; right: 70px; max-width: calc(100% - 78px); transform: none; }
 @media (max-width: 819.98px) { .term-shell.pt.pt-land .draw-fbar { top: 76px; } }
+.term-shell.pt.pt-land.land-side .draw-fbar { top: 76px; }
 /*rtl:end:ignore*/
 
-/* 自选、持仓、数据窗口：从右边滑出来，停在竖栏左边，图表看得见，竖栏还能点着换 / watchlist, positions, data: a panel sliding in beside the strip */
+/* 自选、持仓、数据窗口：停在图表和图标栏之间，从右边滑出来；图表照样能看、能点 / watchlist, positions, data: docked between the chart and the strip, sliding in from the right; the chart stays live */
 /*rtl:begin:ignore*/
-@keyframes pt-side-in { from { transform: translateX(100%); clip-path: inset(0 100% 0 -60px); } to { transform: none; clip-path: inset(0 0 0 -60px); } }
-.term-scrim.pt-side { right: calc(60px + env(safe-area-inset-right, 0px)); background: rgba(0, 0, 0, 0.36); }
-.term-sheet.pt-side { top: 0; left: auto; right: calc(60px + env(safe-area-inset-right, 0px)); bottom: 0; width: 360px; width: min(400px, max(56vw, 350px)); max-height: none; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) 12px; border-radius: 22px 0 0 22px; box-shadow: -18px 0 44px rgba(0, 0, 0, 0.5); clip-path: inset(0 0 0 -60px); animation-name: pt-side-in; }
-.term-sheet.pt-side.closing { transform: translateX(100%); clip-path: inset(0 100% 0 -60px); transition: transform var(--dur-base) var(--ease-in), clip-path var(--dur-base) var(--ease-in); }
-.term-sheet.pt-side .term-sheet-grab { position: absolute; left: 0; top: 0; bottom: 0; display: grid; place-items: center; width: 14px; height: auto; padding: 0; }
-.term-sheet.pt-side .term-sheet-grab::before { width: 4px; height: 36px; margin: 0; }
-.term-sheet.pt-side .term-sheet-ph { height: 44px; padding: 0 10px 0 6px; }
+@keyframes pt-side-in { from { transform: translateX(100%); clip-path: inset(0 100% 0 0); } to { transform: none; clip-path: inset(0); } }
+.term-scrim.pt-side { display: none; }
+.term-sheet.pt-side { top: var(--land-top); left: auto; right: calc(var(--land-strip) + env(safe-area-inset-right, 0px)); bottom: 0; width: var(--land-side); max-height: none; padding: 0 0 env(safe-area-inset-bottom, 0px); border: 0; border-left: 1px solid var(--line); border-radius: 0; background: var(--tile); box-shadow: none; clip-path: inset(0); animation-name: pt-side-in; }
+.term-sheet.pt-side.closing { transform: translateX(100%); clip-path: inset(0 100% 0 0); transition: transform var(--dur-base) var(--ease-in), clip-path var(--dur-base) var(--ease-in); }
+.term-sheet.pt-side .term-sheet-grab { display: none; }
+.term-sheet.pt-side .term-sheet-ph { height: 38px; min-height: 0; padding: 0 4px 0 12px; border-bottom: 1px solid var(--line); }
 /*rtl:end:ignore*/
 
-/* 行情面板：矮屏里把行让给品种 / the watchlist panel: tighter rows so more symbols fit */
-.term-sheet.pt-side .tc-mini { min-height: 0; margin-bottom: 2px; padding: 6px 12px; }
+/* 面板头和行情表：平的、紧凑，行让给品种；「技术指标」排到列表下面，像 TradingView 自选表下的详情
+   Panel head and quote table: flat and compact so more symbols fit; technicals sit under the list, like the details below TradingView's watchlist */
+.term-sheet.pt-side .term-sheet-ttl { gap: 8px; }
+.term-sheet.pt-side .term-sheet-ttl h3 { font-size: 14px; }
+.term-sheet.pt-side .term-sheet-x { width: 34px; height: 34px; border: 0; background: none; }
+.term-sheet.pt-side .term-sheet-pref { gap: 6px; margin-right: 4px; font-size: 11.5px; }
+.term-sheet.pt-side .term-sheet-body .tc-mini { order: 2; flex: none; width: 100%; height: 36px; min-height: 0; margin: 0; padding: 0 10px 0 12px; border-top: 1px solid var(--line); border-radius: 0; background: none; }
 .term-sheet.pt-side .tc-mini-id { display: flex; align-items: baseline; gap: 8px; }
-.term-sheet.pt-side .pt-wl--m .pt-wl-top { height: 44px; }
-.term-sheet.pt-side .pt-wl--m .pt-wl-cols { height: 24px; }
-.term-sheet.pt-side .pt-wl--m .pt-wl-gh { height: 28px; }
-.term-sheet.pt-side .pt-wl--m .pt-wr { height: 46px; }
+.term-sheet.pt-side .tc-mini-id b { font-size: 12.5px; }
+.term-sheet.pt-side .pt-wl--m { flex: 1; min-height: 0; }
+.term-sheet.pt-side .pt-wl--m .pt-wl-top { height: 38px; gap: 2px; padding: 0 4px 0 8px; }
+.term-sheet.pt-side .pt-wl--m .pt-chips > button { height: 26px; padding: 0 9px; border-radius: 7px; background: none; font-size: 12.5px; }
+.term-sheet.pt-side .pt-wl--m .pt-chips > button.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.term-sheet.pt-side .pt-wl--m .pt-icon.sm { width: 32px; height: 34px; }
+.term-sheet.pt-side .pt-wl--m .pt-wl-cols { height: 22px; }
+.term-sheet.pt-side .pt-wl--m .pt-wl-gh { height: 24px; font-size: 11px; }
+.term-sheet.pt-side .pt-wl--m .pt-wr { height: 40px; }
+.term-sheet.pt-side .pt-wl--m .pt-wl-cols, .term-sheet.pt-side .pt-wl--m .pt-wr { column-gap: 5px; padding: 0 4px 0 12px; }
+.term-sheet.pt-side .pt-wl--m.has-chg:not(.no-tr):not(.no-px) { --wl-cols: minmax(0, 1fr) 28px minmax(54px, auto) minmax(46px, auto) 28px !important; }   /* 列更窄，品种名写得全 / narrower columns so symbol names fit */
+.term-sheet.pt-side .pt-wl--m .pt-wr-tr i { width: 4px; }
+.term-sheet.pt-side .pt-wl--m .pt-wr-id { gap: 7px; }
+.term-sheet.pt-side .pt-wl--m .pt-wr-ava { width: 20px; height: 20px; }
+.term-sheet.pt-side .pt-wl-list { scrollbar-width: none; }
+.term-sheet.pt-side .pt-wl-list::-webkit-scrollbar { display: none; }
+
+/* 最小的手机：列再收一点，图例停在价格轴前 / the smallest phones: columns a touch tighter, the legend stops before the price axis */
+@media (max-width: 619.98px) {
+  .term-sheet.pt-side .pt-wl--m.has-chg:not(.no-tr):not(.no-px) { --wl-cols: minmax(0, 1fr) 24px minmax(52px, auto) minmax(44px, auto) 26px !important; }
+  .term-sheet.pt-side .pt-wl--m .pt-wl-cols, .term-sheet.pt-side .pt-wl--m .pt-wr { column-gap: 4px; padding: 0 3px 0 10px; }
+  .term-shell.pt.pt-land.land-side .term-status { max-width: calc(100% - 72px); overflow: hidden; }
+}
 
 /* 弹窗：可用高度只有三百出头。避开刘海和状态栏，标题、底部两条压矮；窄于 768 的也用电脑版的双栏，不再从底下升起
    Dialogs with about 300px to live in: inside the safe area, slimmer head and foot, and the desktop's two-column layout
