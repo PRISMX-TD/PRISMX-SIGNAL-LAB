@@ -3,6 +3,8 @@
 import './polyfills'
 // 第二条：动效开关要在任何模块问「减少动效」之前装好 / second: the motion switch must be in place before anything asks
 import './lib/motionPref'
+// 第三条：任何页面 chunk 之前，先认领入口样式（App 里会被重复加载）/ third: claim the entry stylesheet before any page chunk
+import './styles/entryCss'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './styles/index.css'

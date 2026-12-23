@@ -1,7 +1,7 @@
 // 全站 CSS 切分：源码分析不能漏类名，切出来的层叠必须和整份一样；加载器的插入次序与失败重试。
 // Global CSS split: the source scan must not miss class names, the split cascade must equal the whole sheet's,
 // and the loader keeps order and retries.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -112,4 +112,12 @@ describe('加载器 / the loader', () => {
     expect(orders()).toEqual(['0', '1', '2', '3', '4'])
   })
   it('没有这一页就直接放行 / unknown pages resolve at once', async () => { await loader.loadPageCss('Nope'); expect(orders()).toEqual(['0', '3']) })
+})
+
+// entryCss.ts 靠 Vite「按 href 原文找 link」来认领入口样式；升级 Vite 后写法变了，这里先红
+// entryCss.ts relies on Vite finding links by their literal href; an upgrade that changes that fails here first
+it('Vite 仍按 href 原文判断样式是否已加载 / Vite still looks up loaded sheets by literal href', () => {
+  const dir = path.join(FRONTEND_ROOT, 'node_modules', 'vite', 'dist', 'node', 'chunks')
+  const src = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(dir, f), 'utf8'))
+  expect(src.some((t) => t.includes('document.querySelector(`link[href="${dep}"]${cssSelector}`)') && t.includes('[rel="stylesheet"]'))).toBe(true)
 })
