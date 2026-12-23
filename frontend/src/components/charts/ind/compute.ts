@@ -7,7 +7,7 @@ import type { Candle } from '../../../api/types'
 import { parseInterval } from '../intervals'
 import { tfKeyFn } from './periods'
 import { defOf, priceSource } from './registry'
-import type { IndDef, IndExtras, IndInstance, IndOutput, VisKind } from './types'
+import type { IndDef, IndExtras, IndInstance, IndOutput, IntrabarOpt, VisKind } from './types'
 
 export { tfKeyFn }
 
@@ -91,7 +91,7 @@ export interface CalcInput {
   priceBased: boolean
   symbol?: string
   other?: (symbol: string, interval: string) => Candle[] | null
-  intrabar?: (code: string, t0: number, key: string, opt?: { max?: number; partial?: boolean }) => Candle[] | null
+  intrabar?: (code: string, t0: number, key: string, opt?: IntrabarOpt) => Candle[] | null
 }
 
 export function computeAll({ list, bars, interval, digits, priceBased, symbol, other, intrabar }: CalcInput): Map<string, InstResult> {

@@ -250,6 +250,8 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-ch .draw-fbar.lq .draw-fbar-sep { background: rgba(255, 255, 255, 0.16); }
 .dsh-ch .draw-fbar.lq .draw-fbar-count { font: 500 12px var(--font-sans); color: rgba(255, 255, 255, 0.6); }
 
+/* 指标表格贴上边时从工具条下面开始（引擎读这个值）/ top-docked indicator tables start below the strip (read by the engine) */
+.dsh-ch .term-cv { --ind-top: 60px; }
 /* 读数：工具条下面一行 / the OHLC readout sits under the strip */
 .dsh-ch .term-status { top: 64px; left: calc(16px + var(--lsw, 0px)); right: 90px; gap: 2px 10px; font: 400 12px/18px var(--font-sans); color: var(--ink-3); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
 .dsh-ch .term-status em { margin: 0 4px 0 10px; color: var(--ink-3); }
@@ -697,6 +699,7 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
   .dsh-ch-tl { padding: 0 7px; }
   .dsh-ch-tl.dsh-ch-tl-type { padding: 0 6px; }
   .dsh-ch-tl > span, .dsh-ch-tl > .dsh-ch-tl-n { display: none; }
+  .dsh-ch .term-cv { --ind-top: 52px; }
   .dsh-ch .term-status { top: 54px; left: calc(10px + var(--lsw, 0px)); right: 60px; gap: 2px 8px; font-size: 11px; overflow: hidden; flex-wrap: nowrap; }
   .dsh-ch .term-cv.rail-on .term-status, .dsh-ch .term-cv.rail-on .term-chart .term-legend.main { left: calc(60px + var(--lsw, 0px)); }
   .dsh-ch .term-cv .term-chart.has-status .term-legend.main { top: calc(54px + var(--status-h, 18px) + 4px + var(--cmp-h, 0px)); }

@@ -14,9 +14,12 @@ import type {
 import type { Candle } from '../../../api/types'
 import { volumeProfile, type Profile } from './math3'
 import { countdownText } from './math4'
+import { paintPvp, paintPvpTable } from './pvpPaint'
 import type { IndExtras, LineDash } from './types'
 
-export interface ShapeTheme { bg: string; text: string; border: string }
+// top = 表格贴上边时从哪开始（经典版要让开浮着的工具条，见 v2-charts.css 的 --ind-top）
+// top = where a top-docked table starts (the classic chart keeps clear of its floating toolbar, see --ind-top in v2-charts.css)
+export interface ShapeTheme { bg: string; text: string; border: string; top: number }
 export interface ShapeScene {
   rects: NonNullable<IndExtras['rects']>
   dots?: NonNullable<IndExtras['dots']>
@@ -27,12 +30,13 @@ export interface ShapeScene {
   tpos: NonNullable<IndExtras['tpos']>
   table: IndExtras['table'] | null
   gauge: IndExtras['gauge'] | null
+  pvp?: IndExtras['pvp'] | null
   theme: ShapeTheme
 }
 
 export const EMPTY_SCENE: ShapeScene = {
   rects: [], segs: [], labels: [], profiles: [], vp: null, tpos: [], table: null, gauge: null,
-  theme: { bg: '#09090b', text: '#e4e4e7', border: '#27272a' },
+  theme: { bg: '#09090b', text: '#e4e4e7', border: '#27272a', top: 32 },
 }
 
 type Target = Parameters<IPrimitivePaneRenderer['draw']>[0]
@@ -107,12 +111,16 @@ export class IndShapePrimitive {
   private drawBack(target: Target) {
     const s = this.scene
     if (!this.chart || !this.series) return
-    if (!s.rects.some((r) => r.back) && s.profiles.length === 0 && !s.vp && s.tpos.length === 0) return
+    if (!s.rects.some((r) => r.back) && s.profiles.length === 0 && !s.vp && s.tpos.length === 0 && !s.pvp) return
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       for (const r of s.rects) if (r.back) this.rect(ctx, r, mediaSize.width)
       for (const p of s.profiles) this.profile(ctx, p, p.p, mediaSize.width)
       if (s.vp) this.visibleProfile(ctx, s.vp, mediaSize.width)
       for (const t of s.tpos) this.tpo(ctx, t, mediaSize.width)
+      if (s.pvp) {
+        const ts = this.chart!.timeScale()
+        paintPvp(ctx, s.pvp, mediaSize.width, mediaSize.height, (i) => ts.logicalToCoordinate(i as never), (p) => this.y(p))
+      }
     })
   }
 
@@ -126,6 +134,7 @@ export class IndShapePrimitive {
       for (const l of s.labels) this.label(ctx, l, mediaSize.width)
       if (s.table) this.table(ctx, s.table, mediaSize.width, mediaSize.height)
       if (s.gauge) this.gauge(ctx, s.gauge, mediaSize.width)
+      if (s.pvp?.table) paintPvpTable(ctx, s.pvp.table, mediaSize.width, mediaSize.height, s.theme.top)
     })
   }
 
@@ -253,11 +262,8 @@ export class IndShapePrimitive {
     lines.forEach((s, k) => ctx.fillText(s, multi ? bx + bw / 2 : bx + padX, y0 + k * lh))
   }
 
-  // 一个分布：区间 [i1, i2]，按 anchor 贴左或贴右；价值区内的行用更实的颜色，POC 画一条线。
-  // mode：上涨/下跌（两段）、总量（一段）、差值（|涨−跌|，跌多用跌色）；vah / val 画虚线；ext 让线伸到右边缘；box 是区间底色。
-  // One profile over [i1, i2], docked left or right; value-area rows use the stronger colours, POC gets a line.
-  // mode: up/down (two segments), total (one), delta (|up − down|, down colour when down wins); vah / val are
-  // dotted lines; ext runs a line to the right edge; box is the range background.
+  // 一个分布：区间 [i1, i2]，按 anchor 贴左或贴右；价值区内的行用更实的颜色，POC 画一条线
+  // One profile over [i1, i2], docked left or right; value-area rows use the stronger colours, POC gets a line
   private profile(ctx: Ctx, d: Omit<ShapeScene['profiles'][number], 'p'>, p: Profile, width: number, dock?: { x0: number; x1: number }) {
     const h = this.half()
     let left: number
@@ -269,19 +275,12 @@ export class IndShapePrimitive {
       left = a - h
       right = b + h
     }
-    const ext = d.ext ?? {}
-    if ((right < 0 && !ext.poc && !ext.vah && !ext.val) || left > width) return
+    if (right < 0 || left > width) return
     const R = p.up.length
-    if (d.box) {
-      const ya = this.y(p.lo + R * p.step)
-      const yb = this.y(p.lo)
-      if (ya != null && yb != null) { ctx.fillStyle = d.box; ctx.fillRect(left, Math.min(ya, yb), right - left, Math.abs(yb - ya)) }
-    }
-    const mode = d.mode ?? 'updown'
     const span = (right - left) * d.width
     let max = 0
-    for (let r = 0; r < R; r++) max = Math.max(max, mode === 'delta' ? Math.abs(p.up[r] - p.dn[r]) : p.up[r] + p.dn[r])
-    if (d.hist !== false && span >= 2 && max > 0) {
+    for (let r = 0; r < R; r++) max = Math.max(max, p.up[r] + p.dn[r])
+    if (span >= 2 && max > 0) {
       for (let r = 0; r < R; r++) {
         const yTop = this.y(p.lo + (r + 1) * p.step)
         const yBot = this.y(p.lo + r * p.step)
@@ -289,15 +288,9 @@ export class IndShapePrimitive {
         const t = Math.min(yTop, yBot) + 0.5
         const hh = Math.max(1, Math.abs(yBot - yTop) - 1)
         const inVa = r >= p.val && r <= p.vah
-        const u = p.up[r]
-        const dn = p.dn[r]
-        // 第一段 a、第二段 b（只有上涨/下跌模式才有）/ first segment a, second b (up/down mode only)
-        const a = mode === 'updown' ? u : mode === 'total' ? u + dn : Math.abs(u - dn)
-        const b = mode === 'updown' ? dn : 0
-        const cA = mode === 'delta' && dn > u ? (inVa ? d.vaDn : d.dn) : (inVa ? d.vaUp : d.up)
-        const wa = (a / max) * span
-        const wb = (b / max) * span
-        ctx.fillStyle = cA
+        const wa = (p.up[r] / max) * span
+        const wb = (p.dn[r] / max) * span
+        ctx.fillStyle = inVa ? d.vaUp : d.up
         if (d.anchor === 'left') ctx.fillRect(left, t, wa, hh)
         else ctx.fillRect(right - wa, t, wa, hh)
         if (wb > 0) {
@@ -307,25 +300,14 @@ export class IndShapePrimitive {
         }
       }
     }
-    const hline = (key: 'poc' | 'vah' | 'val', price: number, color: string | undefined, def: LineDash, extend?: boolean) => {
-      const y = this.y(price)
-      if (y == null || !color) return
-      const st = d.lines?.[key]
-      const w = st?.width ?? 1
-      ctx.strokeStyle = color
-      ctx.lineWidth = w
-      // 线宽大时虚线间隔跟着放大 / scale dash gaps with the width
-      ctx.setLineDash(DASHES[st?.dash ?? def].map((x) => x * Math.max(1, w * 0.75)))
-      ctx.beginPath()
-      const yy = w % 2 === 1 ? Math.round(y) + 0.5 : Math.round(y)
-      ctx.moveTo(left, yy)
-      ctx.lineTo(extend ? width : right, yy)
-      ctx.stroke()
-      ctx.setLineDash([])
-    }
-    hline('vah', p.lo + (p.vah + 1) * p.step, d.vah, 'dotted', ext.vah)
-    hline('val', p.lo + p.val * p.step, d.val, 'dotted', ext.val)
-    hline('poc', p.lo + (p.poc + 0.5) * p.step, d.poc, 'solid', ext.poc)
+    const y = this.y(p.lo + (p.poc + 0.5) * p.step)
+    if (y == null || !d.poc) return
+    ctx.strokeStyle = d.poc
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(left, Math.round(y) + 0.5)
+    ctx.lineTo(right, Math.round(y) + 0.5)
+    ctx.stroke()
   }
 
   private visibleProfile(ctx: Ctx, vp: NonNullable<ShapeScene['vp']>, width: number) {
@@ -404,7 +386,7 @@ export class IndShapePrimitive {
     const h = tb.rows.length * rowH + 8
     const m = 10
     const x = tb.pos.endsWith('l') ? m : width - w - m
-    const y = tb.pos.startsWith('t') ? m + 22 : height - h - m
+    const y = tb.pos.startsWith('t') ? th.top : height - h - m
     ctx.fillStyle = th.bg
     roundRect(ctx, x, y, w, h, 6)
     ctx.fill()

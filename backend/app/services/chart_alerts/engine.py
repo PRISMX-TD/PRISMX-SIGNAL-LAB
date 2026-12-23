@@ -48,6 +48,7 @@ from starlette.concurrency import run_in_threadpool
 from app.services import shared_state
 from app.services.chart_alerts import conds as C
 from app.services.chart_alerts import ind as IND
+from app.services.chart_alerts import pvp
 
 logger = logging.getLogger("prismx.chart_alerts")
 
@@ -62,6 +63,13 @@ BARS_CACHE_MAX = 1600
 # 一次最多取多少根小周期 K 线（Flow 指标；4 小时图 × 1 分钟 × 23 根约 5500 根）
 # Most lower-timeframe rows per load (the Flow indicator; 4h chart x 1m x 23 bars is about 5500)
 LTF_ROWS_MAX = 40000
+# PVP 上一个周期的价位：一个周期内不变，缓存起来；过 6 小时重算一次，补进来的历史 K 线也能算进去
+# PVP levels of the previous period: fixed within a period, so cached; recomputed every 6 hours to pick up backfilled bars
+PVP_TTL = 6 * 3600
+# 刚换周期（上个周期最后几根小周期 K 线可能还没入库）或没取到数据时，隔这么久就重算
+# Recompute sooner right after a period change (its last lower-timeframe bars may still be on their way) or when there was no data
+PVP_TTL_NEW = 600
+PVP_CACHE_MAX = 400
 
 
 @dataclass
@@ -99,6 +107,8 @@ _prev: dict[tuple[str, int], tuple] = {}
 _inflight: set[str] = set()
 _tasks: set[asyncio.Task] = set()
 _bars: dict[tuple[str, str], list[dict]] = {}
+# 键 → (周期编号, 过期时间, 价位) / key -> (period number, expiry, levels)
+_pvp: dict[tuple, tuple[int, float, tuple[float, float, float] | None]] = {}
 
 
 def reset_for_tests() -> None:
@@ -107,6 +117,7 @@ def reset_for_tests() -> None:
     _prev.clear()
     _inflight.clear()
     _bars.clear()
+    _pvp.clear()
     _loaded_ver, _loaded_at, _local_ver, _ver_cache, _reload_lock = None, float("-inf"), 0, None, None
 
 
@@ -412,7 +423,63 @@ async def _load_ltf(symbol: str, interval: str, bars: list[dict], needs: dict[st
     return out
 
 
-def eval_close(r: Rec, bars: list[dict], ltf: dict[str, list[dict]] | None = None) -> bool:
+def _pvp_key(ind: dict, interval: str) -> tuple:
+    """同一组价位的键：取数方案 + 会影响结果的设置 + 日 / 周 / 月。/ key of one set of levels: bars to load, settings that matter, day / week / month."""
+    i = ind["inputs"]
+    return (*pvp.plan(i["pvRes"], i["pvCalc"] == "pvLight", interval), i["rowLayout"], i["pvRows"], i["vaPct"], ind["plot"][0])
+
+
+def _tick_of(symbol: str, bars: list[dict]) -> float:
+    """最小跳动：报价带的小数位数；没有就看最近收盘价有几位小数。/ minimum tick: the quote's digits, else the decimals of recent closes."""
+    from app.services import quotes_store
+
+    try:
+        d = quotes_store.get_digits(symbol)
+    except Exception:  # noqa: BLE001
+        d = None
+    if not isinstance(d, int) or not 0 <= d <= 10:
+        d = max((len(repr(float(b["c"])).split(".")[1].rstrip("0")) if "e" not in repr(float(b["c"])) else 5 for b in bars[-50:]), default=2)
+    return 10.0 ** -min(d, 10)
+
+
+def _pvp_sync(symbol: str, key: tuple, bars: list[dict]) -> tuple[float, float, float] | None:
+    code, fold, older, layout, rows, va, per = key
+    t = bars[-1]["t"]
+    kf = pvp.period_key(per, broker_offset)
+    now_key = kf(t)
+    hit = _pvp.get((symbol, *key))
+    if hit is not None and hit[0] == now_key and time.time() < hit[1]:
+        return hit[2]
+    start = t - pvp.LOOKBACK[per]
+    m0 = max(start, pvp.main_from(t, code))
+    main = _ltf_sync(symbol, code, m0, t)
+    first = main[0]["t"] if main else t
+    old = _ltf_sync(symbol, older, start, first) if older and first - start > pvp.DAY else []
+    lv = pvp.levels(main, old, fold, kf, now_key, {"rowLayout": layout, "pvRows": rows, "vaPct": va}, _tick_of(symbol, bars))
+    if len(_pvp) >= PVP_CACHE_MAX:
+        _pvp.pop(next(iter(_pvp)), None)
+    settled = lv is not None and kf(t - 7200) == now_key
+    _pvp[(symbol, *key)] = (now_key, time.time() + (PVP_TTL if settled else PVP_TTL_NEW), lv)
+    return lv
+
+
+async def _load_pvp(symbol: str, interval: str, bars: list[dict], recs: list[Rec]) -> dict[tuple, Any]:
+    out: dict[tuple, Any] = {}
+    for r in recs:
+        ind = r.spec["ind"] if r.kind == "indicator" else None
+        if ind is None or not IND.DEFS.get(ind["type"], {}).get("period"):
+            continue
+        key = _pvp_key(ind, interval)
+        if key in out:
+            continue
+        try:
+            out[key] = await run_in_threadpool(_pvp_sync, symbol, key, bars)
+        except Exception:  # noqa: BLE001 —— 取不到就跳过要它的警报，别的照判 / skip the alerts needing it, judge the rest
+            logger.exception("chart alerts: PVP levels for %s failed", symbol)
+    return out
+
+
+def eval_close(r: Rec, bars: list[dict], ltf: dict[Any, Any] | None = None) -> bool:
     """最新一根收盘时是否触发。ltf = 小周期代码 → K 线（要的指标才用；缺了按没有小周期算）。
     Whether the latest close fires. ltf = lower-timeframe code -> bars (for indicators that need them;
     missing means no lower-timeframe data)."""
@@ -424,6 +491,8 @@ def eval_close(r: Rec, bars: list[dict], ltf: dict[str, list[dict]] | None = Non
     ltf_bars = None
     if r.kind == "indicator":
         ind = s["ind"]
+        if IND.DEFS[ind["type"]].get("period"):
+            return pvp.event(ind["plot"], bars[-1], (ltf or {}).get(_pvp_key(ind, r.interval)))
         code = IND.ltf_of(ind["type"], ind["inputs"], r.interval)
         if code and ltf is not None and code not in ltf:
             return False
@@ -501,7 +570,8 @@ async def on_bars_closed(symbol: str, interval: str, new_ts: list[int] | None) -
         bars = await run_in_threadpool(_bars_sync, sym, interval, need)
         if not bars or bars[-1]["t"] != latest:
             return
-        ltf = await _load_ltf(sym, interval, bars, _ltf_needs(recs, interval))
+        ltf: dict[Any, Any] = await _load_ltf(sym, interval, bars, _ltf_needs(recs, interval))
+        ltf.update(await _load_pvp(sym, interval, bars, recs))
         hits: list[tuple[Rec, float, float]] = []
         for r in recs:
             if r.expires_at is not None and now > r.expires_at:

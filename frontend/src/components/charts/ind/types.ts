@@ -6,6 +6,7 @@
 import type { Candle } from '../../../api/types'
 import type { MaType } from './math'
 import type { Profile, Tpo } from './math3'
+import type { PvpScene } from './pvpView'
 
 export type IndGroup = 'ma' | 'trend' | 'momentum' | 'volatility' | 'volume' | 'levels' | 'patterns' | 'stats' | 'custom'
 
@@ -16,7 +17,9 @@ export type Inputs = Record<string, InputValue>
 
 // 输入项。标签统一用 charts.ind.in.<key>（同名输入共用一条文案）。
 // An input. Labels come from charts.ind.in.<key> (same-named inputs share one string).
-export type InputDef =
+// sec = 从这一项起是新的一组，小标题 charts.ind.sec.<sec>；tip = 有一句说明 charts.ind.tip.<key>
+// sec = a new group starts here, headed by charts.ind.sec.<sec>; tip = has a one-line explanation charts.ind.tip.<key>
+export type InputDef = { sec?: string; tip?: boolean } & (
   | { key: string; kind: 'int'; def: number; min: number; max: number }
   | { key: string; kind: 'float'; def: number; min: number; max: number; step?: number }
   // 数据源：开高低收等，或「另一个指标」：'ind:<uid>:<plot>' / a price source or another indicator's plot
@@ -28,7 +31,7 @@ export type InputDef =
   // 另一个品种（相关系数、价差）/ another symbol (correlation, spread)
   | { key: string; kind: 'symbol'; def: string }
   // 一段短文字（名字、'1400-1600' 这样的时段），最多 24 字 / a short text (a name, a session like '1400-1600'), at most 24 chars
-  | { key: string; kind: 'text'; def: string }
+  | { key: string; kind: 'text'; def: string })
 
 export type PlotKind = 'line' | 'step' | 'hist' | 'columns' | 'area' | 'points' | 'cross'
 export type LineDash = 'solid' | 'dashed' | 'dotted'
@@ -51,6 +54,8 @@ export interface PlotDef {
   // 只当图形的线样式用（不建序列）：图形颜色写 'p:<key>'，线宽、线型也跟这条的样式
   // Style-only plot for shapes (no series): shapes write 'p:<key>' and take its width and dash too
   shape?: boolean
+  // 只在数据窗口里列出（不画线、不进图例和样式页）；和 shape 一起用 / listed in the data window only (no line, legend or style row); used together with shape
+  data?: boolean
 }
 
 export interface HlineDef {
@@ -73,6 +78,10 @@ export interface FillDef {
   label: string
 }
 
+// max = 最多取几根；partial = 库里历史不够早也用取到的那段；any = 不比图表周期小也给
+// max = most bars to load; partial = use what came back when history starts later; any = also when not lower than the chart's timeframe
+export interface IntrabarOpt { max?: number; partial?: boolean; any?: boolean }
+
 export interface IndCtx {
   bars: Candle[]
   // 当前图表周期代码 / the chart's interval code
@@ -87,7 +96,7 @@ export interface IndCtx {
   // 本品种的小周期 K 线 [t0, 最新]（周期代码、起点、去抖键；没到时 null，到了会触发重算）
   // This symbol's lower-timeframe bars from t0 to the newest (code, start, debounce key; null until
   // they arrive, which triggers a recompute)
-  intrabar?: (code: string, t0: number, key: string, opt?: { max?: number; partial?: boolean }) => Candle[] | null
+  intrabar?: (code: string, t0: number, key: string, opt?: IntrabarOpt) => Candle[] | null
 }
 
 // 计算结果：每条 plot 一列数组；另有可选的特殊输出（标记、区域、竖条、背景色）。
@@ -119,22 +128,16 @@ export interface IndExtras {
   // size = 字号 px；文字可用 \n 换行；cd = 倒计时的结束时间（秒），画的时候每秒现算一行 'HH:MM:SS'
   // size = font px; texts may contain \n; cd = a countdown's end time (s), drawn live as an extra 'HH:MM:SS' line
   labels?: { i: number; p: number; text: string; color: string; bg?: string; align?: 'left' | 'right' | 'center'; pos?: 'above' | 'below' | 'middle'; size?: number; cd?: number }[]
-  // 成交量分布：anchor 'left' 从区间左边往右长，'right' 从区间右边往左长；width = 占区间宽度的比例。
-  // 可选：mode（上涨/下跌、总量、差值）、VAH / VAL 虚线、POC / VAH / VAL 向右延伸、区间底色。
-  // Volume profiles: anchor 'left' grows right from the range start, 'right' grows left from its end; width = share of the range.
-  // Optional: mode (up/down, total, delta), dotted VAH / VAL lines, POC / VAH / VAL extended right, a range background.
-  profiles?: {
-    p: Profile; anchor: 'left' | 'right'; width: number; up: string; dn: string; vaUp: string; vaDn: string; poc: string
-    mode?: 'updown' | 'total' | 'delta'; hist?: boolean; vah?: string; val?: string; box?: string
-    ext?: { poc?: boolean; vah?: boolean; val?: boolean }
-    // 三条线的粗细与线型（颜色写 'p:<key>' 时由引擎从线样式填入）/ the lines' width and dash (filled from the plot style for 'p:<key>' colours)
-    lines?: Partial<Record<'poc' | 'vah' | 'val', { width: number; dash: LineDash }>>
-  }[]
+  // 成交量分布：anchor 'left' 从区间左边往右长，'right' 从区间右边往左长；width = 占区间宽度的比例
+  // Volume profiles: anchor 'left' grows right from the range start, 'right' grows left from its end; width = share of the range
+  profiles?: { p: Profile; anchor: 'left' | 'right'; width: number; up: string; dn: string; vaUp: string; vaDn: string; poc: string }[]
   // 可见范围成交量分布：画的时候按当前可见的 K 线现算，贴在窗格右边 / visible-range profile, computed at draw time, docked right
   vpVisible?: { rows: number; vaPct: number; width: number; up: string; dn: string; vaUp: string; vaDn: string; poc: string }
   tpos?: { t: Tpo; color: string; vaColor: string; poc: string; ib: string | null; letters: boolean }[]
   table?: { pos: 'tl' | 'tr' | 'bl' | 'br'; rows: { k: string; v: string; color?: string }[] }
   gauge?: { value: number | null; text: string; color: string }
+  // 周期成交量分布 PVP-R 的整套图形（ind/pvpPaint 画）/ the whole PVP-R drawing (painted by ind/pvpPaint)
+  pvp?: PvpScene
 }
 
 export interface IndDef {
@@ -158,6 +161,10 @@ export interface IndDef {
   plotOffsets?: (inp: Inputs) => Record<string, number>
   // 图例标题里显示哪些输入 / which inputs the legend title shows
   title?: (inp: Inputs) => string
+  // 旧版存下来的输入换成新版（读取时先过这里）/ turns inputs saved by an older version into the current ones (applied on load)
+  migrate?: (raw: Record<string, unknown>) => Record<string, unknown>
+  // 加第二个时不自动换线的颜色（线上自带文字标签，颜色有固定含义）/ don't recolour a second instance (its lines carry labels and the colours have fixed meanings)
+  keepColors?: boolean
   compute: (ctx: IndCtx, inp: Inputs, src: (key: string) => (number | null)[]) => CompOut
 }
 

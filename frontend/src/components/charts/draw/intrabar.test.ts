@@ -77,6 +77,54 @@ describe('intrabar bars for volume profiles', () => {
     expect(intrabarBars('EURUSD', '240', t0, Infinity, 'f2', '1', { max: 30000 })).toBeNull()
   })
 
+  it('any: gives the named level on a chart that is not above it', async () => {
+    const now = Date.now() / 1000
+    const t0 = now - 3600
+    history.mockResolvedValue({ bars: m1(Math.floor(now / 60) * 60 - 3600, 60), hasMore: false })
+    expect(intrabarBars('EURUSD', '1', t0, Infinity, 'g1', '1', { max: 9000, partial: true })).toBeNull()
+    await flush()
+    expect(history).not.toHaveBeenCalled() // 默认只给比图表小的 / by default only levels below the chart
+    intrabarBars('EURUSD', '1', t0, Infinity, 'g1', '1', { max: 9000, partial: true, any: true })
+    await flush()
+    expect(intrabarBars('EURUSD', '1', t0, Infinity, 'g1', '1', { max: 9000, partial: true, any: true })!.bars.length).toBeGreaterThan(50)
+  })
+
+  it('a longer live range only loads what is missing on its left', async () => {
+    const last = Math.floor(Date.now() / 60_000) * 60
+    const from = last - 5000 * 60
+    history.mockImplementation((_s: string, _c: string, n: number, before?: number) => {
+      const end = before ?? last + 60
+      const start = Math.max(from, end - n * 60)
+      return Promise.resolve({ bars: m1(start, Math.round((end - start) / 60)), hasMore: start > from })
+    })
+    const opt = { max: 12000, partial: true, any: true }
+    intrabarBars('EURUSD', '60', last - 900 * 60, Infinity, 'h1', '1', opt)
+    await flush()
+    expect(history).toHaveBeenCalledTimes(1)
+    intrabarBars('EURUSD', '60', last - 2900 * 60, Infinity, 'h2', '1', opt)
+    await flush()
+    expect(history).toHaveBeenCalledTimes(3)
+    expect(history.mock.calls[1][3]).toBe(last - 999 * 60) // 接着已有的最早一根往前 / continues before the earliest bar already here
+    expect(intrabarBars('EURUSD', '60', last - 2900 * 60, Infinity, 'h2', '1', opt)!.bars).toHaveLength(2901)
+  })
+
+  it('fills the gap after the page slept in the background', async () => {
+    const last = Math.floor(Date.now() / 60_000) * 60
+    history.mockResolvedValue({ bars: m1(last - 60 * 60, 61), hasMore: false })
+    latest.mockResolvedValue({ bars: [] })
+    const ask = () => intrabarBars('EURUSD', '60', last - 1800, Infinity, 'i1', '1')
+    ask()
+    await flush()
+    vi.setSystemTime(Date.now() + 31_000)
+    ask()
+    expect(latest.mock.calls[0]).toEqual(['EURUSD', '1', 3])
+    await flush()
+    vi.setSystemTime(Date.now() + 2 * 3600_000)
+    ask()
+    expect(history).toHaveBeenCalledTimes(2)
+    expect(history.mock.calls[1][2]).toBeGreaterThanOrEqual(120)
+  })
+
   it('places each lower-timeframe bar at the chart bar it falls in', () => {
     const chart = [{ x: 10, t: 0, o: 1, h: 1, l: 1, c: 1, v: 1 }, { x: 20, t: 3600, o: 1, h: 1, l: 1, c: 1, v: 1 }]
     const ib = [0, 1800, 3600, 5400].map((t) => ({ x: NaN, t, o: 1, h: 1, l: 1, c: 1, v: 1 }))

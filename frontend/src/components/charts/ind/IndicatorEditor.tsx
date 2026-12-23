@@ -9,7 +9,7 @@
 // plot = indicator on indicator), timeframe (higher, aggregated from the chart's bars). Style:
 // per-plot visibility / colour & opacity / width / type / dash, hlines, fills, precision, price
 // label and scale. Visibility: ranges per minutes / hours / days / weeks / months.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import Switch from '../../lq/LqSwitch'
@@ -24,7 +24,7 @@ import { defOf, defaultInputs } from './registry'
 import { fillStyle, hlineStyle, instArgs, plotStyle, resolveColor } from './style'
 import {
   SOURCE_KINDS, VIS_KINDS, VIS_RANGE,
-  type IndInstance, type IndLayout, type LineDash, type PlotKind, type PlotStyle, type VisKind,
+  type IndInstance, type IndLayout, type InputDef, type LineDash, type PlotKind, type PlotStyle, type VisKind,
 } from './types'
 
 const MA_LABEL: Record<string, string> = { sma: 'SMA', ema: 'EMA', wma: 'WMA', rma: 'RMA (SMMA)', hma: 'HMA', dema: 'DEMA', tema: 'TEMA', vwma: 'VWMA', alma: 'ALMA', lsma: 'LSMA' }
@@ -96,6 +96,8 @@ export default function IndicatorEditor({ uid, layout, onChange, onSaveDefault, 
   const [tab, setTab] = useState<'inputs' | 'style' | 'vis'>('inputs')
   const [menu, setMenu] = useState(false)
   const [tplName, setTplName] = useState('')
+  // 展开着说明的那一项 / the input whose explanation is open
+  const [tip, setTip] = useState<string | null>(null)
   // 这种指标的模板（跨设备同步）/ this kind's templates (synced)
   const presets = useIndPresets(inst?.type ?? '')
   const menuRef = useRef<HTMLSpanElement>(null)
@@ -135,42 +137,59 @@ export default function IndicatorEditor({ uid, layout, onChange, onSaveDefault, 
   const tfs = TFS.filter((c) => approxSeconds(c) > approxSeconds(interval))
   const args = instArgs(def, inst, (v) => (v.startsWith('ind:') ? '…' : tt(`charts.ind.src.${v}`)))
 
+  const inputRow = (d: InputDef): ReactNode => {
+    const v = inst.inputs[d.key]
+    const label = tt(`charts.ind.in.${d.key}`, { defaultValue: d.key })
+    const name: ReactNode = d.tip ? (
+      <button type="button" className="inde-q" aria-expanded={tip === d.key} aria-controls={`tip-${d.key}`} onClick={() => setTip((x) => (x === d.key ? null : d.key))}>
+        {label}<i aria-hidden>?</i>
+      </button>
+    ) : label
+    switch (d.kind) {
+      case 'int': case 'float':
+        return <Row key={d.key} label={name}><NumIn value={Number(v)} min={d.min} max={d.max} float={d.kind === 'float'} label={label} onChange={(x) => setInput(d.key, x)} /></Row>
+      case 'bool':
+        return <Row key={d.key} label={name}><Switch checked={v === true} onChange={(x) => setInput(d.key, x)} aria-label={label} /></Row>
+      case 'select':
+        return <Row key={d.key} label={name}><Sel value={String(v)} label={label} onChange={(x) => setInput(d.key, x)} options={d.options.map((o) => ({ v: o, label: tt(`charts.ind.opt.${o}`, { defaultValue: o }) }))} /></Row>
+      case 'symbol': {
+        const opts = symbols.includes(String(v)) ? symbols : [String(v), ...symbols]
+        return <Row key={d.key} label={name}><Sel value={String(v)} label={label} onChange={(x) => setInput(d.key, x)} options={opts.map((o) => ({ v: o, label: o }))} /></Row>
+      }
+      case 'text':
+        return <Row key={d.key} label={name}><TextIn value={String(v ?? '')} label={label} onChange={(x) => setInput(d.key, x)} /></Row>
+      case 'ma':
+        return <Row key={d.key} label={name}><Sel value={String(v)} label={label} onChange={(x) => setInput(d.key, x)} options={(d.options ?? ['sma', 'ema', 'wma', 'rma', 'hma', 'dema', 'tema', 'vwma', 'alma', 'lsma']).map((o) => ({ v: o, label: MA_LABEL[o] ?? o }))} /></Row>
+      case 'source':
+        return (
+          <Row key={d.key} label={name}>
+            <select className="inde-sel" value={String(v)} aria-label={label} onChange={(e) => setInput(d.key, e.target.value)}>
+              {srcOptions.own.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+              {srcOptions.others.length > 0 && (
+                <optgroup label={tt('charts.ind.ui.srcIndicators')}>
+                  {srcOptions.others.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+                </optgroup>
+              )}
+            </select>
+          </Row>
+        )
+    }
+    return null
+  }
+
   const inputs = (
     <div className="inde-body no-sb">
       {def.inputs.length === 0 && def.noTf && <p className="indx-empty">{tt('charts.ind.ui.noInputs')}</p>}
       {def.inputs.map((d) => {
-        const v = inst.inputs[d.key]
-        const label = tt(`charts.ind.in.${d.key}`, { defaultValue: d.key })
-        switch (d.kind) {
-          case 'int': case 'float':
-            return <Row key={d.key} label={label}><NumIn value={Number(v)} min={d.min} max={d.max} float={d.kind === 'float'} label={label} onChange={(x) => setInput(d.key, x)} /></Row>
-          case 'bool':
-            return <Row key={d.key} label={label}><Switch checked={v === true} onChange={(x) => setInput(d.key, x)} aria-label={label} /></Row>
-          case 'select':
-            return <Row key={d.key} label={label}><Sel value={String(v)} label={label} onChange={(x) => setInput(d.key, x)} options={d.options.map((o) => ({ v: o, label: tt(`charts.ind.opt.${o}`, { defaultValue: o }) }))} /></Row>
-          case 'symbol': {
-            const opts = symbols.includes(String(v)) ? symbols : [String(v), ...symbols]
-            return <Row key={d.key} label={label}><Sel value={String(v)} label={label} onChange={(x) => setInput(d.key, x)} options={opts.map((o) => ({ v: o, label: o }))} /></Row>
-          }
-          case 'text':
-            return <Row key={d.key} label={label}><TextIn value={String(v ?? '')} label={label} onChange={(x) => setInput(d.key, x)} /></Row>
-          case 'ma':
-            return <Row key={d.key} label={label}><Sel value={String(v)} label={label} onChange={(x) => setInput(d.key, x)} options={(d.options ?? ['sma', 'ema', 'wma', 'rma', 'hma', 'dema', 'tema', 'vwma', 'alma', 'lsma']).map((o) => ({ v: o, label: MA_LABEL[o] ?? o }))} /></Row>
-          case 'source':
-            return (
-              <Row key={d.key} label={label}>
-                <select className="inde-sel" value={String(v)} aria-label={label} onChange={(e) => setInput(d.key, e.target.value)}>
-                  {srcOptions.own.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
-                  {srcOptions.others.length > 0 && (
-                    <optgroup label={tt('charts.ind.ui.srcIndicators')}>
-                      {srcOptions.others.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
-                    </optgroup>
-                  )}
-                </select>
-              </Row>
-            )
-        }
-        return null
+        const row = inputRow(d)
+        if (!d.sec && !d.tip) return row
+        return (
+          <Fragment key={d.key}>
+            {d.sec && <h4 className="inde-sec">{tt(`charts.ind.sec.${d.sec}`)}</h4>}
+            {row}
+            {d.tip && tip === d.key && <p className="inde-hint inde-tip" id={`tip-${d.key}`}>{tt(`charts.ind.tip.${d.key}`)}</p>}
+          </Fragment>
+        )
       })}
       {!def.noTf && (
         <>
@@ -194,7 +213,7 @@ export default function IndicatorEditor({ uid, layout, onChange, onSaveDefault, 
 
   const style = (
     <div className="inde-body no-sb">
-      {def.plots.map((p) => {
+      {def.plots.filter((p) => !p.data).map((p) => {
         const st = plotStyle(inst, p)
         const lineish = st.kind === 'line' || st.kind === 'step' || st.kind === 'area'
         return (

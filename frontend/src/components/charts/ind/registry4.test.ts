@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Candle } from '../../../api/types'
 import { computeAll } from './compute'
 import { crpEngine, crpHhmm, crpSide, crpSig, inSession, median, parseSession, tzOffset, type CrpRec } from './crp'
-import { countdownText, periodEnd, pvpLtfLadder, pvpProfile, toUnits, valueAreaStop } from './math4'
+import { countdownText, periodEnd } from './math4'
 import { brokerDay } from './periods'
 import { defaultInputs } from './registry'
 import { DEFS4 } from './registry4'
@@ -22,92 +22,6 @@ function randomBars(n: number, seed: number, step: number, t0 = 1_760_000_000): 
 }
 const inst = (type: string, over: Inputs = {}): IndInstance =>
   ({ uid: type, type, inputs: { ...defaultInputs(DEFS4.find((d) => d.id === type)!), ...over }, styles: {}, pane: 'main' })
-
-describe('PVP-R math', () => {
-  it('value area stops before the next row would overshoot the target', () => {
-    // 总量 100，目标 70：POC 40 → +20（上）= 60 → 下一行 15 会到 75 > 70，停 / total 100, target 70
-    expect(valueAreaStop([5, 15, 40, 20, 10, 10], 2, 70)).toEqual([2, 3])
-    // 上下相等时取上面 / ties go up
-    expect(valueAreaStop([10, 30, 10], 1, 100)).toEqual([0, 2])
-  })
-
-  it('classifies ties against the previous close and spreads volume by overlap', () => {
-    const prev = { c: null as number | null }
-    const u = toUnits([{ t: 0, o: 1, h: 2, l: 0, c: 1.5, v: 10 }, { t: 60, o: 1.5, h: 2, l: 1, c: 1.5, v: 4 }, { t: 120, o: 1.4, h: 1.5, l: 1, c: 1.4, v: 2 }], prev)
-    expect(u.map((x) => x.up)).toEqual([true, true, false])
-    const p = pvpProfile(u, 2, 0, { i1: 0, i2: 2, mode: 'updown', vaPct: 70, layout: 'rows', rowSize: 4, tick: 0.01 })
-    expect(p.up.length).toBe(4)
-    expect(p.up.reduce((a, b) => a + b, 0)).toBeCloseTo(14)
-    expect(p.dn.reduce((a, b) => a + b, 0)).toBeCloseTo(2)
-  })
-
-  it('ticks-per-row layout uses rowSize × tick and caps the row count', () => {
-    const u = [{ h: 10, l: 0, v: 100, up: true }]
-    const p = pvpProfile(u, 10, 0, { i1: 0, i2: 0, mode: 'delta', vaPct: 70, layout: 'ticks', rowSize: 50, tick: 0.01 })
-    expect(p.step).toBeCloseTo(0.5)
-    expect(p.up.length).toBe(20)
-    const q = pvpProfile(u, 10, 0, { i1: 0, i2: 0, mode: 'updown', vaPct: 70, layout: 'ticks', rowSize: 1, tick: 0.01 })
-    expect(q.up.length).toBe(200)
-  })
-
-  it('picks the script’s lower timeframe for each chart timeframe', () => {
-    expect(pvpLtfLadder(60)).toEqual([])
-    expect(pvpLtfLadder(900).map((x) => x.code)).toEqual(['1', '5'])
-    expect(pvpLtfLadder(3600)[0].code).toBe('5')
-    expect(pvpLtfLadder(14400)[0].code).toBe('15')
-    expect(pvpLtfLadder(86400)[0].code).toBe('60')
-    expect(pvpLtfLadder(604800)[0].code).toBe('240')
-  })
-})
-
-describe('PVP-R indicator', () => {
-  const bars = randomBars(1500, 5, 900)
-  it('draws one profile per broker day, the last being the live one', () => {
-    const res = computeAll({ list: [inst('pvpr')], bars, interval: '15', digits: 2, priceBased: false, symbol: 'XAUUSD' })
-    const ps = res.get('pvpr')!.extras.profiles!
-    const days = new Set(bars.map((b) => brokerDay(b.t))).size
-    expect(ps.length).toBe(Math.min(60, days))
-    expect(ps[ps.length - 1].p.i2).toBe(bars.length - 1)
-    expect(ps[0]).toMatchObject({ mode: 'delta', anchor: 'left', width: 0.5, vah: 'p:vah', poc: 'p:poc', box: 'f:box', hist: true })
-    const hidden = computeAll({ list: [inst('pvpr', { hideLive: true })], bars, interval: '15', digits: 2, priceBased: false, symbol: 'XAUUSD' })
-    expect(hidden.get('pvpr')!.extras.profiles!.length).toBe(ps.length - 1)
-  })
-
-  it('asks for 1-minute bars on a 15-minute chart, only as far back as 3000 of them reach', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime((bars[bars.length - 1].t + 900) * 1000)
-    const intrabar = vi.fn((_code: string, t0: number) => {
-      // 每根 15 分钟线拆成 15 根 1 分钟线，量都放在收盘价 / each 15m bar becomes fifteen 1m bars with volume at the close
-      const out: Candle[] = []
-      for (const b of bars) if (b.t >= t0) for (let i = 0; i < 15; i++) out.push({ t: b.t + i * 60, o: b.c, h: b.c, l: b.c, c: b.c, v: i === 14 ? b.v : 0 })
-      return out
-    })
-    const res = computeAll({ list: [inst('pvpr', { volMode: 'total' })], bars, interval: '15', digits: 2, priceBased: false, symbol: 'XAUUSD', intrabar })
-    vi.useRealTimers()
-    expect(intrabar).toHaveBeenCalledTimes(1)
-    const [code, t0] = intrabar.mock.calls[0]
-    expect(code).toBe('1')
-    expect((bars[bars.length - 1].t + 1800 - t0) / 60).toBeLessThanOrEqual(3000)
-    // 有小周期的那天：量全落在收盘价所在的行，所以每根的量都只进一行 / volume sits on single rows
-    const last = res.get('pvpr')!.extras.profiles!.slice(-1)[0].p
-    const total = bars.slice(last.i1).reduce((a, b) => a + b.v, 0)
-    expect(last.up.reduce((a, b) => a + b, 0) + last.dn.reduce((a, b) => a + b, 0)).toBeCloseTo(total)
-  })
-
-  it('falls back bar by bar: a chart bar with no 1-minute data counts as itself', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime((bars[bars.length - 1].t + 900) * 1000)
-    const gap = bars.length - 3
-    // 小周期里少了倒数第 3 根的那 15 分钟，其余每根拆成一根量为 0 的 1 分钟线
-    // The 1m data lacks the third-to-last bar's span; every other bar becomes one zero-volume 1m bar
-    const intrabar = vi.fn((_code: string, t0: number) =>
-      bars.filter((b, i) => b.t >= t0 && i !== gap).map((b) => ({ t: b.t, o: b.c, h: b.c, l: b.c, c: b.c, v: 0 })))
-    const res = computeAll({ list: [inst('pvpr', { volMode: 'total' })], bars, interval: '15', digits: 2, priceBased: false, symbol: 'XAUUSD', intrabar })
-    vi.useRealTimers()
-    const last = res.get('pvpr')!.extras.profiles!.slice(-1)[0].p
-    expect(last.up.reduce((a, b) => a + b, 0) + last.dn.reduce((a, b) => a + b, 0)).toBeCloseTo(bars[gap].v)
-  })
-})
 
 describe('CRP statistics', () => {
   const rec = (up: number, dn: number, dir: number, o: Partial<CrpRec> = {}): CrpRec => ({ up, dn, ret: dir * 0.01, dir, seq: 0, tH: 0, tL: 0, key: 0, ...o })

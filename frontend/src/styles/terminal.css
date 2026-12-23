@@ -2714,6 +2714,9 @@
   pointer-events: auto;
 }
 .term-chart.has-tbtns .term-legend.main { top: calc(8px + var(--status-h, 16px) + 6px + 46px); }
+/* 竖屏手机上买卖按钮占满一行：贴上边的指标表格从按钮下面开始（引擎读这个值）
+   On a portrait phone the trade buttons span the row: top-docked indicator tables start below them (read by the engine) */
+@media (max-width: 600px) { .pt-m .term-chart.has-tbtns { --ind-top: 74px; } }
 .chart-tbtns-row {
   display: flex;
   align-items: stretch;
@@ -3154,6 +3157,14 @@
 .inde-body .ind-in.wide { width: 96px; }
 .inde-sep { height: 1px; margin: 8px 0; background: var(--line); }
 .inde-hint { margin: 4px 0 8px; font-size: 12px; line-height: 1.55; color: var(--text-3); }
+/* 参数分组的小标题；带说明的参数名是按钮，点开在下面显示一句 / group headings; an input with an explanation has a button name that opens a line below */
+.inde-sec { margin: 16px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--text-3); }
+.inde-body > .inde-sec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.inde-q { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.inde-q i { flex: none; width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-control); font: 600 10px/15px var(--font-sans, inherit); text-align: center; color: var(--text-3); }
+.inde-q[aria-expanded="true"] i { color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--purple-hi); }
+.inde-q:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: 2px; border-radius: var(--r-md); }
+.inde-tip { margin-top: 0; }
 .inde-chk { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-2); cursor: pointer; }
 .inde-chk input { width: 16px; height: 16px; margin: 0; accent-color: var(--purple-hi); cursor: pointer; }
 .inde-chk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

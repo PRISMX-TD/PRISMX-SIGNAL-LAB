@@ -32,7 +32,7 @@ export const EMPTY_LAYOUT: IndLayout = { v: 1, list: [], panes: [], mainH: 3, fa
 export function cleanInputs(type: string, raw: unknown): Inputs {
   const def = defOf(type)
   if (!def) return {}
-  const r = obj(raw)
+  const r = def.migrate ? def.migrate(obj(raw)) : obj(raw)
   const out: Inputs = {}
   for (const d of def.inputs) {
     const v = r[d.key]
@@ -241,7 +241,7 @@ export function addInstance(l: IndLayout, type: string, at?: { pane?: string; in
   // A second instance of a kind: give its first line another colour so they don't blend
   const same = l.list.filter((i) => i.type === type)
   const first = def.plots[0]
-  if (same.length > 0 && first && !first.colors && !first.shape && !styles[first.key]?.color) {
+  if (same.length > 0 && first && !def.keepColors && !first.colors && !first.shape && !styles[first.key]?.color) {
     const used = new Set(same.map((i) => i.styles[first.key]?.color ?? first.color))
     const c = CYCLE.find((x) => !used.has(x)) ?? CYCLE[same.length % CYCLE.length]
     styles[first.key] = { ...styles[first.key], color: c }

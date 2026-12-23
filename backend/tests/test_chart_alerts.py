@@ -18,6 +18,7 @@ from app.routers import chart_alerts as router_mod
 from app.services.chart_alerts import conds as C
 from app.services.chart_alerts import engine as E
 from app.services.chart_alerts import ind as IND
+from app.services.chart_alerts import pvp
 
 
 # ───────── 纯函数 / pure functions ─────────
@@ -206,6 +207,86 @@ def test_flow_lower_timeframe_rule_and_spec():
         C.clean_spec("indicator", "gt", {"ind": {"type": "flow", "inputs": {"flAbs": 1}, "plot": "abs"}, "target": {"kind": "value", "v": 0}})
     with pytest.raises(C.SpecError):
         C.clean_spec("indicator", "gt", {"ind": {"type": "flow", "plot": "delta"}, "target": {"kind": "value", "v": 0}})
+
+
+def _pvp_bars(t0, t1):
+    """人造 1 分钟 K 线（整数运算，和生成 fixture 的前端脚本逐根相同）：周末和每天第一小时没有。
+    Synthetic 1-minute bars (integer maths, identical to the frontend script behind the fixture); no weekends, no first hour of the day."""
+    out, x, c, t = [], 20261223, 260000, t0
+    while t < t1:
+        b = t + E.broker_offset(t)
+        if (b // 86400 + 3) % 7 <= 4 and b % 86400 >= 3600:
+            r = []
+            for n in (41, 13, 11, 60):
+                x = x * 16807 % 2147483647
+                r.append(x % n)
+            o, c = c, c + r[0] - 20
+            out.append({"t": t, "o": o / 100, "h": (max(o, c) + r[1]) / 100, "l": (min(o, c) - r[2]) / 100, "c": c / 100, "v": r[3]})
+        t += 60
+    return out
+
+
+def _pvp_agg(bars, interval):
+    out = []
+    for b in bars:
+        t = int(E.bar_start(interval, b["t"]))
+        if not out or out[-1]["t"] != t:
+            out.append({**b, "t": t})
+            continue
+        g = out[-1]
+        g["h"], g["l"], g["c"], g["v"] = max(g["h"], b["h"]), min(g["l"], b["l"]), b["c"], g["v"] + b["v"]
+    return out
+
+
+def test_pvp_levels_parity_with_frontend():
+    """PVP 警报用的上一个日 / 周 / 月 POC、VAH、VAL 与前端引擎（图上画的）一致，18 组设置和周期。
+    The previous day / week / month POC, VAH, VAL behind PVP alerts match the frontend engine (what the chart draws), 18 setups."""
+    data = json.loads((Path(__file__).parent / "fixtures" / "chart_alert_pvp_parity.json").read_text(encoding="utf-8"))
+    m1 = _pvp_bars(data["t0"], data["t1"])
+    assert (len(m1), m1[0], m1[-1]) == (data["bars"], data["first"], data["last"])
+    by = {"1": m1, **{iv: _pvp_agg(m1, iv) for iv in ("5", "15", "60", "240", "D")}}
+    assert len(data["cases"]) >= 18
+    for case in data["cases"]:
+        _t, inputs, _p = IND.clean("pvpr", case["inputs"], "dTap")
+        plan = pvp.plan(inputs["pvRes"], inputs["pvCalc"] == "pvLight", case["interval"])
+        assert list(plan) == case["plan"], case
+        code, fold, older = plan
+        t = case["t"]
+        for per, want in zip("dwm", case["levels"]):
+            key = pvp.period_key(per, E.broker_offset)
+            start = t - pvp.LOOKBACK[per]
+            m0 = max(start, pvp.main_from(t, code))
+            main = [b for b in by[code] if m0 <= b["t"] < t]
+            old = [b for b in by[older] if start <= b["t"] < main[0]["t"]] if older and main[0]["t"] - start > 86400 else []
+            got = pvp.levels(main, old, fold, key, key(t), inputs, 0.01)
+            assert got == pytest.approx(want, abs=1e-6), (case["interval"], case["inputs"], per)
+
+
+def test_pvp_event_rules():
+    """脚本末尾的三个公式 / the three formulas at the end of the script."""
+    lv = (100.0, 110.0, 90.0)
+
+    def hits(h, low, c):
+        return {p for p in ("Respect", "Closure", "Tap") if pvp.event("w" + p, {"o": c, "h": h, "l": low, "c": c}, lv)}
+    assert hits(95, 89, 93) == {"Respect"}  # 下探 VAL 收回来 / dips to VAL and closes back
+    assert hits(111, 105, 108) == {"Respect"}
+    assert hits(95, 88, 89) == {"Closure"}  # 收盘跌破 VAL / closes below VAL
+    assert hits(112, 108, 111) == {"Closure"}
+    assert hits(88, 85, 86) == set()  # 整根在外面：不是「穿出」/ wholly outside: not a closure
+    assert hits(101, 99, 100.5) == {"Tap"}
+    assert hits(112, 89, 100) == {"Respect", "Tap"}
+    assert not pvp.event("dTap", {"o": 1, "h": 2, "l": 0, "c": 1}, None)
+
+
+def test_pvp_spec():
+    d = IND.clean("pvpr", {}, "mClosure")[1]
+    assert d == {"rowLayout": "rows", "pvRows": 128, "vaPct": 70, "pvRes": "m15", "pvCalc": "pvFull"}
+    assert IND.ltf_of("pvpr", d, "15") is None and IND.warmup("pvpr", d) < 20
+    for bad in ({"pvRows": 0}, {"pvRes": "m2"}, {"vaPct": 101}, {"rowLayout": "x"}):
+        with pytest.raises(C.SpecError):
+            C.clean_spec("indicator", "gt", {"ind": {"type": "pvpr", "inputs": bad, "plot": "dTap"}, "target": {"kind": "value", "v": 0}})
+    with pytest.raises(C.SpecError):
+        C.clean_spec("indicator", "gt", {"ind": {"type": "pvpr", "plot": "poc"}, "target": {"kind": "value", "v": 0}})
 
 
 # ───────── 库与接口 / DB and API ─────────
@@ -523,6 +604,53 @@ def test_flow_alert_uses_one_minute_bars(env):
     assert len(logs) == 1
     fired = env["Session"]().query(ChartAlert).filter(ChartAlert.id == logs[0].alert_id).one()
     assert fired.message == "buy"
+
+
+def test_pvp_alert_loads_the_previous_day_once(env, monkeypatch):
+    """PVP「触及昨日 POC」：昨天的量全堆在 2650，今天的 K 线碰到才响；同一天只向库取一次数，不同事件共用。
+    PVP "previous day POC tap": yesterday's volume sits at 2650 and only a bar reaching it fires; the bars are
+    loaded once per day and shared between events."""
+    inputs = IND.clean("pvpr", {}, "dTap")[1]
+    for plot in ("dTap", "dClosure"):
+        _add(env, kind="indicator", cond="gt", trigger="close", message=plot, interval="60",
+             spec=json.dumps({"ind": {"type": "pvpr", "inputs": inputs, "plot": plot}, "target": {"kind": "value", "v": 0}}))
+    # 2026-11-25（周三）10:00 UTC 收盘的 1 小时线 / the 1-hour bar closing 2026-11-25 (Wed) 10:00 UTC
+    now = int(datetime(2026, 11, 25, 10, 0, 5, tzinfo=timezone.utc).timestamp())
+    clock = {"t": float(now)}
+    monkeypatch.setattr(E.time, "time", lambda: clock["t"])
+    day = int(E.bar_start("D", now))
+    rows = []
+    for d in (2, 1):
+        for k in range(92):
+            p = 2600.0 + k
+            rows.append(Candle(symbol="XAUUSD", interval="15", t=day - d * 86400 + 3600 + k * 900, o=p, h=p + 1, l=p - 1, c=p, v=5000 if k == 50 else 10))
+    env["db"].add_all(rows)
+    env["db"].commit()
+    calls = []
+    real = E._ltf_sync
+    monkeypatch.setattr(E, "_ltf_sync", lambda *a: calls.append(a[1]) or real(*a))
+    t = _candles(env, [2700.0, 2701.0, 2702.0], interval="60", t_end=now // 3600 * 3600 - 3600)
+    _close(t, "60")
+    assert env["Session"]().query(ChartAlertLog).count() == 0 and calls == ["15", "60"]  # 15 分钟历史不够往前，再问一次 1 小时 / 15m history is short, so 1h is asked once
+    clock["t"] += 3600
+    env["db"].add(Candle(symbol="XAUUSD", interval="60", t=t + 3600, o=2702, h=2702, l=2649, c=2650, v=10))
+    env["db"].commit()
+    _close(t + 3600, "60")
+    logs = env["Session"]().query(ChartAlertLog).all()
+    assert len(logs) == 1 and calls == ["15", "60"]
+    assert env["Session"]().query(ChartAlert).filter(ChartAlert.id == logs[0].alert_id).one().message == "dTap"
+    # 刚换日：10 分钟后会重算，补进来的 K 线算得进去；平时 6 小时内不再取数
+    # Right after a day change the levels are recomputed after 10 minutes so late bars count; otherwise nothing is loaded for 6 hours
+    key = E._pvp_key({"inputs": inputs, "plot": "dTap"}, "60")
+    for t0, waits in ((day + 3600, [(599, 0), (601, 2)]), (day + 5 * 3600, [(6 * 3600 - 1, 0), (6 * 3600 + 1, 2)])):
+        E._pvp.clear()
+        bars, at = [{"t": t0, "c": 2700.0}], clock["t"]
+        E._pvp_sync("XAUUSD", key, bars)
+        for wait, loads in waits:
+            calls.clear()
+            clock["t"] = at + wait
+            E._pvp_sync("XAUUSD", key, bars)
+            assert len(calls) == loads, (t0 - day, wait)
 
 
 def test_stale_backfill_does_not_fire(env):

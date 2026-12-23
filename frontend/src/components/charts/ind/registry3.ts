@@ -15,6 +15,7 @@ import {
 } from './math3'
 import { barSeconds, brokerDay, brokerYear, periodKeyOf, tfKeyFn } from './periods'
 import { FLOW_MK } from './registry5'
+import { PVP_MK } from './pvpView'
 import type { CompOut, FillDef, HlineDef, IndCtx, IndDef, IndExtras, IndMarker, Inputs, PlotDef } from './types'
 
 const num = (inp: Inputs, k: string) => Number(inp[k])
@@ -83,7 +84,7 @@ const RATING_TEXT = ['tr_strongSell', 'tr_sell', 'tr_neutral', 'tr_buy', 'tr_str
 // 图上要翻译的全部文字（charts.ind.mk.<key>，图上写作 'mk.<key>'）/ every on-chart text key (charts.ind.mk.<key>, written 'mk.<key>')
 export const MK_KEYS: string[] = [
   ...CANDLE_PATTERNS.map((k) => `cp_${k}`), ...CHART_PATTERNS.map((k) => `ch_${k}`), ...PERF_KEYS.map((k) => `perf_${k}`), ...RATING_TEXT,
-  ...FLOW_MK,
+  ...FLOW_MK, ...PVP_MK,
 ]
 
 export const DEFS3: IndDef[] = [

@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from typing import Any, Callable
 
+from app.services.chart_alerts import pvp
 from app.services.chart_alerts.conds import SpecError
 
 Out = list  # list[float | None]
@@ -506,6 +507,12 @@ DEFS: dict[str, dict] = {
                         "flAbsMaxZ": ("float", 0.5, (0, 10)), "flSigThr": ("float", 1.5, (0.1, 10))},
              "plots": ("buy", "sell", "abs"), "event": True, "ltf": True,
              "f": lambda bars, i, ltf=None: flow(bars, i, ltf)},
+    # period = 要上一个日 / 周 / 月的 POC、VAH、VAL（引擎另取另算，见 pvp.py），只看最新一根
+    # period = needs the previous day / week / month's POC, VAH, VAL (loaded and computed by the engine, see pvp.py); only the latest bar matters
+    "pvpr": {"inputs": {"rowLayout": ("sel", "rows", ("rows", "ticks")), "pvRows": ("int", 128, (1, 100000)),
+                        "vaPct": ("int", 70, (1, 100)), "pvRes": ("sel", "m15", pvp.RES_OPTS),
+                        "pvCalc": ("sel", "pvFull", ("pvFull", "pvLight"))},
+             "plots": pvp.PLOTS, "event": True, "period": True, "warmup": 3},
 }
 
 
@@ -547,6 +554,9 @@ def clean(typ: Any, raw_inputs: Any, plot: Any) -> tuple[str, dict, str]:
 
 def warmup(typ: str, inputs: dict) -> int:
     """算准最后一根至少要多少根 K 线（递推类按 5 倍长度收敛）。/ bars needed for a settled last value."""
+    fixed = DEFS.get(typ, {}).get("warmup")
+    if fixed:
+        return fixed
     nums = [v for k, v in inputs.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and k != "offset"]
     longest = int(max(nums)) if nums else 20
     return min(1500, longest * 5 + 50)
