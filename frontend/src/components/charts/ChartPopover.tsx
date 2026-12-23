@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import LQ from '../../lib/liquid/liquid.js'
 import { useBackToClose } from '../../utils/useBackToClose'
 import { usePopoverEscape } from '../../utils/usePopoverEscape'
+import { PRO_LAND_MQ } from './pro/proPrefs'
 
 interface Props {
   open: boolean
@@ -25,7 +26,9 @@ interface Props {
 
 interface PopInst { state: number; panel: HTMLElement; inner: HTMLElement; open(): void; close(): void; finishClose(): void; refit(): void }
 const makePop = (o: Record<string, unknown>) => (LQ as unknown as { pop: (o: Record<string, unknown>) => PopInst }).pop(o)
-const phone = () => window.innerWidth <= 760
+// 专业版手机横屏照电脑版挂在按钮下面，不铺满整屏 / the pro phone in landscape hangs menus like the desktop instead of filling the screen
+const land = () => document.documentElement.classList.contains('is-pro') && window.matchMedia(PRO_LAND_MQ).matches
+const phone = () => window.innerWidth <= 760 && !land()
 // 专业版桌面：菜单挂在按钮下面、按钮不动；其余（经典版、手机）从按钮里长出来、盖住按钮（样稿 mkMenu）
 // Pro desktop hangs the menu below a button that stays; elsewhere it grows out of and over the button (sample mkMenu)
 const hang = () => !phone() && document.documentElement.classList.contains('is-pro')
@@ -99,7 +102,7 @@ function MorphPopover({ open, onClose, anchorRef, width, align = 'start', label,
       // 桌面挂在按钮下面：高度不超过按钮下方剩的地方（长列表在里面滚），别盖住按钮那一排
       // Desktop hangs below the button: cap the height to the room underneath (long lists scroll inside)
       const r = anchorRef.current?.getBoundingClientRect()
-      host.style.maxHeight = hang() && r ? Math.max(200, window.innerHeight - r.bottom - 8 - 12) + 'px' : ''
+      host.style.maxHeight = hang() && r ? Math.max(200, window.innerHeight - r.bottom - 8 - 12 - LQ.safe().b) + 'px' : ''
       setMounted(true)
       p.open()
     }

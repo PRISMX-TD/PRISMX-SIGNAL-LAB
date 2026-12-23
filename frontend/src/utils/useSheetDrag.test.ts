@@ -2,7 +2,7 @@
 // Drag-to-dismiss decisions: distance, flick velocity, the velocity sign winning; the
 // rubber-band; the 100ms release-velocity window. Pure functions, no DOM needed.
 import { describe, expect, it } from 'vitest'
-import { releaseVelocity, rubberBand, shouldDismissSheet } from './useSheetDrag'
+import { releaseVelocity, rubberBand, sheetOffset, shouldDismissSheet } from './useSheetDrag'
 
 describe('shouldDismissSheet', () => {
   it('never dismisses without downward travel', () => {
@@ -39,6 +39,16 @@ describe('rubberBand', () => {
     expect(rubberBand(-20)).toBeLessThan(rubberBand(-10))
     expect(rubberBand(-1000)).toBeGreaterThan(-24)
     expect(rubberBand(-1000)).toBeLessThan(-22)
+  })
+})
+
+describe('sheetOffset', () => {
+  it('moves a bottom sheet down and nothing else', () => {
+    expect(sheetOffset('y', '40px')).toEqual({ transform: 'translateY(40px)' })
+  })
+  it('moves a side panel right and clips what passes its edge', () => {
+    expect(sheetOffset('x', '40px')).toEqual({ transform: 'translateX(40px)', clipPath: 'inset(0 40px 0 -60px)' })
+    expect(sheetOffset('x', '100%').clipPath).toBe('inset(0 100% 0 -60px)')
   })
 })
 

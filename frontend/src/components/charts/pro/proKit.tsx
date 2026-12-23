@@ -22,8 +22,8 @@ export { ProTechMini } from '../tech/ProTech'
 export const ProTechPanel = lazyRetry(() => import('../tech/ProTechPanel'), 'ProTechPanel')
 
 /** 终端外壳的类名（经典版的在图表页里）/ the terminal shell's classes (classic's live in the page) */
-export function proShellClass(desktop: boolean, focus: boolean, panel: boolean): string {
-  return `pt ${desktop ? 'pt-d' : 'pt-m'} ${focus && desktop ? 'pt-focus' : ''} ${panel && !(focus && desktop) ? 'has-panel' : ''}`
+export function proShellClass(desktop: boolean, focus: boolean, panel: boolean, land = false): string {
+  return `pt ${desktop ? 'pt-d' : land ? 'pt-m pt-land' : 'pt-m'} ${focus && desktop ? 'pt-focus' : ''} ${panel && !(focus && desktop) ? 'has-panel' : ''}`
 }
 
 type ActionId =

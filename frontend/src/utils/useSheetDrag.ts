@@ -29,6 +29,7 @@ const RUBBER_MAX = 24
 // Settle / fling: the duration equals --dur-base (0.24s) in tokens.css.
 const SETTLE_MS = 240
 const SETTLE_TRANSFORM = 'transform var(--dur-base) var(--ease-sheet)'
+const SETTLE_CLIP = 'clip-path var(--dur-base) var(--ease-sheet)'
 const SETTLE_OPACITY = 'opacity var(--dur-base) var(--ease-sheet)'
 
 export function rubberBand(dy: number): number {
@@ -67,11 +68,18 @@ function prefersReducedMotion(): boolean {
   return isCalm()
 }
 
-// 弹层此刻的竖向位移（归位过渡中途是插值后的矩阵）。
-// The sheet's current vertical offset (mid-settle this is the interpolated matrix).
-function currentTy(el: HTMLElement): number {
+// 弹层此刻的位移（归位过渡中途是插值后的矩阵）。
+// The sheet's current offset (mid-settle this is the interpolated matrix).
+function currentOffset(el: HTMLElement, axis: 'x' | 'y'): number {
   const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(el).transform)
-  return m ? parseFloat(m[1].split(',')[5]) || 0 : 0
+  return m ? parseFloat(m[1].split(',')[axis === 'x' ? 4 : 5]) || 0 : 0
+}
+
+// 横向的面板停在竖栏旁边：移出去多少就从右边裁掉多少，看着是滑到竖栏底下，不会盖过它（左边留 60 给阴影）
+// The sideways panel rests beside a strip: whatever moves past its edge is clipped, so it slides under, not over
+// (60px stay open on the left for its shadow)
+export function sheetOffset(axis: 'x' | 'y', v: string): { transform: string; clipPath?: string } {
+  return axis === 'x' ? { transform: `translateX(${v})`, clipPath: `inset(0 ${v} 0 -60px)` } : { transform: `translateY(${v})` }
 }
 
 interface Options {
@@ -80,11 +88,19 @@ interface Options {
   onDismiss: () => void
   // 从这些元素里按下不起拖（例如可滚动的正文）/ presses inside these never start a drag
   ignore?: string
+  // 'y'（默认）往下拖关；'x' 往右拖关：贴着右边的面板用（专业版手机横屏）。下面的 dy / height 都按这个方向算
+  // 'y' (default) closes downward; 'x' closes rightward, for a panel on the right edge (the pro phone in landscape).
+  // dy / height below are measured along this axis
+  axis?: 'x' | 'y'
 }
 
 interface DragState { id: number; startY: number; dy: number; height: number; active: boolean; samples: DragSample[] }
 
-export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options) {
+export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore, axis = 'y' }: Options) {
+  const put = (el: HTMLElement, v: string) => { Object.assign(el.style, sheetOffset(axis, v)) }
+  const clear = (el: HTMLElement) => { el.style.transition = ''; el.style.transform = ''; el.style.clipPath = '' }
+  const glide = axis === 'x' ? `${SETTLE_TRANSFORM}, ${SETTLE_CLIP}` : SETTLE_TRANSFORM
+  const at = (e: { clientX: number; clientY: number }) => (axis === 'x' ? e.clientX : e.clientY)
   const drag = useRef<DragState | null>(null)
   const timer = useRef(0)
   const onDismissRef = useRef(onDismiss)
@@ -93,7 +109,7 @@ export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options)
 
   const paint = (s: DragState) => {
     const sheet = sheetRef.current
-    if (sheet) sheet.style.transform = `translateY(${s.dy}px)`
+    if (sheet) put(sheet, `${s.dy}px`)
     const scrim = scrimRef?.current
     if (scrim && s.height > 0) scrim.style.opacity = String(Math.max(0, Math.min(1, 1 - Math.max(0, s.dy) / s.height)))
   }
@@ -113,11 +129,11 @@ export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options)
     const sheet = sheetRef.current
     const scrim = scrimRef?.current
     const reduce = prefersReducedMotion()
-    if (sheet) { sheet.style.transition = reduce ? 'none' : SETTLE_TRANSFORM; sheet.style.transform = 'translateY(0px)' }
+    if (sheet) { sheet.style.transition = reduce ? 'none' : glide; put(sheet, '0px') }
     if (scrim) { scrim.style.transition = reduce ? 'none' : SETTLE_OPACITY; scrim.style.opacity = '1' }
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
-      if (sheet) { sheet.style.transition = ''; sheet.style.transform = '' }
+      if (sheet) clear(sheet)
       if (scrim) { scrim.style.transition = ''; scrim.style.opacity = '' }
     }, reduce ? 0 : SETTLE_MS)
   }
@@ -134,7 +150,7 @@ export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options)
     } else {
       // 行内样式优先于 .closing：从松手的位置接着滑走，不会跳回原位再重来。
       // Inline styles beat .closing: the sheet carries on from the release point.
-      if (sheet) { sheet.style.transition = SETTLE_TRANSFORM; sheet.style.transform = 'translateY(100%)' }
+      if (sheet) { sheet.style.transition = glide; put(sheet, '100%') }
       if (scrim) { scrim.style.transition = SETTLE_OPACITY; scrim.style.opacity = '0' }
     }
     // 退场结束时清掉行内样式。正常情况下这一刻弹层正好卸载，清不清看不出差别；但如果退场
@@ -145,7 +161,7 @@ export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options)
     // same DOM node), a leftover translateY(100%) / opacity 0 would keep the reopened sheet
     // off screen.
     timer.current = window.setTimeout(() => {
-      if (sheet) { sheet.style.transition = ''; sheet.style.transform = '' }
+      if (sheet) clear(sheet)
       if (scrim) { scrim.style.transition = ''; scrim.style.opacity = '' }
     }, SETTLE_MS)
     onDismissRef.current()
@@ -160,8 +176,8 @@ export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options)
     window.clearTimeout(timer.current)
     // 归位途中按住：从它此刻的位置接着拖，不跳。
     // Caught mid-settle: continue from where it is now, no jump.
-    const cur = currentTy(sheet)
-    const s: DragState = { id: e.pointerId, startY: e.clientY - cur, dy: cur, height: sheet.getBoundingClientRect().height, active: false, samples: [{ y: e.clientY, t: e.timeStamp }] }
+    const cur = currentOffset(sheet, axis)
+    const s: DragState = { id: e.pointerId, startY: at(e) - cur, dy: cur, height: axis === 'x' ? sheet.getBoundingClientRect().width : sheet.getBoundingClientRect().height, active: false, samples: [{ y: at(e), t: e.timeStamp }] }
     drag.current = s
     if (cur !== 0) {
       s.active = true
@@ -173,7 +189,7 @@ export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options)
   const onPointerMove = (e: RPointerEvent<HTMLElement>) => {
     const s = drag.current
     if (!s || e.pointerId !== s.id) return
-    const raw = e.clientY - s.startY
+    const raw = at(e) - s.startY
     if (!s.active) {
       if (Math.abs(raw) < SHEET_DRAG_SLOP) return
       // 过了阈值才捕获：在 ✕ / 开关上点一下，click 仍落在它们身上。
@@ -183,7 +199,7 @@ export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options)
       freeze()
     }
     s.dy = rubberBand(raw)
-    s.samples.push({ y: e.clientY, t: e.timeStamp })
+    s.samples.push({ y: at(e), t: e.timeStamp })
     if (s.samples.length > 6) s.samples.shift()
     paint(s)
   }
@@ -192,7 +208,7 @@ export function useSheetDrag({ sheetRef, scrimRef, onDismiss, ignore }: Options)
     if (!s || e.pointerId !== s.id) return
     drag.current = null
     if (!s.active) return   // 没过阈值：普通点击 / below the threshold: a plain click
-    s.samples.push({ y: e.clientY, t: e.timeStamp })
+    s.samples.push({ y: at(e), t: e.timeStamp })
     if (shouldDismissSheet(s.dy, releaseVelocity(s.samples), s.height)) dismiss()
     else settle()
   }

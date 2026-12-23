@@ -32,6 +32,8 @@ import {
 
 interface Props {
   desktop: boolean
+  // 手机横着拿：两排并成一排（.pt-land）/ phone in landscape: both rows merge into one (.pt-land)
+  land?: boolean
   symbol: string
   interval: string
   digits: number
@@ -70,13 +72,25 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 // the liquid-glass engine as bars. The intervals are a segmented row whose lens thumb springs between buttons.
 const GLASS = { 'data-lq': 'bar', 'data-lq-refract': '0' } as const
 
-function TfSeg({ value, options, onChange, label }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; label: string }) {
+function TfSeg({ value, options, onChange, label, reveal = false }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; label: string; reveal?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current
     if (!el || el.classList.contains('lq-track')) return
     LQ.lens(el, { items: 'button', bar: el.closest('[data-lq]') || el, growX: 4, growY: 4, barGrow: 3 })
   }, [])
+  // 横屏时周期这一段最窄，选中的可能在看不见的那头：滚到露出来
+  // In landscape the segment is at its narrowest and the selection can sit out of view: scroll it in
+  useEffect(() => {
+    const el = ref.current, on = el?.querySelector<HTMLElement>('button.on')
+    if (!reveal || !el || !on) return
+    const show = () => { el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2 }
+    show()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(show)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [reveal, value])
   return (
     <div ref={ref} className="pt-ivs dsh-pt-tfs no-sb" role="radiogroup" aria-label={label}>
       {options.map((o) => (
@@ -201,7 +215,7 @@ function MobileBar(p: Props & { ivOptions: { value: string; label: string }[] })
       </div>
       <div className="pt-top-row pt-top-row--tools dsh-pt-row dsh-pt-strip">
         <div className="dsh-pt-g dsh-pt-tf" {...GLASS}>
-          <TfSeg value={p.interval} options={p.ivOptions} onChange={p.onInterval} label={tt('charts.pro.interval')} />
+          <TfSeg value={p.interval} options={p.ivOptions} onChange={p.onInterval} label={tt('charts.pro.interval')} reveal={p.land} />
           <IntervalMenu value={p.interval} onChange={p.onInterval} favorites={p.favIntervals} onFavorites={p.onFavIntervals} />
         </div>
         <div className="dsh-pt-g dsh-pt-ch" {...GLASS}>

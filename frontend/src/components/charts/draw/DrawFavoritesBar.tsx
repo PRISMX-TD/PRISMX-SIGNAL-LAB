@@ -11,11 +11,13 @@ interface Props {
   onPick: (t: Tool) => void
   pos: { x: number; y: number } | null
   onPos: (p: { x: number; y: number }) => void
+  // 底下留出多高不许停（矮屏上让开时间轴）/ height kept free at the bottom (clears the time axis on short screens)
+  foot?: number
   host: HTMLElement
   t: (k: string) => unknown
 }
 
-export default function DrawFavoritesBar({ favorites, tool, onPick, pos, onPos, host, t }: Props) {
+export default function DrawFavoritesBar({ favorites, tool, onPick, pos, onPos, foot = 0, host, t }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
   const start = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
@@ -26,7 +28,7 @@ export default function DrawFavoritesBar({ favorites, tool, onPick, pos, onPos, 
   // 位置按宿主尺寸夹住，宿主变小时不会跑出去 / clamp to the host so a smaller chart can't lose the bar
   const clamp = (x: number, y: number) => {
     const w = ref.current?.offsetWidth ?? 120, h = ref.current?.offsetHeight ?? 32
-    return { x: Math.max(0, Math.min(host.clientWidth - w, x)), y: Math.max(0, Math.min(host.clientHeight - h, y)) }
+    return { x: Math.max(0, Math.min(host.clientWidth - w, x)), y: Math.max(0, Math.min(host.clientHeight - h - foot, y)) }
   }
   const style = cur ? (() => { const c = clamp(cur.x, cur.y); return { left: c.x, top: c.y } })() : { left: '50%', bottom: 40, transform: 'translateX(-50%)' }
 

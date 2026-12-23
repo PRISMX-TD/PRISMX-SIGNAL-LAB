@@ -117,7 +117,7 @@ import { EMPTY } from '../utils/format'
 // The pro terminal: a second shell around the same chart (components/charts/pro/, styles/chart-pro.css). Parts
 // only it uses are in pro/proKit.tsx, loaded through pro/proLoader.ts; what is imported here classic uses too.
 import '../styles/chart-pro.css'
-import { useProPrefs, type ProLayout } from '../components/charts/pro/proPrefs'
+import { PRO_LAND_MQ, useProPrefs, type ProLayout } from '../components/charts/pro/proPrefs'
 import { loadProKit, proKitNow, warmProKit, type ProKit } from '../components/charts/pro/proLoader'
 import ProWatchlist from '../components/charts/pro/ProWatchlist'
 import '../styles/chart-tech.css'
@@ -395,6 +395,8 @@ export default function ChartsPage() {
   // the watchlist grows out of the quote header's symbol button and the ticket flies out of a floating
   // buy / sell bar to the centre. The pro terminal is unaffected.
   const isWide = useMediaQuery('(min-width: 1240px)')
+  // 专业版手机横着拿（见 PRO_LAND_MQ）/ the pro phone in landscape (see PRO_LAND_MQ)
+  const land = useMediaQuery(PRO_LAND_MQ) && pro && !isDesktop
   const coarse = useMediaQuery('(pointer: coarse)')
   const chMid = isDesktop && !isWide && !pro
   // 2.0 宽屏可以把左边的行情栏收起来，图表往左铺开；记在账户偏好里，换设备也一样。
@@ -517,7 +519,7 @@ export default function ChartsPage() {
   const termSheet = usePresence(sheetOpen ? sheet : null, SHEET_EXIT_MS)
   const shownSheet = termSheet.shown
   const termScrimRef = useRef<HTMLDivElement>(null)
-  const termDrag = useSheetDrag({ sheetRef: termSheetRef, scrimRef: termScrimRef, onDismiss: () => setSheet(null), ignore: '.term-sheet-body' })
+  const termDrag = useSheetDrag({ sheetRef: termSheetRef, scrimRef: termScrimRef, onDismiss: () => setSheet(null), ignore: '.term-sheet-body', axis: land ? 'x' : 'y' })
   useScrollLock(sheetOpen)
   const indDialog = usePresence(settingsOpen ? true : null, SHEET_EXIT_MS)
   const indEditor = usePresence(editUid, SHEET_EXIT_MS)
@@ -1517,7 +1519,7 @@ export default function ChartsPage() {
       {PK && !isFullscreen && (
         <PK.ProIsland down={wsDisconnected} event={island} digits={digitsFor} onOpen={() => (isDesktop ? updatePro({ widget: 'alerts', focus: false }) : setAlertMgrOpen(true))} onDismiss={dismissIsland} />
       )}
-      {pro && !isDesktop && !isFullscreen && proDraw && drawReady && (
+      {pro && !isDesktop && !land && !isFullscreen && proDraw && drawReady && (
         <div className="pt-drawbar no-sb">
           <DrawToolsRow variant="strip" drawLayerRef={drawLayerRef} bumpDraw={bumpDraw} t={t} />
         </div>
@@ -1531,11 +1533,11 @@ export default function ChartsPage() {
   return (
     <ClassicCtx.Provider value={!pro}>
     <div
-      className={`term-shell ${PK ? PK.proShellClass(isDesktop, !!proPrefs.focus, !!proPrefs.widget) : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
+      className={`term-shell ${PK ? PK.proShellClass(isDesktop, !!proPrefs.focus, !!proPrefs.widget, land) : `dsh-ch${wlFolded ? ' wl-fold' : ''}`}`}
       style={pro ? ({ '--pt-panel-w': `${proPrefs.panelW}px` } as React.CSSProperties) : undefined}
       // 阿拉伯语：专业版桌面终端照 TradingView，画线栏在左、面板在右不换边（顶栏、面板、底栏里的文字各自回到右到左）
       // Arabic: the desktop pro terminal keeps TradingView's frame (draw bar left, panels right); its bars and panels set dir back to rtl
-      dir={pro && isDesktop ? 'ltr' : undefined}
+      dir={pro && (isDesktop || land) ? 'ltr' : undefined}
       onPointerOver={pro ? undefined : warmPro}
       onPointerDown={pro ? undefined : warmPro}
       onFocus={pro ? undefined : warmPro}
@@ -1547,6 +1549,7 @@ export default function ChartsPage() {
       {PK && !isFullscreen && (
         <PK.ProTopBar
           desktop={isDesktop}
+          land={land}
           symbol={activeSymbol}
           interval={activeInterval}
           digits={decimals}
@@ -1613,7 +1616,7 @@ export default function ChartsPage() {
         )}
 
         {/* 图表区永远从左往右（K 线、图例、画线栏、图上的买卖按钮），照 TradingView 阿拉伯版 / the chart area is always LTR, as in TradingView's Arabic UI */}
-        <div ref={cvRef} dir="ltr" className={`term-cv ${isDesktop && !isFullscreen ? 'has-bb' : ''}${!pro && railOn ? ' rail-on' : ''}`}>
+        <div ref={cvRef} dir="ltr" className={`term-cv ${isDesktop && !isFullscreen ? 'has-bb' : ''}${!pro && railOn ? ' rail-on' : ''}${land && proDraw && !isFullscreen ? ' land-rail' : ''}`}>
           {/* 画线竖轨（桌面；全屏时换成悬浮工具栏）。引擎就绪前先占位，免得网格跳动。
               Draw rail (desktop; fullscreen uses the floating toolbar). A placeholder
               holds the column before the engine is ready so the grid doesn't jump. */}
@@ -1622,7 +1625,7 @@ export default function ChartsPage() {
               Classic and pro share the TradingView-style draw bar since 2026-11-26 (classic
               used to have DrawToolsRow's rail with colour dots; colour lives in the floating bar).
               With several charts it acts on the active cell. */}
-          {!isFullscreen && ((!pro && railOn) || (pro && isDesktop && !proPrefs.focus)) && (drawReady
+          {!isFullscreen && ((!pro && railOn) || (pro && isDesktop && !proPrefs.focus) || (land && proDraw)) && (drawReady
             ? (
               <ProDrawRail
                 key={pro ? 'pro' : 'classic'}
@@ -1878,8 +1881,8 @@ export default function ChartsPage() {
           tab bar (z-40). */}
       {shownSheet && createPortal(
         <>
-          <div ref={termScrimRef} className={`term-scrim${termSheet.closing ? ' closing' : ''}`} onClick={() => setSheet(null)} />
-          <div ref={termSheetRef} className={`term-sheet${termSheet.closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby={termSheetTitleId} tabIndex={-1} {...termDrag}>
+          <div ref={termScrimRef} className={`term-scrim${land ? ' pt-side' : ''}${termSheet.closing ? ' closing' : ''}`} onClick={() => setSheet(null)} />
+          <div ref={termSheetRef} className={`term-sheet${land ? ' pt-side' : ''}${termSheet.closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby={termSheetTitleId} tabIndex={-1} {...termDrag}>
             {/* 把手：拖拽区的一部分（见 terminal.css .term-sheet-grab）。
                 The handle is part of the drag zone (see .term-sheet-grab in terminal.css). */}
             <div className="term-sheet-grab" aria-hidden="true" />
@@ -1959,7 +1962,7 @@ export default function ChartsPage() {
           open={(chMid || !isDesktop) && sheet === 'trade' && !isFullscreen}
           onClose={() => setSheet(null)}
           from={isDesktop ? tbarRef.current : tradeFrom}
-          width={420}
+          width={land ? 680 : 420}
           radius={isDesktop ? 30 : 34}
           labelledBy="dsh-ch-tkp-t"
           className="dsh-ch-tkpop dsh-ch-tkp"
