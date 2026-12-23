@@ -60,8 +60,9 @@ import { IndFillPrimitive, type FillBetween, type FillBand } from './ind/fillPri
 import { EMPTY_SCENE, IndShapePrimitive, type ShapeScene } from './ind/shapePrimitive'
 import { otherBars, subscribeOtherBars } from './ind/otherBars'
 import { RecomputeGate } from './ind/recomputeGate'
+import { PVP_COLORS, type PvpColorKey, type PvpScene } from './ind/pvpView'
 import { intrabarBars, subscribeIntrabar } from './draw/intrabar'
-import type { IndDef, IndExtras, IndInstance, IndPane, PlotKind } from './ind/types'
+import type { IndDef, IndExtras, IndInstance, IndPane, IntrabarOpt, PlotKind } from './ind/types'
 
 export type MainSeriesApi = ISeriesApi<'Custom', Time, MainBar | WhitespaceData<Time>, MainSeriesOptions, DeepPartial<MainSeriesOptions>>
 
@@ -77,6 +78,18 @@ interface InstHandle {
   // 第三批的图形层（箱体、分布、标签、表格、仪表）/ batch 3 shape layer
   shp: IndShapePrimitive | null
   lines: IPriceLine[]
+}
+
+// PVP-R：颜色、线宽线型按样式页填好，表格文字翻译好 / PVP-R: colours, widths and dashes from the style tab, table texts translated
+function pvpStyled(p: PvpScene, col: (c?: string | null) => string | null, plot: (c?: string | null) => { width: number; dash: LineDash } | null, tx: (t: string) => string): PvpScene {
+  const color: NonNullable<PvpScene['color']> = {}
+  const line: NonNullable<PvpScene['line']> = {}
+  for (const k of Object.keys(PVP_COLORS) as PvpColorKey[]) {
+    color[k] = col(PVP_COLORS[k])
+    const ps = plot(PVP_COLORS[k])
+    if (ps) line[k as keyof typeof line] = { width: ps.width, dash: ps.dash }
+  }
+  return { ...p, color, line, table: p.table && { ...p.table, rows: p.table.rows.map((r) => ({ ...r, k: tx(r.k), ...(r.v != null ? { v: tx(r.v) } : {}) })) } }
 }
 
 // 引擎的外观输入（全部来自 chartv2 偏好 + 主题色板）/ the engine's look inputs (chartv2 prefs + palette)
@@ -155,6 +168,9 @@ function scaleIdOf(inst: IndInstance, def: IndDef): string {
   if (pin === 'none') return `ind-${inst.uid}`
   return pin
 }
+
+// 贴上边的指标表格从哪开始（样式里的 --ind-top）/ where top-docked indicator tables start (--ind-top in the styles)
+const tableTop = (el: Element) => parseFloat(getComputedStyle(el).getPropertyValue('--ind-top')) || EMPTY_SCENE.theme.top
 
 function priceFormatOf(inst: IndInstance, def: IndDef, digits: number) {
   if (inst.precision != null) return { type: 'price' as const, precision: inst.precision, minMove: Math.pow(10, -inst.precision) }
@@ -433,7 +449,7 @@ export function useChartEngine(
   // 第三批图形：把颜色（'f:<填充>'、'g:<混色>'、'up' / 'down'、#hex）和文字（'mk.*'、'{{mk.*}}'）解析好交给图形层；没有图形时返回 null。
   // Batch 3 shapes: resolve colours ('f:<fill>', 'g:<blend>', 'up' / 'down', #hex) and texts ('mk.*', '{{mk.*}}') for the shape layer; null when none.
   const shapeScene = (inst: IndInstance, def: IndDef, x: IndExtras, bars: Candle[]): ShapeScene | null => {
-    if (!x.rects && !x.segs && !x.labels && !x.profiles && !x.vpVisible && !x.tpos && !x.table && !x.gauge && !x.dots) return null
+    if (!x.rects && !x.segs && !x.labels && !x.profiles && !x.vpVisible && !x.tpos && !x.table && !x.gauge && !x.dots && !x.pvp) return null
     const cc = candleColorsRef.current
     const txt = markerTextRef.current
     // 'p:<key>' 跟图形线样式（颜色、透明度、显隐；线宽线型在 segs 里取）/ 'p:<key>' follows a shape plot's style
@@ -470,15 +486,12 @@ export function useChartEngine(
     }
     const clear = 'rgba(0,0,0,0)'
     const tx = (t: string) => (t.startsWith('mk.') ? txt[t] ?? t.slice(3) : t.includes('{{mk.') ? t.replace(/\{\{(mk\.\w+)\}\}/g, (_, k: string) => txt[k] ?? k.slice(3)) : t)
-    const prof = <T extends { up: string; dn: string; vaUp: string; vaDn: string; poc: string; vah?: string; val?: string; box?: string }>(p: T): T => {
-      const lines: Record<string, { width: number; dash: LineDash }> = {}
-      for (const k of ['poc', 'vah', 'val'] as const) { const ps = shapePlot(p[k]); if (ps) lines[k] = { width: ps.width, dash: ps.dash } }
-      return {
-        ...p, up: col(p.up) ?? clear, dn: col(p.dn) ?? clear, vaUp: col(p.vaUp) ?? clear, vaDn: col(p.vaDn) ?? clear, poc: col(p.poc) ?? '',
-        vah: col(p.vah) ?? undefined, val: col(p.val) ?? undefined, box: col(p.box) ?? undefined, lines,
-      }
-    }
+    const prof = <T extends { up: string; dn: string; vaUp: string; vaDn: string; poc: string }>(p: T): T => ({
+      ...p, up: col(p.up) ?? clear, dn: col(p.dn) ?? clear, vaUp: col(p.vaUp) ?? clear, vaDn: col(p.vaDn) ?? clear, poc: col(p.poc) ?? '',
+    })
     const pal = viewRef.current?.palette
+    const host = containerRef.current
+    const top = (x.table || x.pvp?.table) && inst.pane === 'main' && host ? tableTop(host) : EMPTY_SCENE.theme.top
     return {
       rects: (x.rects ?? []).flatMap((r) => {
         const fill = col(r.fill) ?? undefined
@@ -497,8 +510,9 @@ export function useChartEngine(
       vp: x.vpVisible ? { ...prof(x.vpVisible), bars } : null,
       tpos: (x.tpos ?? []).map((t) => ({ ...t, color: col(t.color) ?? clear, vaColor: col(t.vaColor) ?? clear, poc: col(t.poc) ?? clear, ib: col(t.ib) })),
       table: x.table ? { pos: x.table.pos, rows: x.table.rows.map((r) => ({ k: tx(r.k), v: tx(r.v), color: col(r.color) ?? undefined })) } : null,
+      pvp: x.pvp ? pvpStyled(x.pvp, col, shapePlot, tx) : null,
       gauge: x.gauge ? { value: x.gauge.value, text: tx(x.gauge.text), color: col(x.gauge.color) ?? '#e4e4e7' } : null,
-      theme: pal ? { bg: resolveColor(pal.bg, cc, 92), text: pal.text, border: pal.border } : EMPTY_SCENE.theme,
+      theme: pal ? { bg: resolveColor(pal.bg, cc, 92), text: pal.text, border: pal.border, top } : { ...EMPTY_SCENE.theme, top },
     }
   }
 
@@ -546,7 +560,7 @@ export function useChartEngine(
     clearedRef.current = null
     let external = false
     // 小周期 K 线（周期成交量分布用）：与画线的成交量分布共用一份缓存 / lower-timeframe bars (periodic volume profile), shared with the drawing tools' cache
-    const intrabar = (code: string, t0: number, key: string, opt?: { max?: number; partial?: boolean }) => { external = true; return intrabarBars(iv.symbol, iv.interval, t0, Infinity, key, code, opt)?.bars ?? null }
+    const intrabar = (code: string, t0: number, key: string, opt?: IntrabarOpt) => { external = true; return intrabarBars(iv.symbol, iv.interval, t0, Infinity, key, code, opt)?.bars ?? null }
     const other = (s: string, i: string) => { external = true; return otherBars(s, i) }
     const results = computeAll({ list, bars, interval: iv.interval, digits: iv.digits, priceBased: onBricks, symbol: iv.symbol, other, intrabar })
     gate.done(bars, inputs, external)
@@ -599,6 +613,7 @@ export function useChartEngine(
         try { (ph.api as ISeriesApi<'Line'>).setData(data as never) } catch { /* 切换中 / switching */ }
         row[ph.key] = latestValue(r, ph.key, n)
       }
+      for (const p of def.plots) if (p.data) row[p.key] = latestValue(r, p.key, n)
       next[inst.uid] = row
       // 参考线 / 填充 / 背景 / reference lines, fills, backgrounds
       if (h.prim) {
@@ -791,6 +806,11 @@ export function useChartEngine(
     zonesRef.current = zp
     setDrawReady(true)
 
+    // 只在数据窗口里的数没有序列，直接按下标取 / data-window-only values have no series; read them by index
+    const dataValues = (uid: string, i: number | undefined, row: Record<string, number | null>) => {
+      const r = resultsRef.current.get(uid)
+      if (r && i != null) for (const p of r.def.plots) if (p.data) row[p.key] = r.out[p.key]?.[i] ?? null
+    }
     const onCrosshairMove: Parameters<typeof chart.subscribeCrosshairMove>[0] = (param) => {
       if (param.time == null) {
         hoveringRef.current = false
@@ -806,6 +826,7 @@ export function useChartEngine(
           const d = param.seriesData.get(p.api) as { value?: number } | undefined
           row[p.key] = d?.value ?? null
         }
+        dataValues(h.uid, param.logical as number | undefined, row)
         next[h.uid] = row
       })
       legendStore.set(next)
@@ -837,6 +858,7 @@ export function useChartEngine(
           const d = pl.api.dataByIndex(logical) as { value?: number; time?: unknown } | null
           row[pl.key] = d && d.time === bar.time ? d.value ?? null : null
         }
+        dataValues(h.uid, logical, row)
         next[h.uid] = row
       })
       legendStore.set(next)
@@ -851,6 +873,13 @@ export function useChartEngine(
       if (width > 0 && height > 0) {
         chart.resize(width, height, true)
         applyPaneHeights()
+        // 经典版 / 专业版互切、转屏后，贴上边的指标表格要让开的高度可能变了 / switching classic / pro or rotating can change how far top-docked indicator tables must keep clear
+        instRef.current.forEach((h) => {
+          const sc = h.shp?.scene
+          if (!sc || (!sc.table && !sc.pvp?.table) || indRef.current.list.find((i) => i.uid === h.uid)?.pane !== 'main') return
+          const top = tableTop(el)
+          if (top !== sc.theme.top) h.shp!.set({ ...sc, theme: { ...sc.theme, top } })
+        })
       }
     })
     ro.observe(el)

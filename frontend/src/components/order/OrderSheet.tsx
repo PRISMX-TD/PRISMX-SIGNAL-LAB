@@ -27,6 +27,7 @@ import SlideToConfirm from './SlideToConfirm'
 import { quickLots, QUICK_RISK_PCTS, formatMoney, sanitizeDecimal } from './orderMath'
 import type { OrderForm } from './useOrderForm'
 import { OrderRejectedError } from './orderRejected'
+import { useDownNotice } from './useDownNotice'
 import { useVisualViewportVars } from './useVisualViewportVars'
 import { EMPTY } from '../../utils/format'
 import '../../styles/v2-order.css'
@@ -204,6 +205,7 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, sub
   // 断线时报价与持仓都可能已过时，弹窗里要直说——用户正要按这个价下单。
   // Quotes may be stale while disconnected; say so right here, where the price is used.
   const { wsDisconnected } = useLive()
+  const downNotice = useDownNotice(wsDisconnected)
   const rootRef = useRef<HTMLDivElement>(null)
   useVisualViewportVars(rootRef)
 
@@ -390,7 +392,7 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, sub
           </div>
         </header>
 
-        {wsDisconnected && <p className="dsh-os-strip" role="status">{t('connStatus.reconnecting')}</p>}
+        {downNotice && <p className="dsh-os-strip" role="status">{t('connStatus.reconnecting')}</p>}
 
         {dir && (
           <>
@@ -554,7 +556,8 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, sub
               {/* label 给读屏 / 开关控制用：说清楚这一下会下什么单，而不是只念「滑动确认」。
                   label names the order this press places, not just "slide to confirm". */}
               <SlideToConfirm
-                key={`${isBuy}|${form.volume}|${form.login}`}
+                resetKey={`${isBuy}|${form.login}`}
+                lots={form.volume}
                 disabled={submitting}
                 onConfirm={handleSubmit}
                 text={String(t('os2.swipe', { side: sideWord, lots: lotsText }))}

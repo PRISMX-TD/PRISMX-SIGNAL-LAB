@@ -34,7 +34,7 @@ export function indicatorRows(
     const plots: PlotRow[] = []
     if (!inst.hidden) {
       for (const p of def.plots) {
-        if (p.noLegend || p.shape) continue
+        if (!p.data && (p.noLegend || p.shape)) continue
         const st = plotStyle(inst, p)
         if (!st.visible) continue
         const v = vals[p.key] ?? null

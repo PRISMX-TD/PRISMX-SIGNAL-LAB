@@ -26,6 +26,7 @@ import { reportPageView } from '../utils/pageTracking'
 import { onForeground } from '../utils/appVisibility'
 import CompetitionNavBadge from './CompetitionNavBadge'
 import { MoreGrid, MoreMenu, PpHead, PpPop, ShellIc, StatusPill, usePpMenu, type MoreItem } from './dash2/Shell'
+import { warmPops } from './pops/warmPops'
 import { PAGE_OWNED, appTitle, routeTitleKey } from '../utils/routeTitle'
 import SymbolSearch from './dash2/SymbolSearch'
 
@@ -548,6 +549,9 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
       flush()
     }
   }, [location.pathname])
+
+  // 趁没人碰屏幕，把弹窗在看不见的地方排练一遍：第一次打开就不卡 / rehearse a popup out of sight while idle, so the first one opens smoothly
+  useEffect(() => warmPops(), [])
 
   // 每次进入 App 补齐"本设备"的推送订阅。通知开关是账号级的（跨设备同步），
   // 推送订阅却是设备级的——此前只在用户翻动开关的那台设备上创建。桌面开启后

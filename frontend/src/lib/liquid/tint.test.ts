@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mixTint } from './tint'
+import { dilute, mixTint } from './tint'
 
 const GLASS = [255, 255, 255, 0.07]
 const FROST = [26, 26, 33, 0.56]
@@ -22,5 +22,19 @@ describe('mixTint', () => {
   })
   it('两头都全透明时不出 NaN / fully transparent ends stay valid', () => {
     expect(mixTint([255, 255, 255, 0], [0, 0, 0, 0], 0.5)).toBe('rgba(0,0,0,0.000)')
+  })
+})
+
+describe('dilute', () => {
+  const START = 80 * 40
+  it('和钮差不多大时不动颜色 / leaves the colour alone near the button size', () => {
+    expect(dilute(0, START, START)).toBe(0)
+    expect(dilute(0.2, START, START * 1.4)).toBeCloseTo(0.2, 9)
+  })
+  it('越大越淡，长满时就是停下的材质 / thins out with area and ends on the resting material', () => {
+    let last = -1
+    for (const k of [1.4, 2, 4, 10, 40]) { const v = dilute(0.1, START, START * k); expect(v).toBeGreaterThan(last); expect(v).toBeLessThanOrEqual(1); last = v }
+    expect(dilute(1, START, START * 40)).toBe(1)
+    expect(dilute(0, START, 0)).toBe(0)
   })
 })

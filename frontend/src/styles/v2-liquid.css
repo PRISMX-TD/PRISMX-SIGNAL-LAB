@@ -137,6 +137,23 @@ html.lq-flat .lq[data-lq="bar"], html.lq-flat .lq[data-lq="pill"], html.lq-flat 
 
 /* ───────── 从触发它的那块玻璃里长出来的面板 ───────── */
 .lq-pop { position: fixed; left: 0; top: 0; z-index: 70; overflow: hidden; overflow: clip; outline: none; color: #f5f5f7; }   /* clip：只裁切、不变成可滚动的容器（不然浏览器为了露出焦点会把里面的东西滚偏） */
+/* 弹窗的影子单独一层，亮边是一圈描边：两样都不再每一帧整块重画，见 liquid.js（rimOf、this.sh）。颜色照上面 .lq-s 那几层
+   The popup's shadow has its own layer and its rim is stroked, so neither repaints the whole popup every frame; see liquid.js. Colours follow the .lq-s layers above */
+.lq-pop-sh { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; transform-origin: 0 0; will-change: transform; box-shadow: 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3); }
+.lq > .lq-s.is-rim { box-shadow: none; }
+.lq > .lq-s.is-rim::before { content: none; }
+.lq-rim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.lq-rim rect { fill: none; }
+.lq-rim .g1 { stroke: rgba(255, 255, 255, 0.0016); }
+.lq-rim .g2 { stroke: rgba(255, 255, 255, 0.003); }
+.lq-rim .g3 { stroke: rgba(255, 255, 255, 0.004); }
+.lq-rim .g4 { stroke: rgba(255, 255, 255, 0.005); }
+.lq-rim .r0 { stroke: rgba(255, 255, 255, calc(var(--lq-rim) * 0.16)); }
+.lq-rim .s0 { stop-color: rgba(255, 255, 255, 0); }
+.lq-rim .s1 { stop-color: rgba(255, 255, 255, var(--lq-rim)); }
+.lq-rim .s2 { stop-color: rgba(255, 255, 255, calc(var(--lq-rim) * 0.62)); }
+/* 里面没写自己影子的小玻璃继承这一份（面板自己的影子由脚本直接写）/ inherited by glasses inside without a shadow of their own */
+.lq-pop { --lq-shadow: 0 30px 84px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.3); }
 .lq-pop-in { position: absolute; left: 0; top: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .lq-pop-in::-webkit-scrollbar { display: none; }
 .lq-pop-ghost { position: absolute; left: 0; top: 0; display: grid; place-items: center; pointer-events: none; white-space: nowrap; }

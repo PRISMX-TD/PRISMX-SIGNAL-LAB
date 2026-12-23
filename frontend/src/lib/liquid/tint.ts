@@ -5,6 +5,15 @@
 // bright as either end, so on the dark pages every popup flashed a grey slab while opening and closing.
 export type Tint = readonly number[] // r, g, b (0-255), a (0-1)
 
+// 颜色按面积摊薄：实心的钮长成大面板，同样多的颜色摊在大得多的一块上，很快就淡了，像一滴墨化进水里。
+// 不摊薄的话半路上是一大块实心紫，打开、收回各闪一次。面积在钮的 1.4 倍以内保持原色，头尾才和钮对得上。
+// m 是材质走到哪了（0 = 钮，1 = 停下时的磨砂），start / now 是钮的面积和面板此刻的面积。
+// Spread a solid start colour over the growing area, like a drop of ink in water. Without it a full-size slab of solid
+// violet flashed on every open and close. Within 1.4x the button's area the colour stays put, so both ends match the button.
+export function dilute(m: number, start: number, now: number): number {
+  return 1 - (1 - m) * Math.min(1, (1.4 * start) / Math.max(1, now))
+}
+
 export function mixTint(from: Tint, to: Tint, k: number): string {
   const a = from[3] + (to[3] - from[3]) * k
   const c = (i: number) => {

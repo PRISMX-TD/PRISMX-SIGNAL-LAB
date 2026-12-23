@@ -48,11 +48,13 @@ export const ALERT_INDS: Record<string, string[]> = {
   rsi: ['rsi'], stoch: ['k', 'd'], macd: ['macd', 'signal', 'hist'], bb: ['basis', 'upper', 'lower'], dc: ['basis', 'upper', 'lower'],
   atr: ['atr'], cci: ['cci'], willr: ['r'], mom: ['mom'], roc: ['roc'],
   flow: ['buy', 'sell', 'abs'],
+  // 上一个日 / 周 / 月的价值区 / the previous day, week or month value area
+  pvpr: ['dRespect', 'dClosure', 'dTap', 'wRespect', 'wClosure', 'wTap', 'mRespect', 'mClosure', 'mTap'],
 }
 // 事件类：线是 0 / 1（原 Pine 脚本的 alertcondition），条件固定「大于 0」，界面上只选事件
 // Event kinds: 0 / 1 plots (the Pine script's alertconditions); the condition is fixed at "greater than 0"
 // and the dialog only picks the event
-export const EVENT_INDS = new Set(['flow'])
+export const EVENT_INDS = new Set(['flow', 'pvpr'])
 export const isEventInd = (type: string | undefined) => !!type && EVENT_INDS.has(type)
 // 线的名字：事件类用 charts.alert.event.<类型>.<线> / plot label; event kinds use charts.alert.event.<kind>.<plot>
 export const plotLabel = (type: string, plot: string, t: T): string =>
@@ -68,6 +70,7 @@ const IND_INPUT_KEYS: Record<string, string[]> = {
   bb: ['len', 'maType', 'src', 'mult', 'offset'], dc: ['len', 'offset'], atr: ['len', 'smoothing'], cci: ['len', 'src'],
   willr: ['len'], mom: ['len', 'src'], roc: ['len', 'src'],
   flow: ['flZLen', 'flCustom', 'flLtf', 'flSrc', 'flAbs', 'flAbsMult', 'flAbsMaxZ', 'flSigThr'],
+  pvpr: ['rowLayout', 'pvRows', 'vaPct', 'pvRes', 'pvCalc'],
 }
 export function serverInputs(type: string, inputs: Record<string, unknown>): Record<string, unknown> {
   const keys = IND_INPUT_KEYS[ALERT_INDS[type]?.[0] === 'ma' ? 'ma' : type] ?? []
@@ -187,8 +190,9 @@ export function fmtNum(v: unknown, digits: number): string {
 
 // 指标名：「RSI 14」/ indicator name: "RSI 14"
 export function indName(type: string, inputs: Record<string, unknown>): string {
-  const abbr = type === 'smma' ? 'SMMA' : type === 'willr' ? '%R' : type === 'bb' ? 'BB' : type === 'dc' ? 'DC' : type.toUpperCase()
+  const abbr = type === 'smma' ? 'SMMA' : type === 'willr' ? '%R' : type === 'bb' ? 'BB' : type === 'dc' ? 'DC' : type === 'pvpr' ? 'PVP' : type.toUpperCase()
   const args = type === 'flow' ? [inputs.flZLen]
+    : type === 'pvpr' ? []
     : type === 'macd' ? [inputs.fast, inputs.slow, inputs.signal]
     : type === 'stoch' ? [inputs.kLen, inputs.kSmooth, inputs.dLen]
     : type === 'bb' ? [inputs.len, inputs.mult]

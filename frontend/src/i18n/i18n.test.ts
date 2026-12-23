@@ -159,6 +159,10 @@ for (const m of appText.matchAll(lazyPageRe)) {
   }
 }
 
+// 不是页面、但也是用到时才加载的：左边是文件，右边是唯一加载它的地方，那里自己先等按需语言包（下面有一条测试盯着）。
+// Not pages, but loaded on demand all the same: file -> its only importer, which waits for the on-demand locale itself (checked below).
+const onDemandFiles = new Map([['/src/components/pops/warmSample.ts', '/src/components/pops/warmPops.ts']])
+
 function closure(roots: string[]): Set<string> {
   const seen = new Set<string>()
   const stack = [...roots]
@@ -168,6 +172,7 @@ function closure(roots: string[]): Set<string> {
     seen.add(f)
     for (const n of edges.get(f) ?? []) {
       if (f === APP && onDemandPageFiles.has(n)) continue
+      if (onDemandFiles.get(n) === f) continue
       stack.push(n)
     }
   }
@@ -231,6 +236,15 @@ describe('locale core + on-demand split', () => {
     expect([...ecB].filter((k) => !zcB.has(k))).toEqual([])
     expect([...zmB].filter((k) => !emB.has(k))).toEqual([])
     expect([...emB].filter((k) => !zmB.has(k))).toEqual([])
+  })
+
+  it('files loaded on demand outside App.tsx have one importer, which waits for the on-demand locale', () => {
+    for (const [file, by] of onDemandFiles) {
+      const name = file.split('/').pop()!.replace(/\.tsx?$/, '')
+      expect([...edges].filter(([f, deps]) => deps.has(file) && !/\.test\.tsx?$/.test(f)).map(([f]) => f)).toEqual([by])
+      expect(sources[by]).toContain(`Promise.all([import('./${name}'), ensureMoreLocale()])`)
+      expect(sources[by]).not.toMatch(new RegExp(`^import .*'\\./${name}'`, 'm'))
+    }
   })
 
   it('every key the entry / Layout / public pages can mention is in the core bundle', () => {

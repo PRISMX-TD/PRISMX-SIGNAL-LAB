@@ -18,7 +18,7 @@
 // switch users: the knob is a real button; Enter, Space and an assistive-tech
 // activation synthesize a click with detail === 0, which confirms. A real finger
 // or mouse tap has detail >= 1 and does not; it has to slide.
-import { useRef, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react'
+import { useLayoutEffect, useRef, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const KNOB = 56
@@ -40,7 +40,15 @@ function currentTx(el: HTMLElement): number {
 
 // text：轨道上的字（默认「滑动确认下单」）；knobSpace：滑块加两侧内缩占的宽度，2.0 下单弹窗的滑块更大（50 + 4 + 4）。
 // text: the track label (defaults to the generic one); knobSpace: knob width plus both insets — the 2.0 popup uses a bigger knob (50 + 4 + 4).
-export default function SlideToConfirm({ disabled, onConfirm, label, text, knobSpace = KNOB }: { disabled: boolean; onConfirm: () => void; label?: string; text?: string; knobSpace?: number }) {
+//
+// resetKey / lots：单子换了内容，滑块就回到起点。不要用 React 的 key 换掉整条轨道：2.0 的滑块是一颗玻璃，拆掉重建的
+// 那一帧要重新取背后的画面、重新装滤镜，手机上每点一下手数都会闪一下，按风险算手数时报价每跳一下也闪一下。
+// resetKey（方向、账户、单型）变了，拖到一半也作废；lots（手数）变了，正在拖的不打断：按风险算时它会跟着报价自己变。
+// resetKey / lots: when the order changes, the knob returns to the start. Never swap the track with a React key instead: the
+// 2.0 knob is a piece of glass, and rebuilding it means one frame of re-sampling its backdrop and re-attaching its filter — on
+// phones that blinked on every lot button, and on every price tick when sizing by risk. A new resetKey (side, account, order
+// type) also voids a drag in progress; new lots do not, because sizing by risk changes them on their own with the quote.
+export default function SlideToConfirm({ disabled, onConfirm, label, text, knobSpace = KNOB, resetKey, lots }: { disabled: boolean; onConfirm: () => void; label?: string; text?: string; knobSpace?: number; resetKey?: string; lots?: string | number }) {
   const { t } = useTranslation()
   const trackRef = useRef<HTMLDivElement>(null)
   const knobRef = useRef<HTMLButtonElement>(null)
@@ -141,6 +149,17 @@ export default function SlideToConfirm({ disabled, onConfirm, label, text, knobS
     if (canCommit && pctRef.current >= CONFIRM_AT) finish()
     else paint(0)
   }
+  const seen = useRef({ resetKey, lots })
+  useLayoutEffect(() => {
+    const was = seen.current
+    seen.current = { resetKey, lots }
+    if (was.resetKey === resetKey && (was.lots === lots || sliding.current)) return
+    pointerRef.current = null   // 还按着的那根手指不再算数 / the finger still down no longer counts
+    sliding.current = false
+    confirmed.current = false
+    trackRef.current?.classList.remove('dragging', 'done')
+    if (pctRef.current) paint(0)
+  }, [resetKey, lots])
   const onClick = (e: RMouseEvent<HTMLButtonElement>) => {
     if (e.detail !== 0) return   // 真实点击：必须滑 / a real tap or click: sliding is required
     finish()

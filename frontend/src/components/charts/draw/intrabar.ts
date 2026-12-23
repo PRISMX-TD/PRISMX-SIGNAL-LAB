@@ -94,6 +94,12 @@ async function load(symbol: string, code: string, sec: number, s: Series, t0: nu
     let before: number | undefined = live ? undefined : Math.ceil(end / sec) * sec
     let earliest = Infinity
     let more = true
+    // 已经有一段连到最新的：只补它左边缺的，不重取 / a span reaching the newest bar is already here: load only what is missing left of it
+    const have = live ? s.spans.filter((x) => x.ok && x.b === Infinity).reduce((m, x) => Math.min(m, x.a), Infinity) : Infinity
+    if (Number.isFinite(have)) {
+      const first = slice(s, have, Infinity)[0]
+      if (first) { earliest = first.t; before = first.t }
+    }
     for (let page = 0; page < Math.ceil(max / PAGE) && more && earliest > t0; page++) {
       const r = await chartApi.history(symbol, code, PAGE, before)
       absorb(s, r.bars)
@@ -105,7 +111,8 @@ async function load(symbol: string, code: string, sec: number, s: Series, t0: nu
     // 小周期最早一根离区间起点还差一根图表 K 线以上：这一级历史不够，标记不可用
     // The earliest lower-timeframe bar starts well after the range: not enough history at this level
     const ok = partial ? Number.isFinite(earliest) : earliest <= t0 + Math.max(sec, 3600)
-    s.spans.push({ a: t0, b: live ? Infinity : end, ok })
+    // 整页取回来的常比要的更早，那一段也算有了 / whole pages usually reach further back than asked; that stretch counts as loaded too
+    s.spans.push({ a: ok ? Math.min(t0, earliest) : t0, b: live ? Infinity : end, ok })
     if (live) s.liveAt = Date.now()
     onArrive()
   } catch {
@@ -115,14 +122,15 @@ async function load(symbol: string, code: string, sec: number, s: Series, t0: nu
   }
 }
 
-async function refreshLive(symbol: string, code: string, s: Series) {
+async function refreshLive(symbol: string, code: string, sec: number, s: Series) {
   s.loading = true
+  // 页面在后台睡过去再回来：中间缺的一起补上，不留断口 / after the page slept in the background, fill the whole gap
+  const need = Math.ceil((Date.now() - s.liveAt) / 1000 / sec) + 2
   s.liveAt = Date.now()
   try {
-    const r = await chartApi.latest(symbol, code, 3)
-    const before = s.bars.size
+    const r = need > 20 ? await chartApi.history(symbol, code, Math.min(PAGE, need)) : await chartApi.latest(symbol, code, Math.max(3, need))
     absorb(s, r.bars)
-    if (r.bars.length || s.bars.size !== before) onArrive()
+    if (r.bars.length) onArrive()
   } catch { /* 下次再补 / next time */ } finally { s.loading = false }
 }
 
@@ -132,7 +140,7 @@ async function refreshLive(symbol: string, code: string, s: Series) {
  * Lower-timeframe bars in [t0, tEnd); tEnd = Infinity means up to the newest bar (anchored).
  * Null while not loaded or when no lower timeframe fits; the caller then uses chart bars.
  */
-export function intrabarBars(symbol: string, chartInterval: string, t0: number, tEnd: number, key: string, only?: string, opt?: { max?: number; partial?: boolean }): { code: string; bars: Candle[] } | null {
+export function intrabarBars(symbol: string, chartInterval: string, t0: number, tEnd: number, key: string, only?: string, opt?: { max?: number; partial?: boolean; any?: boolean }): { code: string; bars: Candle[] } | null {
   const chartSec = barSpacingSeconds(chartInterval)
   if (!symbol || !chartSec || !Number.isFinite(t0)) return null
   const nowSec = Date.now() / 1000
@@ -140,12 +148,16 @@ export function intrabarBars(symbol: string, chartInterval: string, t0: number, 
   const end = live ? nowSec + chartSec : tEnd
   // only = 只用这一级（指标自己挑好了周期）；opt 见 load / only = use just this level (an indicator already chose it); opt: see load
   const max = opt?.max ?? MAX_BARS
-  for (const { code, sec } of intrabarLadder(chartSec, end - t0, max).filter((x) => !only || x.code === only)) {
+  // any = 指定的那一级不比图表周期小也给（图表左边的历史要用）/ any = give the named level even when it isn't lower than the chart (history left of the chart)
+  const levels = only && opt?.any
+    ? LADDER.filter(([code, sec]) => code === only && (end - t0) / sec <= max).map(([code, sec]) => ({ code, sec }))
+    : intrabarLadder(chartSec, end - t0, max).filter((x) => !only || x.code === only)
+  for (const { code, sec } of levels) {
     const s = seriesOf(`${symbol}|${code}`)
     const span = s.spans.find((x) => x.a <= t0 && x.b >= (live ? Infinity : end))
     if (span && !span.ok) continue
     if (span) {
-      if (live && !s.loading && Date.now() - s.liveAt > LIVE_MS) void refreshLive(symbol, code, s)
+      if (live && !s.loading && Date.now() - s.liveAt > LIVE_MS) void refreshLive(symbol, code, sec, s)
       return { code, bars: slice(s, t0, end) }
     }
     // 这一级历史早已知道不够（更早的区间都不够，更晚的区间才可能够）就跳过

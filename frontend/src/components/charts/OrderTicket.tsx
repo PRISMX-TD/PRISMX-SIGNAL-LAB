@@ -27,6 +27,7 @@ import { announce } from '../../utils/announce'
 import { EMPTY } from '../../utils/format'
 import { fmtCash, fmtPx, fmtSigned } from './v2/fmt'
 import SlideToConfirm from '../order/SlideToConfirm'
+import { useDownNotice } from '../order/useDownNotice'
 import TicketAccount from './TicketAccount'
 
 interface Props {
@@ -114,6 +115,7 @@ function OrderTicket({
   // Site-wide quote (EA-pushed): fallback bid/ask when the account has none. Only this
   // symbol's quote is subscribed (useGlobalQuote), so other symbols' ticks don't touch the ticket.
   const globalQuote = useGlobalQuote(symbol)
+  const downNotice = useDownNotice(quotesDown)
   const onlineAccounts = useMemo(() => accounts.filter((a) => a.online), [accounts])
   const [side, setSide] = useState<Side>(initialSide)
   const form = useOrderForm({
@@ -329,7 +331,7 @@ function OrderTicket({
             Three wrappers that normally dissolve (display: contents); the pro phone in landscape lays them out as two
             columns with the confirm always in view (the .pt-land block in v2-pro.css) */}
         <div className="dsh-ot-c">
-        {quotesDown && <p className="dsh-ot-warn" role="status">{t('connStatus.reconnecting')}</p>}
+        {downNotice && <p className="dsh-ot-warn" role="status">{t('connStatus.reconnecting')}</p>}
         {/* 下单账户：弹窗里点账户条直接换（TicketAccount）；右栏下面另有账户条，多账户时用下拉
             The order account: in the popup the account row itself switches; the side column keeps the dropdown */}
         {popup && selected && <TicketAccount account={selected} accounts={onlineAccounts} onPick={form.chooseLogin} locked={submitting} />}
@@ -464,7 +466,8 @@ function OrderTicket({
         {slide && !submitting ? (
           <div className="dsh-ot-slide">
             <SlideToConfirm
-              key={`${side}|${form.entryType}|${lots}|${sentAt ?? ''}`}
+              resetKey={`${side}|${form.entryType}|${form.login}|${sentAt ?? ''}`}
+              lots={lots}
               text={tt('chv2.tk.swipe', { label: goText })}
               label={tt('chv2.tk.swipeAria', { label: goText, symbol })}
               disabled={!canSubmit}
@@ -501,7 +504,7 @@ function OrderTicket({
           The same strip as OrderSheet's wsDisconnected one. OrderSheet does not block submit on a
           disconnect (its canSubmit ignores wsDisconnected), so neither does this; it only says so.
           The ticket used to ignore the disconnect and kept printing "@ price" on the CTA. */}
-      {quotesDown && (
+      {downNotice && (
         <div className="slide-ws-warn" role="status">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5" aria-hidden="true"><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg>
           <span>{t('connStatus.reconnecting')}</span>

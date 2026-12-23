@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Drawing } from '../draw/model'
 import { ALERT_INDS, alertableInd, defaultMessage, isEventInd, drawTargets, priceLevels, sameGeometry, seg, serverInputs, serverIntervalOf, toIn } from './model'
 import type { ChartAlert } from '../../../api/types'
+import { addInstance, EMPTY_LAYOUT } from '../ind/store'
 
 const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}:${JSON.stringify(o)}` : k)
 const dr = (over: Partial<Drawing>): Drawing => ({ id: 'd1', type: 'trend', pts: [{ t: 100, p: 10 }, { t: 200, p: 20 }], color: '#fff', ...over })
@@ -9,12 +10,23 @@ const dr = (over: Partial<Drawing>): Drawing => ({ id: 'd1', type: 'trend', pts:
 describe('chart alert model', () => {
   it('offers the Flow script’s three alertconditions as event alerts', () => {
     expect(ALERT_INDS.flow).toEqual(['buy', 'sell', 'abs'])
-    expect(isEventInd('flow') && !isEventInd('rsi')).toBe(true)
+    expect(isEventInd('flow') && isEventInd('pvpr') && !isEventInd('rsi')).toBe(true)
     expect(alertableInd({ uid: 'f', type: 'flow', inputs: { flZLen: 20 }, styles: {}, pane: 'main' } as never)).toBe(true)
     const inputs = { flShow: 'all', flZLen: 30, flCustom: true, flLtf: 'm5', flSrc: 'auto', flAbs: true, flAbsMult: 2, flAbsMaxZ: 0.4, flSigThr: 1.8, flBubTr: 70 }
     expect(serverInputs('flow', inputs)).toEqual({ flZLen: 30, flCustom: true, flLtf: 'm5', flSrc: 'auto', flAbs: true, flAbsMult: 2, flAbsMaxZ: 0.4, flSigThr: 1.8 })
     const msg = defaultMessage({ symbol: 'XAUUSD', kind: 'indicator', cond: 'gt', spec: { ind: { type: 'flow', inputs: { flZLen: 30 }, plot: 'abs' }, target: { kind: 'value', v: 0 } } }, 2, t)
     expect(msg).toBe('XAUUSD FLOW 30 charts.alert.event.flow.abs')
+  })
+
+  it('offers the PVP script’s nine alertconditions, sending only the inputs that change the levels', () => {
+    expect(ALERT_INDS.pvpr).toHaveLength(9)
+    const two = addInstance(addInstance(EMPTY_LAYOUT, 'pvpr')!.layout, 'pvpr')!.layout.list
+    expect(two[1].styles).toEqual({}) // 第二个不换颜色 / a second one keeps the script's colours
+    const inst = two[0]
+    expect(alertableInd(inst)).toBe(true)
+    expect(serverInputs('pvpr', inst.inputs)).toEqual({ rowLayout: 'rows', pvRows: 128, vaPct: 70, pvRes: 'm15', pvCalc: 'pvFull' })
+    const msg = defaultMessage({ symbol: 'XAUUSD', kind: 'indicator', cond: 'gt', spec: { ind: { type: 'pvpr', inputs: {}, plot: 'wTap' }, target: { kind: 'value', v: 0 } } }, 2, t)
+    expect(msg).toBe('XAUUSD PVP charts.alert.event.pvpr.wTap')
   })
 
   it('maps chart intervals to server intervals', () => {

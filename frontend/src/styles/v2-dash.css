@@ -151,7 +151,11 @@
 .dsh-ttl:has(.dsh-is-warn) { color: var(--warn); }
 .dsh-ttl svg { width: 18px; height: 18px; transform: rotate(-90deg); }
 .dsh-ttl-t { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.5; }
-.dsh-ttl-p { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: calc(var(--p, 1) * 50.27px) 50.27px; transition: stroke-dasharray 1s linear; }
+/* 每秒直接跳到新值，不加过渡：一秒只走零点零几像素，台阶看不见；加了过渡它就一刻不停地重画，
+   盖在上面的弹窗每一帧都要把背后整块模糊重算一遍（signals.css 的 .sig-ttl 早就是这样）
+   Steps once a second: a few hundredths of a pixel, invisible. With a 1 s transition it repainted on every frame, and any popup
+   above had to re-blur its whole backdrop each time (same as .sig-ttl in signals.css) */
+.dsh-ttl-p { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: calc(var(--p, 1) * 50.27px) 50.27px; }
 .dsh-sig-title { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.015em; }
 .dsh-sig-sub { margin-top: 3px; font-size: 13px; color: var(--ink-2); }
 .dsh-lv { margin-top: 12px; }

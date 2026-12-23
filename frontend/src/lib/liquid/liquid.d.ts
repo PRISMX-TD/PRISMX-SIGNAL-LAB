@@ -64,7 +64,12 @@ export interface LqConfirm {
 }
 type Val<T, A = number> = T | ((arg: A) => T)
 export type LqPopAnchor = 'tl' | 'tr' | 'bc' | 'br' | 'r' | 'bl' | 'be' | 'al' | 'ae' | 'center' | 'bottom'
-export interface LqPopLook { blur: number; dim: number; tint: [number, number, number, number] }
+export interface LqPopLook {
+  blur: number; dim: number; tint: [number, number, number, number]
+  /** 起点专用：上半截反光有多亮；影子 [往下, 多散, r, g, b, a]；贴身那圈影子的透明度；边缘高光的透明度
+   *  start only: top sheen; shadow [y, blur, r, g, b, a]; the tight shadow's alpha; the rim light's opacity */
+  sheen?: number; shade?: number[]; edge?: number; spec?: number
+}
 export interface LqPopOpts {
   /** 触发它的元素（变形的起点）/ the element it grows from */
   trigger: Val<HTMLElement | null | undefined, void>
@@ -126,6 +131,8 @@ export interface LqApi {
   slider(el: Element | null, o?: LqSliderOpts): LqSlider | null
   confirm(el: Element | null, o?: LqConfirmOpts): LqConfirm | null
   pop(o: LqPopOpts): LqPop
+  /** 第一次打开之前在看不见的地方画一遍，返回「马上停」/ draw a panel once out of sight before its first opening; returns a stop function */
+  rehearse(pop: LqPop, html: string, done: (ok: boolean) => void): () => void
   /** 状态栏、底部横条此刻占掉的高度 / heights taken by the status bar and the home indicator right now */
   safe(): { t: number; b: number }
   closeAll(except?: LqPop): void
