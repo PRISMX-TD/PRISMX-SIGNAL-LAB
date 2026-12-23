@@ -44,6 +44,12 @@ export interface ProPrefs {
 
 const TECH_TF_CODES = ['chart', '5', '15', '30', '60', '240', 'D', 'W']
 
+// 手机横着拿：高度只有三四百，版面换成一排顶栏 + 右侧竖栏（CSS 在 v2-pro.css 的 .pt-land）。
+// min-width 防的是竖屏弹出键盘：视口变矮、宽大于高，浏览器也会报成横屏。
+// Phone held in landscape: only 300–400px tall, so the shell becomes one top row + a right-hand strip (.pt-land in
+// v2-pro.css). min-width guards the portrait keyboard case, where the shrunken viewport also reports landscape.
+export const PRO_LAND_MQ = '(orientation: landscape) and (min-width: 560px) and (max-width: 1023.98px) and (max-height: 540px)'
+
 export const PANEL_MIN = 260
 export const PANEL_MAX = 520
 export const DOCK_MIN = 140

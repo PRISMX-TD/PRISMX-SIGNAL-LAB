@@ -126,6 +126,8 @@ export interface LqApi {
   slider(el: Element | null, o?: LqSliderOpts): LqSlider | null
   confirm(el: Element | null, o?: LqConfirmOpts): LqConfirm | null
   pop(o: LqPopOpts): LqPop
+  /** 状态栏、底部横条此刻占掉的高度 / heights taken by the status bar and the home indicator right now */
+  safe(): { t: number; b: number }
   closeAll(except?: LqPop): void
   /** 接下来 ms 毫秒算「弹窗正在动」，节日常驻动画先停 / treat the next ms as a popup animating: festival ambient holds still */
   hold(ms?: number): void

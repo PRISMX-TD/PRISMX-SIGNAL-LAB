@@ -325,6 +325,10 @@ function OrderTicket({
     }
     return (
       <div className={`dsh-ot no-sb ${quotesDown ? 'quotes-down' : ''} ${className}`}>
+        {/* 三段壳平时不存在（display: contents）；专业版手机横屏时分成左右两栏、确认条常驻（v2-pro.css .pt-land 那段）
+            Three wrappers that normally dissolve (display: contents); the pro phone in landscape lays them out as two
+            columns with the confirm always in view (the .pt-land block in v2-pro.css) */}
+        <div className="dsh-ot-c">
         {quotesDown && <p className="dsh-ot-warn" role="status">{t('connStatus.reconnecting')}</p>}
         {/* 下单账户：弹窗里点账户条直接换（TicketAccount）；右栏下面另有账户条，多账户时用下拉
             The order account: in the popup the account row itself switches; the side column keeps the dropdown */}
@@ -414,7 +418,9 @@ function OrderTicket({
         )}
         {form.riskUnsupported && <p className="dsh-ot-warn">{t('order.riskUnsupportedPair')}</p>}
         {form.riskBelowMinLot && <p className="dsh-ot-warn">{t('order.riskBelowMinLot')}</p>}
+        </div>
 
+        <div className="dsh-ot-c">
         <div className="dsh-ot-two">
           {lv('sl')}
           {lv('tp')}
@@ -450,7 +456,9 @@ function OrderTicket({
         )}
         {market.closed && <p className="dsh-ot-warn">{marketClosedText}</p>}
         {form.symbolBlocked && <p className="dsh-ot-warn">{t('order.symbolNotOffered', { symbol })}</p>}
+        </div>
 
+        <div className="dsh-ot-c">
         {/* 弹窗里（手机 / 平板）照样稿用滑动确认，防手滑误下单；提交中换回跑秒的按钮。桌面侧栏仍是一按即下。
             In the popup (phone / tablet) confirm by swiping, as the sample does; while waiting the ticking button returns. The desktop side ticket stays one press. */}
         {slide && !submitting ? (
@@ -479,6 +487,7 @@ function OrderTicket({
         ) : (
           <p className="dsh-ot-foot">{t(form.entryType === 'MARKET' ? 'charts.ticket.footnote' : 'charts.ticket.footnotePending')}</p>
         )}
+        </div>
       </div>
     )
   }

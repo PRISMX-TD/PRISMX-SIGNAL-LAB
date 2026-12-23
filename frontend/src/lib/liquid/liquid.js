@@ -1487,7 +1487,7 @@ import { mixTint } from './tint';
     confirm: function (el, o) { return el ? new Confirm(el, o) : null; },
     pop: function (o) { return new Pop(o); },
     closeAll: closeAll,
-    hold: hold, busy: busy,
+    hold: hold, busy: busy, safe: safeInsets,
     slow: function (n) { if (n != null) SLOW = clamp(Number(n) || 1, 1, 20); return SLOW; },
     state: function (el) { return byEl ? byEl.get(el) : null; }
   };

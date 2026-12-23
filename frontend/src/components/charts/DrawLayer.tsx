@@ -39,6 +39,7 @@ import { syncDrawingAlerts } from './alert/alertStore'
 import { drawingAlertable } from './alert/model'
 import { hideLoupe, showLoupe } from './ChartLoupe'
 import { useMediaQuery } from '../../utils/useMediaQuery'
+import { PRO_LAND_MQ } from './pro/proPrefs'
 
 export type { Tool, MagnetMode } from './draw/model'
 
@@ -1366,7 +1367,10 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
   // Favourites bar position: desktop and phone each keep their own (screens differ too much to share one);
   // an empty phone key means the default placement
   const favPhone = useMediaQuery('(max-width: 767px)')
-  const favKey = favPhone ? 'drawFavPosM' : 'drawFavPos'
+  // 专业版手机横着拿也单独记一份：以前宽过 767 就用电脑的位置，夹进矮屏后压在时间轴上（2026-12-23）
+  // The pro phone in landscape keeps its own too: past 767px it took the desktop spot, which clamped onto the time axis
+  const favLand = useMediaQuery(PRO_LAND_MQ)
+  const favKey = favLand ? 'drawFavPosL' : favPhone ? 'drawFavPosM' : 'drawFavPos'
   const favPos = getPref<{ x: number; y: number } | null>(CHART_PREFS_NS, favKey, null)
 
   const selDrawings = useMemo(() => {
@@ -1434,6 +1438,7 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
           tool={tool}
           onPick={setTool}
           pos={favPos}
+          foot={favLand ? 28 : 0}
           onPos={(p) => setPref(CHART_PREFS_NS, favKey, p)}
           host={host}
           t={t}

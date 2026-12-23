@@ -30,6 +30,7 @@ import ConfirmModal from '../../ConfirmModal'
 import { useBackToClose } from '../../../utils/useBackToClose'
 import { useGlide } from './useGlide'
 import { viewSize } from '../../../lib/rotateView'
+import LQ from '../../../lib/liquid/liquid.js'
 
 type HideMode = 'drawings' | 'indicators' | 'positions' | 'all'
 type RemoveMode = 'drawings' | 'indicators' | 'all'
@@ -352,9 +353,12 @@ function Flyout({ open, anchor, onClose, label, children }: { open: boolean; anc
       const rail = anchor.closest('.ptr')?.getBoundingClientRect()
       // 手机全屏转了 90° 时，视口是横过来的那个 / the rotated viewport while the phone fullscreen is turned
       const vh = viewSize().h
-      const maxH = vh - 16
+      // 手机：状态栏和底部横条那两段不能伸进去（转了 90° 的全屏里它们不在上下，照旧）
+      // Phones: stay clear of the status bar and home indicator (not top / bottom any more once rotated)
+      const sa = vh === window.innerHeight ? LQ.safe() : { t: 0, b: 0 }
+      const maxH = vh - 16 - sa.t - sa.b
       const h = el ? Math.max(el.scrollHeight, el.offsetHeight) : 0
-      const top = Math.max(8, Math.min(r.top, vh - 8 - Math.min(h, maxH)))
+      const top = Math.max(8 + sa.t, Math.min(r.top, vh - 8 - sa.b - Math.min(h, maxH)))
       setPos((p) => (p.top === top && p.maxH === maxH && p.left === (rail?.right ?? r.right) + 4 ? p : { top, left: (rail?.right ?? r.right) + 4, maxH }))
     }
     place()
