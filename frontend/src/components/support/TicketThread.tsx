@@ -20,7 +20,7 @@ import { TicketImageGrid, TicketImagePicker, useTicketImages } from '../TicketIm
 import { IconSend, IconUser } from './deskIcons'
 import { Avatar, TICKET_PRIORITY_TONE, Tag, bjDayKey, errText, fmtClock } from './supportUi'
 import { draftSlot } from './ticketDraft'
-import { SaveTemplateButton, TicketMetaEditor, fillTemplate } from './ticketTools'
+import { EditTemplatesButton, SaveTemplateButton, TicketMetaEditor, fillTemplate } from './ticketTools'
 
 const STATUSES: TicketStatusValue[] = ['open', 'in_progress', 'closed']
 // 选中的状态用和队列里状态点同一套颜色 / the selected status uses the queue's status-dot colours
@@ -411,9 +411,10 @@ function ThreadComposer({
           <div className="min-w-0 flex-1">
             <TicketImagePicker state={images} disabled={sending} />
           </div>
-          {/* 外包客服只读模板，不给「存为快捷回复」/ outsourced agents only read templates */}
+          {/* 外包客服只读模板，不给「存为 / 改快捷回复」/ outsourced agents only read templates */}
           {(me.isAdmin || me.tier === 'internal') && (
-            <span className="pb-2">
+            <span className="flex flex-wrap justify-end gap-x-3 gap-y-1 pb-2">
+              <EditTemplatesButton onSaved={onTemplatesChanged} onToast={onToast} />
               <SaveTemplateButton body={text} admin={me.isAdmin} onSaved={onTemplatesChanged} onToast={onToast} />
             </span>
           )}

@@ -1,18 +1,23 @@
 // 工单会话里工作人员共用的小工具（2026-10-28）：客服后台的会话与管理端的工单详情都用。
 // - fillTemplate：快捷回复里的 {nickname} / {email} / {ticket} 换成这张工单的值；
 // - TicketMetaEditor：改分类、改标题（客服也能改，后端 PATCH /admin/tickets/{id} 记审计）；
-// - SaveTemplateButton：把回复框里写好的话存成快捷回复（admin 与内部客服，外包不显示）。
+// - SaveTemplateButton：把回复框里写好的话存成快捷回复（admin 与内部客服，外包不显示）；
+// - EditTemplatesButton：改已有的快捷回复（同样只给 admin 与内部客服；删除仍只在管理端）。
 // Small staff tools for a ticket thread (2026-10-28), used by the support desk thread and the
 // admin ticket detail:
 // - fillTemplate: swaps {nickname} / {email} / {ticket} in a canned reply for this ticket's values;
 // - TicketMetaEditor: change category and title (agents too; the backend PATCH audits it);
-// - SaveTemplateButton: save the composer's text as a canned reply (admins and internal agents).
-import { useState } from 'react'
+// - SaveTemplateButton: save the composer's text as a canned reply (admins and internal agents);
+// - EditTemplatesButton: edit an existing canned reply (same people; deleting stays admin-only).
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi, adminSupportApi, supportApi } from '../../api/client'
+import type { SupportTemplate } from '../../api/supportTypes'
 import type { Ticket, TicketCategory } from '../../api/types'
+import { APP_LANGS } from '../../i18n'
 import Select from '../Select'
-import { errText } from './supportUi'
+import { SkeletonLine } from '../Skeleton'
+import { DeskModal, errText } from './supportUi'
 
 export const TICKET_CATEGORIES: TicketCategory[] = ['account', 'payment', 'claim', 'technical', 'feature', 'follow_up']
 
@@ -198,3 +203,116 @@ export function SaveTemplateButton({
     </span>
   )
 }
+
+export function EditTemplatesButton({
+  onSaved,
+  onToast,
+}: {
+  onSaved?: () => void
+  onToast: (kind: 'ok' | 'err', text: string) => void
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" className="text-xs font-medium text-[var(--purple-hi)] hover:underline" onClick={() => setOpen(true)}>
+        {t('supportDesk.ticketEdit.editTemplates')}
+      </button>
+      {open && <EditTemplatesModal onClose={() => setOpen(false)} onSaved={onSaved} onToast={onToast} />}
+    </>
+  )
+}
+
+// 列出全部语言的快捷回复（回复框的下拉只列当前语言的），显示原文：{nickname} 这类占位符保持原样，
+// 不按这张工单替换，否则会把某个客户的名字存进去。
+// Lists every language (the composer's menu shows only the current one) and edits the raw text: placeholders
+// such as {nickname} stay as written, or one customer's name would be saved into the template.
+function EditTemplatesModal({
+  onClose,
+  onSaved,
+  onToast,
+}: {
+  onClose: () => void
+  onSaved?: () => void
+  onToast: (kind: 'ok' | 'err', text: string) => void
+}) {
+  const { t } = useTranslation()
+  const [rows, setRows] = useState<SupportTemplate[] | null>(null)
+  const [draft, setDraft] = useState<{ id: string; title: string; body: string; lang: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const pick = (r: SupportTemplate | undefined) => setDraft(r ? { id: r.id, title: r.title, body: r.body, lang: r.lang ?? '' } : null)
+
+  useEffect(() => {
+    let off = false
+    supportApi.templates()
+      .then((r) => { if (!off) { setRows(r.items); pick(r.items[0]) } })
+      .catch((err) => { if (!off) { onToast('err', errText(err, t('common.error'))); onClose() } })
+    return () => { off = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const save = async () => {
+    if (!draft) return
+    setBusy(true)
+    try {
+      await supportApi.updateTemplate(draft.id, { title: draft.title.trim(), body: draft.body.trim(), lang: draft.lang || null })
+      onToast('ok', t('supportDesk.ticketEdit.templateUpdated'))
+      onSaved?.()
+      onClose()
+    } catch (err) {
+      onToast('err', errText(err, t('common.error')))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <DeskModal
+      title={t('supportDesk.ticketEdit.editTemplates')}
+      confirmLabel={t('supportDesk.ticketEdit.save')}
+      busy={busy}
+      disabled={!draft || !draft.title.trim() || !draft.body.trim()}
+      onClose={onClose}
+      onConfirm={() => void save()}
+    >
+      {!rows ? (
+        <div className="space-y-3"><SkeletonLine /><SkeletonLine width="70%" /></div>
+      ) : !draft ? (
+        <p className="text-neutral-400">{t('supportDesk.ticketEdit.noTemplates')}</p>
+      ) : (
+        <>
+          <Select
+            value={draft.id}
+            onChange={(id) => pick(rows.find((r) => r.id === id))}
+            ariaLabel={t('supportDesk.ticketEdit.pickTemplate')}
+            options={rows.map((r) => ({ value: r.id, label: r.lang ? `${r.title} · ${langLabel(r.lang)}` : r.title }))}
+          />
+          <input
+            className="input w-full"
+            value={draft.title}
+            maxLength={100}
+            aria-label={t('supportDesk.ticketEdit.templateTitle')}
+            placeholder={t('supportDesk.ticketEdit.templateTitle')}
+            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+          />
+          <textarea
+            className="input min-h-[140px] w-full rounded-panel py-2 leading-relaxed"
+            value={draft.body}
+            maxLength={5000}
+            aria-label={t('supportDesk.ticketEdit.templateBody')}
+            placeholder={t('supportDesk.ticketEdit.templateBody')}
+            onChange={(e) => setDraft({ ...draft, body: e.target.value })}
+          />
+          <p className="text-xs text-neutral-500">{t('supportDesk.ticketEdit.templateHint')}</p>
+          <Select
+            value={draft.lang}
+            onChange={(v) => setDraft({ ...draft, lang: v })}
+            ariaLabel={t('supportDesk.ticketEdit.templateLang')}
+            options={[{ value: '', label: t('supportDesk.ticketEdit.templateAnyLang') }, ...APP_LANGS.map((l) => ({ value: l.code, label: l.label }))]}
+          />
+        </>
+      )}
+    </DeskModal>
+  )
+}
+
+const langLabel = (code: string) => APP_LANGS.find((l) => l.code === code)?.label ?? code

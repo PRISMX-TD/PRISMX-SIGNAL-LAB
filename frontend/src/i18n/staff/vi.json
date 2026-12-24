@@ -295,7 +295,15 @@
       "cancel": "Hủy",
       "saveTemplate": "Lưu thành trả lời nhanh",
       "templateTitle": "Đặt tên cho trả lời nhanh",
-      "templateSaved": "Đã lưu thành trả lời nhanh"
+      "templateSaved": "Đã lưu thành trả lời nhanh",
+      "editTemplates": "Sửa trả lời nhanh",
+      "pickTemplate": "Chọn trả lời nhanh",
+      "templateBody": "Nội dung",
+      "templateLang": "Ngôn ngữ",
+      "templateAnyLang": "Tất cả ngôn ngữ",
+      "templateHint": "{nickname}, {email} và {ticket} sẽ tự động đổi thành biệt danh, email và tiêu đề phiếu của khách. Đừng xóa chúng.",
+      "templateUpdated": "Đã cập nhật trả lời nhanh",
+      "noTemplates": "Chưa có trả lời nhanh nào. Viết câu trả lời rồi chọn “Lưu thành trả lời nhanh” để thêm."
     }
   }
 }

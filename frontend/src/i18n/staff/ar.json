@@ -295,7 +295,15 @@
       "cancel": "إلغاء",
       "saveTemplate": "حفظ كرد جاهز",
       "templateTitle": "سمِّ هذا الرد الجاهز",
-      "templateSaved": "تم الحفظ كرد جاهز"
+      "templateSaved": "تم الحفظ كرد جاهز",
+      "editTemplates": "تعديل الردود الجاهزة",
+      "pickTemplate": "اختر رداً جاهزاً",
+      "templateBody": "النص",
+      "templateLang": "اللغة",
+      "templateAnyLang": "كل اللغات",
+      "templateHint": "تُستبدل {nickname} و{email} و{ticket} تلقائياً باسم العميل وبريده وعنوان التذكرة، فلا تحذفها.",
+      "templateUpdated": "تم تحديث الرد الجاهز",
+      "noTemplates": "لا توجد ردود جاهزة بعد. اكتب رداً ثم اختر «حفظ كرد جاهز» لإضافته."
     }
   }
 }

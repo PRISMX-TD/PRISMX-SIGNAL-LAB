@@ -3051,7 +3051,15 @@
       "cancel": "取消",
       "saveTemplate": "存为快捷回复",
       "templateTitle": "给这条快捷回复起个名字",
-      "templateSaved": "已存为快捷回复"
+      "templateSaved": "已存为快捷回复",
+      "editTemplates": "改快捷回复",
+      "pickTemplate": "选一条快捷回复",
+      "templateBody": "内容",
+      "templateLang": "语言",
+      "templateAnyLang": "所有语言",
+      "templateHint": "{nickname}、{email}、{ticket} 会自动换成客户昵称、邮箱和工单标题，不要删。",
+      "templateUpdated": "快捷回复已更新",
+      "noTemplates": "还没有快捷回复。写好回复后点「存为快捷回复」就能新建。"
     }
   }
 }

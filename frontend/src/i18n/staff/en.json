@@ -3062,7 +3062,15 @@
       "cancel": "Cancel",
       "saveTemplate": "Save as canned reply",
       "templateTitle": "Name this canned reply",
-      "templateSaved": "Saved as a canned reply"
+      "templateSaved": "Saved as a canned reply",
+      "editTemplates": "Edit canned replies",
+      "pickTemplate": "Choose a canned reply",
+      "templateBody": "Text",
+      "templateLang": "Language",
+      "templateAnyLang": "All languages",
+      "templateHint": "{nickname}, {email} and {ticket} become the customer's nickname, email and ticket title. Keep them as they are.",
+      "templateUpdated": "Canned reply updated",
+      "noTemplates": "No canned replies yet. Write a reply and choose “Save as canned reply” to add one."
     }
   }
 }

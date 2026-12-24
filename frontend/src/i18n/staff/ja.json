@@ -295,7 +295,15 @@
       "cancel": "キャンセル",
       "saveTemplate": "定型文として保存",
       "templateTitle": "定型文の名前",
-      "templateSaved": "定型文として保存しました"
+      "templateSaved": "定型文として保存しました",
+      "editTemplates": "定型文を編集",
+      "pickTemplate": "定型文を選択",
+      "templateBody": "本文",
+      "templateLang": "言語",
+      "templateAnyLang": "すべての言語",
+      "templateHint": "{nickname}、{email}、{ticket} はお客様のニックネーム、メール、チケット名に自動で置き換わります。消さないでください。",
+      "templateUpdated": "定型文を更新しました",
+      "noTemplates": "定型文はまだありません。返信を書いて「定型文として保存」を押すと追加できます。"
     }
   }
 }
