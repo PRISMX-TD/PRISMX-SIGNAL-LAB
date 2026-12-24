@@ -1,13 +1,12 @@
 # 测试守门：推送与 PR 时跑后端 / 桥接 / 前端三套测试。
 #
-# 这是仓库里第二个工作流。第一个（deploy-backend.yml）只管部署；在这之前，后端 1500+
+# 这是仓库里第二个工作流。第一个（deploy-backend.yml）只管部署；在这之前，后端 4000+
 # 个测试、桥接 60+ 个测试、以及那条防止四份品种别名表跑偏的检查（check_symbol_aliases，
 # 挂在后端测试里），全部只在有人想起来手动跑的时候才跑。.gitignore 里那段把测试纳入仓库
 # 的说明写的就是「测试留在本地等于没有」——测试进了库，守门的人却一直没上岗。
 #
-# 三个 job 互不依赖、并行跑：
-#   backend  ubuntu，SQLite 内存库（conftest 自己建），不需要 Postgres / Redis——
-#            标了 integration 的用例本来就默认不跑（见 backend/pytest.ini）。
+# 四个 job 互不依赖、并行跑：
+#   backend  ubuntu，SQLite 内存库（conftest 自己建），不需要 Postgres / Redis。
 #   bridge   必须 windows：requirements.txt 里的 MetaTrader5 只有 Windows wheel。
 #            测试不需要真终端（mt5_worker 对 import 失败有兜底，测试全靠桩）。
 #   migrate-postgres  ubuntu + postgres service：空库跑两遍 init_db()（2026-12-01 加，见该 job）。
@@ -19,8 +18,8 @@
 # 部署等测试：deploy-backend.yml 里自带一个同样步骤的 test job，deploy 用 needs 等它通过
 # （改这里 backend job 的安装/运行方式时，那边跟着改）。
 #
-# Test gate for pushes and PRs: backend / bridge / frontend, three independent jobs.
-# Until now the 1500+ backend tests, 60+ bridge tests and the symbol-alias drift check
+# Test gate for pushes and PRs: backend / migrate-postgres / bridge / frontend, four independent jobs.
+# Until now the 4000+ backend tests, 60+ bridge tests and the symbol-alias drift check
 # only ran when someone remembered to. The bridge job is Windows-only because the
 # MetaTrader5 wheel is; no live terminal is needed. Frontend mirrors the first half of
 # `npm run build` (sw check → vitest → tsc) and skips the Vite build, which is Vercel's
