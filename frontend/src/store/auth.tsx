@@ -48,9 +48,8 @@ const USER_KEY = 'prismx_user'
 // 与 prismx_pending_payment（含收款地址与金额）。反过来写，新键默认被清，只有确实
 // 该跨账号留存的才需要显式加进来，漏加的后果只是某个偏好被多清一次。
 //
-// 保留的三类：界面语言（设备偏好，清掉等于每次登出都把界面语言重置）；邀请来源
-// 归因（在登录之前就采集，登出后注册新账号仍要能归因到原推荐人）；桥接更新提示的
-// 忽略记录（说的是这台机器上装的桥接程序版本，与账号无关）。
+// 保留的两类：界面语言（设备偏好，清掉等于每次登出都把界面语言重置）；邀请来源
+// 归因（在登录之前就采集，登出后注册新账号仍要能归因到原推荐人）。
 //
 // localStorage keys kept on logout; everything else prefixed `prismx` is cleared.
 //
@@ -63,11 +62,9 @@ const USER_KEY = 'prismx_user'
 // genuinely cross-account state needs adding here; forgetting to add one merely
 // resets a preference.
 //
-// The three kept: UI language (a device preference — clearing it would reset the
-// interface language on every logout); referral attribution (captured before
-// login, and must survive so a post-logout signup still credits the referrer);
-// and the bridge-update dismissal (about the bridge build installed on this
-// machine, not about the account).
+// The two kept: UI language (a device preference — clearing it would reset the
+// interface language on every logout) and referral attribution (captured before
+// login, and must survive so a post-logout signup still credits the referrer).
 const LOGOUT_KEEP_KEYS = new Set([
   'prismx_lang',
   // 语言选择的时间戳必须和语言一起留：清掉它，下次登录时云端那份旧语言就会
@@ -83,7 +80,6 @@ const LOGOUT_KEEP_KEYS = new Set([
   // 下一个人不该被带去上一个人想报的比赛。
   // Note: prismx.compIntent is deliberately NOT kept — logging out drops it, so the next
   // person on a shared device isn't steered into the previous person's competition.
-  'prismx_bridge_update_dismissed_version',
   // 节日装饰的开关与「已关闭问候」记录：设备偏好，与账号无关。
   // Festival decoration switch and greeting dismissal: device preferences.
   'prismx_festival_off',

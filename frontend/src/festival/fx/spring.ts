@@ -505,7 +505,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       if (grid && !ph && tiles.length > 1) {
         var gl = [hangLantern(grid, 14, 12, false), hangLantern(grid, 14, 12, false)];
         placers.push(function () {
-          var rows = [], k = 0;
+          var rows = [];
           for (var i = 0; i + 1 < tiles.length; i++) {
             var a = rel(tiles[i], grid), b = rel(tiles[i + 1], grid);
             if (Math.abs(a.y - b.y) < 2 && b.x - a.r >= 12 && b.x - a.r <= 40) rows.push([(a.r + b.x) / 2, a.y]);

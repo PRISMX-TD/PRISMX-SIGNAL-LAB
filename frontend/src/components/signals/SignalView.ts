@@ -1,5 +1,5 @@
 // 信号面板共享常量与纯函数 / shared constants & pure helpers for the signals panel
-import type { Signal, SignalResult, StrategySignal, Trend } from '../../api/types'
+import type { Signal, StrategySignal } from '../../api/types'
 import { calcCountdown, parseTime } from '../../api/utils'
 import { EMPTY } from '../../utils/format'
 
@@ -113,24 +113,6 @@ function decimalsOf(v: number | null): number {
 export function priceDecimals(entry: number | null, sl: number | null, tp: number | null): number {
   return Math.max(decimalsOf(entry), decimalsOf(sl), decimalsOf(tp))
 }
-export function fmtPx(v: number | null, decimals: number): string {
-  if (v == null || !Number.isFinite(v)) return EMPTY
-  return v.toFixed(decimals)
-}
-
-// 风险｜回报尺的分割点：风险距离占（风险 + 回报）的比例，夹在 8%–92% 之间，
-// 极端比例下两段与刻度线都还看得见。算不出（缺价位）返回 null，调用方画空轨道。
-// 止损永远在左、止盈永远在右，不随买卖方向翻转：这是一条「风险｜回报」尺，
-// 不是价格轴，整板列序一致才扫得快。
-// The risk|reward rule's split: risk over (risk + reward), clamped to 8–92% so
-// both segments and the notch survive extreme ratios; null when a price is
-// missing. SL is always left and TP always right regardless of side.
-export function riskFraction(riskPrice: number, rewardPrice: number): number | null {
-  const total = riskPrice + rewardPrice
-  if (!(total > 0)) return null
-  return Math.min(0.92, Math.max(0.08, riskPrice / total))
-}
-
 // 牌上的发出时间只到时分秒。fmtTime 的完整写法「08/09, 14:33:48 UTC+8」有 21 个
 // 字符，和策略名并排放不下。这块牌只活 10 分钟，日期与时区后缀在这里是冗余；
 // 订单回执页仍用完整写法。时区按全站约定取上海时间，只是不再写出来。
@@ -142,73 +124,5 @@ export function fmtIssueClock(iso: string | null | undefined): string {
   return d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
-// 风险回报比颜色 / risk-reward color
-export function rrTone(rr: number | null): string {
-  if (rr == null) return 'text-neutral-400'
-  if (rr >= 2) return 'text-up'
-  if (rr >= 1) return 'text-prism-300'
-  return 'text-down'
-}
-
-// 信号客观胜负的颜色与文案：FREE 用户只能看到已过期的信号，展示它最终判定
-// 的输赢结果（而不是让"下单"按钮点开才告知过期）。
-// Color and label for a signal's objective win/loss: FREE users only ever
-// see already-expired signals, so show the final judged result instead of
-// only revealing "it's expired" once they tap Trade.
-export function resultTone(result: SignalResult): string {
-  if (result === 'HIT_TP') return 'text-up'
-  if (result === 'HIT_SL') return 'text-down'
-  return 'text-neutral-400'
-}
-
-export function resultLabel(result: SignalResult, t: (key: string) => string): string {
-  switch (result) {
-    case 'HIT_TP':
-      return t('signals.resultHitTp')
-    case 'HIT_SL':
-      return t('signals.resultHitSl')
-    case 'STALE':
-      return t('signals.resultStale')
-    default:
-      return t('signals.resultPending')
-  }
-}
-
-export const FOCUS_DOT: Record<FocusState, string> = { WATCH: 'var(--text-3)', LONG: 'var(--up)', SHORT: 'var(--down)' }
-
 // 多周期趋势要展示的固定周期顺序 / fixed order of timeframes shown in the trend widget
 export const TREND_TFS = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4'] as const
-
-// 多周期加权：越大周期权重越高。M1 权重为 0——不是"最低权重"而是完全不计入
-// 综合判定：M1/M5/M15 若都给权重 1，三个短周期凑起来正好达到下面的阈值 3，
-// 会让"看多/看空"在完全没有 M30 及以上中长周期确认的情况下，单靠三个最容易
-// 噪声乱跳的短周期一致就翻转，判定会变得过于敏感。M1 权重 0 保证综合分数与
-// 加 M1 之前（只有 M5/M15/M30/H1/H4 五档）完全等价，M1 仅作为界面上的参考
-// 箭头展示，不参与大方向判断。
-// Per-timeframe weights, larger TF weighs more. M1's weight is 0 — not "the
-// lowest" but excluded from the composite score entirely: if M1/M5/M15 each
-// weighed 1, those three short timeframes alone could sum to the threshold
-// below, flipping the overall stance with zero confirmation from M30 or
-// higher — over-sensitive to noise. Weight 0 keeps the composite score
-// mathematically identical to before M1 existed (only M5/M15/M30/H1/H4); M1
-// is shown as a reference arrow in the UI only, never sways the stance.
-const TF_WEIGHT: Record<string, number> = { M1: 0, M5: 1, M15: 1, M30: 2, H1: 3, H4: 3 }
-// 表态阈值：|score| ≥ 此值才看多/看空，中间地带为观望 / stance threshold
-const STANCE_THRESHOLD = 3
-
-// 由多周期趋势加权合成的立场：看多 / 看空 / 观望 / synthesized stance
-export type TrendStance = 'BULL' | 'BEAR' | 'NEUTRAL'
-
-// 把一个品种的多周期趋势加权合成一个立场。
-// Weighted synthesis of one symbol's multi-timeframe trends into a single stance.
-export function trendStance(trend?: Trend): TrendStance {
-  let score = 0
-  for (const tf of TREND_TFS) {
-    const dir = trend?.timeframes?.[tf]
-    const w = TF_WEIGHT[tf] ?? 1
-    if (dir === 'UP') score += w
-    else if (dir === 'DOWN') score -= w
-  }
-  return score >= STANCE_THRESHOLD ? 'BULL' : score <= -STANCE_THRESHOLD ? 'BEAR' : 'NEUTRAL'
-}
-

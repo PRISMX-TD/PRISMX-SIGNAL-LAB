@@ -1762,12 +1762,6 @@ export interface ChartDrawingsSaved {
   updatedAt: string | null
 }
 
-export interface ChartDrawingSymbol {
-  symbol: string
-  count: number
-  updatedAt: string | null
-}
-
 // 图表警报（后端 rev 56，表 chart_alerts）。spec 按 kind 不同：
 //   price：{level} 或 {lo, hi}（通道类）或 {value, bars}（按幅度移动）；
 //   drawing：{lines: [{t1,p1,t2,p2,extL,extR}], win?: [t1, t2], label}；
@@ -2021,49 +2015,6 @@ export interface GamificationMe {
   // 全站用户数（详情层拥有率 owners/population 的分母）。
   // Sitewide user count (the denominator for the detail layer's owners/population rate).
   population: number
-}
-
-// GET /gamification/winrate-summary 的响应（设计 §2.4/§7）：仪表盘胜率卡的
-// 轻量并行数据源——独立于 /gamification/me，服务端做了 60 秒缓存，可以放心
-// 跟 orderApi.winrate() 同一个 45 秒轮询节奏一起拉。
-// Response of GET /gamification/winrate-summary (§2.4/§7): the lightweight,
-// parallel data source for the dashboard win-rate card — separate from
-// /gamification/me, server-side cached for 60s, safe to poll on the same 45s
-// cadence as orderApi.winrate().
-export interface GamificationWinRateSummary {
-  winRate: number | null
-  windowDays: number
-  trades: number
-  level: number
-  title: string
-  // 下一级毕业线的胜率门槛；下一关不含胜率条件（如一级 qicheng）或已满级时为
-  // null——区分这两种 null 要看 isMaxLevel。
-  // The next level's win-rate graduation bar; null when the next group has no
-  // win-rate condition (e.g. level 1's qicheng) or at max level — disambiguate
-  // the two via isMaxLevel.
-  nextWinRateTarget: number | null
-  // 是否已达下一级胜率门槛（严格大于，跟 conditions.py 的判定口径一致，
-  // ==target 不算达标）；nextWinRateTarget 为 null 时这里也是 null。
-  // Whether the next win-rate bar is already cleared (strictly greater than,
-  // matching conditions.py's judging — == target does not count); null
-  // whenever nextWinRateTarget is null.
-  metNext: boolean | null
-  // 距下一级还差多少个百分点：null=胜率未知（trades=0）、下一关无胜率条件、
-  // 或已满级；0=恰好卡在门槛上或以上（配合 metNext 判断到底是否已达标）；
-  // 否则是正数（尚差多少个百分点）。
-  // Percentage points still needed to clear the next bar: null = win rate
-  // unknown (trades=0), the next group has no win-rate condition, or max
-  // level; 0 = sitting at or above the bar (pair with metNext to know whether
-  // it's actually cleared); otherwise a positive number of points still needed.
-  gapPct: number | null
-  // 下一关里还没做完的条件数（含非胜率条件）；已满级时为 null。
-  // Undone condition count in the next group (including non-win-rate ones);
-  // null at max level.
-  remainingToNext: number | null
-  // 是否已满级（GROUPS 里没有下一关了），取代前端曾经硬编码的 level >= 6。
-  // Whether the user is already at max level (no next group in GROUPS) —
-  // replaces the frontend's former hardcoded level >= 6 check.
-  isMaxLevel: boolean
 }
 
 // PATCH /auth/profile 的请求体：全部可选，只改传了的字段。equippedBadge 显式

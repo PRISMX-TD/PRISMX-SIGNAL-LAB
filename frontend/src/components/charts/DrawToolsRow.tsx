@@ -11,7 +11,7 @@ import { Fragment, useRef, useState, type RefObject } from 'react'
 import type { DrawLayerHandle } from './DrawLayer'
 import { type Tool, TOOL_GROUPS, TOOL_HOTKEYS, COLORS } from './draw/model'
 import { DrawToolIcon } from './draw/DrawToolIcon'
-import { IcRuler, IcMagnet, IcStay, IcLock, IcEye, IcTree, IcTrash } from './draw/railIcons'
+import { IcMagnet, IcStay, IcLock, IcEye, IcTree, IcTrash } from './draw/railIcons'
 import ChartPopover from './ChartPopover'
 import { usePrefs } from '../../store/prefs'
 import { CHART_PREFS_NS } from './useChartPrefs'
@@ -33,11 +33,10 @@ export function toolKeyHint(tl: Tool): string {
 const CHEVRON = <svg width="6" height="6" viewBox="0 0 6 6" aria-hidden><path d="M6 0v6H0z" fill="currentColor" /></svg>
 
 // 分组按钮（竖轨、手机横条、全屏悬浮栏共用）/ group buttons (rail, phone strip, fullscreen bar)
-export function DrawToolGroups({ drawLayerRef, bumpDraw, t, compact = false }: {
+export function DrawToolGroups({ drawLayerRef, bumpDraw, t }: {
   drawLayerRef: RefObject<DrawLayerHandle>
   bumpDraw: () => void
   t: (key: string) => unknown
-  compact?: boolean
 }) {
   const { getPref, setPref } = usePrefs()
   const last = getPref<Record<string, Tool>>(CHART_PREFS_NS, 'drawGroupLast', {}) || {}
@@ -59,7 +58,7 @@ export function DrawToolGroups({ drawLayerRef, bumpDraw, t, compact = false }: {
         const shown: Tool = active ? cur : (last[g.id] && g.tools.includes(last[g.id]) ? last[g.id] : g.tools[0])
         const hint = toolKeyHint(shown)
         return (
-          <span key={g.id} className={`term-tool-grp ${compact ? 'compact' : ''}`}>
+          <span key={g.id} className="term-tool-grp">
             <button
               ref={(el) => { refs.current[g.id] = el }}
               type="button"
@@ -102,18 +101,10 @@ export default function DrawToolsRow({
   drawLayerRef,
   bumpDraw,
   t,
-  measureOn,
-  onMeasure,
 }: {
   drawLayerRef: RefObject<DrawLayerHandle>
   bumpDraw: () => void
   t: (key: string) => unknown
-  // 只剩横条一种（手机抽屉、全屏）；桌面竖轨 2026-11-26 起两套外壳都用 ProDrawRail
-  // Strip only (mobile sheet, fullscreen); the desktop rail is ProDrawRail in both shells since 2026-11-26
-  variant?: 'strip'
-  // 测量（尺子）按钮：只有传了才显示 / the ruler button shows only when these are passed
-  measureOn?: boolean
-  onMeasure?: () => void
 }) {
   const Divider = () => <span className="term-toolbar-divider" />
   const dl = drawLayerRef.current
@@ -126,18 +117,6 @@ export default function DrawToolsRow({
   return (
     <div ref={hintRef} className="term-tools-strip no-sb" role="group" aria-label={String(t('charts.draw.tools'))}>
       <DrawToolGroups drawLayerRef={drawLayerRef} bumpDraw={bumpDraw} t={t} />
-      {onMeasure && (
-        <button
-          type="button"
-          title={`${String(t('charts.measure.title'))} (Shift+🖱)`}
-          aria-label={String(t('charts.measure.title'))}
-          aria-pressed={!!measureOn}
-          onClick={onMeasure}
-          className={`term-tool-btn ${measureOn ? 'on' : ''}`}
-        >
-          <IcRuler />
-        </button>
-      )}
       <Divider />
       {COLORS.map((c) => (
         <button

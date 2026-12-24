@@ -390,22 +390,3 @@ export function marginLevel(equity?: number | null, margin?: number | null): num
   if (equity == null || margin == null || margin <= 0) return null
   return (equity / margin) * 100
 }
-
-/** 保证金比例的显示形式：千分位 + 百分号。
- *
- * 小数位分两档。1000% 以下跟 MT5 终端一样留两位——这一档是真正有风险含义的区间
- * （券商的追加保证金/强平线通常在 100%、50% 上下），差几个点都值得看清。1000% 以上
- * 只在几乎空仓时出现（0.01 手黄金能算出 46 万%），两位小数全是噪音，还把这一格
- * 撑得比旁边六格加起来还宽，所以取整。两档的前几位有效数字一致，跟终端上的数字
- * 对照不会看出矛盾。
- *
- * Two decimals below 1000% — the band where margin call / stop-out levels live and
- * single points matter, same as the MT5 terminal. Above that (only reachable when
- * all but flat: 0.01 lot of gold yields ~465,000%) the decimals are pure noise and
- * blow out the cell width, so it rounds. The leading digits agree either way. */
-export function formatMarginLevel(equity?: number | null, margin?: number | null, dash = EMPTY): string {
-  const lvl = marginLevel(equity, margin)
-  if (lvl == null) return dash
-  const digits = lvl < 1000 ? 2 : 0
-  return `${lvl.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`
-}

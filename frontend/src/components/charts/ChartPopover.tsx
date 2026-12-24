@@ -18,9 +18,6 @@ interface Props {
   align?: 'start' | 'end'
   label: string
   className?: string
-  /** 从按钮里长出来的玻璃面板（LQ.pop，样稿 mkMenu）。不传时：专业版外壳在（html.is-pro）就用，否则照旧
-   *  Morph out of the trigger as a glass panel (LQ.pop, sample mkMenu). Default: on while the pro shell is up */
-  morph?: boolean
   children: ReactNode
 }
 
@@ -42,7 +39,7 @@ export default function ChartPopover(props: Props) {
   // Decided during the render that opens it and never swapped while open. Not in an effect: each mode registers
   // its own back-to-close, and unmounting the first would pop history and close the one just opened.
   const was = useRef<{ open: boolean; morph: boolean } | null>(null)
-  if (!was.current || (props.open && !was.current.open)) was.current = { open: props.open, morph: props.morph ?? v2At(props.anchorRef) }
+  if (!was.current || (props.open && !was.current.open)) was.current = { open: props.open, morph: v2At(props.anchorRef) }
   else was.current.open = props.open
   const morph = was.current.morph
   return morph ? <MorphPopover {...props} /> : <FixedPopover {...props} />

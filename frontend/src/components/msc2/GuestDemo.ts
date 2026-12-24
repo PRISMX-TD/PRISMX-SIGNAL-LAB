@@ -146,15 +146,6 @@ const EV: { id: string; inMin: number; ccy: string; key: string; imp: number; ac
 ]
 export const DEMO_EVENTS: DemoEvent[] = EV.map((e) => ({ ...e, at: T0 + e.inMin * 60000 }))
 
-/* ───────── 最近结算的信号（样稿 guest.js 的 DONE）/ recently settled, the sample's DONE set ───────── */
-export interface DemoDone { id: string; symbol: string; side: 'BUY' | 'SELL'; strategy: string; entry: number; exit: number; tp: boolean; mins: number; digits: number }
-export const DEMO_DONE: DemoDone[] = [
-  { id: 'd1', symbol: 'XAUUSD', side: 'BUY', strategy: '响尾蛇', entry: 4352.1, exit: 4366.1, tp: true, mins: 12, digits: 2 },
-  { id: 'd2', symbol: 'GBPUSD', side: 'SELL', strategy: 'AIFT', entry: 1.33912, exit: 1.34062, tp: false, mins: 31, digits: 5 },
-  { id: 'd3', symbol: 'BTCUSD', side: 'BUY', strategy: '响尾蛇', entry: 95210, exit: 96810, tp: true, mins: 60, digits: 2 },
-  { id: 'd4', symbol: 'USDJPY', side: 'SELL', strategy: 'AIFT', entry: 152.86, exit: 152.31, tp: true, mins: 120, digits: 3 },
-]
-
 /* ───────── 演示信号：此刻一条活跃信号都没有时，焦点品种的信号卡用它（价位照样锁着）─────────
    方向跟着这个品种的演示画像，策略、盈亏比、有效期照样稿 SIGS；有效期到了就接着下一轮，一直是「进行中」。
    A demo signal for the focus symbol when there are no live signals at all (prices locked as usual). */

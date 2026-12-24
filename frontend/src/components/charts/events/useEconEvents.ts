@@ -60,9 +60,6 @@ function ensure(w: ReqWindow, nowMs: number): void {
   cache.set(w.start, entry)
 }
 
-/** 测试用：清空模块缓存 / tests: clear the module cache */
-export function _resetEconCache() { cache.clear() }
-
 export interface EconEventsOpts {
   enabled?: boolean
   /** 2 = 中 + 高（默认）；3 = 只看高 / 2 = medium + high (default); 3 = high only */

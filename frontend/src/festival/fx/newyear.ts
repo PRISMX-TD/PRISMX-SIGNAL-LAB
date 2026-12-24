@@ -556,7 +556,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     var flashE = 0; /* 归零时的整体曝光冲击 */
     function burst(type, x, y, Rad, col, opt) {
       opt = opt || {};
-      var k, i, cnt, sp, life, j;
+      var k, i, sp, life, j;
       var core = spawn(K_FLASH, x, y, 0, 0, 0.16, Rad * 0.1, col[0] * 0.8, col[1] * 0.8, col[2] * 0.8, 0, 0);
       if (core >= 0) AUX[core] = 1;
       spawn(K_CRACK, x, y, 0, 0, 0.1, 3, 14, 13, 11, 0, 0);
@@ -609,7 +609,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     }
 
     /* 「2027」：一枚金壳炸开，火花被弹簧拉回字形 */
-    var textOn = false, gatherT = 1e9, releaseT = 1e9;
+    var gatherT = 1e9, releaseT = 1e9;
     function textBurst(t) {
       var pts = targets.pts, cx = W / 2, cy = textCY, cnt = pts.length / 2;
       burstFlash(cx, cy, S * 0.2, GOLD);
@@ -621,7 +621,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         AUX[i] = R() * 0.22; /* 每粒的起拉延迟 */
         EMIT[i] = 0.55;
       }
-      textOn = true; gatherT = t + 0.2; releaseT = 1e9;
+      gatherT = t + 0.2; releaseT = 1e9;
       for (var p = 0; p < 2; p++) puff(cx + (R() - 0.5) * textW * 0.6, cy + (R() - 0.5) * 60, S * 0.1, S * 0.04, 3.2, 0.5);
     }
     function burstFlash(x, y, rad, col) {

@@ -132,32 +132,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     + '<g class="' + P + 'tw"><circle cx="11" cy="11" r="10" fill="url(#' + P + 'sg)"/>'
     + '<path d="M11 1.6C11.5 8 13.9 10.5 20.4 11C13.9 11.5 11.5 14 11 20.4C10.5 14 8.1 11.5 1.6 11C8.1 10.5 10.5 8 11 1.6Z" fill="url(#' + P + 'sf)"/></g></svg>';
 
-  /* 页脚上沿：一道积雪 + 一串小灯（按宽度生成，避免拉伸） */
-  function footSvg(w) {
-    var r = rnd(7), n = Math.max(2, Math.round(w / 86)), step = w / n, snow = 'M0 8.6', x, i, wire = '', bulbs = '';
-    for (x = 0; x <= w + 12; x += 12) snow += 'L' + x.toFixed(1) + ' ' + (7.4 - r() * 2.2 - Math.sin(x * 0.031) * 0.5).toFixed(2);
-    snow += 'L' + w + ' 9.2L0 9.2Z';
-    for (i = 0; i < n; i++) {
-      var a = i * step, b = a + step, m = a + step / 2;
-      wire += 'M' + a.toFixed(1) + ' 8.2Q' + m.toFixed(1) + ' 17.6 ' + b.toFixed(1) + ' 8.2';
-      [0.3, 0.7].forEach(function (k, j) {
-        var t = k, bx = (1 - t) * (1 - t) * a + 2 * (1 - t) * t * m + t * t * b, by = (1 - t) * (1 - t) * 8.2 + 2 * (1 - t) * t * 17.6 + t * t * 8.2 + 1.6;
-        var cool = (i * 2 + j) % 5 === 3, c = cool ? '#eef2ff' : '#ffd79c', gl = cool ? P + 'fgc' : P + 'fgw';
-        bulbs += '<g class="' + P + 'b" style="animation-delay:-' + (r() * 3).toFixed(2) + 's;animation-duration:' + (2.4 + r() * 1.8).toFixed(2) + 's"><circle cx="' + bx.toFixed(1) + '" cy="' + by.toFixed(1) + '" r="4" fill="url(#' + gl + ')"/><circle cx="' + bx.toFixed(1) + '" cy="' + by.toFixed(1) + '" r="1.15" fill="' + c + '"/></g>';
-      });
-    }
-    return '<svg width="' + w + '" height="22" viewBox="0 0 ' + w + ' 22"><defs>'
-      + '<linearGradient id="' + P + 'fm" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".1" stop-color="#fff"/><stop offset=".9" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-      + '<mask id="' + P + 'fk" maskUnits="userSpaceOnUse" x="0" y="0" width="' + w + '" height="22"><rect width="' + w + '" height="22" fill="url(#' + P + 'fm)"/></mask>'
-      + '<linearGradient id="' + P + 'fs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".92"/><stop offset="1" stop-color="#c3cde0" stop-opacity=".45"/></linearGradient>'
-      + '<radialGradient id="' + P + 'fgw"><stop offset="0" stop-color="#ffc77a" stop-opacity=".6"/><stop offset="1" stop-color="#ff9a40" stop-opacity="0"/></radialGradient>'
-      + '<radialGradient id="' + P + 'fgc"><stop offset="0" stop-color="#dfe6ff" stop-opacity=".5"/><stop offset="1" stop-color="#9fb0ff" stop-opacity="0"/></radialGradient>'
-      + '</defs><g mask="url(#' + P + 'fk)">'
-      + '<path d="' + wire + '" fill="none" stroke="#9a7a3c" stroke-width=".6" opacity=".75"/>'
-      + '<path d="' + snow + '" fill="url(#' + P + 'fs)"/>'
-      + bulbs + '</g></svg>';
-  }
-
   /* Logo 小球在屏幕上的中心（去掉开场时页面那 0.985 的缩放，取开场结束后的真实位置） */
   var ornEl = null;
   function ornTarget() {
@@ -615,7 +589,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         pushS(pj.x, pj.y, 4.6, cocOf(pj.zz), 2, t * 0.18, Is, Is * 0.86, Is * 0.64);
         pushS(pj.x, pj.y, 9, 0, 1, 0, 0.35 * starOn, 0.2 * starOn, 0.08 * starOn);
       }
-      var nearStart = nS;
 
       for (i = SPLIT; i < SN; i++) { var o = i * 9, o2 = nS * 9; for (var k = 0; k < 9; k++) sprData[o2 + k] = sprData[o + k]; nS++; }
       gl.bindBuffer(gl.ARRAY_BUFFER, sprBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sprData, 0, nS * 9);
@@ -633,7 +606,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         }
       }
       var states = baubles.map(function (b) { return bauState(b, t); });
-      var lineScene = nL;
       states.forEach(function (st, k) {
         var b = baubles[k]; if (b === hand || st.a <= 0) return;
         var ux = Math.sin(st.th), uy = -Math.cos(st.th), tl = 1.27 * st.r;
@@ -682,7 +654,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(pLine); gl.uniform2f(pLine.u('uCss'), W, H); gl.uniform1f(pLine.u('uScale'), SC);
       if (lineScene2 > 0) { linePointers(0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lineScene2); }
-      var wdx = 0, wdy = 0;
       var order = baubles.map(function (b, k) { return k; }).sort(function (a, b) { return baubles[b].z - baubles[a].z; });
       order.forEach(function (k) {
         var b = baubles[k], st = states[k]; if (b === hand || st.a <= 0) return;
@@ -827,7 +798,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   }
 
   /* 积雪：压在面板上沿的一层雪，底线 = 面板上沿（SVG 里 y=14）；可以带一串小灯 */
-  var CAP_H = 22, CAP_BASE = 14;
+  var CAP_BASE = 14;
   var CAP_PAD = 6;
   function edgeOf(W, H, rad) {
     var r = Math.max(0, Math.min(rad, W / 2, H / 2));
@@ -1049,7 +1020,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
 
   function decor(api) {
     injectStyle();
-    var root = doc.documentElement, pieces = [], specs = [], offs = [], layers = [], built = false, phone = g.innerWidth < 760;
+    var root = doc.documentElement, pieces = [], specs = [], offs = [], layers = [], phone = g.innerWidth < 760;
     var posd = [];
     function relPos(host) { if (posd.indexOf(host) < 0 && getComputedStyle(host).position === 'static') { host.style.position = 'relative'; posd.push(host); } }
     function layerIn(host) {

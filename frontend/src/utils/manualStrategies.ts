@@ -65,9 +65,6 @@ export function loadManualStrategies(force = false): Promise<void> {
   return inflight
 }
 
-/** 退出登录 / 换账号时清掉 / clear on sign-out or account switch */
-export function resetManualStrategies() { owner = null; emit(EMPTY) }
-
 export function useManualStrategies(): MsState {
   const s = useSyncExternalStore(subscribe, () => (mine() ? st : EMPTY), () => EMPTY)
   useEffect(() => { void loadManualStrategies() })

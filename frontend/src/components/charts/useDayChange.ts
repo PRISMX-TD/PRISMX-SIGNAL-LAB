@@ -101,18 +101,9 @@ export function fmtPct(pct: number): string {
   return `${pct >= 0 ? '+' : '−'}${s}%`
 }
 
-/** 日内涨跌：refs + 按现价算涨跌的函数 / day change: refs + a calculator for a live bid */
-export function useDayChange(): { refs: Refs; changeOf: (symbol: string, bid: number | null | undefined) => DayChange | null } {
-  const r = useDayRefs()
-  return useMemo(() => ({ refs: r, changeOf: (symbol: string, bid: number | null | undefined) => calcDayChange(bid, r[symbol]) }), [r])
-}
-
 /** 涨跌提示色（用户在图表设置里选的红绿，见 dirColorsOf）/ the user's up/down cue colours (see dirColorsOf) */
 export function useDirColors(): { up: string; down: string } {
   const { getPref } = usePrefs()
   const raw = getPref<unknown>('charts', 'candleColors', null)
   return useMemo(() => dirColorsOf(normalizeCandleColors(raw)), [raw])
 }
-
-/** 测试用 / tests only */
-export function _resetDayRefs() { refs = EMPTY_REFS; lastAt = 0; inflight = false }

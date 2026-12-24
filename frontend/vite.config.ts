@@ -91,53 +91,21 @@ export default defineConfig(({ command }) => ({
         // paint, and so upgrading one only busts that chunk's cache.
         // lightweight-charts is only pulled in by its own lazy route, so isolating
         // it keeps it off the initial critical path.
-        //
-        // three 的分支曾在删除落地页 3D 棱镜场景时一并移除，现在又回来了：落地页
-        // 的手机机身改用 WebGL 物理材质渲染（见 components/landing/PhoneGL.ts），
-        // 但它是 PhoneStory 里的动态 import，只在桌面 scrub 模式下加载。独立成块
-        // 因此是必要的——否则 three 会被并进首屏包，抵消掉懒加载的全部意义。
-        // three's branch was removed when the landing page's 3D prism scene was
-        // cut; it is back because the phone body is now rendered with WebGL
-        // physical materials (see components/landing/PhoneGL.ts). It is a dynamic
-        // import inside PhoneStory and only loads in desktop scrub mode, so its
-        // own chunk is required - otherwise three would be folded into the
-        // initial bundle and negate the lazy loading entirely.
-        // 匹配式一律带包目录边界（`/node_modules/<pkg>/`），不要裸子串。
-        //
-        // 原来是 `id.includes('three')`：那是对**完整路径**做子串匹配，任何路径里
-        // 恰好含 "three" 的依赖都会被塞进 three 块——将来新增的 `three-*` 子包、
-        // 或名字里带 three 的传递依赖都会误伤，而误伤的表现是首屏包里多出一个跟
-        // 3D 毫无关系的库、或者 three 块里少了本该在的东西，两种都很难一眼看出。
-        // lightweight-charts 同理。Rollup 的 id 是规范化过的 posix 路径（Windows
-        // 上也是正斜杠），所以这个判据跨平台成立。
+        // 匹配式一律带包目录边界（`/node_modules/<pkg>/`），不要裸子串：裸子串匹配的是**完整路径**，
+        // 任何路径里恰好含这几个字的依赖都会被塞进那个块。Rollup 的 id 是规范化过的 posix 路径
+        // （Windows 上也是正斜杠），所以这个判据跨平台成立。
         // react 那一条刻意保留宽松匹配：react-dom / react-router / react-i18next
         // 都该跟 react 同块，写死 `/node_modules/react/` 反而会把它们拆出去。
         //
-        // Match on a package directory boundary (`/node_modules/<pkg>/`), never a
-        // bare substring. This used to be `id.includes('three')`, a substring test
-        // against the *full path*, so any dependency whose path happens to contain
-        // "three" landed in the three chunk — a future `three-*` subpackage or a
-        // transitive dependency with three in its name. The symptom either way is
-        // an unrelated library in the initial bundle, or something missing from
-        // the three chunk; neither is obvious at a glance. Same for
-        // lightweight-charts. Rollup ids are normalised posix paths (forward
-        // slashes on Windows too), so this holds cross-platform.
+        // Match on a package directory boundary (`/node_modules/<pkg>/`), never a bare substring: a
+        // substring matches the full path, so any dependency whose path happens to contain it lands
+        // in that chunk. Rollup ids are normalised posix paths (forward slashes on Windows too), so
+        // this holds cross-platform.
         // The react branch deliberately stays loose: react-dom, react-router and
         // react-i18next all belong in the same chunk, and `/node_modules/react/`
         // would split them out.
         manualChunks(id: string) {
-          // three-lite.ts（落地页 3D 用到的 three 子集出口）只被动态 import，但 Rollup 会把
-          // 它和别的共享小模块（实测是 festival/FestivalDecor，落地页 / Layout / 信号页都静态
-          // 引用）并进同一个 chunk——于是 three 整块变成这三处的**静态**依赖，首屏跟着下
-          // 500 KB。钉进 three 块，它就只会随动态 import 出现。
-          // three-lite.ts (the three subset the landing 3D uses) is only imported
-          // dynamically, but Rollup merged it with an unrelated shared module
-          // (festival/FestivalDecor, statically used by landing / Layout / signals),
-          // turning the whole three chunk into a static dependency of all three.
-          // Pinning it into the three chunk keeps three behind the dynamic import.
-          if (id.includes('/src/components/landing/three-lite')) return 'three'
           if (!id.includes('node_modules')) return
-          if (id.includes('/node_modules/three/')) return 'three'
           if (id.includes('/node_modules/lightweight-charts/')) return 'charts'
           // qrcode.react 的路径里也含 "react"，会被下面那条宽松匹配吞进 vendor（首屏必下），
           // 而它只在懒加载页面里用到（二维码）。先挑出来、不指定块名，交给 Rollup 跟着用到

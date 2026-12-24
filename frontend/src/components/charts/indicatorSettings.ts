@@ -7,7 +7,7 @@
 // library grew from 6 to 14 indicators, each with line width / style (sub-panes
 // also get a height step).
 
-// MA/EMA 是变长的均线列表（用户可加/删条数），周期与颜色按下标一一对应。
+// MA/EMA 是变长的均线列表，周期与颜色按下标一一对应。
 // MA/EMA are variable-length lists of lines; periods and colors correspond by index.
 export interface LinesConfig {
   periods: number[]
@@ -63,13 +63,6 @@ export const COLOR_PRESETS = [
   '#94a3b8', // slate
 ]
 
-// 均线条数上下限：至少留一条（否则开关开着却什么都不画，容易让人以为坏了），
-// 上限只是防止列表失控变长，不是技术限制。
-// Line-count bounds: at least one (a toggle that draws nothing reads as broken);
-// the upper bound just keeps the list from growing unbounded.
-export const MIN_LINES = 1
-export const MAX_LINES = 6
-
 const LINE: LineStyleCfg = { width: 1, dash: 'solid' }
 const SUB: SubPaneCfg = { size: 'md' }
 
@@ -97,25 +90,6 @@ export const DEFAULT_INDICATOR_SETTINGS: IndicatorSettings = {
   // 汇盈神龙：原版 XMA 25，涨通道暗红 / 跌通道暗绿 / 盘整灰，多红空绿（深色背景下提亮）
   shenlong: { period: 25, upColor: '#b91c1c', downColor: '#15803d', sideColor: '#6b7280', buyColor: '#ff4d67', sellColor: '#2ee07e', ...LINE },
   kpsq: { ma1: 50, ma2: 72, ma3: 180, c1: '#f5c451', c2: '#a78bfa', c3: '#22d3ee', resColor: '#2ee07e', supColor: '#ff4d67', ...LINE },
-}
-
-// 加一条均线：周期取最后一条 +10（凑个还算合理的默认值），颜色从预设色板
-// 按当前条数循环取，尽量避免和已有线撞色。
-// Add a line: period = last + 10, color cycles through the palette by count.
-export function addLine<T extends LinesConfig>(cfg: T): T {
-  if (cfg.periods.length >= MAX_LINES) return cfg
-  const lastPeriod = cfg.periods[cfg.periods.length - 1] ?? 10
-  const color = COLOR_PRESETS[cfg.colors.length % COLOR_PRESETS.length]
-  return { ...cfg, periods: [...cfg.periods, lastPeriod + 10], colors: [...cfg.colors, color] }
-}
-
-export function removeLine<T extends LinesConfig>(cfg: T, index: number): T {
-  if (cfg.periods.length <= MIN_LINES) return cfg
-  return {
-    ...cfg,
-    periods: cfg.periods.filter((_, i) => i !== index),
-    colors: cfg.colors.filter((_, i) => i !== index),
-  }
 }
 
 // 按子对象逐个合并（而非整份替换），这样云端存的旧数据缺某个新增字段时

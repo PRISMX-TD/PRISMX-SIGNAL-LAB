@@ -94,7 +94,7 @@ function cloudStrip(mk, wc, hc, seed) {
 }
 
 export function ambient(ctx) {
-  var c = ctx.canvas, x = c.getContext('2d'), W, H, D, phone, L = {}, raf = 0, dead = false, pend = false;
+  var c = ctx.canvas, x = c.getContext('2d'), W, H, D, phone, L = {}, dead = false, pend = false;
   var clouds = [], petals = [], sprMoon = null, sprites = [], layer = ctx.mk(), lx = layer.getContext('2d');
   /* 重活（月亮、云、桂花贴图）不在切换那一帧做：空闲时分几步做完，做好之前只画月光底和光晕 */
   var MAP = null, idles = [];

@@ -4,8 +4,8 @@ import * as legacy from '../../../utils/indicators'
 import {
   sma, ema, rma, wma, hma, dema, tema, vwma, alma, lsma, ma, stdev, highest, lowest, change, sum,
   trueRange, atr, bollinger, keltner, donchian, envelope, ichimoku, dmi, aroon, zigzag, fractals,
-  alligatorLines, rsi, stoch, stochRsi, macd, cci, willr, mom, roc, ao, ac, mfi, obv, vwapAnchored,
-  pivots, shift, src,
+  rsi, stoch, stochRsi, macd, cci, willr, mom, roc, ao, ac, mfi, obv, vwapAnchored,
+  pivots, src,
 } from './math'
 
 // 固定种子的随机 K 线 / seeded random bars
@@ -185,7 +185,7 @@ describe('trend', () => {
     expect(f.down.map((v, i) => (v ? i : -1)).filter((i) => i >= 0)).toEqual([6])
   })
 
-  it('ichimoku / donchian / alligator shapes', () => {
+  it('ichimoku / donchian shapes', () => {
     const b = randomBars(100)
     const ich = ichimoku(b)
     expect(firstIdx(ich.conv)).toBe(8)
@@ -193,7 +193,6 @@ describe('trend', () => {
     expect(firstIdx(ich.spanB)).toBe(51)
     const dc = donchian(b, 5)
     expect(dc.basis[10]).toBeCloseTo(((dc.upper[10] as number) + (dc.lower[10] as number)) / 2, 12)
-    expect(firstIdx(alligatorLines(b).jaw)).toBe(12)
   })
 })
 
@@ -270,11 +269,6 @@ describe('pivots', () => {
 })
 
 describe('invariants', () => {
-  it('shift pads with null', () => {
-    expect(shift([1, 2, 3], 1)).toEqual([null, 1, 2])
-    expect(shift([1, 2, 3], -2)).toEqual([3, null, null])
-  })
-
   it('every output has the input length; len <= 0 gives all nulls', () => {
     const b = randomBars(80)
     const c = close(b)
@@ -283,7 +277,7 @@ describe('invariants', () => {
       sma(c, 5), ema(c, 5), wma(c, 5), rma(c, 5), hma(c, 5), dema(c, 5), tema(c, 5), vwma(c, v, 5),
       alma(c, 5), lsma(c, 5), stdev(c, 5), highest(c, 5), lowest(c, 5), change(c), sum(c, 5), trueRange(b),
       atr(b, 5, 'ema'), cci(c), willr(b), mom(c), roc(c), ao(b), ac(b), mfi(b), obv(b), rsi(c),
-      zigzag(b), fractals(b).up, shift(c, 3), ...Object.values(dmi(b)), ...Object.values(aroon(b)),
+      zigzag(b), fractals(b).up, ...Object.values(dmi(b)), ...Object.values(aroon(b)),
       ...Object.values(pivots(b, (t) => Math.floor(t / 600), 'classic')),
       ...(['sma', 'ema', 'wma', 'rma', 'hma', 'dema', 'tema', 'vwma', 'alma', 'lsma'] as const).map((t) => ma(t, c, 7, v)),
     ]

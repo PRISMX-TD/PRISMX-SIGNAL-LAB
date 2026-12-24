@@ -30,7 +30,6 @@ export const CONDS_BAND: ChartAlertCond[] = ['enter', 'exit', 'inside', 'outside
 export const CONDS_MOVE: ChartAlertCond[] = ['moveUp', 'moveDown', 'moveUpPct', 'moveDownPct']
 export const isMove = (c: ChartAlertCond) => CONDS_MOVE.includes(c)
 export const isBand = (c: ChartAlertCond) => CONDS_BAND.includes(c)
-export const isLine = (c: ChartAlertCond) => CONDS_LINE.includes(c)
 
 // 收盘才算的：指标警报、按幅度移动、或用户选了「每次收盘」/ evaluated at bar close
 export const closeBased = (kind: ChartAlertKind, cond: ChartAlertCond) => kind === 'indicator' || isMove(cond)

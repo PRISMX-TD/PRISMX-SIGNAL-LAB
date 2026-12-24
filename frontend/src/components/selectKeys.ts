@@ -1,7 +1,7 @@
-// Select / MultiSelect 的键盘移动规则，单独成纯函数以便测试（项目没有 DOM 测试环境）。
+// Select 的键盘移动规则，单独成纯函数以便测试（项目没有 DOM 测试环境）。
 // listbox 弹出模式：上下键移一格、到头停住（不回绕：回绕在长列表里会让人以为跳到了别处），
 // Home / End 到两端；其它键返回 null，交给按钮自己的原生行为（Enter / Space 触发 click）。
-// Keyboard movement for Select / MultiSelect, kept pure so it can be unit-tested (no DOM
+// Keyboard movement for Select, kept pure so it can be unit-tested (no DOM
 // test environment here). Listbox popup pattern: arrows move one step and stop at the
 // ends (no wrap — in a long list wrapping reads as jumping somewhere else), Home/End go
 // to the ends; any other key returns null and is left to the button's native behaviour.

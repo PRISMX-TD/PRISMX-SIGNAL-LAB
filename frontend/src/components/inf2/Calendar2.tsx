@@ -2,14 +2,14 @@
 //   上面一条「一周时间带」：左边月历，右边七天，每条竖线是一次公布，高矮是影响大小，白线是现在；
 //   下面左边按天列出全部发布（本周已经过去的日子收成一行），右边是选中那一组的详情。
 //   手机和平板没有右栏：最上面一张「下一项」，点任何一行，详情在屏幕正中间弹出来；手机一次只看一天，左右划换天。
-// 数据、刷新和筛选还是原来 EconCalendarPanel（用户端）那一套：同一个接口、同样的自动刷新、影响筛选记在本机、
+// 数据、刷新和筛选还是原来用户端日历那一套：同一个接口、同样的自动刷新、影响筛选记在本机、
 // 周末本周没有待公布的橙 / 红数据就翻到下一周、仪表盘点进来的 ?day= / ?focus=。
 //
 // The 2.0 economic calendar: a week band (mini month on the left, seven days with one bar per release,
 // bar height = impact, a white line for now), the per-day list (past days of this week folded into one
 // line) and the selected group's detail on the right. Phones and tablets have no right column: a "next"
 // card on top and the detail in a centred dialog; phones show one day at a time and swipe between days.
-// Data, refresh and filters are the user-mode EconCalendarPanel's: same endpoint, same auto refresh,
+// Data, refresh and filters are the old user calendar's: same endpoint, same auto refresh,
 // impact levels remembered locally, the weekend jump to next week, and ?day= / ?focus= from the dashboard.
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode, type TouchEvent } from 'react'
 import { createPortal } from 'react-dom'

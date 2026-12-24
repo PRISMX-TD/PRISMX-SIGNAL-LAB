@@ -173,7 +173,6 @@ function GroupBlock({
   g,
   rows,
   zh,
-  admin,
   past,
   showTime,
   isNext,
@@ -185,7 +184,6 @@ function GroupBlock({
   g: EconGroup
   rows: Row[]
   zh: boolean
-  admin: boolean
   past: boolean
   showTime: boolean
   isNext: boolean
@@ -196,10 +194,7 @@ function GroupBlock({
 }) {
   const { t } = useTranslation()
   const c = g.preview?.status === 'ok' ? g.preview.content : null
-  // 用户端只有写好预案的组能点开；管理台都能点开（看没写的原因、模型用量）
-  // Users can open only groups with a finished preview; admins can open any (reason, model usage)
-  const canOpen = admin || !!c
-  const [open, setOpen] = useState(focused && canOpen)
+  const [open, setOpen] = useState(focused)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ block: 'center' })
@@ -210,7 +205,7 @@ function GroupBlock({
       ? t('econ.allDay')
       : new Date(g.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
   const cancelled = g.status === 'cancelled'
-  const toggle = () => canOpen && setOpen((o) => !o)
+  const toggle = () => setOpen((o) => !o)
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
     e.preventDefault()
@@ -220,15 +215,19 @@ function GroupBlock({
     <span className={`ec-tag ${g.outcome ? 'is-hit' : ''}`}>
       {g.outcome ? t(`econ.scenario.${g.outcome.basis ?? 'consensus'}.${g.outcome.outcome}`) : t('econ.previewCol')}
     </span>
-  ) : admin && g.preview?.status === 'failed' ? (
+  ) : g.preview?.status === 'failed' ? (
     <span className="ec-tag is-fail">!</span>
   ) : null
 
   return (
     <div
       ref={ref}
-      className={`ec-group ${newMoment ? 'new-moment' : ''} ${canOpen ? 'can-open' : ''} ${open ? 'is-open' : ''}`}
-      {...(canOpen ? { role: 'button', tabIndex: 0, 'aria-expanded': open, onClick: toggle, onKeyDown: onKey } : {})}
+      className={`ec-group ${newMoment ? 'new-moment' : ''} can-open ${open ? 'is-open' : ''}`}
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      onClick={toggle}
+      onKeyDown={onKey}
     >
       {rows.map((r, i) => {
         const v = r.v
@@ -322,11 +321,9 @@ function GroupBlock({
                 })}
               </div>
               <span className="foot">
-                {admin
-                  ? g.preview?.model
-                    ? `${g.preview.model} · ${g.preview.tokensIn ?? 0}/${g.preview.tokensOut ?? 0} tokens`
-                    : ''
-                  : t('econ.aiNote')}
+                {g.preview?.model
+                  ? `${g.preview.model} · ${g.preview.tokensIn ?? 0}/${g.preview.tokensOut ?? 0} tokens`
+                  : ''}
               </span>
             </>
           ) : (
@@ -342,7 +339,7 @@ function GroupBlock({
                       : t('admin.econ.previewPending')}
             </p>
           )}
-          {admin && past && <ManualActuals rows={rows} onChanged={onChanged} />}
+          {past && <ManualActuals rows={rows} onChanged={onChanged} />}
         </div>
       )}
     </div>
@@ -361,7 +358,6 @@ export default function EconWeekView({
   onToggleLevel,
   focusKey,
   initialDay,
-  admin,
   emptyText,
   adminActions,
   onChanged,
@@ -376,7 +372,6 @@ export default function EconWeekView({
   focusKey: string | null
   /** 地址里指定的那一天（从仪表盘卡片点进来）/ the day named in the URL (arriving from the dashboard card) */
   initialDay: string | null
-  admin: boolean
   emptyText: string
   adminActions?: ReactNode
   /** 管理员补录公布值后重新拉数据 / reload after an admin edits an actual */
@@ -537,7 +532,6 @@ export default function EconWeekView({
                           g={g}
                           rows={rows}
                           zh={zh}
-                          admin={admin}
                           past={isPast(g, now)}
                           showTime={showTime}
                           isNext={isNext}
@@ -557,7 +551,7 @@ export default function EconWeekView({
         )}
       </div>
 
-      <aside className={`ec-aside ${admin ? '' : 'is-user'}`}>
+      <aside className="ec-aside">
         <MiniCalendar week={week} onPick={goWeek} lang={lang} />
         {adminActions && <div className="ec-admin-actions">{adminActions}</div>}
       </aside>

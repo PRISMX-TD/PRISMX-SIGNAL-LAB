@@ -10,14 +10,12 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { StrategyPresets, StrategyTemplateKey } from '../../api/types'
 import Ic from '../dash2/Ic'
-import type { UsageCatalog } from '../strategies/conditionTypes'
 import StratMini, { firstWithBars } from './StratMini'
 import { PLUS, StratDialog } from './StratParts'
 
 export default function StratPresets({ options, presets, symbols, loading, error, onStart, onCancel }: {
   options: { key: StrategyTemplateKey; label: string; desc: string }[]
   presets: StrategyPresets | null
-  catalog: UsageCatalog | null
   /** 缩略图的候选品种（在推行情的），按顺序找第一个有 K 线的 / thumbnail candidates (fed symbols), first with candles wins */
   symbols: string[]
   loading: boolean

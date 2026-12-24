@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { adminApi, econApi } from '../../../api/client'
+import { adminApi } from '../../../api/client'
 import type { EconGroup, EconStatus } from '../../../api/econTypes'
 import { localizeApiError } from '../../../api/utils'
 import Switch from '../../Switch'
@@ -19,12 +19,7 @@ import { addDays, weekStartOf, ymd, useEconAutoRefresh } from './econShared'
 
 const LEVELS_KEY = 'econ.impactLevels'
 
-// mode='user'：用户端的只读日历（/calendar）。同一张表和小月历，但不显示数据源状态、设置、
-// 同步和生成按钮，数据走用户端接口。设置只在管理台。
-// mode='user' is the read-only calendar at /calendar: same table and mini calendar, without the
-// source status, settings, sync and generate controls, reading the user endpoint.
-export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' | 'user' }) {
-  const isAdmin = mode === 'admin'
+export default function EconCalendarPanel() {
   const { t } = useTranslation()
   const { toast, showToast } = useToast()
   const fail = useCallback(
@@ -83,10 +78,6 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true)
     try {
-      if (!isAdmin) {
-        setItems((await econApi.calendar(fetchStart, 9, 1)).items)
-        return
-      }
       const [st, cal] = await Promise.all([adminApi.econStatus(), adminApi.econCalendar(fetchStart, 9, 1)])
       setStatus(st)
       setCountries(st.settings.countries.join(', '))
@@ -97,7 +88,7 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
       if (!quiet) setLoading(false)
       setReady(true)
     }
-  }, [fetchStart, fail, isAdmin])
+  }, [fetchStart, fail])
 
   // 公布前后每 10 秒、平时每 2 分钟自动刷新 / 10 s around releases, else every 2 min
   useEconAutoRefresh(items, () => void load(true))
@@ -216,150 +207,148 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
         </div>
       )}
 
-      {isAdmin && (
-        <section className="glass space-y-3 rounded-2xl px-3 py-2.5">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-400">
-            <span className={st?.narwhalConfigured && st?.deepseekConfigured ? 'text-emerald-300' : 'text-rose-300'}>
-              Narwhal {st?.narwhalConfigured ? '✓' : '✗'} · DeepSeek {st?.deepseekConfigured ? '✓' : '✗'}
-            </span>
-            <span>
-              {t('admin.econ.balance')} <b className="tabular-nums text-neutral-200">{st?.status.balance ?? '—'}</b>
-            </span>
-            <span>
-              {t('admin.econ.lastSync')}{' '}
-              <b className="tabular-nums text-neutral-200">
-                {st?.status.lastSyncAt
-                  ? new Date(st.status.lastSyncAt).toLocaleString([], {
-                      hour12: false,
-                    })
-                  : '—'}
-              </b>
-            </span>
-            <span>
-              {t('admin.econ.llmToday')}{' '}
-              <b className="tabular-nums text-neutral-200">
-                {st?.llmCallsToday ?? 0}/{cfg?.dailyLlmCap ?? '—'}
-              </b>
-            </span>
-            <span className={cfg?.enabled ? 'text-emerald-300' : 'text-neutral-500'}>
-              {cfg?.enabled ? t('admin.econ.autoOn') : t('admin.econ.autoOff')}
-            </span>
-            <span className="ml-auto">
-              <button type="button" className={segBtn(showSettings)} onClick={() => setShowSettings((v) => !v)}>
-                {t('admin.econ.settings')}
-              </button>
-            </span>
-          </div>
-          {st?.status.lastError && (
-            <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-              {t('admin.econ.lastError')}: {st.status.lastError}
-            </p>
-          )}
-          {!!st?.status.fallbackUnfilled?.length && (
-            <details className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-              <summary className="cursor-pointer">
-                {t('admin.econ.fallbackUnfilled', { count: st.status.fallbackUnfilled.length })}
-              </summary>
-              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-                {st.status.fallbackUnfilled.map((u) => (
-                  <li key={`${u.id}:${u.measure}`} className="flex flex-wrap gap-x-2">
-                    <span className="tabular-nums text-amber-100/70">
-                      {new Date(u.at).toLocaleString([], { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                    <span>{u.country}</span>
-                    <span className="text-amber-50">{u.name}</span>
-                    <span className="font-mono text-amber-100/70">{u.measure}</span>
-                    <span className="text-amber-300/80">
-                      {t(`admin.econ.fallbackReason.${u.reason}`, { defaultValue: u.reason })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {cfg && showSettings && (
-            <div className="space-y-3 border-t border-white/5 pt-3">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-                <label className="flex items-center gap-2">
-                  <Switch
-                    checked={cfg.enabled}
-                    busy={busy === 'enabled'}
-                    onChange={(v) => save({ enabled: v }, 'enabled')}
-                  />
-                  {t('admin.econ.enabled')}
-                </label>
-                <label className="flex items-center gap-2">
-                  <Switch
-                    checked={cfg.previews}
-                    busy={busy === 'previews'}
-                    onChange={(v) => save({ previews: v }, 'previews')}
-                  />
-                  {t('admin.econ.previews')}
-                </label>
-                <label className="flex items-center gap-2">
-                  <Switch
-                    checked={cfg.public}
-                    busy={busy === 'public'}
-                    onChange={(v) => save({ public: v }, 'public')}
-                  />
-                  {t('admin.econ.public')}
-                </label>
-                <label className="flex items-center gap-2">
-                  <Switch
-                    checked={cfg.alerts}
-                    busy={busy === 'alerts'}
-                    onChange={(v) => save({ alerts: v }, 'alerts')}
-                  />
-                  {t('admin.econ.alerts')}
-                </label>
-                <label className="flex items-center gap-2 text-xs text-neutral-400">
-                  {t('admin.econ.minImportance')}
-                  {[1, 2, 3].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={segBtn(cfg.previewMinImportance === n)}
-                      onClick={() => save({ previewMinImportance: n }, 'imp')}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </label>
-                <label className="flex items-center gap-2 text-xs text-neutral-400">
-                  {t('admin.econ.dailyCap')}
-                  <input
-                    type="number"
-                    min={0}
-                    max={2000}
-                    defaultValue={cfg.dailyLlmCap}
-                    key={cfg.dailyLlmCap}
-                    className="w-20 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-sm text-neutral-100"
-                    onBlur={(e) => {
-                      const v = Number(e.target.value)
-                      if (Number.isFinite(v) && v !== cfg.dailyLlmCap) void save({ dailyLlmCap: v }, 'cap')
-                    }}
-                  />
-                </label>
-              </div>
+      <section className="glass space-y-3 rounded-2xl px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-400">
+          <span className={st?.narwhalConfigured && st?.deepseekConfigured ? 'text-emerald-300' : 'text-rose-300'}>
+            Narwhal {st?.narwhalConfigured ? '✓' : '✗'} · DeepSeek {st?.deepseekConfigured ? '✓' : '✗'}
+          </span>
+          <span>
+            {t('admin.econ.balance')} <b className="tabular-nums text-neutral-200">{st?.status.balance ?? '—'}</b>
+          </span>
+          <span>
+            {t('admin.econ.lastSync')}{' '}
+            <b className="tabular-nums text-neutral-200">
+              {st?.status.lastSyncAt
+                ? new Date(st.status.lastSyncAt).toLocaleString([], {
+                    hour12: false,
+                  })
+                : '—'}
+            </b>
+          </span>
+          <span>
+            {t('admin.econ.llmToday')}{' '}
+            <b className="tabular-nums text-neutral-200">
+              {st?.llmCallsToday ?? 0}/{cfg?.dailyLlmCap ?? '—'}
+            </b>
+          </span>
+          <span className={cfg?.enabled ? 'text-emerald-300' : 'text-neutral-500'}>
+            {cfg?.enabled ? t('admin.econ.autoOn') : t('admin.econ.autoOff')}
+          </span>
+          <span className="ml-auto">
+            <button type="button" className={segBtn(showSettings)} onClick={() => setShowSettings((v) => !v)}>
+              {t('admin.econ.settings')}
+            </button>
+          </span>
+        </div>
+        {st?.status.lastError && (
+          <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            {t('admin.econ.lastError')}: {st.status.lastError}
+          </p>
+        )}
+        {!!st?.status.fallbackUnfilled?.length && (
+          <details className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            <summary className="cursor-pointer">
+              {t('admin.econ.fallbackUnfilled', { count: st.status.fallbackUnfilled.length })}
+            </summary>
+            <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
+              {st.status.fallbackUnfilled.map((u) => (
+                <li key={`${u.id}:${u.measure}`} className="flex flex-wrap gap-x-2">
+                  <span className="tabular-nums text-amber-100/70">
+                    {new Date(u.at).toLocaleString([], { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                  <span>{u.country}</span>
+                  <span className="text-amber-50">{u.name}</span>
+                  <span className="font-mono text-amber-100/70">{u.measure}</span>
+                  <span className="text-amber-300/80">
+                    {t(`admin.econ.fallbackReason.${u.reason}`, { defaultValue: u.reason })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {cfg && showSettings && (
+          <div className="space-y-3 border-t border-white/5 pt-3">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+              <label className="flex items-center gap-2">
+                <Switch
+                  checked={cfg.enabled}
+                  busy={busy === 'enabled'}
+                  onChange={(v) => save({ enabled: v }, 'enabled')}
+                />
+                {t('admin.econ.enabled')}
+              </label>
+              <label className="flex items-center gap-2">
+                <Switch
+                  checked={cfg.previews}
+                  busy={busy === 'previews'}
+                  onChange={(v) => save({ previews: v }, 'previews')}
+                />
+                {t('admin.econ.previews')}
+              </label>
+              <label className="flex items-center gap-2">
+                <Switch
+                  checked={cfg.public}
+                  busy={busy === 'public'}
+                  onChange={(v) => save({ public: v }, 'public')}
+                />
+                {t('admin.econ.public')}
+              </label>
+              <label className="flex items-center gap-2">
+                <Switch
+                  checked={cfg.alerts}
+                  busy={busy === 'alerts'}
+                  onChange={(v) => save({ alerts: v }, 'alerts')}
+                />
+                {t('admin.econ.alerts')}
+              </label>
               <label className="flex items-center gap-2 text-xs text-neutral-400">
-                {t('admin.econ.countries')}
+                {t('admin.econ.minImportance')}
+                {[1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={segBtn(cfg.previewMinImportance === n)}
+                    onClick={() => save({ previewMinImportance: n }, 'imp')}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </label>
+              <label className="flex items-center gap-2 text-xs text-neutral-400">
+                {t('admin.econ.dailyCap')}
                 <input
-                  value={countries}
-                  onChange={(e) => setCountries(e.target.value)}
-                  onBlur={() => {
-                    const list = countries
-                      .split(/[,\s]+/)
-                      .map((c) => c.trim().toUpperCase())
-                      .filter(Boolean)
-                    if (list.join(',') !== cfg.countries.join(',')) void save({ countries: list }, 'countries')
+                  type="number"
+                  min={0}
+                  max={2000}
+                  defaultValue={cfg.dailyLlmCap}
+                  key={cfg.dailyLlmCap}
+                  className="w-20 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-sm text-neutral-100"
+                  onBlur={(e) => {
+                    const v = Number(e.target.value)
+                    if (Number.isFinite(v) && v !== cfg.dailyLlmCap) void save({ dailyLlmCap: v }, 'cap')
                   }}
-                  className="flex-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-neutral-100"
                 />
               </label>
             </div>
-          )}
-        </section>
-      )}
+            <label className="flex items-center gap-2 text-xs text-neutral-400">
+              {t('admin.econ.countries')}
+              <input
+                value={countries}
+                onChange={(e) => setCountries(e.target.value)}
+                onBlur={() => {
+                  const list = countries
+                    .split(/[,\s]+/)
+                    .map((c) => c.trim().toUpperCase())
+                    .filter(Boolean)
+                  if (list.join(',') !== cfg.countries.join(',')) void save({ countries: list }, 'countries')
+                }}
+                className="flex-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-neutral-100"
+              />
+            </label>
+          </div>
+        )}
+      </section>
 
       <EconWeekView
         week={week}
@@ -371,35 +360,32 @@ export default function EconCalendarPanel({ mode = 'admin' }: { mode?: 'admin' |
         onToggleLevel={toggleLevel}
         focusKey={focusKey}
         initialDay={params.get('day')}
-        admin={isAdmin}
-        onChanged={isAdmin ? () => void load() : undefined}
-        emptyText={t(isAdmin ? 'admin.econ.emptyWeek' : 'econ.emptyWeek')}
+        onChanged={() => void load()}
+        emptyText={t('admin.econ.emptyWeek')}
         adminActions={
-          isAdmin ? (
-            <>
-              <button
-                type="button"
-                className="w-full rounded-lg border border-prism-500/50 bg-prism-600/20 px-3 py-1.5 text-xs font-medium text-prism-100 disabled:opacity-50"
-                disabled={busy === 'sync' || !st?.narwhalConfigured}
-                onClick={sync}
-              >
-                {busy === 'sync' ? t('admin.econ.syncing') : t('admin.econ.syncWeek')}
-              </button>
-              <button
-                type="button"
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/10 disabled:opacity-50"
-                disabled={jobRunning || busy === 'gen' || !st?.deepseekConfigured}
-                onClick={generateWeek}
-              >
-                {jobRunning
-                  ? t('admin.econ.generating', {
-                      done: (job?.done ?? 0) + (job?.failed ?? 0),
-                      total: job?.total ?? 0,
-                    })
-                  : t('admin.econ.generateWeek')}
-              </button>
-            </>
-          ) : undefined
+          <>
+            <button
+              type="button"
+              className="w-full rounded-lg border border-prism-500/50 bg-prism-600/20 px-3 py-1.5 text-xs font-medium text-prism-100 disabled:opacity-50"
+              disabled={busy === 'sync' || !st?.narwhalConfigured}
+              onClick={sync}
+            >
+              {busy === 'sync' ? t('admin.econ.syncing') : t('admin.econ.syncWeek')}
+            </button>
+            <button
+              type="button"
+              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/10 disabled:opacity-50"
+              disabled={jobRunning || busy === 'gen' || !st?.deepseekConfigured}
+              onClick={generateWeek}
+            >
+              {jobRunning
+                ? t('admin.econ.generating', {
+                    done: (job?.done ?? 0) + (job?.failed ?? 0),
+                    total: job?.total ?? 0,
+                  })
+                : t('admin.econ.generateWeek')}
+            </button>
+          </>
         }
       />
     </div>

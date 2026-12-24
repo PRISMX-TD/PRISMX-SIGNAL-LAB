@@ -3,7 +3,7 @@
 // Per-tool rendering, hit-testing and handles (phase 2 batch 1). Pure functions over a drawing, its
 // pixel anchors and an environment; the renderer and the interaction layer share one hit test.
 import {
-  type Drawing, type Point, type DrawType, TOOL_META, fillOf, showLabelOf, fontSizeOf, levelsOf,
+  type Drawing, type Point, type DrawType, fillOf, showLabelOf, fontSizeOf, levelsOf,
   DEFAULT_ACCOUNT, DEFAULT_RISK, pointsNeeded, isScreenAnchored,
 } from './model'
 import {
@@ -19,7 +19,7 @@ const BATCH1: Record<string, true> = Object.fromEntries(([
   'trend', 'ray', 'info', 'extended', 'angle', 'hline', 'hray', 'vline', 'crossline', 'channel', 'fib', 'fibExt',
   'long', 'short', 'priceRange', 'dateRange', 'datePriceRange', 'brush', 'arrow', 'rect', 'text', 'priceLabel',
 ] as DrawType[]).map((t) => [t, true]))
-export { UP, DOWN, ACCENT, tolOf, handleROf, distToSeg, extendSeg, labelBox } from './paint'
+export { handleROf } from './paint'
 
 export function anchorsOf(d: Drawing, env: DrawEnv): Px[] {
   if (isScreenAnchored(d.type)) return d.pts.map((pt) => ({ x: pt.t * env.w, y: pt.p * env.h }))
@@ -434,5 +434,3 @@ export function constrain45(a: Px, b: Px): Px {
   const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4)
   return { x: a.x + Math.cos(ang) * len, y: a.y + Math.sin(ang) * len }
 }
-
-export const isLineLike = (t: DrawType) => !!TOOL_META[t]?.lineLike

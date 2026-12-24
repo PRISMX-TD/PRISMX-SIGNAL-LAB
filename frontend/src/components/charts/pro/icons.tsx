@@ -15,10 +15,8 @@ function Svg({ size = 16, children, ...rest }: P & { children: ReactNode }) {
   )
 }
 
-export const IcApps = (p: P) => <Svg {...p}><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" /></Svg>
 export const IcSearch = (p: P) => <Svg {...p}><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></Svg>
 export const IcChevron = (p: P) => <Svg {...p}><path d="M6 9l6 6 6-6" /></Svg>
-export const IcChevronRight = (p: P) => <Svg {...p}><path d="M9 6l6 6-6 6" /></Svg>
 export const IcFx = (p: P) => <Svg {...p}><path d="M3 17l5-6 4 4 8-9" /><path d="M3 21h18" /></Svg>
 export const IcBell = (p: P) => <Svg {...p}><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z" /><path d="M10 21h4" /></Svg>
 export const IcCamera = (p: P) => <Svg {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></Svg>
@@ -32,23 +30,17 @@ export const IcDetail = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="8.5" />
 export const IcTrade = (p: P) => <Svg {...p}><path d="M7 4v16M7 4L3.5 7.5M7 4l3.5 3.5M17 20V4M17 20l-3.5-3.5M17 20l3.5-3.5" /></Svg>
 export const IcClose = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6L6 18" /></Svg>
 export const IcPlus = (p: P) => <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>
-export const IcPen = (p: P) => <Svg {...p}><path d="M4 20l4-1 10.5-10.5a2.1 2.1 0 00-3-3L5 16z" /><path d="M14 7l3 3" /></Svg>
-export const IcBriefcase = (p: P) => <Svg {...p}><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M9 7V5.5A1.5 1.5 0 0110.5 4h3A1.5 1.5 0 0115 5.5V7M3 13h18" /></Svg>
 export const IcKeyboard = (p: P) => <Svg {...p}><rect x="2.5" y="6" width="19" height="12" rx="2.5" /><path d="M6.5 10h1M10.5 10h1M14.5 10h1M6.5 14h11" /></Svg>
 export const IcCalendar = (p: P) => <Svg {...p}><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></Svg>
 export const IcMore = (p: P) => <Svg {...p}><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></Svg>
-export const IcPanel = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16" /></Svg>
 // 数据窗口：表格读数 / data window: tabular readouts
 export const IcData = (p: P) => <Svg {...p}><rect x="3.5" y="4" width="17" height="16" rx="2.5" /><path d="M9 4v16M3.5 10H9M13 9h4.5M13 13h4.5M13 17h3" /></Svg>
 // 对象树 / object tree
 export const IcTree = (p: P) => <Svg {...p}><path d="M6 5v13a2 2 0 002 2h3M6 9.5h5" /><rect x="11" y="6.5" width="9" height="5" rx="1.5" /><rect x="11" y="15" width="9" height="5" rx="1.5" /><circle cx="6" cy="4" r="1.2" /></Svg>
 export const IcDock = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 14h18" /></Svg>
 export const IcClassic = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M8.5 4v16M15.5 4v16" /></Svg>
-export const IcSpark = (p: P) => <Svg {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></Svg>
 export const IcWifiOff = (p: P) => <Svg {...p}><path d="M3 3l18 18M8.5 16.5a5 5 0 017 0M5 12.6a10 10 0 015.2-2.5M19 12.6a10 10 0 00-2.6-1.8M2 8.8a15 15 0 014.4-2.6M22 8.8A15 15 0 0011.6 5" /><circle cx="12" cy="20" r="0.8" fill="currentColor" /></Svg>
 export const IcCheck = (p: P) => <Svg {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
-export const IcArrowUp = (p: P) => <Svg {...p}><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" /></Svg>
-export const IcArrowDown = (p: P) => <Svg {...p}><path d="M12 5v14M5.5 12.5L12 19l6.5-6.5" /></Svg>
 export const IcReturn = (p: P) => <Svg {...p}><path d="M20 5v7a3 3 0 01-3 3H5M9 11l-4 4 4 4" /></Svg>
 export const IcHome = (p: P) => <Svg {...p}><path d="M4 11l8-6.5 8 6.5V19a1 1 0 01-1 1h-4.5v-5h-5v5H5a1 1 0 01-1-1z" /></Svg>
 export const IcSignal = (p: P) => <Svg {...p}><path d="M4 18v-3M9 18v-6M14 18V9M19 18V6" /></Svg>

@@ -4,7 +4,6 @@
 // name (XAUUSD.s) while the chart and open records use the bare one.
 import { describe, expect, it } from 'vitest'
 import { baseSymbol, displaySymbol } from './utils'
-import { DEFAULT_SYMBOL_META, SYMBOL_META, symbolMeta } from '../utils/symbolMeta'
 
 describe('displaySymbol', () => {
   it('去掉券商后缀 / drops the broker suffix', () => {
@@ -36,20 +35,5 @@ describe('displaySymbol', () => {
     expect(displaySymbol('#AAPL')).toBe('#AAPL')
     expect(displaySymbol('XAUUSDm')).toBe('XAUUSDm')
     expect(displaySymbol('UKOil')).toBe('UKOil')
-  })
-})
-
-describe('symbolMeta', () => {
-  it('带后缀的品种拿到和不带后缀一样的色块 / a suffixed name gets the same chip', () => {
-    expect(symbolMeta('XAUUSD.s')).toBe(SYMBOL_META.XAUUSD)
-    expect(symbolMeta('xauusd.s')).toBe(SYMBOL_META.XAUUSD)
-    expect(symbolMeta('BTCUSD.s')).toBe(SYMBOL_META.BTCUSD)
-    expect(symbolMeta('XAUUSD')).toBe(SYMBOL_META.XAUUSD)
-  })
-
-  it('不认识的品种取去后缀后的前三位，中性色 / unknown symbols: first three letters, neutral', () => {
-    expect(symbolMeta('NZDCAD.s')).toEqual({ letter: 'NZD', ...DEFAULT_SYMBOL_META })
-    expect(symbolMeta('#AAPL')).toEqual({ letter: '#AA', ...DEFAULT_SYMBOL_META })
-    expect(symbolMeta('')).toEqual({ letter: '?', ...DEFAULT_SYMBOL_META })
   })
 })

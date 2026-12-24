@@ -1,10 +1,10 @@
 // 2.0「我的策略信号」（样稿 .sg-sig）：一行一条——方向、品种和是哪条策略、什么时候发的、入场 / 止损 / 止盈，
 // 右边是还能跟的倒计时和一键下单，或者已经出的结果。十分钟一过行变暗、按钮换成「已过期」（同旧列表）。
-// 换掉的是 components/strategies/StrategySignalList.tsx（文件留着）。
+// 换掉的是旧的信号列表组件（components/strategies/StrategySignalList.tsx 现在只剩有效期常量）。
 //
 // 2.0 "my strategy signals": one row each — side, symbol and strategy, when, entry / SL / TP, and on the right
 // the countdown with one-click order while still actionable, or the outcome. After ten minutes the row dims and
-// the button becomes "expired" (as before). Replaces components/strategies/StrategySignalList.tsx (kept).
+// the button becomes "expired" (as before). Replaces the old list component (StrategySignalList.tsx now holds only the TTL).
 import { useTranslation } from 'react-i18next'
 import type { StrategySignal, UserStrategy } from '../../api/types'
 import { displaySymbol, parseTime } from '../../api/utils'

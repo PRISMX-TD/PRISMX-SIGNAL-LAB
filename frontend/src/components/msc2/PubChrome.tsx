@@ -17,7 +17,7 @@ import { usePopoverEscape } from '../../utils/usePopoverEscape'
 import { useBackToClose } from '../../utils/useBackToClose'
 import { GlassMenuBody, useGlassMenu } from './GlassMenu'
 
-// 同 seo/PublicShell 的 usePublicLang；放这里免得两个文件互相 import / same as usePublicLang, kept here to avoid an import cycle
+// 当前公开页的语言（从 URL 推导）。放这里而不是 seo/meta.ts：要用 react-router 的 hook / current public page language from the URL; here, not in seo/meta.ts, because it needs a router hook
 export function usePublicLang(): PublicLang {
   return langFromPath(useLocation().pathname) ?? 'zh'
 }

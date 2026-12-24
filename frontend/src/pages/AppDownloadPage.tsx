@@ -19,9 +19,9 @@ import {
   type ApkUpdateState, type ApkUpdater, downloadAndInstall, getApkUpdater, installDownloaded, probeApkUpdater,
 } from '../utils/nativeApkUpdate'
 import Ic from '../components/dash2/Ic'
-import shotSig from '../components/acc2/shots/m-sig.webp'
+import shotSig from '../components/msc2/shots/m-sig.webp'
 import LQ from '../lib/liquid/liquid.js'
-import shotDash from '../components/acc2/shots/m-dash.webp'
+import shotDash from '../components/msc2/shots/m-dash.webp'
 
 const UA = typeof navigator !== 'undefined' ? navigator.userAgent : ''
 // iPhone 用户点下载只会拿到一个装不了的文件，所以默认就切到 iPhone 那一套。

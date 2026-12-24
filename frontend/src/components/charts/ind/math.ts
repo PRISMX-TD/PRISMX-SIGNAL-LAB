@@ -469,13 +469,6 @@ export function fractals(bars: Candle[], n = 2): { up: boolean[]; down: boolean[
   return { up, down }
 }
 
-// 鳄鱼线：hl2 的 SMMA(13/8/5)，未平移（调用方右移 8/5/3）
-// Alligator: SMMA(13/8/5) of hl2, not shifted (caller shifts by 8/5/3)
-export function alligatorLines(bars: Candle[]): { jaw: Out; teeth: Out; lips: Out } {
-  const h = src(bars, 'hl2')
-  return { jaw: rma(h, 13), teeth: rma(h, 8), lips: rma(h, 5) }
-}
-
 // ───────── 振荡器 / oscillators ─────────
 
 // ta.rsi：rma 平滑涨跌；跌幅均值为 0 → 100，涨幅为 0 → 0（同 TV RSI 脚本）
@@ -690,18 +683,4 @@ function pivotLevels(kind: PivotKind, H: number, L: number, C: number, O: number
       return [p, C + k / 12, C + k / 6, C + k / 4, C - k / 12, C - k / 6, C - k / 4]
     }
   }
-}
-
-// ───────── 工具 / helpers ─────────
-
-// k > 0 右移（往后），k < 0 左移，空位补 null / k > 0 moves right (later), k < 0 left
-export function shift(s: Src, k: number): Out {
-  const n = s.length
-  const K = Math.trunc(k) || 0
-  const out = nulls(n)
-  for (let i = 0; i < n; i++) {
-    const j = i + K
-    if (j >= 0 && j < n) out[j] = s[i]
-  }
-  return out
 }

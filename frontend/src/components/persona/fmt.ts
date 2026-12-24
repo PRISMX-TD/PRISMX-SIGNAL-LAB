@@ -39,15 +39,6 @@ export function monthOnly(period: string, lang: string) {
   }
 }
 
-export function dayLabel(period: string, day: number, lang: string) {
-  const [y, m] = period.split('-').map(Number)
-  try {
-    return new Intl.DateTimeFormat(intlTag(lang), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, day)))
-  } catch {
-    return `${m}-${day}`
-  }
-}
-
 /** 'YYYY-MM-DD'（或 ISO 时间）→ 「11月3日」这样的短日期，按 UTC。/ A short UTC date from 'YYYY-MM-DD' or an ISO time. */
 export function shortDate(iso: string | null | undefined, lang: string) {
   if (!iso) return EMPTY
@@ -64,10 +55,4 @@ export function fmtMinutes(t: T, m: number) {
   if (m < 1) return t('persona.unit.sec', { n: Math.max(1, Math.round(m * 60)) })
   if (m < 90) return t('persona.unit.min', { n: Math.round(m) })
   return t('persona.unit.hour', { n: (m / 60).toFixed(1) })
-}
-
-export const shortMoney = (v: number) => {
-  const a = Math.abs(v)
-  const s = a >= 1000 ? `${(a / 1000).toFixed(1)}k` : a >= 100 ? a.toFixed(0) : a.toFixed(1)
-  return `${v < 0 ? '−' : '+'}${s}`
 }

@@ -1,11 +1,11 @@
 // 2.0 信号页的筛选和排序：和原来的信号网格同一套规则、同一组偏好（signals.symbolsF / strategiesF / sortF），
-// 用户原来选好的筛选换了新界面照样生效。规则照搬 SignalGrid：
+// 用户原来选好的筛选换了新界面照样生效。规则沿用原信号网格：
 // · 品种按展示名去重、按展示名比对（BTCUSD / BTCUSDT 是同一个）；
 // · 策略只列管理员公开的（/signals/strategy-names），个人策略的信号合成一项「我的策略」；
 // · 存下来的选项已经不在清单里就当没选；
 // · PRO 看不到已过期的（判出结果的进「刚结束」，那里有自己的品种 / 策略选择），FREE 只看得到已过期的。
 //
-// Filters and sort for the 2.0 signals page: the same rules and the same prefs as SignalGrid,
+// Filters and sort for the 2.0 signals page: the same rules and the same prefs as the old signal grid,
 // so a user's saved filters carry over to the new layout.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'

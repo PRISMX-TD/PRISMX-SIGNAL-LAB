@@ -1,16 +1,15 @@
 // 图表页的常量、类型与纯函数：价格精度表、周期表、轮询/分页参数、指标开关
-// 类型、图例类型、K 线 → lightweight-charts 点位换算、行情头日内统计。
+// 类型、图例类型、行情头日内统计。
 // 2026-09-06 从 pages/ChartsPage.tsx 搬出（那文件 2222 行，拆成
 // chartConfig / useChartEngine / useChartData / 若干小组件），内容逐行原样。
 // Constants, types and pure helpers for the charts page, moved out of
 // pages/ChartsPage.tsx on 2026-09-06 verbatim.
-import type { HandleScrollOptions, UTCTimestamp } from 'lightweight-charts'
-import type { Candle, Quote } from '../../api/types'
+import type { HandleScrollOptions } from 'lightweight-charts'
+import type { Quote } from '../../api/types'
 import type { DayStats } from './SymbolHeader'
 import { baseSymbol } from '../../api/utils'
 import { DAY_TZ_OFFSET_SEC } from '../../utils/indicators'
 import { DOWN_COLOR, UP_COLOR } from './canvasColors'
-import { EMPTY } from '../../utils/format'
 import { intervalLabel, isBrokerAnchored, isValidInterval, nextMinuteBarOpen, parseInterval } from './intervals'
 
 // 价格精度的**兜底**表，不是真源。真源是券商随报价上报的 Quote.digits（桥接
@@ -73,15 +72,8 @@ export function priceDigits(symbol: string, quote?: Quote | null): number {
   return resolvePriceDigits(symbol, quote) ?? FALLBACK_DECIMALS
 }
 // ---------- 周期 / intervals ----------
-// 周期语法、标签、分类、预设、券商时钟都在 intervals.ts，这里转出去，老的 import 路径照用。
-// Grammar, labels, kinds, presets and the broker clock live in intervals.ts, re-exported
-// here so existing imports keep working.
-export {
-  INTERVAL_LIMITS, INTERVAL_PRESETS, MAX_DERIVE_FACTOR, NATIVE_INTERVALS,
-  brokerOffsetSec, intervalCode, intervalKind, intervalLabel, isNativeInterval, isValidInterval,
-  normalizeIntervalInput, parseInterval,
-  type IntervalGroup, type IntervalKind, type IntervalUnit, type ParsedInterval,
-} from './intervals'
+// 周期语法、标签、分类、预设、券商时钟都在 intervals.ts。
+// Grammar, labels, kinds, presets and the broker clock live in intervals.ts.
 
 // 老的 8 个常用周期（现有分段按钮在用）。标签由 intervalLabel 生成：1m 5m 15m 30m 1H 4H 1D 1M。
 // The original 8 everyday intervals (the existing segmented control uses them); labels
@@ -248,16 +240,11 @@ export const HISTORY_PREFETCH_BARS = 200
 // subtracting an epoch timestamp from it can never be small.
 export const FOLLOW_LIVE_SLACK_BARS = 3
 
-// 涨跌配色默认值：画布色板，取值见 canvasColors.ts（读 tokens.css 的 --up-canvas /
-// --down-canvas）。2026-10-11 起 K 线颜色可由用户改（见 CandleColors），这两个常量是
-// 「绿涨红跌」方案的取值与兜底。（原注释说「与 SignalView 的 FOCUS_DOT 一致」，而
-// FOCUS_DOT 的涨跌是 var(--up) / var(--down)，从来不是这两个值，已删。）
-// Default up/down colours: the canvas palette from canvasColors.ts (tokens.css
-// --up-canvas / --down-canvas). Since 2026-10-11 candle colours are user-configurable
-// (see CandleColors); these are the green-up scheme's values and the fallback.
-export { DOWN_COLOR, UP_COLOR }
-
 // ---------- K 线配色 / candle colors ----------
+// UP_COLOR / DOWN_COLOR（canvasColors.ts，读 tokens.css 的 --up-canvas / --down-canvas）是
+// 「绿涨红跌」方案的取值与兜底。
+// UP_COLOR / DOWN_COLOR (canvasColors.ts, from tokens.css --up-canvas / --down-canvas) are the
+// green-up scheme's values and the fallback.
 // 两套预设：绿涨红跌（国际习惯，默认）与红涨绿跌（国内习惯）；也可以自选涨色 / 跌色。
 // 存在云端偏好 charts.candleColors。只管 K 线实体 / 影线与成交量柱——图上持仓的止损线
 // 恒红、止盈线恒绿，那是「止损 / 止盈」的语义色，不跟涨跌方案走。
@@ -396,32 +383,8 @@ export function fmtCountdown(sec: number): string {
 export type LegendValues = Record<string, Record<string, number | null>>
 export const EMPTY_LEGEND: LegendValues = {}
 
-export function toLwPoint(b: Candle) {
-  return { time: b.t as UTCTimestamp, open: b.o, high: b.h, low: b.l, close: b.c }
-}
-
 // toLinePoints / fmtChartTime 与回测面板共用：utils/chartSeries.ts。
 // toLinePoints / fmtChartTime are shared with the backtest panel: utils/chartSeries.ts.
-
-// MACD 柱状图：同上但带正负配色 / MACD histogram: same, but colored by sign
-export function toHistPoints(
-  times: UTCTimestamp[],
-  values: (number | null)[],
-  upColor: string,
-  downColor: string
-): { time: UTCTimestamp; value: number; color: string }[] {
-  const out: { time: UTCTimestamp; value: number; color: string }[] = []
-  for (let i = 0; i < values.length; i++) {
-    const v = values[i]
-    if (v != null) out.push({ time: times[i], value: v, color: v >= 0 ? upColor : downColor })
-  }
-  return out
-}
-
-// 数字格式化：null 显示为占位符 / format a number for the legend; null renders as a placeholder
-export function fmtLegendNum(v: number | null | undefined, digits: number): string {
-  return v == null ? EMPTY : v.toFixed(digits)
-}
 
 // 从 K 线窗口算行情头的日内高低 + 涨跌幅，按自然日（UTC+8，与图表坐标轴
 // 同一时区）取当日 K 线：high/low 为当日极值，涨跌幅以当日首根开盘价为基准

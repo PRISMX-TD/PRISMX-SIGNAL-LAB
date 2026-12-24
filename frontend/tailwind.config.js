@@ -132,27 +132,6 @@ export default {
           950: '#15063B',
         },
 
-        // 早期版本的「霓虹」调色板。键名保留（还有引用），但值全部去霓虹化：
-        // 青/粉/黄绿原本组成一条彩虹，那是最刺眼的 AI 签名之一。现在它们要么
-        // 收敛回品牌紫，要么变成低彩度的中性钢色，不再自成一套配色。
-        // The old "neon" palette. Keys kept (still referenced) but every value
-        // is de-neoned: cyan/pink/lime used to form a rainbow, one of the
-        // loudest AI signatures. They now either collapse into the brand violet
-        // or become low-chroma steel, so they no longer read as a palette.
-        // 2026-09-19 复查：`neon-*` 与 `glow` 在 src/ 与 index.html 里**已经一个
-        // 调用点都没有了**（上面那句「还有引用」是留到过期的注释）。键先不删，
-        // 但值改成跟着 --purple-hi 走，免得哪天有人用回来时又拿到停在 4.49 的旧紫。
-        // Re-checked 2026-09-19: `neon-*` and `glow` now have zero call sites (the
-        // "still referenced" note above had gone stale). The keys stay for now but
-        // track --purple-hi, so a future caller cannot resurrect the sub-AA violet.
-        neon: {
-          violet: token('--purple-hi-rgb'),
-          cyan: '#7C93B8',
-          pink: token('--purple-hi-rgb'),
-          lime: '#8FA88C',
-        },
-        glow: token('--purple-hi-rgb'),
-
         // 市场语义色。从霓虹薄荷/糖果玫瑰调深，长时间盯盘不刺眼，且在浅色
         // 与深色面上都过 AA。这两个颜色是**数据**，不是品牌色，永远不参与装饰。
         // Market semantics. Deepened from neon mint / candy rose so they don't
@@ -356,24 +335,13 @@ export default {
       // without touching the call sites.
       boxShadow: {
         prism: '0 1px 2px rgba(0,0,0,0.4), 0 8px 24px -12px rgba(0,0,0,0.7)',
-        'prism-lg': '0 2px 4px rgba(0,0,0,0.4), 0 24px 60px -20px rgba(0,0,0,0.85)',
-        'neon-cyan': '0 1px 2px rgba(0,0,0,0.4)',
-        'neon-pink': '0 1px 2px rgba(0,0,0,0.4)',
-        glass: '0 1px 2px rgba(0,0,0,0.35)',
-        'glass-lg': '0 2px 4px rgba(0,0,0,0.4), 0 24px 60px -20px rgba(0,0,0,0.8)',
       },
 
       backgroundImage: {
-        // 网格从紫色调成白色极低透明度：紫色网格会和紫色前景元素抢彩度。
-        // Grid recoloured from violet to a very low-alpha white: a violet grid
-        // competes for chroma with the violet foreground elements.
-        'prism-grid':
-          'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
         // 保留键名但改成实色单值：任何「多档紫渐变」在标题或按钮上都是 AI 签名。
         // Key kept, value flattened to a single ink: multi-stop violet gradients
         // on headlines or buttons are the signature being removed.
         'neon-gradient': 'linear-gradient(0deg, #5A22EE, #5A22EE)',
-        'glass-sheen': 'none',
         // 签名图形：光谱线。一条 1px 发丝线在指定位置裂成三条微偏移的色带，
         // 是「棱镜色散」的平面化表达——不需要 WebGL，也不发光。
         // Signature graphic: the spectral rule. A 1px hairline splitting into

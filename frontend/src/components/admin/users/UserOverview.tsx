@@ -33,7 +33,7 @@ export function useUserDrawer() {
 
 // 头像 / 名字做成「打开档案」的按钮；不在控制台里（没有 provider）就是普通元素。
 // Makes an avatar / name an "open profile" button; plain when there is no provider.
-export function OpenUserButton({ userId, children, className = '' }: { userId: string | null | undefined; children: ReactNode; className?: string }) {
+export function OpenUserButton({ userId, children }: { userId: string | null | undefined; children: ReactNode }) {
   const { t } = useTranslation()
   const ctx = useUserDrawer()
   if (!ctx || !userId) return <>{children}</>
@@ -43,7 +43,7 @@ export function OpenUserButton({ userId, children, className = '' }: { userId: s
       tabIndex={0}
       title={t('admin.userDrawer.openHint')}
       aria-label={t('admin.userDrawer.open')}
-      className={`cursor-pointer rounded-full transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--purple-hi)] ${className}`}
+      className="cursor-pointer rounded-full transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--purple-hi)]"
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()

@@ -7,10 +7,7 @@
 // 兜底方案，却站在了最显眼的位置。
 //
 // 这张卡把顺序倒过来：先推「用我们的链接开户 → 直连 MT5 → 免费用 PRO」，
-// 桥接退到折叠区。两个变体：
-//   · full    升级 PRO 页用，完整卖点 + 双 CTA
-//   · compact 连接 MT5 页用，只保留一句话和开户按钮（直连表单就在下面，
-//             再讲一遍「免安装」是废话）
+// 桥接退到折叠区。本卡用在升级 PRO 页：完整卖点 + 双 CTA。
 //
 // Partner-broker promo card, which finally renders the three settings the admin
 // page has always been able to set (lock on/off, display name, referral URL).
@@ -23,9 +20,7 @@
 //
 // This card inverts that: lead with "open an account through our link → connect
 // MT5 directly → use PRO free", and demote the bridge into a collapsed
-// section. Two variants: `full` for the upgrade page (full pitch, two CTAs) and
-// `compact` for the connect page (one line plus the button — repeating "no
-// install needed" right above the direct-connect form would be noise).
+// section. The card is used on the upgrade page: full pitch, two CTAs.
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useLive } from '../store/live'
@@ -96,10 +91,8 @@ const BULLETS = [
 ]
 
 export default function PartnerBrokerCard({
-  variant = 'full',
   className = '',
 }: {
-  variant?: 'full' | 'compact'
   className?: string
 }) {
   const { t } = useTranslation()
@@ -117,42 +110,6 @@ export default function PartnerBrokerCard({
   // don't count it as an editorial endorsement; nofollow likewise, and noopener
   // keeps the new tab from touching this page.
   const linkRel = 'noopener noreferrer nofollow sponsored'
-
-  if (variant === 'compact') {
-    return (
-      <section className={`glass relative overflow-hidden p-5 ring-1 ring-gold/25 ${className}`}>
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-[16rem] flex-1">
-            <span className="chip bg-gold/15 text-gold ring-1 ring-gold/30">
-              <span className="h-1.5 w-1.5 rounded-full bg-gold animate-breathe" />
-              {t('partner.badge')}
-            </span>
-            <h3 className="mt-3 font-display text-lg font-bold text-neutral-50">
-              {t('partner.compactTitle', { name })}
-            </h3>
-            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-neutral-400">
-              {t('partner.compactDesc')}
-            </p>
-          </div>
-          <a
-            href={url}
-            target="_blank"
-            rel={linkRel}
-            className="btn btn-primary group h-11 shrink-0 px-6 text-sm"
-          >
-            {t('partner.cta')}
-            <span className="transition group-hover:translate-x-0.5"><ExternalIcon /></span>
-          </a>
-        </div>
-        <p className="relative mt-3 text-xs leading-relaxed text-neutral-500">
-          {t('partner.claimNote')}{' '}
-          <Link to="/support" className="text-prism-300 underline-offset-2 transition hover:underline">
-            {t('partner.claimCta')} →
-          </Link>
-        </p>
-      </section>
-    )
-  }
 
   return (
     <section className={`glass relative overflow-hidden p-6 ring-1 ring-gold/25 sm:p-7 ${className}`}>

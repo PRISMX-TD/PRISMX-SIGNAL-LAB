@@ -141,7 +141,7 @@ function TypeMenu({ value, onChange }: { value: ChartType; onChange: (t: ChartTy
 
 export default function ChStrip({
   interval, onInterval, favIntervals, onFavIntervals, chartType, onChartType, layoutMenu,
-  indCount, onIndicators, railOn, onRail, onSettings, more, extraMore, dot, phone,
+  indCount, onIndicators, railOn, onRail, onSettings, more, dot, phone,
 }: {
   interval: string
   onInterval: (c: string) => void
@@ -156,8 +156,6 @@ export default function ChStrip({
   onRail: () => void
   onSettings: () => void
   more: MoreRow[]
-  // 自带按钮的对比 / 回放（它们自己管开关），排在菜单最后 / compare / replay buttons that own their state
-  extraMore?: ReactNode
   dot: boolean
   phone: boolean
 }) {
@@ -262,7 +260,6 @@ export default function ChStrip({
               {r.pressed != null ? <i className={`dsh-ch-sw${r.pressed ? ' on' : ''}`} aria-hidden="true" /> : <Ic n="right" />}
             </button>
           ))}
-          {extraMore && <div className="dsh-chm-x2" onClick={mm.close}>{extraMore}</div>}
         </div>
       </LqMenuBody>
     </div>

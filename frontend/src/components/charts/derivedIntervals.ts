@@ -28,9 +28,9 @@ import {
   brokerBucketStart, brokerOffsetSec, isBrokerAnchored, isNativeInterval, minuteSource, parseInterval,
 } from './intervals'
 
-// 图表时间格式化等调用方从这里取周期分类 / 标签 / 券商时钟。
+// 图表时间格式化等调用方从这里取券商时钟。
 // Re-exported for callers such as the time-axis formatter.
-export { brokerOffsetSec, intervalKind, intervalLabel } from './intervals'
+export { brokerOffsetSec } from './intervals'
 
 // 后端单次 /chart/history 的上限（backend routers/chart.py CHART_HISTORY_MAX_LIMIT）。
 // Backend per-request cap (CHART_HISTORY_MAX_LIMIT in routers/chart.py).
@@ -189,27 +189,6 @@ export function derivedSpec(code: string): DerivedSpec | null {
   const spec = p.unit === 'min' ? minuteSpec(p.n) : dailySpec(p.unit, p.n)
   specCache.set(code, spec)
   return spec
-}
-
-// 老的两个派生周期，保留给按名字取的调用方 / the original two, kept for callers indexing by name
-export const DERIVED_INTERVALS: Record<string, DerivedSpec> = {
-  '30': derivedSpec('30')!,
-  M: derivedSpec('M')!,
-}
-
-export function isDerivedInterval(code: string): boolean {
-  return derivedSpec(code) != null
-}
-
-// 月线的时间轴 / 十字准线标签：2026-02。通用的「日/月 时:分」不带年份，放在月线上
-// 既看不出哪一年、又多出一个没意义的钟点。按与分桶相同的券商日期取年月，标签
-// 与 K 线归属的月份永远一致。
-// Monthly axis / crosshair label: 2026-02. The shared "DD/MM, HH:mm" has no year and a
-// meaningless clock time on a monthly bar. Year and month come from the same broker
-// date the bucketing uses, so the label always matches the bar's month.
-export function fmtMonthTime(t: number): string {
-  const d = new Date((t + HALF_DAY) * 1000)
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
 // 源 bar（按 t 升序）→ 派生 bar。连续同 key 的源 bar 合成一根：开取首根、收取末根、

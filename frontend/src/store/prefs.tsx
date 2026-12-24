@@ -31,8 +31,6 @@ function applyCloudLanguage(doc: Record<string, unknown>, pathname: string): voi
 }
 
 interface PrefsContextValue {
-  /** 原始偏好文档 / raw prefs document */
-  prefs: Record<string, unknown>
   /** 是否已从云端加载完成 / whether cloud prefs have been loaded */
   loaded: boolean
   /** 按命名空间 + key 读取偏好值 / read a pref value by namespace + key */
@@ -264,8 +262,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   // out a new identity, re-rendering every usePrefs() consumer (nearly every
   // page), and getPref's changing identity re-fires any effect that depends on it.
   const value = useMemo<PrefsContextValue>(
-    () => ({ prefs, loaded, getPref, setPref, applyRemotePrefs }),
-    [prefs, loaded, getPref, setPref, applyRemotePrefs],
+    () => ({ loaded, getPref, setPref, applyRemotePrefs }),
+    [loaded, getPref, setPref, applyRemotePrefs],
   )
 
   return <PrefsContext.Provider value={value}>{children}</PrefsContext.Provider>

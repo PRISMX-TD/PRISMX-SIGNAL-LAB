@@ -22,7 +22,7 @@ function sg(x1: number, y1: number, x2: number, y2: number, a = 0, b = 0): strin
 const A = ({ p }: { p: Pt }) => <circle cx={p[0]} cy={p[1]} r={R} />
 
 // 直线，at 里的位置（0–1）放端点圆圈，线在圆圈处断开 / a line with anchors at the given 0–1 positions
-function L({ a, b, at = [], dash }: { a: Pt; b: Pt; at?: number[]; dash?: boolean }) {
+function L({ a, b, at = [] }: { a: Pt; b: Pt; at?: number[] }) {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
   const g = GAP / len
   const cuts = [...at].sort((x, y) => x - y)
@@ -36,7 +36,7 @@ function L({ a, b, at = [], dash }: { a: Pt; b: Pt; at?: number[]; dash?: boolea
   if (s < 0.999) parts.push(sg(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, b[0], b[1]))
   return (
     <>
-      <path d={parts.join('')} strokeDasharray={dash ? '1.6 2' : undefined} />
+      <path d={parts.join('')} />
       {cuts.map((c, i) => <A key={i} p={[a[0] + (b[0] - a[0]) * c, a[1] + (b[1] - a[1]) * c]} />)}
     </>
   )
@@ -163,9 +163,9 @@ function glyph(tool: Tool): ReactNode {
   }
 }
 
-// size / sw：外壳按需放大（专业版左栏 26px）；sw 是 28 格里的线宽，渲染出来约 1px
-// size / sw: shells scale it (the pro rail uses 26px); sw is the stroke in the 28 grid, about 1px on screen
-export function DrawToolIcon({ tool, size, sw }: { tool: Tool; size?: number; sw?: number }) {
+// size：外壳按需放大（专业版左栏 26px）；线宽按尺寸折算到 28 格里，渲染出来约 1px
+// size: shells scale it (the pro rail uses 26px); the stroke is scaled into the 28 grid, about 1px on screen
+export function DrawToolIcon({ tool, size }: { tool: Tool; size?: number }) {
   const s = size ?? BASE.width
-  return <svg {...BASE} width={s} height={s} strokeWidth={sw ?? Math.max(1, Math.round((28 / s) * 1.05 * 100) / 100)}>{glyph(tool)}</svg>
+  return <svg {...BASE} width={s} height={s} strokeWidth={Math.max(1, Math.round((28 / s) * 1.05 * 100) / 100)}>{glyph(tool)}</svg>
 }

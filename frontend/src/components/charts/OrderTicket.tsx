@@ -19,7 +19,7 @@ import { useGlobalQuote } from '../../store/live'
 import { displaySymbol, localizeApiError, lotDecimals } from '../../api/utils'
 import MsPick, { MsChip } from '../ms2/MsPick'
 import { msGet, msLastFor, msRemember, msTagOrder, useManualStrategies } from '../../utils/manualStrategies'
-import { quickLots, QUICK_RISK_PCTS, formatMoney } from '../order/orderMath'
+import { quickLots, QUICK_RISK_PCTS } from '../order/orderMath'
 import { useOrderForm, type Side, type DraftFill } from '../order/useOrderForm'
 import { setTicketSizing } from '../order/ticketSizing'
 import { useMarketClosedText, useMarketStatus } from '../order/useMarketStatus'
@@ -59,8 +59,6 @@ interface Props {
   // WebSocket lost: read from useLive by ChartsPage (this memo'd component doesn't subscribe to the whole live context).
   quotesDown?: boolean
   className?: string
-  // 2.0 经典图表的排法（专业版不传，照旧）/ the 2.0 classic layout (pro leaves it off)
-  v2?: boolean
   // 2.0 下单弹窗里：多一行下单账户 / inside the 2.0 order popup: adds the account row
   popup?: boolean
   // 弹窗里用滑动确认（默认跟 popup 走）。中等宽度（1024–1239）的桌面用鼠标时是一颗按钮，照样稿 @media (pointer: coarse)
@@ -92,17 +90,9 @@ function Elapsed({ since }: { since: number }) {
 
 type Receipt = { kind: 'ok' | 'error' | 'info'; msg: string; detail?: string }
 
-// 价格末两位加粗：交易员盯的是点位，不是大手。/ Bold the last two digits: the pips.
-function PipPrice({ v, digits }: { v: number | null; digits: number }) {
-  if (v == null) return <span className="px">{EMPTY}</span>
-  const s = v.toFixed(digits)
-  if (digits < 2) return <span className="px">{s}</span>
-  return <span className="px">{s.slice(0, -2)}<b>{s.slice(-2)}</b></span>
-}
-
 function OrderTicket({
   symbol, accounts, refPrice, digits, onPlace, selectedLogin, onSelectLogin, initialSide = 'BUY', quotesDown = false, className = '',
-  prefill = null, onPrefillUsed, v2 = false, popup = false, slide = popup,
+  prefill = null, onPrefillUsed, popup = false, slide = popup,
 }: Props) {
   const { t } = useTranslation()
   // 按交易商账户区分的报价（下单参考价用选中账户的）由 useOrderForm 按选中账户、按品种
@@ -248,7 +238,6 @@ function OrderTicket({
     }
   }
 
-  const money = (v: number | null | undefined) => formatMoney(v, EMPTY)
   const rr = form.riskPreview
   // 点差与止损/止盈距离都按最小价位（point）计，与报价条同一单位。
   // Spread and SL/TP distances in points, the same unit as the quote strip.
@@ -257,7 +246,6 @@ function OrderTicket({
   const entry = form.entryRef
   const slPts = entry != null && form.slNum != null && !form.slInvalid ? Math.round(Math.abs(entry - form.slNum) * pt) : null
   const tpPts = entry != null && form.tpNum != null && !form.tpInvalid ? Math.round(Math.abs(form.tpNum - entry) * pt) : null
-  const rMult = slPts && tpPts ? tpPts / slPts : null
   const sideLabel = isBuy ? t('charts.ticket.buy') : t('charts.ticket.sell')
   // 触发价离现价多远（点）。挂单最常见的失误是挂得太近被立刻触发，或太远
   // 一整天都不动——这个数字是用户唯一能一眼判断的依据。
@@ -274,425 +262,222 @@ function OrderTicket({
   // decimals renders "0.10".
   const lotD = lotDecimals(symbol)
 
-  if (v2) {
-    // ── 2.0（样稿 行情图表.html 的 .tkf）：卖出 | 点差 | 买入 · 入场方式 · 按手数 / 按风险 + 步进器 ·
-    // 常用手数 · 止损 / 止盈（步进器，下面一行写打到时盈亏和距入场点数）· 盈亏比 / 最多亏 / 保证金 ·
-    // 紫色下单键 · 一行说明。逻辑和旧票完全一样（同一个 useOrderForm），只换了排法。
-    // 2.0 layout (the sample's .tkf); same useOrderForm logic, only the arrangement changed.
-    const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
-    const eq = selected?.equity ?? null
-    const step = Math.pow(10, -digits) * 10
-    const bump = (cur: string, dir: 1 | -1, set: (v: string) => void) => {
-      const n = parseFloat(cur)
-      const base = Number.isFinite(n) && n > 0 ? n : (entry ?? marketRef)
-      if (base == null) return
-      set(Math.max(0, base + dir * step).toFixed(digits))
-    }
-    const lots = form.parsedVolume ?? 0
-    const goText = form.entryType === 'MARKET'
-      ? tt('chv2.tk.go', { side: sideLabel, lots: lots.toFixed(lotD) })
-      : tt('chv2.tk.goPending', { type: pendingLabel, lots: lots.toFixed(lotD) })
-    const lv = (f: 'sl' | 'tp') => {
-      const isSl = f === 'sl'
-      const val = isSl ? form.sl : form.tp
-      const num = isSl ? form.slNum : form.tpNum
-      const bad = isSl ? form.slInvalid : form.tpInvalid
-      const pts = isSl ? slPts : tpPts
-      const set = isSl ? form.setSl : form.setTp
-      const amt = isSl ? (rr?.riskUsd != null ? -rr.riskUsd : null) : (rr?.rewardUsd ?? null)
-      const name = tt(isSl ? 'charts.ticket.sl' : 'charts.ticket.tp')
-      const id = `tk-${f}-${popup ? 'p' : 'd'}`
-      return (
-        <div className="dsh-ot-lv">
-          <span className="dsh-ot-l dsh-ot-lvh">
-            <label htmlFor={id}>{name}</label>
-            {num != null && <button type="button" className="dsh-ot-clr" onClick={() => set('')} aria-label={tt('chv2.tk.clearX', { name })}>{tt('chv2.tk.clear')}</button>}
-          </span>
-          <div className={`dsh-ot-stp dsh-ot-full${bad ? ' bad' : ''}`}>
-              <button type="button" aria-label={tt('chv2.tk.dec', { name })} onClick={() => bump(val, -1, set)}>−</button>
-              <input id={id} className="num" value={val} inputMode="decimal" placeholder={tt('chv2.tk.none')} autoComplete="off" spellCheck={false} onChange={(e) => set(e.target.value.replace(/[^0-9.]/g, ''))} />
-              <button type="button" aria-label={tt('chv2.tk.inc', { name })} onClick={() => bump(val, 1, set)}>+</button>
-          </div>
-          <p className={`dsh-ot-sub${num == null && isSl ? ' is-warn' : ''}`}>
-            {num == null ? tt(isSl ? 'chv2.tk.noSl' : 'chv2.tk.noTp') : bad ? null : (
-              <>
-                {tt(isSl ? 'chv2.tk.hitSl' : 'chv2.tk.hitTp')}
-                {amt != null && <b className={`num ${amt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{fmtCash(amt, ccy, true)}</b>}
-                {pts != null && <span className="num">{tt('chv2.tk.away', { n: pts.toLocaleString('en-US') })}</span>}
-              </>
-            )}
-          </p>
-        </div>
-      )
-    }
+  // ── 2.0（样稿 行情图表.html 的 .tkf）：卖出 | 点差 | 买入 · 入场方式 · 按手数 / 按风险 + 步进器 ·
+  // 常用手数 · 止损 / 止盈（步进器，下面一行写打到时盈亏和距入场点数）· 盈亏比 / 最多亏 / 保证金 ·
+  // 紫色下单键 · 一行说明。
+  // 2.0 layout (the sample's .tkf).
+  const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
+  const eq = selected?.equity ?? null
+  const step = Math.pow(10, -digits) * 10
+  const bump = (cur: string, dir: 1 | -1, set: (v: string) => void) => {
+    const n = parseFloat(cur)
+    const base = Number.isFinite(n) && n > 0 ? n : (entry ?? marketRef)
+    if (base == null) return
+    set(Math.max(0, base + dir * step).toFixed(digits))
+  }
+  const lots = form.parsedVolume ?? 0
+  const goText = form.entryType === 'MARKET'
+    ? tt('chv2.tk.go', { side: sideLabel, lots: lots.toFixed(lotD) })
+    : tt('chv2.tk.goPending', { type: pendingLabel, lots: lots.toFixed(lotD) })
+  const lv = (f: 'sl' | 'tp') => {
+    const isSl = f === 'sl'
+    const val = isSl ? form.sl : form.tp
+    const num = isSl ? form.slNum : form.tpNum
+    const bad = isSl ? form.slInvalid : form.tpInvalid
+    const pts = isSl ? slPts : tpPts
+    const set = isSl ? form.setSl : form.setTp
+    const amt = isSl ? (rr?.riskUsd != null ? -rr.riskUsd : null) : (rr?.rewardUsd ?? null)
+    const name = tt(isSl ? 'charts.ticket.sl' : 'charts.ticket.tp')
+    const id = `tk-${f}-${popup ? 'p' : 'd'}`
     return (
-      <div className={`dsh-ot no-sb ${quotesDown ? 'quotes-down' : ''} ${className}`}>
-        {/* 三段壳平时不存在（display: contents）；专业版手机横屏时分成左右两栏、确认条常驻（v2-pro.css .pt-land 那段）
-            Three wrappers that normally dissolve (display: contents); the pro phone in landscape lays them out as two
-            columns with the confirm always in view (the .pt-land block in v2-pro.css) */}
-        <div className="dsh-ot-c">
-        {downNotice && <p className="dsh-ot-warn" role="status">{t('connStatus.reconnecting')}</p>}
-        {/* 下单账户：弹窗里点账户条直接换（TicketAccount）；右栏下面另有账户条，多账户时用下拉
-            The order account: in the popup the account row itself switches; the side column keeps the dropdown */}
-        {popup && selected && <TicketAccount account={selected} accounts={onlineAccounts} onPick={form.chooseLogin} locked={submitting} />}
-        {!popup && onlineAccounts.length > 1 && (
-          <Select
-            className="term-acct-select dsh-ot-accsel"
-            value={form.login}
-            onChange={form.chooseLogin}
-            options={onlineAccounts.map((a) => ({ value: a.login, label: `${a.login}${a.accountName ? ` · ${a.accountName}` : ''}` }))}
-          />
-        )}
-        <div className="dsh-ot-side" role="group" aria-label={tt('chv2.tk.dir')}>
-          <button type="button" className="dsh-ts dsh-ts-sell" aria-pressed={!isBuy} onClick={() => setSide('SELL')}>
-            <small>{t('charts.ticket.sell')}</small><b className="num">{fmtPx(form.bid, digits)}</b>
-          </button>
-          <span className="dsh-ts-spr"><b className="num">{spread ?? EMPTY}</b><small>{t('charts.ticket.spreadUnit')}</small></span>
-          <button type="button" className="dsh-ts dsh-ts-buy" aria-pressed={isBuy} onClick={() => setSide('BUY')}>
-            <small>{t('charts.ticket.buy')}</small><b className="num">{fmtPx(form.ask, digits)}</b>
-          </button>
+      <div className="dsh-ot-lv">
+        <span className="dsh-ot-l dsh-ot-lvh">
+          <label htmlFor={id}>{name}</label>
+          {num != null && <button type="button" className="dsh-ot-clr" onClick={() => set('')} aria-label={tt('chv2.tk.clearX', { name })}>{tt('chv2.tk.clear')}</button>}
+        </span>
+        <div className={`dsh-ot-stp dsh-ot-full${bad ? ' bad' : ''}`}>
+            <button type="button" aria-label={tt('chv2.tk.dec', { name })} onClick={() => bump(val, -1, set)}>−</button>
+            <input id={id} className="num" value={val} inputMode="decimal" placeholder={tt('chv2.tk.none')} autoComplete="off" spellCheck={false} onChange={(e) => set(e.target.value.replace(/[^0-9.]/g, ''))} />
+            <button type="button" aria-label={tt('chv2.tk.inc', { name })} onClick={() => bump(val, 1, set)}>+</button>
         </div>
-
-        <div className="dsh-ot-row">
-          <span className="dsh-ot-l">{t('charts.ticket.entryMode')}</span>
-          <div className="dsh-sgm dsh-sm" role="group" aria-label={tt('charts.ticket.entryMode')}>
-            {(['MARKET', 'LIMIT', 'STOP'] as OrderEntryType[]).map((m) => (
-              <button key={m} type="button" aria-pressed={form.entryType === m} onClick={() => form.setEntryType(m)}>{t(`charts.ticket.entry.${m}`)}</button>
-            ))}
-          </div>
-        </div>
-        {form.entryType !== 'MARKET' && (
-          <>
-            <div className="dsh-ot-row">
-              <label className="dsh-ot-l" htmlFor={`tk-trig-${popup ? 'p' : 'd'}`}>{t('charts.ticket.triggerPrice')}</label>
-              <div className={`dsh-ot-stp${form.priceError ? ' bad' : ''}`}>
-                <button type="button" aria-label={tt('chv2.tk.dec', { name: tt('charts.ticket.triggerPrice') })} onClick={() => bump(form.price, -1, form.setPrice)}>−</button>
-                <input id={`tk-trig-${popup ? 'p' : 'd'}`} className="num" value={form.price} inputMode="decimal" placeholder={EMPTY} autoComplete="off" onChange={(e) => form.setPrice(e.target.value.replace(/[^0-9.]/g, ''))} />
-                <button type="button" aria-label={tt('chv2.tk.inc', { name: tt('charts.ticket.triggerPrice') })} onClick={() => bump(form.price, 1, form.setPrice)}>+</button>
-              </div>
-            </div>
-            <p className="dsh-ot-sub">
-              {pendingLabel}
-              {gapPts != null && form.priceNum != null && marketRef != null && ` · ${tt('chv2.tk.trigAway', { d: fmtSigned(form.priceNum - marketRef, digits), n: gapPts.toLocaleString('en-US') })}`}
-            </p>
-          </>
-        )}
-        {form.priceError && <p className="dsh-ot-warn">{t(form.priceError, { price: marketRef != null ? marketRef.toFixed(digits) : EMPTY })}</p>}
-
-        {/* 排序照 v1：「手数」标题和计算方式一行，加减器单独一行，下面是快捷手数 / 风险档。
-            Ordered as v1: the volume label and size mode on one row, the stepper on its own row, the presets below. */}
-        <div className="dsh-ot-row">
-          <span className="dsh-ot-l">{t('charts.ticket.volume')}</span>
-          <div className="dsh-sgm dsh-sm" role="group" aria-label={tt('chv2.tk.sizeBy')}>
-            <button type="button" aria-pressed={form.sizeMode === 'quick'} onClick={() => form.setSizeMode('quick')}>{t('chv2.tk.byLots')}</button>
-            <button type="button" aria-pressed={form.sizeMode === 'risk'} onClick={() => form.setSizeMode('risk')}>{t('chv2.tk.byRisk')}</button>
-          </div>
-        </div>
-        <div className="dsh-ot-vol">
-          {form.sizeMode === 'quick' ? (
-            <div className="dsh-ot-stp dsh-ot-full dsh-ot-lots">
-              <button type="button" aria-label={tt('order.volumeDec')} onClick={() => form.stepLot(-1)}>−</button>
-              <input className="num" value={form.volume} inputMode="decimal" aria-label={tt('charts.ticket.volume')} onChange={(e) => form.typeVolume(e.target.value)} onBlur={form.blurVolume} />
-              <button type="button" aria-label={tt('order.volumeInc')} onClick={() => form.stepLot(1)}>+</button>
-            </div>
-          ) : (
-            <p className="dsh-ot-rl"><b className="num">{lots.toFixed(lotD)}</b>{t('chv2.tk.lotsUnit')}</p>
+        <p className={`dsh-ot-sub${num == null && isSl ? ' is-warn' : ''}`}>
+          {num == null ? tt(isSl ? 'chv2.tk.noSl' : 'chv2.tk.noTp') : bad ? null : (
+            <>
+              {tt(isSl ? 'chv2.tk.hitSl' : 'chv2.tk.hitTp')}
+              {amt != null && <b className={`num ${amt >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{fmtCash(amt, ccy, true)}</b>}
+              {pts != null && <span className="num">{tt('chv2.tk.away', { n: pts.toLocaleString('en-US') })}</span>}
+            </>
           )}
-        </div>
-        {form.sizeMode === 'quick' ? (
-          <div className="dsh-ot-chips" role="group" aria-label={tt('chv2.tk.quickLots')}>
-            {quickLots(symbol).map((q) => (
-              <button key={q} type="button" className="dsh-ot-chip num" aria-pressed={form.parsedVolume != null && Math.abs(form.parsedVolume - q) < 1e-9} onClick={() => form.setVolume(q.toFixed(lotD))}>{q.toFixed(lotD)}</button>
-            ))}
-          </div>
-        ) : (
-          <>
-            <div className="dsh-ot-chips" role="group" aria-label={tt('chv2.tk.riskChips')}>
-              {QUICK_RISK_PCTS.map((p) => (
-                <button key={p} type="button" className="dsh-ot-chip num" aria-pressed={form.riskPct === String(p)} onClick={() => form.setRiskPct(String(p))}>{p}%</button>
-              ))}
-            </div>
-            <p className="dsh-ot-sub">
-              {form.riskNeedsSl ? t('chv2.tk.riskNeedsSl')
-                : tt('chv2.tk.riskSub', { pct: form.riskPct, amt: eq != null ? fmtCash(eq * (parseFloat(form.riskPct) || 0) / 100, ccy) : EMPTY })}
-            </p>
-          </>
-        )}
-        {form.riskUnsupported && <p className="dsh-ot-warn">{t('order.riskUnsupportedPair')}</p>}
-        {form.riskBelowMinLot && <p className="dsh-ot-warn">{t('order.riskBelowMinLot')}</p>}
-        </div>
-
-        <div className="dsh-ot-c">
-        <div className="dsh-ot-two">
-          {lv('sl')}
-          {lv('tp')}
-        </div>
-        {form.slTpInvalid && <p className="dsh-ot-warn">{t('charts.ticket.slTpWrong')}</p>}
-
-        {!msOff && <div className="dsh-ot-row dsh-ot-ms">
-          <span className="dsh-ot-l">{t('ms2.tkLabel')}</span>
-          <MsPick
-            value={msCur?.id ?? ''}
-            onChange={(v) => { setMsPick({ sym: symbol, id: v }); msRemember(symbol, v) }}
-            symbol={displaySymbol(symbol)}
-            className="dsh-ms-btn"
-            label={msCur ? t('ms2.tkAria', { name: msCur.name }) : t('ms2.pickTitle')}
-          >
-            <MsChip s={msCur} empty={t('ms2.noTag')} />
-            <svg className="dsh-ms-btn-dn" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></svg>
-          </MsPick>
-        </div>}
-
-        {/* 账本照 v1：风险金额、潜在盈利、所需保证金，盈亏比收尾。风险金额后面带上占净值的比例（2.0 的「最多亏」）。
-            The ledger as v1: risk, potential profit, margin, then R:R; the risk carries its share of equity (2.0's max loss). */}
-        <dl className="dsh-ot-sum">
-          <div><dt>{t('charts.ticket.riskAmount')}</dt><dd className="num">{form.slNum == null ? t('chv2.tk.noLimit') : rr?.riskUsd != null ? <><span className="dsh-is-down">{fmtCash(-rr.riskUsd, ccy, true)}</span>{eq ? <small>{(rr.riskUsd / eq * 100).toFixed(2)}%</small> : null}</> : EMPTY}</dd></div>
-          <div><dt>{t('charts.ticket.potentialProfit')}</dt><dd className="num">{rr?.rewardUsd != null ? <span className="dsh-is-up">{fmtCash(rr.rewardUsd, ccy, true)}</span> : EMPTY}</dd></div>
-          <div><dt>{t('charts.ticket.requiredMargin')}</dt><dd className="num">{form.estMargin != null ? `≈ ${fmtCash(form.estMargin, ccy)}` : EMPTY}</dd></div>
-          <div className="em"><dt>{t('charts.ticket.rr')}</dt><dd className="num">{rr?.rr != null ? `1 : ${rr.rr.toFixed(2)}` : EMPTY}</dd></div>
-        </dl>
-
-        {!form.hasAccounts && (
-          <p className="dsh-ot-warn">{accounts.length === 0 ? t('charts.ticket.noBridge')
-            : accounts.every((a) => a.source === 'gateway') ? t('charts.ticket.offlineGateway') : t('charts.ticket.offline')}</p>
-        )}
-        {market.closed && <p className="dsh-ot-warn">{marketClosedText}</p>}
-        {form.symbolBlocked && <p className="dsh-ot-warn">{t('order.symbolNotOffered', { symbol })}</p>}
-        </div>
-
-        <div className="dsh-ot-c">
-        {/* 弹窗里（手机 / 平板）照样稿用滑动确认，防手滑误下单；提交中换回跑秒的按钮。桌面侧栏仍是一按即下。
-            In the popup (phone / tablet) confirm by swiping, as the sample does; while waiting the ticking button returns. The desktop side ticket stays one press. */}
-        {slide && !submitting ? (
-          <div className="dsh-ot-slide">
-            <SlideToConfirm
-              resetKey={`${side}|${form.entryType}|${form.login}|${sentAt ?? ''}`}
-              lots={lots}
-              text={tt('chv2.tk.swipe', { label: goText })}
-              label={tt('chv2.tk.swipeAria', { label: goText, symbol })}
-              disabled={!canSubmit}
-              onConfirm={() => void submit()}
-              knobSpace={58}
-            />
-          </div>
-        ) : (
-        <button type="button" className={`dsh-btn dsh-primary dsh-ot-go${submitting ? ' is-wait' : ''}`} disabled={!canSubmit} onClick={submit}>
-          {submitting ? (
-            <span className="num">{t('chv2.tk.wait')}{sentAt != null && <Elapsed key={sentAt} since={sentAt} />}</span>
-          ) : goText}
-        </button>
-        )}
-        {receipt ? (
-          <p className={`dsh-ot-foot is-${receipt.kind}`}>
-            {receipt.msg}
-            {receipt.detail && <span className="num"> · {receipt.detail}</span>}
-          </p>
-        ) : (
-          <p className="dsh-ot-foot">{t(form.entryType === 'MARKET' ? 'charts.ticket.footnote' : 'charts.ticket.footnotePending')}</p>
-        )}
-        </div>
+        </p>
       </div>
     )
   }
-
-
   return (
-    <div className={`term-tk no-sb ${quotesDown ? 'quotes-down' : ''} ${className}`}>
-      {/* 断线提示：与下单弹窗 OrderSheet 里 wsDisconnected 那一条同一段标记。OrderSheet 不因断线
-          拦提交（它的 canSubmit 不看 wsDisconnected），这里照抄，只把状态说清楚。以前这张票完全不看
-          断线，下单按钮上照样写「@ 价格」。
-          The same strip as OrderSheet's wsDisconnected one. OrderSheet does not block submit on a
-          disconnect (its canSubmit ignores wsDisconnected), so neither does this; it only says so.
-          The ticket used to ignore the disconnect and kept printing "@ price" on the CTA. */}
-      {downNotice && (
-        <div className="slide-ws-warn" role="status">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5" aria-hidden="true"><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg>
-          <span>{t('connStatus.reconnecting')}</span>
-        </div>
-      )}
-      {onlineAccounts.length > 1 && (
+    <div className={`dsh-ot no-sb ${quotesDown ? 'quotes-down' : ''} ${className}`}>
+      {/* 三段壳平时不存在（display: contents）；专业版手机横屏时分成左右两栏、确认条常驻（v2-pro.css .pt-land 那段）
+          Three wrappers that normally dissolve (display: contents); the pro phone in landscape lays them out as two
+          columns with the confirm always in view (the .pt-land block in v2-pro.css) */}
+      <div className="dsh-ot-c">
+      {downNotice && <p className="dsh-ot-warn" role="status">{t('connStatus.reconnecting')}</p>}
+      {/* 下单账户：弹窗里点账户条直接换（TicketAccount）；右栏下面另有账户条，多账户时用下拉
+          The order account: in the popup the account row itself switches; the side column keeps the dropdown */}
+      {popup && selected && <TicketAccount account={selected} accounts={onlineAccounts} onPick={form.chooseLogin} locked={submitting} />}
+      {!popup && onlineAccounts.length > 1 && (
         <Select
-          className="term-acct-select"
+          className="term-acct-select dsh-ot-accsel"
           value={form.login}
           onChange={form.chooseLogin}
-          options={onlineAccounts.map((a) => ({
-            value: a.login,
-            label: `${a.login}${a.accountName ? ` · ${a.accountName}` : ''}`,
-          }))}
+          options={onlineAccounts.map((a) => ({ value: a.login, label: `${a.login}${a.accountName ? ` · ${a.accountName}` : ''}` }))}
         />
       )}
-
-      {/* 连体卖 / 买 + 点差徽记 / conjoined sell / buy with the spread badge */}
-      <div className="term-side">
-        <button type="button" className={`sell ${!isBuy ? 'on' : ''}`} aria-pressed={!isBuy} onClick={() => setSide('SELL')}>
-          <span className="lab">{t('charts.ticket.sell')}</span>
-          <PipPrice v={form.bid} digits={digits} />
+      <div className="dsh-ot-side" role="group" aria-label={tt('chv2.tk.dir')}>
+        <button type="button" className="dsh-ts dsh-ts-sell" aria-pressed={!isBuy} onClick={() => setSide('SELL')}>
+          <small>{t('charts.ticket.sell')}</small><b className="num">{fmtPx(form.bid, digits)}</b>
         </button>
-        <button type="button" className={`buy ${isBuy ? 'on' : ''}`} aria-pressed={isBuy} onClick={() => setSide('BUY')}>
-          <span className="lab">{t('charts.ticket.buy')}</span>
-          <PipPrice v={form.ask} digits={digits} />
+        <span className="dsh-ts-spr"><b className="num">{spread ?? EMPTY}</b><small>{t('charts.ticket.spreadUnit')}</small></span>
+        <button type="button" className="dsh-ts dsh-ts-buy" aria-pressed={isBuy} onClick={() => setSide('BUY')}>
+          <small>{t('charts.ticket.buy')}</small><b className="num">{fmtPx(form.ask, digits)}</b>
         </button>
-        {spread != null && <span className="term-spread">{spread}<small>{t('charts.ticket.points')}</small></span>}
       </div>
 
-      {/* 入场方式：市价立刻成交，限价/止损在触发价上等着 / entry mode */}
-      <div className="term-fk">
-        <span>{t('charts.ticket.entryMode')}</span>
-        {/* 这两组（入场方式、下面的手数 / 风险）是同一张票上的模式开关，不是页签：下方
-            没有对应的面板，切的是这张票自己的字段。用 role="group" + aria-pressed，读屏念
-            「切换按钮，已按下」，不再宣告「标签 1/3」。
-            These two groups (entry mode here, lots / risk below) are mode switches on the
-            same ticket, not tabs: there is no panel beneath, they change this ticket's own
-            fields. role="group" + aria-pressed, so a screen reader says "toggle button,
-            pressed" instead of "tab 1 of 3". */}
-        <span className="term-mode" role="group" aria-label={String(t('charts.ticket.entryMode'))}>
+      <div className="dsh-ot-row">
+        <span className="dsh-ot-l">{t('charts.ticket.entryMode')}</span>
+        <div className="dsh-sgm dsh-sm" role="group" aria-label={tt('charts.ticket.entryMode')}>
           {(['MARKET', 'LIMIT', 'STOP'] as OrderEntryType[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={form.entryType === m}
-              className={form.entryType === m ? 'on' : ''}
-              onClick={() => form.setEntryType(m)}
-            >
-              {t(`charts.ticket.entry.${m}`)}
-            </button>
+            <button key={m} type="button" aria-pressed={form.entryType === m} onClick={() => form.setEntryType(m)}>{t(`charts.ticket.entry.${m}`)}</button>
           ))}
-        </span>
+        </div>
       </div>
       {form.entryType !== 'MARKET' && (
-        <label className="term-fld">
-          <span className="term-fk"><span>{t('charts.ticket.triggerPrice')}</span><span>{pendingLabel}</span></span>
-          <input
-            className={`term-inp ${form.priceError ? 'bad' : ''}`}
-            value={form.price}
-            inputMode="decimal"
-            placeholder={EMPTY}
-            aria-label={String(t('charts.ticket.triggerPrice'))}
-            onChange={(e) => form.setPrice(e.target.value.replace(/[^0-9.]/g, ''))}
-          />
-          <span className="term-fh">
-            {gapPts != null && t('charts.ticket.awayFromMarket', { points: gapPts })}
-          </span>
-        </label>
+        <>
+          <div className="dsh-ot-row">
+            <label className="dsh-ot-l" htmlFor={`tk-trig-${popup ? 'p' : 'd'}`}>{t('charts.ticket.triggerPrice')}</label>
+            <div className={`dsh-ot-stp${form.priceError ? ' bad' : ''}`}>
+              <button type="button" aria-label={tt('chv2.tk.dec', { name: tt('charts.ticket.triggerPrice') })} onClick={() => bump(form.price, -1, form.setPrice)}>−</button>
+              <input id={`tk-trig-${popup ? 'p' : 'd'}`} className="num" value={form.price} inputMode="decimal" placeholder={EMPTY} autoComplete="off" onChange={(e) => form.setPrice(e.target.value.replace(/[^0-9.]/g, ''))} />
+              <button type="button" aria-label={tt('chv2.tk.inc', { name: tt('charts.ticket.triggerPrice') })} onClick={() => bump(form.price, 1, form.setPrice)}>+</button>
+            </div>
+          </div>
+          <p className="dsh-ot-sub">
+            {pendingLabel}
+            {gapPts != null && form.priceNum != null && marketRef != null && ` · ${tt('chv2.tk.trigAway', { d: fmtSigned(form.priceNum - marketRef, digits), n: gapPts.toLocaleString('en-US') })}`}
+          </p>
+        </>
       )}
-      {form.priceError && (
-        <p className="term-warn">
-          {t(form.priceError, { price: marketRef != null ? marketRef.toFixed(digits) : EMPTY })}
-        </p>
-      )}
+      {form.priceError && <p className="dsh-ot-warn">{t(form.priceError, { price: marketRef != null ? marketRef.toFixed(digits) : EMPTY })}</p>}
 
-      {/* 手数 + 模式 / volume + size mode */}
-      <div className="term-fk">
-        <span>{t('charts.ticket.volume')}</span>
-        <span className="term-mode" role="group" aria-label={String(t('charts.ticket.volume'))}>
-          <button type="button" aria-pressed={form.sizeMode === 'quick'} className={form.sizeMode === 'quick' ? 'on' : ''} onClick={() => form.setSizeMode('quick')}>{t('charts.ticket.sizeLots')}</button>
-          <button type="button" aria-pressed={form.sizeMode === 'risk'} className={form.sizeMode === 'risk' ? 'on' : ''} onClick={() => form.setSizeMode('risk')}>{t('charts.ticket.sizeRisk')}</button>
-        </span>
+      {/* 排序照 v1：「手数」标题和计算方式一行，加减器单独一行，下面是快捷手数 / 风险档。
+          Ordered as v1: the volume label and size mode on one row, the stepper on its own row, the presets below. */}
+      <div className="dsh-ot-row">
+        <span className="dsh-ot-l">{t('charts.ticket.volume')}</span>
+        <div className="dsh-sgm dsh-sm" role="group" aria-label={tt('chv2.tk.sizeBy')}>
+          <button type="button" aria-pressed={form.sizeMode === 'quick'} onClick={() => form.setSizeMode('quick')}>{t('chv2.tk.byLots')}</button>
+          <button type="button" aria-pressed={form.sizeMode === 'risk'} onClick={() => form.setSizeMode('risk')}>{t('chv2.tk.byRisk')}</button>
+        </div>
       </div>
-      <div className="term-step">
-        <button type="button" aria-label={String(t('order.volumeDec'))} onClick={() => form.stepLot(-1)}>−</button>
-        <input
-          className="num"
-          value={form.volume}
-          inputMode="decimal"
-          aria-label={String(t('charts.ticket.volume'))}
-          onChange={(e) => form.typeVolume(e.target.value)}
-          onBlur={form.blurVolume}
-        />
-        <button type="button" aria-label={String(t('order.volumeInc'))} onClick={() => form.stepLot(1)}>+</button>
+      <div className="dsh-ot-vol">
+        {form.sizeMode === 'quick' ? (
+          <div className="dsh-ot-stp dsh-ot-full dsh-ot-lots">
+            <button type="button" aria-label={tt('order.volumeDec')} onClick={() => form.stepLot(-1)}>−</button>
+            <input className="num" value={form.volume} inputMode="decimal" aria-label={tt('charts.ticket.volume')} onChange={(e) => form.typeVolume(e.target.value)} onBlur={form.blurVolume} />
+            <button type="button" aria-label={tt('order.volumeInc')} onClick={() => form.stepLot(1)}>+</button>
+          </div>
+        ) : (
+          <p className="dsh-ot-rl"><b className="num">{lots.toFixed(lotD)}</b>{t('chv2.tk.lotsUnit')}</p>
+        )}
       </div>
       {form.sizeMode === 'quick' ? (
-        <div className="term-pre">
+        <div className="dsh-ot-chips" role="group" aria-label={tt('chv2.tk.quickLots')}>
           {quickLots(symbol).map((q) => (
-            <button key={q} type="button" onClick={() => form.setVolume(q.toFixed(lotD))}>{q.toFixed(lotD)}</button>
+            <button key={q} type="button" className="dsh-ot-chip num" aria-pressed={form.parsedVolume != null && Math.abs(form.parsedVolume - q) < 1e-9} onClick={() => form.setVolume(q.toFixed(lotD))}>{q.toFixed(lotD)}</button>
           ))}
         </div>
       ) : (
-        <div className="term-pre">
-          {QUICK_RISK_PCTS.map((p) => (
-            <button key={p} type="button" className={form.riskPct === String(p) ? 'on' : ''} onClick={() => form.setRiskPct(String(p))}>{p}%</button>
-          ))}
-        </div>
+        <>
+          <div className="dsh-ot-chips" role="group" aria-label={tt('chv2.tk.riskChips')}>
+            {QUICK_RISK_PCTS.map((p) => (
+              <button key={p} type="button" className="dsh-ot-chip num" aria-pressed={form.riskPct === String(p)} onClick={() => form.setRiskPct(String(p))}>{p}%</button>
+            ))}
+          </div>
+          <p className="dsh-ot-sub">
+            {form.riskNeedsSl ? t('chv2.tk.riskNeedsSl')
+              : tt('chv2.tk.riskSub', { pct: form.riskPct, amt: eq != null ? fmtCash(eq * (parseFloat(form.riskPct) || 0) / 100, ccy) : EMPTY })}
+          </p>
+        </>
       )}
-      {form.riskNeedsSl && <p className="term-warn">{t('charts.ticket.riskNeedsSl')}</p>}
-      {/* riskUnsupported 必须和 riskNeedsSl 一起渲染（下单弹窗 OrderSheet 早就两条
-          都给）：拿不到美元基准的交叉盘上切「按风险%」，手数既不会被重算也不会报
-          错，用户以为按 1% 风险下单，实际用的是上一次的手数。三个入口共用同一个
-          hook 的好处不该被 UI 层的漏渲染抵消。
-          riskUnsupported must render alongside riskNeedsSl (the order modal has
-          shown both all along): on a cross with no USD basis, switching to risk-%
-          sizing neither resizes nor warns, so the user believes they sized by 1%
-          risk while the previous lot size is what actually goes out. */}
-      {form.riskUnsupported && <p className="term-warn">{t('order.riskUnsupportedPair')}</p>}
-      {/* 按风险% 算出的手数低于最小手数：不建议手数，提示用户（最小手数的风险高于所选 %）。
-          Risk-% volume below the minimum lot: no suggestion, warn instead. */}
-      {form.riskBelowMinLot && <p className="term-warn">{t('order.riskBelowMinLot')}</p>}
-
-      {/* 止损 / 止盈，下面直接给点数与 R / SL & TP with points and R underneath */}
-      <div className="term-two">
-        <label className="term-fld">
-          <span className="term-fk"><span>{t('charts.ticket.sl')}</span></span>
-          <input className={`term-inp ${form.slInvalid ? 'bad' : ''}`} value={form.sl} inputMode="decimal" placeholder={EMPTY} onChange={(e) => form.setSl(e.target.value.replace(/[^0-9.]/g, ''))} />
-          <span className="term-fh">{slPts != null && <><span className="down">−{slPts} {t('charts.ticket.points')}</span> · 1.0 R</>}</span>
-        </label>
-        <label className="term-fld">
-          <span className="term-fk"><span>{t('charts.ticket.tp')}</span></span>
-          <input className={`term-inp ${form.tpInvalid ? 'bad' : ''}`} value={form.tp} inputMode="decimal" placeholder={EMPTY} onChange={(e) => form.setTp(e.target.value.replace(/[^0-9.]/g, ''))} />
-          <span className="term-fh">{tpPts != null && <><span className="up">+{tpPts} {t('charts.ticket.points')}</span>{rMult != null && ` · ${rMult.toFixed(1)} R`}</>}</span>
-        </label>
+      {form.riskUnsupported && <p className="dsh-ot-warn">{t('order.riskUnsupportedPair')}</p>}
+      {form.riskBelowMinLot && <p className="dsh-ot-warn">{t('order.riskBelowMinLot')}</p>}
       </div>
-      {form.slTpInvalid && <p className="term-warn">{t('charts.ticket.slTpWrong')}</p>}
 
-      {/* 风险账本 / risk ledger */}
-      <div className="term-led">
-        <div className="term-lr"><span>{t('charts.ticket.riskAmount')}</span><b className={rr?.riskUsd != null ? 'down' : ''}>{rr?.riskUsd != null ? <>−{money(rr.riskUsd)}<small>{ccy}</small></> : EMPTY}</b></div>
-        <div className="term-lr"><span>{t('charts.ticket.potentialProfit')}</span><b className={rr?.rewardUsd != null ? 'up' : ''}>{rr?.rewardUsd != null ? <>+{money(rr.rewardUsd)}<small>{ccy}</small></> : EMPTY}</b></div>
-        <div className="term-lr"><span>{t('charts.ticket.requiredMargin')}</span><b>{form.estMargin != null ? <>≈ {money(form.estMargin)}<small>{ccy}</small></> : EMPTY}</b></div>
-        <div className="term-lr em"><span>{t('charts.ticket.rr')}</span><b>{rr?.rr != null ? `1 : ${rr.rr.toFixed(1)}` : EMPTY}</b></div>
+      <div className="dsh-ot-c">
+      <div className="dsh-ot-two">
+        {lv('sl')}
+        {lv('tp')}
       </div>
+      {form.slTpInvalid && <p className="dsh-ot-warn">{t('charts.ticket.slTpWrong')}</p>}
+
+      {!msOff && <div className="dsh-ot-row dsh-ot-ms">
+        <span className="dsh-ot-l">{t('ms2.tkLabel')}</span>
+        <MsPick
+          value={msCur?.id ?? ''}
+          onChange={(v) => { setMsPick({ sym: symbol, id: v }); msRemember(symbol, v) }}
+          symbol={displaySymbol(symbol)}
+          className="dsh-ms-btn"
+          label={msCur ? t('ms2.tkAria', { name: msCur.name }) : t('ms2.pickTitle')}
+        >
+          <MsChip s={msCur} empty={t('ms2.noTag')} />
+          <svg className="dsh-ms-btn-dn" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></svg>
+        </MsPick>
+      </div>}
+
+      {/* 账本照 v1：风险金额、潜在盈利、所需保证金，盈亏比收尾。风险金额后面带上占净值的比例（2.0 的「最多亏」）。
+          The ledger as v1: risk, potential profit, margin, then R:R; the risk carries its share of equity (2.0's max loss). */}
+      <dl className="dsh-ot-sum">
+        <div><dt>{t('charts.ticket.riskAmount')}</dt><dd className="num">{form.slNum == null ? t('chv2.tk.noLimit') : rr?.riskUsd != null ? <><span className="dsh-is-down">{fmtCash(-rr.riskUsd, ccy, true)}</span>{eq ? <small>{(rr.riskUsd / eq * 100).toFixed(2)}%</small> : null}</> : EMPTY}</dd></div>
+        <div><dt>{t('charts.ticket.potentialProfit')}</dt><dd className="num">{rr?.rewardUsd != null ? <span className="dsh-is-up">{fmtCash(rr.rewardUsd, ccy, true)}</span> : EMPTY}</dd></div>
+        <div><dt>{t('charts.ticket.requiredMargin')}</dt><dd className="num">{form.estMargin != null ? `≈ ${fmtCash(form.estMargin, ccy)}` : EMPTY}</dd></div>
+        <div className="em"><dt>{t('charts.ticket.rr')}</dt><dd className="num">{rr?.rr != null ? `1 : ${rr.rr.toFixed(2)}` : EMPTY}</dd></div>
+      </dl>
 
       {!form.hasAccounts && (
-        <p className="term-warn">{accounts.length === 0 ? t('charts.ticket.noBridge')
+        <p className="dsh-ot-warn">{accounts.length === 0 ? t('charts.ticket.noBridge')
           : accounts.every((a) => a.source === 'gateway') ? t('charts.ticket.offlineGateway') : t('charts.ticket.offline')}</p>
       )}
-      {market.closed && <p className="term-warn">{marketClosedText}</p>}
-      {/* 选中账号所在组没开通这个品种：滑之前就说清楚，别等券商拒（体验报告 H2）。品种名跟抬头
-          一样用券商名（BTCUSD），不换成信号侧的 BTCUSDT。
-          The selected account's group doesn't offer the symbol: say so before sending. Named
-          the broker's way, as the ticket header is. */}
-      {form.symbolBlocked && <p className="term-warn">{t('order.symbolNotOffered', { symbol })}</p>}
+      {market.closed && <p className="dsh-ot-warn">{marketClosedText}</p>}
+      {form.symbolBlocked && <p className="dsh-ot-warn">{t('order.symbolNotOffered', { symbol })}</p>}
+      </div>
 
-      <button type="button" className={`term-cta ${isBuy ? 'buy' : 'sell'} ${submitting ? 'busy' : ''}`} disabled={!canSubmit} onClick={submit}>
+      <div className="dsh-ot-c">
+      {/* 弹窗里（手机 / 平板）照样稿用滑动确认，防手滑误下单；提交中换回跑秒的按钮。桌面侧栏仍是一按即下。
+          In the popup (phone / tablet) confirm by swiping, as the sample does; while waiting the ticking button returns. The desktop side ticket stays one press. */}
+      {slide && !submitting ? (
+        <div className="dsh-ot-slide">
+          <SlideToConfirm
+            resetKey={`${side}|${form.entryType}|${form.login}|${sentAt ?? ''}`}
+            lots={lots}
+            text={tt('chv2.tk.swipe', { label: goText })}
+            label={tt('chv2.tk.swipeAria', { label: goText, symbol })}
+            disabled={!canSubmit}
+            onConfirm={() => void submit()}
+            knobSpace={58}
+          />
+        </div>
+      ) : (
+      <button type="button" className={`dsh-btn dsh-primary dsh-ot-go${submitting ? ' is-wait' : ''}`} disabled={!canSubmit} onClick={submit}>
         {submitting ? (
-          <>
-            <span className="term-cta-spin" aria-hidden="true" />
-            {t('charts.ticket.waitingFill')}
-            {sentAt != null && <Elapsed key={sentAt} since={sentAt} />}
-          </>
-        ) : (
-          <>
-            {form.entryType === 'MARKET'
-              ? t('charts.ticket.place', { side: sideLabel, volume: (form.parsedVolume ?? 0).toFixed(lotD) })
-              : t('charts.ticket.placePending', { type: pendingLabel, volume: (form.parsedVolume ?? 0).toFixed(lotD) })}
-            {entry != null && <span className="px">@ {entry.toFixed(digits)}</span>}
-          </>
-        )}
+          <span className="num">{t('chv2.tk.wait')}{sentAt != null && <Elapsed key={sentAt} since={sentAt} />}</span>
+        ) : goText}
       </button>
+      )}
       {receipt ? (
-        <p className={`term-receipt ${receipt.kind}`}>
+        <p className={`dsh-ot-foot is-${receipt.kind}`}>
           {receipt.msg}
-          {receipt.detail && <span className="px">{receipt.detail}</span>}
+          {receipt.detail && <span className="num"> · {receipt.detail}</span>}
         </p>
       ) : (
-        // 脚注随入场方式换：原来那句写死「市价单」，挂单模式下就是错的，而这行
-        // 恰恰是用户确认"我到底下的是哪种单"的最后一眼。
-        // The footnote follows the entry mode: the original text hard-coded "market
-        // order", which is simply wrong in a pending mode — and this line is the last
-        // thing the user reads before confirming what kind of order they are placing.
-        <p className="term-ctah">
-          {t(form.entryType === 'MARKET' ? 'charts.ticket.footnote' : 'charts.ticket.footnotePending')}
-        </p>
+        <p className="dsh-ot-foot">{t(form.entryType === 'MARKET' ? 'charts.ticket.footnote' : 'charts.ticket.footnotePending')}</p>
       )}
+      </div>
     </div>
   )
 }

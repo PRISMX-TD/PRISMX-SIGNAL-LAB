@@ -14,7 +14,7 @@ vi.mock('../../api/client', () => ({
   },
 }))
 
-import { DERIVED_INTERVALS, aggregateBars, brokerOffsetSec, createChartFeed, derivedSpec, isDerivedInterval } from './derivedIntervals'
+import { aggregateBars, brokerOffsetSec, createChartFeed, derivedSpec } from './derivedIntervals'
 import { barCloseCountdownSec, barSpacingSeconds, intervalSeconds, isKnownInterval } from './chartConfig'
 
 const bar = (t: number, o: number, h: number, l: number, c: number, v = 1): Candle => ({ t, o, h, l, c, v })
@@ -36,7 +36,7 @@ describe('aggregateBars', () => {
       bar(T0 + 900, 11, 15, 10, 14, 4),
       bar(T0 + 1800, 14, 14, 8, 9, 5),
     ]
-    expect(aggregateBars(src, DERIVED_INTERVALS['30'])).toEqual([
+    expect(aggregateBars(src, derivedSpec('30')!)).toEqual([
       { t: T0, o: 10, h: 15, l: 9, c: 14, v: 7 },
       { t: T0 + 1800, o: 14, h: 14, l: 8, c: 9, v: 5 },
     ])
@@ -49,12 +49,12 @@ describe('aggregateBars', () => {
       bar(day(2026, 9, 1), 3, 5, 3, 4),  // 10-01（UTC 是 9-30 21:00）
       bar(day(2026, 9, 2), 4, 4, 1, 2),  // 10-02
     ]
-    const out = aggregateBars(src, DERIVED_INTERVALS.M)
+    const out = aggregateBars(src, derivedSpec('M')!)
     expect(out).toHaveLength(2)
     expect(out[0]).toMatchObject({ t: day(2026, 8, 29), o: 1, h: 3, c: 3 })
     expect(out[1]).toMatchObject({ t: day(2026, 9, 1), o: 3, h: 5, l: 1, c: 2 })
-    expect(DERIVED_INTERVALS.M.startsBucket(day(2026, 9, 1))).toBe(true)
-    expect(DERIVED_INTERVALS.M.startsBucket(day(2026, 9, 2))).toBe(false)
+    expect(derivedSpec('M')!.startsBucket(day(2026, 9, 1))).toBe(true)
+    expect(derivedSpec('M')!.startsBucket(day(2026, 9, 2))).toBe(false)
   })
 })
 
@@ -68,7 +68,7 @@ describe('createChartFeed', () => {
     expect(history).toHaveBeenCalledWith('XAUUSD', '15', 50, undefined)
     expect(latest).toHaveBeenCalledWith('XAUUSD', '15', undefined)
     expect(feed.dayBars()).toBeNull()
-    expect(isDerivedInterval('15')).toBe(false)
+    expect(derivedSpec('15')).toBeNull()
   })
 
   it('M30 首页：先拿 M15 共享首屏，再按首屏最早那根往左补一页；不完整的最早一桶丢掉', async () => {
@@ -230,11 +230,11 @@ describe('derivedSpec：源与分桶表 / source & bucketing table', () => {
       720: '240×3', 1440: '240×6', 7: '1×7', '2D': 'D×2', W: 'D×7', M: 'D×23', '3M': 'D×69', '12M': 'D×276',
     })
     for (const c of ['1', '5', '15', '60', '240', 'D', 'X', '1D']) expect(derivedSpec(c), c).toBeNull()
-    expect(isDerivedInterval('45')).toBe(true)
+    expect(derivedSpec('45')).not.toBeNull()
     // 老的两个不变 / the original two unchanged
-    expect(DERIVED_INTERVALS['30'].firstPageExtra).toBe(50)
-    expect(DERIVED_INTERVALS.M.firstPageExtra).toBe(1000)
-    expect(DERIVED_INTERVALS.M.tailKeep).toBe(80)
+    expect(derivedSpec('30')!.firstPageExtra).toBe(50)
+    expect(derivedSpec('M')!.firstPageExtra).toBe(1000)
+    expect(derivedSpec('M')!.tailKeep).toBe(80)
   })
 
   it('尾巴覆盖整桶：12M ≥ 一年日线；dayStatsFromSource 只给长于 4H 的', () => {

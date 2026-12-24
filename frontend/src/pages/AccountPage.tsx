@@ -9,7 +9,7 @@
 // 2.0: an engraved identity card (front = you, back = what others see) plus an index on the left; profile,
 // security, notifications and preferences on the right. Switches save on change; nickname and password on
 // submit. Data and save logic are the existing ones (only "switches save at once" changed).
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { Trans, useTranslation } from "react-i18next"
 import { userApi, notificationApi, gamificationApi, setToken } from "../api/client"
@@ -1067,7 +1067,7 @@ function PwMeter({ pw }: { pw: string }) {
   const tip = k >= 4 ? "" : !(/[A-Za-z]/.test(pw) && /\d/.test(pw)) ? t("acc2.pw.tipMix") : !/[^A-Za-z0-9]/.test(pw) ? t("acc2.pw.tipSym") : t("acc2.pw.tipLen")
   const txt = !pw ? t("acc2.pw.min") : pw.length < 8 ? t("acc2.pw.short", { n: 8 - pw.length }) : t(`account.pwStrength.${k}`) + (tip ? (/^(zh|ja)/.test(currentLang()) ? "，" : ", ") + tip : "")
   return (
-    <div className="dsh-ac-pw" data-p={pw.length < 8 ? 0 : k} style={{} as CSSProperties}>
+    <div className="dsh-ac-pw" data-p={pw.length < 8 ? 0 : k}>
       <i /><i /><i /><i /><span>{txt}</span>
     </div>
   )

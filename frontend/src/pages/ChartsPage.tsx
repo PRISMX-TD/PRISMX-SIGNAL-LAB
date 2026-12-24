@@ -1427,7 +1427,6 @@ export default function ChartsPage() {
   // The ticket subscribes to its own quotes (per account + the symbol's site-wide one).
   const ticket = (initialSide?: Side, popup = false, slide = popup) => (
     <OrderTicket
-      v2={!pro || isDesktop || popup}
       popup={popup}
       slide={slide}
       key={initialSide ?? 'desk'}
@@ -1448,33 +1447,21 @@ export default function ChartsPage() {
   // 只挂在当前格里的页面部件（DOM 顺序与拆分前一致）/ page parts mounted in the active cell only (pre-split DOM order)
   const extrasTop = (
     <>
-      {/* 全屏开关（仅手机端）：同一个按钮进出，进入自动横屏，退出恢复竖屏。
-          专业版手机从顶栏「更多」进入全屏，这里只留退出。
-          Phone fullscreen toggle; the pro phone layout enters from its top bar's More menu,
-          so here it only exits. */}
-      {/* 经典版 2.0 的「全屏」在工具条「更多」里，这里只在全屏时留退出 / classic 2.0 enters from the strip's More menu */}
+      {/* 退出全屏（仅手机端）：只在全屏时出现，退出恢复竖屏。进入全屏在「更多」里（经典版 2.0 的工具条、专业版手机的顶栏）。
+          Leave fullscreen (phone only): shown only while fullscreen; exiting restores portrait. Entering is in the More menu (classic strip, pro phone top bar). */}
       {isFullscreen && <button
         type="button"
-        onClick={isFullscreen ? exitFullscreen : enterFullscreen}
-        aria-label={isFullscreen ? t('charts.fullscreen.exit') : t('charts.fullscreen.enter')}
-        title={isFullscreen ? t('charts.fullscreen.exit') : t('charts.fullscreen.enter')}
+        onClick={exitFullscreen}
+        aria-label={t('charts.fullscreen.exit')}
+        title={t('charts.fullscreen.exit')}
         className="hit-44 lg:hidden absolute top-2 right-2 z-30 flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-ink-900/70 text-neutral-300 backdrop-blur-sm transition hover:text-white hover:border-white/20 active:scale-[0.96] motion-reduce:active:scale-100"
       >
-        {isFullscreen ? (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="4 14 10 14 10 20" />
-            <polyline points="20 10 14 10 14 4" />
-            <line x1="14" y1="10" x2="21" y2="3" />
-            <line x1="10" y1="14" x2="3" y2="21" />
-          </svg>
-        ) : (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 3 21 3 21 9" />
-            <polyline points="9 21 3 21 3 15" />
-            <line x1="21" y1="3" x2="14" y2="10" />
-            <line x1="3" y1="21" x2="10" y2="14" />
-          </svg>
-        )}
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="4 14 10 14 10 20" />
+          <polyline points="20 10 14 10 14 4" />
+          <line x1="14" y1="10" x2="21" y2="3" />
+          <line x1="10" y1="14" x2="3" y2="21" />
+        </svg>
       </button>}
 
       {/* 全屏：左边是 2.0 的竖条画线栏（和平时同一条），旧的可拖动横条不用了（2026-12-22）
@@ -1526,7 +1513,7 @@ export default function ChartsPage() {
       )}
       {pro && !isDesktop && !land && !isFullscreen && proDraw && drawReady && (
         <div className="pt-drawbar no-sb">
-          <DrawToolsRow variant="strip" drawLayerRef={drawLayerRef} bumpDraw={bumpDraw} t={t} />
+          <DrawToolsRow drawLayerRef={drawLayerRef} bumpDraw={bumpDraw} t={t} />
         </div>
       )}
     </>
@@ -1848,7 +1835,7 @@ export default function ChartsPage() {
           details={<PK.ProDetails symbol={activeSymbol} digits={decimals} dayStats={dayStats} fallback={lastPrice} stale={stale} down={wsDisconnected} timezone={cprefs.timezone} interval={activeInterval} onTechMore={setTechTf} />}
           data={dataWin}
           tree={<div ref={setTreeHost} className="pt-tree-host" />}
-          trade={<>{ticket()}<AccountSummary account={activeAccount} v2 /></>}
+          trade={<>{ticket()}<AccountSummary account={activeAccount} /></>}
           alerts={(
             <PK.ProAlerts
               symbol={activeSymbol}
@@ -1875,7 +1862,7 @@ export default function ChartsPage() {
         <aside className="term-col term-col-right">
           <div className="dsh-ch-tk-h"><h2>{t('charts.ticket.title')}</h2>{activeSymbol && <span className="dsh-ch-chip num">{activeSymbol}</span>}</div>
           {ticket()}
-          <AccountSummary account={activeAccount} v2 />
+          <AccountSummary account={activeAccount} />
         </aside>
       )}
 

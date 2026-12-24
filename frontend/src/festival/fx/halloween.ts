@@ -34,7 +34,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
   function eInOut(t) { t = sat(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function rngOf(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function n1(x) { var i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); function h(n) { n = Math.sin(n * 127.1) * 43758.5453; return n - Math.floor(n); } return lerp(h(i), h(i + 1), u); }
-  function calmNow() { return !!(g.LQ && g.LQ.calm); }
 
   /* 页面在开场时被框架缩到 0.985，这里把元素位置换回缩放前，蝙蝠才能落在挂饰的真实位置上 */
   function unscaledRect(el) {
@@ -1148,7 +1147,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
      尺寸和位置变了（ResizeObserver / resize / 行情卡切换 / 横向滑动）就重排；不改任何宿主的尺寸和布局。 */
   /* 产品里的主按钮（各页叫法不同）/ the product's primary buttons */
   var PRIM = '.dsh-primary,.dsh-lq-go,.dsh-go,.dsh-pc-go,.btn-primary';
-  function cl(l) { return l.map(function (c) { return '.' + K + '-' + c; }).join(','); }
   function decor(api) {
     ensureStyle();
     var out = [], placed = [], d0 = 0, ro = null, timers = [], offs = [];

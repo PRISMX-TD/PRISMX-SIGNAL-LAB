@@ -195,9 +195,3 @@ export function isPast(g: EconGroup, now: number): boolean {
   if (g.at) return new Date(g.at).getTime() <= now
   return !!g.date && g.date < ymd(new Date(now))
 }
-
-export function Impact({ n }: { n: number }) {
-  // Forex Factory 的三色：黄 / 橙 / 红 / Forex Factory's yellow / orange / red
-  const color = n >= 3 ? 'bg-[#e8322b]' : n >= 2 ? 'bg-[#f7941d]' : n >= 1 ? 'bg-[#f5d90a]' : 'bg-neutral-600'
-  return <span className={`inline-block h-3.5 w-2.5 rounded-sm align-middle ${color}`} aria-label={`importance ${n}`} />
-}

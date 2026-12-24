@@ -58,7 +58,7 @@ function fogTile(mk, w, h, seed, period) {
 export function ambient(ctx) {
   var cv = ctx.canvas, c = cv.getContext('2d'), W = ctx.w, H = ctx.h, DPR = ctx.dpr, small = W < 760;
   var tiles = [fogTile(ctx.mk, 256, 64, 11, 4), fogTile(ctx.mk, 256, 64, 29, 3)], fb = ctx.mk(), fx = fb.getContext('2d');
-  var stopped = false, raf = 0, last = 0, acc = 0, t = 0, bats = [], nextBat = 4 + Math.random() * 5;
+  var stopped = false, last = 0, acc = 0, t = 0, bats = [], nextBat = 4 + Math.random() * 5;
   function fogH() { return Math.min(H * 0.3, small ? 170 : 250); }
   function sizeFB() { fb.width = Math.max(64, Math.round(W / 3)); fb.height = Math.max(16, Math.round(fogH() / 3)); }
   sizeFB();

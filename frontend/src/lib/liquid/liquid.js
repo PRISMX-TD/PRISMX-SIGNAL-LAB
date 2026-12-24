@@ -1,9 +1,9 @@
 /* eslint-disable */
 // @ts-nocheck
 /* 液态玻璃引擎：从样稿 02 仪表盘样稿/assets/liquid.js 原样移植（版本四「浮层」）。
-   落地时改了四处：动效默认跟随系统「减少动效」；去掉样稿专用的地址参数；DOM 变动后的重扫合并到一次微任务；
+   落地时改了四处：动效默认播放、账户偏好里可关；去掉样稿专用的地址参数；DOM 变动后的重扫合并到一次微任务；
    透镜选中块会自己盯着 aria-pressed / aria-current / aria-checked，React 换了选中项它跟着滑过去；另加 autoLens。
-   Liquid-glass engine ported verbatim from the sample. Changes: motion follows the OS setting; no sample-only URL
+   Liquid-glass engine ported verbatim from the sample. Changes: motion plays by default, off in account preferences; no sample-only URL
    params; DOM rescans coalesced into one microtask; lenses watch aria state so React-driven selection slides; autoLens. */
 /* ══════════════════════════════════════════════════════════════════════════
    液态玻璃 · 第三轮（版本四用）
@@ -45,21 +45,10 @@ import { dilute, mixTint } from './tint';
     && !!(g.CSS && CSS.supports && CSS.supports('backdrop-filter', 'blur(1px)'));
   
 
-  /* 动效：这份样稿就是拿来看动效的，所以默认播放。系统开着「减少动效」时页面上会说明，并给一个一键关掉的开关；
-     地址里带 motion=0 / motion=1 也行。选过之后记在本机，几个版本通用。真正落地时要反过来：默认跟随系统。 */
-  var SYS_CALM = !!(g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)').matches), MPREF = null, mq = null;
+  /* 动效：默认播放（不跟系统的「减少动效」），账户偏好里可关，记在本机 sl-motion（lib/motionPref.ts）。
+     Motion plays by default (the OS reduce-motion setting is not followed); off in account preferences (sl-motion). */
   var CALM = false;
   try { CALM = g.localStorage.getItem('sl-motion') === '0'; } catch (e) { CALM = false; }   // 2.0：默认播放，偏好里可关 / plays by default; off in preferences
-  function chooseMotion(on) {
-    var v = on ? '1' : '0', kept = false;
-    try { g.localStorage.setItem('sl-motion', v); kept = g.localStorage.getItem('sl-motion') === v; } catch (e) { kept = false; }
-    if (!kept || mq) {   /* 记不住（有的浏览器不让本地文件存东西）就写进地址里 */
-      var h = (g.location.hash || '').replace(/^#/, '').split('&').filter(function (p) { return p && !/^motion=/.test(p); });
-      h.push('motion=' + v);
-      g.location.hash = h.join('&');
-    }
-    if (on === CALM) g.location.reload();
-  }
   root.classList.add(REFRACT ? 'lq-refract' : 'lq-flat');
   root.classList.toggle('motion-ok', !CALM);
   root.classList.toggle('lq-calm', CALM);
@@ -1707,7 +1696,7 @@ import { dilute, mixTint } from './tint';
   }
 
   var LQ = g.LQ = {
-    refract: REFRACT, calm: CALM, motion: { system: SYS_CALM, pref: MPREF, choose: chooseMotion }, strength: 1, presets: PRESETS,
+    refract: REFRACT, calm: CALM, strength: 1, presets: PRESETS,
     mount: mount, apply: apply, auto: auto, autoLens: autoLens, mark: mark, watch: watch, refresh: refreshAll, prune: prune, run: run, Spring: Spring,
     lens: function (track, o) { return track ? new Lens(track, o) : null; },
     toggle: function (el, o) { return el ? new Toggle(el, o) : null; },

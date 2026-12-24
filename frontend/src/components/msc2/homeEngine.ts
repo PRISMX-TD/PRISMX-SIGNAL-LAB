@@ -254,7 +254,7 @@ export function homeStory(): HomeStoryModule {
 
   function make(cv, o) {
     var B = H.HomeFilm.make(cv, { flat: o.flat, calm: o.calm, lost: function () { if (o.lost) o.lost(); } }); if (!B) { var c2 = cv.cloneNode(false); cv.parentNode.replaceChild(c2, cv); cv = c2; B = H.HomeFilm.make(cv, { flat: true }); if (!B) return null; }
-    var D = build(), CALM = o.calm, film = o.film, end = o.end, C = null, vh = 0, fw = 0, fh = 0, top = 0, etop = 0, s = 0, sT = 0, e = 0, t = 0, px = 0, py = 0, gx = 0, gy = 0, raf = 0, last = 0, seen = true, ch = null, vk = 'win', cur = D.V.win.map(function (b) { return b.slice().concat(1); }), tw = null, age = 0, gov = B.gl ? governor() : null, warmed = B.ready(), drawn = 0, bars = new Float32Array(160 * 6), tmp = [0, 0, 0, 0], stopAt = -1, stopT = 9, F = { bars: bars, n: 0, lines: [], zones: [], cam: null, lit: 1, a0: [A, EN, 0], a1: [Z, TP - 0.8, 0], fl: FL, t: 0, px: 0, py: 0, ex: 1, al: 1 }, VIO = [0.70, 0.58, 1.7], WHT = [1, 1, 1];
+    var D = build(), CALM = o.calm, film = o.film, end = o.end, C = null, vh = 0, fw = 0, fh = 0, top = 0, etop = 0, s = 0, sT = 0, e = 0, t = 0, px = 0, py = 0, gx = 0, gy = 0, raf = 0, last = 0, seen = true, vk = 'win', cur = D.V.win.map(function (b) { return b.slice().concat(1); }), tw = null, age = 0, gov = B.gl ? governor() : null, warmed = B.ready(), drawn = 0, bars = new Float32Array(160 * 6), tmp = [0, 0, 0, 0], stopAt = -1, stopT = 9, F = { bars: bars, n: 0, lines: [], zones: [], cam: null, lit: 1, a0: [A, EN, 0], a1: [Z, TP - 0.8, 0], fl: FL, t: 0, px: 0, py: 0, ex: 1, al: 1 }, VIO = [0.70, 0.58, 1.7], WHT = [1, 1, 1];
     function isM() { return g.innerWidth <= 760; }
     function size() { B.size(); var d = B.dim(); fw = d[0]; fh = d[1]; vh = o.stage.getBoundingClientRect().height || g.innerHeight; C = shots(fw, fh, vh, isM()); measure(); last = 0; kick(); }
     function measure() { var y = g.pageYOffset; top = film.getBoundingClientRect().top + y; etop = end.getBoundingClientRect().top + y; }
@@ -272,7 +272,7 @@ export function homeStory(): HomeStoryModule {
     function line(x0, y0, x1, y1, c, a, f0, f1, gl) { F.lines.push({ x0: x0, y0: y0, x1: x1, y1: y1, c: c, a: a, f0: f0 || 0, f1: f1 || 0, g: gl || 0 }); }
 
     function scene(dt) {
-      var i, T, ext, zl, cam, inEnd = e > 0.001 && s >= S.end - 0.2, m = isM();
+      var i, T, ext, cam, inEnd = e > 0.001 && s >= S.end - 0.2, m = isM();
       F.n = 0; F.lines.length = 0; F.zones.length = 0; F.ex = 1; F.grey = 0; F.al = 1;
       if (inEnd) return last_(dt);
       /* 时间：先倒回去，再往前走 */
@@ -280,7 +280,7 @@ export function homeStory(): HomeStoryModule {
       var rule = s > 5.9, w = T >= Z + 1 || rule, tr = T - A, pr = EN;
       for (i = 0; i < N; i++) { if (i >= T) break; var b = i >= A && i <= Z ? cur[i - A] : D.K[i]; if (i >= A && i <= Z && b[4] < 0.02) continue; if (T - i < 1) b = live(b, T - i, tmp); if (i > Z && (s > 1 || rule)) break; put(i, b, i >= A && i <= Z ? 1 : 0); if (i >= A && i <= Z) pr = b[1]; }
       /* 价位线：信号一发出，从入场那一根往右长出去 */
-      var fire = sm(1.0, 1.34, s), old = 1 - sm(0.1, 0.5, s), xe = m ? Z + 1 : Z + 1.2, x0 = A - 0.55, live_ = s > 3.02 && s < 5.9, done = sm(S.shut - 0.1, S.shut + 0.05, s) * (1 - sm(5.9, 6.2, s));
+      var fire = sm(1.0, 1.34, s), xe = m ? Z + 1 : Z + 1.2, x0 = A - 0.55, live_ = s > 3.02 && s < 5.9, done = sm(S.shut - 0.1, S.shut + 0.05, s) * (1 - sm(5.9, 6.2, s));
       ext = s < 1 ? Math.min(Z + 0.5, T + 0.1) : lerp(x0, xe, 1 - Math.pow(1 - fire, 2.2)); var al = s < 1 ? (T > A + 0.5 ? 1 : 0) : Math.min(1, fire * 3), set = sm(2.86, 3.0, s);
       var dim = s > 5.9 ? sm(5.95, 6.25, s) : 0, stp = SL, hot = 0;
       if (al > 0) {

@@ -162,10 +162,10 @@ export function whenOf(t: TFunction, ms: number): string {
 
 /* ───────── 加减号数字框 / −/+ number box ───────── */
 
-// 编辑中的文本是本地状态，失焦或回车才解析、夹到范围里再交出去（与 NumberField / ConditionRow 的 NumParam
+// 编辑中的文本是本地状态，失焦或回车才解析、夹到范围里再交出去（与 ConditionRow 的 NumParam
 // 同一个道理：受控数字框按退格删不掉最后一位、按小数点被抹掉）。加减号一下走一个 step。
 // The text being typed is local; it is parsed, clamped and handed up only on blur / Enter (same reason as
-// NumberField and ConditionRow's NumParam). The − / + buttons move one step.
+// ConditionRow's NumParam). The − / + buttons move one step.
 export function Stepper({ value, min, max, step = 1, isFloat = false, unit, label, onChange, disabled }: {
   value: number; min: number; max: number; step?: number; isFloat?: boolean; unit?: string; label: string
   onChange: (v: number) => void; disabled?: boolean

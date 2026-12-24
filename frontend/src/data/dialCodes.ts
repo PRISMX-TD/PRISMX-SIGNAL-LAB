@@ -16,7 +16,7 @@
 // first. Scrolling a long list is the most irritating step in a signup flow;
 // putting the 90% case where it's immediately visible beats tidy ordering.
 export interface DialCode {
-  /** ISO 3166-1 alpha-2，仅用作 React key 与国旗 emoji 推导 / used for keys and the flag emoji */
+  /** ISO 3166-1 alpha-2：React key、选中值与界面上的两字母标记 / used for keys, the selected value and the two-letter mark */
   iso: string
   /** 国际区号，不含 + / dial code without the leading + */
   code: string
@@ -87,10 +87,3 @@ export const DIAL_CODES: DialCode[] = [
 
 /** 默认区号：合作券商在马来西亚 / default to Malaysia, where the partner broker is */
 export const DEFAULT_DIAL_ISO = 'MY'
-
-/** ISO 两字母码转国旗 emoji（区域指示符号）/ ISO alpha-2 to flag emoji */
-export function flagOf(iso: string): string {
-  return String.fromCodePoint(
-    ...iso.toUpperCase().split('').map((c) => 0x1f1e6 + c.charCodeAt(0) - 65),
-  )
-}

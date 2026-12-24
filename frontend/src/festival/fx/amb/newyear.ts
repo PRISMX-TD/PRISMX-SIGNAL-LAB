@@ -14,7 +14,7 @@ function rng(seed) {
 
 export function ambient(ctx) {
   var c = ctx.canvas, x = c.getContext('2d'), W = ctx.w, H = ctx.h, D = ctx.dpr;
-  var R = rng(1231), raf = 0, stopped = false, last = 0, acc = 0, t = 0;
+  var R = rng(1231), stopped = false, last = 0, acc = 0, t = 0;
   var mobile = W < 760;
   var band = ctx.mk(), bandH = 0;
   /* 小光点精灵 */
@@ -88,7 +88,6 @@ export function ambient(ctx) {
     var env = sat(a / 0.08) * Math.pow(1 - q, 1.7) * s.k;
     x.globalAlpha = 0.14 * env * (1 - sat(a / 0.6)) + 0.04 * env;
     var hs = s.r * 3.2; x.drawImage(halo, s.x - hs / 2, s.y - hs / 2, hs, hs);
-    var ex = 1 - Math.exp(-a * 2.6), droop = 6 * a * a;
     for (var i = 0; i < s.st.length; i++) {
       var p = s.st[i];
       for (var tr = 0; tr < 3; tr++) {

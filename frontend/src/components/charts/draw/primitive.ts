@@ -18,7 +18,7 @@ import { intrabarBars, subscribeIntrabar } from './intrabar'
 import { barSpacingSeconds } from '../chartConfig'
 import {
   type DrawEnv, type DrawLabels, type Px, anchorsOf, anchorsValid, renderDrawing, handlesOf, hitDrawing,
-  handleROf, tolOf,
+  handleROf,
 } from './tools'
 
 export interface DrawScene {
@@ -332,5 +332,3 @@ function paintLaser(ctx: CanvasRenderingContext2D, pts: { x: number; y: number; 
   }
   ctx.restore()
 }
-
-export const hitTolerance = tolOf

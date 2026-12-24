@@ -23,7 +23,7 @@
 // group chip again renames / deletes it. Keyboard: with focus in the list, ↑ / ↓ switch the
 // chart symbol. Ticks go through the same tick book as the classic list (watchTicks): each row
 // subscribes to its own symbol only, the panel never re-renders for a quote.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChartDayRef, Trend } from '../../../api/types'
 import { useGlobalQuotesPeek, useGlobalQuotesSubscribe, useLive } from '../../../store/live'
@@ -422,10 +422,9 @@ export default function ProWatchlist({ symbols, active, onSelect, digitsFor, quo
   )
 }
 
-function CheckItem({ label, on, onToggle, icon }: { label: string; on: boolean; onToggle: () => void; icon?: ReactNode }) {
+function CheckItem({ label, on, onToggle }: { label: string; on: boolean; onToggle: () => void }) {
   return (
     <button type="button" role="menuitemcheckbox" aria-checked={on} className={`pt-menu-item pt-check ${on ? 'on' : ''}`} onClick={onToggle}>
-      {icon}
       <span>{label}</span>
       <IcCheck size={16} />
     </button>

@@ -87,6 +87,3 @@ export function useTechNote(state: NoteState | null): string | null {
   const lang = (i18n.language || 'zh').slice(0, 2)
   return texts[lang] ?? texts.en ?? null
 }
-
-// 测试用 / for tests
-export function resetTechNotes() { notes.clear(); pending.clear() }

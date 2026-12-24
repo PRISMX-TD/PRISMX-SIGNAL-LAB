@@ -19,7 +19,6 @@ import PrizeTile from '../components/ar2b/PrizeTile'
 import Ic from '../components/dash2/Ic'
 import { wonDraws } from '../utils/luckyView'
 import { onRovingKeyDown } from '../utils/rovingTabs'
-import '../components/lucky/luckyPrizes.css'
 import { EMPTY } from '../utils/format'
 
 type Filter = 'all' | 'pending' | 'submitted' | 'done' | 'cancelled'

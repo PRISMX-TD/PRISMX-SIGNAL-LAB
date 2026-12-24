@@ -73,12 +73,6 @@ interface LiveContextValue {
   // a cancelled pending order removes one.
   applyReceipt: (order: Order, sltp?: SlTp) => void
   dropRow: (kind: 'position' | 'pending', row: { ticket?: number | null; login?: string | null }) => void
-  // 只重拉订单列表。平仓 / 改单 / 撤单之后用它，不用 refreshAll：那些动作只可能
-  // 改变订单行，持仓与挂单随 WS 推送更新，没必要为一次撤单打七个接口。
-  // Refetch just the order list. Used after close / modify / cancel instead of
-  // refreshAll: those actions can only change order rows, positions and pending
-  // orders ride the WS, and seven requests for one cancel is waste.
-  refreshOrders: () => Promise<void>
   // 是否已经拿到过一帧持仓（或确认了没有持仓）。之前首帧 POSITIONS 到达前持仓是
   // 空数组，页面据此显示「暂无持仓」——手上明明有单的用户会以为仓位没了。
   // Whether a positions frame has arrived (or "none" has been established).
@@ -560,16 +554,6 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const upsertOrder = useCallback((o: Order) => {
     markSeen(seenOrders.current, o.id)
     setOrders((prev) => upsertOrderList(prev, o))
-  }, [])
-
-  const refreshOrders = useCallback(async () => {
-    const startedAt = performance.now()
-    try {
-      const r = await orderApi.list()
-      setOrders((prev) => mergeOrderSnapshot(prev, r.orders, seenSince(seenOrders.current, startedAt)))
-    } catch {
-      /* 保留现有列表，回执仍会经 WS ORDER_UPDATE 到达 / keep the list; receipts still arrive over WS */
-    }
   }, [])
 
   // 挂载时不是管理员、之后才确认是（没有本地缓存的用户资料晚到）：补拉一次策略信号。
@@ -1122,11 +1106,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LiveContextValue>(
     () => ({
       signals, strategySignals, orders, trends, activeSymbols, accounts, accountLimit, brokerLock, loaded,
-      anyOnline, onlineAccounts, refreshAll, upsertOrder, applyReceipt, dropRow, refreshOrders, positionsLoaded, positionsUnavailable, wsConnected, wsDisconnected,
+      anyOnline, onlineAccounts, refreshAll, upsertOrder, applyReceipt, dropRow, positionsLoaded, positionsUnavailable, wsConnected, wsDisconnected,
       backendUnreachable, closedTradeTick, announcementTick, notificationTick, refreshNotifications,
     }),
     [signals, strategySignals, orders, trends, activeSymbols, accounts, accountLimit, brokerLock, loaded,
-     anyOnline, onlineAccounts, refreshAll, upsertOrder, applyReceipt, dropRow, refreshOrders, positionsLoaded, positionsUnavailable, wsConnected, wsDisconnected,
+     anyOnline, onlineAccounts, refreshAll, upsertOrder, applyReceipt, dropRow, positionsLoaded, positionsUnavailable, wsConnected, wsDisconnected,
      backendUnreachable, closedTradeTick, announcementTick, notificationTick, refreshNotifications]
   )
 
@@ -1175,7 +1159,7 @@ export function StaticLiveProvider({
     () => ({
       signals, strategySignals: [], orders: [], trends, activeSymbols, accounts: [], accountLimit: null,
       brokerLock: null, loaded: true, anyOnline: true, onlineAccounts: [], refreshAll: noopAsync,
-      upsertOrder: noop, applyReceipt: noop, dropRow: noop, refreshOrders: noopAsync, positionsLoaded: true, positionsUnavailable: false, wsConnected: true,
+      upsertOrder: noop, applyReceipt: noop, dropRow: noop, positionsLoaded: true, positionsUnavailable: false, wsConnected: true,
       wsDisconnected: false, backendUnreachable: false, closedTradeTick: 0, announcementTick: 0,
       notificationTick: 0, refreshNotifications: noop,
     }),

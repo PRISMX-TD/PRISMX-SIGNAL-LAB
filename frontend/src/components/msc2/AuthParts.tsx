@@ -317,7 +317,7 @@ export function AuthPhone({ id, value, onChange, bad, autoFocus, describedBy }: 
         value={value.national}
         aria-invalid={bad || undefined}
         aria-describedby={describedBy}
-        // 只留数字与常见分隔符；位数由后端按 E.164 判（同 PhoneField）/ digits and separators only; length is the backend's call
+        // 只留数字与常见分隔符；位数由后端按 E.164 判 / digits and separators only; length is the backend's call
         onChange={(e) => onChange({ ...value, national: e.target.value.replace(/[^\d\s\-()]/g, '') })}
       />
       {open && (

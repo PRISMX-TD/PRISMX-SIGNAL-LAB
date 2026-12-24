@@ -264,11 +264,10 @@ function AppMenu({ onLayout, onKeys }: { onLayout: (l: ProLayout) => void; onKey
   )
 }
 
-export function MenuItem({ icon, label, onClick, hint }: { icon: React.ReactNode; label: string; onClick: () => void; hint?: string }) {
+export function MenuItem({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
     <button type="button" role="menuitem" className="pt-menu-item" onClick={onClick}>
       <span>{label}</span>
-      {hint && <kbd>{hint}</kbd>}
       {icon}
     </button>
   )

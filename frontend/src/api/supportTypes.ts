@@ -243,14 +243,6 @@ export interface SupportMember {
   lastActiveAt: string | null
 }
 
-export interface SupportSettings {
-  support_comp_days_max: number
-  support_follow_up_days: number
-  support_outsourced_reveal_daily: number
-  support_alert_reveal_per_hour: number
-  support_alert_views_per_hour: number
-}
-
 export interface AssignBlocker {
   userId: string
   missing: boolean

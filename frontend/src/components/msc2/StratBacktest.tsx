@@ -1,12 +1,12 @@
 // 2.0 编辑器第 4 步「回测并启用」（样稿 .sg-panel 第四步 + .sg-res）：左边是回测设置（往回跑多久、能用的历史、
 // 每笔冒险、起始本金、资金方式、运行），右边是结果（收益、净值曲线、六个数、成本、前后两段、没结束的单、
-// 每一笔在图上哪里、逐单明细）。逻辑照搬 components/strategies/BacktestPanel.tsx（文件留着），只是把设置和结果
+// 每一笔在图上哪里、逐单明细）。逻辑照搬原来的回测面板（BacktestPanel.tsx 现在只剩 K 线图），只是把设置和结果
 // 拆成两块，状态放在 useBacktest 里由编辑器持有，好让两块分别摆在左右两栏。
 //
 // 2.0 editor step 4: backtest settings on the left (range, available history, risk per trade, capital, mode,
 // run) and results on the right (return, equity curve, six figures, costs, the two halves, unfinished trades,
-// where each trade sits on the chart, the trade list). Logic copied from components/strategies/BacktestPanel.tsx
-// (kept); settings and results are split, with the state in useBacktest held by the editor so the two can sit
+// where each trade sits on the chart, the trade list). Logic copied from the old backtest panel
+// (BacktestPanel.tsx now holds only the chart); settings and results are split, with the state in useBacktest held by the editor so the two can sit
 // in separate columns.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -121,8 +121,8 @@ export function BtSettings({ bt, symbol, interval }: { bt: Bt; symbol: string; i
           {DAY_CHOICES.map((d) => <button key={d} type="button" role="radio" aria-checked={bt.days === d} aria-pressed={bt.days === d} onClick={() => bt.setDays(d)}>{t('tr2.h.days', { n: d })}</button>)}
         </div>
       </div>
-      {/* 能用的历史：选的天数比实际多就变成琥珀色，数据断了 / 没在推变红（同 CoverageNotice）
-          Available history: amber when shorter than asked, red when empty or the feed is off (as CoverageNotice) */}
+      {/* 能用的历史：选的天数比实际多就变成琥珀色，数据断了 / 没在推变红
+          Available history: amber when shorter than asked, red when empty or the feed is off */}
       <div className={cls('dsh-cs-cov', (short || bad) && 'dsh-warn', bad && 'dsh-bad')} role={short || bad ? 'alert' : 'status'}>
         {bt.coverageLoading ? <p>{t('strategy.coverageLoading')}</p> : c ? (
           <>

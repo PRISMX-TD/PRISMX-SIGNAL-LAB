@@ -1,12 +1,12 @@
 // REST 客户端封装 / REST client wrapper
 import type { EconGroup, EconSettings, EconStatus } from './econTypes'
 import type { OpsStatus } from './types'
-import type { Signal, Order, OrderEntryType, CloseAllResult, User, MT5Account, Trend, PersonalWinRate, ClosedTrade, AdminUser, AdminPageStats, AdminNetQuality, AdminSystemStatus, AdminOverview, AdminPotentialCustomers, AdminTraderLevels, AdminTraderLevelUsers, AdminStrategyWinRate, AdminEmailGateSettings, AdminGuestPreview, AdminPricingSettings, AdminSocialSettings, AdminTrialSettings, AdminCandleSettings, AdminStrategySettings, AdminWinrateSettings, PlatformStrategy, TrialStatus, SimulateResult, UserRole, UserPlan, BrokerLock, AdminBrokerSettings, AutoManageSettings, Candle, SentimentRatio, Quote, StrategyPresets, UserStrategy, StrategyBacktestResult, StrategySignal, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategyCoverageResponse, StrategyPerformance, StrategySessionFilter, Ticket, TicketListItem, TicketCategory, TicketPriority, TicketStatus, InviteLink, InviteLinkCreate, InviteLinkPatch, InviteLinkListParams, PublicCompetitionPayload, CompetitionFunnel, CompetitionIntegrity, GamificationMe, GamificationWinRateSummary, ProfilePatch, ProfileOut, LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory, PublicProfile, GamificationSettings, GamificationSettingsPatch, CompetitionListGrouped, CompetitionDetail, CompetitionRegisterResult, CompetitionAdminRow, CompetitionCreate, CompetitionPatch, ParticipantAdminRow, ParticipantAdminPage, ParticipantPatch, ParticipantQuery, CompetitionSettleResult, AgentLink, AgentLinkUser, AgentLinkUsers, AgentOverview, AgentPlanChange, SocialLinks, StatsRangeQuery, GeoScope, AdminGeoDistribution, AdminUserIp, AdminIpUser } from './types'
+import type { Signal, Order, OrderEntryType, CloseAllResult, User, MT5Account, Trend, PersonalWinRate, ClosedTrade, AdminUser, AdminPageStats, AdminNetQuality, AdminSystemStatus, AdminOverview, AdminPotentialCustomers, AdminTraderLevels, AdminTraderLevelUsers, AdminStrategyWinRate, AdminEmailGateSettings, AdminGuestPreview, AdminPricingSettings, AdminSocialSettings, AdminTrialSettings, AdminCandleSettings, AdminStrategySettings, AdminWinrateSettings, PlatformStrategy, TrialStatus, SimulateResult, UserRole, UserPlan, BrokerLock, AdminBrokerSettings, AutoManageSettings, Candle, SentimentRatio, Quote, StrategyPresets, UserStrategy, StrategyBacktestResult, StrategySignal, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategyCoverageResponse, StrategyPerformance, StrategySessionFilter, Ticket, TicketListItem, TicketCategory, TicketPriority, TicketStatus, InviteLink, InviteLinkCreate, InviteLinkPatch, InviteLinkListParams, PublicCompetitionPayload, CompetitionFunnel, CompetitionIntegrity, GamificationMe, ProfilePatch, ProfileOut, LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory, PublicProfile, GamificationSettings, GamificationSettingsPatch, CompetitionListGrouped, CompetitionDetail, CompetitionRegisterResult, CompetitionAdminRow, CompetitionCreate, CompetitionPatch, ParticipantAdminRow, ParticipantAdminPage, ParticipantPatch, ParticipantQuery, CompetitionSettleResult, AgentLink, AgentLinkUser, AgentOverview, AgentPlanChange, SocialLinks, StatsRangeQuery, GeoScope, AdminGeoDistribution, AdminUserIp, AdminIpUser } from './types'
 import type { PendingCompetition } from './types'
 import type { MarketStatus } from './types'
 import type { ManualStrategy, ManualStrategyList } from './types'
-import type { FundBias, FundamentalsData } from './types'
-import type { ChartAlert, ChartAlertIn, ChartAlertLogItem, ChartDrawingSymbol, ChartDrawingsOut, ChartDrawingsSaved } from './types'
+import type { FundamentalsData } from './types'
+import type { ChartAlert, ChartAlertIn, ChartAlertLogItem, ChartDrawingsOut, ChartDrawingsSaved } from './types'
 import type { ChartBatchOut, ChartDayRef, ChartLayout, ChartRangeOut, ChartSessions, ChartSymbolSpec } from './types'
 import type { LuckyAdminDraw, LuckyBatch, LuckyDraw, LuckyFulfillment, LuckyIssueBody, LuckyIssueResult, LuckyIssueRow, LuckyMode, LuckyPrizeInput, LuckyRankSource, LuckyRoundAdmin, LuckyRoundCreate, LuckyRoundDeleted, LuckyRoundDetail, LuckyRoundPatch, LuckySpinResult, LuckyState } from './luckyTypes'
 import type { Announcement, AnnouncementInput, AnnouncementList, AnnouncementPopup, NotificationFeed } from './types'
@@ -16,7 +16,7 @@ import type { ActivityDetail, ActivityPage, ActivityQuery } from './types'
 import type { AdminAgentTree, AgentTeam, AgentTreeUser, AgentTreeUsers } from './types'
 import type { PersonaAlert, PersonaAnnual, PersonaBoard, PersonaClient, PersonaOverview, PersonaReport } from './personaTypes'
 import type { AdminUserOverview } from './supportTypes'
-import type { AdminFollowUpRecord, AssignBlocker, AssignInput, FollowUp, FollowUpChannel, FollowUpGoal, FollowUpNote, FollowUpStaffStatus, SupportCard, SupportConversion, SupportCustomer, SupportMe, SupportMember, SupportRequest, SupportSettings, SupportProgress, SupportStatsRow, SupportTemplate, SupportTier } from './supportTypes'
+import type { AdminFollowUpRecord, AssignBlocker, AssignInput, FollowUp, FollowUpChannel, FollowUpGoal, FollowUpNote, FollowUpStaffStatus, SupportCard, SupportConversion, SupportCustomer, SupportMe, SupportMember, SupportRequest, SupportProgress, SupportStatsRow, SupportTemplate, SupportTier } from './supportTypes'
 import type { ConditionPayload, UsageCatalog } from '../components/strategies/conditionTypes'
 import { readJson, readStorage, removeStorage, writeJson, writeStorage } from '../utils/safeStorage'
 import { recordServerTime } from '../utils/serverClock'
@@ -834,7 +834,6 @@ export const chartApi = {
       method: 'PUT',
       body: JSON.stringify({ symbol, drawings }),
     }),
-  drawingSymbols: () => request<{ symbols: ChartDrawingSymbol[] }>('/chart/drawings/symbols'),
   // 图表警报（后端 rev 56）。每次写入后端推 WS CHART_ALERTS_UPDATE；触发时推 CHART_ALERT_FIRED。
   // Chart alerts (backend rev 56). Writes push WS CHART_ALERTS_UPDATE; a fire pushes CHART_ALERT_FIRED.
   listAlerts: () => request<{ alerts: ChartAlert[] }>('/chart/alerts'),
@@ -1446,12 +1445,6 @@ export const notificationApi = {
 // tasks, badges, win rate in one call
 export const gamificationApi = {
   me: () => request<GamificationMe>('/gamification/me'),
-  // 仪表盘胜率卡的轻量并行端点（设计 §2.4/§7）：独立于 me()，服务端 60 秒
-  // 缓存——可以放心跟随现有 45 秒胜率轮询一起拉，不会每次都触发整仓重算。
-  // Lightweight, parallel endpoint for the dashboard win-rate card (§2.4/§7):
-  // separate from me(), 60s server-side cached — safe to poll alongside the
-  // existing 45s win-rate cadence without re-triggering a full recompute.
-  winrateSummary: () => request<GamificationWinRateSummary>('/gamification/winrate-summary'),
   // 分享卡收益率：与收益榜同一口径（期初本金 + 出入金，不含已实现盈亏）。returnPct 为 null = 没有基线或本金低于入榜门槛。
   // Share-card returns on the return board's definition; returnPct null = no baseline or capital under the floor.
   shareMonth: (login: string, month: string) =>
@@ -1658,8 +1651,6 @@ export const adminApi = {
   // 手动补录 / 清除公布值（actual 为 null 是清除）/ enter or clear an actual (null clears)
   econSetActual: (releaseId: string, measure: string, actual: string | null) =>
     request<EconGroup>('/admin/econ/actual', { method: 'POST', body: JSON.stringify({ releaseId, measure, actual }) }),
-  econRegenerate: (groupKey: string) =>
-    request<EconGroup>('/admin/econ/previews/regenerate', { method: 'POST', body: JSON.stringify({ groupKey }) }),
   // 群发邮件。「发送」只把名单入队就返回，真正发信在后台循环里，进度靠 listEmails 轮询。
   // Broadcasts: sending only enqueues; the background loop delivers, poll listEmails for progress.
   emailStatus: () => request<EmailStatus>('/admin/emails/status'),
@@ -2286,7 +2277,6 @@ export const econApi = {
 // Fundamentals: open to every signed-in user from 2.0 (no admin publish switch any more); see backend routers/fundamentals.py.
 export const fundamentalsApi = {
   get: () => request<FundamentalsData>('/fundamentals'),
-  history: (days = 60) => request<{ days: Record<string, Record<string, [number | null, FundBias]>> }>(`/fundamentals/history?days=${days}`),
   refresh: () => request<FundamentalsData>('/admin/fundamentals/refresh', { method: 'POST' }),
 }
 
@@ -2422,14 +2412,6 @@ export const pushApi = {
 // Non-agents get an empty list; links that aren't mine answer 404.
 export const agentApi = {
   links: () => request<{ links: AgentLink[] }>('/agent/links'),
-  linkUsers: (id: string, params: { limit?: number; offset?: number; q?: string } = {}) => {
-    const qs = new URLSearchParams()
-    if (params.limit) qs.set('limit', String(params.limit))
-    if (params.offset) qs.set('offset', String(params.offset))
-    if (params.q) qs.set('q', params.q)
-    const q = qs.toString()
-    return request<AgentLinkUsers>(`/agent/links/${encodeURIComponent(id)}/users${q ? `?${q}` : ''}`)
-  },
   // 看板与名单分开取：换时间范围只重拉看板，翻页只重拉名单。
   // Separate calls so a range change refetches only the chart and paging only the list.
   overview: (id: string, range: StatsRangeQuery) =>
@@ -2593,9 +2575,6 @@ export const adminSupportApi = {
       method: 'PATCH',
       body: JSON.stringify(patch),
     }),
-  settings: () => request<SupportSettings>('/admin/support/settings'),
-  saveSettings: (patch: Partial<SupportSettings>) =>
-    request<SupportSettings>('/admin/support/settings', { method: 'PUT', body: JSON.stringify(patch) }),
   checkAssign: (userIds: string[]) => post<{ items: AssignBlocker[] }>('/admin/support/follow-ups/check', { userIds }),
   assign: (input: AssignInput) =>
     post<{ created: FollowUp[]; skipped: { userId: string; reason: string }[] }>('/admin/support/follow-ups', input),

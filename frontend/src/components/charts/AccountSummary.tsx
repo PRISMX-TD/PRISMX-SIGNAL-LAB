@@ -24,8 +24,6 @@ import { EMPTY } from '../../utils/format'
 interface Props {
   account: MT5Account | null
   className?: string
-  // 2.0 经典版：贴在下单栏底的账户条，点抬头可收起（样稿 .tk-acct）/ the 2.0 classic account bar, collapsible
-  v2?: boolean
 }
 
 function money(v: number | null | undefined): string {
@@ -79,69 +77,27 @@ function useAccountFigures(account: MT5Account | null) {
   return { balance, floating, equity }
 }
 
-export default function AccountSummary({ account, className = '', v2 = false }: Props) {
+export default function AccountSummary({ account, className = '' }: Props) {
   const { t } = useTranslation()
-  const ccy = account?.accountCurrency || 'USD'
   const { balance, floating, equity } = useAccountFigures(account)
 
   const [open, setOpenState] = useState(() => readStorage('charts.v2.acct') !== '0')
   const setOpen = (v: boolean) => { setOpenState(v); writeStorage('charts.v2.acct', v ? '1' : '0') }
-  if (v2) {
-    if (!account) return <div className={`dsh-ta ${className}`}><p className="dsh-ta-empty">{t('charts.account.empty')}</p></div>
-    const meta = [account.online ? t('charts.account.onlineK') : t('charts.account.offlineK'), account.server || account.company || '', account.leverage ? `1:${account.leverage}` : ''].filter(Boolean).join(' · ')
-    return (
-      <div className={`dsh-ta ${className}`}>
-        <button type="button" className="dsh-ta-h" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <b className="num">#{account.login}</b>
-          <small className={account.online ? 'ok' : ''}>{meta}</small>
-          <Ic n="chevd" />
-        </button>
-        {open && (
-          <dl className="dsh-ta-dl">
-            <div><dt>{t('charts.account.balance')}</dt><dd className="num">{money(balance)}</dd></div>
-            <div><dt>{t('charts.account.equity')}</dt><dd className="num">{money(equity)}</dd></div>
-            <div><dt>{t('charts.account.floating')}</dt><dd className={`num ${floating == null ? '' : floating >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{floating == null ? EMPTY : `${floating >= 0 ? '+' : '−'}${money(Math.abs(floating))}`}</dd></div>
-          </dl>
-        )}
-      </div>
-    )
-  }
+  if (!account) return <div className={`dsh-ta ${className}`}><p className="dsh-ta-empty">{t('charts.account.empty')}</p></div>
+  const meta = [account.online ? t('charts.account.onlineK') : t('charts.account.offlineK'), account.server || account.company || '', account.leverage ? `1:${account.leverage}` : ''].filter(Boolean).join(' · ')
   return (
-    <div className={`term-ac ${className}`}>
-      <div className="term-ph">
-        <h3>{t('charts.account.title')}</h3>
-        <span>{account ? `#${account.login}` : t('charts.account.disconnected')}</span>
-      </div>
-      {!account ? (
-        <p className="term-ac-empty">{t('charts.account.empty')}</p>
-      ) : (
-        <>
-          <div className="term-acg">
-            <div>
-              <div className="k">{t('charts.account.balance')}</div>
-              <div className="v">{money(balance)}<small>{ccy}</small></div>
-            </div>
-            <div>
-              <div className="k">{t('charts.account.equity')}</div>
-              <div className="v">{money(equity)}<small>{ccy}</small></div>
-            </div>
-            <div>
-              <div className="k">{t('charts.account.floating')}</div>
-              <div className={`v ${floating == null ? '' : floating >= 0 ? 'up' : 'down'}`}>
-                {floating == null ? EMPTY : `${floating >= 0 ? '+' : ''}${money(floating)}`}
-              </div>
-            </div>
-            <div>
-              <div className="k">{t('charts.account.leverageK')}</div>
-              <div className="v">{account.leverage ? `1:${account.leverage}` : EMPTY}</div>
-            </div>
-          </div>
-          <div className="term-acm">
-            <span className={account.online ? 'ok' : ''}>
-              {account.online ? t('charts.account.onlineK') : t('charts.account.offlineK')} · {account.server || account.company || ''}
-            </span>
-          </div>
-        </>
+    <div className={`dsh-ta ${className}`}>
+      <button type="button" className="dsh-ta-h" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <b className="num">#{account.login}</b>
+        <small className={account.online ? 'ok' : ''}>{meta}</small>
+        <Ic n="chevd" />
+      </button>
+      {open && (
+        <dl className="dsh-ta-dl">
+          <div><dt>{t('charts.account.balance')}</dt><dd className="num">{money(balance)}</dd></div>
+          <div><dt>{t('charts.account.equity')}</dt><dd className="num">{money(equity)}</dd></div>
+          <div><dt>{t('charts.account.floating')}</dt><dd className={`num ${floating == null ? '' : floating >= 0 ? 'dsh-is-up' : 'dsh-is-down'}`}>{floating == null ? EMPTY : `${floating >= 0 ? '+' : '−'}${money(Math.abs(floating))}`}</dd></div>
+        </dl>
       )}
     </div>
   )

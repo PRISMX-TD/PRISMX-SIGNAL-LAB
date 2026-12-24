@@ -176,8 +176,8 @@ export function closes(bars: Candle[]): number[] {
 }
 
 // ───────── 2026-09-08 指标库扩充 / indicator library expansion ─────────
-// 下面这些都吃完整 K 线（要用到高低价 / 成交量），返回与输入等长、预热期为 null 的数组。
-// These take full candles (they need highs/lows/volume) and return same-length
+// 下面这些都吃完整 K 线（要用到高低价），返回与输入等长、预热期为 null 的数组。
+// These take full candles (they need highs/lows) and return same-length
 // arrays with null over the warm-up head, like everything above.
 
 // 真实波幅（Wilder 平滑）/ Average True Range with Wilder smoothing
@@ -309,30 +309,6 @@ export function parabolicSar(bars: Candle[], step = 0.02, max = 0.2): (number | 
   return out
 }
 
-// 成交量加权均价，按自然日（UTC+8，与图表坐标轴同一时区）重置锚点。
-// VWAP anchored to the natural day (UTC+8, same zone as the chart axis).
-export function vwap(bars: Candle[]): (number | null)[] {
-  const out: (number | null)[] = new Array(bars.length).fill(null)
-  const TZ = DAY_TZ_OFFSET_SEC
-  let day = -1
-  let pv = 0
-  let vol = 0
-  for (let i = 0; i < bars.length; i++) {
-    const b = bars[i]
-    const d = Math.floor((b.t + TZ) / 86400)
-    if (d !== day) {
-      day = d
-      pv = 0
-      vol = 0
-    }
-    const tp = (b.h + b.l + b.c) / 3
-    pv += tp * b.v
-    vol += b.v
-    out[i] = vol > 0 ? pv / vol : null
-  }
-  return out
-}
-
 export interface KdjResult {
   k: (number | null)[]
   d: (number | null)[]
@@ -363,50 +339,6 @@ export function kdj(bars: Candle[], period = 9, kSmooth = 3, dSmooth = 3): KdjRe
     j[i] = 3 * kPrev - 2 * dPrev
   }
   return { k, d, j }
-}
-
-// 顺势指标 CCI = (TP − SMA(TP)) / (0.015 × 平均绝对偏差)
-// Commodity Channel Index = (TP − SMA(TP)) / (0.015 × mean absolute deviation)
-export function cci(bars: Candle[], period = 20): (number | null)[] {
-  const tp = bars.map((b) => (b.h + b.l + b.c) / 3)
-  const mean = sma(tp, period)
-  return tp.map((v, i) => {
-    const m = mean[i]
-    if (m == null) return null
-    let dev = 0
-    for (let x = i - period + 1; x <= i; x++) dev += Math.abs(tp[x] - m)
-    dev /= period
-    return dev === 0 ? 0 : (v - m) / (0.015 * dev)
-  })
-}
-
-// 威廉指标 %R = (Hn − C) / (Hn − Ln) × −100，范围 −100 到 0
-// Williams %R = (Hn − C) / (Hn − Ln) × −100, ranging −100 to 0
-export function williamsR(bars: Candle[], period = 14): (number | null)[] {
-  return bars.map((b, i) => {
-    if (i < period - 1) return null
-    let hi = -Infinity
-    let lo = Infinity
-    for (let x = i - period + 1; x <= i; x++) {
-      if (bars[x].h > hi) hi = bars[x].h
-      if (bars[x].l < lo) lo = bars[x].l
-    }
-    return hi === lo ? -50 : ((hi - b.c) / (hi - lo)) * -100
-  })
-}
-
-// 能量潮：收涨累加成交量，收跌累减 / On-Balance Volume
-export function obv(bars: Candle[]): (number | null)[] {
-  const out: (number | null)[] = new Array(bars.length).fill(null)
-  let acc = 0
-  for (let i = 0; i < bars.length; i++) {
-    if (i > 0) {
-      if (bars[i].c > bars[i - 1].c) acc += bars[i].v
-      else if (bars[i].c < bars[i - 1].c) acc -= bars[i].v
-    }
-    out[i] = acc
-  }
-  return out
 }
 
 // 通达信 XMA：以当根为中心、前后各 floor(n/2) 根的算术平均，两端不够时按可用根数

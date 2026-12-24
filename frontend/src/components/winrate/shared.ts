@@ -35,11 +35,6 @@ export const GREEN_FROM_PCT = 51
 // they disagree at the cuts.
 export const PCT_DIGITS = 1
 
-// 方向色刻意不用胜负色：做多/做空是身份分类不是好坏，用绿红会读成"做多=好"。
-// Direction colours avoid the win/loss palette: long and short are identities,
-// not outcomes, and green/red would read as "long = good".
-export const SIDE_COLORS: Record<string, string> = { BUY: '#60a5fa', SELL: '#f0abfc' }
-
 // waiting / broken：有信号但一笔都还没判定——全部在等结果，或全部追踪中断。
 // 它们不是「只有 0 笔」：那会把"还没出结果"和"样本太少"混成一个意思。
 // waiting / broken: signals exist but none has resolved yet — all still open, or
@@ -56,10 +51,6 @@ export interface RateLike {
   pending?: number
   stale?: number
 }
-
-/** 三种"有百分比可看"的判定 / the three verdicts that come with a percentage */
-export const isRated = (k: VerdictKind): boolean =>
-  k === 'strong' || k === 'mid' || k === 'weak'
 
 /** 全页唯一的判定规则，三档：**51% 及以上绿、40–50% 橙、40% 以下红**。
  *
@@ -188,16 +179,6 @@ export const VERDICT_COLOR: Record<VerdictKind, string> = {
   waiting: 'var(--text-3)',
   broken: 'var(--text-3)',
   none: 'var(--text-3)',
-}
-
-export const VERDICT_BG: Record<VerdictKind, string> = {
-  strong: 'var(--up-bg)',
-  mid: 'var(--mid-bg)',
-  weak: 'var(--down-bg)',
-  thin: 'rgba(255,255,255,0.04)',
-  waiting: 'rgba(255,255,255,0.04)',
-  broken: 'rgba(255,255,255,0.04)',
-  none: 'transparent',
 }
 
 export const fmtPct = (v: number, digits = PCT_DIGITS): string => `${(v * 100).toFixed(digits)}%`

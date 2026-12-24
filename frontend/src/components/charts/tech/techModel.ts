@@ -13,7 +13,6 @@ export type Band = 0 | 1 | 2 | 3 | 4
 export const TECH_TFS = ['5', '15', '30', '60', '240', 'D', 'W'] as const
 // 卡片上可选的周期；chart = 跟随图表 / card choices; chart = follow the chart
 export const CARD_TFS = ['chart', '15', '60', '240', 'D'] as const
-export type CardTf = typeof CARD_TFS[number]
 export const BAND_KEYS = ['strongSell', 'sell', 'neutral', 'buy', 'strongBuy'] as const
 
 // 只算最近这么多根：200 均线预热足够，又不至于每 30 秒把几千根重算一遍

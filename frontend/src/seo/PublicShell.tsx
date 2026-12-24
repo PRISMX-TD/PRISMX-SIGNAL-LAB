@@ -4,11 +4,10 @@
 // ② SPA 内部导航时同步 title/description/canonical：预渲染的 head 只对首次
 //    加载生效，从首页点到 /faq 时 head 还停在首页那套，这里补上。
 import { useEffect, type ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { isAppLang, syncLanguage } from '../i18n'
 import { readStorage } from '../utils/safeStorage'
-import { langFromPath, pageById, ORIGIN, type PageId, type PublicLang } from './meta'
+import { pageById, ORIGIN, type PageId, type PublicLang } from './meta'
 import { PublicFrame } from '../components/msc2/PubChrome'
 
 export default function PublicShell({ lang, page, children }: { lang: PublicLang; page: PageId; children: ReactNode }) {
@@ -48,10 +47,4 @@ export default function PublicShell({ lang, page, children }: { lang: PublicLang
   // skips this component and wraps with the same PublicFrame in entry-server.
   if (page === 'home') return <>{children}</>
   return <PublicFrame authed={isAuthed}>{children}</PublicFrame>
-}
-
-// 当前公开页的语言（从 URL 推导）。放这里而不是 meta.ts：要用 react-router 的 hook。
-export function usePublicLang(): PublicLang {
-  const { pathname } = useLocation()
-  return langFromPath(pathname) ?? 'zh'
 }

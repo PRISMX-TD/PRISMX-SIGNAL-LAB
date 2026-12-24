@@ -18,7 +18,6 @@ type SaleInfo = { percent: number; badge: string; end_at: string; monthly: numbe
 type PaymentState =
   | { step: "select" }
   | { step: "pay"; paymentId: string; payAddress: string; payAmount: number; payCurrency: string; amountUsd: number; plan: string; validUntil: string | null }
-  | { step: "processing" }
   | { step: "done" }
   // partialAmount：过期/失败时若已收到部分金额（>0），一并带出来在错误页
   // 提示用户"钱到了一部分"，而不是让人以为已转的钱凭空消失。

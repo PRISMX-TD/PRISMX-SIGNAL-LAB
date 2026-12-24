@@ -227,7 +227,6 @@ export function pointsNeeded(t: DrawType): number {
 // Anchored text is stored in screen space (t / p are 0..1 fractions of the pane) and ignores pan / zoom
 export const isScreenAnchored = (t: DrawType): boolean => t === 'anchoredText'
 
-export const DRAW_TYPES = Object.keys(TOOL_META) as DrawType[]
 export const isDrawType = (s: unknown): s is DrawType => typeof s === 'string' && s in TOOL_META
 
 // 工具分组（左侧竖轨每组一个按钮，弹出组内工具；记住每组上次用的）。secs = 组内小标题从哪个工具开始。
@@ -268,7 +267,6 @@ export const TOOL_GROUPS: ToolGroup[] = [
     tools: ['text', 'anchoredText', 'note', 'priceNote', 'pin', 'callout', 'comment', 'priceLabel', 'signpost', 'flag', 'emoji', 'table', 'image'],
   },
 ]
-export const ALL_TOOLS: Tool[] = TOOL_GROUPS.flatMap((g) => g.tools)
 
 // Alt+字母（按 e.code 认键）。避开图表快捷键 Alt+R / G / L / P / I。
 // Alt+letter (matched on e.code), avoiding the chart's Alt+R / G / L / P / I.

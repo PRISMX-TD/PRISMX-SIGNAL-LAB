@@ -1,5 +1,5 @@
 // 信号面板专用 Hook / hooks used by the signals panel
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { orderApi } from '../../api/client'
 import { localizeApiError } from '../../api/utils'
@@ -13,7 +13,6 @@ import {
   type FocusEntry,
   type FocusState,
 } from './SignalView'
-import { APP_BACKGROUND_EVENT, APP_FOREGROUND_EVENT, isAppHidden } from '../../utils/appVisibility'
 import { EMPTY } from '../../utils/format'
 
 // ---------- 下单 + 回执提示 / order placement + receipt toasts ----------
@@ -311,82 +310,6 @@ export function useBucketedNow(bucketMs: number): number {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- floor derives from bucketMs
   }, [bucketMs])
   return now
-}
-
-// ---------- 全局共享秒级时钟 / global shared per-second clock ----------
-// 单一定时器 + 订阅：只让订阅的叶子节点（如倒计时）重渲染，而不是整个列表；
-// 无订阅者时自动停表，避免空转。
-// 页面或 App 在后台时也停表（isAppHidden：document.hidden 或 App 壳的
-// apppack:background）。看不见的倒计时以前每秒照样唤醒 JS、让 React 重渲染；App 锁屏
-// 时 WebView 不暂停定时器，白白耗电。回到前台立刻补走一格再重新起表，数字不会停在
-// 离开的那一秒。第一个订阅者到来时先把时间刷新：停表期间 clockNow 没在走，不刷新的话
-// 刚挂上的倒计时会先显示离开那一刻的时间，一秒后才跳对。
-// One interval + subscribers: only subscribed leaves (e.g. countdowns) re-render,
-// not the whole list; the timer stops when nobody is listening.
-// It also stops while the page or app is in the background (isAppHidden: document.hidden
-// or the App shell's apppack:background). Invisible countdowns used to wake JS and
-// re-render every second, and a locked phone's WebView doesn't pause timers. Back in the
-// foreground it ticks at once and restarts, so the digits never sit on the second you left.
-// The first subscriber refreshes the time: clockNow is frozen while stopped, and without
-// the refresh a freshly mounted countdown would show the moment you left for a second
-// before jumping to the right value.
-let clockNow = Date.now()
-const clockSubs = new Set<() => void>()
-let clockTimer: number | undefined
-
-function tickClock() {
-  clockNow = Date.now()
-  clockSubs.forEach((fn) => fn())
-}
-
-function startClock() {
-  if (clockTimer == null) clockTimer = window.setInterval(tickClock, 1000)
-}
-
-function stopClock() {
-  if (clockTimer != null) {
-    window.clearInterval(clockTimer)
-    clockTimer = undefined
-  }
-}
-
-// 前后台切换时调用：后台停表；回到前台且还有订阅者时，先补走一格再起表。
-// Called on every foreground / background change: stop in the background; back in front
-// with subscribers, tick once immediately and restart.
-function syncClockVisibility() {
-  if (isAppHidden()) {
-    stopClock()
-  } else if (clockSubs.size > 0 && clockTimer == null) {
-    tickClock()
-    startClock()
-  }
-}
-
-function subscribeClock(cb: () => void): () => void {
-  if (clockSubs.size === 0) {
-    document.addEventListener('visibilitychange', syncClockVisibility)
-    window.addEventListener(APP_BACKGROUND_EVENT, syncClockVisibility)
-    window.addEventListener(APP_FOREGROUND_EVENT, syncClockVisibility)
-    clockNow = Date.now()
-  }
-  clockSubs.add(cb)
-  if (!isAppHidden()) startClock()
-  return () => {
-    clockSubs.delete(cb)
-    if (clockSubs.size === 0) {
-      stopClock()
-      document.removeEventListener('visibilitychange', syncClockVisibility)
-      window.removeEventListener(APP_BACKGROUND_EVENT, syncClockVisibility)
-      window.removeEventListener(APP_FOREGROUND_EVENT, syncClockVisibility)
-    }
-  }
-}
-
-// 订阅共享时钟：组件每秒拿到最新时间戳，但不会牵动父组件重渲染。
-// Subscribe to the shared clock: the component gets a fresh timestamp each
-// second without dragging its parent into a re-render.
-export function useClock(): number {
-  return useSyncExternalStore(subscribeClock, () => clockNow, () => clockNow)
 }
 
 // 跟踪新到达的信号 id，用于短暂高亮 / track freshly arrived signal ids for a brief highlight

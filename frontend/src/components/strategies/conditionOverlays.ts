@@ -148,12 +148,3 @@ export function deriveOverlays(conditions: StrategyCondition[]): DerivedOverlay[
   }
   return out
 }
-
-// 叠加线的配色。与蜡烛的涨绿跌红、交易标记的绿/红/琥珀刻意错开：指标线撞上这三
-// 种颜色会让人把它读成盈亏信息。
-// Overlay colors, deliberately clear of the candles' green/red and the trade
-// markers' green/red/amber: an indicator line in those colors reads as P&L
-// information.
-export const OVERLAY_COLORS = ['#38bdf8', 'var(--purple-hi)', '#22d3ee', '#f472b6', '#facc15', '#94a3b8']
-
-export const overlayColor = (index: number) => OVERLAY_COLORS[index % OVERLAY_COLORS.length]

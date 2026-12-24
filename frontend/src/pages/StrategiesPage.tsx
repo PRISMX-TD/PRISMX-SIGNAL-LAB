@@ -779,7 +779,6 @@ export default function StrategiesPage() {
           }
           presets={presets}
           symbols={activeSymbols}
-          catalog={catalog}
           loading={presets == null && presetError == null}
           error={presetError}
           onStart={startFromPreset}

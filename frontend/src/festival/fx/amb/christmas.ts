@@ -8,7 +8,7 @@ function mix(a, b, t) { return a + (b - a) * t; }
 function rnd(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 export function ambient(ctx) {
-  var c = ctx.canvas, x2 = c.getContext('2d'), W, H, RS, raf = 0, last = 0, t = 0, acc = 0;
+  var c = ctx.canvas, x2 = c.getContext('2d'), W, H, RS, last = 0, t = 0, acc = 0;
   var flakes = [], glow = null, spr = {};
   function sprite(r, kind, col) {
     var s = ctx.mk(), d = Math.ceil(r * 2 + 4); s.width = s.height = d;

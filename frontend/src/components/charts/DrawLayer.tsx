@@ -47,24 +47,17 @@ export interface DrawLayerHandle {
   tool: Tool
   setTool: (t: Tool) => void
   color: string
-  setColor: (c: string) => void
-  selectedId: string | null
-  selectedCount: number
   drawCount: number
   lockedCount: number
   stayInDraw: boolean
   setStayInDraw: (s: boolean) => void
   visible: boolean
   setVisible: (v: boolean) => void
-  deleteSelected: () => void
   // now = true：不弹确认直接清（调用方自己已确认过）/ now = true skips the confirm (the caller already asked)
   clearAll: (now?: boolean) => void
   applyColor: (c: string) => void
-  toggleLock: () => void
   lockAll: () => void
   unlockAll: () => void
-  undo: () => void
-  redo: () => void
   // 磁吸：画线时把点吸到 K 线的开高低收上（weak = 靠近才吸，strong = 总是吸）
   // Magnet: snap points to the bar's OHLC while drawing (weak = when close, strong = always)
   magnet: MagnetMode
@@ -502,11 +495,11 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
   const lockedCount = drawings.filter((d) => d.locked).length
   const toggleTree = useCallback(() => setTreeOpen((v) => !v), [])
   useImperativeHandle(ref, () => ({
-    tool, setTool, color, setColor, selectedId: sel[0] ?? null, selectedCount: sel.length,
+    tool, setTool, color,
     drawCount: drawings.length, lockedCount, stayInDraw, setStayInDraw, visible, setVisible, getDrawings: () => drawingsRef.current,
-    deleteSelected, clearAll, applyColor, toggleLock, lockAll, unlockAll, undo, redo, magnet, setMagnet,
+    clearAll, applyColor, lockAll, unlockAll, magnet, setMagnet,
     favorites, toggleFavorite, treeOpen, toggleTree,
-  }), [tool, setTool, color, sel, drawings.length, lockedCount, stayInDraw, visible, deleteSelected, clearAll, applyColor, toggleLock, lockAll, unlockAll, undo, redo, magnet, setMagnet, favorites, toggleFavorite, treeOpen, toggleTree])
+  }), [tool, setTool, color, sel, drawings.length, lockedCount, stayInDraw, visible, clearAll, applyColor, lockAll, unlockAll, magnet, setMagnet, favorites, toggleFavorite, treeOpen, toggleTree])
   const onStateChangeRef = useRef(onStateChange)
   onStateChangeRef.current = onStateChange
   useEffect(() => { onStateChangeRef.current?.() }, [tool, color, sel, drawings.length, lockedCount, stayInDraw, visible, magnet, favorites, treeOpen])

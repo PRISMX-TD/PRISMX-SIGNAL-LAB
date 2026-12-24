@@ -109,8 +109,3 @@ export function syncDrawingAlerts(symbol: string, drawings: Drawing[]): void {
   }
   if (orphans.length) void deleteAlerts(orphans).catch(() => {})
 }
-
-export function resetAlertStoreForTests() {
-  snap = { alerts: [], loaded: false }
-  inflight = null
-}

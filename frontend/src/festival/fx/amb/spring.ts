@@ -76,7 +76,7 @@ export function ambient(ctx) {
     for (var j = 0; j < nM; j++) motes.push({ x: R() * W, y: R() * H, r: mix(0.5, 1.5, R()), v: mix(2, 7, R()), ph: R() * 6.28, a: mix(0.12, 0.42, R()), dr: mix(-3, 3, R()) });
   }
   build();
-  var t = 0, last = 0, acc = 0, raf = 0, stopped = false;
+  var t = 0, last = 0, acc = 0, stopped = false;
   function frame(dt) {
     t += dt;
     c.setTransform(D, 0, 0, D, 0, 0);

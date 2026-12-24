@@ -48,10 +48,10 @@ export function Sentence({ parts }: { parts: Part[] }) {
   )
 }
 
-export function ChipList({ chips, className = '' }: { chips: Chip[]; className?: string }) {
+export function ChipList({ chips }: { chips: Chip[] }) {
   if (!chips.length) return null
   return (
-    <span className={`inline-flex flex-wrap gap-1 align-middle ${className}`}>
+    <span className="inline-flex flex-wrap gap-1 align-middle">
       {chips.map((c) => (
         <span key={c.key} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium ${CHIP_CLS[c.tone]}`}>
           {c.label}

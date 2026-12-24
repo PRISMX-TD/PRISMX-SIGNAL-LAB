@@ -1,11 +1,11 @@
-// 品种分类标签 + 自选：仪表盘「实时行情报价」和图表页左栏共用。
+// 品种分类标签 + 自选：图表页左栏用；仪表盘用其中的自选。
 // 自选存在云端偏好（prefs 命名空间 markets.favorites），网页和 App 登录同一账号
 // 自动同步；未登录（访客预览）不显示自选标签和星标。各处当前选中的标签也存在
 // 偏好里（tabKey 区分两处），下次打开还停在原来那个。
 // 分类标签只列出当前确实有品种的分类——EA 没推指数时就不出「指数」这个空标签。
 //
-// Category tabs + favorites, shared by the dashboard quotes card and the charts
-// watchlist. Favorites live in the cloud prefs (markets.favorites), so web and app
+// Category tabs + favorites: used by the charts watchlist; the dashboard uses the
+// favorites. Favorites live in the cloud prefs (markets.favorites), so web and app
 // stay in sync per account; logged out (guest preview) there is no favorites tab
 // and no star. The selected tab is also a pref (tabKey tells the two places apart).
 // Only categories that currently have symbols get a tab.
@@ -14,7 +14,6 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../store/auth'
 import { usePrefs } from '../../store/prefs'
 import { SYMBOL_CATEGORIES, symbolCategory, type SymbolCategory } from '../../utils/symbolCategory'
-import { onRovingKeyDown } from '../../utils/rovingTabs'
 
 export type SymbolTab = 'all' | 'fav' | Exclude<SymbolCategory, 'other'>
 
@@ -69,33 +68,6 @@ export function useSymbolTabs(symbols: string[], tabKey: string) {
   }, [symbols, tab, favSet])
 
   return { tabs, tab, setTab, visible, favEnabled, favSet, toggleFavorite: toggle }
-}
-
-export function SymbolTabBar({ tabs, tab, onChange, className = '' }: {
-  tabs: SymbolTab[]
-  tab: SymbolTab
-  onChange: (t: SymbolTab) => void
-  className?: string
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className={`sym-tabs no-sb ${className}`} role="tablist" onKeyDown={onRovingKeyDown}>
-      {tabs.map((k) => (
-        <button
-          key={k}
-          type="button"
-          role="tab"
-          aria-selected={k === tab}
-          tabIndex={k === tab ? 0 : -1}
-          className={k === tab ? 'on' : undefined}
-          onClick={() => onChange(k)}
-        >
-          {k === 'fav' && <StarIcon filled={k === tab} size={11} />}
-          {t(`signals.symbolTabs.${k}`)}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 export function FavoriteStar({ on, onToggle, symbol }: { on: boolean; onToggle: () => void; symbol: string }) {
