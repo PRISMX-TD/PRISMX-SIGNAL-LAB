@@ -23,8 +23,6 @@
     },
     "guide": {
       "empty": "Strategy write-ups are being prepared.",
-      "subtitle": "How each strategy is designed: market regime, holding time, risk:reward and the indicators it uses.",
-      "countUnit": "strategies",
       "marketRegime": "Market",
       "holdingTime": "Holding time",
       "riskReward": "R:R",
@@ -40,51 +38,22 @@
     "stopLoss": "Stop loss",
     "takeProfit": "Take profit",
     "expired": "Expired",
-    "resultHitTp": "✓ Hit take profit",
-    "resultHitSl": "✗ Hit stop loss",
-    "resultStale": "Tracking interrupted, excluded from win rate",
-    "resultPending": "Result pending",
     "proSawFirst": "PRO users saw this 10 min earlier",
     "trade": "Place order",
     "filterSymbol": "Symbol",
     "sortBy": "Sort",
     "all": "All",
     "focus": {
-      "prev": "Previous signal",
-      "next": "Next signal",
-      "heading": "Multi-timeframe trend",
-      "bull": "Bullish",
-      "bear": "Bearish",
-      "neutral": "Neutral",
-      "signalHeading": "Actionable signal",
-      "communitySentiment": "Market sentiment",
-      "tfRail": "Trend alignment",
-      "noExecutable": "No actionable signal · strategy engine watching",
-      "execEmpty": "The strategy engine is watching. New signals appear here the moment they fire.",
-      "remainingTtl": "Time left",
-      "otherActive": "Other active signals",
-      "rrLabel": "R:R",
-      "quotesHeading": "Live quotes",
-      "marketClosed": "Closed",
-      "live": "MT5 online",
-      "offline": "MT5 offline",
-      "symbol": "Symbol",
-      "bid": "Bid",
-      "ask": "Ask"
-    },
-    "quotes": {
-      "spread": "Spread"
+      "marketClosed": "Closed"
     },
     "sort": {
       "latest": "Latest",
       "expiry": "Expiry"
     },
     "indicatorNone": "No strategy",
-    "colEntry": "Entry",
     "colSl": "SL",
     "colTp": "TP",
     "analysis": {
-      "title": "Strategy analysis",
       "subtitle": "Last {{days}} days · objective win rate of published strategies",
       "error": "Failed to load: {{message}}",
       "retry": "Retry",
@@ -96,7 +65,6 @@
         "title": "Win rate by hour",
         "best": "Top 3 hours",
         "worst": "Bottom 3 hours",
-        "hint": "last {{days}} days",
         "none": "No resolved signals in the last {{days}} days"
       }
     },
@@ -169,10 +137,6 @@
   "account": {
     "loadError": "Couldn’t load your account. Check your connection and reload the page",
     "neverExpires": "No expiry",
-    "balance": "Balance",
-    "equity": "Equity",
-    "marginLevel": "Margin level",
-    "leverage": "Leverage",
     "changePassword": "Change password",
     "pwTooShort": "New password must be at least 8 characters",
     "pwChanged": "Password updated",
@@ -191,7 +155,6 @@
     "notifProcessing": "Processing…",
     "autoTitle": "Smart risk",
     "autoHint": "Rules are set in R units (R = the stop distance at open). E.g. move the stop to entry once the trade is up 1R. Applies only to positions opened through PRISMX. Manual trades are never touched; positions opened without a stop have no defined R and are skipped. Every automated command shows up on the Trade page, fully traceable.",
-    "autoUpgradeRequired": "Smart risk is a PRO feature. Upgrade to unlock",
     "autoPausedNotPro": "Your Smart risk is paused: without PRO, stops are not moved and no partial profits are taken. Manage your positions' SL/TP yourself. Upgrade to PRO and it resumes with your saved settings.",
     "autoEnable": "Enable Smart risk",
     "autoBe": "Auto break-even",
@@ -200,9 +163,7 @@
     "autoScopeNote": "The stop only ever moves in your favor. Risk is never widened. It runs on the server automatically.",
     "autoSaved": "Smart risk settings saved",
     "autoSaveError": "Your rules weren’t saved. Check your connection and try again",
-    "autoSaveChanges": "Save changes",
     "autoSaving": "Saving…",
-    "autoUnsaved": "You have unsaved changes",
     "notifDiagTitle": "Push diagnostics",
     "notifDiagEnv": "Environment",
     "notifDiagStandalone": "Launched as a standalone app",
@@ -211,7 +172,6 @@
     "notifDiagSubscription": "Push subscription on this device",
     "notifDiagBackend": "Subscription reported to backend",
     "notifDiagLastPush": "Last push received",
-    "notifDiagSendTest": "Send test notification",
     "notifDiagSendTestOk": "Sent to {{count}} device(s): check your system notifications.",
     "notifDiagSendTestNone": "No push subscriptions on this account. Enable notifications first.",
     "notifDiagSendTestFail": "Failed to send to {{failed}} device(s).",
@@ -503,8 +463,6 @@
       "tableDefault": "Item | Value\nEntry | \nStop | \nTarget | "
     },
     "posmark": {
-      "show": "Show position & pending-order markers",
-      "hide": "Hide position & pending-order markers",
       "confirmModifyTitle": "Confirm modify",
       "confirmModifyMsg": "Change {{symbol}} {{side}} #{{ticket}} {{kind}} from {{from}} to {{to}}",
       "confirm": "Confirm",
@@ -535,12 +493,9 @@
       "sell": "SELL",
       "buy": "BUY",
       "account": "Account",
-      "sizeLots": "Lots",
-      "sizeRisk": "By risk %",
       "volume": "Volume",
       "sl": "Stop loss",
       "tp": "Take profit",
-      "riskNeedsSl": "Risk-based sizing needs a stop loss first",
       "slTpWrong": "SL and TP are on the wrong side",
       "riskAmount": "Risk amount",
       "potentialProfit": "Potential profit",
@@ -549,12 +504,9 @@
       "noBridge": "No MT5 account to trade with yet. Link one first",
       "offline": "The account can't reach the broker right now. Try again shortly",
       "offlineGateway": "The account can't reach the broker right now. Try again shortly",
-      "place": "{{side}} · {{volume}} lots",
       "invalidVolume": "Invalid volume: enter at least the symbol’s minimum lot",
       "placeFailed": "Order failed: the broker gave no reason. Check the Positions and Pending tabs to make sure it didn’t fill, then try again",
-      "points": "pts",
       "spreadUnit": "spread",
-      "waitingFill": "Waiting for the broker",
       "filledAt": "Filled @ {{price}}",
       "accepted": "Accepted, on its way to the broker",
       "acceptedGateway": "Accepted, on its way to the broker",
@@ -566,19 +518,14 @@
         "STOP": "Stop"
       },
       "triggerPrice": "Trigger price",
-      "awayFromMarket": "{{points}} pts from market",
-      "placePending": "{{type}} · {{volume}} lots",
       "pendingPlaced": "Pending order placed @ {{price}}",
       "footnotePending": "A pending order rests at the broker until it triggers; cancel it from the Pending tab below."
     },
     "account": {
-      "title": "Account",
-      "disconnected": "Not connected",
       "empty": "Connect an MT5 account to show balance, equity and margin.",
       "balance": "Balance",
       "equity": "Equity",
       "floating": "Floating P/L",
-      "leverageK": "Leverage",
       "onlineK": "Online",
       "offlineK": "Offline"
     },
@@ -2469,29 +2416,16 @@
     "awaitingReceipt": "Sent: waiting for the execution receipt…",
     "day": {
       "today": "Today",
-      "yesterday": "Yesterday",
-      "count": "{{n}} orders"
+      "yesterday": "Yesterday"
     },
     "acct": {
-      "login": "Login",
-      "section": "Account"
-    },
-    "mast": {
-      "floating": "Floating P/L",
-      "switch": "Switch account"
-    },
-    "perf": {
-      "winRate": "Win rate",
-      "record": "{{w}} wins · {{l}} losses · {{n}} resolved",
-      "scope": "Covering the last {{days}} days · {{account}} · based on your own real closed trades"
+      "login": "Login"
     },
     "colTime": "Time",
     "colSymbol": "Symbol",
     "colSide": "Side",
-    "colVolume": "Vol",
     "closed": {
       "openTime": "Open time",
-      "position": "Position",
       "openPrice": "Open price",
       "sl": "SL",
       "tp": "TP",
@@ -2555,27 +2489,6 @@
       "busy": "These positions are already being closed",
       "failed": "Could not submit the close-all request"
     },
-    "am": {
-      "be": {
-        "pre": "Once open profit reaches",
-        "post": "R, move the stop to entry",
-        "trigger": "Break-even trigger (R)"
-      },
-      "trail": {
-        "pre": "Starts once profit reaches",
-        "mid": "R; the stop then trails by",
-        "post": "R",
-        "trigger": "Trailing stop start (R)",
-        "distance": "Trailing stop distance (R)"
-      },
-      "ptp": {
-        "pre": "At",
-        "mid": "R, take",
-        "post": "% off the table; the rest rides the trailing stop",
-        "trigger": "Partial take-profit trigger (R)",
-        "fraction": "Partial take-profit share (%)"
-      }
-    },
     "autoManageScopeHint": "These settings apply to every MT5 account you've linked; they don't change with the account selected above.",
     "noPositions": "No open positions",
     "noPositionsHint": "Positions show up here live once an order fills, from a signal or placed by hand. Close them or edit SL/TP here.",
@@ -2599,7 +2512,6 @@
       "confirm": "Cancel order",
       "keep": "Keep order"
     },
-    "proExclusive": "PRO exclusive",
     "tab": {
       "positions": "Positions",
       "performance": "History",
@@ -2613,25 +2525,13 @@
   "positions": {
     "manualTag": "Placed in MT5 · not scored",
     "lots": "lots",
-    "entry": "Entry",
-    "current": "Current",
-    "sl": "SL",
-    "tp": "TP",
-    "closeAll": "Close position",
-    "partialClose": "Partial",
-    "editSlTp": "Edit SL/TP",
-    "closeVolume": "Close volume (max {{max}})",
-    "confirmClose": "Confirm close",
-    "confirmModify": "Confirm",
     "closeSent": "Close command sent, waiting for receipt…",
     "modifySent": "Modify command sent, waiting for receipt…",
     "invalidVolume": "Invalid close volume: enter between the minimum lot and the position size, in the symbol’s lot step",
     "clearHint": "0 = clear",
-    "closeAllConfirmTitle": "Close this position?",
     "closed": "Closed @ {{price}}",
     "closeFailed": "Close failed: the broker gave no reason. Check the position is still listed, then try again",
     "modified": "SL/TP updated",
-    "closeAllConfirm": "Close all {{volume}} lots of {{symbol}}? This cannot be undone.",
     "lotStepHint": "Step {{step}} lots, min {{min}}"
   },
   "bind": {
@@ -2855,44 +2755,17 @@
   "admin": {
     "totalUsers": "Total users",
     "winrate": {
-      "verdict": {
-        "strong": "Win rate 51% and above",
-        "mid": "Win rate 40-50%, near even",
-        "weak": "Win rate below 40%",
-        "thin": "Too few trades",
-        "waiting": "Still waiting for an outcome",
-        "broken": "Tracking broke, not counted",
-        "none": "No signals"
-      },
       "strategies": {
-        "title": "Each strategy",
-        "caption": "Ordered by signal count, not ranked by win rate — a higher win rate does not mean more profit. Click a card for details.",
-        "unnamed": "Unnamed strategy",
-        "holding": "outcome in {{time}} on average",
-        "expand": "Details",
-        "collapse": "Collapse",
-        "symbolLabel": "Symbol",
-        "tooThin": "not enough trades yet"
+        "unnamed": "Unnamed strategy"
       },
       "detail": {
-        "intro": "How this strategy does under different conditions:",
-        "allSymbols": "All symbols",
-        "bySide": "Long or short?",
         "bySideHint": "Older signals with an unrecognized direction count toward neither side.",
-        "byHour": "Which hour of the day works best?",
         "byHourHint": "The last {{days}} days grouped by hour of day, shown in your local time. Days around a DST changeover are off by an hour. Resolved signals only."
-      },
-      "aria": {
-        "tug": "{{label}}: {{tp}} wins, {{sl}} losses, win rate {{rate}}"
       },
       "unit": {
         "min": "min",
         "h": "h",
         "d": "d"
-      },
-      "side": {
-        "BUY": "Long",
-        "SELL": "Short"
       }
     },
     "overview": {
@@ -3560,9 +3433,7 @@
       "limited": "Wax Seal · Ribbon"
     },
     "detail": {
-      "awardedAt": "Awarded",
       "owners": "{{n}} holders sitewide · {{pct}}",
-      "wearHint": "Equipping it shows next to your name on the leaderboard and competition boards",
       "close": "Close",
       "tierOwners": "{{n}} holders"
     },
@@ -3570,7 +3441,6 @@
       "realOnly": " Live accounts only; demo and contest accounts are not counted.",
       "combined": "Combined win rate (qualifying basis)",
       "toNext": "{{pct}}% to the next level",
-      "metNext": "Meets the next level's win-rate bar",
       "breakdown": "Breakdown",
       "colLogin": "Account",
       "colTrades": "Trades",
@@ -3583,7 +3453,6 @@
     "equipSlots": {
       "isDefault": "Default",
       "full": "You can wear {{max}} at a time - unequip one first",
-      "count": "{{n}} / {{max}} equipped",
       "title": "Equipped badges"
     },
     "stage": {
@@ -3632,7 +3501,6 @@
     "periodMonth": "{{year}} · Month {{month}}",
     "rulesTitle": "Entry rules",
     "showAll": "Show all {{n}}",
-    "leadOver": "Ahead of #{{rank}}",
     "openSeat": "Open seat",
     "sealed": "Sealed",
     "atTop": "You're at the top",
@@ -3692,12 +3560,7 @@
       "toEnd": "Ends in",
       "hm": "{{h}}h {{m}}m",
       "m": "{{m}}m",
-      "soon": "any moment",
-      "units": {
-        "d": "days",
-        "h": "hrs",
-        "m": "min"
-      }
+      "soon": "any moment"
     },
     "marquee": {
       "regCloses": "Registration closes in",
@@ -4024,9 +3887,7 @@
   "festival": {
     "settings": {
       "title": "Festival decorations",
-      "desc": "During festivals, the logo, greetings and empty states get festive artwork.",
-      "toggle": "Show festival decorations",
-      "toggleDesc": "When off, no festival appears. Market colors and buttons are never affected."
+      "desc": "During festivals, the logo, greetings and empty states get festive artwork."
     }
   },
   "share": {
@@ -4087,7 +3948,6 @@
   "guest": {
     "lockedPrice": "Visible after sign-up",
     "unlockTrade": "Unlock & trade",
-    "unlockShort": "Unlock",
     "header": {
       "login": "Sign in",
       "register": "Sign up free"
@@ -4106,84 +3966,20 @@
       "cta": "Sign up free"
     },
     "recent": {
-      "title": "Recently settled signals",
-      "viewAll": "Full history",
-      "stats": "Last {{h}}h",
-      "tp": "TP {{n}}",
-      "sl": "SL {{n}}",
-      "pending": "Tracking",
       "minAgo": "{{n}}m ago",
-      "hourAgo": "{{n}}h ago",
-      "foot": "Sign up and connect MT5 to see your own performance here"
+      "hourAgo": "{{n}}h ago"
     },
     "gate": {
       "close": "Close",
-      "trade": {
-        "title": "Unlock this {{symbol}} signal",
-        "subPro": "Entry, stop loss and take profit are ready. Sign up to unlock PRO instantly. See them now and trade in one tap via MT5.",
-        "subFree": "Live signals are a PRO feature. Sign up free to see full prices and outcomes once signals expire, and upgrade any time for live access.",
-        "expires": "left",
-        "fomo": "After it expires, only the result is left"
-      },
-      "nav": {
-        "signals": {
-          "title": "Sign up to unlock the signal board",
-          "sub": "Every live signal and past verdict on one screen, filtered by symbol and strategy."
-        },
-        "charts": {
-          "title": "Sign up to unlock the charts",
-          "sub": "Pro candlesticks and drawing tools. Trade straight from the chart."
-        },
-        "orders": {
-          "title": "Sign up to unlock trading",
-          "sub": "Connect your MT5 and see positions, pending orders and fills in real time."
-        },
-        "growth": {
-          "title": "Sign up to unlock the Arena",
-          "sub": "Ranks, badges, leaderboards and competitions. Every live trade counts."
-        },
-        "analysis": {
-          "title": "Sign up for the full strategy analysis",
-          "sub": "Real win rates for every strategy, session and symbol, all public."
-        }
-      },
       "comp": {
-        "title": "Join “{{name}}”",
         "titleNone": "Join the trading competition",
-        "sub": "{{n}} accounts are competing, with live rankings. Sign up to enter.",
-        "subNone": "Sign up to enter. Rankings update live.",
-        "view": "See the leaderboard first"
-      },
-      "personal": {
-        "title": "Sign up and start tracking your trading",
-        "sub": "Connect MT5 and your win rate, P/L and positions are tracked automatically, side by side with platform signals."
-      },
-      "history": {
-        "title": "Sign up for the full signal history",
-        "sub": "Entry, stop loss, take profit and final verdict for every signal."
+        "subNone": "Sign up to enter. Rankings update live."
       },
       "exit": {
-        "title": "Before you go, {{n}} signals are live right now",
-        "sub": "Signing up takes 30 seconds. Don't let the next one slip by.",
         "next": "until the next one expires"
       },
-      "generic": {
-        "title": "Sign up to unlock everything",
-        "sub": "This is the real live board. Sign up and every button here works."
-      },
-      "perkPro1": "Live signals: entry / SL / TP in full",
-      "perkPro2": "Connect MT5 and slide to confirm orders",
-      "perkPro3": "Instant alerts on new signals",
-      "perkFree1": "Delayed signals: full prices and results after expiry",
-      "perkFree2": "Charts, with manual trading on 1 MT5 account",
-      "perkFree3": "Ranks, badges, leaderboards and competitions",
-      "offerTrial": "Sign up to unlock PRO instantly",
-      "offerInvite": "Sign up via this link for {{days}} days of PRO",
       "offerNote": "Eligible users keep it free, permanently",
       "cta": "Sign up free",
-      "ctaPro": "Sign up free & unlock PRO",
-      "ctaNote": "No credit card · 30-second sign-up",
-      "login": "Have an account? Sign in",
       "learnMore": "About Signal Lab",
       "social": "{{n}} accounts are competing in “{{name}}”"
     }
@@ -4201,7 +3997,6 @@
     "voidNotice": "Unused tickets expire automatically when this round ends",
     "noTicketsHint": "No tickets this round yet",
     "retryTicket": "Free respin",
-    "prizes": "Prizes",
     "myTickets": "My tickets",
     "myPrizes": "My prizes",
     "noPrizes": "No prizes yet",
@@ -4230,7 +4025,6 @@
     "filterDone": "Completed",
     "noPrizesHint": "Prizes you win are listed here, and gifts are claimed from this page",
     "dayCount": "{{n}} won",
-    "prizesTotal": "{{n}} prizes in total",
     "slots": "{{n}} slots",
     "kindTag": {
       "pro_days": "PRO",
@@ -4294,12 +4088,7 @@
     "previewCol": "Preview",
     "today": {
       "title": "Today's calendar",
-      "titleNext": "Next data day",
-      "full": "Full calendar",
-      "empty": "No orange or red releases in the next few days.",
-      "more": "{{n}} more in the calendar",
-      "nextIn": "Next release in",
-      "nextInMany": "Next release in ({{n}} at once)"
+      "full": "Full calendar"
     },
     "impactFilter": "Show impact",
     "background": "Context",
@@ -4326,8 +4115,6 @@
       "2": "Medium",
       "3": "High"
     },
-    "emptyWeek": "No releases this week.",
-    "aiNote": "Previews are AI-generated from public data, for reference only, and are not investment advice.",
     "thisWeek": "This week",
     "emptyDay": "No releases on this day.",
     "countdownDays": "{{d}}d {{h}}h",
@@ -4663,20 +4450,11 @@
       "title": "Weekly digest",
       "this": "This week",
       "last": "Last week",
-      "range": "{{from}} – {{to}} (Monday to Sunday, UTC)",
-      "empty": "No closed trades in this week yet.",
       "profit": "Net P/L",
       "trades": "Trades",
       "winRate": "Win rate",
-      "score": "Score",
       "issue": "Most common issue",
-      "issueValue": "{{name}} × {{n}}",
-      "issueNone": "No flagged trades",
-      "topSymbol": "Most traded symbol",
-      "bestDay": "Best day",
-      "worstDay": "Worst day",
-      "vsLast": "Arrows compare with last week.",
-      "aiTitle": "AI comment"
+      "issueValue": "{{name}} × {{n}}"
     },
     "streak": {
       "title": "Discipline streaks",
@@ -4694,7 +4472,6 @@
     },
     "goal": {
       "title": "This month's goals",
-      "titleArchived": "Goals for this month",
       "set": "Set goals",
       "edit": "Edit",
       "empty": "No goals yet. Pick one or two things to get right this month and the report tracks them daily.",
@@ -4705,15 +4482,11 @@
       "pick": "Pick a goal",
       "target": "Target persona",
       "targetNone": "None",
-      "targetNote": "Based on this month's direction: whether each axis would already sit on the target side if the month closed today.",
-      "axisMet": "Already \"{{pole}}\"",
       "axisNeed": "{{from}} → needs \"{{pole}}\"",
-      "now": "now {{v}}",
       "count": "{{n}}",
       "unitCount": "trades",
       "invalid": "The value for \"{{name}}\" is outside the allowed range.",
       "editNote": "Goals stay in place until you change them. At the settlement on the 1st the result is saved into that month's report.",
-      "setAt": "Set on {{date}}",
       "metric": {
         "winRate": "Win rate",
         "payoff": "Payoff ratio",
@@ -4742,43 +4515,22 @@
       }
     },
     "peers": {
-      "title": "Compared with your persona",
       "leadCode": "Against {{n}} traders who are also \"{{name}}\".",
       "leadFamily": "Not enough traders share your persona yet, so this compares with {{n}} traders in the \"{{family}}\" family.",
       "you": "You",
-      "them": "Their median",
-      "note": "Both sides use the 90 days of the latest settlement. A reference only, not a ranking.",
-      "row": {
-        "medianHoldMin": "Median holding time",
-        "perDay": "Entries per trading day",
-        "payoff": "Payoff ratio",
-        "holdRatio": "Loser / winner holding time",
-        "signalShare": "Share of signal trades",
-        "manageShare": "Share with SL/TP edited after entry"
-      }
+      "them": "Their median"
     },
     "alert": {
       "title": "Daily loss alert",
-      "lead": "Set your own limit for the day. You get a notification when the loss reaches it. It only notifies: no order is blocked and nothing is closed for you.",
       "limit": "Max loss today",
-      "on": "On",
-      "off": "Off",
       "enable": "Turn on",
       "update": "Update limit",
-      "disable": "Turn off",
       "savedOn": "Saved. You will be notified when today's loss reaches this amount.",
-      "savedOff": "Alert turned off.",
-      "fired": "Already notified once today. It resets tomorrow.",
-      "note": "Counted per UTC day: today's closed live trades plus the floating P/L of open live positions. One alert per day.",
-      "invalid": "Enter an amount between 1 and 1,000,000."
+      "savedOff": "Alert turned off."
     },
     "preview": {
       "pill": "Demo preview",
-      "title": "On demo you are \"{{name}}\"",
-      "lead": "Computed from your last 90 days of demo trades with the same rules. It is a preview: go live to get monthly trading reports right away, and complete 20 entries to get your official persona.",
-      "progressTitle": "Preview your persona on demo",
-      "progressLead": "Demo trades can preview your trading persona under the same conditions as live.",
-      "share": "Share preview"
+      "progressLead": "Demo trades can preview your trading persona under the same conditions as live."
     },
     "annual": {
       "chip": "{{y}} annual",

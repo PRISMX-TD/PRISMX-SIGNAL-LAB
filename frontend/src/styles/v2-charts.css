@@ -155,10 +155,6 @@ html.is-pro .lq-pop .chart-pop.chart-pop-lq {
 .dsh-ch-sw.on { background: #6a3df5; }
 .dsh-ch-sw.on::after { transform: translateX(14px); }
 /* 对比 / 回放：它们自己的按钮（图标 + 文字），排成菜单行，图标套上同样的圆底 / compare / replay as rows */
-.dsh-chm-x2 .dsh-chm-rowx { font-size: 15px; font-weight: 500; }
-.dsh-chm-x2 .dsh-chm-rowx > svg { box-sizing: border-box; width: 36px; height: 36px; padding: 9px; flex: none; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.84); }
-.dsh-chm-x2 .dsh-chm-rowx.on { color: #c8c0ff; }
-.dsh-chm-x2 .cmp-count { margin-left: auto; padding: 0 6px; border-radius: 9px; background: rgba(255, 255, 255, 0.16); font-size: 11px; font-style: normal; line-height: 18px; color: #fff; }
 /* 图表类型有 17 种：行收矮一点，一屏放得下大半 / 17 chart types: shorter rows */
 .dsh-chm-type .dsh-chm-row { min-height: 46px; padding: 5px 12px; border-radius: 16px; }
 .dsh-chm-type .dsh-chm-ic { width: 32px; height: 32px; }

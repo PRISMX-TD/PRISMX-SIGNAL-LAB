@@ -214,8 +214,7 @@
 
 /* ── 通用控件 / shared controls ── */
 .pt kbd,
-.pt-cmd kbd,
-.pt-menu kbd {
+.pt-cmd kbd {
   display: inline-grid;
   place-items: center;
   min-width: 18px;

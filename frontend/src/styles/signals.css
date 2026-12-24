@@ -31,14 +31,6 @@
 /* 页头见 page-head.css（全站统一）。/ The head lives in page-head.css, shared site-wide. */
 
 /* ── 牌面 / card ── */
-.sig-card {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  /* 内边距与卡片圆角同取 24：同心圆角成立，牌面四边留白一致。
-     Padding equals the card radius (24) so the corners read concentric. */
-  padding: 24px;
-}
 /* 进场：只给带 .is-in 的牌（SignalGrid 决定：本次会话第一次显示网格时全部带上，之后
    只有挂载后才到的新信号带上）。逐张 30ms 错开，最多错到第 6 张（--i 封顶 5，
    ≈150ms），之后同时出现。牌面按顺序落桌，读起来像一条正在刷新的流水；但只播一次，
@@ -52,213 +44,38 @@
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-.sig-grid > .sig-card.is-in {
-  animation: sig-card-in var(--dur-base) var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 30ms);
-}
 /* 新到的牌：1px 边转品牌紫，6 秒后由 .glass 自带的 border-color 过渡褪回。
    紫色在牌面上只被允许以一条边出现（见 components-cards.css 的 .glass-neon）。
    A newly arrived card: the 1px edge turns violet and fades back after 6s via
    .glass's own border-color transition. Violet may appear on a card only as an
    edge (see .glass-neon in components-cards.css). */
-.sig-card.is-new {
-  border-color: var(--purple-hi);
-}
 
 /* 牌头 / head */
-.sig-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
 /* 身份芯片放大到 36px：它现在与 26px 的品种名并排，26px 的圆在旁边显得像个圆点。
    字号全部落在全站九档阶梯上（15/17/20/26），不另起一档。
    Identity chip up to 36px: beside a 26px symbol the 26px circle read as a dot.
    Every size on the card sits on the app's nine-step type scale (15/17/20/26). */
-.sig-card .sym-ava {
-  width: 36px;
-  height: 36px;
-  font-size: 12px;
-}
-.sig-card-id {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.sig-card-sym {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.sig-card-sym b {
-  font-size: 26px;
-  line-height: 1;
-  font-weight: 500;
-  color: var(--text-strong);
-  white-space: nowrap;
-}
-.sig-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.sig-card-meta .strat {
-  color: var(--text-2);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sig-card-meta .at {
-  flex: none;
-}
-.sig-card-rr {
-  flex: none;
-  text-align: right;
-}
-.sig-card-rr b {
-  display: block;
-  font-size: 20px;
-  line-height: 1;
-  font-weight: 500;
-}
-.sig-card-rr span {
-  display: block;
-  margin-top: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-}
 
 /* 价格阶梯 / price ladder */
-.sig-ladder {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.sig-ladder-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: end;
-  gap: 12px;
-}
-.sig-ladder-row .lv {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.sig-ladder-row .lv.en { text-align: center; }
-.sig-ladder-row .lv.tp { text-align: right; }
 /* 说明性小字：字距 0.08em、500 字重（汉字用字距不用大写：这套界面的说明字
    几乎全是中文，text-transform 什么都不做）。
    Captions: 0.08em tracking at 500; tracking rather than uppercase, since
    nearly every caption here is Chinese and text-transform does nothing. */
-.sig-ladder-row .cap {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-}
-.sig-ladder-row b {
-  font-size: 15px;
-  line-height: 1;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sig-ladder-row .sl b { color: var(--down); }
-.sig-ladder-row .tp b { color: var(--up); }
-.sig-ladder-row .en b {
-  font-size: 26px;
-  color: var(--text-strong);
-}
 /* 风险｜回报尺。--risk 是分割点（由组件按风险/(风险+回报) 算出，夹在 8–92%）。
    两段各让出 3px，刻度线 2px 落在中间的空隙上；轨道底色 --nest 在空隙处露出。
    The risk|reward rule. --risk is the split (risk/(risk+reward), clamped 8–92%
    by the component). Each segment steps back 3px so the 2px notch sits in a
    gap where the --nest track shows through. */
-.sig-ladder-bar {
-  position: relative;
-  height: 6px;
-  border-radius: var(--r-md);
-  background: var(--nest);
-}
-.sig-ladder-bar i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  display: block;
-}
 /* 左端两角都写 999px，与右段的 0 999px 999px 0 镜像。原来写 10px 0 0 999px：两角
    竖向相加 1009 远超 6px 条高，浏览器把所有角按 6/1009 缩小，左上角接近直角、
    左下角接近半圆，左端是歪的。
    Both left corners are 999px, mirroring the reward segment. The old 10px/999px pair
    summed to 1009 against a 6px bar, so every radius was scaled by 6/1009: a near-square
    top-left and a near-round bottom-left. */
-.sig-ladder-bar .risk {
-  left: 0;
-  width: calc(var(--risk, 50%) - 3px);
-  border-radius: 999px 0 0 999px;
-  background: var(--down);
-}
-.sig-ladder-bar .reward {
-  left: calc(var(--risk, 50%) + 3px);
-  right: 0;
-  border-radius: 0 999px 999px 0;
-  background: var(--up);
-}
-.sig-ladder-bar .mark {
-  left: calc(var(--risk, 50%) - 1px);
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
-  border-radius: 1px;
-  background: #fff;
-}
 /* 缺价位（算不出比例）时只留轨道，不画假的两段。
    With a price missing there is no ratio; show the bare track, not a fake split. */
-.sig-ladder-bar.none i {
-  display: none;
-}
 
 /* 页脚 / footer */
-.sig-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: auto;
-}
-.sig-ttl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 22px 10px;
-  min-width: 0;
-  /* 只留一行高：说明字放不下时整块折到第二行，被裁掉，只剩环和时间。2026-11-15 起——
-     以前「剩余时效」在英 / 日 / 越语下会在窄卡里折成 2–3 行。文字仍在无障碍树里。
-     One row tall: when the caption doesn't fit it wraps to a second row, which is
-     clipped, leaving the ring and the time. Since 2026-11-15; the caption used to
-     fold into 2–3 lines in English, Japanese and Vietnamese on narrow cards. It
-     stays in the accessibility tree. */
-  height: 22px;
-  overflow: hidden;
-}
-.sig-ttl svg {
-  flex: none;
-}
-.sig-ttl .ring-track {
-  stroke: var(--line-hi);
-}
 /* 弧长每秒直接跳到新值，不加过渡：10 分钟走完 56.5px 的周长，每秒只变 0.094px，
    台阶本身就看不见；而 1s 的 stroke-dashoffset 过渡会让每个圆环一直处在动画中，
    这个属性不能只走合成，每帧都要重绘。只保留进入「不足 2 分钟」时的颜色过渡。
@@ -267,79 +84,6 @@
    A 1s stroke-dashoffset transition kept every ring animating permanently, and that
    property can't be composited, so it repainted every frame. Only the colour change
    into the under-two-minutes state keeps a transition. */
-.sig-ttl .ring-fill {
-  stroke: var(--purple-hi);
-  transition: stroke var(--dur-base) var(--ease-out);
-}
-.sig-ttl b {
-  font-size: 17px;
-  line-height: 1;
-  white-space: nowrap;
-  font-weight: 500;
-  color: var(--text-strong);
-  transition: color var(--dur-base) var(--ease-out);
-}
-.sig-ttl span {
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--text-3);
-}
 /* 剩余不足 2 分钟：环与数字一起转跌色。 / Under two minutes: ring and digits go down-tone. */
-.sig-ttl.urgent b { color: var(--down); }
-.sig-ttl.urgent .ring-fill { stroke: var(--down); }
-
-.sig-result {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.sig-result b {
-  font-size: 13px;
-  font-weight: 500;
-}
-.sig-result span {
-  font-size: 12px;
-  color: var(--text-3);
-}
-.sig-cta {
-  height: 40px;
-  padding: 0 24px;
-  font-size: 15px;
-  font-weight: 500;
-  flex: none;
-}
-.sig-card.is-expired .sig-cta:disabled {
-  opacity: 1;
-  color: var(--text-3);
-}
 
 /* ── 手机 / mobile ── */
-@media (max-width: 639px) {
-  .sig-card {
-    padding: 16px;
-    gap: 16px;
-  }
-  .sig-card-sym b {
-    font-size: 20px;
-  }
-  .sig-card-rr b {
-    font-size: 17px;
-  }
-  .sig-ladder-row .en b {
-    font-size: 20px;
-  }
-  .sig-ladder-row b {
-    font-size: 15px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sig-grid > .sig-card.is-in {
-    animation: none;
-  }
-  .sig-ttl .ring-fill {
-    transition: none;
-  }
-}

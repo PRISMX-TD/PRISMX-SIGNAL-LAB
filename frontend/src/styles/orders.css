@@ -20,29 +20,6 @@
    Account switcher: pills mean clickable; the selected one is flat violet ink. */
 
 /* ── 通用：区块标题 / 状态药丸 ── */
-.ord-block {
-  margin-top: 40px;
-  padding-top: 32px;
-  border-top: 1px solid var(--line);
-}
-.ord-h {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-.ord-h h4 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-.ord-h span {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-3);
-}
 .ord-p {
   margin: 8px 0 0;
   max-width: 60ch;

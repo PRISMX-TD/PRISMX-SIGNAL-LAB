@@ -113,10 +113,6 @@
      不用 padding-block 简写：它要 Chrome 87，老 WebView 上整条失效。
      overflow-x:auto clips the pseudo-element; padding makes room for it.
      Not padding-block: the shorthand needs Chrome 87 and was ignored on old WebViews. */
-  .sig-filters {
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
   /* .seg-tabs 是带边框的胶囊环，不能用 padding-block:8px 装热区带——那会让
      环上下 8px / 左右 3px，36px 的按钮悬在 54px 的胶囊里（排行榜/订单/信号
      三页都中招，平板与窄屏电脑同样在 ≤1023 范围内）。改为四边仍 3px、按钮
@@ -145,12 +141,6 @@
    Six cells don't fit on a 360–412px screen, and a readout band that gets cut
    off loses its whole point — you're meant to count how many periods agree.
    Tighten the cells on narrow screens rather than relying on horizontal scroll. */
-@media (max-width: 480px) {
-  .tf-row {
-    width: 100%;
-    justify-content: space-between;
-  }
-}
 
 
 /* ═════════════ 下滑提示 / scroll cue ═════════════

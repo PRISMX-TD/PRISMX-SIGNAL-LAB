@@ -23,8 +23,6 @@
     },
     "guide": {
       "empty": "Bài giới thiệu chiến lược đang được chuẩn bị.",
-      "subtitle": "Cách mỗi chiến lược được thiết kế: trạng thái thị trường, thời gian giữ lệnh, tỷ lệ R:R và các chỉ báo sử dụng.",
-      "countUnit": "chiến lược",
       "marketRegime": "Thị trường",
       "holdingTime": "Thời gian giữ lệnh",
       "riskReward": "Tỷ lệ R:R",
@@ -40,51 +38,22 @@
     "stopLoss": "Cắt lỗ (SL)",
     "takeProfit": "Chốt lời (TP)",
     "expired": "Đã hết hạn",
-    "resultHitTp": "✓ Chạm TP",
-    "resultHitSl": "✗ Chạm SL",
-    "resultStale": "Gián đoạn theo dõi, không tính vào tỷ lệ thắng",
-    "resultPending": "Chờ kết quả",
     "proSawFirst": "Người dùng PRO đã thấy sớm hơn 10 phút",
     "trade": "Đặt lệnh",
     "filterSymbol": "Mã giao dịch",
     "sortBy": "Sắp xếp",
     "all": "Tất cả",
     "focus": {
-      "prev": "Tín hiệu trước",
-      "next": "Tín hiệu tiếp",
-      "heading": "Xu hướng đa khung thời gian",
-      "bull": "Tăng",
-      "bear": "Giảm",
-      "neutral": "Trung lập",
-      "signalHeading": "Tín hiệu có thể vào lệnh",
-      "communitySentiment": "Tâm lý cộng đồng",
-      "tfRail": "Hợp lưu xu hướng",
-      "noExecutable": "Chưa có tín hiệu vào lệnh · bộ máy chiến lược đang theo dõi",
-      "execEmpty": "Bộ máy chiến lược đang theo dõi. Tín hiệu mới sẽ hiện ở đây ngay khi xuất hiện.",
-      "remainingTtl": "Thời gian còn lại",
-      "otherActive": "Tín hiệu đang hiệu lực khác",
-      "rrLabel": "R:R",
-      "quotesHeading": "Báo giá trực tiếp",
-      "marketClosed": "Đóng cửa",
-      "live": "MT5 trực tuyến",
-      "offline": "MT5 ngoại tuyến",
-      "symbol": "Mã giao dịch",
-      "bid": "Giá bán",
-      "ask": "Giá mua"
-    },
-    "quotes": {
-      "spread": "Spread"
+      "marketClosed": "Đóng cửa"
     },
     "sort": {
       "latest": "Mới nhất",
       "expiry": "Hết hạn"
     },
     "indicatorNone": "Không có chiến lược",
-    "colEntry": "Giá vào",
     "colSl": "SL",
     "colTp": "TP",
     "analysis": {
-      "title": "Phân tích chiến lược",
       "subtitle": "{{days}} ngày gần nhất · tỷ lệ thắng khách quan của các chiến lược đã công bố",
       "error": "Tải thất bại: {{message}}",
       "retry": "Thử lại",
@@ -96,7 +65,6 @@
         "title": "Tỷ lệ thắng theo khung giờ",
         "best": "3 khung giờ thắng cao nhất",
         "worst": "3 khung giờ thắng thấp nhất",
-        "hint": "{{days}} ngày gần đây",
         "none": "Chưa có tín hiệu có kết quả trong {{days}} ngày gần đây"
       }
     },
@@ -169,10 +137,6 @@
   "account": {
     "loadError": "Không tải được thông tin tài khoản. Kiểm tra kết nối rồi tải lại trang",
     "neverExpires": "Không thời hạn",
-    "balance": "Số dư",
-    "equity": "Equity",
-    "marginLevel": "Mức ký quỹ",
-    "leverage": "Đòn bẩy",
     "changePassword": "Đổi mật khẩu",
     "pwTooShort": "Mật khẩu mới phải có ít nhất 8 ký tự",
     "pwChanged": "Đã cập nhật mật khẩu",
@@ -191,7 +155,6 @@
     "notifProcessing": "Đang xử lý…",
     "autoTitle": "Quản lý rủi ro thông minh",
     "autoHint": "Quy tắc được đặt theo đơn vị R (R = khoảng cách SL lúc mở lệnh). Ví dụ: dời SL về giá vào khi lệnh lãi 1R. Chỉ áp dụng cho vị thế mở qua PRISMX. Lệnh mở thủ công không bao giờ bị động đến; vị thế mở không có SL thì không xác định được R và sẽ bị bỏ qua. Mọi lệnh tự động đều hiển thị ở trang Giao dịch, truy vết đầy đủ.",
-    "autoUpgradeRequired": "Quản lý rủi ro thông minh là tính năng PRO. Nâng cấp để mở khóa",
     "autoPausedNotPro": "Quản lý rủi ro thông minh bạn đã bật hiện đang tạm dừng: tài khoản không phải PRO nên hệ thống sẽ không tự dời cắt lỗ hay chốt lời từng phần. Vui lòng tự quản lý SL/TP của vị thế. Nâng cấp PRO để tự động tiếp tục với cài đặt đã lưu.",
     "autoEnable": "Bật quản lý rủi ro thông minh",
     "autoBe": "Tự động hòa vốn",
@@ -200,9 +163,7 @@
     "autoScopeNote": "SL chỉ dời theo hướng có lợi cho bạn. Rủi ro không bao giờ bị nới rộng. Máy chủ tự động thực thi.",
     "autoSaved": "Đã lưu cài đặt quản lý rủi ro thông minh",
     "autoSaveError": "Chưa lưu được quy tắc. Kiểm tra kết nối rồi thử lại",
-    "autoSaveChanges": "Lưu thay đổi",
     "autoSaving": "Đang lưu…",
-    "autoUnsaved": "Có thay đổi chưa lưu",
     "notifDiagTitle": "Chẩn đoán thông báo đẩy",
     "notifDiagEnv": "Môi trường",
     "notifDiagStandalone": "Chạy dưới dạng ứng dụng độc lập",
@@ -211,7 +172,6 @@
     "notifDiagSubscription": "Đăng ký nhận thông báo trên thiết bị này",
     "notifDiagBackend": "Đã báo đăng ký lên máy chủ",
     "notifDiagLastPush": "Lần nhận thông báo gần nhất",
-    "notifDiagSendTest": "Gửi thông báo thử",
     "notifDiagSendTestOk": "Đã gửi đến {{count}} thiết bị: hãy kiểm tra thông báo hệ thống.",
     "notifDiagSendTestNone": "Tài khoản này chưa có đăng ký nhận thông báo. Hãy bật thông báo trước.",
     "notifDiagSendTestFail": "Gửi thất bại đến {{failed}} thiết bị.",
@@ -503,8 +463,6 @@
       "tableDefault": "Mục | Giá trị\nVào lệnh | \nCắt lỗ | \nChốt lời | "
     },
     "posmark": {
-      "show": "Hiện đánh dấu vị thế & lệnh chờ",
-      "hide": "Ẩn đánh dấu vị thế & lệnh chờ",
       "confirmModifyTitle": "Xác nhận sửa",
       "confirmModifyMsg": "Đổi {{kind}} của {{symbol}} {{side}} #{{ticket}} từ {{from}} thành {{to}}",
       "confirm": "Xác nhận",
@@ -535,12 +493,9 @@
       "sell": "Bán",
       "buy": "Mua",
       "account": "Tài khoản",
-      "sizeLots": "Lot",
-      "sizeRisk": "Theo % rủi ro",
       "volume": "Khối lượng",
       "sl": "Cắt lỗ (SL)",
       "tp": "Chốt lời (TP)",
-      "riskNeedsSl": "Tính khối lượng theo rủi ro cần đặt cắt lỗ trước",
       "slTpWrong": "SL và TP nằm sai phía",
       "riskAmount": "Số tiền rủi ro",
       "potentialProfit": "Lợi nhuận tiềm năng",
@@ -549,12 +504,9 @@
       "noBridge": "Chưa có tài khoản MT5 để giao dịch. Hãy liên kết một tài khoản trước",
       "offline": "Tài khoản tạm thời không kết nối được sàn, vui lòng thử lại sau",
       "offlineGateway": "Tài khoản tạm thời không kết nối được sàn, vui lòng thử lại sau",
-      "place": "{{side}} · {{volume}} lot",
       "invalidVolume": "Khối lượng không hợp lệ: nhập số không nhỏ hơn lot tối thiểu của mã này",
       "placeFailed": "Đặt lệnh thất bại: sàn không trả về lý do. Kiểm tra tab Vị thế và Lệnh chờ để chắc lệnh chưa khớp rồi thử lại",
-      "points": "điểm",
       "spreadUnit": "spread",
-      "waitingFill": "Đang chờ sàn",
       "filledAt": "Đã khớp @ {{price}}",
       "accepted": "Đã tiếp nhận, đang gửi tới sàn",
       "acceptedGateway": "Đã tiếp nhận, đang gửi tới sàn",
@@ -566,19 +518,14 @@
         "STOP": "Stop"
       },
       "triggerPrice": "Giá kích hoạt",
-      "awayFromMarket": "Cách giá thị trường {{points}} điểm",
-      "placePending": "{{type}} · {{volume}} lot",
       "pendingPlaced": "Đã đặt lệnh chờ @ {{price}}",
       "footnotePending": "Lệnh chờ nằm tại sàn cho đến khi được kích hoạt; bạn có thể hủy ở tab Lệnh chờ bên dưới."
     },
     "account": {
-      "title": "Tài khoản",
-      "disconnected": "Chưa kết nối",
       "empty": "Kết nối tài khoản MT5 để hiển thị số dư, equity và ký quỹ.",
       "balance": "Số dư",
       "equity": "Equity",
       "floating": "Lãi/lỗ thả nổi",
-      "leverageK": "Đòn bẩy",
       "onlineK": "Trực tuyến",
       "offlineK": "Ngoại tuyến"
     },
@@ -2469,29 +2416,16 @@
     "awaitingReceipt": "Đã gửi: đang chờ phản hồi thực thi…",
     "day": {
       "today": "Hôm nay",
-      "yesterday": "Hôm qua",
-      "count": "{{n}} lệnh"
+      "yesterday": "Hôm qua"
     },
     "acct": {
-      "login": "Số tài khoản",
-      "section": "Tài khoản"
-    },
-    "mast": {
-      "floating": "Lãi/lỗ thả nổi",
-      "switch": "Chuyển tài khoản"
-    },
-    "perf": {
-      "winRate": "Tỷ lệ thắng",
-      "record": "{{w}} thắng · {{l}} thua · {{n}} đã có kết quả",
-      "scope": "Trong {{days}} ngày gần nhất · {{account}} · dựa trên các lệnh thực đã đóng của bạn"
+      "login": "Số tài khoản"
     },
     "colTime": "Thời gian",
     "colSymbol": "Mã",
     "colSide": "Chiều",
-    "colVolume": "KL",
     "closed": {
       "openTime": "Thời gian mở",
-      "position": "Vị thế",
       "openPrice": "Giá vào",
       "sl": "SL",
       "tp": "TP",
@@ -2555,27 +2489,6 @@
       "busy": "Các vị thế này đang được đóng",
       "failed": "Không gửi được yêu cầu đóng tất cả"
     },
-    "am": {
-      "be": {
-        "pre": "Khi lãi thả nổi đạt",
-        "post": "R, dời SL về giá vào",
-        "trigger": "Ngưỡng kích hoạt hòa vốn (R)"
-      },
-      "trail": {
-        "pre": "Bắt đầu khi lãi đạt",
-        "mid": "R; sau đó SL bám theo cách",
-        "post": "R",
-        "trigger": "Ngưỡng bắt đầu cắt lỗ động (R)",
-        "distance": "Khoảng cách cắt lỗ động (R)"
-      },
-      "ptp": {
-        "pre": "Tại",
-        "mid": "R, chốt",
-        "post": "%; phần còn lại giao cho cắt lỗ động",
-        "trigger": "Ngưỡng chốt lời một phần (R)",
-        "fraction": "Tỷ lệ chốt lời một phần (%)"
-      }
-    },
     "autoManageScopeHint": "Các cài đặt này áp dụng cho mọi tài khoản MT5 bạn đã liên kết; không thay đổi theo tài khoản đang chọn ở trên.",
     "noPositions": "Không có vị thế mở",
     "noPositionsHint": "Khi lệnh từ tín hiệu hoặc đặt tay được khớp, vị thế sẽ hiện tại đây theo thời gian thực; bạn có thể đóng hoặc sửa SL/TP tại đây.",
@@ -2599,7 +2512,6 @@
       "confirm": "Hủy lệnh",
       "keep": "Giữ lệnh"
     },
-    "proExclusive": "Độc quyền PRO",
     "tab": {
       "positions": "Vị thế",
       "performance": "Lịch sử",
@@ -2613,25 +2525,13 @@
   "positions": {
     "manualTag": "Đặt trong MT5 · không tính thành tích",
     "lots": "lot",
-    "entry": "Giá vào",
-    "current": "Hiện tại",
-    "sl": "SL",
-    "tp": "TP",
-    "closeAll": "Đóng vị thế",
-    "partialClose": "Đóng một phần",
-    "editSlTp": "Sửa SL/TP",
-    "closeVolume": "Khối lượng đóng (tối đa {{max}})",
-    "confirmClose": "Xác nhận đóng",
-    "confirmModify": "Xác nhận",
     "closeSent": "Đã gửi lệnh đóng, đang chờ phản hồi…",
     "modifySent": "Đã gửi lệnh sửa, đang chờ phản hồi…",
     "invalidVolume": "Khối lượng đóng không hợp lệ: nhập trong khoảng từ lot tối thiểu đến khối lượng vị thế, theo bước lot của mã",
     "clearHint": "0 = xóa",
-    "closeAllConfirmTitle": "Đóng vị thế này?",
     "closed": "Đã đóng @ {{price}}",
     "closeFailed": "Đóng lệnh thất bại: sàn không trả về lý do. Kiểm tra vị thế còn trong danh sách rồi thử lại",
     "modified": "Đã cập nhật SL/TP",
-    "closeAllConfirm": "Đóng toàn bộ {{volume}} lot {{symbol}}? Không thể hoàn tác.",
     "lotStepHint": "Bước {{step}} lot, tối thiểu {{min}}"
   },
   "bind": {
@@ -3427,9 +3327,7 @@
       "limited": "Dấu sáp · Ruy băng"
     },
     "detail": {
-      "awardedAt": "Nhận lúc",
       "owners": "{{n}} người sở hữu toàn trang · {{pct}}",
-      "wearHint": "Khi đeo, huy hiệu hiển thị cạnh tên bạn trên bảng xếp hạng và bảng cuộc thi",
       "close": "Đóng",
       "tierOwners": "{{n}} người sở hữu"
     },
@@ -3437,7 +3335,6 @@
       "realOnly": "Chỉ tính tài khoản thật; không tính tài khoản demo và thi đấu.",
       "combined": "Tỷ lệ thắng tổng hợp (cơ sở xét cấp)",
       "toNext": "Còn {{pct}}% để lên cấp tiếp theo",
-      "metNext": "Đã đạt ngưỡng tỷ lệ thắng của cấp tiếp theo",
       "breakdown": "Chi tiết",
       "colLogin": "Tài khoản",
       "colTrades": "Số lệnh",
@@ -3450,7 +3347,6 @@
     "equipSlots": {
       "isDefault": "Mặc định",
       "full": "Bạn chỉ đeo được {{max}} huy hiệu cùng lúc - hãy tháo bớt một cái",
-      "count": "Đang đeo {{n}} / {{max}}",
       "title": "Huy hiệu đang đeo"
     },
     "stage": {
@@ -3499,7 +3395,6 @@
     "periodMonth": "{{year}} · Tháng {{month}}",
     "rulesTitle": "Điều kiện lên bảng",
     "showAll": "Xem tất cả {{n}} người",
-    "leadOver": "Dẫn hạng {{rank}}",
     "openSeat": "Còn trống",
     "sealed": "Đã chốt",
     "atTop": "Bạn đang dẫn đầu",
@@ -3559,12 +3454,7 @@
       "toEnd": "Kết thúc sau",
       "hm": "{{h}} giờ {{m}} phút",
       "m": "{{m}} phút",
-      "soon": "sắp kết thúc",
-      "units": {
-        "d": "ngày",
-        "h": "giờ",
-        "m": "phút"
-      }
+      "soon": "sắp kết thúc"
     },
     "marquee": {
       "regCloses": "Đóng đăng ký sau",
@@ -3891,9 +3781,7 @@
   "festival": {
     "settings": {
       "title": "Trang trí dịp lễ",
-      "desc": "Vào các dịp lễ, logo, lời chào và trang trống sẽ có hình trang trí theo chủ đề.",
-      "toggle": "Hiển thị trang trí dịp lễ",
-      "toggleDesc": "Khi tắt, sẽ không hiện trang trí lễ nào. Màu thị trường và các nút không bao giờ bị ảnh hưởng."
+      "desc": "Vào các dịp lễ, logo, lời chào và trang trống sẽ có hình trang trí theo chủ đề."
     }
   },
   "share": {
@@ -3954,7 +3842,6 @@
   "guest": {
     "lockedPrice": "Hiển thị sau khi đăng ký",
     "unlockTrade": "Mở khóa & đặt lệnh",
-    "unlockShort": "Mở khóa",
     "header": {
       "login": "Đăng nhập",
       "register": "Đăng ký miễn phí"
@@ -3973,84 +3860,20 @@
       "cta": "Đăng ký miễn phí"
     },
     "recent": {
-      "title": "Tín hiệu vừa tất toán",
-      "viewAll": "Toàn bộ lịch sử",
-      "stats": "{{h}} giờ qua",
-      "tp": "TP {{n}}",
-      "sl": "SL {{n}}",
-      "pending": "Đang theo dõi",
       "minAgo": "{{n}} phút trước",
-      "hourAgo": "{{n}} giờ trước",
-      "foot": "Đăng ký và kết nối MT5 để xem hiệu suất giao dịch của chính bạn tại đây"
+      "hourAgo": "{{n}} giờ trước"
     },
     "gate": {
       "close": "Đóng",
-      "trade": {
-        "title": "Mở khóa tín hiệu {{symbol}} này",
-        "subPro": "Điểm vào, cắt lỗ và chốt lời đã được tính sẵn. Đăng ký để mở khóa quyền PRO ngay, xem liền và đặt lệnh một chạm qua MT5.",
-        "subFree": "Tín hiệu thời gian thực là tính năng PRO. Đăng ký miễn phí để xem đầy đủ giá và kết quả sau khi tín hiệu hết hạn, nâng cấp bất cứ lúc nào.",
-        "expires": "nữa là hết hạn",
-        "fomo": "Hết hạn rồi thì chỉ còn xem kết quả"
-      },
-      "nav": {
-        "signals": {
-          "title": "Đăng ký để mở khóa bảng tín hiệu",
-          "sub": "Mọi tín hiệu đang chạy và kết quả trước đây trên một màn hình, lọc theo mã và chiến lược."
-        },
-        "charts": {
-          "title": "Đăng ký để mở khóa biểu đồ",
-          "sub": "Nến và công cụ vẽ chuyên nghiệp, đặt lệnh ngay trên biểu đồ."
-        },
-        "orders": {
-          "title": "Đăng ký để mở khóa giao dịch",
-          "sub": "Kết nối MT5 để đồng bộ vị thế, lệnh chờ và lệnh khớp theo thời gian thực."
-        },
-        "growth": {
-          "title": "Đăng ký để mở khóa Đấu trường",
-          "sub": "Hạng, huy hiệu, bảng xếp hạng và cuộc thi giao dịch. Mọi lệnh thật đều được ghi nhận."
-        },
-        "analysis": {
-          "title": "Đăng ký để xem phân tích chiến lược đầy đủ",
-          "sub": "Tỷ lệ thắng thực của mọi chiến lược theo từng phiên và từng mã, công khai toàn bộ."
-        }
-      },
       "comp": {
-        "title": "Tham gia “{{name}}”",
         "titleNone": "Tham gia cuộc thi giao dịch",
-        "sub": "{{n}} tài khoản đang thi đấu, thứ hạng cập nhật trực tiếp. Đăng ký là có thể tham gia.",
-        "subNone": "Đăng ký để tham gia cuộc thi, thứ hạng cập nhật trực tiếp.",
-        "view": "Xem bảng xếp hạng trước"
-      },
-      "personal": {
-        "title": "Đăng ký để bắt đầu ghi lại hiệu suất giao dịch",
-        "sub": "Kết nối MT5 để tự động thống kê tỷ lệ thắng, lãi lỗ và vị thế, so sánh song song với tín hiệu của nền tảng."
-      },
-      "history": {
-        "title": "Đăng ký để xem toàn bộ lịch sử tín hiệu",
-        "sub": "Điểm vào, cắt lỗ, chốt lời và kết quả cuối cùng của mọi tín hiệu."
+        "subNone": "Đăng ký để tham gia cuộc thi, thứ hạng cập nhật trực tiếp."
       },
       "exit": {
-        "title": "Khoan đã, hiện có {{n}} tín hiệu đang chạy",
-        "sub": "Đăng ký chỉ mất 30 giây. Đừng để tín hiệu tiếp theo vuột mất.",
         "next": "nữa là tín hiệu gần nhất hết hạn"
       },
-      "generic": {
-        "title": "Đăng ký để mở khóa mọi tính năng",
-        "sub": "Đây là bảng trực tiếp thật. Đăng ký xong, mọi nút ở đây đều dùng được."
-      },
-      "perkPro1": "Tín hiệu thời gian thực: đầy đủ điểm vào / cắt lỗ / chốt lời",
-      "perkPro2": "Kết nối MT5, vuốt xác nhận đặt lệnh một chạm",
-      "perkPro3": "Thông báo tín hiệu mới tức thì, không cần canh màn hình",
-      "perkFree1": "Tín hiệu trễ: xem đầy đủ giá và kết quả sau khi hết hạn",
-      "perkFree2": "Biểu đồ, đặt lệnh thủ công cho 1 tài khoản MT5",
-      "perkFree3": "Tham gia hạng, huy hiệu, bảng xếp hạng và cuộc thi",
-      "offerTrial": "Đăng ký để mở khóa quyền PRO ngay",
-      "offerInvite": "Đăng ký qua liên kết này để mở PRO {{days}} ngày",
       "offerNote": "Đủ điều kiện là được dùng miễn phí vĩnh viễn",
       "cta": "Đăng ký miễn phí",
-      "ctaPro": "Đăng ký miễn phí & mở khóa PRO",
-      "ctaNote": "Không cần thẻ tín dụng · Đăng ký trong 30 giây",
-      "login": "Đã có tài khoản? Đăng nhập",
       "learnMore": "Về Signal Lab",
       "social": "{{n}} tài khoản đang thi đấu tại “{{name}}”"
     }
@@ -4068,7 +3891,6 @@
     "voidNotice": "Khi kỳ này kết thúc, vé chưa dùng sẽ tự động hết hiệu lực",
     "noTicketsHint": "Kỳ này chưa có vé",
     "retryTicket": "Quay lại (hoàn vé)",
-    "prizes": "Danh sách phần thưởng",
     "myTickets": "Vé của tôi",
     "myPrizes": "Phần thưởng của tôi",
     "noPrizes": "Chưa có lịch sử trúng thưởng",
@@ -4097,7 +3919,6 @@
     "filterDone": "Hoàn tất",
     "noPrizesHint": "Phần thưởng bạn trúng sẽ hiện ở đây, quà cũng được nhận tại trang này",
     "dayCount": "{{n}} mục",
-    "prizesTotal": "Tổng {{n}} phần thưởng",
     "slots": "{{n}} ô",
     "kindTag": {
       "pro_days": "Hội viên",
@@ -4161,12 +3982,7 @@
     "previewCol": "Kịch bản",
     "today": {
       "title": "Lịch kinh tế hôm nay",
-      "titleNext": "Ngày có dữ liệu tiếp theo",
-      "full": "Xem toàn bộ lịch",
-      "empty": "Vài ngày tới không có tin tác động vừa hoặc cao.",
-      "more": "Còn {{n}} mục, xem tất cả trong lịch",
-      "nextIn": "Tin tiếp theo sau",
-      "nextInMany": "Tin tiếp theo sau ({{n}} tin cùng lúc)"
+      "full": "Xem toàn bộ lịch"
     },
     "impactFilter": "Mức tác động hiển thị",
     "background": "Bối cảnh",
@@ -4193,8 +4009,6 @@
       "2": "Tác động vừa",
       "3": "Tác động cao"
     },
-    "emptyWeek": "Tuần này không có dữ liệu.",
-    "aiNote": "Kịch bản do AI tạo từ dữ liệu công khai, chỉ để tham khảo, không phải lời khuyên đầu tư.",
     "thisWeek": "Tuần này",
     "emptyDay": "Ngày này không có dữ liệu.",
     "countdownDays": "{{d}} ngày {{h}} giờ",
@@ -4530,20 +4344,11 @@
       "title": "Tổng kết tuần",
       "this": "Tuần này",
       "last": "Tuần trước",
-      "range": "{{from}} – {{to}} (thứ Hai đến Chủ nhật, theo UTC)",
-      "empty": "Tuần này chưa có lệnh nào đã đóng.",
       "profit": "Lãi lỗ ròng",
       "trades": "Số lệnh",
       "winRate": "Tỷ lệ thắng",
-      "score": "Điểm tổng hợp",
       "issue": "Vấn đề hay gặp nhất",
-      "issueValue": "{{name}} × {{n}}",
-      "issueNone": "Không có lệnh nào bị gắn nhãn vấn đề",
-      "topSymbol": "Mã giao dịch nhiều nhất",
-      "bestDay": "Ngày tốt nhất",
-      "worstDay": "Ngày tệ nhất",
-      "vsLast": "Mũi tên so sánh với tuần trước.",
-      "aiTitle": "Nhận xét của AI"
+      "issueValue": "{{name}} × {{n}}"
     },
     "streak": {
       "title": "Chuỗi kỷ luật",
@@ -4561,7 +4366,6 @@
     },
     "goal": {
       "title": "Mục tiêu tháng này",
-      "titleArchived": "Mục tiêu của tháng này",
       "set": "Đặt mục tiêu",
       "edit": "Sửa",
       "empty": "Chưa đặt mục tiêu. Chọn một hai việc muốn làm được trong tháng này, báo cáo sẽ cho biết tiến độ mỗi ngày.",
@@ -4572,15 +4376,11 @@
       "pick": "Chọn một mục tiêu",
       "target": "Tính cách mục tiêu",
       "targetNone": "Không đặt",
-      "targetNote": "Tính theo \"Xu hướng tháng này\": nếu chốt hôm nay, từng trục đã nằm về phía mục tiêu hay chưa.",
-      "axisMet": "Đã là \"{{pole}}\"",
       "axisNeed": "{{from}} → cần thành \"{{pole}}\"",
-      "now": "hiện tại {{v}}",
       "count": "{{n}} lệnh",
       "unitCount": "lệnh",
       "invalid": "Giá trị của \"{{name}}\" nằm ngoài khoảng cho phép.",
       "editNote": "Mục tiêu được giữ cho đến khi bạn thay đổi. Khi chốt vào ngày 1 hằng tháng, kết quả sẽ được lưu vào báo cáo của tháng đó.",
-      "setAt": "Đặt ngày {{date}}",
       "metric": {
         "winRate": "Tỷ lệ thắng",
         "payoff": "Tỷ lệ lãi/lỗ",
@@ -4609,43 +4409,22 @@
       }
     },
     "peers": {
-      "title": "So với người cùng tính cách",
       "leadCode": "So với {{n}} nhà giao dịch cũng là \"{{name}}\".",
       "leadFamily": "Chưa đủ người cùng tính cách, nên đây là so với {{n}} nhà giao dịch trong nhóm \"{{family}}\".",
       "you": "Bạn",
-      "them": "Trung vị của họ",
-      "note": "Cả hai bên dùng dữ liệu 90 ngày của kỳ chốt gần nhất. Chỉ để tham khảo, không nói kiểu nào tốt hơn.",
-      "row": {
-        "medianHoldMin": "Thời gian giữ lệnh trung vị",
-        "perDay": "Số lần vào lệnh mỗi ngày giao dịch",
-        "payoff": "Tỷ lệ lãi/lỗ",
-        "holdRatio": "Thời gian giữ lệnh lỗ / lệnh lãi",
-        "signalShare": "Tỷ lệ lệnh theo tín hiệu",
-        "manageShare": "Tỷ lệ lệnh sửa SL/TP sau khi mở"
-      }
+      "them": "Trung vị của họ"
     },
     "alert": {
       "title": "Nhắc mức lỗ trong ngày",
-      "lead": "Tự đặt \"hôm nay lỗ tối đa bao nhiêu\". Khi chạm mức đó bạn nhận một thông báo. Chỉ là nhắc nhở: không chặn lệnh và không đóng lệnh thay bạn.",
       "limit": "Lỗ tối đa hôm nay",
-      "on": "Đang bật",
-      "off": "Chưa bật",
       "enable": "Bật nhắc",
       "update": "Cập nhật số tiền",
-      "disable": "Tắt",
       "savedOn": "Đã lưu. Bạn sẽ được nhắc khi mức lỗ hôm nay chạm số này.",
-      "savedOff": "Đã tắt nhắc.",
-      "fired": "Hôm nay đã nhắc một lần, ngày mai sẽ tính lại.",
-      "note": "Tính theo ngày UTC: lãi lỗ của các lệnh tài khoản thật đã đóng hôm nay cộng với lãi lỗ thả nổi của các vị thế tài khoản thật đang mở. Mỗi ngày chỉ nhắc một lần.",
-      "invalid": "Hãy nhập số tiền từ 1 đến 1.000.000."
+      "savedOff": "Đã tắt nhắc."
     },
     "preview": {
       "pill": "Xem trước tài khoản demo",
-      "title": "Trên tài khoản demo, bạn là \"{{name}}\"",
-      "lead": "Được tính từ lệnh demo 90 ngày gần nhất theo cùng bộ quy tắc, chỉ là bản xem trước. Mở tài khoản thật là có ngay báo cáo giao dịch hằng tháng; hoàn thành 20 lần vào lệnh để có tính cách chính thức.",
-      "progressTitle": "Xem trước tính cách của bạn trên demo",
-      "progressLead": "Lệnh demo cũng có thể xem trước tính cách giao dịch, với cùng điều kiện như tài khoản thật.",
-      "share": "Chia sẻ bản xem trước"
+      "progressLead": "Lệnh demo cũng có thể xem trước tính cách giao dịch, với cùng điều kiện như tài khoản thật."
     },
     "annual": {
       "chip": "Năm {{y}}",

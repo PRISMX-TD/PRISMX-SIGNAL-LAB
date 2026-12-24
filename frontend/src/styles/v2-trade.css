@@ -518,16 +518,11 @@
 .dsh-tp .pr-panel { gap: 14px; padding: 22px 24px; border: 0; border-radius: 28px; background: var(--tile); box-shadow: none; }
 .dsh-tp .pr-h3 { font-weight: 500; }
 .dsh-tp .pr-grid2 { gap: 16px; }
-.dsh-tp .pr-cal-peaks, .dsh-tp .pr-wk { gap: 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
-.dsh-tp .pr-cal-peaks > div, .dsh-tp .pr-wk > div { border-radius: 14px; background: var(--tile-2); }
 .dsh-tp .pr-row-k, .dsh-tp .pr-row-p b, .dsh-tp .pr-tag-p { font-weight: 500; }
 .dsh-tp .pr-tags { gap: 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
 .dsh-tp .pr-tag { border-radius: 18px; background: var(--tile-2); }
 .dsh-tp .pr-tag-n { font-family: inherit; font-stretch: normal; font-size: 32px; font-weight: 500; }
-.dsh-tp .pr-mini { background: var(--tile-3); }
 .dsh-tp .pr-badges li { border-radius: 18px; background: var(--tile-2); box-shadow: none; }
-.dsh-tp .pr-wk-ai, .dsh-tp .pr-goal, .dsh-tp .pr-goal-persona { border: 0; border-radius: 18px; background: var(--tile-2); box-shadow: none; }
-.dsh-tp .pr-goal-axes li { background: var(--tile-3); }
 .dsh-tp .pr-wk-facts li, .dsh-tp .pr-peer { border-top-color: var(--hair); }
 @media (max-width: 760px) {
   .dsh-tp .pr-panel { padding: 20px; border-radius: 24px; }

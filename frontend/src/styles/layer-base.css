@@ -404,9 +404,6 @@
     .term-dk-tab::after {
       height: 38px;
     }
-    .term-mode button::after {
-      height: 40px;
-    }
 
     /* ② 文字型按钮（返回、清空）：纵向 44px，左右各再外扩 8px。
        Text-only buttons (back, clear): 44px tall plus 8px on each side. */

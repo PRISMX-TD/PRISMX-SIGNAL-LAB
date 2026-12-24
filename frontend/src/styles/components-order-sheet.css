@@ -159,17 +159,6 @@
      Select is sized for the charts page's compact panels; next to an auth-form
      .input it sits visibly short. These rules align it to .input's metrics. The
      trigger shows only flag + dial code, so no width is reserved for a name. */
-  .phone-dial-select {
-    width: 104px;
-    flex-shrink: 0;
-  }
-  .phone-dial-select .select-trigger {
-    height: 43px;
-    padding: 10px 12px;
-    border-radius: var(--r-md);
-    font-size: 13px;
-    white-space: nowrap;
-  }
 }
 
 /* 手机上的触控尺寸：快捷手数 / 风险% 芯片原来约 22px 高、步进按钮 28px，手指按不准，

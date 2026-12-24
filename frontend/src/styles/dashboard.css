@@ -336,37 +336,8 @@
 
 /* ── 品种分类标签 + 自选星标（仪表盘行情卡与图表页左栏共用，见 SymbolTabs.tsx）──
    Symbol category tabs + favorite star (shared by the quotes card and the charts watchlist). */
-.sym-tabs {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  flex-shrink: 0;
-}
-.sym-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text-3);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .sym-tabs button:hover { color: var(--text); }
-}
-.sym-tabs button.on { background: var(--surface); color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--line-hi); }
 /* 轨道是 overflow-x: auto，向外的环上下会被裁掉，改成往里收。
    The track scrolls (overflow-x: auto) and clips an outer ring; draw it inside. */
-.sym-tabs button:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: -2px; }
 
 .fav-star {
   display: grid;
@@ -401,15 +372,6 @@
    it gets 6px padding top and bottom (44−32=12) cancelled by an equal negative
    margin; only the taller buttons move the layout. */
 @media (hover: none) and (pointer: coarse) {
-  .sym-tabs {
-    padding-top: 6px;
-    padding-bottom: 6px;
-    margin-top: -6px;
-    margin-bottom: -6px;
-  }
-  .sym-tabs button {
-    height: 32px;
-  }
   .fav-star {
     width: 32px;
     height: 32px;

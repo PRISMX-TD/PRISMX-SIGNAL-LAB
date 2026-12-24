@@ -499,19 +499,6 @@
      方向仍由颜色承担。
      The multi-timeframe row is one reading across six periods, not six
      unrelated tags: it becomes a single segmented track. */
-  .tf-row {
-    display: flex;
-    gap: 0;
-    width: fit-content;
-    padding: 3px;
-    background: var(--nest);
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    max-width: 100%;
-  }
-  .tf-row::-webkit-scrollbar { display: none; }
   /* 轨道里的格子一律透明，颜色只落在**箭头**上——周期名（M5/H1）保持中性。
      原来是整格染色（红底/绿底 + 彩色描边），六格并排就是六块彩色面积，
      轨道读起来像「一排彩色药丸装在盒子里」而不是一条连续的读数带；
@@ -589,21 +576,6 @@
      Head and card rules live in signals.css (redesigned 2026-09-08); only the
      filter bar and the grid remain here. */
   /* 单排筛选栏：可横向滚动，避免窄屏换行错位 / single-row filter bar, horizontally scrollable */
-  .sig-filters {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    margin-bottom: 16px;
-    padding-bottom: 4px;
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .sig-filters::-webkit-scrollbar {
-    display: none;
-  }
   /* 通用隐藏滚动条工具类（横向滑动工具栏等） */
   .no-scrollbar {
     -ms-overflow-style: none;
@@ -612,48 +584,7 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  .sig-filters .fgroup {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-  .sig-filters .fk {
-    font-size: 13px;
-    color: var(--text-3);
-    white-space: nowrap;
-  }
   /* 筛选生效提示条：一行小字 + 清空按钮 / active-filter notice: a line of text + clear */
-  .sig-filter-note {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 14px;
-    padding: 8px 12px;
-    border-radius: var(--r-tile);
-    background: rgb(var(--purple-rgb) / 0.12);
-    font-size: 13px;
-    color: var(--text-2);
-  }
-  .sig-filter-note button {
-    flex-shrink: 0;
-    border: 0;
-    background: transparent;
-    color: var(--purple-pale);
-    font: inherit;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .sig-filter-note button:hover { color: var(--text-strong); }
-  }
-  .sig-filters .fsep {
-    width: 1px;
-    height: 18px;
-    background: var(--line);
-    flex-shrink: 0;
-  }
 
   /* 筛选栏里的品种下拉：尺寸对齐旁边的药丸按钮（.seg-pill button / .filter-cycle
      都是 30px 高、999px 圆角），否则这一排会一高一矮。选中非「全部」时套用与药丸
@@ -663,106 +594,16 @@
      row does not step up and down. When something other than "all" is picked it
      takes the same highlight as an active pill, so "I have filtered" reads the
      same across both kinds of control. */
-  .sig-symbol-select {
-    flex-shrink: 0;
-  }
-  .sig-symbol-select .select-trigger {
-    height: 30px;
-    padding: 0 12px;
-    font-weight: 500;
-  }
-  .sig-symbol-select.on .select-trigger {
-    background: var(--purple);
-    border-color: transparent;
-    color: var(--text-strong);
-  }
-  .sig-symbol-select.on .select-trigger svg {
-    color: rgba(255, 255, 255, 0.85);
-  }
 
   /* 药丸形筛选按钮 / pill-shaped filter buttons */
-  .seg-pill {
-    display: flex;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-  .seg-pill button {
-    height: 30px;
-    padding: 0 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--nest);
-    color: var(--text-3);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .seg-pill button:hover {
-      color: var(--text-2);
-      border-color: var(--line-hi);
-    }
-  }
-  .seg-pill button.on {
-    background: var(--purple);
-    border-color: transparent;
-    color: var(--text-strong);
-  }
   /* 手机端循环筛选按钮：仅显示当前值，点击切换 / mobile cycle filter button */
-  .filter-cycle {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 30px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--nest);
-    color: var(--text-strong);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .filter-cycle svg {
-    color: var(--text-3);
-  }
-  .filter-cycle.active {
-    background: var(--purple);
-    border-color: transparent;
-  }
-  .filter-cycle.active svg {
-    color: rgba(255, 255, 255, 0.85);
-  }
   /* 列宽下限 320：牌面里入场价 24px 等宽 + 两侧 15px 价位要并排放得下五位小数
      （1.35386 一类）。间距 20：卡片外轮廓已取消，边界靠面与负空间，16 在三列时
      两张牌几乎贴上。
      Column floor 320: the ladder row must fit a 24px entry plus two 15px prices
      at five decimals. Gap 20: with the card outline gone, boundaries rely on
      surface and negative space; 16 nearly fused adjacent cards at three columns. */
-  .sig-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 20px;
-  }
   /* 防止卡片内不可压缩内容撑破网格列 / stop rigid card content from blowing out the grid column */
-  .sig-grid > * {
-    min-width: 0;
-  }
-  .sig-empty {
-    grid-column: 1 / -1;
-    text-align: center;
-    padding: 48px 0;
-    color: var(--text-3);
-    font-size: 13px;
-    border: 1px dashed var(--line);
-    border-radius: var(--r-lg);
-  }
 }
 
 /* 持仓卡「平仓中」：指令已被接受、等持仓推送把卡拿掉的这一两秒里，卡压暗、动作

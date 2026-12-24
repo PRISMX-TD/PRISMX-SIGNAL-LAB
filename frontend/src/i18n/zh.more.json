@@ -23,8 +23,6 @@
     },
     "guide": {
       "empty": "策略介绍正在整理中。",
-      "subtitle": "每条策略的设计特征：适用行情、典型持仓、风险回报比与所用指标。",
-      "countUnit": "条",
       "marketRegime": "适用行情",
       "holdingTime": "典型持仓",
       "riskReward": "风险回报比",
@@ -40,51 +38,22 @@
     "stopLoss": "止损",
     "takeProfit": "止盈",
     "expired": "已过期",
-    "resultHitTp": "✓ 命中止盈",
-    "resultHitSl": "✗ 命中止损",
-    "resultStale": "追踪中断，未计入胜率",
-    "resultPending": "结果判定中",
     "proSawFirst": "PRO 用户已提前 10 分钟看到",
     "trade": "下单",
     "filterSymbol": "品种",
     "sortBy": "排序",
     "all": "全部",
     "focus": {
-      "prev": "上一个信号",
-      "next": "下一个信号",
-      "heading": "多周期趋势",
-      "bull": "看多",
-      "bear": "看空",
-      "neutral": "中性",
-      "signalHeading": "可执行信号",
-      "communitySentiment": "市场情绪",
-      "tfRail": "趋势共振",
-      "noExecutable": "暂无可执行信号 · 策略引擎盯盘中",
-      "execEmpty": "策略引擎盯盘中，新信号一出就显示在这里",
-      "remainingTtl": "剩余时效",
-      "otherActive": "其他活跃信号",
-      "rrLabel": "盈亏比",
-      "quotesHeading": "实时行情报价",
-      "marketClosed": "休市",
-      "live": "MT5 在线",
-      "offline": "MT5 离线",
-      "symbol": "交易品种",
-      "bid": "卖价",
-      "ask": "买价"
-    },
-    "quotes": {
-      "spread": "点差"
+      "marketClosed": "休市"
     },
     "sort": {
       "latest": "最新",
       "expiry": "到期时间"
     },
     "indicatorNone": "未标注策略",
-    "colEntry": "入场",
     "colSl": "止损",
     "colTp": "止盈",
     "analysis": {
-      "title": "策略分析",
       "subtitle": "近 {{days}} 天 · 已公开策略的客观胜率",
       "error": "加载失败：{{message}}",
       "retry": "重试",
@@ -96,7 +65,6 @@
         "title": "按时段看胜率",
         "best": "胜率最高的 3 个时段",
         "worst": "胜率最低的 3 个时段",
-        "hint": "近 {{days}} 天",
         "none": "近 {{days}} 天还没有已出结果的信号"
       }
     },
@@ -169,10 +137,6 @@
   "account": {
     "loadError": "账户信息没有加载出来，请检查网络后刷新页面",
     "neverExpires": "永不过期",
-    "balance": "余额",
-    "equity": "净值",
-    "marginLevel": "保证金比例",
-    "leverage": "杠杆",
     "changePassword": "修改密码",
     "pwTooShort": "新密码至少 8 位",
     "pwChanged": "密码已更新",
@@ -191,7 +155,6 @@
     "notifProcessing": "处理中…",
     "autoTitle": "智能风控",
     "autoHint": "以 R 为单位设定规则（R = 开仓时的止损距离）。例如浮盈达到 1R 时自动把止损移到入场价。仅作用于通过 PRISMX 下单开出的仓位，手动开的仓不受影响；开仓时未设止损的仓位无法计算 R，会被跳过。所有自动指令都会出现在「交易」页，全程可追溯。",
-    "autoUpgradeRequired": "智能风控为 PRO 专属功能，升级后即可解锁",
     "autoPausedNotPro": "你之前开启的智能风控目前已暂停：当前不是 PRO，系统不会自动移动止损或分批止盈，持仓的止损止盈需要你自己管理。升级 PRO 后按原有设置自动恢复。",
     "autoEnable": "启用智能风控",
     "autoBe": "自动保本",
@@ -200,9 +163,7 @@
     "autoScopeNote": "止损只会朝有利方向移动，绝不放大风险。由服务器自动执行。",
     "autoSaved": "智能风控设置已保存",
     "autoSaveError": "规则没有保存，请检查网络后重试",
-    "autoSaveChanges": "保存更改",
     "autoSaving": "保存中…",
-    "autoUnsaved": "有改动还没保存",
     "notifDiagTitle": "推送诊断",
     "notifDiagEnv": "运行环境",
     "notifDiagStandalone": "以独立应用模式启动",
@@ -211,7 +172,6 @@
     "notifDiagSubscription": "本设备存在推送订阅",
     "notifDiagBackend": "订阅已上报后端",
     "notifDiagLastPush": "最后一次收到推送",
-    "notifDiagSendTest": "发送测试通知",
     "notifDiagSendTestOk": "已向 {{count}} 台设备发送，请查看系统通知。",
     "notifDiagSendTestNone": "本账号没有任何推送订阅，请先开启通知。",
     "notifDiagSendTestFail": "{{failed}} 台设备发送失败。",
@@ -503,8 +463,6 @@
       "tableDefault": "项目 | 数值\n入场 | \n止损 | \n止盈 | "
     },
     "posmark": {
-      "show": "显示持仓与挂单标记",
-      "hide": "隐藏持仓与挂单标记",
       "confirmModifyTitle": "确认改单",
       "confirmModifyMsg": "{{symbol}} {{side}} #{{ticket}} 的{{kind}}从 {{from}} 改至 {{to}}",
       "confirm": "确认",
@@ -535,12 +493,9 @@
       "sell": "卖出",
       "buy": "买入",
       "account": "账户",
-      "sizeLots": "手数",
-      "sizeRisk": "按风险%",
       "volume": "手数",
       "sl": "止损",
       "tp": "止盈",
-      "riskNeedsSl": "按风险%估手数需要先填止损",
       "slTpWrong": "止损止盈方向填反了",
       "riskAmount": "风险金额",
       "potentialProfit": "潜在盈利",
@@ -549,12 +504,9 @@
       "noBridge": "还没有可下单的 MT5 账户，先去绑定一个",
       "offline": "账户暂时连不上券商，请稍后再试",
       "offlineGateway": "账户暂时连不上券商，请稍后再试",
-      "place": "{{side}} · {{volume}} 手",
       "invalidVolume": "手数无效：请输入不小于该品种最小手数的数字",
       "placeFailed": "下单失败：券商没有返回原因。请先在「持仓」「挂单」页签确认没有成交，再重试",
-      "points": "点",
       "spreadUnit": "点差",
-      "waitingFill": "等待券商回执",
       "filledAt": "已成交 @ {{price}}",
       "accepted": "已受理，正在发往券商",
       "acceptedGateway": "已受理，正在发往券商",
@@ -566,19 +518,14 @@
         "STOP": "止损"
       },
       "triggerPrice": "触发价",
-      "awayFromMarket": "距现价 {{points}} 点",
-      "placePending": "{{type}} · {{volume}} 手",
       "pendingPlaced": "挂单已挂出 @ {{price}}",
       "footnotePending": "挂单送到 MT5 后一直有效，触发才会成交；可在下方「挂单」页签撤销。"
     },
     "account": {
-      "title": "账户",
-      "disconnected": "未连接",
       "empty": "连接 MT5 账户后显示账户余额、净值与保证金。",
       "balance": "余额",
       "equity": "净值",
       "floating": "浮动盈亏",
-      "leverageK": "杠杆",
       "onlineK": "在线",
       "offlineK": "离线"
     },
@@ -2469,29 +2416,16 @@
     "awaitingReceipt": "已发出，等待执行回执…",
     "day": {
       "today": "今天",
-      "yesterday": "昨天",
-      "count": "{{n}} 笔"
+      "yesterday": "昨天"
     },
     "acct": {
-      "login": "登录号",
-      "section": "账户"
-    },
-    "mast": {
-      "floating": "浮动盈亏",
-      "switch": "切换账号"
-    },
-    "perf": {
-      "winRate": "胜率",
-      "record": "盈利 {{w}} · 亏损 {{l}} · 已判定 {{n}} 笔",
-      "scope": "统计范围：近 {{days}} 天 · {{account}} · 基于你自己真实的平仓记录"
+      "login": "登录号"
     },
     "colTime": "时间",
     "colSymbol": "品种",
     "colSide": "方向",
-    "colVolume": "手数",
     "closed": {
       "openTime": "开仓时间",
-      "position": "仓位",
       "openPrice": "开仓价",
       "sl": "止损",
       "tp": "止盈",
@@ -2555,27 +2489,6 @@
       "busy": "这些持仓的平仓指令已在执行中",
       "failed": "全部平仓提交失败"
     },
-    "am": {
-      "be": {
-        "pre": "浮盈达到",
-        "post": "R 时，把止损移到开仓价",
-        "trigger": "保本触发浮盈（R）"
-      },
-      "trail": {
-        "pre": "浮盈达到",
-        "mid": "R 后启动，止损跟随",
-        "post": "R",
-        "trigger": "追踪止损启动浮盈（R）",
-        "distance": "追踪止损距离（R）"
-      },
-      "ptp": {
-        "pre": "到达",
-        "mid": "R 先落袋",
-        "post": "%，剩余部分交给追踪止损",
-        "trigger": "分批止盈触发位（R）",
-        "fraction": "分批止盈平仓比例（%）"
-      }
-    },
     "autoManageScopeHint": "以下设置对你绑定的全部 MT5 账号生效，不随上方选中的账号变化。",
     "noPositions": "暂无持仓",
     "noPositionsHint": "跟单或手动下单成交后，持仓会实时出现在这里，可以在这里平仓、改止损止盈。",
@@ -2599,7 +2512,6 @@
       "confirm": "撤单",
       "keep": "保留"
     },
-    "proExclusive": "PRO 专属",
     "tab": {
       "positions": "持仓",
       "performance": "历史",
@@ -2613,25 +2525,13 @@
   "positions": {
     "manualTag": "MT5 下单 · 不计入成绩",
     "lots": "手",
-    "entry": "入场价",
-    "current": "现价",
-    "sl": "止损",
-    "tp": "止盈",
-    "closeAll": "平仓",
-    "partialClose": "部分平仓",
-    "editSlTp": "改止损止盈",
-    "closeVolume": "平仓手数（最多 {{max}}）",
-    "confirmClose": "确认平仓",
-    "confirmModify": "确认修改",
     "closeSent": "平仓指令已发出，等待执行回执…",
     "modifySent": "改单指令已发出，等待执行回执…",
     "invalidVolume": "平仓手数无效：需在最小手数到持仓手数之间，并符合该品种的手数步长",
     "clearHint": "0 = 清除",
-    "closeAllConfirmTitle": "平掉这张仓位？",
     "closed": "已平仓 @ {{price}}",
     "closeFailed": "平仓失败：券商没有返回原因。请确认持仓列表里这笔仓位还在，再重试",
     "modified": "止损止盈已更新",
-    "closeAllConfirm": "确认平掉 {{symbol}} 的全部 {{volume}} 手持仓？此操作不可撤销。",
     "lotStepHint": "步长 {{step}} 手，最小 {{min}} 手"
   },
   "bind": {
@@ -2855,44 +2755,17 @@
   "admin": {
     "totalUsers": "总用户数",
     "winrate": {
-      "verdict": {
-        "strong": "胜率 51% 及以上",
-        "mid": "胜率 40–50%，接近一半",
-        "weak": "胜率低于 40%",
-        "thin": "笔数太少",
-        "waiting": "还在等结果",
-        "broken": "追踪中断，没算进来",
-        "none": "没有信号"
-      },
       "strategies": {
-        "title": "每个策略",
-        "caption": "按信号数量排序，不是按胜率排名——胜率高不等于更赚钱。点一张卡看细节。",
-        "unnamed": "未命名策略",
-        "holding": "平均 {{time}} 出结果",
-        "expand": "看细节",
-        "collapse": "收起",
-        "symbolLabel": "品种",
-        "tooThin": "笔数还不够"
+        "unnamed": "未命名策略"
       },
       "detail": {
-        "intro": "这个策略在不同条件下准不准：",
-        "allSymbols": "全部品种",
-        "bySide": "做多还是做空更准？",
         "bySideHint": "方向认不出的老信号不计入任何一侧。",
-        "byHour": "一天里哪个小时更准？",
         "byHourHint": "把近 {{days}} 天按一天中的钟点汇总，时间是你本地的。夏令时切换那几天会有一小时的误差。只含已分出胜负的信号。"
-      },
-      "aria": {
-        "tug": "{{label}}：赢 {{tp}} 笔，输 {{sl}} 笔，胜率 {{rate}}"
       },
       "unit": {
         "min": "分钟",
         "h": "小时",
         "d": "天"
-      },
-      "side": {
-        "BUY": "做多",
-        "SELL": "做空"
       }
     },
     "overview": {
@@ -3560,9 +3433,7 @@
       "limited": "火漆封印 · 绶带"
     },
     "detail": {
-      "awardedAt": "获得日期",
       "owners": "全站拥有 {{n}} 人 · {{pct}}",
-      "wearHint": "佩戴中的用户会在排行榜与比赛榜的名字旁显示它",
       "close": "关闭",
       "tierOwners": "{{n}} 人"
     },
@@ -3570,7 +3441,6 @@
       "realOnly": "仅实盘账户；模拟盘、竞赛账户不计。",
       "combined": "综合胜率（考核口径）",
       "toNext": "距下一级还差 {{pct}}%",
-      "metNext": "已达下一级胜率要求",
       "breakdown": "构成",
       "colLogin": "账户",
       "colTrades": "交易数",
@@ -3583,7 +3453,6 @@
     "equipSlots": {
       "isDefault": "默认",
       "full": "最多同时佩戴 {{max}} 枚，先取消一枚再戴",
-      "count": "佩戴 {{n}} / {{max}}",
       "title": "已佩戴的勋章"
     },
     "stage": {
@@ -3632,7 +3501,6 @@
     "periodMonth": "{{year}} 年 · {{month}} 月",
     "rulesTitle": "上榜条件",
     "showAll": "展开全部 {{n}} 名",
-    "leadOver": "领先第 {{rank}} 名",
     "openSeat": "虚位以待",
     "sealed": "已封存",
     "atTop": "你在榜首",
@@ -3692,12 +3560,7 @@
       "toEnd": "距结束",
       "hm": "{{h}} 小时 {{m}} 分",
       "m": "{{m}} 分",
-      "soon": "即将",
-      "units": {
-        "d": "天",
-        "h": "小时",
-        "m": "分"
-      }
+      "soon": "即将"
     },
     "marquee": {
       "regCloses": "距报名截止",
@@ -4024,9 +3887,7 @@
   "festival": {
     "settings": {
       "title": "节日装饰",
-      "desc": "节日期间，Logo、问候和空状态会换上节日插画。",
-      "toggle": "显示节日装饰",
-      "toggleDesc": "关闭后所有节日都不再出现。涨跌色和按钮任何时候都不受影响。"
+      "desc": "节日期间，Logo、问候和空状态会换上节日插画。"
     }
   },
   "share": {
@@ -4087,7 +3948,6 @@
   "guest": {
     "lockedPrice": "注册后可见",
     "unlockTrade": "解锁并下单",
-    "unlockShort": "解锁",
     "header": {
       "login": "登录",
       "register": "免费注册"
@@ -4106,84 +3966,20 @@
       "cta": "免费注册"
     },
     "recent": {
-      "title": "最近结算的信号",
-      "viewAll": "全部历史",
-      "stats": "近 {{h}} 小时",
-      "tp": "止盈 {{n}}",
-      "sl": "止损 {{n}}",
-      "pending": "追踪中",
       "minAgo": "{{n}} 分钟前",
-      "hourAgo": "{{n}} 小时前",
-      "foot": "注册并连接 MT5 后，这里显示你自己的交易表现"
+      "hourAgo": "{{n}} 小时前"
     },
     "gate": {
       "close": "关闭",
-      "trade": {
-        "title": "解锁这条 {{symbol}} 信号",
-        "subPro": "入场、止损、止盈都已算好。注册立即解锁 PRO 权限，马上就能看到，连接 MT5 一键下单。",
-        "subFree": "实时信号是 PRO 功能。先免费注册，信号失效后即可查看完整价位与结果，随时可以升级看实时。",
-        "expires": "后失效",
-        "fomo": "失效后就只能看结果了"
-      },
-      "nav": {
-        "signals": {
-          "title": "注册后解锁信号页",
-          "sub": "所有活跃信号与历史判定一屏看全，按品种、策略筛选。"
-        },
-        "charts": {
-          "title": "注册后解锁行情图表",
-          "sub": "专业 K 线与画线工具，看准了直接在图上下单。"
-        },
-        "orders": {
-          "title": "注册后解锁交易",
-          "sub": "连接你的 MT5，持仓、挂单、成交回执实时同步。"
-        },
-        "growth": {
-          "title": "注册后解锁竞技场",
-          "sub": "段位、勋章、排行榜、交易比赛。每一笔实盘单都在为你记账。"
-        },
-        "analysis": {
-          "title": "注册后查看完整策略分析",
-          "sub": "每个策略在每个时段、每个品种上的真实胜率，全部公开。"
-        }
-      },
       "comp": {
-        "title": "加入「{{name}}」",
         "titleNone": "加入交易比赛",
-        "sub": "{{n}} 个账户正在同台比拼，名次实时更新。注册后即可报名。",
-        "subNone": "注册后即可报名参赛，名次实时更新。",
-        "view": "先看看比赛排行榜"
-      },
-      "personal": {
-        "title": "注册，开始记录你的交易表现",
-        "sub": "连接 MT5 后，胜率、盈亏和持仓自动统计，和平台信号并排对比。"
-      },
-      "history": {
-        "title": "注册查看完整信号历史",
-        "sub": "每一条信号的入场、止损、止盈和最终判定，全部可查。"
+        "subNone": "注册后即可报名参赛，名次实时更新。"
       },
       "exit": {
-        "title": "先别走，现在有 {{n}} 条信号正在进行",
-        "sub": "注册只要 30 秒，别让下一条信号再从眼前溜走。",
         "next": "后最近一条失效"
       },
-      "generic": {
-        "title": "注册，解锁全部功能",
-        "sub": "你看到的是真实的实时面板。注册后，这里的每个按钮都能用。"
-      },
-      "perkPro1": "实时信号：入场 / 止损 / 止盈完整可见",
-      "perkPro2": "连接 MT5，滑动确认一键下单",
-      "perkPro3": "新信号实时推送，不用一直盯盘",
-      "perkFree1": "延迟信号：失效后可看完整价位与结果",
-      "perkFree2": "行情图表，手动下单到 1 个 MT5 账户",
-      "perkFree3": "段位、勋章、排行榜、比赛全部参与",
-      "offerTrial": "注册立即解锁 PRO 权限",
-      "offerInvite": "通过此链接注册，直接开通 PRO {{days}} 天",
       "offerNote": "符合条件即可永久免费使用",
       "cta": "免费注册",
-      "ctaPro": "免费注册，解锁 PRO",
-      "ctaNote": "无需信用卡 · 30 秒完成注册",
-      "login": "已有账号？登录",
       "learnMore": "了解 Signal Lab",
       "social": "{{n}} 个账户正在参加「{{name}}」"
     }
@@ -4201,7 +3997,6 @@
     "voidNotice": "本期结束后，未使用的抽奖券将自动作废",
     "noTicketsHint": "本期还没有抽奖券",
     "retryTicket": "再来一次",
-    "prizes": "奖品一览",
     "myTickets": "我的抽奖券",
     "myPrizes": "我的奖品",
     "noPrizes": "还没有中奖记录",
@@ -4230,7 +4025,6 @@
     "filterDone": "已完成",
     "noPrizesHint": "抽中的奖品会列在这里，礼品也在这里领取",
     "dayCount": "{{n}} 个",
-    "prizesTotal": "共 {{n}} 个奖品",
     "slots": "共 {{n}} 格",
     "kindTag": {
       "pro_days": "会员",
@@ -4294,12 +4088,7 @@
     "previewCol": "预案",
     "today": {
       "title": "今日财经",
-      "titleNext": "下一个数据日",
-      "full": "完整日历",
-      "empty": "未来几天没有橙色或红色数据。",
-      "more": "还有 {{n}} 项，去日历看全部",
-      "nextIn": "距离下一项",
-      "nextInMany": "距离下一项（{{n}} 项同时）"
+      "full": "完整日历"
     },
     "impactFilter": "显示影响",
     "background": "背景",
@@ -4326,8 +4115,6 @@
       "2": "中影响",
       "3": "高影响"
     },
-    "emptyWeek": "这一周没有数据。",
-    "aiNote": "预案由 AI 根据公开数据生成，仅供参考，不构成投资建议。",
     "thisWeek": "本周",
     "emptyDay": "这一天没有符合筛选的数据。",
     "countdownDays": "{{d}}天{{h}}小时",
@@ -4663,20 +4450,11 @@
       "title": "周小结",
       "this": "本周",
       "last": "上周",
-      "range": "{{from}} – {{to}}（周一到周日，按 UTC）",
-      "empty": "这一周还没有平仓的单。",
       "profit": "净盈亏",
       "trades": "笔数",
       "winRate": "胜率",
-      "score": "综合评分",
       "issue": "最常见的问题",
-      "issueValue": "{{name}} × {{n}}",
-      "issueNone": "没有带问题标签的单",
-      "topSymbol": "做得最多的品种",
-      "bestDay": "最好的一天",
-      "worstDay": "最差的一天",
-      "vsLast": "箭头是和上周比。",
-      "aiTitle": "AI 点评"
+      "issueValue": "{{name}} × {{n}}"
     },
     "streak": {
       "title": "纪律连续记录",
@@ -4694,7 +4472,6 @@
     },
     "goal": {
       "title": "本月目标",
-      "titleArchived": "这个月的目标",
       "set": "设定目标",
       "edit": "修改",
       "empty": "还没有设目标。挑一两件这个月想做到的事，报告会每天告诉你进度。",
@@ -4705,15 +4482,11 @@
       "pick": "选一个目标",
       "target": "目标人格",
       "targetNone": "不设",
-      "targetNote": "按「本月走向」算：如果今天结算，四条轴各自是不是已经到了目标那一边。",
-      "axisMet": "已是「{{pole}}」",
       "axisNeed": "{{from}} → 要变成「{{pole}}」",
-      "now": "现在 {{v}}",
       "count": "{{n}} 笔",
       "unitCount": "笔",
       "invalid": "「{{name}}」的数值不在可设范围内。",
       "editNote": "目标设了会一直沿用到你改掉；每月 1 号结算时，达标情况会存进那个月的报告。",
-      "setAt": "设定于 {{date}}",
       "metric": {
         "winRate": "胜率",
         "payoff": "盈亏比",
@@ -4742,43 +4515,22 @@
       }
     },
     "peers": {
-      "title": "和同人格的人比",
       "leadCode": "和 {{n}} 位同为「{{name}}」的交易者相比。",
       "leadFamily": "同人格的人还不够多，这里是和 {{n}} 位「{{family}}」家族的交易者相比。",
       "you": "你",
-      "them": "他们的中位数",
-      "note": "双方都按各自最近一次结算的 90 天数据。只是参照，不代表哪种更好。",
-      "row": {
-        "medianHoldMin": "持仓时间中位数",
-        "perDay": "每个交易日出手次数",
-        "payoff": "盈亏比",
-        "holdRatio": "亏损单 / 盈利单持有时间",
-        "signalShare": "跟信号的单占比",
-        "manageShare": "开仓后改过止损止盈的占比"
-      }
+      "them": "他们的中位数"
     },
     "alert": {
       "title": "每日亏损提醒",
-      "lead": "自己设一个「今天最多亏多少」。到了这个数会收到一条通知，只是提醒，不会拦单，也不会替你平仓。",
       "limit": "今天最多亏",
-      "on": "已开启",
-      "off": "未开启",
       "enable": "开启提醒",
       "update": "更新金额",
-      "disable": "关闭",
       "savedOn": "已保存。今天的亏损到这个数时会提醒你。",
-      "savedOff": "已关闭提醒。",
-      "fired": "今天已经提醒过一次，明天重新计算。",
-      "note": "按 UTC 自然日计算：今天已平仓的实盘单盈亏，加上当前实盘持仓的浮动盈亏。一天只提醒一次。",
-      "invalid": "请填 1 到 1,000,000 之间的金额。"
+      "savedOff": "已关闭提醒。"
     },
     "preview": {
       "pill": "模拟盘预览",
-      "title": "你在模拟盘上是「{{name}}」",
-      "lead": "这是用你最近 90 天的模拟盘单按同一套规则算的，只是预览。开通实盘后马上就有每月的交易报告，完成 20 次出手后会得到正式人格。",
-      "progressTitle": "先在模拟盘上看看你的人格",
-      "progressLead": "模拟盘的单也能预览交易人格，条件和实盘一样。",
-      "share": "分享预览人格"
+      "progressLead": "模拟盘的单也能预览交易人格，条件和实盘一样。"
     },
     "annual": {
       "chip": "{{y}} 年度",

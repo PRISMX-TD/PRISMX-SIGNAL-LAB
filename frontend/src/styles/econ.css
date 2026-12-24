@@ -620,13 +620,10 @@
   }
 }
 
-/* ── 手机 / 平板：一次只显示选中的那一天，用户端不显示小月历 ──
-   Phones and tablets: only the selected day is shown; the mini calendar is hidden for users. */
+/* ── 手机 / 平板：一次只显示选中的那一天 ──
+   Phones and tablets: only the selected day is shown. */
 @media (max-width: 1023px) {
   .ec-daysec:not(.is-on) {
-    display: none;
-  }
-  .ec-aside.is-user {
     display: none;
   }
 }

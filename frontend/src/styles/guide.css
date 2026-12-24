@@ -17,82 +17,10 @@
    with a sticky spec column beside a 68ch article. Materials match the board. */
 
 /* ── 共用规格项 / shared spec fact ── */
-.guide-spec {
-  min-width: 0;
-}
-.guide-spec .cap {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-}
-.guide-spec b {
-  display: block;
-  margin-top: 8px;
-  font-size: 15px;
-  line-height: 1.2;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-.guide-spec.rr b {
-  font-size: 26px;
-  line-height: 1;
-}
-.guide-spec.rr .sig-ladder-bar {
-  margin-top: 12px;
-  width: 132px;
-}
 
 /* 品种身份芯片一排 / symbol chip row */
-.guide-syms {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.guide-syms .sym-ava {
-  width: 30px;
-  height: 30px;
-  font-size: 12px;
-}
 /* 周期轨道：与仪表盘 .tf-row 同形。/ Timeframe track, shaped like .tf-row. */
-.guide-tfs {
-  display: flex;
-  width: fit-content;
-  padding: 3px;
-  border-radius: var(--r-md);
-  background: var(--nest);
-  border: 1px solid var(--line);
-}
-.guide-tf {
-  padding: 4px 12px;
-  border-radius: var(--r-md);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-.guide-tf + .guide-tf {
-  box-shadow: inset 1px 0 0 var(--line);
-}
 /* 指标：文字项之间一根 12px 发丝线。/ Indicators separated by 12px hairlines. */
-.guide-inds {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-.guide-inds span + span::before {
-  content: '';
-  display: inline-block;
-  width: 1px;
-  height: 12px;
-  margin: 0 12px;
-  vertical-align: -1px;
-  background: var(--line-hi);
-}
 
 /* ── 目录牌 / catalogue rows ── */
 /* 配图（2026-10-12 改）：不再裁进 4:3 小框，整张按原比例贴着牌子左、上、下三边，
@@ -107,13 +35,6 @@
 /* 规格栏吸顶：顶栏 65px + 安全区，留 88px。/ Sticky under the 65px header. */
 
 /* 正文 / article */
-.guide-h {
-  margin-top: 40px;
-  font-size: 20px;
-  line-height: 1.2;
-  font-weight: 500;
-  color: var(--text-strong);
-}
 .guide-p {
   margin-top: 16px;
   text-wrap: pretty;
@@ -122,63 +43,13 @@
   color: var(--text-2);
   max-width: 68ch;
 }
-.guide-legacy {
-  white-space: pre-line;
-}
 /* 富文本说明（2026-10-12 起）：排版走公告正文那套 .ann-rich，这里只补与分块版
    一致的行宽和配图后的间距。/ Rich write-ups (since 2026-10-12) take the
    announcement body's .ann-rich typography; this only adds the block version's
    measure and the gap below a hero image. */
-.guide-rich {
-  max-width: 68ch;
-}
-.guide-ul {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
-  max-width: 68ch;
-}
-.guide-ul li {
-  display: flex;
-  gap: 14px;
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--text-2);
-}
 /* 项目符号：2px 品牌紫竖线。紫在正文里只以线出现，不做圆点。
    Bullet: a 2px violet tick. Violet appears in body copy only as a line, never a dot. */
-.guide-ul li::before {
-  content: '';
-  flex: none;
-  width: 2px;
-  height: 14px;
-  margin-top: 5px;
-  border-radius: 1px;
-  background: var(--purple-hi);
-}
-.guide-fig {
-  margin-top: 24px;
-}
-.guide-fig img {
-  display: block;
-  max-width: 100%;
-  max-height: 480px;
-  width: auto;
-  border-radius: var(--r-tile);
-}
-.guide-fig figcaption {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--text-3);
-}
 
 /* 上一条 / 下一条 */
 
 /* ── 窄屏 / narrow ── */
-@media (max-width: 767px) {
-  /* 窄屏：图铺满牌子顶部，向下淡进文字。/ Narrow: full-bleed on top, fading down. */
-  .guide-spec.rr .sig-ladder-bar {
-    width: 100%;
-  }
-}
