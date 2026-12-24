@@ -81,7 +81,7 @@ function PrizeDesc({ text }: { text: string }) {
   return (
     <small
       ref={ref}
-      className={cls('dsh-lz-pd', open && 'is-open', can && 'is-cut')}
+      className={cls('dsh-lz-pd rtl-auto', open && 'is-open', can && 'is-cut')}
       title={open ? undefined : text}
       role={can ? 'button' : undefined}
       tabIndex={can ? 0 : undefined}
@@ -109,7 +109,7 @@ function PrizePool({ prizes }: { prizes: LuckyPrizePublic[] }) {
           <li key={p.id} style={{ ['--c' as string]: slotColor(p.color, i) } as React.CSSProperties}>
             <i className="dsh-lz-dot" aria-hidden="true" />
             <span className="dsh-lz-pl-t">
-              <b>{p.name}</b>
+              <b className="rtl-auto">{p.name}</b>
               {p.description && <PrizeDesc text={p.description} />}
             </span>
             {(p.kind === 'pro_days' || p.kind === 'custom') && <span className="dsh-lz-tag">{t(`lucky.kindTag.${p.kind}`)}</span>}
@@ -354,7 +354,7 @@ export default function LuckyPage() {
               return (
                 <button key={r.round.id} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} disabled={spinning && !on}
                   onClick={() => select(r.round.id)}>
-                  <span>{r.round.name}</span>
+                  <span className="rtl-auto">{r.round.name}</span>
                   {r.round.phase === 'upcoming'
                     ? <span className="dsh-lz-rn">{t('ar2b.l.notStarted')}</span>
                     : r.tickets.unused > 0 && <span className="dsh-lz-rn num">{t('lucky.ticketsBadge', { n: r.tickets.unused })}</span>}
@@ -376,7 +376,7 @@ export default function LuckyPage() {
                   <span>{t(`festival.greeting.${festival}`)}</span>
                 </p>
               )}
-              <h1 className="dsh-lz-nm">{round.name}</h1>
+              <h1 className="dsh-lz-nm rtl-auto">{round.name}</h1>
               <p className="dsh-lz-win num">{fmtWindow(round.startsAt, round.endsAt).replace(' ～ ', ' – ')}</p>
             </div>
             <LuckyClock to={target} label={cdLabel} />

@@ -43,9 +43,9 @@ export default function PrizeSlip2({ draw, onChange, navigate }: {
     <li className={cls('dsh-lz-slip', tone)}>
       <PrizeTile kind={draw.prize.kind} proDays={draw.prize.proDays} color={slotColor(draw.prize.color, draw.slotIndex ?? 0)} imageUrl={draw.prize.imageUrl} size={52} muted={status === 'cancelled'} />
       <div className="dsh-lz-slip-t">
-        <b>{draw.prize.name}</b>
+        <b className="rtl-auto">{draw.prize.name}</b>
         <small className="num">{draw.roundName ? `${draw.roundName} · ` : ''}{clockOf(draw.createdAt)}</small>
-        {sub && <p>{sub}</p>}
+        {sub && <p className="rtl-auto">{sub}</p>}
         {claim.err && !form && <p className="dsh-is-down">{claim.err}</p>}
       </div>
       {status === 'cancelled' ? (
@@ -78,7 +78,7 @@ export default function PrizeSlip2({ draw, onChange, navigate }: {
           </header>
           <div className="dsh-lz-ff-p">
             <PrizeTile kind={draw.prize.kind} proDays={draw.prize.proDays} color={slotColor(draw.prize.color, draw.slotIndex ?? 0)} imageUrl={draw.prize.imageUrl} size={48} />
-            <span><b>{draw.prize.name}</b>{draw.roundName && <small>{draw.roundName}</small>}</span>
+            <span><b className="rtl-auto">{draw.prize.name}</b>{draw.roundName && <small className="rtl-auto">{draw.roundName}</small>}</span>
           </div>
           <div className="dsh-lz-form">
             <ClaimForm draw={draw} claim={claim} submitClassName="dsh-btn dsh-primary" onCancel={() => setForm(false)} />

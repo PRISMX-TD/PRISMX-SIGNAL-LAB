@@ -162,8 +162,13 @@
   :where([dir=rtl]) :where(p, dd, dt, div, td, th, li, h1, h2, h3, h4).num {
     unicode-bidi: plaintext;
   }
+  /* 对齐跟外层走：外面是默认的就靠右，外面居中的（弹窗标题、领奖台）就居中；不认识这个值的老内核退回靠右。
+     Alignment follows the parent: right by default, centred inside a centred box (popup titles, podiums);
+     engines that do not know the value fall back to right. */
   :where([dir=rtl]) :where(p, dd, dt, div, td, th, li, h1, h2, h3, h4).num {
     text-align: right;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
   }
   /* 邮箱、密码、手机号、网址、数字输入框：内容是拉丁字母和数字，从左往右输入，靠右对齐。
      Email / password / phone / URL / number inputs hold Latin text: typed LTR, aligned right. */
@@ -194,6 +199,11 @@
   :where([dir=rtl]) :where(.rtl-auto, .rtl-auto :is(p, li, h2, h3, h4, blockquote), .dsh-gc h2, .dsh-gc-tag, .dsh-gc-sum, .dsh-gd-text :is(p, li, h2, h3, h4, blockquote)) {
     unicode-bidi: plaintext;
     text-align: right;
+  }
+  /* 居中排的同类文字（轮盘扇面、抽奖结果弹窗）：只按内容定方向，对齐不动，不然「7 days of PRO」的 7 会跑到句尾。
+     The centred ones (wheel slices, the draw result popup) only take their direction from content; alignment stays. */
+  :where([dir=rtl]) :where(.dsh-lz-lb, .lw-label, .dsh-lz-rv-s, .dsh-lz-rv-d, .dsh-lz-chip b) {
+    unicode-bidi: plaintext;
   }
   /*rtl:end:ignore*/
 
