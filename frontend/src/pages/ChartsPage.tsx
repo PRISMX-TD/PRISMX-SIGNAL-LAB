@@ -36,7 +36,7 @@
 // (components/charts/layout/). Cell 0 still uses the app-wide prefs (symbol, interval, indicators), and a
 // single chart mounts just that cell, exactly as before the split; the page's toolbars, hotkeys and
 // dialogs act on the active cell through ChartPaneHandle.
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from 'react'
 import { lazyRetry } from '../utils/lazyRetry'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -56,11 +56,9 @@ import { useMediaQuery } from '../utils/useMediaQuery'
 import type { DrawLayerHandle } from '../components/charts/DrawLayer'
 import Toast from '../components/Toast'
 import Switch from '../components/lq/LqSwitch'
-import SymbolHeader from '../components/charts/SymbolHeader'
 import WatchlistPanel, { PanelIcon } from '../components/charts/WatchlistPanel'
 import AccountSummary from '../components/charts/AccountSummary'
 import OrderTicket from '../components/charts/OrderTicket'
-import PositionsDock from '../components/charts/PositionsDock'
 import { useFillSound } from '../components/charts/trade/useFillSound'
 import { autoEntryType } from '../components/charts/trade/tradeMath'
 import type { ChartPlaceReq } from '../components/charts/trade/useTradeActions'
@@ -82,12 +80,12 @@ import ChartContextMenu, { type CtxState } from '../components/charts/ChartConte
 import { useChartHotkeys } from '../components/charts/useChartHotkeys'
 import { useChartPrefs } from '../components/charts/useChartPrefs'
 import { CHART_PALETTES, resolveChartTheme } from '../components/charts/chartTheme'
-import { CHART_TYPE_GROUPS, normalizeChartPrefs, type ChartType, type ScaleMode } from '../components/charts/chartPrefs'
+import { normalizeChartPrefs, type ChartType, type ScaleMode } from '../components/charts/chartPrefs'
 import { isValidInterval } from '../components/charts/intervals'
 import { canCopyImage } from '../components/charts/chartScreenshot'
 import { useChartFullscreen } from '../components/charts/useChartFullscreen'
-import { useGlobalQuote, useGlobalQuotesPeek, useGlobalQuotesSelect } from '../store/live'
-import type { Order, Quote } from '../api/types'
+import { useGlobalQuotesPeek, useGlobalQuotesSelect } from '../store/live'
+import type { Order } from '../api/types'
 import { draftEntryType, type Side, type DraftFill } from '../components/order/useOrderForm'
 import {
   FALLBACK_DECIMALS, INTERVAL_KEY, SYMBOL_KEY, isKnownInterval,
@@ -101,9 +99,7 @@ import RailGlass from '../components/charts/v2/RailGlass'
 import { ClassicCtx } from '../components/charts/v2/classic'
 import Ic from '../components/dash2/Ic'
 import { LqMenuBody, useLqMenu } from '../components/charts/v2/LqMenu'
-import { useVisualViewportVars } from '../components/order/useVisualViewportVars'
 import GlassPop from '../components/pops/GlassPop'
-import { fmtPx } from '../components/charts/v2/fmt'
 // 本页专属样式：跟着本页 chunk 按需加载，不进首屏的全站 CSS（见 styles/index.css 文件头）。
 import '../styles/terminal.css'
 import '../styles/chart-alerts.css'
@@ -126,7 +122,7 @@ import ProDrawRail from '../components/charts/pro/ProDrawRail'
 import type { ProAction, ProCommandMode } from '../components/charts/pro/ProCommand'
 import type { IslandEvent, ProTab } from '../components/charts/pro/ProChrome'
 // 阶段 6：一格图表 + 多图布局 / phase 6: one chart cell + the multi-chart layout
-import ChartPane, { EMPTY_PANE_INFO, samePaneInfo, useScopedPendingOrders, useScopedPositions, type ChartPaneHandle, type DrawOrderCtx, type DrawOrderReq, type PaneEnv, type PaneInfo } from '../components/charts/ChartPane'
+import ChartPane, { EMPTY_PANE_INFO, samePaneInfo, type ChartPaneHandle, type DrawOrderCtx, type DrawOrderReq, type PaneEnv, type PaneInfo } from '../components/charts/ChartPane'
 import type { CompareEntry, PaneState } from '../components/charts/layout/paneState'
 import { DEFAULT_SYNC, MAX_PANES, cellArea, clampIdx, gridTemplate, patchPanes, visibleCells, withGrid, type GridId, type LayoutDoc, type SyncFlags } from '../components/charts/layout/layoutModel'
 import { createSyncBus } from '../components/charts/layout/syncBus'
@@ -135,6 +131,8 @@ import LayoutMenu from '../components/charts/layout/LayoutMenu'
 // 阶段 6：回放 / 对比 / 数据窗口 / phase 6: replay / compare / data window
 import ReplayButton from '../components/charts/replay/ReplayButton'
 import CompareButton from '../components/charts/compare/CompareButton'
+import { CHART_TYPES, digitsSignature, paneIndOf, indPart, LiveDataWindow, LiveSymbolHeader, LiveDock, MobileTradeBar, PositionsBadge, PositionsCount, TicketFrame } from '../components/charts/pageParts'
+
 // 点开才用到的面板 / 弹窗按需加载（都是浮层或固定定位，Suspense 占位为 null 不会挤动布局）。
 // 图表本体、默认指标、常用画线工具仍是静态引入。
 // Panels / dialogs that only matter once opened are lazy-loaded (all overlays or fixed-position,
@@ -148,9 +146,6 @@ const ShortcutsDialog = lazyRetry(() => import('../components/charts/ShortcutsDi
 const AlertDialog = lazyRetry(() => import('../components/charts/alert/AlertDialog'), 'AlertDialog')
 const AlertManager = lazyRetry(() => import('../components/charts/alert/AlertManager'), 'AlertManager')
 const CompareDialog = lazyRetry(() => import('../components/charts/compare/CompareDialog'), 'CompareDialog')
-import type { CompareHandle } from '../components/charts/compare/useCompare'
-import DataWindow from '../components/charts/datawin/DataWindow'
-import type { CandleColors as DwCandle } from '../components/charts/chartConfig'
 
 // data = 数据窗口（阶段 6）/ data = the data window (phase 6)
 type Sheet = 'watchlist' | 'trade' | 'positions' | 'data' | null
@@ -160,90 +155,6 @@ type Sheet = 'watchlist' | 'trade' | 'positions' | 'data' | null
 // charts.interval only ever gets the 8 codes old App bundles know (pitfall #220: an old bundle
 // sent a new code to the backend and got 400); new codes live in chartv2.prefs.interval only.
 const LEGACY_INTERVALS: ReadonlySet<string> = new Set(INTERVALS.map((i) => i.code))
-
-// ── 高频数据下放 / high-frequency data pushed down ──────────────────────────────
-// 本页以前在顶层订阅全部报价（全站 + 按账户）、持仓与挂单：任何一个品种跳一下价、
-// 任何一张仓位的浮盈动一下，整页——图表外壳、工具条、自选、下单票、停靠区——全部
-// 重渲染。现在顶层只订阅「低频」的东西（账户、订单、当前品种的价格精度），报价与
-// 持仓由真正要用它们的叶子组件各自订阅：下单票自己读按账户报价、报价条 / 交易条按
-// 当前品种读一条全站报价、持仓标记层与停靠区自己读持仓并按账户过滤。图上的持仓线、
-// 挂单线照旧随推送实时更新——它们的订阅只是挪进了 LiveOverlay。
-// This page used to subscribe at the top to every quote (site-wide and per
-// account), positions and pending orders, so any symbol ticking or any position's
-// P/L moving re-rendered everything — chart shell, toolbar, watchlist, ticket, dock.
-// The top level now subscribes only to low-frequency data (accounts, orders, the
-// active symbol's precision); quotes and positions are read by the leaves that use
-// them. The on-chart position / pending lines still update live — their
-// subscription simply moved into LiveOverlay.
-
-// 全部品种的「品种:精度」签名：只有新品种出现、或券商精度变了它才变，于是
-// digitsFor 不会因为每一跳价换新引用。/ A "symbol:digits" signature over all quotes;
-// it changes only when a symbol appears or a broker's precision changes, so
-// digitsFor keeps its identity across ticks.
-function digitsSignature(quotes: Record<string, Quote>): string {
-  let sig = ''
-  for (const k in quotes) sig += `${k}:${quotes[k]?.digits ?? ''}|`
-  return sig
-}
-type DockProps = Omit<ComponentProps<typeof PositionsDock>, 'positions' | 'pendingOrders'> & { scopeLogin: string | null }
-function LiveDock({ scopeLogin, ...rest }: DockProps) {
-  const positions = useScopedPositions(scopeLogin)
-  const pendingOrders = useScopedPendingOrders(scopeLogin)
-  return <PositionsDock {...rest} positions={positions} pendingOrders={pendingOrders} />
-}
-
-// 只渲染持仓数的小叶子（工具条按钮 / 抽屉抬头）/ a leaf that renders just the count
-function PositionsCount({ scopeLogin }: { scopeLogin: string | null }) {
-  return <>{useScopedPositions(scopeLogin).length}</>
-}
-// 专业版图标上的持仓数角标：0 时不画 / the pro icons' position-count badge, hidden at 0
-function PositionsBadge({ scopeLogin, className }: { scopeLogin: string | null; className: string }) {
-  const n = useScopedPositions(scopeLogin).length
-  return n > 0 ? <b className={className}>{n}</b> : null
-}
-
-// 报价条：只订阅当前品种那一条全站报价 / quote strip reading just the active symbol's quote
-function LiveSymbolHeader(props: Omit<ComponentProps<typeof SymbolHeader>, 'bid' | 'ask'>) {
-  const q = useGlobalQuote(props.symbol)
-  return <SymbolHeader {...props} bid={q?.bid ?? null} ask={q?.ask ?? null} />
-}
-
-// 多图里 1–3 号格的指标：格子自己存 {list, panes, mainH}，收藏 / 最近 / 模板 / 默认参数仍跟全局走。
-// 按原始对象缓存洗过的结果，别的格子一变不会让这一格的指标列表换引用（否则引擎会白白重算）。
-// Indicators of cells 1–3: each stores its own {list, panes, mainH}; favourites / recent / templates /
-// defaults stay global. Normalised results are cached by the raw object, so another cell's change doesn't
-// give this cell a new list identity (the engine would recompute for nothing).
-const indNormCache = new WeakMap<object, IndLayout>()
-function paneIndOf(global: IndLayout, raw: unknown, merged: WeakMap<object, { g: IndLayout; v: IndLayout }>): IndLayout {
-  if (!raw || typeof raw !== 'object') return global
-  let n = indNormCache.get(raw)
-  if (!n) { n = normalizeLayout(raw); indNormCache.set(raw, n) }
-  const hit = merged.get(raw)
-  if (hit && hit.g === global) return hit.v
-  const v: IndLayout = { ...global, list: n.list, panes: n.panes, mainH: n.mainH }
-  merged.set(raw, { g: global, v })
-  return v
-}
-const indPart = (l: IndLayout) => ({ list: l.list, panes: l.panes, mainH: l.mainH })
-const CHART_TYPES: ReadonlySet<string> = new Set(CHART_TYPE_GROUPS.flat())
-
-// 数据窗口（当前格）：对比品种的值来自 useCompare 的行仓库（十字线那根），隐藏的不列
-// The data window (active cell): compare values come from useCompare's row store (the crosshair bar); hidden ones are skipped
-const NO_ROWS = { rows: [], leftInset: 0 }
-const noSub = () => () => {}
-function LiveDataWindow({ info, timezone, candle }: { info: PaneInfo; timezone: string; candle: DwCandle }) {
-  const cmp: CompareHandle | null = info.compare
-  const snap = useSyncExternalStore(cmp ? cmp.rows.subscribe : noSub, cmp ? cmp.rows.get : () => NO_ROWS)
-  const compare = useMemo(
-    () => snap.rows.filter((r) => !r.hidden).map((r) => ({ symbol: r.symbol, color: r.color, value: r.value, decimals: r.digits })),
-    [snap],
-  )
-  if (!info.ohlcStore || !info.legendStore) return null
-  return (
-    <DataWindow ohlcStore={info.ohlcStore} legendStore={info.legendStore} list={info.list} symbol={info.symbol} interval={info.interval}
-      decimals={info.decimals} timezone={timezone} candle={candle} compare={compare} />
-  )
-}
 
 export default function ChartsPage() {
   const { t } = useTranslation()
@@ -2046,52 +1957,5 @@ export default function ChartsPage() {
       )}
     </div>
     </ClassicCtx.Provider>
-  )
-}
-
-
-// 快速下单弹窗的外框：标题和关闭钮钉在上面，内容比屏幕（或键盘以上那一块）长时只滚下面，关闭钮永远点得到。
-// The quick-order frame: the head stays put and only the body scrolls when the content is taller than the visible area.
-function TicketFrame({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useVisualViewportVars(ref)
-  return <div ref={ref} className="dsh-ch-tkp-f">{children}</div>
-}
-
-// 手机端底部交易条：卖 | 点差 | 买。自己订阅当前品种的报价，跳价只重画这一条。
-// Mobile trade bar: sell | spread | buy. Subscribes to the active symbol's quote itself,
-// so a tick repaints just this bar.
-function MobileTradeBar({ barRef, symbol, decimals, lastPrice, onTrade, quotesDown }: {
-  barRef?: RefObject<HTMLDivElement>
-  symbol: string
-  decimals: number
-  lastPrice: number
-  onTrade: (side: Side, el?: HTMLElement | null) => void
-  quotesDown: boolean
-}) {
-  const { t } = useTranslation()
-  const q = useGlobalQuote(symbol)
-  const px = (v: number | null | undefined) => fmtPx(v != null ? v : lastPrice || null, decimals)
-  const spreadPts = q && q.ask >= q.bid ? Math.round((q.ask - q.bid) * Math.pow(10, decimals)) : null
-  // 2.0：玻璃买卖条（样稿 .ch-tbar）：卖出 | 点差 | 买入，「卖出 / 买入」和价格在各自的按钮里居中
-  // 2.0: the glass trade bar (the sample's .ch-tbar): sell | spread | buy, centred in each button
-  return (
-    <div ref={barRef} className={`term-mbar dsh-ch-tbar dsh-lq-bar ${quotesDown ? 'quotes-down' : ''}`}>
-      {/* 断线只能写在这里（手机报价头不写状态）/ the disconnect is stated here on phones */}
-      {quotesDown && <p className="term-mbar-down">{t('charts.quotesDown')}</p>}
-      {/* 包一层：中等宽度上整条长成下单弹窗时，引擎把它的内容抄进变形用的影子里，靠这层排版
-          A wrapper: at mid widths the engine copies the bar into the morph ghost, and this layer lays it out there */}
-      <div className="dsh-tb-in">
-        <button type="button" className="sell" data-lq="pill" data-lq-live="" data-lq-refract="0" aria-haspopup="dialog" onClick={(e) => onTrade('SELL', e.currentTarget)}>
-          <small>{t('charts.ticket.sell')}</small>
-          <b className="num">{px(q?.bid)}</b>
-        </button>
-        <div className="sp"><b className="num">{spreadPts ?? EMPTY}</b><small>{t('charts.ticket.spreadUnit')}</small></div>
-        <button type="button" className="buy" data-lq="pill" data-lq-live="" data-lq-refract="0" aria-haspopup="dialog" onClick={(e) => onTrade('BUY', e.currentTarget)}>
-          <small>{t('charts.ticket.buy')}</small>
-          <b className="num">{px(q?.ask)}</b>
-        </button>
-      </div>
-    </div>
   )
 }
