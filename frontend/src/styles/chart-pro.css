@@ -286,48 +286,7 @@
 .pt [role="separator"]:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: -2px; }
 
 /* 分段控件 / segmented control */
-.pt-seg {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  padding: 2px;
-  border-radius: 9px;
-  background: var(--pt-fill);
-}
-.pt-seg > button {
-  position: relative;
-  z-index: 1;
-  height: 28px;
-  min-width: 32px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-3);
-  font: 600 12.5px/1 var(--pt-font);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out);
-}
-.pt-seg--sm > button { height: 26px; padding: 0 8px; font-size: 12px; }
-.pt-seg > button.on { color: var(--text-strong); }
 /* 位置由脚本按 offsetLeft 算，阿拉伯语下也从左边量起（不翻）。/ Placed from offsetLeft by script: stays anchored left in RTL. */
-.pt-seg-thumb {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  /*rtl:ignore*/
-  left: 0;
-  border-radius: 7px;
-  background: var(--surface-3);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45), inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
-  transition: transform 0.34s var(--ease-sheet), width 0.34s var(--ease-sheet);
-}
-.pt-seg-thumb.instant { transition: none; }
-.pt-layout .pt-seg-thumb { background: var(--purple); box-shadow: 0 1px 3px rgb(0 0 0 / 0.45); }
-@media (hover: hover) and (pointer: fine) {
-  .pt-seg > button:not(.on):hover { color: var(--text); }
-}
 
 /* 品种头像 / symbol avatar */
 .pt-ava {
@@ -394,7 +353,6 @@ svg.pt-ava { display: block; border-radius: 0; }
 @media (hover: hover) and (pointer: fine) {
   .pt-sym:hover { background: var(--pt-hover); }
 }
-.pt-sep { flex-shrink: 0; width: 1px; height: 22px; margin: 0 4px; background: var(--line-hi); }
 /* 周期：平铺小方钮，选中紫实底（TradingView 同款密度）/ intervals: flat buttons, the selected one filled violet */
 .pt-ivs { display: flex; align-items: center; gap: 1px; min-width: 0; flex-shrink: 1; overflow-x: auto; }
 .pt-ivs > button {
@@ -414,35 +372,9 @@ svg.pt-ava { display: block; border-radius: 0; }
 @media (hover: hover) and (pointer: fine) {
   .pt-ivs > button:not(.on):hover { color: var(--text-strong); background: var(--pt-hover); }
 }
-.pt-iv { min-width: 0; flex-shrink: 1; overflow-x: auto; scrollbar-width: none; }
-.pt-iv::-webkit-scrollbar { display: none; }
 .pt-top .term-tool-btn { width: 32px; height: 32px; border-radius: 6px; color: var(--text-2); }
 .pt-top-r { display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-left: auto; padding-left: 8px; }
-.pt-search {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 196px;
-  height: 30px;
-  margin-right: 2px;
-  padding: 0 6px 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--pt-fill);
-  color: var(--text-3);
-  font: 400 13px/1 var(--pt-font);
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-.pt-search kbd { margin-left: auto; }
-@media (hover: hover) and (pointer: fine) {
-  .pt-search:hover { background: var(--pt-fill-hi); color: var(--text-2); }
-}
 /* 窄桌面：先收搜索框的字，再收按钮文字与涨跌胶囊 / narrow desktops: drop the search text, then button labels and the capsule */
-@media (max-width: 1439px) {
-  .pt-search { min-width: 0; width: 32px; padding: 0; justify-content: center; margin-right: 0; background: transparent; color: var(--text-2); }
-  .pt-search span, .pt-search kbd { display: none; }
-}
 @media (max-width: 1259px) {
   .pt-top .pt-btn > span { display: none; }
   .pt-top .pt-btn { position: relative; padding: 0 8px; }
@@ -1090,10 +1022,6 @@ svg.pt-ava { display: block; border-radius: 0; }
 @keyframes pt-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
 
 /* ── 经典版里的入口 / the entry button in the classic layout ── */
-.term-tbr-btn.pt-entry { color: var(--purple-pale); background: rgb(var(--purple-rgb) / 0.2); }
-@media (hover: hover) and (pointer: fine) {
-  .term-tbr-btn.pt-entry:hover { color: #fff; background: rgb(var(--purple-rgb) / 0.34); }
-}
 
 /* ═════════ 手机 / phone ═════════ */
 .pt-m .term-center { flex: 1; min-height: 0; }
@@ -1109,7 +1037,6 @@ svg.pt-ava { display: block; border-radius: 0; }
 .pt-top-row--tools { height: 42px; padding: 0 8px 6px; }
 .pt-top--m .pt-sym { height: 46px; padding: 0 8px 0 4px; min-width: 0; flex-shrink: 1; }
 .pt-top--m .pt-ava { width: 32px; height: 32px; border-radius: 9px; font-size: 14px; }
-.pt-sym-col { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .pt-top--m .pt-sym-name { font-size: 16px; }
 .pt-top--m .pt-top-r { padding-left: 0; }
 .pt-top--m .pt-icon { width: 38px; height: 38px; border-radius: 10px; }
@@ -1128,15 +1055,6 @@ svg.pt-ava { display: block; border-radius: 0; }
   color: #fff;
   font: 700 10px/1 var(--pt-font);
 }
-.pt-iv-scroll {
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  /* 右缘渐隐，提示还能往左滑 / a fading right edge says there is more to swipe */
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-}
-.pt-iv-scroll .pt-iv { overflow: visible; }
 
 /* 手机标签栏 / phone tab bar */
 .pt-tabbar {

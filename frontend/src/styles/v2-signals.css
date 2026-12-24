@@ -17,36 +17,15 @@
 .dsh-kl.dsh-is-drag { cursor: ns-resize; }
 .dsh-kl:focus-visible { outline-offset: -2px; }
 .dsh-kl-c { position: absolute; left: 0; top: 0; display: block; }
-.dsh-kl-ov { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
 /* 右侧刻度栏里的价位标签 */
-.dsh-kl-tag { position: absolute; right: 2px; top: 0; padding: 4px 6px; border-radius: 6px; font-size: 11px; line-height: 1; white-space: nowrap; background: #1e1e24; color: rgba(255, 255, 255, 0.8); }
-.dsh-kl-tag.dsh-up { background: #12382f; color: #5addbb; }
-.dsh-kl-tag.dsh-down { background: #45211b; color: #ff907d; }
-.dsh-kl-tag.dsh-violet { background: #2b2460; color: #c3bbff; }
-.dsh-kl-tag.dsh-warn { background: #44330f; color: #f0b65e; }
-.dsh-kl-tag.dsh-cross { z-index: 3; background: #34343d; color: #fff; }
-.dsh-kl-tag.dsh-last { z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; background: var(--kl-last); color: #0a0a0c; }
-.dsh-kl-tag.dsh-last b { font-weight: 500; }
-.dsh-kl-tag.dsh-last small { font-size: 10px; opacity: 0.7; }
-.dsh-kl-tag.dsh-last small:empty { display: none; }
-.dsh-kl-tag.dsh-last.is-off { opacity: 0.6; }
 /* 参考线左端的名字；能拖的那种是一颗按钮 */
 .dsh-kl-name { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 7px; font-size: 11px; line-height: 1; white-space: nowrap; background: var(--kl-surface); color: rgba(255, 255, 255, 0.78); }
 .dsh-kl-name b { font-weight: 500; color: #fff; }
 .dsh-kl-name.dsh-up { color: #5addbb; }
 .dsh-kl-name.dsh-down { color: #ff907d; }
 .dsh-kl-name.dsh-violet { color: #c3bbff; }
-.dsh-kl-name.dsh-warn { color: #f0b65e; }
-.dsh-kl-h { pointer-events: auto; padding: 0 9px 0 6px; background: #1e1e24; cursor: ns-resize; touch-action: none; font-family: inherit; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); transition: background 0.15s; }
-.dsh-kl-h::before { content: ''; width: 6px; height: 8px; flex: none; opacity: 0.5; background: linear-gradient(currentColor, currentColor) 0 0 / 100% 1.5px no-repeat, linear-gradient(currentColor, currentColor) 0 50% / 100% 1.5px no-repeat, linear-gradient(currentColor, currentColor) 0 100% / 100% 1.5px no-repeat; }
-.dsh-kl-h::after { content: ''; position: absolute; left: -4px; right: -4px; top: -11px; bottom: -11px; }   /* 点按区域扩到 44px 高 */
-.dsh-kl-h:hover, .dsh-kl-h.dsh-is-drag { background: #2d2d36; }
-.dsh-kl-time { position: absolute; left: 0; top: 0; z-index: 3; padding: 3px 7px; border-radius: 6px; font-size: 11px; line-height: 1.25; white-space: nowrap; background: #34343d; color: #fff; }
+.dsh-kl-name.dsh-warn { color: #f0b65e; }   /* 点按区域扩到 44px 高 */
 /* 时间轴上方的小标记：财经数据、信号的结局 */
-.dsh-kl-ev { position: absolute; left: 0; top: 0; pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 10px; font-size: 10px; line-height: 1; white-space: nowrap; background: #1e1e24; color: rgba(255, 255, 255, 0.72); cursor: default; }
-.dsh-kl-ev.dsh-warn { background: #3d2e10; color: #f0b65e; }
-.dsh-kl-ev.dsh-up { background: #12382f; color: #5addbb; }
-.dsh-kl-ev.dsh-down { background: #45211b; color: #ff907d; }
 /*rtl:end:ignore*/
 
 /* ───────── 分段控件：选中底是一颗透镜（liquid.js 的 LQ.lens），所以这里不给选中项画底色 ─────────
@@ -66,7 +45,6 @@
 .dsh-fbtn .dsh-i { width: 16px; height: 16px; color: var(--ink-3); }
 .dsh-fbtn.dsh-on { background: var(--tile-2); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
 .dsh-fb-k { color: var(--ink-2); }
-.dsh-pp-row .dsh-glyph { width: 36px; height: 36px; font-size: 13px; background: rgba(255, 255, 255, 0.1); }
 .dsh-pp-note { padding: 8px 14px 10px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.56); }
 
 /* 小标签、结果 */
@@ -91,7 +69,7 @@
 
 /* 财经数据那一行是链接：进财经日历 */
 a.dsh-cal-warn, a.dsh-sd-ev, a.dsh-dt-ev { text-decoration: none; }
-a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
+a.dsh-sd-ev { color: var(--ink-2); }
 
 /* ══════════════════════════════════════════════════════════════════════════
    信号页（版本四「浮层」）
@@ -99,7 +77,6 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
    内容层全是不透明的色块；玻璃只有顶栏、手机标签栏、从按钮里长出来的菜单和下单面板。
    紫色只给当前选中的那一条（描边）和「下单」这一个动作。
    ══════════════════════════════════════════════════════════════════════════ */
-.dsh .dsh-page.dsh-sg { padding-bottom: 56px; }
 
 /* ───────── 页签 + 筛选 ───────── */
 .dsh-sg-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 16px; }
@@ -129,7 +106,6 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 .dsh-tk { position: relative; border-radius: 24px; background: var(--tile); --surface: var(--tile); overflow: hidden; overflow: clip; transition: background 0.2s, box-shadow 0.2s, height 0.46s var(--ease-out), margin 0.46s var(--ease-out), opacity 0.3s linear; }
 .dsh-tk + .dsh-tk { margin-top: 10px; }
 .dsh-tk-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "g id ttl" "lv lv lv" "tr tr tr"; align-items: center; column-gap: 12px; row-gap: 14px; width: 100%; padding: 16px 18px 15px; border-radius: inherit; text-align: left; }
-.dsh-tk-main > .dsh-glyph { grid-area: g; }
 .dsh-tk-id { grid-area: id; min-width: 0; }
 .dsh-tk-id b { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; letter-spacing: -0.005em; }
 .dsh-tk-id small { display: block; margin-top: 1px; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -186,7 +162,6 @@ a.dsh-sd-ev { color: var(--ink-2); } a.dsh-dt-ev { color: inherit; }
 .dsh-sd-act { order: 4; }
 .dsh-sd-info { order: 5; }
 .dsh-sd-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.dsh-sd-id .dsh-glyph { width: 46px; height: 46px; font-size: 16px; }
 .dsh-sd-id h2 { display: flex; align-items: center; gap: 10px; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.015em; }
 .dsh-sd-id p { margin-top: 2px; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dsh-sd-ttl { flex: none; text-align: right; }
@@ -305,7 +280,6 @@ html.kb-nav .dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px sol
 /* 品种 / 周期 / 指标：后台填了才有 */
 .dsh-gm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; }
 .dsh-gm-s { display: inline-flex; gap: 6px; }
-.dsh-gm-s .dsh-glyph, .dsh-gm-n .dsh-glyph { width: 28px; height: 28px; font-size: 11px; }
 .dsh-gm-t { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); }
 .dsh-gm-t span { padding: 3px 10px; font-size: 12px; font-weight: 500; }
 .dsh-gm-t span + span { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.1); }
@@ -370,11 +344,7 @@ html.kb-nav .dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px sol
 .dsh-gp b { display: block; margin: 12px 4px 0; font-size: 16px; font-weight: 500; }
 .dsh-gp small { display: block; margin: 1px 4px 0; font-size: 13px; color: var(--ink-2); }
 
-/* 图从牌子长成大图、再缩回去 */
-html.dsh-vt-sg::view-transition-old(root) { animation-duration: 0.12s; animation-fill-mode: both; }   /* 旧的先退干净，新的再进来，文字不叠在一起 */
-html.dsh-vt-sg::view-transition-new(root) { animation-duration: 0.28s; animation-delay: 0.1s; animation-fill-mode: both; }
-html.dsh-vt-sg::view-transition-group(sg-art) { animation-duration: 0.52s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); z-index: 2; border-radius: 30px 0 0 30px; overflow: clip; }
-html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new(sg-art) { width: 100%; height: 100%; object-fit: cover; object-position: left top; animation-duration: 0.3s; }
+/* 图从牌子长成大图、再缩回去 */   /* 旧的先退干净，新的再进来，文字不叠在一起 */
 
 /* ───────── 策略分析 ───────── */
 .dsh-an-lede { margin: 0 4px 14px; font-size: 14px; color: var(--ink-2); }
@@ -487,7 +457,6 @@ html.dsh-vt-sg::view-transition-old(sg-art), html.dsh-vt-sg::view-transition-new
 
 /* ───────── 手机 ───────── */
 @media (max-width: 760px) {
-  .dsh .dsh-page.dsh-sg { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
   .dsh-sg-bar { flex-direction: column; align-items: stretch; gap: 10px; padding: 0 0 14px; }
   .dsh-sg-tabs { display: grid; grid-template-columns: 1.25fr 1fr 1fr; }
   .dsh-sg-tabs button { min-width: 0; }

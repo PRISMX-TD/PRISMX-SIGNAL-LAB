@@ -239,117 +239,17 @@
 .term-wl-down { margin: 0; padding: 8px 12px; font-size: 12px; line-height: 1.5; color: var(--mid); }
 
 /* ── 报价条 / quote strip ── */
-.term-qs {
-  display: flex;
-  align-items: stretch;
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--line);
-}
-.term-qs-id {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 20px;
-  border: 0;
-  border-right: 1px solid var(--line);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-.term-qs-id .sym-ava { width: 30px; height: 30px; font-size: 12px; }
 /* SymbolLogo 自带圆底，不要再铺字母徽章的底色 / SymbolLogo draws its own disc */
 .term-qs-id svg.sym-ava, .term-wr svg.sym-ava { display: block; border-radius: 0; background: none; }
-.term-qs-id h2 {
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.1;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: var(--text-strong);
-}
-.term-qs-id p { margin: 4px 0 0; font-size: 12px; color: var(--text-3); }
-.term-qs-chg-m { display: none; }
-.term-qs-px {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 0 20px;
-  border-right: 1px solid var(--line);
-}
 /* 大手 + 点位：外汇报价的写法，点位（倒数第 2、3 位）放大，最后一位上标。
    Big figure + pips: FX convention, pips enlarged and the last digit superscript. */
-.term-big {
-  display: inline-flex;
-  align-items: baseline;
-  font: 500 30px/1 var(--font-mono);
-  letter-spacing: -0.03em;
-  color: var(--text-strong);
-  font-variant-numeric: tabular-nums;
-}
-.term-big .pip { font-size: 38px; font-weight: 600; }
-.term-big sup { margin-left: 4px; font-size: 14px; color: var(--text-2); transform: translateY(-6px); }
-.term-chg {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font: 500 13px var(--font-mono);
-}
-.term-chg small { font-family: inherit; font-size: 12px; color: var(--text-3); }
-.term-chg.up { color: var(--up); }
-.term-chg.down { color: var(--down); }
-.term-qs-st {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  padding: 0 20px;
-  min-width: 0;
-  overflow-x: auto;
-}
-.term-st { white-space: nowrap; }
 /* 标签是文字（余额、卖价、止损……），走正文无衬线栈；只有会跳动的数字留在等宽栈。
    Labels are words, so they use the body sans stack; only changing numbers stay mono. */
-.term-st .k {
-  font: 500 12px/1 var(--font-sans);
-  color: var(--text-3);
-}
-.term-st .v {
-  margin-top: 8px;
-  font: 500 13px/1 var(--font-mono);
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.term-st .v.up { color: var(--up); }
-.term-st .v.down { color: var(--down); }
 /* 右端状态：实时 / 延迟。绿点只在真的有实时喂价时出现。
    Right end: live / stale. The green dot appears only while the feed is live. */
-.term-qs-live {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  padding: 0 20px;
-  font: 500 12px var(--font-mono);
-  color: var(--text-3);
-  white-space: nowrap;
-}
-.term-qs-live i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--up);
-  animation: breathe 2.4s ease-in-out infinite;
-}
-.term-qs-live.stale { color: var(--warn); }
-.term-qs-live.stale i { background: var(--warn); animation: none; }
 /* 行情断开：大价格与 BID / ASK 退到 --text-3；右端状态改写「行情已断开」，点和字用 --mid，点不呼吸。
    Quotes down: headline and BID / ASK fall back to --text-3; the status reads "quotes disconnected"
    in --mid with a still dot. */
-.term-qs.quotes-down .term-big,
-.term-qs.quotes-down .term-big sup,
-.term-qs.quotes-down .term-st--desk .v { color: var(--text-3); }
-.term-qs-live.off { color: var(--mid); }
-.term-qs-live.off i { background: var(--mid); animation: none; }
 
 /* ── 图表区：左竖轨 + 工具条 + 画布 / chart area ── */
 .term-cv {
@@ -433,28 +333,7 @@
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
 }
-
-.term-tb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line);
-  min-width: 0;
-  /* 桌面窄窗口（右侧开着下单面板）放不下时横向滚动，不再把右边的按钮切掉。
-     Narrow desktop windows (order panel open) scroll sideways instead of clipping the right-hand buttons. */
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-.term-tb::-webkit-scrollbar { display: none; }
 /* 手机端右侧按钮钉住（见下方媒体查询），不渐隐 / phones pin the right-hand buttons (media query below), no fade */
-@media (min-width: 1024px) {
-  .term-tb[data-more] {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  }
-}
 .term-tf {
   display: inline-flex;
   flex-shrink: 0;
@@ -481,54 +360,7 @@
 }
 .term-tf button.on { background: var(--purple); color: var(--text-strong); }
 .term-tf button:active { transform: scale(0.96); }
-.term-tbr {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-.term-tbr-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--line-hi);
-  transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .term-tbr-btn:hover { color: var(--text-strong); }
-}
-.term-tbr-btn:active { transform: scale(0.96); }
-.term-tbr-btn b {
-  font: 500 12px var(--font-mono);
-  min-width: 16px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  color: var(--text-2);
-  display: inline-grid;
-  place-items: center;
-}
-.term-tbr .term-tool-btn { width: 26px; height: 26px; box-shadow: inset 0 0 0 1px var(--line-hi); }
-.term-tbr .term-tool-btn.on { box-shadow: none; }
 /* 手机「持仓」入口：紫底实色，一眼认出。/ Mobile positions entry: solid violet. */
-.term-tbr-btn--pos { background: var(--purple); color: var(--text-strong); box-shadow: none; }
-@media (hover: hover) and (pointer: fine) {
-  .term-tbr-btn--pos:hover { background: var(--purple-vivid); }
-}
-.term-tbr-btn--pos b { background: rgba(255, 255, 255, 0.22); color: var(--text-strong); }
 
 /* 图表容器：无边框无圆角，K 线自带底色。/ Chart container: seamless. */
 .term-chart {
@@ -1266,124 +1098,12 @@
 
 /* ── 手机 / mobile ── */
 .term-mbar, .term-sheet, .term-scrim { display: none; }
-@media (max-width: 1023px) {
-  .term-qs { flex-wrap: wrap; }
-  .term-qs-id { flex: 1; min-width: 0; padding: 12px 0 0 16px; border-right: 0; cursor: pointer; }
-  .term-qs-id > div { min-width: 0; }
-  .term-qs-id p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .term-qs-id .sym-ava { display: none; }
-  .term-qs-id h2 { display: flex; align-items: center; gap: 8px; }
-  .term-qs-id h2 svg { color: var(--text-3); }
-  .term-qs-px { flex-direction: column; align-items: flex-end; gap: 4px; padding: 12px 16px 0; border-right: 0; }
-  .term-big { font-size: 24px; }
-  .term-big .pip { font-size: 30px; }
-  .term-big sup { font-size: 12px; }
-  .term-chg { flex-direction: row; align-items: baseline; gap: 8px; }
-  /* 第一行：品种 · 点差 / 日内高低（竖排小字，像盘口角标）· 大价格。BID / ASK 在手机上不显示（底部交易条已有）。
-     Row 1: symbol · spread / day high-low (stacked, small, like a ticker footnote) · price.
-     BID / ASK are hidden on mobile (the bottom trade bar already shows them). */
-  /* 两侧等分弹性、统计组在中间：品种与价格各占一半剩余空间，统计整体落在正中。
-     Both sides flex equally so the stats block sits centred between symbol and price. */
-  .term-qs-id { order: 1; flex: 1 1 0; }
-  .term-qs-px { flex: 1 1 0; }
-  /* 第一行改成三列网格：品种列可收缩（太窄时品种名出省略号），统计、价格按内容宽——永远一行，
-     不再出现等分把品种名压到统计上的重叠；第二行工具条横跨三列。手机不画品种图标（下面 svg 那条
-     特异性更高，以前把 display:none 盖掉了），给旧手机 / 小屏省出位置。
-     Row 1 is a three-column grid: the symbol column shrinks (its name ellipsises when tight), stats and
-     price take their content width — always one row, no more equal-flex overlap of the symbol onto the
-     stats; the tools row spans all three. No symbol logo on phones (the svg rule below is more specific
-     and used to override the display:none), saving room on old / small phones. */
-  .term-qs { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
-  .term-qs-tools { grid-column: 1 / -1; }
-  .term-qs-id .sym-ava, .term-qs-id svg.sym-ava { display: none; }
-  .term-qs-id h2 { min-width: 0; font-size: 16px; }
-  .term-qs-id h2 > svg { flex-shrink: 0; }
-  .term-qs-sym { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* 再减一层：品种名下面换成涨跌幅，价格列只剩大价格；点差（底部交易条有）和「涨跌」两个字都不显示。
-     One layer less: the change % sits under the symbol, the price column is just the price; the spread
-     (in the bottom trade bar) and the "change" label are dropped. */
-  .term-qs-id .term-qs-sub, .term-chg { display: none; }
-  .term-qs-chg-m { display: block; margin: 4px 0 0; font: 500 12px var(--font-mono); color: var(--text-3); }
-  .term-qs-chg-m.up { color: var(--up); }
-  .term-qs-chg-m.down { color: var(--down); }
-  .term-qs-px { justify-content: center; }
-  .term-qs-st {
-    order: 2; flex: none; flex-direction: column; align-items: stretch; justify-content: center;
-    gap: 4px; padding: 12px 12px 0; overflow: visible;
-  }
-  .term-qs-px { order: 3; }
-  .term-qs-st .term-st.term-st--desk { display: none; }
-  /* 2026-12-04 再简化：手机第一行只留品种 + 价格，涨跌幅和日内高低都不显示。
-     Simplified further: phones show just symbol + price on row 1; change % and day high/low are hidden. */
-  .term-qs-st, .term-qs-id .term-qs-chg-m { display: none; }
-  .term-qs-id { display: flex; align-items: center; padding-bottom: 12px; }
-  .term-qs-px { padding-bottom: 12px; }
-  .term-qs-st .term-st { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .term-qs-st .term-st .k { font-size: 12px; letter-spacing: 0.04em; }
-  .term-qs-st .term-st .v { margin-top: 0; font-size: 12px; }
-  /* 第二行：左边约 2/3 是画线横条（右缘渐隐提示还能往左滑），右边「指标」+ 设置齿轮。
-     Row 2: the draw bar on the left ~2/3 (a right-edge fade hints it scrolls), Indicators + gear on the right. */
-  .term-qs-tools {
-    order: 4; width: 100%; display: flex; align-items: center; gap: 8px;
-    padding: 8px 12px 8px 12px; border-top: 1px solid var(--line);
-  }
-  .term-qs-draw {
-    flex: 1 1 auto; min-width: 0;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
-            mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
-  }
-  .term-qs-acts {
-    flex: none; display: flex; align-items: center; gap: 6px;
-    padding-left: 8px; border-left: 1px solid var(--line);
-  }
-  .term-qs-acts .term-tbr-btn { height: 30px; padding: 0 11px; gap: 5px; font-size: 12px; }
-  .term-qs-acts .term-tool-btn { width: 30px; height: 30px; box-shadow: inset 0 0 0 1px var(--line-hi); border-radius: var(--r-tile); }
-  .term-qs-acts .term-tool-btn.on { box-shadow: none; }
-  /* 「更多」：三个点，回放 / 对比开着时右上角一个小紫点。
-     "More": three dots, with a small violet dot while replay or compare is on. */
-  .term-qs-acts { position: relative; }
-  .term-qs-acts .term-more-btn { position: relative; width: 30px; padding: 0; justify-content: center; }
-  .term-more-btn.dot::after {
-    content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px;
-    border-radius: 50%; background: var(--purple-hi);
-  }
-  .term-more-menu {
-    position: absolute; right: 0; top: calc(100% + 8px); z-index: 60;
-    min-width: 176px; padding: 4px; display: flex; flex-direction: column;
-    border: 1px solid var(--line-hi); border-radius: 10px;
-    background: var(--surface-float); box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
-  }
-  .term-more-it {
-    display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px;
-    border: 0; border-radius: 7px; background: none; color: var(--text);
-    font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer;
-  }
-  .term-more-it > svg, .term-more-it > span:first-child { flex-shrink: 0; color: var(--text-3); }
-  .term-more-it:active { background: var(--surface); }
-  .term-more-it.on { color: var(--purple-hi); }
-  .term-more-it.on > svg { color: inherit; }
-  .term-more-it .cmp-count { margin-left: auto; font-style: normal; font-size: 11px; color: var(--purple-hi); }
-  .term-more-it.pro { color: var(--purple-hi); }
-  .term-more-it.pro > svg { color: inherit; }
-  .term-more-sep { height: 1px; margin: 4px 8px; background: var(--line); }
-}
 /* 320 宽的小屏（老 iPhone SE）：大价格收一号，品种名、统计、8 位价格才能同排放下。
    320px phones (first-gen iPhone SE): one size down on the price so symbol, stats and an 8-digit price share the row. */
-@media (max-width: 340px) {
-  .term-qs-px { padding: 12px 12px 0 0; }
-  .term-qs-st { padding-left: 8px; padding-right: 8px; }
-  .term-big { font-size: 20px; }
-  .term-big .pip { font-size: 25px; }
-}
 @media (max-width: 1023px) {
-  .term-st .k { font-size: 12px; }
-  .term-st .v { margin-top: 4px; font-size: 12px; }
-  .term-qs-live { display: none; }
   .term-cv { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 40px auto; }
   .term-rail { display: none; }
   .term-chart { grid-row: 1; }
-  .term-tb { grid-row: 2; border-bottom: 0; border-top: 1px solid var(--line); padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
-  .term-tb::-webkit-scrollbar { display: none; }
   /* 8 个周期（含 30m / 1M）挤一行：收窄内边距，把右侧持仓 / 指标按钮多留在屏内。
      8 intervals (30m / 1M included) share the row: tighter padding keeps more of the right-hand buttons on screen. */
   .term-tf button { min-width: 30px; height: 26px; padding: 0 6px; }
@@ -1583,7 +1303,6 @@
     opacity: 0;
     transition: opacity var(--dur-fast) var(--ease-in);
   }
-  .term-qs-live i { animation: none; }
   .term-pr.closing::after, .term-closing i, .term-cta-spin { animation: none; }
 }
 
@@ -1667,34 +1386,9 @@
 @media (hover: hover) and (pointer: fine) {
   .ind-close:hover, .ind-back:hover { color: var(--text-strong); }
 }
-.ind-back { display: none; }
 
 /* 目录 / catalog */
-.ind-cat { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
-.ind-tpl { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.ind-tpl .k { width: 100%; margin-bottom: 4px; font: 500 12px var(--font-sans); color: var(--text-3); }
-.ind-tpl button {
-  height: 26px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--line-hi);
-  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ind-tpl button:hover { color: var(--text-strong); }
-}
-.ind-tpl button.on { background: var(--purple); color: var(--text-strong); box-shadow: none; }
 .ind-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
-.ind-grp { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 16px 4px; }
-.ind-grp b { font-size: 12px; font-weight: 500; color: var(--text-2); }
-.ind-grp span { font: 500 12px var(--font-mono); color: var(--text-3); }
 .ind-it {
   position: relative;
   display: grid;
@@ -1728,12 +1422,6 @@
 .ind-txt .ds { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 编辑器 / editor */
-.ind-ed { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.ind-ed-hd { display: flex; align-items: flex-start; gap: 16px; padding: 20px 24px 0; }
-.ind-ed-t { flex: 1; min-width: 0; }
-.ind-ed-hd h4 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 17px; font-weight: 500; color: var(--text-strong); }
-.ind-ed-hd p { margin: 4px 0 0; max-width: 52ch; font-size: 12px; line-height: 1.5; color: var(--text-3); }
-.ind-ed-hd .switch { margin-top: 4px; }
 .ind-tag {
   display: inline-flex;
   align-items: center;
@@ -1744,16 +1432,7 @@
   color: var(--text-3);
   box-shadow: inset 0 0 0 1px var(--line-hi);
 }
-.ind-prev { position: relative; flex-shrink: 0; height: 150px; margin: 16px 24px 0; border-radius: var(--r-panel); background: var(--bg); overflow: hidden; }
-.ind-prev canvas { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
-.ind-prev-lg { position: absolute; left: 12px; top: 10px; display: flex; gap: 12px; font: 500 12px var(--font-mono); color: var(--text-2); }
-.ind-prev-lg i { display: inline-block; width: 10px; height: 2px; margin-right: 4px; border-radius: 1px; vertical-align: middle; }
 .ind-prev-cap { position: absolute; right: 12px; bottom: 8px; font: 500 12px var(--font-mono); color: var(--text-3); }
-.ind-prev-empty { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 12px; color: var(--text-3); }
-.ind-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 24px 20px; }
-.ind-sec { margin-top: 20px; }
-.ind-sec .k { margin-bottom: 12px; font: 500 12px var(--font-sans); color: var(--text-3); }
-.ind-params { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; }
 .ind-f { display: flex; flex-direction: column; gap: 8px; }
 .ind-f .l { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .ind-in {
@@ -1771,43 +1450,11 @@
   font-variant-numeric: tabular-nums;
 }
 .ind-in:focus { box-shadow: inset 0 0 0 1px var(--purple-hi); outline: 2px solid transparent; }
-.ind-cp { position: relative; display: inline-flex; align-items: center; height: 34px; }
-.ind-dot {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px rgba(255, 255, 255, 0.22);
-  transition: box-shadow var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ind-dot:hover { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px rgba(255, 255, 255, 0.5); }
-}
-.ind-dot.sm { width: 20px; height: 20px; box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px transparent; }
 /* 悬停是半透明白圈（与 .ind-dot:hover 同一档），选中才是实白圈。
    Hover is a half-white ring (same step as .ind-dot:hover); only the selected dot gets solid white. */
-@media (hover: hover) and (pointer: fine) {
-  .ind-dot.sm:hover { box-shadow: 0 0 0 2px var(--surface-float), 0 0 0 3px rgba(255, 255, 255, 0.5); }
-}
 /* 小色点只出现在取色弹层 .ind-pal 里：内圈 2px 用弹层底色，看起来是一道缝。
    The small dots live only in the .ind-pal popover: the 2px inner ring uses its fill so it reads as a gap. */
-.ind-dot.sm.on { box-shadow: 0 0 0 2px var(--surface-float), 0 0 0 3px #fff; }
 /* 取色弹层与 .chart-set 等浮层同一种材质（021）。/ Same floating material as .chart-set (021). */
-.ind-pal {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(5, 20px);
-  gap: 12px;
-  padding: 12px;
-  border-radius: var(--r-panel);
-  background: var(--surface-float);
-  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--line-hi);
-}
 .ind-seg { display: inline-flex; gap: 4px; height: 34px; padding: 3px; border-radius: var(--r-md); background: var(--nest); }
 .ind-seg button {
   height: 28px;
@@ -1823,45 +1470,15 @@
   cursor: pointer;
 }
 .ind-seg button.on { background: var(--nest-hi); color: var(--text-strong); }
-.ind-lines { display: flex; flex-wrap: wrap; gap: 8px; }
-.ind-line { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px 0 4px; border-radius: var(--r-md); background: var(--nest); }
-.ind-line .ind-in { width: 56px; height: 32px; background: transparent; box-shadow: none; }
-.ind-line .ind-in:focus { box-shadow: inset 0 0 0 1px var(--purple-hi); }
-.ind-line .ind-dot { box-shadow: 0 0 0 2px var(--nest), 0 0 0 3px rgba(255, 255, 255, 0.22); }
-.ind-line .ind-dot.sm { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px transparent; }
-@media (hover: hover) and (pointer: fine) {
-  .ind-line .ind-dot.sm:hover { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px rgba(255, 255, 255, 0.5); }
-}
-.ind-line .ind-dot.sm.on { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px #fff; }
 .ind-x { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 999px; background: transparent; color: var(--text-3); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   .ind-x:hover:not(:disabled) { color: var(--down); }
 }
 .ind-x:disabled { opacity: 0.3; cursor: not-allowed; }
-.ind-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border: 1px dashed var(--line-hi);
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text-3);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) {
-  .ind-add:hover:not(:disabled) { color: var(--text); border-color: var(--text-3); }
-}
-.ind-add:disabled { opacity: 0.3; cursor: not-allowed; }
 /* 免责框用告警色 --warn 的三元组加透明度（Chrome 65+ 就认）。最早写的是 Chrome 111+ 才认的混色函数，后来改成等值的黄色 rgba，现在并入告警色。
    Disclaimer box on the --warn triplet with alpha (Chrome 65+). It began as a Chrome 111+ mix function, became an equal yellow rgba, and now joins the warning tone. */
 .ind-disc { margin: 0 16px 8px; padding: 8px 8px; border-radius: var(--r-tile); font-size: 12px; line-height: 1.5; color: var(--text-3); background: rgb(var(--warn-rgb) / 0.07); border: 1px solid rgb(var(--warn-rgb) / 0.22); }
 .ind-disc.ed { margin: 12px 24px 0; font-size: 12px; }
-.ind-hint { margin: 16px 0 0; max-width: 60ch; font-size: 12px; line-height: 1.55; color: var(--text-3); }
 .ind-ft { display: flex; align-items: center; gap: 12px; flex-shrink: 0; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
 .ind-btn {
   height: 38px;
@@ -1915,15 +1532,8 @@
      .ind-srch's margin-left:auto already pushes it there. */
   .ind-close { margin-left: auto; }
   .ind-srch { order: 3; width: 100%; margin-left: 0; }
-  .ind-cat { border-right: 0; }
-  .ind-ed { display: none; }
   .ind-dlg.edit .ind-cat, .ind-dlg.edit .ind-srch, .ind-dlg.edit .ind-n { display: none; }
-  .ind-dlg.edit .ind-ed { display: flex; }
-  .ind-dlg.edit .ind-back { display: grid; }
   .ind-it { padding: 12px 16px; }
-  .ind-ed-hd { padding: 16px 16px 0; }
-  .ind-prev { height: 130px; margin: 16px 16px 0; }
-  .ind-body { padding: 0 16px 16px; }
   .ind-ft { padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .ind-en { display: none; }
 }
@@ -1939,25 +1549,9 @@
 
 /* 图表设置的行 / 分组（.chart-set-*）：原齿轮小菜单的排法，现在用在设置弹窗 ChartSettingsDialog 里。
    Chart settings rows / sections (.chart-set-*): the old gear menu's layout, now used inside ChartSettingsDialog. */
-.chart-set {
-  position: fixed;
-  z-index: var(--z-menu);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px;
-  border-radius: var(--r-panel);
-  background: var(--surface-float);
-  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--line-hi);
-  font-size: 13px;
-  color: var(--text);
-  animation: term-fade var(--dur-fast) var(--ease-out) backwards;
-}
 .chart-set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .chart-set-lbl { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
 .chart-set-row > :not(.chart-set-lbl) { flex-shrink: 0; }
-.chart-set b { font-weight: 500; color: var(--text-strong); }
-.chart-set small { font-size: 12px; color: var(--text-3); }
 .chart-set-sec { display: flex; flex-direction: column; gap: 12px; }
 .chart-set-sec .ind-seg { align-self: flex-start; }
 /* 成交量分布样式页：勾选 + 名称在左、取色在右；直方图的子项缩进，关掉直方图时变淡
@@ -1970,7 +1564,6 @@
 .vp-group.off { opacity: 0.45; }
 .chart-set-custom { display: flex; align-items: center; gap: 16px; }
 .chart-set-pick { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2, var(--text)); }
-.chart-set-pick .ind-dot { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px rgba(255, 255, 255, 0.22); }
 .chart-set-custom em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--text-3); }
 
 /* ══ 图表对标 TradingView 阶段 0/1（2026-11-25）══
@@ -2087,7 +1680,6 @@
 }
 .chart-iv-in button:disabled { opacity: 0.4; cursor: not-allowed; }
 .chart-iv-bad { margin: 0 0 6px; padding: 0 2px; font-size: 12px; color: var(--down); }
-.term-tb .term-iv-more { width: 22px; height: 26px; margin-left: -2px; }
 
 /* 主图状态行 / main status line (ChartLegend) */
 .term-status {
@@ -2119,7 +1711,6 @@
   .term-status { right: 48px; gap: 2px 8px; font-size: 11px; }
   /* 工具条横向滑动时，右端「持仓」等按钮钉住不跟着滑走。
      While the toolbar scrolls sideways, the positions button group on the right stays pinned. */
-  .term-tb .term-tbr { position: sticky; right: -10px; margin-right: -10px; padding: 0 10px 0 8px; background: var(--bg); box-shadow: -8px 0 8px -4px var(--bg); }
 }
 
 /* 底栏 / bottom bar (ChartBottomBar, desktop only) */
@@ -2447,13 +2038,6 @@
    Watchlist tabs + star column: with stars the sparkline narrows and a 22px column is added. */
 /* 左栏只有 248px，六个标签一行放不下：换行而不是横向滚动，免得最后一个被藏起来。
    The 248px column cannot fit six tabs on one line: wrap instead of scrolling so none hides. */
-.term-wl-tabs { flex-wrap: wrap; row-gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.term-wr.has-fav {
-  grid-template-columns: 24px minmax(0, 1fr) 36px auto 22px;
-  gap: 0 7px;
-  padding-right: 6px;
-}
-.term-wr.has-fav .term-wr-spark { width: 36px; }
 /* 选品种按钮：外观就是品种代码（.term-wr-sym 的字体与颜色），::after 铺满整行 .term-wr
    （它本身 position: relative），点行任何位置都是它。焦点环从按钮挪到 ::after，框住整行，
    与原来整行聚焦时的样子一致（换位置，不是删掉）。星标抬到 ::after 之上，单独可点。
@@ -2494,15 +2078,6 @@
    · The entry/size mode buttons (20px) are below WCAG's 24px floor: 28px on touch.
      Quick lots 26→32: the stepper is 6px above, and a 44px band reaches exactly to it. */
 @media (hover: none) and (pointer: coarse) {
-  .term-wl-tabs {
-    margin-top: 0;
-    margin-bottom: 0;
-    row-gap: 12px;
-  }
-  .term-wr.has-fav {
-    grid-template-columns: 24px minmax(0, 1fr) 36px auto 32px;
-    padding-right: 2px;
-  }
   .term-mode button {
     height: 28px;
   }
@@ -3271,7 +2846,6 @@
 .cp-ch input::-webkit-outer-spin-button, .cp-ch input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .cp-k { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .cp-range { flex: 1; min-width: 0; height: 18px; margin: 0; accent-color: var(--cp-c, var(--purple-hi)); cursor: pointer; }
-.cp-v { width: 38px; font: 500 12px var(--font-mono); color: var(--text-2); text-align: right; }
 /* 不透明度输入框：与 R/G/B 同款，% 在右 / opacity field, same look as R/G/B, % on the right */
 .cp-ch.cp-op { flex: 0 0 64px; padding: 0 8px 0 0; }
 .cp-ch.cp-op input { padding: 0 2px 0 6px; }

@@ -180,17 +180,6 @@
   transition: transform 0.2s var(--ease-out);
 }
 .v2-gbtn:active { transform: scale(0.94); }
-.v2-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 16px;
-  border-radius: 22px;
-  font-size: 13px;
-  white-space: nowrap;
-  color: rgba(255, 255, 255, 0.84);
-}
 
 /* ── 手机 / phone ── */
 @media (max-width: 1023.98px) {
@@ -200,7 +189,6 @@
   .v2-top-r { grid-column: 2; }
   .v2-brand { font-size: 16px; }
   .v2-gbtn { width: 40px; height: 40px; }
-  .v2-pill { height: 40px; padding: 0 14px; border-radius: 20px; }
   .v2-top-r { gap: 6px; }
   /* 底下也衬一层渐变：内容在底栏后面渐隐 / fade under the tab bar too */
   .v2-edge-b {
@@ -364,10 +352,6 @@ html.v2-tb-min .lq-pop-ghost.v2-g-tab .lg-tab-label { display: none; }
 .v2-pp-sub { padding: 0 0 4px 48px; }
 .v2-pp-sub .v2-pp-row { min-height: 44px; padding: 6px 12px; border-radius: 16px; font-size: 14px; }
 /* 开关：样稿的 60×30 / the sample's 60×30 switch */
-.v2-sw { position: relative; width: 60px; height: 30px; flex: none; border-radius: 999px; background: rgba(255, 255, 255, 0.17); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3); transition: background 0.25s; }
-.v2-sw[aria-checked="true"] { background: #6a3df5; }
-.v2-sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 36px; height: 26px; border-radius: 999px; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32); transition: transform 0.36s cubic-bezier(0.3, 1.3, 0.5, 1); }
-.v2-sw[aria-checked="true"]::after { transform: translateX(20px); }
 /* 「其他」：一格一个入口（样稿 .mo-g）/ "More": one cell per entry */
 .v2-mo-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 2px 4px 8px; }
 .v2-mo-g > * { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 2px 11px; border-radius: 20px; font-size: 13px; text-align: center; color: #f5f5f7; transition: background 0.15s; }

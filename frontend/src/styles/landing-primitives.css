@@ -52,10 +52,6 @@
    is safer than a derived ladder: it does not depend on whether the root font size
    was altered and cannot be off near a breakpoint. The three parameters come from
    the call site as arbitrary properties, so one class covers all six headlines. */
-.fs-fluid {
-  font-size: var(--fs-min);
-  font-size: clamp(var(--fs-min), var(--fs-vw), var(--fs-max));
-}
 
 /* ── 小节眉题 / section eyebrow ──
    类保留，但用法在落地页被严格配额：每三个分区最多一个。此前每个分区头部
@@ -99,26 +95,11 @@
   opacity: 1;
   transform: none;
 }
-.reveal-d1 { transition-delay: 0.06s; }
-.reveal-d2 { transition-delay: 0.12s; }
-.reveal-d3 { transition-delay: 0.18s; }
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
 }
 
 /* ── 卡片悬浮微交互 / card hover lift ── */
-.card-hover {
-  transition: border-color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .card-hover:hover {
-    transform: translateY(-1px);
-    border-color: var(--line-hi);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .card-hover:hover { transform: none; }
-}
 
 /* ── 落地页卡片 / landing surface ──
    曾经是「浮在极光流体上的玻璃卡」：半透明 + 20px 背景模糊 + 内高光 + 4px

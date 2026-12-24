@@ -67,23 +67,6 @@
 }
 .nb-btn.attention .nb-dot { background: var(--warn); }
 /* 未读数：品牌紫实色小药丸，压过状态点 / unread count: flat violet pill, wins over the dot */
-.nb-count {
-  position: absolute;
-  top: -5px;
-  right: -6px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--r-md);
-  background: var(--purple);
-  color: var(--text-strong);
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 500;
-  text-align: center;
-  border: 2px solid var(--bg);
-  box-sizing: content-box;
-}
 
 .nb-panel {
   position: absolute;
@@ -183,28 +166,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-}
-.nb-sec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 20px 8px;
-}
-.nb-sec-head .cap {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-}
-.nb-sec-head a {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--purple-hi);
-  text-decoration: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .nb-sec-head a:hover { color: var(--text-strong); }
 }
 .nb-ann {
   display: grid;
@@ -342,122 +303,8 @@
 .nb-push p.err { color: var(--down); }
 
 /* ── 列表页 / list page ── */
-.ann-wrap {
-  max-width: 920px;
-  margin: 0 auto;
-}
-.ann-list {
-  padding: 0;
-  overflow: hidden;
-}
-.ann-row {
-  display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-  gap: 16px 18px;
-  align-items: center;
-  padding: 18px 28px;
-  color: inherit;
-  text-decoration: none;
-  transition: background-color var(--dur-fast) var(--ease-out);
-  animation: fade-in-up var(--dur-base) var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 30ms);
-}
-.ann-row + .ann-row { border-top: 1px solid var(--line); }
-@media (hover: hover) and (pointer: fine) {
-  .ann-row:hover { background: var(--surface-2); }
-}
-.ann-row-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: transparent;
-}
-.ann-row.unread .ann-row-dot { background: var(--purple-hi); }
-.ann-row-main { min-width: 0; }
-.ann-row-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.ann-row-title b {
-  font-size: 15px;
-  line-height: 1.3;
-  font-weight: 500;
-  color: var(--text-strong);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ann-row-sum {
-  display: block;
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--text-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ann-row-end {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.ann-row time {
-  font-size: 12px;
-  color: var(--text-3);
-  white-space: nowrap;
-}
-.ann-row .chev {
-  color: var(--text-3);
-  transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ann-row:hover .chev { color: var(--text-strong); transform: translateX(2px); }
-}
-.ann-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 56px 28px;
-  text-align: center;
-}
-.ann-empty svg { width: 40px; height: 40px; margin-bottom: 8px; color: var(--text-3); }
-.ann-empty b { font-size: 15px; font-weight: 500; color: var(--text-strong); }
-.ann-empty p { font-size: 13px; color: var(--text-3); max-width: 44ch; }
-.ann-skel {
-  display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) 56px;
-  gap: 18px;
-  align-items: center;
-  padding: 20px 28px;
-}
-.ann-skel + .ann-skel { border-top: 1px solid var(--line); }
 
 /* ── 详情页 / detail page ── */
-.ann-detail {
-  max-width: 760px;
-  margin: 0 auto;
-}
-.ann-detail .guide-detail-head h1 {
-  max-width: none;
-}
-.ann-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-top: 16px;
-  font-size: 13px;
-  color: var(--text-3);
-}
-.ann-meta .num { color: var(--text-2); }
-.ann-body {
-  margin-top: 36px;
-  min-width: 0;
-}
 
 /* 封面图：不裁切。原来是 max-height: 420px + object-fit: cover，一张竖着的活动
    海报会被从腰部切断，奖金、时间、规则全在被切掉的那半截里。现在按原图
@@ -467,14 +314,6 @@
    all live in the half that got cut. It now shows in full at its own aspect ratio,
    scaled down only when it is wider than the column; a narrower image sits centred
    at its natural size rather than being stretched. */
-.ann-cover {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  margin: 0 auto 32px;
-  border-radius: var(--r-tile);
-}
 
 /* ── 富文本正文 / rich body ──
    后台富文本框的产物，按白名单解成 React 节点后落到这里（components/RichText）。
@@ -630,16 +469,6 @@
 .ann-rich .c-up { color: var(--up); --rich-strong: var(--up); }
 .ann-rich .c-down { color: var(--down); --rich-strong: var(--down); }
 .ann-rich .c-amber { color: var(--warn); --rich-strong: var(--warn); }
-.ann-detail .guide-pager {
-  margin-top: 48px;
-}
-.ann-notfound {
-  max-width: 560px;
-  margin: 64px auto;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-3);
-}
 
 @media (max-width: 639px) {
   .nb-panel {
@@ -649,19 +478,6 @@
     top: calc(64px + env(safe-area-inset-top));
     width: auto;
   }
-  .ann-row {
-    grid-template-columns: 8px minmax(0, 1fr);
-    padding: 16px 20px;
-  }
-  .ann-row-end {
-    grid-column: 2;
-    justify-content: flex-start;
-  }
-  .ann-row .chev { display: none; }
-  .ann-row-title b,
-  .ann-row-sum { white-space: normal; }
-  .ann-skel,
-  .ann-empty { padding-left: 20px; padding-right: 20px; }
 }
 
 /* ── 铃铛面板：一键已读 ── */
@@ -703,195 +519,11 @@
    the left and the snooze is quiet text on the right — different weights, so the
    eye knows what to read first. Poster aspect ratios vary, so a blurred, scaled
    copy of the same image backs it: a tall image no longer sits between dead bars. */
-.ann-pop-overlay {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  /* 80 与下单确认弹窗（.slide-overlay）同层：两者不会同时出现，而 80 已经在
-     顶栏（--z-nav 30）与铃铛面板之上。
-     Same layer as the order-confirmation scrim (.slide-overlay): they never
-     coexist, and 80 already clears the top bar (--z-nav 30) and the bell panel. */
-  z-index: var(--z-sheet);
-  background: var(--scrim);
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  animation: ann-pop-veil-in var(--dur-base) var(--ease-out) both;
-}
-.ann-pop {
-  position: relative;
-  width: 100%;
-  max-width: 400px;
-  /* 卡片本身不画背景，可见的那张卡是 .ann-pop-art（它自己裁剪圆角）。
-     进场：0.3s 减速、从 0.97 放大并上移 8px。原来是 0.52s 弹簧过冲加 1.4° 旋转，
-     背后还有一团无限呼吸的紫色光晕；这条弹窗是开 App 时不请自来的打断，不是用户
-     触发的庆祝时刻，过冲、旋转和发光都在替它抢注意力。
-     The card paints nothing; the visible card is .ann-pop-art, which clips its own
-     corners. Enter: 0.3s decelerating, scaling from 0.97 and rising 8px. It used to
-     be a 0.52s overshooting spring with a 1.4deg rotation over an endlessly
-     breathing violet halo; this popup is an unrequested interruption on app open,
-     not a celebration the user triggered, and overshoot, rotation and glow all
-     shouted on its behalf. */
-  animation: ann-pop-in var(--dur-medium) var(--ease-out) backwards;
-}
 /* 整张图都可以点。这个容器刻意不可聚焦：键盘用户 Tab 到里面那颗真按钮，走的是
    同一个动作，不必为鼠标的便利再造一个焦点位。
    The whole image is clickable. This container is deliberately not focusable:
    keyboard users tab to the real button inside, which does the same thing — no
    need to invent a second focus stop for a mouse convenience. */
-.ann-pop-art {
-  position: relative;
-  /* 居中 + 兜底高度：横幅比例的海报（1200×520 这种）在纯 block 下只有一百多像素
-     高，底下那条操作栏几乎盖满画面。给个下限让图居中、上下露出模糊底色，按钮就有
-     自己的地方待着，海报也还看得见。竖图不受影响——它早就高过这个下限了。
-     Centered with a floor height: a banner-shaped poster (1200×520) is barely
-     170px tall as a plain block, and the action bar then covers most of the
-     artwork. The floor centers the image with the blurred wash showing above and
-     below, giving the buttons their own space while the poster stays readable.
-     Tall posters are unaffected — they clear the floor on their own. */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 248px;
-  overflow: hidden;
-  border-radius: 28px;
-  border: 1px solid var(--line-hi);
-  background: #0b0b0f;
-  box-shadow: 0 32px 70px -24px rgba(0, 0, 0, 0.8);
-  cursor: pointer;
-}
-.ann-pop-wash {
-  position: absolute;
-  top: -12%;
-  right: -12%;
-  bottom: -12%;
-  left: -12%;
-  width: 124%;
-  height: 124%;
-  object-fit: cover;
-  filter: blur(30px) saturate(1.25);
-  opacity: 0.5;
-  pointer-events: none;
-}
-.ann-pop-photo {
-  position: relative;
-  display: block;
-  width: 100%;
-  /* contain 而不是 cover：宁可留边也不裁掉文案——被裁的往往正是优惠码那一行。
-     上限防止竖图把操作条顶出屏幕。
-     contain, not cover: letterboxing beats cropping, since what gets cropped is
-     usually the line with the code on it. The cap keeps a tall poster from
-     pushing the action bar off-screen. */
-  max-height: min(58vh, 480px);
-  object-fit: contain;
-  transition: transform 0.6s var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ann-pop-art:hover .ann-pop-photo { transform: scale(1.035); }
-}
-.ann-pop-veil {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 44%;
-  background: linear-gradient(to top, rgba(6, 6, 9, 0.94) 6%, rgba(6, 6, 9, 0.7) 42%, transparent 100%);
-  pointer-events: none;
-}
-.ann-pop-bar {
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  animation: ann-pop-rise 0.42s var(--ease-out) 0.18s both;
-}
-.ann-pop-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 18px;
-  border: none;
-  border-radius: var(--r-md);
-  background: var(--purple-vivid);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-strong);
-  cursor: pointer;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ann-pop-cta:hover { background: var(--purple-hi); }
-}
-.ann-pop-cta:active { transform: scale(0.96); }
-@media (prefers-reduced-motion: reduce) {
-  .ann-pop-cta:active { transform: none; }
-}
-.ann-pop-cta svg { transition: transform var(--dur-base) var(--ease-out); }
-@media (hover: hover) and (pointer: fine) {
-  .ann-pop-cta:hover svg { transform: translateX(3px); }
-}
-.ann-pop-snooze {
-  margin-left: auto;
-  padding: 6px 1px;
-  border: none;
-  border-bottom: 1px solid transparent;
-  background: none;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.55);
-  cursor: pointer;
-  transition:
-    color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ann-pop-snooze:hover:not(:disabled) {
-    color: var(--text-strong);
-    border-bottom-color: rgba(255, 255, 255, 0.35);
-  }
-}
-.ann-pop-snooze:disabled { opacity: 0.5; cursor: default; }
-.ann-pop-x {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  /* 关闭键压在图上，所以自带底色与一圈 1px 亮边——海报的右上角可能是亮的也可能
-     是暗的，只靠 currentColor 会在一半的图上看不见。
-     The close button sits on the image, so it carries its own scrim and a 1px
-     bright edge: a poster's top-right corner can be light or dark, and
-     currentColor alone disappears on half of them. */
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 50%;
-  background: rgba(10, 10, 14, 0.5);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  color: rgba(255, 255, 255, 0.85);
-  cursor: pointer;
-  animation: ann-pop-rise 0.42s var(--ease-out) 0.26s both;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ann-pop-x:hover {
-    background: rgba(10, 10, 14, 0.78);
-    color: var(--text-strong);
-  }
-}
 @keyframes ann-pop-veil-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -903,21 +535,6 @@
 @keyframes ann-pop-rise {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
-}
-@media (max-width: 639px) {
-  .ann-pop-bar {
-    left: 14px;
-    right: 14px;
-  }
-  .ann-pop-photo { max-height: min(56vh, 460px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ann-row,
-  .ann-pop-overlay,
-  .ann-pop,
-  .ann-pop-bar,
-  .ann-pop-x { animation: none; }
-  .ann-pop-art:hover .ann-pop-photo { transform: none; }
 }
 
 /* ═════════════ 后台：公告正文编辑器 / admin: the announcement body editor ═════════════

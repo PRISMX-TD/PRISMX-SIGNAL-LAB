@@ -11,14 +11,6 @@
    the visuals change, in the same language as the board, the guide and the analysis. */
 
 /* 栏间距 16 → 20：卡片外轮廓已取消，边界靠面与负空间。/ 16 → 20 now that cards have no outline. */
-.dash-grid,
-.dash-col-1,
-.dash-col-2 {
-  gap: 20px;
-}
-.dash-others {
-  gap: 20px;
-}
 
 /* 说明性小字：与信号板同一档 / captions, same recipe as the board */
 .dh-cap {
@@ -30,411 +22,47 @@
 }
 
 /* ── 焦点趋势 / focus hero ── */
-.dh-hero-title {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 24px;
-}
-.dh-hero-sym {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.dh-hero-sym b {
-  font-size: 40px;
-  color: var(--text-strong);
-}
-.dh-hero-sym .cn {
-  font-size: 17px;
-  color: var(--text-2);
-}
-.dh-hero-title .stance-word {
-  flex: none;
-  line-height: 1;
-}
-.dh-hero-title .stance-word svg {
-  width: 30px;
-  height: 30px;
-}
-.dh-hero-note {
-  margin-top: 12px;
-  font-size: 15px;
-  color: var(--text-2);
-}
-.dh-rails {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  margin-top: 28px;
-}
-.dh-rail {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  gap: 16px;
-  align-items: center;
-}
 /* 六周期轨道满宽、格子等分；格子仍透明，颜色只落在箭头上（规则见 .tf-tag）。
    Full-width track with equal cells; cells stay transparent, only the arrow is coloured. */
-.tf-row.dh-tf {
-  width: 100%;
-  padding: 4px;
-}
-.dh-tf .tf-tag {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 8px;
-  font-size: 15px;
-}
 /* 情绪尺：两段 + 两端等宽读数 / sentiment rule with tabular readings at both ends */
-.dh-senti {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-}
-.dh-senti .v small {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-}
-.dh-senti .v b {
-  display: block;
-  font-size: 17px;
-  line-height: 1;
-  font-weight: 500;
-}
-.dh-senti .bull b { color: var(--up); }
-.dh-senti .bear { text-align: right; }
-.dh-senti .bear b { color: var(--down); }
-.dh-senti-bar {
-  position: relative;
-  height: 8px;
-  border-radius: var(--r-md);
-  background: var(--nest);
-  overflow: hidden;
-}
-.dh-senti-bar i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  display: block;
-}
 /* 左端两角都写 999px，与右段的 0 999px 999px 0 镜像。原来写 10px 0 0 999px：两角
    竖向相加 1009 远超 8px 条高，浏览器把所有角按 8/1009 缩小，左上角接近直角、
    左下角接近半圆，左端是歪的。
    Both left corners are 999px, mirroring the reward segment. The old 10px/999px pair
    summed to 1009 against an 8px bar, so every radius was scaled by 8/1009: a near-square
    top-left and a near-round bottom-left. */
-.dh-senti-bar .a {
-  left: 0;
-  width: calc(var(--long, 50%) - 2px);
-  border-radius: 999px 0 0 999px;
-  background: var(--up);
-}
-.dh-senti-bar .b {
-  left: calc(var(--long, 50%) + 2px);
-  right: 0;
-  border-radius: 0 999px 999px 0;
-  background: var(--down);
-}
-.dh-senti-bar.none .a,
-.dh-senti-bar.none .b {
-  background: var(--nest-hi);
-}
 
 /* ── 可执行信号 / executable signal ── */
-.dh-exec {
-  display: flex;
-  flex-direction: column;
-  padding: 20px 24px 24px;
-}
-.dh-exec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.dh-exec-head h3 {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-strong);
-  white-space: nowrap;
-}
-.dh-exec-head h3 svg {
-  color: var(--purple-hi);
-}
 /* 空状态的那一句话：只在手机显示（见下面的手机断点），桌面保留整副骨架、卡片高度不变。
    The empty state's one line: phones only (see the mobile block); desktop keeps the full
    skeleton so the card's height never changes. */
-.dh-exec-empty {
-  display: none;
-}
-.dh-exec-id {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-  margin-top: 18px;
-}
-.dh-exec-id .sym-ava {
-  width: 36px;
-  height: 36px;
-  font-size: 12px;
-}
-.dh-exec-sym {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.dh-exec-sym b {
-  font-size: 26px;
-  line-height: 1;
-  color: var(--text-strong);
-  white-space: nowrap;
-}
-.dh-exec-by {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 6px;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.dh-exec-by .s {
-  color: var(--text-2);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* 入场价：一条基线行。原来是「说明字在上、40px 大数在下」两行，自己就占掉 60px；
    压成一行后仍是牌上最大的数，右边缘与下面止盈的数字对齐。
    Entry as one baseline row. It used to stack an 11px caption over a 40px figure and eat 60px
    on its own; on one line it is still the biggest figure on the card, and its right edge lines
    up with the take-profit value below. */
-.dh-entry {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 16px;
-}
-.dh-entry .dh-cap {
-  flex: none;
-}
-.dh-entry b {
-  font-size: 32px;
-  line-height: 1;
-  color: var(--text-strong);
-  white-space: nowrap;
-}
-.dh-ladder {
-  margin-top: 20px;
-}
-.dh-ladder .row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
 /* 执行卡的阶梯是三格：两侧等宽，中间的盈亏比才真的落在卡片正中，与下面那根尺的
    分割点对齐。迷你卡沿用 flex 版，不受影响。
    The exec card's ladder is three cells with equal outer columns, so the R:R really lands on
    the card's centre line, matching the split in the rule below it. The mini card keeps flex. */
-.dh-exec .dh-ladder {
-  margin-top: 18px;
-}
-.dh-exec .dh-ladder .row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: end;
-}
-.dh-ladder .lv.rr { text-align: center; }
-.dh-ladder .lv {
-  min-width: 0;
-}
-.dh-ladder .lv b {
-  display: block;
-  margin-top: 8px;
-  font-size: 17px;
-  line-height: 1;
-  white-space: nowrap;
-}
-.dh-ladder .lv.en { text-align: center; }
-.dh-ladder .lv.tp { text-align: right; }
-.dh-ladder .sl b { color: var(--down); }
-.dh-ladder .tp b { color: var(--up); }
-.dh-ladder .en b { color: var(--text-strong); }
-.dh-ladder .sig-ladder-bar {
-  margin-top: 12px;
-}
-.dh-exec-cta {
-  width: 100%;
-  height: 44px;
-  margin-top: 20px;
-  font-size: 15px;
-  font-weight: 500;
-}
 
 /* ── 其他活跃信号 / other active signals ── */
-.dh-others-head {
-  padding: 24px 24px 0;
-}
-.dh-others-head h3 {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 12px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-.dh-others-head h3 b {
-  font-size: 20px;
-  line-height: 1;
-  color: var(--purple-hi);
-}
-.dh-mini {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px 24px 24px;
-}
-.dh-mini-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.dh-mini-top .sym-ava {
-  width: 32px;
-  height: 32px;
-}
-.dh-mini-top .sym {
-  min-width: 0;
-}
-.dh-mini-top .sym b {
-  display: block;
-  font-size: 20px;
-  line-height: 1;
-  color: var(--text-strong);
-}
-.dh-mini-top .sym span {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--text-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dh-mini-top .rr {
-  margin-left: auto;
-  flex: none;
-  text-align: right;
-}
-.dh-mini-top .rr b {
-  display: block;
-  font-size: 17px;
-  line-height: 1;
-  font-weight: 500;
-}
-.dh-mini-top .rr span {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-}
-.dh-mini .dh-ladder {
-  margin-top: 0;
-}
-.dh-mini .dh-ladder .lv b {
-  font-size: 15px;
-}
-.dh-mini .dh-ladder .en b {
-  font-size: 20px;
-}
-.dh-mini-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.dh-mini-cta {
-  position: relative;
-  z-index: 1;
-  height: 36px;
-  padding: 0 20px;
-  font-size: 13px;
-  font-weight: 500;
-}
 /* 品种名按钮：外观完全继承品种名；::after 铺满整张 .dh-mini，点卡片任何位置都是它。
    焦点环从按钮本身挪到 ::after 上，框住整张卡（不是删掉，是换位置）。
    「下单」按钮 z-index: 1 盖在 ::after 上，单独可点。
    The symbol button inherits the symbol's look; its ::after covers the whole .dh-mini so a
    click anywhere lands on it. The focus ring moves from the button to the ::after so it frames
    the card (relocated, not removed). The Trade button (z-index: 1) sits above and stays clickable. */
-.dh-mini-open {
-  padding: 0; border: 0; background: none; color: inherit; font: inherit;
-  letter-spacing: inherit; line-height: inherit; text-align: inherit; cursor: pointer;
-}
-.dh-mini-open::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
-.dh-mini-open:focus-visible { outline: none; }
-.dh-mini-open:focus-visible::after { outline: 2px solid var(--purple-hi); outline-offset: -2px; }
 
 /* 锁定时文字前有锁图标：图标一侧少 2px（同 .ord-acct）。没有图标时保持对称 20px。
    With the lock icon in front, the icon side gets 2px less (as .ord-acct does); without
    it the padding stays a symmetric 20px. */
-.dh-mini-cta.has-icon { padding-left: 18px; }
 
 /* ── 实时行情 / live quotes ── */
-.dash-quotes .qt-table th {
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  padding-bottom: 12px;
-}
-.dash-quotes .qt-sym-ava {
-  width: 30px;
-  height: 30px;
-}
-.dash-quotes .qt-sym-cell {
-  gap: 12px;
-}
-.dash-quotes .qt-sym-cell .nm b {
-  font-size: 15px;
-  line-height: 1.1;
-}
-.dash-quotes .qt-sym-cell .nm span {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-}
-.dash-quotes .qt-price {
-  font-size: 17px;
-}
 /* 报价表行不可点（QuotesTable.tsx 的 <tr> 没有 onClick），所以没有悬停底色，见 landing-hero.css 的说明。
    Quote rows are not clickable, so they have no hover tint; see landing-hero.css. */
 /* 焦点品种那一行：一层从左淡出的微亮底，和英雄卡对上。
    The focus symbol's row carries a faint left-to-right tint, matching the hero. */
-.dash-quotes .qt-table tbody tr.focus {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.035), transparent);
-}
 
 /* ── 时段胜率 / win rate by hour ── */
 .dh-link {
@@ -455,132 +83,10 @@
 }
 /* 最高 / 最低时段：紧凑三行，钟点段 · 胜率，胜率右对齐。
    Best / worst hours: three compact rows, hour range · rate, rate right-aligned. */
-.dh-hours {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
-}
-.dh-hours li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 12px;
-  padding: 4px 12px;
-  line-height: 20px;
-  border-radius: var(--r-tile);
-  background: rgba(255, 255, 255, 0.03);
-}
-.dh-hours .h {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-.dh-hours .r {
-  font-size: 15px;
-  font-weight: 500;
-  text-align: right;
-}
 
 /* ── 我的交易表现 / my performance ── */
-.dh-perf {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  margin-top: 20px;
-}
-.dh-perf-rows {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.dh-perf-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  color: var(--text-3);
-}
-.dh-perf-row:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-.dh-perf-row b {
-  font-size: 17px;
-  font-weight: 500;
-}
 
 /* ── 手机 / mobile ── */
-@media (max-width: 639px) {
-  .dash-grid,
-  .dash-others {
-    gap: 16px;
-  }
-  .dh-hero-title {
-    margin-top: 16px;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-  }
-  .dh-hero-sym b {
-    font-size: 26px;
-  }
-  .dh-hero-sym .cn {
-    font-size: 15px;
-  }
-  .dh-hero-title .stance-word svg {
-    width: 22px;
-    height: 22px;
-  }
-  .dh-rails {
-    margin-top: 20px;
-    gap: 16px;
-  }
-  .dh-rail {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .dh-tf .tf-tag {
-    height: 36px;
-    font-size: 13px;
-    gap: 8px;
-    padding: 0 4px;
-  }
-  .dh-exec {
-    padding: 20px;
-  }
-  /* 没有可执行信号：手机上只留标题和一句话，把首屏让给下面的行情和胜率
-     （体验报告 L6：原来一副全是「—」的骨架加禁用按钮，占掉大半屏）。
-     No executable signal: on phones keep just the title and one line, giving the first
-     screen back to the quotes and win-rate cards below. */
-  .dh-exec--empty .sig-ttl,
-  .dh-exec--empty .dh-exec-id,
-  .dh-exec--empty .dh-entry,
-  .dh-exec--empty .dh-ladder,
-  .dh-exec--empty .dh-exec-cta {
-    display: none;
-  }
-  .dh-exec--empty .dh-exec-empty {
-    display: block;
-    margin-top: 10px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--text-2);
-  }
-  .dh-entry b {
-    font-size: 26px;
-  }
-  .dh-others-head {
-    padding: 20px 20px 0;
-  }
-  .dh-mini {
-    padding: 16px 20px 20px;
-  }
-}
 
 /* ── 赛事跑马灯 / competition ticker ──
    比赛页头版跑马灯（.cmp-ticker）的仪表盘版：左边固定「交易比赛」入口（有比赛进行
@@ -887,7 +393,6 @@
 }
 .fav-star.on { color: var(--gold); opacity: 1; }
 .fav-star:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: 0; opacity: 1; }
-.dash-quotes .qt-sym-cell .fav-star { margin-right: -4px; }
 /* 触屏：分类标签 26→32、星标 22→32（图标仍 14px）。热区本身在 layer-base.css；
    .sym-tabs 是 overflow-x:auto，会把带子裁掉，所以上下各补 6px 内边距（44−32=12），
    再用同样大小的负外边距抵消，版面只因按钮变高而变。
@@ -937,8 +442,5 @@
    rest (it was 34px), so switching causes no layout at all when uncrowded and a single
    relayout, never a per-frame transition, when crowded (the bar length is a transform,
    see .hero-seg in components-cards.css). */
-.hero-heading { white-space: nowrap; flex-shrink: 0; }
-.hero-header-row > .ml-auto { min-width: 0; }
-.hero-segs { min-width: 0; }
 .hero-seg { flex: 0 1 24px; min-width: 10px; }
 .hero-seg.on { flex: 0 0 24px; }

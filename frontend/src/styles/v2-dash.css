@@ -19,15 +19,6 @@
 .dsh .dsh-i { width: 20px; height: 20px; flex: none; }
 
 /* ───────── 提示位 ───────── */
-.dsh-hint { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 6px 0 8px; border-radius: 999px; background: var(--tile); font-size: 14px; }
-.dsh-hint-tag { padding: 4px 11px; border-radius: 999px; font-size: 12px; color: var(--violet-hi); background: var(--violet-wash); flex: none; }
-.dsh-hint-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsh-hint-cta { display: inline-flex; align-items: center; height: 32px; padding: 0 6px 0 12px; border-radius: 999px; color: var(--violet-hi); white-space: nowrap; transition: background 0.15s; }
-.dsh-hint-cta .dsh-i { width: 16px; height: 16px; }
-.dsh-hint-cta:hover { background: var(--violet-wash); }
-.dsh-hint-btn { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center; color: var(--ink-3); font-size: 12px; transition: background 0.15s, color 0.15s; }
-.dsh-hint-btn .dsh-i { width: 16px; height: 16px; }
-.dsh-hint-btn:hover { background: var(--tile-2); color: var(--ink); }
 
 /* ───────── 账户：直接排在黑底上，不放进卡片 ───────── */
 .dsh-acct { display: flex; justify-content: space-between; align-items: stretch; gap: 40px; padding: 22px 0 24px; }
@@ -198,18 +189,7 @@
 .dsh-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .dsh-pos { grid-column: span 7; }
 .dsh-wr, .dsh-cal, .dsh-perf { grid-column: span 4; }
-
-.dsh-pos-row { display: grid; grid-template-columns: minmax(168px, 1.1fr) minmax(112px, 0.8fr) minmax(150px, 1.5fr) minmax(96px, 0.7fr); align-items: center; gap: 20px; padding: 11px 0; }
-.dsh-pos-row + .dsh-pos-row { border-top: 1px solid var(--hair); }
-.dsh-pos-row.dsh-fresh { animation: fresh 1.6s var(--ease-out); }
 @keyframes fresh { 0% { background: var(--violet-wash); box-shadow: 0 0 0 10px var(--violet-wash); border-radius: 12px; } 100% { background: transparent; box-shadow: 0 0 0 10px transparent; border-radius: 12px; } }
-.dsh-pos-sym { display: flex; align-items: center; gap: 12px; min-width: 0; margin-left: -6px; padding: 5px 10px 5px 6px; border-radius: 999px; text-align: left; transition: background 0.15s; }
-.dsh-pos-sym:hover { background: var(--tile-2); }
-.dsh-pos-sym b { display: block; font-size: 15px; font-weight: 500; }
-.dsh-pos-sym small { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
-.dsh-pos-px { display: flex; flex-direction: column; font-size: 15px; }
-.dsh-pos-px small { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
-.dsh-pos-pl { text-align: right; font-size: 17px; }
 
 
 .dsh-wr-top { display: flex; align-items: flex-end; gap: 14px; }
@@ -277,24 +257,12 @@
 .dsh-cal-list .dsh-v { text-align: right; font-size: 14px; }
 .dsh-cal-list .dsh-v small { display: block; font-size: 11px; line-height: 1.2; color: var(--ink-3); }
 .dsh-cal-list .dsh-done .dsh-ti { color: var(--ink-2); }
-
-.dsh-perf-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .dsh-perf-r { text-align: right; }
-.dsh-perf-pl { font-size: 24px; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em; }
 .dsh-wl { display: flex; gap: 3px; height: 8px; margin-top: 18px; }
 .dsh-wl span { border-radius: 4px; }
 .dsh-wl .dsh-w { background: var(--up); }
 .dsh-wl .dsh-l { background: var(--down); }
-.dsh-wl-legend { display: flex; justify-content: space-between; margin-top: 9px; font-size: 13px; color: var(--ink-2); }
-.dsh-wl-legend b { color: var(--ink); }
 .dsh-perf { display: flex; flex-direction: column; }
-.dsh-perf-curve { flex: 1; display: flex; flex-direction: column; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
-.dsh-perf-curve svg { flex: 1; width: 100%; min-height: 52px; overflow: visible; }
-.dsh-perf-curve .dsh-l { fill: none; stroke: var(--violet-hi); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.dsh-perf-curve .dsh-a { fill: var(--violet-hi); opacity: 0.1; }
-.dsh-perf-score { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
-.dsh-perf-score span { color: var(--ink-2); }
-.dsh-perf-score b { font-size: 14px; color: var(--ink); }
 
 
 /* ══════════ 走势图骨架（Demo.dsh-chart 渲染，颜色读各版本的变量） ══════════ */
@@ -312,12 +280,8 @@
 .dsh-chart .dsh-c-ref { stroke: var(--c-ref, rgba(255, 255, 255, 0.38)); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
 .dsh-chart .dsh-c-zone-tp { fill: var(--up); opacity: var(--c-zone, 0.07); }
 .dsh-chart .dsh-c-zone-sl { fill: var(--down); opacity: var(--c-zone, 0.07); }
-.dsh-chart .dsh-c-up { fill: var(--up); stroke: var(--up); }
-.dsh-chart .dsh-c-down { fill: var(--down); stroke: var(--down); }
-.dsh-chart .dsh-c-wick { stroke-width: 1; shape-rendering: crispEdges; }
 .dsh-chart .dsh-c-cross { stroke: var(--c-cross, rgba(255, 255, 255, 0.32)); stroke-width: 1; shape-rendering: crispEdges; }
 .dsh-chart .dsh-c-tags { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
-.dsh-chart .dsh-c-lastline { stroke: var(--c-line, #9284ff); stroke-width: 1; opacity: 0.55; shape-rendering: crispEdges; }
 /* 参考线：名字贴左端，数值贴右侧刻度栏；现价标签最醒目 */
 .dsh-chart .dsh-c-name { position: absolute; transform: translateY(-50%); white-space: nowrap; font-size: 11px; line-height: 1; padding: 4px 7px; border-radius: 6px; background: var(--c-name-bg, var(--c-surface, #000)); color: var(--c-tag-ink, rgba(255, 255, 255, 0.78)); }
 .dsh-chart .dsh-c-name::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; background: var(--c-ref, rgba(255, 255, 255, 0.4)); }
@@ -353,7 +317,6 @@
 /*rtl:end:ignore*/
 
 @media (max-width: 1240px) {
-  .dsh-wrap { padding: 0 24px; }
   .dsh-acct { flex-direction: column; gap: 22px; }
   .dsh-acct-r { align-items: flex-start; flex-direction: column-reverse; }
   .dsh-acct-stats { flex-wrap: wrap; gap: 16px 40px; }
@@ -363,13 +326,8 @@
   .dsh-hero-why { box-shadow: inset 0 1px 0 var(--hair); }
   .dsh-wr, .dsh-cal { grid-column: span 6; }
   .dsh-perf { grid-column: span 12; }
-  .dsh-perf-curve svg { flex: none; height: 112px; }
 }
 @media (max-width: 760px) {
-  .dsh-wrap { padding: 0 16px; }
-  .dsh-page { padding-top: 4px; padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
-  .dsh-hint { gap: 8px; }
-  .dsh-hint-btn.dsh-count { display: none; }
 
   .dsh-acct { position: relative; flex-direction: column; gap: 18px; margin-top: 12px; padding: 18px 20px 20px; border-radius: 28px; background: var(--tile); }
   .dsh-eye:hover { background: var(--tile-2); }
@@ -410,9 +368,6 @@
   .dsh-wr, .dsh-perf { grid-column: span 2; padding: 16px 14px 16px; }   /* 第三十一轮起各占一整行，原来是并排的两个半宽小组件 */
   .dsh-cal { order: 5; }
   .dsh-perf { order: 4; }
-  .dsh-pos-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 12px 0 14px; }
-  .dsh-pos-row .dsh-track-box { grid-column: 1 / -1; grid-row: 2; }
-  .dsh-pos-px { display: none; }
 
   /* 时段胜率、我的交易表现：一张一行，内容和电脑上一样，只是收紧一点。
      （.wr-cap、.bars 这几条不带 .dsh-wr 的是给「信号」页里同样的小图用的，别动；仪表盘这两张卡的在下面单独写） */
@@ -428,12 +383,8 @@
   .dsh-bar::after { border-radius: 2px 2px 0 0; }
   .dsh-bars-ref em { display: none; }
   .dsh-wr .dsh-bars-ref em { display: inline; }
-  .dsh-perf-pl { font-size: 22px; }
   .dsh-perf .dsh-cap { font-size: 12px; margin-top: 3px; }
   .dsh-wl { margin-top: 12px; }
-  .dsh-wl-legend { font-size: 12px; }
-  .dsh-perf-curve { margin-top: 12px; padding-top: 10px; }
-  .dsh-perf-curve svg { flex: none; height: 44px; min-height: 0; }
 
 }
 /* ───────── 仪表盘下半页（第二十八轮）─────────
@@ -449,9 +400,6 @@
 /* 持仓这一行的高度由旁边的交易表现定：持仓少的时候每一行均匀放高一点（最高 96px），多了就回到原来的行高 */
 @media (min-width: 761px) {
   .dsh-grid .dsh-pos { display: flex; flex-direction: column; }
-  .dsh-grid .dsh-pos > .dsh-pos-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .dsh-grid .dsh-pos-list { flex: 1; display: flex; flex-direction: column; }
-  .dsh-grid .dsh-pos-row { flex: 1 1 auto; max-height: 96px; }
   .dsh-grid .dsh-pos .dsh-empty { flex: 1; display: grid; place-content: center; padding: 0 0 12px; }   /* 没有持仓：那句话放在卡片正中，不贴着标题 */
 }
 /* 时段胜率和今日财经并排，财经通常高一点：多出来的高度给柱子，「最好 / 最差」贴底，不在卡片底下留一截空白 */
@@ -516,7 +464,6 @@
 .dsh-hints > :empty { display: none; }
 .dsh-acct-sw { position: relative; }
 .dsh-ttl.dsh-warn { color: var(--warn); }
-.dsh-pos-nolv { font-size: 12px; color: var(--ink-3); }
 .dsh-perf-none { margin-top: 18px; font-size: 13px; color: var(--ink-2); }
 .dsh-tile-h .dsh-meta .dsh-link { margin-left: 8px; }
 .dsh-perf-g { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--tile-2); font-size: 13px; color: var(--ink); transition: background 0.15s; }
@@ -566,7 +513,6 @@
 .dsh-pop-v { font-size: 14px; color: var(--ink-2); }
 .dsh-pop-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); color: var(--violet-hi); flex: none; }
 .dsh-pop-ic .dsh-i { width: 16px; height: 16px; }
-.dsh-wr-menu { min-width: 240px; }
 
 /* 手机：账户切换钮贴在账户卡右上角；下半页的顺序是 时段胜率 → 财经 → 持仓 → 交易表现（12-21 胜率挪到财经前面） */
 @media (max-width: 760px) {
@@ -583,7 +529,6 @@
 /* 样稿 v1.css 开头的小件（第一次搬时漏了）/ small utilities from the top of the sample's v1.css */
 .dsh { font-size: 15px; line-height: 1.45; color: var(--ink); }
 .dsh-eyebrow { font-size: 13px; color: var(--ink-2); }
-.dsh-glyph { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--tile-3); font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
 .dsh-side { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 8px; font-size: 13px; font-weight: 500; flex: none; }
 .dsh-side.dsh-up { color: var(--up); background: var(--up-wash); }
 .dsh-side.dsh-down { color: var(--down); background: var(--down-wash); }

@@ -61,6 +61,16 @@ describe('切分 / the split', () => {
   it(':not() 里的类名不是必需的 / names inside :not() are not required', () => {
     expect(requiredNames('.a:not(.b) .c, .d:is(.e)')).toEqual([['a', 'c'], ['d', 'e']])
   })
+  it('固定字节线的组不随组变小而改主意 / a group with a byte line does not depend on its own size', () => {
+    const small = `.base{color:red}
+/*! css-split old */
+.p{color:blue}.other{color:blue}`
+    const run = (opts) => planSplit(small, set('base'), { P: set('base', 'p'), Q: set('base', 'other') }, opts).pages
+    // 按比例：P 占了半个组，照常下组文件 / by share, P needs half the group and loads it
+    expect(run({ smallBytes: {} })).toEqual({ P: ['old'], Q: ['old'] })
+    // 固定线：两页都只用到几十字节，随首屏走 / under the byte line both slivers go first-load
+    expect(run({ smallBytes: { old: 1000 } })).toEqual({ P: [], Q: [] })
+  })
 })
 
 describe('真实清单 / the real app', () => {

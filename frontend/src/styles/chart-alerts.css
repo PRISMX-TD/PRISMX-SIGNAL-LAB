@@ -111,9 +111,6 @@
 .alert-handle:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: 2px; }
 
 /* 工具条铃铛上的生效数 / active count on the toolbar bell */
-.term-tool-btn.alert-tb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 3px; width: auto; min-width: 30px; padding: 0 6px; }
-.alert-tb-btn b { font: 600 11px var(--font-mono); color: #f5c451; }
-.term-tbr-btn.alert-tb-btn { gap: 3px; padding: 0 8px; }
 
 @media (max-width: 767px) {
   .alert-row { grid-template-columns: 64px minmax(0, 1fr); }

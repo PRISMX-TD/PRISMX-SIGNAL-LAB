@@ -28,6 +28,13 @@ import postcss from 'postcss'
 import selectorParser from 'postcss-selector-parser'
 
 export const SMALL_SHARE = 0.08
+// 按固定字节算零头线的组。'old' 是 1.0 留下的旧样式，只会越删越少；线若还按整组比例算，删掉死规则后
+// 线跟着变小，原来沾一点边、规则随首屏走的页面会越线，改为下整份组文件。固定在 2026-12 清理前的数值
+// （整组 116158 字节 × 8%）。
+// Groups with a fixed byte line. 'old' holds 1.0 leftovers and only shrinks: with a share-based line, removing
+// dead rules lowers the line and pushes pages that need a sliver into fetching the whole file. Kept at the value
+// from before the 2026-12 cleanup (116158 bytes of group × 8%).
+export const SMALL_BYTES = { old: 9293 }
 // 首屏页面：未登录首页 / 登录 / 预渲染的公开页，和登录后的第一页。/ pages whose styles stay in the first load
 export const FIRST_PAGES = ['Layout', 'HomePage', 'GuestPreview', 'LoginPage', 'ResetPasswordPage', 'VerifyEmailPage', 'DashboardPage', 'LegalPage', 'FaqPage']
 
@@ -90,7 +97,7 @@ function print(units) {
  * 返回 sheets（按层叠先后，kind 为 core / group，css 为文本）与 pages（页面 → 组名）。
  * css: the compiled sheet; first(token): may the first-load modules produce this name; pages: page → same test.
  */
-export function planSplit(css, first, pages, { smallShare = SMALL_SHARE } = {}) {
+export function planSplit(css, first, pages, { smallShare = SMALL_SHARE, smallBytes = SMALL_BYTES } = {}) {
   const { units, segments } = flatten(postcss.parse(css))
   const names = Object.keys(pages)
   const some = (u, has) => u.need.some((branch) => branch.every(has))
@@ -126,7 +133,7 @@ export function planSplit(css, first, pages, { smallShare = SMALL_SHARE } = {}) 
   // 零星用到的提到首屏 / promote slivers
   for (const g of groups) {
     const own = units.slice(g.from, g.to)
-    const limit = own.reduce((a, u) => a + (u.core ? 0 : u.size), 0) * smallShare
+    const limit = smallBytes[g.name] ?? own.reduce((a, u) => a + (u.core ? 0 : u.size), 0) * smallShare
     for (const p of names) {
       const mine = own.filter((u) => u.pages.includes(p))
       if (mine.reduce((a, u) => a + u.size, 0) < limit) mine.forEach((u) => { u.core = true; u.pages = [] })

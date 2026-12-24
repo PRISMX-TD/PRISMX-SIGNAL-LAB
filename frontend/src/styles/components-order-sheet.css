@@ -92,19 +92,6 @@
     from { opacity: 0; transform: scale(0.97); }
     to { opacity: 1; transform: none; }
   }
-  .slide-sheet-head {
-    text-align: center;
-  }
-  .slide-sheet-ava {
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    margin: 0 auto;
-    display: grid;
-    place-items: center;
-    font-size: 20px;
-    font-weight: 500;
-  }
   /* 正向 / 反向信号切换（信号下单弹窗头部）。反向选中时用琥珀色，一眼看出是在反着做。
      正向选中刻意用中性面（--nest-hi），不用主选择的实色紫：正向是默认、不需要提醒的
      状态；如果它也是紫色，反向的琥珀就只像「换了一种颜色」，警示被冲淡。同一个弹窗里
@@ -115,69 +102,6 @@
      needs no emphasis, and a violet forward would make the amber reverse read as just
      another colour. The lots / risk switch in the same sheet is solid violet because it is
      a primary choice made every time. */
-  .slide-dir {
-    display: flex;
-    gap: 2px;
-    width: 100%;
-    max-width: 280px;
-    margin: 12px auto 0;
-    padding: 3px;
-    border-radius: var(--r-md);
-    background: var(--nest);
-    border: 1px solid var(--line);
-  }
-  .slide-dir button {
-    flex: 1;
-    height: 30px;
-    border: 0;
-    /* 同心：轨道 10 − 边框 1 − 内边距 3 = 6。/ Concentric: 10 − 1 − 3 = 6. */
-    border-radius: var(--r-thumb);
-    background: transparent;
-    color: var(--text-3);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-  }
-  .slide-dir button.on { background: var(--nest-hi); color: var(--text-strong); }
-  .slide-dir.rev button.on { background: rgba(245, 165, 36, 0.2); color: #f5c451; }
-  .slide-dir-note {
-    margin: 8px auto 0;
-    max-width: 300px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: #f5c451;
-  }
-  .slide-dir-note.warn { color: var(--down); }
-  .slide-sheet-rows {
-    margin-top: 16px;
-    border-radius: var(--r-tile);
-    background: var(--nest);
-    padding: 4px 16px;
-  }
-  .slide-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 0;
-    font-size: 13px;
-  }
-  .slide-row + .slide-row {
-    border-top: 1px solid var(--line);
-  }
-  .slide-row .k {
-    color: var(--text-2);
-  }
-  .slide-row .v {
-    font-weight: 500;
-    color: var(--text-strong);
-  }
-  .slide-row .v i {
-    font-style: normal;
-    color: var(--text-3);
-    font-weight: 400;
-  }
   .stepper {
     display: flex;
     align-items: center;
@@ -213,20 +137,6 @@
   @media (prefers-reduced-motion: reduce) {
     .stepper button:active { transform: none; }
   }
-  .stepper .lot-val {
-    font-size: 17px;
-    font-weight: 500;
-    min-width: 52px;
-    text-align: center;
-    color: var(--text-strong);
-  }
-  .stepper .lot-input {
-    width: 52px;
-    background: transparent;
-    border: none;
-    outline: none;
-    padding: 0;
-  }
   /* 手数框没有边框和底色，上面那条 outline: none（0,2,0）又压过了全局焦点环（0,1,1），
      聚焦时只剩数字变紫。补回一圈轮廓，圆角与控件同一档。文本框聚焦就是要打字，
      所以用 :focus（旧内核也认），不用 :focus-visible。
@@ -234,127 +144,12 @@
      the global ring (0,1,1), so focus was only a colour change. Restore an outline at
      the control radius. A focused text field always means typing, so :focus, which old
      engines support, rather than :focus-visible. */
-  .stepper .lot-input:focus {
-    color: var(--purple-hi);
-    outline: 2px solid var(--purple-hi);
-    outline-offset: 2px;
-    border-radius: var(--r-tile);
-  }
-  .slide-row-acct {
-    position: relative;
-  }
-  .slide-acct-picker {
-    position: relative;
-  }
-  .slide-acct-trigger {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--nest-hi);
-    border: 1px solid var(--line-hi);
-    border-radius: var(--r-md);
-    /* 箭头一侧少 2px，见 .select-trigger。/ Chevron side gets 2px less, see .select-trigger. */
-    padding: 4px 6px 4px 8px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-strong);
-    cursor: pointer;
-    max-width: 190px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .slide-acct-trigger:hover {
-      border-color: var(--purple-hi);
-    }
-  }
-  .slide-acct-trigger svg {
-    flex-shrink: 0;
-    color: var(--text-3);
-    transition: transform var(--dur-fast) var(--ease-out);
-  }
-  .slide-acct-backdrop {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 40;
-  }
-  .slide-acct-menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 41;
-    min-width: 220px;
-    max-height: 220px;
-    overflow-y: auto;
-    background: var(--surface-float);
-    border: 1px solid var(--line-hi);
-    border-radius: var(--r-panel);
-    box-shadow: var(--shadow-float);
-    /* 14 − 6 = 8：菜单项是 --r-tile，内外同心。/ 14 − 6 = 8: options are --r-tile, concentric with the shell. */
-    padding: 6px;
-  }
-  .slide-acct-opt {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: 100%;
-    padding: 8px 8px;
-    border-radius: var(--r-tile);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    text-align: left;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .slide-acct-opt:hover {
-      background: var(--nest-hi);
-    }
-  }
-  .slide-acct-opt.active {
-    background: var(--option-active-bg);
-  }
-  .slide-acct-opt .opt-login {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-strong);
-  }
   /* 账号在线状态点。列表会保留本次弹窗期间掉线的账号（见 useStickyOnlineAccounts），
      靠这个点区分，而不是把它从列表里抽走——抽走会让下拉在用户手指底下重排。
      Online dot: the list keeps accounts that dropped offline during the modal, and
      this marks them instead of yanking the row out from under the cursor. */
   /* 离线 = 空心圈 + 整行变暗 + 「离线」二字，不只靠颜色（同 orders.css 的 .ord-mast-dot）。
      Offline = hollow ring + dimmed row + an "Offline" word, not colour alone. */
-  .slide-acct-opt .opt-dot {
-    flex-shrink: 0;
-    box-sizing: border-box;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    border: 1.5px solid var(--text-3);
-    background: transparent;
-  }
-  .slide-acct-opt .opt-dot.on {
-    border-color: var(--up, #2fe6a0);
-    background: var(--up, #2fe6a0);
-    box-shadow: none;
-  }
-  .slide-acct-opt.off .opt-login {
-    color: var(--text-3);
-  }
-  .slide-acct-opt .opt-off {
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--text-3);
-  }
-  .slide-acct-opt .opt-equity {
-    font-size: 12px;
-    color: var(--text-3);
-  }
 
   /* 手机号区号下拉。
      Select 原本是给图表页那些紧凑面板做的（30.8px 高、8px 圆角、12.5px 字），
@@ -390,12 +185,5 @@
     width: 44px;
     height: 44px;
     font-size: 17px;
-  }
-  .slide-chip {
-    min-width: 44px;
-    min-height: 40px;
-    padding-left: 10px;
-    padding-right: 10px;
-    font-size: 13px;
   }
 }

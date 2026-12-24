@@ -18,53 +18,6 @@
 /* ── 页头：全站统一的 PageHead（page-head.css），这里只剩账号切换药丸 ── */
 /* 账号切换：药丸 = 可点的东西。选中态是实色紫（颜料），未选中只有一圈发丝线。
    Account switcher: pills mean clickable; the selected one is flat violet ink. */
-.ord-accts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ord-acct {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 14px 0 12px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line-hi);
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ord-acct:hover { color: var(--text); }
-}
-.ord-acct:active { transform: translateY(1px); }
-.ord-acct.on {
-  background: var(--purple);
-  color: var(--text-strong);
-  box-shadow: none;
-}
-.ord-acct-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-3);
-}
-.ord-acct.online .ord-acct-dot {
-  background: var(--up);
-  animation: breathe 2.4s ease-in-out infinite;
-}
-.ord-acct.on .ord-acct-dot { background: #fff; }
-.ord-acct-bal {
-  font-size: 12px;
-  opacity: 0.7;
-}
 
 /* ── 通用：区块标题 / 状态药丸 ── */
 .ord-block {
@@ -168,203 +121,23 @@
   font-family: var(--font-mono);
   font-size: 12px;
 }
-.ord-tb-dates {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ord-tb-sep {
-  font-size: 12px;
-  color: var(--text-3);
-}
 
 /* ── 操作记录：按日分组 / day groups ── */
-.ord-day {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: 24px 4px 12px;
-}
-.ord-day-d {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-.ord-day-d span {
-  margin-left: 8px;
-  font-weight: 400;
-  color: var(--text-3);
-}
-.ord-day-n {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-3);
-}
-.ord-slips {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 
 /* ── 回执单 / the receipt slip ──
    五列：票根 · 主体 · 成交价 · MT5 单号 · 印章。圆角取小浮层档（14）：24 压在
    一个 60px 高的条上会读成药丸。
    Five columns: stub · body · fill price · MT5 ticket · stamp. Radius uses the
    floating-layer step (14): the card step (24) on a 60px row reads as a pill. */
-.ord-slip {
-  position: relative;
-  display: grid;
-  grid-template-columns: 106px minmax(0, 1fr) 128px 118px auto;
-  grid-template-areas: "stub body price tk stamp";
-  align-items: center;
-  background: var(--surface);
-  border-radius: var(--r-panel);
-  transition: background-color var(--dur-base) var(--ease-out);
-}
 /* 进场只给带 .is-in 的单（OrdersPage 用 useFirstReveal 决定：本次会话第一次看到回执单时）。
    翻页、切回交易页、实时新单直接出现。每张 30ms，--i 封顶 5；backwards 填充，结束后
    不留 opacity / transform。
    Entrance only for slips with .is-in (OrdersPage decides via useFirstReveal: the first
    time slips show this session). Page flips, returning and live orders appear at once.
    30ms per slip, --i capped at 5; backwards fill leaves no opacity / transform behind. */
-.ord-slip.is-in {
-  animation: ord-in var(--dur-base) var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 30ms);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ord-slip:hover { background: var(--surface-2); }
-}
-.ord-slip[data-status="CANCELLED"] > * { opacity: 0.6; }
-.ord-stub {
-  grid-area: stub;
-  position: relative;
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 14px 14px 14px 18px;
-  border-right: 1px dashed var(--line-hi);
-}
 /* 票根打孔：两枚半圆缺口，填画布色 / ticket notches: two half-circles in canvas colour */
-.ord-stub::before,
-.ord-stub::after {
-  content: "";
-  position: absolute;
-  right: -6.5px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--bg);
-  z-index: 1;
-}
-.ord-stub::before { top: -6px; }
-.ord-stub::after { bottom: -6px; }
-.ord-stub-t {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  line-height: 1;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-.ord-stub-a {
-  margin-top: 7px;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.ord-body {
-  grid-area: body;
-  min-width: 0;
-  padding: 12px 20px;
-}
-.ord-ident {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.ord-rev {
-  background: rgba(245, 165, 36, 0.15);
-  color: #f5c451;
-}
-.ord-name {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-.ord-zh {
-  font-size: 12px;
-  color: var(--text-3);
-}
-.ord-vol {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-2);
-}
-.ord-vol small {
-  margin-left: 4px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--text-3);
-}
-.ord-msg {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--text-3);
-  overflow-wrap: anywhere;
-}
-.ord-msg.bad { color: var(--down); }
-.ord-price,
-.ord-tk {
-  text-align: right;
-  padding: 12px 8px;
-}
-.ord-price { grid-area: price; }
-.ord-tk { grid-area: tk; }
-.ord-v {
-  margin-top: 4px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: var(--text);
-}
-.ord-price .ord-v {
-  font-size: 17px;
-  font-weight: 500;
-}
 /* 小数位降一号：交易确认单的排版惯例，整数位先读到。
    Smaller fraction digits — the trade-confirmation convention; the integer reads first. */
-.ord-price .ord-v .frac {
-  font-size: 13px;
-  color: var(--text-2);
-}
-.ord-tk .ord-v {
-  font-size: 13px;
-  color: var(--text-2);
-}
-.ord-v.none { color: var(--text-3); }
-.ord-stampcell {
-  grid-area: stamp;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  min-width: 176px;
-  padding: 12px 20px 12px 12px;
-}
-.ord-stampcell .btn {
-  height: 28px;
-  padding: 0 12px;
-  font-size: 12px;
-}
 /* 印章：1.5px 描边、微倾 4°、等宽大写。颜色是数据（成交 / 待执行 / 拒绝），不是装饰。
    The stamp: 1.5px stroke, 4° tilt, mono caps. Its colour is data, not ornament. */
 .ord-stamp {
@@ -396,152 +169,17 @@
   letter-spacing: 0.06em;
   text-transform: none;
 }
-@media (hover: hover) and (pointer: fine) {
-  .ord-slip:hover .ord-stamp { opacity: 1; }
-}
-.ord-slip[data-status="FILLED"] .ord-stamp { color: var(--up); }
-.ord-slip[data-status="PENDING"] .ord-stamp {
-  color: var(--mid);
-  animation: breathe 2.4s ease-in-out infinite;
-}
-.ord-slip[data-status="REJECTED"] .ord-stamp,
-.ord-slip[data-status="FAILED"] .ord-stamp { color: var(--down); }
-.ord-slip[data-status="CANCELLED"] .ord-stamp { color: var(--text-3); }
 /* 回执刚到：印章落下一次。只在状态真的变化时加这个类，首屏不播。
    A receipt just landed: the stamp drops once. Applied only on a real status
    change, never on first paint. */
 .ord-stamp.land { animation: ord-stamp-in 0.6s var(--ease-out) both; }
 
 /* 加载 / 空 / loading & empty */
-.ord-slip.skel { animation: none; }
-@media (hover: hover) and (pointer: fine) {
-  .ord-slip.skel:hover { background: var(--surface); }
-}
-.ord-ghost {
-  display: grid;
-  grid-template-columns: 106px minmax(0, 1fr);
-  margin-top: 24px;
-  border: 1px dashed var(--line-hi);
-  border-radius: var(--r-panel);
-}
-.ord-ghost-t {
-  padding: 20px 16px 20px 20px;
-  border-right: 1px dashed var(--line-hi);
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-3);
-}
-.ord-ghost-b { padding: 20px 20px; }
-.ord-ghost-b b {
-  display: block;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-.ord-ghost-b p {
-  margin: 8px 0 0;
-  max-width: 44ch;
-  font-size: 12px;
-  color: var(--text-3);
-}
 /* 空持仓的两个入口。并排用 margin-left 而不是 flex gap（Chrome 84 才支持）；上下内边距把
    热区撑高一些。/ The empty-positions links: side by side via margin-left, not flex gap
    (Chrome 84+); vertical padding enlarges the tap area. */
-.ord-ghost-links a {
-  display: inline-block;
-  padding: 8px 0;
-  font-weight: 500;
-  color: var(--purple-hi);
-}
-.ord-ghost-links a + a { margin-left: 16px; }
-@media (hover: hover) and (pointer: fine) {
-  .ord-ghost-links a:hover { text-decoration: underline; }
-}
 
 /* ── 持仓与账户：账本条 / account strip ── */
-.ord-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 40px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.ord-cell { padding: 16px 0; }
-.ord-cell .ord-k {
-  font-size: 12px;
-}
-.ord-cell .ord-v {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 15px;
-  font-weight: 500;
-}
-.ord-cell .ord-v.sans { font-family: inherit; }
-.ord-cell .ord-v small {
-  font-family: Archivo, "Noto Sans SC", system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--text-3);
-}
-.ord-pill-on,
-.ord-pill-off {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: var(--r-md);
-  font-family: Archivo, "Noto Sans SC", system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 500;
-}
-.ord-pill-on {
-  background: var(--up-bg);
-  color: var(--up);
-}
-.ord-pill-on::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: breathe 2.4s ease-in-out infinite;
-}
-.ord-pill-off {
-  background: var(--nest);
-  color: var(--text-3);
-}
-.ord-sec {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  margin: 32px 0 8px;
-}
-.ord-sec h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-.ord-sec-sum {
-  display: flex;
-  gap: 20px;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.ord-sec-sum b {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
 
 /* ── 全部平仓 / close-all（持仓区标题行右端）──
    克制：一圈发丝线 + 跌色文字，悬停才上色块。它不可撤销、一次动很多张仓位，
@@ -549,39 +187,8 @@
    Restrained on purpose: hairline outline and down-coloured text, filling only on
    hover. Irreversible and wide-reaching, so easy to find yet never louder than the
    per-card close — the cost of a mis-click isn't symmetric. */
-.ord-closeall {
-  align-self: center;
-  height: 30px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px rgb(var(--down-rgb) / 0.4);
-  color: var(--down);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ord-closeall:hover:not(:disabled) {
-    background: rgb(var(--down-rgb) / 0.14);
-    color: var(--down);
-  }
-}
-.ord-closeall:active:not(:disabled) { transform: translateY(1px); }
-.ord-closeall:disabled { opacity: 0.5; cursor: default; }
 
 /* ── 持仓区标题里的计数 / count in the section title ── */
-.ord-sec-n {
-  margin-left: 8px;
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--purple-hi);
-  font-variant-numeric: tabular-nums;
-}
 
 /* ── 手机版账户抬头 / phone account masthead（components/AccountMast.tsx）──
    一块靠左对齐的抬头：第一行是账号切换（登录号 + 券商 + 折角），中间是整页唯一的
@@ -591,173 +198,16 @@
    big figure (equity), a facts line (balance / floating / leverage), then the
    account name ellipsised. No card — a single hairline separates it from the tab
    bar; violet only on the chevron and the count. */
-.ord-mast {
-  margin: 0 0 16px;
-  padding: 0 0 16px;
-  border-bottom: 1px solid var(--line);
-}
-.ord-mast-sw {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  height: 28px;
-  margin: 0 0 0 -8px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-.ord-mast-sw:not(:disabled):active { background: var(--nest); }
-.ord-mast-sw:disabled { cursor: default; }
 /* 在线 = 实心绿点，离线 = 空心圈：形状不同，不靠红绿也分得出。用 border 而不是
    inset box-shadow 画圈：Windows 高对比度会丢掉 box-shadow，border 会被系统色重绘。
    Online = solid green dot, offline = hollow ring, so the two differ in shape, not only
    colour. The ring is a border, not an inset box-shadow: forced-colors drops shadows
    but repaints borders. */
-.ord-mast-dot {
-  flex: none;
-  box-sizing: border-box;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  border: 1.5px solid var(--text-3);
-  background: transparent;
-}
-.ord-mast-dot.on {
-  border-color: var(--up);
-  background: var(--up);
-  animation: breathe 2.4s ease-in-out infinite;
-}
-.ord-mast-login {
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-.ord-mast-broker {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--text-3);
-}
-.ord-mast-broker::before {
-  content: "·";
-  margin-right: 8px;
-}
-.ord-mast-chev {
-  display: inline-flex;
-  flex: none;
-  color: var(--purple-hi);
-  transition: transform var(--dur-base) var(--ease-out);
-}
-.ord-mast-chev.open { transform: rotate(180deg); }
 
 /* 账号列表：从切换行下面展开，一行一个账号（状态点 / 登录号 / 名字 / 净值）。
    不做弹层——.page-enter 的 transform 会劫持 fixed 定位，内联展开最稳。
    Account list expands inline below the switcher, one row per account. No
    popover: .page-enter's transform hijacks fixed positioning; inline is safest. */
-.ord-mast-list {
-  margin: 8px 0 16px;
-  padding: 4px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  animation: ord-in var(--dur-base) var(--ease-out) both;
-}
-.ord-mast-opt {
-  display: grid;
-  grid-template-columns: 6px auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 4px;
-  border: 0;
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.ord-mast-opt + .ord-mast-opt { border-top: 1px solid var(--line); }
-.ord-mast-opt:active { background: var(--nest); }
-.ord-mast-opt.on .ord-mast-opt-login { color: var(--purple-hi); }
-.ord-mast-opt-login {
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-.ord-mast-opt-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--text-3);
-  font-size: 12px;
-}
-.ord-mast-opt-eq {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-2);
-}
-
-.ord-mast-eq {
-  margin-top: 8px;
-}
-.ord-mast-eq .ord-k { display: block; }
-.ord-mast-eq b {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 34px;
-  line-height: 1.05;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-strong);
-}
-.ord-mast-eq small {
-  font-family: Archivo, "Noto Sans SC", system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  color: var(--text-3);
-}
-.ord-mast-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-top: 12px;
-}
-.ord-mast-facts > span {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.ord-mast-facts b {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-.ord-mast-name {
-  margin-top: 12px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  color: var(--text-3);
-}
 
 /* ── 手机卡 / phone position card（PositionCard mobile）──
    还是卡（产品负责人要卡，一行一仓的形态撤了），但按手机重排：抬头一行（头像 /
@@ -770,152 +220,11 @@
    the ends (sorted low→high, so a short puts TP on the left), a dot for the current
    price, the entry→current span tinted by P&L, and "entry → current" above it.
    Falls back to the grid when SL or TP is missing. */
-.pos-mlist {
-  display: grid;
-  gap: 12px;
-  margin-top: 6px;
-}
-.pos-mc {
-  /* 内边距 16：圆角 24 − 16 = 8，正好是卡内操作按钮（.pos-act，rounded-lg）的圆角，内外同心。
-     16px padding: radius 24 − 16 = 8, exactly the radius of the action buttons inside
-     (.pos-act, rounded-lg), so the inner and outer corners are concentric. */
-  padding: 16px;
-  /* 与全站卡片同一档（.glass 用 --r-lg），不要 --r-panel 那档——负责人一眼看出不齐 /
-     same step as every other card (.glass uses --r-lg); the panel step read as off */
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  animation: ord-in var(--dur-base) var(--ease-out) both;
-}
-.pos-mc-hd {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-}
-.pos-mc-hd .sym-ava {
-  width: 32px;
-  height: 32px;
-  font-size: 12px;
-}
-.pos-mc-id { min-width: 0; }
-.pos-mc-sym {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.pos-mc-sym b {
-  font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-strong);
-}
-.pos-mc-sub {
-  margin-top: 3px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-3);
-}
-.pos-mc-sub small {
-  margin-left: 2px;
-  font-family: Archivo, "Noto Sans SC", system-ui, sans-serif;
-  font-size: 12px;
-}
-.pos-mc-pnl {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-.pos-mc-pnl b {
-  font-size: 20px;
-  line-height: 1.1;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.pos-mc-pnl small { font-size: 12px; opacity: 0.85; }
 
 /* 价格轨 / the price rail */
-.pos-mc-rail { margin-top: 14px; }
-.pos-mc-path,
-.pos-mc-ends {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-}
-.pos-mc-path > span,
-.pos-mc-ends > span,
-.pos-mc-grid > span {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  min-width: 0;
-}
-.pos-mc-path b,
-.pos-mc-ends b,
-.pos-mc-grid b {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-.pos-mc-ends b { color: inherit; }
-.pos-mc-arr {
-  flex: 1;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-3);
-  opacity: 0.7;
-}
-.pos-mc-track {
-  position: relative;
-  height: 3px;
-  margin: 9px 0 8px;
-  border-radius: 2px;
-  background: var(--nest-hi);
-}
-.pos-mc-track i { position: absolute; }
-.pos-mc-fill {
-  top: 0;
-  bottom: 0;
-  left: calc(var(--fl) * 100%);
-  width: calc(var(--fw) * 100%);
-  border-radius: 2px;
-}
-.pos-mc-ent {
-  top: -3px;
-  left: calc(var(--ent) * 100%);
-  width: 1px;
-  height: 9px;
-  background: var(--text-3);
-}
-.pos-mc-dot {
-  top: -3.5px;
-  left: calc(var(--cur) * 100% - 5px);
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--surface);
-}
 /* 卡面 24px 圆角，三个动作按钮的 8px 才与之同心（24 − 14 内边距 ≈ 10）——沿用 rounded-lg 不改 */
-.pos-mc.up .pos-mc-fill,
-.pos-mc.up .pos-mc-dot { background: var(--up); }
-.pos-mc.down .pos-mc-fill,
-.pos-mc.down .pos-mc-dot { background: var(--down); }
 
 /* 止损止盈缺一个时的四格 / the 2×2 fallback */
-.pos-mc-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 16px;
-  margin-top: 12px;
-}
-.pos-mc-grid > span { justify-content: space-between; }
 
 /* ── 绩效分析 / performance ──
    页头只有一行：左边胜率（大数 + 胜负条 + 记录），右边统计范围。净盈亏与品种盈亏
@@ -923,66 +232,6 @@
    One row: win rate (figure, tug bar, record) on the left, the scope line on the
    right. Net P&L and per-symbol bars were removed 2026-09-08 at the product
    owner's request; the closed-trade list follows directly. */
-.ord-perf-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px 32px;
-  margin-top: 8px;
-}
-.ord-perf-wrn {
-  margin-top: 12px;
-  font-family: var(--font-mono);
-  font-size: 34px;
-  line-height: 1;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--text-strong);
-}
-.ord-perf-wrn small {
-  margin-left: 4px;
-  font-size: 16px;
-  color: var(--text-2);
-}
-.ord-tug {
-  display: flex;
-  gap: 4px;
-  width: 200px;
-  max-width: 100%;
-  height: 4px;
-  margin-top: 16px;
-  border-radius: var(--r-md);
-  overflow: hidden;
-}
-.ord-tug i {
-  display: block;
-  height: 100%;
-  transform-origin: left center;
-  animation: grow-x var(--dur-slow) var(--ease-out) both;
-}
-.ord-perf-rec {
-  margin-top: 8px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-3);
-}
-.ord-perf-nodata {
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--text-3);
-}
-.ord-perf-scope {
-  margin: 0;
-  max-width: 44ch;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--text-3);
-}
-@media (min-width: 768px) {
-  .ord-perf-scope { text-align: right; }
-}
 
 @keyframes ord-in {
   from { opacity: 0; transform: translateY(8px); }
@@ -1005,125 +254,8 @@
    hint. Right: one rule per row — name, a sentence with the number fields
    inline, switch at the right edge. The master switch is the first row; when
    off, the three rules dim but stay editable so values survive a toggle. */
-.ord-lrow {
-  display: grid;
-  gap: 24px;
-  margin-top: 36px;
-  padding: 32px 0 8px;
-  border-top: 1px solid var(--line);
-}
-@media (min-width: 1024px) {
-  .ord-lrow {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-    gap: 56px;
-    padding: 36px 0 8px;
-  }
-}
 /* 2026-11-02 起智能风控单独一个页签，上方不再有持仓区，去掉分隔线与上边距。
    Since 2026-11-02 smart risk has its own tab with no positions above; drop the rule and top gap. */
-.ord-lrow {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-.ord-lrow h4 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 17px;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-.ord-lrow p {
-  margin: 8px 0 0;
-  max-width: 36ch;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--text-3);
-}
-.ord-lrow p.ord-lrow-scope { color: var(--text-2); }
-.ord-pro {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: var(--r-md);
-  background: var(--purple);
-  color: var(--text-strong);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-}
-.ord-pro.off {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line-hi);
-  color: var(--text-3);
-}
-.ord-lrow-bd {
-  min-width: 0;
-  max-width: 640px;
-}
-.ord-rules { transition: opacity var(--dur-fast) var(--ease-out); }
-.ord-rules[data-off] { opacity: 0.45; }
-.ord-rule {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-}
-.ord-rule-master { padding-top: 0; }
-.ord-rule-k {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-}
-.ord-rule-master .ord-rule-k {
-  font-size: 15px;
-  color: var(--text-strong);
-}
-.ord-rule-d {
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 1.9;
-  color: var(--text-3);
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-.ord-rule-master .ord-rule-d { line-height: 1.55; }
-.ord-rule:not(.ord-rule-master)[data-off] .ord-rule-d { opacity: 0.5; }
-.ord-rule-in.input {
-  display: inline-block;
-  width: 60px;
-  height: 26px;
-  margin: 0 4px;
-  padding: 0 8px;
-  vertical-align: middle;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.ord-rule-up {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--text-3);
-}
-.ord-rule-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  padding-top: 20px;
-}
-.ord-rule-msg {
-  margin: 0;
-  font-size: 13px;
-}
 
 @media (max-width: 767px) {
   /* ── 手机版（2026-09-11 重设计）──
@@ -1133,27 +265,14 @@
      Phones render a different tree (OrdersPage's isPhone branch): title-only
      head, pills + ledger merged into the account masthead (.ord-mast below),
      positions as phone cards (.pos-mc, PositionCard mobile). Phone-only sizing here. */
-  .ord-head { margin-bottom: 16px; }
-  .ord-head .page-head-title p { display: none; }
-  .ord-sec {
-    margin: 24px 0 12px;
-    gap: 4px 16px;
-  }
-  .ord-sec h3 { font-size: 16px; }
   /* 手机上把热区抬到 36px：桌面的 30px 在手指下太窄，而这一行在 375px
      下恰好排满（标题 / 买卖 / 按钮），再窄就只能靠 flex-wrap 折行。
      Bigger touch target on phones; the row is exactly full at 375px and wraps below that. */
-  .ord-closeall { height: 40px; padding: 0 16px; }
   /* 持仓卡三个动作按钮：手机上热区抬到 44px；红色「全部平仓」与其余两个多拉开一截，
      它不可撤销，和「部分平仓」挨在一起最容易误触。桌面卡不受影响。
      Position-card actions: 44px targets on phones, and extra room after the red
      "close all" — it's irreversible, and sitting flush against "partial close" is
      where mis-taps happen. The desktop card is unaffected. */
-  .pos-acts { gap: 8px; }
-  .pos-act { min-height: 44px; font-size: 13px; }
-  .pos-act-danger { margin-right: 8px; }
-  .pos-acts-closing { min-height: 44px; }
-  .ord-p-after { margin-top: 16px; }
 
   /* 状态芯片：同样压成一条横滑，六个芯片不再折成两行 /
      status chips: one horizontal scroller instead of two wrapped rows */
@@ -1172,65 +291,7 @@
     margin-left: 0;
   }
   .ord-tb-r .input.ord-in-sym { flex: 1; }
-  .ord-tb-dates { width: 100%; }
-  .ord-tb-dates .input { flex: 1; min-width: 0; }
-  .ord-lrow p { max-width: none; }
-  .ord-slip {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "stub stamp"
-      "body body"
-      "price tk";
-  }
-  .ord-stub {
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border-right: 0;
-    border-bottom: 1px dashed var(--line-hi);
-  }
-  .ord-stub-a { margin-top: 0; }
-  .ord-stub::before {
-    top: auto;
-    right: auto;
-    left: -6px;
-    bottom: -6.5px;
-  }
-  .ord-stub::after { display: none; }
-  .ord-stampcell {
-    position: relative;
-    align-self: stretch;
-    min-width: 0;
-    padding: 12px 16px 12px 0;
-    border-bottom: 1px dashed var(--line-hi);
-  }
-  .ord-stampcell::after {
-    content: "";
-    position: absolute;
-    right: -6px;
-    bottom: -6.5px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--bg);
-    z-index: 1;
-  }
   .ord-stamp { transform: rotate(-3deg); }
-  .ord-body { padding: 16px 16px 4px; }
-  .ord-price,
-  .ord-tk {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    padding: 8px 16px 16px;
-    text-align: left;
-  }
-  .ord-tk {
-    justify-content: flex-end;
-    padding-left: 0;
-  }
-  .ord-v { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ord-slip.is-in,

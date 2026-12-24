@@ -226,7 +226,6 @@
 .dsh-xd-lv.dsh-is-in .dsh-xd-stats li:nth-child(2) { animation-delay: 0.36s; } .dsh-xd-lv.dsh-is-in .dsh-xd-stats li:nth-child(3) { animation-delay: 0.42s; } .dsh-xd-lv.dsh-is-in .dsh-xd-stats li:nth-child(4) { animation-delay: 0.48s; } .dsh-xd-lv.dsh-is-in .dsh-xd-stats li:nth-child(5) { animation-delay: 0.54s; }
 
 /* ═════════ 拿起来看：大窗口 / the pick-up dialog ═════════ */
-.dsh-ara-scrim { position: fixed; z-index: var(--z-overlay, 70); left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.55); animation: dsh-ara-fade 0.24s ease both; }
 .dsh-ara-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 32px; color: var(--ink); outline: none; animation: dsh-ara-fly 0.46s cubic-bezier(0.3, 1.2, 0.45, 1) both; }
 .dsh-ara-dlg.gl { --gl-tint: rgba(24, 24, 29, 0.84); --gl-solid: #1d1d23; --ink-2: rgba(255, 255, 255, 0.66); --ink-3: rgba(255, 255, 255, 0.46); }
 .dsh-ara-dlg::-webkit-scrollbar { display: none; }

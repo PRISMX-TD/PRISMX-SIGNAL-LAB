@@ -451,9 +451,6 @@
    On phones the zoomed 3D phone fills the first screen and would hide the set
    entirely, so the layer sits above it, occupying only the bottom band and the
    edges, and never taking clicks. */
-.fa-stage.is-phone {
-  z-index: 11;
-}
 .fa-stage.is-off {
   opacity: 0;
   visibility: hidden;
@@ -497,28 +494,8 @@
   width: 100%;
   height: 100%;
 }
-.fa-soft {
-  filter: blur(2.5px);
-}
-.fa-lantern-hang {
-  position: absolute;
-  transform-origin: 50% 0%;
-}
-.fa-lantern-hang .fa-tassel {
-  transform-box: fill-box;
-  transform-origin: 50% 0%;
-}
 /* 灯笼上方接到挂点的那段绳子，下端和图里的绳子重叠 1.5px。
    The string above a lantern up to its tie point, overlapping the art's own string by 1.5px. */
-.fa-lan-string {
-  position: absolute;
-  left: 50%;
-  bottom: 100%;
-  margin-bottom: -1.5px;
-  background: #b7862e;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
 .fa-year-svg .fa-year {
   font-family: 'Archivo', sans-serif;
   font-size: 220px;
@@ -593,12 +570,6 @@
 }
 .fa-demo-h span {
   margin-left: auto;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.fa-demo-label {
-  display: block;
-  margin: 14px 0 6px;
   font-size: 12px;
   color: var(--text-3);
 }
@@ -701,23 +672,8 @@
    第一幕之后只留粒子和顶部挂件，且都淡一半，让位给文案面板。
    After scene one only particles and the hanging pieces remain, half-faded, to
    make room for the copy panels. */
-.fa-stage .fa-layer {
-  transition: opacity 0.7s var(--ease-out);
-}
 .fa-stage canvas {
   transition: opacity 0.7s var(--ease-out);
-}
-.fa-stage.is-ambient .fa-layer {
-  opacity: 0;
-}
-.fa-stage.is-ambient .fa-layer.fa-keep {
-  opacity: 0.55;
-}
-.fa-stage.is-ambient canvas {
-  opacity: 0.6;
-}
-.fa-flip svg {
-  transform: scaleX(-1);
 }
 /* 收尾区布景：铺在收尾区整块背后、文字之下。/ the finale sits behind the closing section's copy */
 .fa-finale-host {
@@ -917,11 +873,6 @@
 /* 在陈列台卡片里：盖在卡片底色之上、内容之下（卡片的 overflow:hidden 裁出圆角）。
    Inside the stage card: above the card's ground, below its content (the card's
    overflow:hidden clips it to the rounded corner). */
-.ach-stage > .fd-corner {
-  z-index: 0;
-  width: 150px;
-  height: 164px;
-}
 @media (max-width: 1023px) {
   .fd-corner,
   .ach-stage > .fd-corner {

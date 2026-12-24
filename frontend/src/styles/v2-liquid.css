@@ -212,7 +212,6 @@ html.lq-refract body { overflow-x: clip; }
 .dsh-ot-slide .slide-track.done .slide-knob-face.lq { --lq-tint: rgb(92, 40, 240); transform: none; }
 .dsh-ot-slide .slide-knob:disabled .slide-knob-face.lq { --lq-tint: #3a3a44; --lq-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
 html.lq-calm .dsh-ot-slide .slide-knob-face.lq { transition: none; }
-.ind-ed-hd .lq-switch { margin-top: 4px; }
 /* 成交后轨道仍是紫色（样稿 .lq-confirm.is-done），不变绿 / the done track stays violet like the sample, not green */
 .dsh-ot-slide .slide-track.done { border: 0; }
 .dsh-ot-slide .slide-track.done .slide-track-fill { background: linear-gradient(90deg, rgba(106, 61, 245, 0.16), rgba(106, 61, 245, 0.62)); }

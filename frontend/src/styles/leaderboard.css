@@ -6,9 +6,6 @@
    instead of a bare Tailwind hover: variant. Touch has no hover state; browsers
    simulate one on tap, so without the guard a tapped card would stay lifted
    until released, reading as an unresponsive tap. */
-.lb-podium-card {
-  transition: transform var(--dur-base) var(--ease-out);
-}
 /* 榜单骨架延迟显形：150ms 内数据就到（本地 / 缓存命中）时直接淡入内容，骨架根本不露面，
    避免"骨架闪一下再换内容"的二次闪烁；慢网时 150ms 后柔和浮现给反馈。
    Delayed skeleton: if data lands within 150ms (local / cache hit) content fades in and
@@ -17,17 +14,6 @@
 @keyframes lb-skel-in {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-.lb-skel {
-  animation: lb-skel-in 0.2s var(--ease-out) 0.15s both;
-}
-@media (hover: hover) and (pointer: fine) {
-  .lb-podium-card:hover {
-    transform: translateY(-4px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lb-podium-card:hover { transform: none; }
 }
 
 /* ═════════════ 排行榜 · 手机端控件一行 v2 / leaderboard mobile controls row v2 ═════════════
@@ -53,24 +39,3 @@
    content needs, and both sit in the same row — targeted via the
    .lb-seg-board / .lb-seg-period marker classes instead of blanket-styling
    every .seg-tabs under .lb-controls. */
-@media (max-width: 639px) {
-  .lb-controls .lb-seg-board {
-    width: auto;
-    flex: 1 1 0%;
-  }
-  .lb-controls .lb-seg-board button {
-    flex: 1 1 0%;
-    height: 36px;
-  }
-  .lb-controls .lb-seg-period {
-    width: fit-content;
-    flex: 0 0 auto;
-  }
-  .lb-controls .lb-seg-period button {
-    flex: 0 0 auto;
-    height: 36px;
-  }
-  /* 胶囊环的四边等距与 40px 按钮已在下方 ≤1023px 的触摸热区块里全局处理（排行榜/订单/信号三页共用），这里只补周期按钮等宽。
-     Even ring + 40px buttons are handled globally in the ≤1023px tap-target block below; only the period buttons' equal width lives here. */
-  .lb-controls .lb-seg-period button { min-width: 64px; padding: 0 14px; }
-}

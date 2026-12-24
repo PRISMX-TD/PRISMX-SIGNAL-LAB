@@ -154,7 +154,6 @@
 .dsh-cl-q button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
 .dsh-cl-q button:disabled, .dsh-pq-q button:disabled { opacity: 0.32; cursor: default; pointer-events: none; }   /* 仓位太小分不出来的比例 / ratios a small trade can't tell apart */
 .dsh-cl-b { display: flex; align-items: center; gap: 18px; margin-top: 8px; }
-.dsh-cl-s { flex: 1; min-width: 0; max-width: 260px; margin-top: 0; }
 .dsh-cl-go { min-width: 226px; height: 44px; margin-left: auto; }
 .dsh-cl-go > span { margin-left: 8px; font-weight: 500; }
 .dsh-cl-sl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
@@ -211,15 +210,8 @@
 .dsh-tp-tools:empty { display: none; }
 .dsh-tp-tools > .dsh-sgm { background: var(--tile); }
 .dsh-tp-tools + .dsh-tp-accts { margin-left: 0; }
-.dsh-hs-top { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 16px; }
-.dsh-hs-sum, .dsh-hs-sym { display: flex; flex-direction: column; }
 .dsh-hs-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .dsh-hs-big { margin-top: 2px; font-size: 40px; line-height: 1.1; font-weight: 500; letter-spacing: -0.03em; white-space: nowrap; }
-.dsh-hs-wl { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 16px; padding-top: 3px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.dsh-hs-wl span { display: inline-flex; align-items: center; }
-.dsh-hs-wl b { margin-left: 5px; font-weight: 500; color: var(--ink); }
-.dsh-hs-cv { position: relative; flex: 1; min-height: 220px; margin-top: 14px; touch-action: pan-y; }
-.dsh-hs-cv svg { position: absolute; left: 0; top: 0; display: block; }
 .dsh-cv-g { stroke: rgba(255, 255, 255, 0.05); }
 .dsh-cv-g.dsh-z { stroke: rgba(255, 255, 255, 0.16); }
 .dsh-cv-a { font-size: 11px; fill: var(--ink-3); }
@@ -234,11 +226,9 @@
 .dsh-hs-st { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 12px 20px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .dsh-hs-st dt { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .dsh-hs-st dd { margin-top: 2px; font-size: 16px; white-space: nowrap; }
-.dsh-hs-note { margin-top: 10px; font-size: 12px; color: var(--ink-3); }
 
 /* 品种：左亏右赚，零线在 --z / by symbol: losses left, wins right, zero at --z */
 .dsh-dv { display: grid; gap: 2px; margin: 0 -10px; align-content: start; }
-.dsh-hs-sym .dsh-dv { flex: 1; align-content: space-between; max-height: 420px; }
 .dsh-dv-r { display: grid; grid-template-columns: minmax(96px, auto) minmax(0, 1fr) 96px; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 4px 10px; border-radius: 14px; text-align: left; transition: background 0.15s, opacity 0.15s; }
 .dsh-dv-r:hover { background: var(--tile-2); }
 .dsh-dv-r[aria-pressed="true"] { background: var(--tile-2); box-shadow: inset 0 0 0 1.5px var(--violet-hi); }
@@ -254,9 +244,6 @@
 .dsh-dv-v small { font-size: 11px; color: var(--ink-3); }
 
 /* 每一笔，按天分组 / every trade, by day */
-.dsh-hs-lh { margin-top: 26px; }
-.dsh-hs-lh > .dsh-sgm { background: var(--tile); }
-.dsh-hs-only { font-weight: 400; color: var(--violet-hi); }
 .dsh-hs-day { margin-top: 12px; padding: 6px; border-radius: 24px; background: var(--tile); --surface: var(--tile); }
 /* 历史很长时，屏幕外的日期组先不排版不绘制；占位高度按笔数（--n）估，画过一次就记住真实高度。
    只给有滚动锚定的浏览器（Safari 没有，占位和真实高度差几像素就会跳），其余照旧整页画。
@@ -328,19 +315,13 @@
   .dsh-hx-tm { display: none; }
   .dsh-hx-hm { display: inline; }
 }
-@media (max-width: 1099px) {
-  .dsh-hs-top { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 760px) {
   .dsh-tp-tools { margin-left: 0; justify-content: space-between; }
   .dsh-hs-h { flex-direction: column; gap: 8px; }
-  .dsh-hs-wl { justify-content: flex-start; padding: 0; }
   .dsh-hs-big { font-size: 34px; }
-  .dsh-hs-cv { flex: none; height: 190px; min-height: 0; }
   .dsh-hs-st { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dsh-dv-r { grid-template-columns: 102px minmax(0, 1fr) 88px; gap: 10px; }
   /* 照样稿：标题在上、筛选另起一行；每笔第二行左边是平仓原因、右边是开平价 / like the sample: filters under the title; row 2 = reason left, prices right */
-  .dsh-hs-lh { flex-direction: column; align-items: flex-start; }
   .dsh-hx-b { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "g id pl" "r2 r2 r2"; gap: 9px 12px; padding: 11px 12px; }
   .dsh-hx-b > :nth-child(1) { grid-area: g; }
   .dsh-hx-id { grid-area: id; }
@@ -529,51 +510,26 @@
 .dsh-tp .pr { --line: var(--hair); --line-hi: rgba(255, 255, 255, 0.14); --surface: var(--tile); --surface-2: var(--tile-2); --pr-ink: var(--tile); --pr-cell: var(--tile); gap: 16px; }
 .dsh-tp .pr .num, .dsh-tp .pr-curve-x, .dsh-tp .pr-ring-num span { font-family: inherit; font-variant-numeric: tabular-nums; }
 .dsh-tp .pr-slab { border: 0; border-radius: 28px; box-shadow: none; }
-.dsh-tp .pr-headline.pr-slab { box-shadow: none; }
-.dsh-tp .pr-sec { gap: 12px; margin-top: 12px; }
-.dsh-tp .pr-st-month { font-family: inherit; font-stretch: normal; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
-.dsh-tp .pr-chip { min-height: 34px; border: 0; background: var(--tile); color: var(--ink-2); }
-.dsh-tp .pr-chip.on { background: var(--tile-3); color: var(--ink); }
-.dsh-tp .pr-chip.is-year { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 45%, transparent); }
-.dsh-tp .pr-pnl { padding: 26px 28px 0; background: none; }
 .dsh-tp .pr-pnl-num { font-family: inherit; font-stretch: normal; font-size: clamp(38px, 4.2vw, 52px); font-weight: 500; letter-spacing: -0.03em; }
 .dsh-tp .pr-facts dd, .dsh-tp .pr-rail dd, .dsh-tp .pr-wk dd, .dsh-tp .pr-cal-peaks b, .dsh-tp .pr-streak-top b, .dsh-tp .pr-peer b { font-weight: 500; }
-.dsh-tp .pr-curve { margin: 4px -28px 0; }
-.dsh-tp .pr-curve figcaption, .dsh-tp .pr-curve-x { padding-left: 28px; padding-right: 28px; }
-.dsh-tp .pr-score { border-left-color: var(--hair); }
-.dsh-tp .pr-ring-num b { font-family: inherit; font-stretch: normal; font-size: 44px; font-weight: 500; }
 .dsh-tp .pr-rail { gap: 0; background: none; border-top-color: var(--hair); }
 .dsh-tp .pr-rail > div { padding: 16px 22px; background: none; }
 .dsh-tp .pr-rail > div + div { box-shadow: inset 1px 0 0 var(--hair); }
 .dsh-tp .pr-panel { gap: 14px; padding: 22px 24px; border: 0; border-radius: 28px; background: var(--tile); box-shadow: none; }
 .dsh-tp .pr-h3 { font-weight: 500; }
 .dsh-tp .pr-grid2 { gap: 16px; }
-.dsh-tp .pr-cal { gap: 6px; }
-.dsh-tp .pr-cal-c { border-radius: 10px; background: var(--tile-2); }
-.dsh-tp .pr-cal-c.is-blank { background: none; }
 .dsh-tp .pr-cal-peaks, .dsh-tp .pr-wk { gap: 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
 .dsh-tp .pr-cal-peaks > div, .dsh-tp .pr-wk > div { border-radius: 14px; background: var(--tile-2); }
-.dsh-tp .pr-tabs { display: inline-flex; gap: 0; max-width: 100%; width: max-content; padding: 3px; border: 0; border-radius: 999px; background: var(--tile-2); }
-.dsh-tp .pr-tabs button { min-height: 32px; padding: 0 14px; border-radius: 999px; font-weight: 400; color: var(--ink-2); }
-.dsh-tp .pr-tabs button.on { background: var(--tile-3); color: var(--ink); }
-.dsh-tp .pr-tabs button.on::after { display: none; }
-.dsh-tp .pr-row { border-top-color: var(--hair); }
 .dsh-tp .pr-row-k, .dsh-tp .pr-row-p b, .dsh-tp .pr-tag-p { font-weight: 500; }
-.dsh-tp .pr-div { background: var(--tile-2); }
 .dsh-tp .pr-tags { gap: 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
 .dsh-tp .pr-tag { border-radius: 18px; background: var(--tile-2); }
 .dsh-tp .pr-tag-n { font-family: inherit; font-stretch: normal; font-size: 32px; font-weight: 500; }
-.dsh-tp .pr-trades li { border-top-color: var(--hair); }
 .dsh-tp .pr-mini { background: var(--tile-3); }
 .dsh-tp .pr-badges li { border-radius: 18px; background: var(--tile-2); box-shadow: none; }
-.dsh-tp .pr-comment::before { font-family: inherit; }
 .dsh-tp .pr-wk-ai, .dsh-tp .pr-goal, .dsh-tp .pr-goal-persona { border: 0; border-radius: 18px; background: var(--tile-2); box-shadow: none; }
 .dsh-tp .pr-goal-axes li { background: var(--tile-3); }
 .dsh-tp .pr-wk-facts li, .dsh-tp .pr-peer { border-top-color: var(--hair); }
 @media (max-width: 760px) {
-  .dsh-tp .pr-pnl { padding: 22px 20px 0; }
-  .dsh-tp .pr-curve { margin: 4px -20px 0; }
-  .dsh-tp .pr-curve figcaption, .dsh-tp .pr-curve-x { padding-left: 20px; padding-right: 20px; }
   .dsh-tp .pr-panel { padding: 20px; border-radius: 24px; }
   .dsh-tp .pr-tags { grid-template-columns: minmax(0, 1fr); }
   .dsh-tp .pr-rail > div + div { box-shadow: none; }
@@ -686,7 +642,6 @@
 .dsh-is-q .dsh-ps-l { --sz: 84px; }
 
 /* ── 「16 种人格」弹窗：停在正中，从按钮里飞出来 / the 16-persona dialog, centred, flies from its button ── */
-.dsh-trd-scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-overlay, 50); display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.5); animation: dsh-trd-fade 0.3s linear both; }
 .dsh-trd-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border-radius: 30px; color: #f5f5f7; outline: none; scrollbar-width: none; }
 .dsh-trd-dlg::-webkit-scrollbar { display: none; }
 .dsh-trd-dlg.gl { --gl-tint: rgba(38, 38, 46, 0.62); --gl-solid: #202027; }
@@ -1059,32 +1014,16 @@ ul.dsh-gl .dsh-no small { color: var(--warn); }
 }
 
 /* 日志顶上：近 7 天四个数 + 每条指令一根回执柱（样稿 .lg-top）/ log header: 7-day stats + receipt bars */
-.dsh-lg-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 48px; margin-bottom: 20px; }
-.dsh-lg-st2 { display: grid; grid-template-columns: repeat(2, auto); gap: 14px 36px; grid-row: 1 / 3; }
-.dsh-lg-st2 dt { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
-.dsh-lg-st2 dd { margin-top: 1px; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
-.dsh-lg-st2 dd small { font-size: 13px; font-weight: 400; color: var(--ink-2); letter-spacing: 0; }
-.dsh-lg-strip { display: flex; justify-content: space-between; gap: 14px; min-width: 0; overflow: hidden; }
-.dsh-lg-strip.dsh-is-few { justify-content: flex-start; gap: 32px; }
 .dsh-lg-g { flex: 0 1 auto; display: grid; grid-template-columns: minmax(0, auto); gap: 6px; min-width: 0; }
 .dsh-lg-g > div { display: flex; align-items: flex-end; gap: 2px; height: 72px; overflow: hidden; }
 .dsh-lg-g > span { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 .dsh-lg-g i { flex: 0 1 12px; min-width: 4px; width: 12px; height: 100%; display: flex; align-items: flex-end; }
 .dsh-lg-g i::before { content: ''; width: 100%; height: calc(var(--h) * 100%); border-radius: 3px; background: rgba(235, 235, 245, 0.26); transition: background 0.15s; }
 .dsh-lg-g i:hover::before { background: #fff; }
-.dsh-lg-g .dsh-mute::before { background: rgba(235, 235, 245, 0.12); }
 .dsh-lg-g .dsh-bad::before { background: var(--down); }
 .dsh-lg-k { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--ink-3); }
 .dsh-lg-k span { display: inline-flex; align-items: center; gap: 6px; }
 .dsh-lg-k i { width: 8px; height: 8px; border-radius: 50%; background: var(--down); }
-@media (max-width: 1099px) {
-  .dsh-lg-top { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .dsh-lg-st2 { grid-row: auto; grid-template-columns: repeat(4, auto); justify-content: space-between; }
-}
-@media (max-width: 760px) {
-  .dsh-lg-st2 { grid-template-columns: repeat(2, auto); }
-  .dsh-lg-st2 dd { font-size: 20px; }
-}
 
 /* K 线上的风险 / 回报底色：v2-signals.css 里的 rgba(var(--up-rgb), a) 对空格分隔的色值无效，交易页这里写死；
    历史展开那一笔的开仓→平仓那段按样稿 0.13。
@@ -1113,21 +1052,7 @@ ul.dsh-gl .dsh-no small { color: var(--warn); }
 }
 
 /* 交易历史的「自定义」时间段（照 MT5 的自定义期间）/ the history's custom period, as in MT5 */
-.dsh-sgm .dsh-cr-b { display: inline-flex; align-items: center; gap: 6px; }
-.dsh-cr-b .dsh-i { width: 14px; height: 14px; }
 .dsh-cr { display: flex; flex-direction: column; gap: 14px; padding: 2px 16px 16px; }
-.dsh-cr-q { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.dsh-cr-q button { height: 38px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 13px; color: var(--ink-2, rgba(255,255,255,.72)); transition: background 0.15s, color 0.15s; }
-.dsh-cr-q button:hover { background: rgba(255, 255, 255, 0.1); color: var(--ink); }
-.dsh-cr-q button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--violet-hi, #9284ff); }
-.dsh-cr-f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.dsh-cr-f label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.dsh-cr-f span { font-size: 12px; color: var(--ink-3, rgba(255,255,255,.5)); }
-.dsh-cr-f input { width: 100%; min-width: 0; height: 42px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; background: rgba(0, 0, 0, 0.35); color: var(--ink); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; color-scheme: dark; }
-.dsh-cr-f input:focus { outline: none; border-color: var(--violet-hi, #9284ff); }
-.dsh-cr-go { height: 44px; border-radius: 999px; background: var(--violet, #5a22ee); font-size: 14px; font-weight: 500; color: #fff; transition: filter 0.15s, opacity 0.15s; }
-.dsh-cr-go:hover:not(:disabled) { filter: brightness(1.1); }
-.dsh-cr-go:disabled { opacity: 0.4; cursor: default; }
 /* 手机上多了「自定义」放不下：时间段一行，月度成绩单换到下一行 / phones: the month report wraps below */
 @media (max-width: 760px) {
   .dsh-tp-tools { flex-wrap: wrap; row-gap: 8px; }
@@ -1286,8 +1211,6 @@ ul.dsh-gl .dsh-no small { color: var(--warn); }
   .dsh-tp-bar > .dsh-sgm { flex: 1 0 100%; }
   .dsh-tp-bar > .dsh-tp-accts { order: 2; }
   .dsh-tp-bar > .dsh-tp-tools:not(.dsh-is-up) { order: 3; margin-left: auto; justify-content: flex-end; }
-  .dsh-tp-hist .dsh-hs-lh { margin-top: 0; padding-top: 0; }
-  .dsh-tp-hist .dsh-hs-lh h2 { display: none; }
 }
 
 /* 交易历史：「回放这一单」是展开行里的主动作，用紫色 / history: "replay this trade" is the row's main action, in violet */

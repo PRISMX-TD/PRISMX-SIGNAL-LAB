@@ -124,11 +124,6 @@
   /* 表单内的下拉：尺寸对齐 .input，让它和同一表单里的输入框/文本域看起来是一套。
      Form-sized dropdown: matches .input's metrics so it reads as part of the
      same field set as the inputs/textareas around it. */
-  .select-lg .select-trigger {
-    border-radius: var(--r-md);
-    padding: 8px 16px;
-    font-size: 13px;
-  }
   .select-trigger svg {
     flex-shrink: 0;
     color: var(--text-3);
@@ -185,8 +180,6 @@
      on an opaque --bg, so content scrolling underneath no longer shows through and
      collides with the banner text. Reconnecting uses --mid (same value as 039's
      --warn). */
-  .conn-banner-down { background: linear-gradient(rgb(var(--down-rgb) / 0.1), rgb(var(--down-rgb) / 0.1)), var(--bg); }
-  .conn-banner-warn { background: linear-gradient(rgb(var(--mid-rgb) / 0.1), rgb(var(--mid-rgb) / 0.1)), var(--bg); }
   /* portal 到 <body>，用 fixed 定位（left/top/width/bottom 由组件按触发器坐标
      内联注入），因此这里不再写死 top/left，避免被祖先 overflow 裁切。
      Portaled to <body> with fixed positioning (left/top/width/bottom injected
@@ -387,39 +380,8 @@
      Receipt card: 240ms ease-out, no overshoot (it was 0.45s on a 1.45 overshoot).
      backwards fill leaves no transform. Under reduced motion it becomes an
      opacity-only fade of the same length, so the result still registers. */
-  .receipt-card {
-    margin-top: 12px;
-    animation: pop var(--dur-base) var(--ease-out) backwards;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .receipt-card { animation-name: lg-fade; }
-  }
-  .receipt-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 16px;
-    border-radius: var(--r-tile);
-    font-size: 13px;
-  }
-  .receipt-line.wait {
-    background: rgb(var(--purple-rgb) / 0.14);
-    color: var(--purple-hi);
-  }
-  .receipt-line.ok {
-    background: var(--up-bg);
-    color: var(--up);
-    font-weight: 500;
-    border: 1px solid rgb(var(--up-rgb) / 0.3);
-  }
   /* 下单被拒 / 结果未知：以前落在 .wait 上，紫底紫字，看起来像还在提交。
      Rejected / unknown: it used to fall through to .wait and read as still submitting. */
-  .receipt-line.err {
-    background: var(--down-bg);
-    color: var(--down);
-    font-weight: 500;
-    border: 1px solid rgb(var(--down-rgb) / 0.3);
-  }
   .spinner {
     width: 16px;
     height: 16px;
@@ -428,38 +390,7 @@
     border-top-color: var(--purple-hi);
     animation: spin 0.8s linear infinite;
   }
-  .slide-cancel-x {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: var(--nest);
-    border: 1px solid var(--line);
-    color: var(--text-3);
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-  }
-  .slide-note {
-    display: flex;
-    gap: 6px;
-    align-items: flex-start;
-    font-size: 12px;
-    color: var(--text-3);
-    margin: 8px 4px 10px;
-    line-height: 1.45;
-  }
-  .slide-close-btn {
-    width: 100%;
-    margin-top: 12px;
-  }
   /* 提交进行中 ✕ 不可用（见 OrderSheet 的 guardedCancel）/ ✕ is inert while a submit is in flight */
-  .slide-cancel-x:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
   /* 弹窗内的断线黄条：用户正要按这个价下单，报价可能已过时要在这里就说清楚。
      In-sheet offline strip: the user is about to trade at this price, so say here
      that it may be stale. */
@@ -477,12 +408,6 @@
     line-height: 1.5;
   }
   /* 「券商响应较慢，请勿重复下单」：跟在回执行下面，同一张卡里 / the slow-broker line under the receipt */
-  .slide-slow {
-    margin: 8px 4px 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--mid);
-  }
 
   /* ══════════════════════════════════════════════
      手机端底部导航 / mobile bottom nav
@@ -667,25 +592,6 @@
      改外层的 opacity 会把面板一起变淡。
      The outer layer only positions. The scrim is its own .lg-sheet-scrim because a drag
      fades the scrim with progress, and fading the outer layer would fade the sheet too. */
-  .lg-sheet-overlay {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: var(--z-overlay);
-    display: flex;
-    align-items: flex-end;
-  }
-  .lg-sheet-scrim {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    background: var(--scrim);
-    animation: lg-fade var(--dur-base) var(--ease-out);
-  }
   /* 面板本身改为实色：它上面是导航项文字，背后是整页内容，半透明只会让两层
      文字互相干扰。遮罩层负责「隔开」，面板负责「承载」，各司其职。
      The sheet itself is opaque: it carries navigation labels over a full page of
@@ -711,72 +617,19 @@
      the 40×4 handle. Negative margins cancel the sheet padding so the geometry is
      unchanged: the handle sits 12px from the top with 16px below. touch-action: none, or
      the browser claims the vertical drag as a scroll and sends pointercancel. */
-  .lg-sheet-grab {
-    margin: -8px -16px 0;
-    padding: 12px 16px 16px;
-    touch-action: none;
-    cursor: grab;
-  }
-  .lg-sheet-handle {
-    width: 40px;
-    height: 4px;
-    border-radius: var(--r-md);
-    background: rgba(255, 255, 255, 0.28);
-    margin: 0 auto;
-  }
-  .lg-sheet-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
   /* 又是「药丸半径开在近方形盒子上」——这些格子约 100×84，999px 的半径会把
      它压成椭圆疙瘩，跟同屏所有直角圆角的东西都不搭。药丸只在宽而扁的形状上
      才读作药丸。
      按同心式取值：面板圆角 24 − 面板内边距 16 = 8。
      Pill radius on a near-square box yields a lozenge, not a pill. Concentric
      instead: sheet radius 24 minus its 16px padding = 8. */
-  .lg-sheet-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 16px 8px;
-    border-radius: var(--r-tile);
-    /* 实色内嵌格：面板是 --surface，格子用 --nest 抬一档。原来是 6% 白的半透明底 + 10% 白
-       描边 + 顶部内高光，叠出「玻璃」质感，和全站「靠面不靠线」的分层不是一套。透明描边
-       保住盒子尺寸，也让 .on 能给边上色。
-       Flat nested tile: the sheet is --surface and the tile sits one step up on --nest.
-       It used to stack a 6% white wash, a 10% white stroke and a top inset highlight, a
-       glass look outside the system's surfaces-not-lines layering. The transparent border
-       keeps the box size and still lets .on colour the edge. */
-    background: var(--nest);
-    border: 1px solid transparent;
-    color: var(--text-2);
-    font-size: 12px;
-    font-weight: 500;
-    text-align: center;
-    transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-  }
-  .lg-sheet-item svg {
-    width: 22px;
-    height: 22px;
-  }
   /* 当前页：与底栏 .lg-tab.on 同一种实色紫、同一组声明（理由见那里的注释）。
      Current page: the same solid violet and the same declarations as .lg-tab.on (see the
      note there). */
-  .lg-sheet-item.on {
-    color: var(--text-strong);
-    background: var(--purple);
-    border-color: var(--purple);
-    box-shadow: none;
-  }
   /* 「其他」面板的入口：按下压亮底色。点下去就跳页、面板随之关闭，缩放来不及被看见，
      底色变化在按下那一刻就能看到。
      Entries in the "More" sheet: press lifts the fill. A tap navigates and closes the
      sheet at once, too fast for a scale to register; a fill change shows on contact. */
-  .lg-sheet-item:active {
-    background: var(--nest-hi);
-  }
   .lg-sheet-logout {
     width: 100%;
     margin-top: 12px;
@@ -815,32 +668,12 @@
      outer layer: the sheet slides out, the scrim fades, 0.24s is one step faster than the
      0.3s entrance, and exits use --ease-in. After a fling useSheetDrag has already written
      inline transform / transition, which win, so it continues from the release point. */
-  .lg-sheet-overlay.closing {
-    pointer-events: none;
-  }
-  .lg-sheet-overlay.closing .lg-sheet {
-    animation: none;
-    transform: translateY(100%);
-    transition: transform var(--dur-base) var(--ease-in);
-  }
-  .lg-sheet-overlay.closing .lg-sheet-scrim {
-    animation: none;
-    opacity: 0;
-    transition: opacity var(--dur-base) var(--ease-in);
-  }
   /* 减弱动效：不滑，进出都是 --dur-fast 的淡入淡出。
      Reduced motion: no travel; in and out are --dur-fast fades. */
   @media (prefers-reduced-motion: reduce) {
     .lg-sheet,
     .lg-sheet-scrim {
       animation: lg-fade var(--dur-fast) var(--ease-out);
-    }
-    .lg-sheet-overlay.closing .lg-sheet,
-    .lg-sheet-overlay.closing .lg-sheet-scrim {
-      animation: none;
-      transform: none;
-      opacity: 0;
-      transition: opacity var(--dur-fast) var(--ease-in);
     }
   }
 
@@ -936,22 +769,9 @@
     }
 
     /* ── 仪表盘网格：单列堆叠 / single column stack ── */
-    .dash-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
-    }
-    .dash-col-1,
-    .dash-col-2,
-    .dash-others {
-      grid-column: 1 !important;
-      grid-row: auto !important;
-    }
     /* display:contents 把第二列摊平，它的三张卡直接变成单列网格的成员，
        于是能各自排序。/ display:contents flattens the second column so its
        three cards become items of the single-column grid and can be ordered. */
-    .dash-col-2 {
-      display: contents;
-    }
     /* 手机端只有一列，位置就是优先级。「我的交易表现」是自己的历史成绩、
        看不看都不影响这一刻的决定，沉到最底下；「当前时段胜率」留在 DOM 原位，
        也就是紧跟「可执行信号」，正好落在交易表现之上。
@@ -959,37 +779,13 @@
        is one's own past record — it changes nothing about the decision at hand —
        so it sinks to the bottom, while the session win rate keeps its DOM slot
        right after the executable signal, which puts it above that record. */
-    .dash-personal {
-      order: 1;
-    }
 
     /* ── 英雄卡收缩 / hero card compact ── */
     /* 手机端隐藏「多周期趋势」标题文字，省出顶部空间 */
-    .hero-heading {
-      display: none;
-    }
     /* 指示器居中，上下留白对称。
        上方间距来自 <main> 的 pt-6(24px)：用等量负 margin 完全抵消，
        再由卡片自身 padding-top 与品种块 margin-top 提供对称的 14px。 */
-    .hero-header-row {
-      min-height: 0;
-      justify-content: center;
-      margin: 0;
-    }
-    .hero-segs {
-      margin: 0 auto;
-    }
-    .hero-card {
-      margin-top: -24px !important;
-      padding-top: 16px !important;
-    }
     /* 指示器行的下一个兄弟（品种块）：上间距与卡片顶 padding 相等 */
-    .hero-header-row + div {
-      margin-top: 16px !important;
-    }
-    .stance-word {
-      font-size: 26px;
-    }
 
     /* ── 执行卡手机版：与桌面同一份标记，字号在 dashboard.css 里缩 ── */
 
@@ -1048,19 +844,8 @@
     }
 
     /* ── 其他信号列表 / others list compact ── */
-    .sig-mini-tiles {
-      gap: 4px;
-    }
 
     /* ── 行情表 / quotes table compact ── */
-    .qt-sym-cell .nm span {
-      display: none;
-    }
-    .qt-sym-ava {
-      width: 28px;
-      height: 28px;
-      font-size: 12px;
-    }
 
     /* ── 按钮全宽 / full-width btn ── */
     .view-all-btn {

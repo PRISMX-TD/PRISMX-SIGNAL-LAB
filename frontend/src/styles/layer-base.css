@@ -91,13 +91,6 @@
      Display-scale headlines: one more width step and tighter tracking. At large
      sizes tracking must go more negative or the gaps scale linearly with the
      type and the line reads loose. */
-  .font-display-xl {
-    font-family: var(--font-sans);
-    font-variation-settings: "wdth" 118;
-    font-weight: 500;
-    letter-spacing: -0.035em;
-    line-height: 0.94;
-  }
   /* 中文 / 日文 / 泰文界面：大标题放宽行高、字距归零。上面的 0.94 行高和负字距是按
      拉丁字母调的；汉字撑满整个字身框，0.94 下折行的两行上下贴住，负字距把方块字挤在
      一起。:lang() 读 <html lang>，i18n/index.ts 的 applyHtmlLang 写成 zh-CN / ja-JP /
@@ -106,12 +99,6 @@
      negative tracking above were tuned for Latin; CJK glyphs fill the em box, so two
      wrapped lines touch at 0.94 and negative tracking jams the squares together.
      :lang() reads <html lang>, which applyHtmlLang sets to zh-CN / ja-JP / th-TH. */
-  :lang(zh) .font-display-xl,
-  :lang(ja) .font-display-xl,
-  :lang(th) .font-display-xl {
-    line-height: 1.2;
-    letter-spacing: 0;
-  }
   :lang(zh) .font-display,
   :lang(ja) .font-display,
   :lang(th) .font-display {
@@ -121,10 +108,6 @@
      否则中文界面下英雄卡比英文界面高一截。
      The dashboard hero's symbol is always Latin and single-line; keep the tight
      setting so the hero is the same height in every language. */
-  .dh-hero-sym b.font-display-xl {
-    line-height: 0.94;
-    letter-spacing: -0.035em;
-  }
 
   /* 数字等宽 / tabular numbers */
   .num {

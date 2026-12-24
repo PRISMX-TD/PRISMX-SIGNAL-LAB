@@ -4,11 +4,6 @@
    更轻的字重，再补一条发丝线把标题和内容分开。
    Section headings and captions were two different treatments of small type;
    they now share one. */
-.sec-h-title {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-3);
-}
 
 /* 报价表限宽：606px 的容器里内容只占约 420px，品种名钉在最左、价格甩到
    最右，中间一大片空。限宽之后留白落在表格右侧，读成「余量」而不是
@@ -16,11 +11,6 @@
    （彻底的解法是把报价表挪出这一栏，那是版面改动，不在换皮范围内。）
    The quotes table was pinned to both edges of a container ~180px wider than
    its content, leaving a void in the middle. */
-@media (min-width: 1024px) {
-  .dash-quotes .qt-table {
-    max-width: 500px;
-  }
-}
 
 
 /* ═════════════ 与设计样本对齐的剩余几条 ═════════════ */
@@ -32,9 +22,6 @@
    was ever wired (the <tr> in QuotesTable.tsx has no onClick). The tint promised an
    action that does not exist and stuck after a tap on tablets, so it is gone; the
    transition stays for the .focus row. */
-.qt-table tbody tr {
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
 
 /* ⚠ 注意：从这里到「多周期轨道」那一节之前，本文件管的**不是落地页**。
    下面这几组规则（.seg-pill / .filter-cycle / .seg-tabs / .view-all-btn / .lg-tab
@@ -163,17 +150,6 @@
     width: 100%;
     justify-content: space-between;
   }
-  .tf-tag {
-    padding: 4px 8px;
-    font-size: 12px;
-    gap: 2px;
-  }
-}
-@media (max-width: 360px) {
-  .tf-tag {
-    padding: 4px 6px;
-    font-size: 12px;
-  }
 }
 
 
@@ -183,41 +159,12 @@
    切到第二幕就淡出——那之后叙事本身已经在说话，再留着就是噪音。
    Mobile, first scene only: desktop has a scrollbar to imply continuation,
    while on a phone the space below the CTA reads as the end of the page. */
-.scroll-cue {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-3);
-  opacity: 0;
-  transition: opacity 0.4s var(--ease-out);
-  pointer-events: none;
-}
-.scroll-cue svg {
-  stroke-width: 1.8;
-  animation: cue-nudge 1.8s var(--ease-in-out) infinite;
-}
 @keyframes cue-nudge {
   0%, 100% { transform: translateY(0); opacity: 0.55; }
   50% { transform: translateY(4px); opacity: 1; }
 }
-@media (max-width: 1023px) {
-  .story-root[data-active='0'] .scroll-cue {
-    display: flex;
-    opacity: 1;
-  }
-}
 /* 箭头是邀请不是装饰，但静止的用户不该被强迫看动画。
    The nudge is an invitation, not decoration — it stops when motion is reduced. */
-@media (prefers-reduced-motion: reduce) {
-  .scroll-cue svg {
-    animation: none;
-    opacity: 0.8;
-  }
-}
 
 /* 落地页叙事的覆盖规则（首屏文案栏 / 移动端叙事）已搬到 landing-story.css 末尾：
    landing-story.css 现在只随落地页加载，晚于全站 CSS，覆盖必须跟着它走才不被反压。
