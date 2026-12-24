@@ -97,7 +97,7 @@ export default function WinrateTile({ data, loading, focusSym, focusStrategy }: 
             aria-label={t('dash2.wr.stAria', { v: pick.strategy })} onClick={stPop.toggle}>
             <span className="dsh-wr-chip-t"><StratName name={pick.strategy} fallback={t('admin.winrate.strategies.unnamed')} /></span><Ic n="chevd" />
           </button>
-          <button ref={syPop.btn} className="dsh-wr-chip dsh-sym" type="button" aria-haspopup="dialog" aria-expanded={syPop.open}
+          <button ref={syPop.btn} className="dsh-wr-chip" data-wr="sym" type="button" aria-haspopup="dialog" aria-expanded={syPop.open}
             aria-label={t('dash2.wr.symAria', { v: pick.symbol }) + (follow ? t('dash2.wr.following') : '')} onClick={syPop.toggle}>
             <span className="dsh-wr-lg" aria-hidden="true"><SymbolLogo symbol={pick.symbol} size={16} /></span>
             <span className="dsh-wr-chip-t">{pick.symbol}</span><Ic n="chevd" />
