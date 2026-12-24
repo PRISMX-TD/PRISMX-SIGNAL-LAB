@@ -6,7 +6,7 @@
 不同，见各处注释）：
   · 后端  backend/app/services/symbol_aliases.py  `_ALIAS_GROUPS`（判定用集合语义）
   · 桥接  bridge/mt5_worker.py                    `_ALIAS_GROUPS`（下单前找券商品种名）
-  · 网关  gateway/Mt5Link.cs                      `AliasGroups`（同上，C#）
+  · 网关  gateway/Mt5Link.Symbols.cs              `AliasGroups`（同上，C#）
   · EA    ea/PRISMX_MarketFeed.mq5                `GetAliasCandidates`（喂价时解析券商品种名）
 不合并的代价是新增一个品种要改四处，漏一处不报错、只静默失效（BTCUSDT 那次
 失效了 38 天）。这个脚本把四份表都解析出来对一遍：以后端那份为基准，其余三份
@@ -29,7 +29,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 BRIDGE = REPO / "bridge" / "mt5_worker.py"
-GATEWAY = REPO / "gateway" / "Mt5Link.cs"
+GATEWAY = REPO / "gateway" / "Mt5Link.Symbols.cs"
 EA = REPO / "ea" / "PRISMX_MarketFeed.mq5"
 
 
