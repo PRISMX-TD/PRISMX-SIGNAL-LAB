@@ -217,8 +217,8 @@
 .dsh-fc-fdh h2 + .dsh-link { margin-top: 6px; }
 .dsh-fc-fdh h2 { margin-top: 4px; font-size: 24px; line-height: 1.25; font-weight: 500; letter-spacing: -0.01em; }
 .dsh-fc-n { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 12px; }
-/* 首页影片（v2-misc.css）也用了 .dsh-fc-big，这里提高优先级把它的字号、行高、上边距挡掉 */
-/* The home film (v2-misc.css) reuses .dsh-fc-big: out-rank its size, line height and top margin here */
+/* 首页影片（v2-public.css）也用了 .dsh-fc-big，这里提高优先级把它的字号、行高、上边距挡掉 */
+/* The home film (v2-public.css) reuses .dsh-fc-big: out-rank its size, line height and top margin here */
 .dsh-fc-n > .dsh-fc-big { min-width: 0; margin-top: 0; font-size: inherit; font-weight: 400; line-height: inherit; letter-spacing: normal; }
 .dsh-fc-big > :first-child { display: block; font-size: 60px; line-height: 1; font-weight: 500; letter-spacing: -0.045em; white-space: nowrap; }
 .dsh-fc-big > .dsh-word:first-child { font-size: 34px; line-height: 1.2; letter-spacing: -0.02em; white-space: normal; }

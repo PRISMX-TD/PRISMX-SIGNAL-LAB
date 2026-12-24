@@ -1,0 +1,251 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   2.0 登录注册（样稿 03 页面样稿/登录注册.html，assets/auth.css）
+   背景是一段立体的 K 线（一条走到止盈的信号），登录框是压在上面的一块玻璃。电脑上信号在左、框在右；
+   手机上信号在上面一段，框接在下面。紫色只给「往下走」的那一颗按钮；琥珀色是要你处理的。
+   登录 / 注册、找回密码、设新密码、验证邮箱、补资料都用这一套（components/msc2/AuthParts.tsx）。
+   Auth pages 2.0: a 3D candle backdrop with one glass card on top; desktop puts the signal left and the card right,
+   phones stack them. Violet only for the one forward button, amber for what needs fixing.
+   ══════════════════════════════════════════════════════════════════════════ */
+.dsh-au { --gap: 40px; overflow-x: hidden; background: #000; }
+.dsh-au [hidden] { display: none !important; }
+.dsh-au p, .dsh-au h1, .dsh-au h2 { text-wrap: pretty; }
+.dsh-au-g { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 var(--gap); }
+.dsh-au-s { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: max(700px, 100vh); min-height: max(700px, 100svh); overflow: hidden; background: #000; padding-top: env(safe-area-inset-top, 0px); }
+/* 阿拉伯语：登录页背景是一张 K 线插画（涨势朝右、标注贴在 K 线上），和走势图一样不翻；
+   登录框也留在右边，不去盖住涨势那一段，只让框里的文字从右往左排。
+   Arabic: the auth backdrop is a candle illustration (rising to the right, labels pinned to it) and
+   stays LTR like every chart; the card stays on the right so it does not cover the rise, and only
+   its contents run right to left. */
+[dir="rtl"] .dsh-au-st, [dir="rtl"] .dsh-au-m { direction: ltr; }
+[dir="rtl"] .dsh-au-c, [dir="rtl"] .dsh-au-h { direction: rtl; }
+/*rtl:begin:ignore*/
+.dsh-au-st { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.dsh-au-cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transition: opacity 0.4s; }
+.dsh-au-st > .dsh-au-g { position: relative; height: 100%; display: flex; align-items: flex-end; pointer-events: none; }
+/*rtl:end:ignore*/
+
+/* ───────── 顶上：左边回首页，右边换语言 / top: home on the left, language on the right ───────── */
+.dsh-au-top { display: flex; align-items: center; justify-content: space-between; height: 84px; flex: none; }
+.dsh-au-brand { display: inline-flex; align-items: center; gap: 9px; height: 44px; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; color: #fff; }
+.dsh-au-mark { display: grid; place-items: center; width: 32px; height: 32px; }
+.dsh-au-mark img { width: 32px; height: 32px; }
+.dsh-au-lang { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 17px 0 14px; border-radius: 22px; font-size: 14px; color: rgba(255, 255, 255, 0.88); transition: transform 0.2s var(--ease-out); }
+.dsh-au-lang:active { transform: scale(0.96); }
+.dsh-au-lang .dsh-i { width: 19px; height: 19px; }
+
+/* ───────── 背景上的字 / words on the backdrop ───────── */
+.dsh-au-h { width: 460px; padding-bottom: 76px; }
+.dsh-au-hv { animation: dsh-au-in 0.5s var(--ease-out) both; }
+.dsh-au-h h2 { font-size: 15px; font-weight: 400; color: var(--ink-2); }
+.dsh-au-fr { margin-top: 8px; }
+.dsh-au-fr li { display: flex; gap: 11px; padding: 5px 0; font-size: 15px; line-height: 1.5; }
+.dsh-au-fr .dsh-i { width: 17px; height: 17px; margin-top: 3px; color: var(--violet-hi); }
+.dsh-au-id b { display: block; font-size: 46px; font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.dsh-au-id b.dsh-ph { color: var(--ink-3); }
+.dsh-au-id span { display: block; margin-top: 6px; font-size: 15px; color: var(--ink-2); }
+
+/*rtl:begin:ignore*/
+/* 贴在立体 K 线上的两块字：品种和入场价接在入场线的右端，止盈在上沿的右端
+   two labels pinned to the 3D candles: symbol + entry at the entry line's end, take-profit at the top edge */
+.dsh-au-bk { position: absolute; inset: 0; overflow: hidden; transition: opacity 0.4s; }
+.dsh-au-bk > div { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.dsh-au-bk > div > div { position: absolute; display: flex; align-items: center; white-space: nowrap; }
+.dsh-au-bk:not(.dsh-in):not(.dsh-on) > div > div { opacity: 0; }
+.dsh-au-bk.dsh-in > div > div { animation: dsh-au-bkin 0.7s var(--ease-out) both; }
+.dsh-au-bk.dsh-in .dsh-au-bka > div { animation-delay: 1.1s; }
+.dsh-au-bk.dsh-in .dsh-au-bkt > div { animation-delay: 2s; }
+@keyframes dsh-au-bkin { from { opacity: 0; transform: translateY(8px); } }
+.dsh-au-bka > div { gap: 11px; left: 14px; top: -17px; }
+.dsh-au-bka b { display: block; font-size: 15px; font-weight: 500; }
+.dsh-au-bka small { display: block; margin-top: 1px; font-size: 13px; color: rgba(255, 255, 255, 0.68); }
+.dsh-au-bkt > div { gap: 6px; right: 0; bottom: 11px; font-size: 14px; color: #dcd6ff; }
+.dsh-au-bkt .dsh-i { width: 17px; height: 17px; }
+
+/* 平面版（没有 WebGL2 的浏览器）/ flat fallback without WebGL2 */
+.dsh-au-ck { position: absolute; inset: 0; font-size: 13px; transition: opacity 0.4s; }
+.dsh-au-cka { position: absolute; display: flex; align-items: center; gap: 10px; margin-top: 14px; white-space: nowrap; }
+.dsh-au-cka b { display: block; font-size: 15px; font-weight: 500; }
+.dsh-au-cka small { font-size: 13px; color: rgba(255, 255, 255, 0.7); }
+.dsh-au-ckt { position: absolute; transform: translateX(-100%); display: flex; align-items: center; gap: 5px; margin-top: -29px; color: #d8d2ff; white-space: nowrap; }
+.dsh-au-ckt .dsh-i { width: 16px; height: 16px; }
+.dsh-au-ckp { position: absolute; right: 0; height: 26px; margin-top: -13px; padding: 0 10px 0 9px; border-radius: 7px 0 0 7px; background: #fff; font-size: 13px; font-weight: 500; line-height: 26px; color: #000; }
+
+/*rtl:end:ignore*/
+
+/* ───────── 登录框 / the card ───────── */
+.dsh-au-m { flex: 1; display: flex; align-items: center; justify-content: flex-end; padding-top: 4px; padding-bottom: 4px; outline: none; }
+.dsh-au-c { width: 432px; flex: none; border-radius: 34px; overflow: hidden; --gl-blur: 8px; --gl-dim: 1; --gl-sat: 1.7; --gl-tint: rgba(26, 25, 34, 0.34); --gl-solid: #15141c; --gl-rim: 0.6; --gl-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3); }
+.dsh-au-v { padding: 26px 28px 28px; }
+.dsh-au-v.dsh-in { animation: dsh-au-in 0.46s 0.09s var(--ease-out) both; }
+.dsh-au-v h1 { font-size: 25px; font-weight: 500; line-height: 1.35; outline: none; }
+.dsh-au-v h1 + p, .dsh-au-v .dsh-au-p { margin-top: 8px; font-size: 15px; line-height: 1.65; color: rgba(255, 255, 255, 0.76); }
+.dsh-au-v p b { font-weight: 500; color: #fff; overflow-wrap: anywhere; }
+.dsh-au-sp1 { height: 22px; }
+.dsh-au-sp2 { height: 20px; }
+@keyframes dsh-au-in { from { opacity: 0; transform: translateY(12px); } }
+
+/* 登录 / 注册切换：撑满一行的分段控制器 / full-width segmented control */
+.dsh-au .dsh-au-sg { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 22px; padding: 3px; background: rgba(255, 255, 255, 0.08); }
+.dsh-au .dsh-au-sg button { height: 42px; padding: 0 10px; font-size: 15px; color: rgba(255, 255, 255, 0.66); }
+.dsh-au .dsh-au-sg button:hover, .dsh-au .dsh-au-sg button[aria-pressed="true"] { color: #fff; }
+.dsh-au .dsh-au-sg button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.36), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.14), inset 0 0 0 0.6px rgba(255, 255, 255, 0.1), inset 0 0 12px rgba(255, 255, 255, 0.04); }
+
+/* 一行提醒：从比赛来的、拿着邀请链接的 / a note: from a competition, holding an invite */
+.dsh-au-nt { display: flex; align-items: center; gap: 12px; margin: -6px 0 20px; padding: 12px 16px 12px 12px; border-radius: 18px; background: rgba(255, 255, 255, 0.08); font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.82); }
+.dsh-au-nt b { font-weight: 500; color: #fff; }
+.dsh-au-nt > .dsh-i { box-sizing: content-box; width: 18px; height: 18px; padding: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: #fff; }
+.dsh-au-nt.dsh-gift > .dsh-i { background: rgba(146, 132, 255, 0.26); color: #d3ccff; }
+
+.dsh-au-l { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 8px; font-size: 14px; color: rgba(255, 255, 255, 0.74); }
+.dsh-au-f0 { margin-top: 18px; }
+.dsh-au-f0:first-of-type { margin-top: 0; }
+.dsh-au-i { position: relative; display: flex; align-items: center; border-radius: 17px; background: rgba(8, 8, 12, 0.56); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); transition: box-shadow 0.16s; }
+@media (hover: hover) { .dsh-au-i:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); } }
+.dsh-au-i:focus-within { box-shadow: inset 0 0 0 2px var(--violet-hi); }
+.dsh-au-i.dsh-bad { box-shadow: inset 0 0 0 1.5px var(--warn); }
+.dsh-au-i input { flex: 1; min-width: 0; height: 54px; padding: 0 18px; border: 0; border-radius: inherit; outline: none; background: none; font: inherit; font-size: 16px; color: #fff; caret-color: var(--violet-hi); }
+.dsh-au-i input::placeholder { color: rgba(255, 255, 255, 0.4); }
+.dsh-au-i input[type="password"]:not(:placeholder-shown) { letter-spacing: 0.1em; }
+.dsh-au-i input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: inset 0 0 0 60px #17162a; caret-color: #fff; }
+.dsh-au-eye { flex: none; display: grid; place-items: center; width: 46px; height: 46px; margin-right: 5px; border-radius: 50%; color: rgba(255, 255, 255, 0.6); }
+.dsh-au-eye .dsh-i { width: 21px; height: 21px; }
+@media (hover: hover) { .dsh-au-eye:hover { color: #fff; } }
+.dsh-au-a { padding: 4px 0; font-size: 14px; color: #bdb3ff; }
+@media (hover: hover) { .dsh-au-a:hover { color: #fff; } }
+.dsh-au-a:disabled { color: rgba(255, 255, 255, 0.5); cursor: default; }
+
+/* 收放的一行：高度从 0 长到自己的大小，里面的东西不会被压扁 / a row that grows from zero without squashing */
+.dsh-au-x { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.42s var(--ease-out), opacity 0.2s, visibility 0s 0.42s; }
+.dsh-au-x.dsh-on { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 0.42s var(--ease-out), opacity 0.34s 0.06s, visibility 0s; }
+.dsh-au-x > div { min-height: 0; overflow: hidden; margin: 0 -4px; padding: 0 4px; }
+.dsh-au-x .dsh-au-f1 { padding-top: 18px; }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-au-x, html.lq-calm .dsh-au-x.dsh-on { transition: none; } 
+
+/* 出错、提示都写在那一格下面，用人话，并且给一个能按的 / messages under the field, with something to press */
+.dsh-au-e p { margin: 9px 4px 0; font-size: 14px; line-height: 1.6; color: #f3bb66; }
+.dsh-au-e p.dsh-plain { color: rgba(255, 255, 255, 0.72); }
+.dsh-au-e button, .dsh-au-e a { margin: 0 3px; padding: 3px 0; font-size: 14px; color: #fff; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.4); text-underline-offset: 4px; }
+@media (hover: hover) { .dsh-au-e button:hover, .dsh-au-e a:hover { text-decoration-color: #fff; } }
+.dsh-au-hint { margin: 9px 4px 0; font-size: 13px; line-height: 1.55; color: rgba(255, 255, 255, 0.6); }
+
+.dsh-au-pw { display: grid; grid-template-columns: repeat(4, 34px) 1fr; align-items: center; gap: 5px; padding: 12px 4px 0; font-size: 13px; color: rgba(255, 255, 255, 0.72); }
+.dsh-au-pw i { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); transition: background 0.2s; }
+.dsh-au-pw span { margin-left: 8px; }
+.dsh-au-pw[data-p="1"] i:nth-child(-n+1) { background: var(--warn); }
+.dsh-au-pw[data-p="2"] i:nth-child(-n+2), .dsh-au-pw[data-p="3"] i:nth-child(-n+3), .dsh-au-pw[data-p="4"] i:nth-child(-n+4) { background: var(--violet-hi); }
+
+.dsh-au-dl { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 42px; margin-left: 6px; padding: 0 9px 0 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.1); font-size: 15px; white-space: nowrap; color: #fff; transition: background 0.15s; }
+@media (hover: hover) { .dsh-au-dl:hover { background: rgba(255, 255, 255, 0.16); } }
+.dsh-au-dl em { font-style: normal; font-size: 13px; color: rgba(255, 255, 255, 0.62); }
+.dsh-au-dl .dsh-i { width: 15px; height: 15px; color: rgba(255, 255, 255, 0.6); }
+.dsh-au-ph input { padding-left: 13px; }
+
+/* 往下走的那一颗：紫色溶在玻璃里，上半截一层反光，一圈亮边，底下一团紫色的影子（样稿 liquid.css 的 violet 色调）
+   the one forward button: violet glass with a sheen on the upper half, a rim and a violet drop shadow */
+.dsh-au .dsh-btn.dsh-au-go { position: relative; isolation: isolate; width: 100%; height: 54px; margin: 24px 0 0; font-size: 16px; color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 52%) rgb(92, 40, 240); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 10px 26px rgba(70, 30, 200, 0.3), inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.18), inset 0 -1px 1px -0.5px rgba(255, 255, 255, 0.07), inset 0 0 12px rgba(255, 255, 255, 0.04); }
+.dsh-au .dsh-btn.dsh-au-go::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.2px; pointer-events: none; background: radial-gradient(62% 150% at 24% 0%, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 70%), radial-gradient(54% 150% at 76% 100%, rgba(255, 255, 255, 0.43) 0%, rgba(255, 255, 255, 0) 70%), rgba(255, 255, 255, 0.11); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.dsh-au .dsh-btn.dsh-au-go:hover { background-color: #6633f4; }
+.dsh-au .dsh-btn.dsh-au-go[aria-busy="true"] { cursor: progress; }
+.dsh-au-sp { width: 17px; height: 17px; flex: none; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #fff; animation: dsh-au-sp 0.8s linear infinite; }
+@keyframes dsh-au-sp { to { transform: rotate(360deg); } }
+.dsh-au-b2 { display: flex; align-items: center; justify-content: center; gap: 11px; width: 100%; height: 54px; margin-top: 10px; padding: 0 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.11); font-size: 15px; color: #fff; transition: background 0.16s; }
+@media (hover: hover) { .dsh-au-b2:hover { background: rgba(255, 255, 255, 0.17); } }
+.dsh-au-b2:disabled { opacity: 0.5; pointer-events: none; }
+.dsh-au-tc { padding-top: 14px; font-size: 13px; line-height: 1.6; text-align: center; color: rgba(255, 255, 255, 0.62); }
+.dsh-au-tc a { color: rgba(255, 255, 255, 0.92); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.36); text-underline-offset: 3px; }
+.dsh-au-or { display: flex; align-items: center; gap: 14px; margin: 18px 4px 8px; font-size: 13px; color: rgba(255, 255, 255, 0.5); }
+.dsh-au-or::before, .dsh-au-or::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12); }
+.dsh-au-no { margin: 0 4px; font-size: 14px; line-height: 1.6; text-align: center; color: rgba(255, 255, 255, 0.66); }
+.dsh-au-no .dsh-au-b2 { margin-top: 12px; }
+
+/* Google：官方按钮透明盖在上面，这里只换下面那颗看得见的样子（GoogleLoginButton）
+   Google: the official button sits transparent on top; only the visible one beneath is restyled */
+.dsh-au-gg { margin-top: 10px; }
+.dsh-au-gg > div > div[aria-hidden] { height: 54px; gap: 11px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.11); font-size: 15px; font-weight: 400; color: #fff; }
+.dsh-au-gg > div > div[aria-hidden] svg { width: 19px; height: 19px; }
+@media (hover: hover) { .dsh-au-gg > div:hover > div[aria-hidden] { background: rgba(255, 255, 255, 0.17); } }
+.dsh-au-gg [role="status"] { margin: 10px 4px 0; font-size: 13px; line-height: 1.6; color: rgba(255, 255, 255, 0.66); }
+
+.dsh-au-mini { margin-top: 18px; font-size: 14px; text-align: center; color: rgba(255, 255, 255, 0.62); }
+.dsh-au-mini .dsh-au-a { margin-left: 6px; }
+.dsh-au-mini.dsh-au-warn { color: #f3bb66; }
+.dsh-au-mini + .dsh-au-mini { margin-top: 8px; }
+.dsh-au-back { display: inline-flex; align-items: center; gap: 4px; height: 36px; margin: -6px 0 10px -8px; padding: 0 14px 0 6px; border-radius: 18px; font-size: 14px; color: rgba(255, 255, 255, 0.72); }
+.dsh-au-back .dsh-i { width: 18px; height: 18px; }
+@media (hover: hover) { .dsh-au-back:hover { background: rgba(255, 255, 255, 0.1); color: #fff; } }
+.dsh-au-ok { display: block; width: 60px; height: 60px; padding: 14px; margin-bottom: 18px; border-radius: 50%; background: rgba(33, 181, 144, 0.22); fill: none; stroke: #3fd3ad; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dsh-au-ok path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: dsh-au-tick 0.5s 0.2s var(--ease-out) forwards; }
+@keyframes dsh-au-tick { to { stroke-dashoffset: 0; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-au-ok path { animation: none; stroke-dashoffset: 0; } 
+.dsh-au-ok.dsh-no { background: rgba(232, 161, 58, 0.2); stroke: #f3bb66; }
+.dsh-au-why { margin-top: 18px; padding: 14px 18px; border-radius: 18px; background: rgba(8, 8, 12, 0.5); font-size: 15px; line-height: 1.6; }
+.dsh-au-why small { display: block; margin-bottom: 2px; font-size: 13px; color: rgba(255, 255, 255, 0.6); }
+.dsh-au-wait { display: flex; align-items: center; gap: 14px; min-height: 120px; font-size: 18px; }
+.dsh-au-wait .dsh-au-sp { width: 22px; height: 22px; }
+.dsh-au-v .dsh-au-go + .dsh-au-b2 { margin-top: 10px; }
+.dsh-au-b2.dsh-au-box { margin-top: 22px; }
+
+/* ───────── 浮层：语言、区号 / popovers: language, dial code ───────── */
+.dsh-au-pop-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.dsh-au-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); pointer-events: auto; }
+.dsh-au-pop { position: fixed; border-radius: 26px; pointer-events: auto; overflow: hidden; --gl-tint: rgba(30, 29, 38, 0.86); --gl-solid: #1c1b23; --gl-blur: 22px; --gl-dim: 0.8; animation: dsh-au-pop 0.22s var(--ease-out) both; }
+@keyframes dsh-au-pop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+.dsh-au-menu { padding: 8px; }
+.dsh-au-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 14px; border-radius: 16px; font-size: 15px; text-align: left; color: #fff; }
+.dsh-au-menu b { font-weight: 400; }
+.dsh-au-menu .dsh-i { width: 18px; height: 18px; visibility: hidden; color: var(--violet-hi); }
+.dsh-au-menu [aria-pressed="true"] .dsh-i { visibility: visible; }
+@media (hover: hover) { .dsh-au-menu button:hover { background: rgba(255, 255, 255, 0.09); } }
+.dsh-au-dm { padding: 8px; }
+.dsh-au-dm .dsh-au-i { background: rgba(255, 255, 255, 0.08); box-shadow: none; border-radius: 18px; }
+.dsh-au-dm .dsh-au-i:focus-within { box-shadow: inset 0 0 0 2px var(--violet-hi); }
+.dsh-au-dm .dsh-au-i input { height: 46px; padding-left: 10px; }
+.dsh-au-dm .dsh-au-i > .dsh-i { margin-left: 15px; width: 18px; height: 18px; color: rgba(255, 255, 255, 0.6); }
+.dsh-au-dm ul { height: 288px; margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.dsh-au-dm ul::-webkit-scrollbar { display: none; }
+.dsh-au-dm li button { display: grid; grid-template-columns: 34px 1fr auto 20px; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 12px; border-radius: 16px; font-size: 15px; text-align: left; color: #fff; }
+.dsh-au-dm li em { font-style: normal; font-size: 13px; color: rgba(255, 255, 255, 0.5); }
+.dsh-au-dm li span { color: rgba(255, 255, 255, 0.72); }
+.dsh-au-dm li .dsh-i { width: 18px; height: 18px; visibility: hidden; color: var(--violet-hi); }
+.dsh-au-dm li [aria-pressed="true"] .dsh-i { visibility: visible; }
+@media (hover: hover) { .dsh-au-dm li button:hover { background: rgba(255, 255, 255, 0.09); } }
+.dsh-au-dm li button.dsh-at { background: rgba(255, 255, 255, 0.09); }
+.dsh-au-dm li.dsh-none { padding: 18px 14px; font-size: 14px; color: rgba(255, 255, 255, 0.64); }
+
+/* ───────── 最下面：三份条款 / bottom: the three legal docs ───────── */
+.dsh-au-f { display: flex; justify-content: flex-end; gap: 26px; height: 64px; padding-bottom: 12px; align-items: center; flex: none; font-size: 13px; color: var(--ink-2); }
+.dsh-au-f a { padding: 8px 0; white-space: nowrap; }
+@media (hover: hover) { .dsh-au-f a:hover { color: var(--ink); } }
+
+@media (max-width: 1180px) { .dsh-au-c { width: 410px; } .dsh-au-h { width: 430px; } .dsh-au-fr li { font-size: 14px; } }
+/* 矮的笔记本屏：注册那张表收紧一点，整张能一眼看完 / short laptops: tighten the register form so it fits */
+@media (min-width: 1001px) and (max-height: 860px) {
+  .dsh-au-top { height: 70px; } .dsh-au-f { height: 50px; padding-bottom: 8px; } .dsh-au-h { padding-bottom: 60px; }
+  .dsh-au-v { padding: 20px 26px 22px; } .dsh-au .dsh-au-sg { margin-bottom: 16px; } .dsh-au-f0 { margin-top: 13px; } .dsh-au-x .dsh-au-f1 { padding-top: 13px; } .dsh-au-l { margin-bottom: 6px; }
+  .dsh-au-i input { height: 48px; } .dsh-au-pw { padding-top: 10px; } .dsh-au .dsh-btn.dsh-au-go { height: 50px; margin-top: 18px; } .dsh-au-b2, .dsh-au-gg > div > div[aria-hidden] { height: 48px; } .dsh-au-tc { padding-top: 10px; } .dsh-au-or { margin: 12px 4px 4px; } .dsh-au-nt { margin: -2px 0 14px; padding: 9px 14px 9px 10px; }
+}
+/* 一栏：背景在上面一段，登录框接在下面 / one column: backdrop band on top, card below */
+@media (max-width: 1000px) {
+  .dsh-au { --band: 400px; }
+  .dsh-au-s { min-height: 100vh; min-height: 100svh; }
+  .dsh-au-st > .dsh-au-g, .dsh-au-m { justify-content: center; }
+  .dsh-au-st > .dsh-au-g { height: var(--band); align-items: flex-end; }
+  .dsh-au-h { display: none; }
+  .dsh-au-m { flex: none; align-items: flex-start; padding-top: calc(var(--band) - 84px); }
+  .dsh-au-c { width: 480px; max-width: 100%; }
+  .dsh-au-f { justify-content: center; height: 76px; padding-top: 8px; margin-top: auto; }
+}
+@media (max-width: 760px) {
+  .dsh-au { --gap: 12px; --band: 312px; }
+  .dsh-au-top { height: 64px; padding: 0 8px 0 16px; } .dsh-au-m { padding-top: calc(var(--band) - 64px); }
+  .dsh-au-brand { font-size: 16px; }
+  .dsh-au-lang { height: 40px; padding: 0 14px 0 11px; border-radius: 20px; font-size: 13px; }
+  .dsh-au-bka b { font-size: 14px; } .dsh-au-bka small, .dsh-au-bkt > div { font-size: 12px; } .dsh-au-bka svg { width: 28px; height: 28px; } .dsh-au-bka > div { gap: 8px; left: 8px; top: -14px; } .dsh-au-bkt > div { bottom: 7px; }
+  .dsh-au-cka small, .dsh-au-ckt, .dsh-au-ckp { font-size: 12px; } .dsh-au-cka b { font-size: 14px; } .dsh-au-cka svg { width: 28px; height: 28px; } .dsh-au-cka { margin-top: 9px; gap: 8px; } .dsh-au-ckt { margin-top: -23px; } .dsh-au-ckp { height: 22px; line-height: 22px; margin-top: -11px; padding: 0 6px; }
+  .dsh-au-c { border-radius: 30px; } .dsh-au-v { padding: 20px 20px 22px; } .dsh-au-v h1 { font-size: 23px; }
+  .dsh-au-f { flex-wrap: wrap; align-content: center; gap: 0 22px; height: auto; min-height: 76px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 760px) and (max-height: 779px) { .dsh-au { --band: 258px; } }
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 1041px) { .dsh-au { --band: 474px; } }
+@media (max-width: 380px) { .dsh-au-pw { grid-template-columns: repeat(4, 28px) 1fr; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-au-sp { animation-duration: 1.6s; } html.lq-calm .dsh-au-v.dsh-in, html.lq-calm .dsh-au-hv { animation: none; } 

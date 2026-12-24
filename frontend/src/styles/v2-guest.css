@@ -1,0 +1,195 @@
+/* ══════════ 2.0 游客预览（样稿 03 页面样稿/首页预览.html，assets/guest.css）══════════
+   仪表盘那一套（v2-dash.css）加上锁和门；类名都带 dsh-gs- 前缀，旧的 styles/guest.css 不动。
+   2.0 guest preview: the dashboard (v2-dash.css) plus locks and the gate; all classes are dsh-gs-. */
+
+/* ── 外壳：顶栏 / shell: header ── */
+.dsh-gs-top .v2-nav a { display: inline-flex; align-items: center; gap: 5px; }
+.dsh-gs-top .dsh-gs-lk { width: 13px; height: 13px; opacity: 0.5; }
+.dsh-gs-lang button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.88); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.18); transition: background 0.15s; }
+.dsh-gs-lang button:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.dsh-gs-in { display: grid; place-items: center; height: 44px; padding: 0 12px; border-radius: 22px; font-size: 15px; color: rgba(255, 255, 255, 0.84); white-space: nowrap; }
+.dsh-gs-in:hover { color: #fff; }
+.dsh-gs-reg { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 20px; border-radius: 22px; font-size: 15px; font-weight: 500; color: #fff; white-space: nowrap; background: #5a22ee; box-shadow: inset 0 1px 1px -0.5px rgba(255, 255, 255, 0.4); transition: background 0.15s, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.dsh-gs-reg:hover { background: #6633f5; }
+.dsh-gs-reg:active { transform: scale(0.97); }
+/* 平板：没有底栏，导航胶囊留着（登录后这一档用底栏）/ tablets keep the capsule: guests have no tab bar */
+@media (min-width: 761px) and (max-width: 1023.98px) {
+  .dsh-gs-top .v2-top-in { grid-template-columns: minmax(44px, 1fr) auto minmax(max-content, 1fr); }
+  .dsh-gs-top .v2-navcap { display: flex; grid-column: 2; }
+  .dsh-gs-top .v2-top-r { grid-column: 3; }
+  .dsh-gs-top .v2-nav a { padding: 0 10px; font-size: 14px; }
+  .dsh-gs-brand .hdr-wordmark { display: none; }
+  .dsh-gs-lang { display: none; }
+}
+
+/* ── 抬头 / heading ── */
+.dsh-gs-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; padding: 10px 2px 24px; }
+.dsh-gs-h h1 { font-size: 44px; font-weight: 500; line-height: 1.15; letter-spacing: -0.025em; }
+.dsh-gs-h p { margin-top: 8px; font-size: 16px; color: var(--ink-2); }
+.dsh-gs-h p a { margin-left: 12px; color: var(--violet-hi); white-space: nowrap; }
+.dsh-gs-h p a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dsh-gs-h dl { display: flex; gap: 40px; flex: none; }
+.dsh-gs-h dt { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.dsh-gs-h dd { margin-top: 2px; font-size: 32px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
+.dsh-gs .dsh-hints:not(:empty) { margin-bottom: 18px; }
+
+/* ── 「演示数据」小标签：游客拿不到的数用演示补上时，贴在卡头或那一行上 / the demo-data tag ── */
+.dsh-gs-demo { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: 11px; font-weight: 400; line-height: 1; letter-spacing: 0; color: var(--ink-2); white-space: nowrap; vertical-align: 2px; }
+.dsh-gs .dsh-eyebrow .dsh-gs-demo { margin-left: 6px; vertical-align: 0; }
+.dsh-gs-ds b .dsh-gs-demo { height: 18px; margin-left: 6px; padding: 0 6px; font-size: 10px; vertical-align: 1px; }
+
+/* ── 走势：完整 K 线那颗带锁的钮、实时报价的小灯、图上的说明 / chart tile ── */
+.dsh-gs-kl { grid-area: seg; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 11px; border-radius: 999px; background: var(--tile-2); font-size: 13px; color: var(--ink-2); white-space: nowrap; transition: background 0.15s, color 0.15s; }
+.dsh-gs-kl:hover { background: var(--tile-3); color: var(--ink); }
+.dsh-gs-kl .dsh-gs-lk { width: 15px; height: 15px; opacity: 0.8; }
+.dsh-gs-live { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
+.dsh-gs-live .dsh-lamp { animation: dsh-gs-breathe 2.4s ease-in-out infinite; }
+@keyframes dsh-gs-breathe { 50% { opacity: 0.35; } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-gs-live .dsh-lamp { animation: none; } 
+.dsh-gs-cv { grid-area: chart; align-self: stretch; position: relative; display: flex; flex-direction: column; min-height: 0; }
+.dsh-gs-cv .dsh-chart { flex: 1; min-height: 0; }
+/* 图左上角一行：演示走势，点了开「行情图表」那扇门 / top-left line: demo walk, opens the charts gate */
+.dsh-gs-cv-note { position: absolute; left: 0; top: -2px; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 0; border-radius: 999px; font-size: 12px; color: var(--ink-3); white-space: nowrap; transition: color 0.15s; }
+.dsh-gs-cv-note .dsh-gs-demo { margin-left: 0; vertical-align: 0; }
+.dsh-gs-cv-note .dsh-gs-lk { width: 13px; height: 13px; opacity: 0.7; }
+@media (hover: hover) { .dsh-gs-cv-note:hover { color: var(--ink); } }
+
+/* ── 锁着的价位：磨过的玻璃，看得见形状、看不清内容 / locked price ── */
+.dsh-gs .px-locked, .dsh-gs-gt .px-locked { position: relative; display: inline-flex; align-items: center; gap: 0; padding-right: 30px; cursor: help; }
+.dsh-gs .px-locked-blur, .dsh-gs-gt .px-locked-blur { filter: blur(6px); opacity: 0.6; }
+.dsh-gs .px-locked-ico, .dsh-gs-gt .px-locked-ico { position: absolute; right: 0; top: 50%; width: 24px; min-width: 0; height: 24px; margin-top: -12px; padding: 5px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.86); }
+.dsh-gs-lv div { align-items: center; }
+.dsh-gs-rr { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; padding: 11px 0 0; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-2); }
+.dsh-gs-rr b { font-size: 16px; font-weight: 500; color: var(--ink); }
+.dsh-gs .dsh-hero-sig .dsh-btn .dsh-gs-lk { width: 17px; height: 17px; margin-right: -1px; }
+
+/* ── 页脚 / footer ── */
+.dsh-gs-f { margin-top: 44px; padding: 24px 0 0; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-3); }
+.dsh-gs-f nav { display: flex; flex-wrap: wrap; gap: 4px 26px; }
+.dsh-gs-f nav a { min-height: 36px; display: flex; align-items: center; color: var(--ink-2); }
+.dsh-gs-f nav a:hover { color: var(--ink); }
+.dsh-gs-f p { margin-top: 8px; font-size: 13px; line-height: 1.55; }
+.dsh-gs-shell main { padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
+
+/* ── 底部玻璃条 / dock ── */
+.dsh-gs-dock { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-sticky); display: flex; align-items: center; gap: 12px; height: 62px; padding: 0 8px 0 16px; border-radius: 31px; transform: translateX(-50%); white-space: nowrap; color: #fff; animation: dsh-gs-up 0.6s cubic-bezier(0.3, 1.25, 0.5, 1) both; }
+@keyframes dsh-gs-up { from { transform: translate(-50%, 130px); } }
+.dsh-gs-dock-ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.11); color: rgba(255, 255, 255, 0.82); }
+.dsh-gs-dock-ic .dsh-i { width: 16px; height: 16px; }
+.dsh-gs-dock-id { display: flex; flex-direction: column; margin-right: 6px; line-height: 1.25; }
+.dsh-gs-dock-id b { font-size: 15px; font-weight: 500; }
+.dsh-gs-dock-id small { font-size: 12px; color: rgba(255, 255, 255, 0.68); }
+.dsh-gs-go { flex: none; display: grid; place-items: center; height: 46px; padding: 0 24px; border-radius: 23px; font-size: 15px; font-weight: 500; color: #fff; background: #5a22ee; transition: background 0.15s; }
+.dsh-gs-go:hover { background: #6633f5; }
+
+/* ── 右上角的提示 / corner tip ── */
+.dsh-gs-tip { position: fixed; right: 28px; top: 96px; z-index: var(--z-sticky); width: 420px; max-width: calc(100vw - 24px); border-radius: 28px; color: #fff; animation: dsh-gs-in 0.6s cubic-bezier(0.3, 1.25, 0.5, 1) both; }
+@keyframes dsh-gs-in { from { transform: translateX(460px); } }
+.dsh-gs-tb { display: flex; align-items: center; gap: 13px; width: 100%; padding: 14px 52px 14px 16px; text-align: left; }
+.dsh-gs-tb > span:nth-child(2) { flex: 1; min-width: 0; }
+.dsh-gs-tb b { display: block; font-size: 15px; font-weight: 500; }
+.dsh-gs-tb small { display: block; margin-top: 1px; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, 0.68); }
+.dsh-gs-tb .dsh-gs-go { height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; }
+.dsh-gs-tb .dsh-gs-dock-ic { width: 38px; height: 38px; }
+.dsh-gs-tx { position: absolute; right: 10px; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.56); }
+.dsh-gs-tx:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.dsh-gs-tx .dsh-i { width: 15px; height: 15px; }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-gs-dock, html.lq-calm .dsh-gs-tip { animation: none; } 
+
+/* ── 门 / the gate ── */
+/* 门 = 样稿的 LQ.pop（cls gate）：玻璃面板归引擎（pops/GlassPop），这里只排里面 / the glass panel is the engine's; this lays out the inside */
+.dsh-gpop-host.dsh-gs-gtp { position: static; color: #f5f5f7; }
+.dsh-gs-gt { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 520px; }
+.dsh-gs-x { position: absolute; right: 18px; top: 18px; z-index: 3; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
+.dsh-gs-x:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.dsh-gs-x .dsh-i { width: 18px; height: 18px; }
+.dsh-gs-gt-a { position: relative; display: grid; place-items: center; padding: 34px; border-radius: 36px 0 0 36px; background: rgba(0, 0, 0, 0.3); overflow: hidden; }
+.dsh-gs-gt-b { display: flex; flex-direction: column; padding: 44px 38px 30px; }
+.dsh-gs-gt-b h2 { padding-right: 40px; font-size: 28px; font-weight: 500; line-height: 1.28; letter-spacing: -0.015em; }
+.dsh-gs-gt-b > p { margin-top: 10px; font-size: 15px; line-height: 1.65; color: rgba(255, 255, 255, 0.74); }
+.dsh-gs-gt-b .dsh-gs-gold { margin-top: 18px; padding: 11px 16px; border-radius: 16px; font-size: 15px; line-height: 1.45; color: #f1d49a; background: rgba(224, 180, 98, 0.14); }
+.dsh-gs-gold small { display: block; margin-top: 2px; font-size: 13px; color: rgba(241, 212, 154, 0.72); }
+.dsh-gs-gt-b ul { margin: 18px 0 24px; display: grid; gap: 11px; }
+.dsh-gs-gt-b li { display: flex; gap: 11px; font-size: 15px; line-height: 1.5; }
+.dsh-gs-gt-b li .dsh-i { width: 19px; height: 19px; margin-top: 2px; color: rgba(255, 255, 255, 0.6); }
+.dsh-gs-gt-b .dsh-gs-cta { height: 56px; margin-top: auto; font-size: 17px; }
+.dsh-gs-gt-b .dsh-gs-n { margin-top: 12px; text-align: center; font-size: 13px; color: rgba(255, 255, 255, 0.56); }
+.dsh-gs-l { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 26px; margin-top: 6px; }
+.dsh-gs-l button { min-height: 40px; display: flex; align-items: center; font-size: 14px; color: #b9aeff; }
+.dsh-gs-l button:hover { color: #d4ccff; }
+.dsh-gs-social { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.56); }
+/* 左边的小票：这条信号，价位锁着 / the ticket on the left */
+.dsh-gs-tk { width: 100%; padding: 22px 24px 20px; border-radius: 28px; background: linear-gradient(170deg, rgba(58, 56, 74, 0.72), rgba(24, 23, 31, 0.82)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 30px 60px rgba(0, 0, 0, 0.4); }
+.dsh-gs-tk-h { display: flex; align-items: center; gap: 12px; padding-bottom: 6px; }
+.dsh-gs-tk-h b { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 500; }
+.dsh-gs-tk-h small { display: block; margin-top: 3px; font-size: 13px; color: rgba(255, 255, 255, 0.62); }
+.dsh-gs-tk-l > div { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; }
+.dsh-gs-tk-l > div + div { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.dsh-gs-tk-l dt { font-size: 14px; color: rgba(255, 255, 255, 0.62); }
+.dsh-gs-tk-l dd { font-size: 20px; font-weight: 500; }
+.dsh-gs-tk-ttl { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; color: rgba(255, 255, 255, 0.66); }
+.dsh-gs-tk-exit .dsh-gs-tk-ttl { margin-top: 10px; font-size: 16px; }
+/* 左边的图标：那一页 / 品牌 / page glyph or brand mark */
+/* 竞技场：三枚勋章，中间那枚大、压在上面（样稿 .gt-md）/ arena: three medals, the big one in front (sample .gt-md) */
+.dsh-gs-md { display: flex; align-items: center; justify-content: center; }
+.dsh-gs-md span { filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.6)); }
+.dsh-gs-md svg { display: block; }
+.dsh-gs-md span:nth-child(2) { z-index: 1; margin: 0 -14px 30px; }
+.dsh-gs-md span:nth-child(odd) { margin-top: 70px; }
+/* 左边那块的页面截图：从左上角探进来、被圆角裁掉（样稿 .gt-im）/ the page shot peeking in from the top-left (sample .gt-im) */
+.dsh-gs-im { position: absolute; left: 34px; top: 60px; width: 780px; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 30px 70px rgba(0, 0, 0, 0.6); }
+.dsh-gs-im img { display: block; width: 100%; height: auto; }
+.dsh-gs-gl { display: flex; flex-direction: column; align-items: center; gap: 18px; color: rgba(255, 255, 255, 0.86); }
+.dsh-gs-gl span { width: 120px; height: 120px; border-radius: 36px; display: grid; place-items: center; background: linear-gradient(160deg, rgba(146, 132, 255, 0.24), rgba(90, 34, 238, 0.12)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); color: var(--violet-hi); }
+.dsh-gs-gl span .dsh-i { width: 52px; height: 52px; stroke-width: 1.4; }
+.dsh-gs-gl b { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+
+/* ── 平板 / tablet ── */
+@media (max-width: 1100px) and (min-width: 761px) {
+  .dsh-gs-h h1 { font-size: 38px; }
+}
+
+/* ── 手机 / phone ── */
+@media (max-width: 760px) {
+  .dsh-gs-brand .hdr-wordmark { display: none; }
+  .dsh-gs-lang button { width: 40px; height: 40px; }
+  .dsh-gs-in { height: 40px; padding: 0 8px; font-size: 14px; }
+  .dsh-gs-reg { height: 40px; padding: 0 16px; font-size: 14px; border-radius: 20px; }
+  .dsh-gs-h { flex-direction: column; align-items: stretch; gap: 16px; padding: 0 2px 16px; }
+  .dsh-gs-h h1 { font-size: 32px; }
+  .dsh-gs-h p { font-size: 15px; line-height: 1.55; }
+  .dsh-gs-h p a { margin-left: 0; display: block; min-height: 36px; padding-top: 6px; }
+  .dsh-gs-h dl { gap: 32px; }
+  .dsh-gs-h dd { font-size: 26px; }
+  .dsh-gs-shell main { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  .dsh-gs-dock { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); height: 56px; padding: 0 6px 0 14px; border-radius: 28px; transform: none; animation-name: dsh-gs-up-m; }
+  @keyframes dsh-gs-up-m { from { transform: translateY(130px); } }
+  .dsh-gs-dock .dsh-gs-go { height: 44px; margin-left: auto; padding: 0 22px; border-radius: 22px; }
+  .dsh-gs-tip { left: 12px; right: 12px; top: calc(72px + env(safe-area-inset-top, 0px)); width: auto; max-width: none; animation-name: dsh-gs-drop; }
+  @keyframes dsh-gs-drop { from { transform: translateY(-220px); } }
+  .dsh-gs-gt { display: block; min-height: 0; }
+  .dsh-gs-gt-a { padding: 18px 18px 0; border-radius: 30px 30px 0 0; background: none; }
+  .dsh-gs-gt-a .dsh-gs-gl { padding: 20px 0 4px; flex-direction: row; gap: 14px; }
+  .dsh-gs-gt-a.dsh-gs-gt-shot { height: 178px; padding: 20px; background: rgba(0, 0, 0, 0.3); }
+  .dsh-gs-md svg { width: auto; height: 84px; }
+  .dsh-gs-md span:nth-child(2) svg { height: 124px; }
+  .dsh-gs-md span:nth-child(odd) { margin-top: 30px; }
+  .dsh-gs-im { left: 20px; top: 24px; width: 440px; }
+  .dsh-gs-gl span { width: 64px; height: 64px; border-radius: 20px; }
+  .dsh-gs-gl span .dsh-i { width: 30px; height: 30px; }
+  .dsh-gs-gl-brand img, .dsh-gs-gl-brand svg { width: 56px; height: 56px; }
+  .dsh-gs-gl b { font-size: 18px; }
+  .dsh-gs-tk { padding: 18px 18px 14px; }
+  .dsh-gs-tk-l > div { padding: 9px 0; }
+  .dsh-gs-tk-l dd { font-size: 17px; }
+  .dsh-gs-gt-b { padding: 22px 22px 14px; }
+  .dsh-gs-gt-b h2 { font-size: 23px; padding-right: 0; }
+  .dsh-gs-gt-a:empty + .dsh-gs-gt-b h2 { padding-right: 40px; }
+  .dsh-gs-gt-b ul { margin: 14px 0 18px; gap: 8px; }
+  .dsh-gs-gt-b .dsh-gs-gold { margin-top: 12px; }
+  .dsh-gs-x { top: 26px; right: 26px; }
+  .dsh-gs-gt-pic .dsh-gs-x { top: 18px; right: 18px; }   /* 截图、勋章那种：按钮照桌面位置（样稿只给小票挪到 26）/ only the ticket moves it to 26 */
+}
+
+/* 删除失败的提示（换掉旧的 tailwind 红字）/ delete-failed line, replacing the old tailwind text */
+.dsh-cs-err { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--down, #f4654f); }

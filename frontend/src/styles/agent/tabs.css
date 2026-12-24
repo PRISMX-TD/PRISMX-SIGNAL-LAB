@@ -1,0 +1,291 @@
+/* 页签、分区标题、搜索 / tabs, section heads, search */
+/* ── 页签 / tabs ──
+   三格等宽的分区导航，和看板指标格同一套发丝线拼格（1px 间隙露出底色当分隔线）：
+   每格是编号 + 名字 + 数量 + 一句说明；选中的那格抬亮一层、带紫色淡晕和底部 2px 油墨条。
+   手机上三格照旧并排，只收起说明、缩小留白。容器 overflow:hidden 切圆角，所以焦点框画在格内。
+   Three equal cells in the same hairline grid as the KPI tiles (the 1px gaps show the
+   line colour): index, name, count and a one-line description. The selected cell is
+   lifted a step with a violet wash and a 2px ink bar at its foot. Phones keep the three
+   cells side by side and only drop the description. The container clips its corners,
+   so the focus ring is drawn inside the cell. */
+.agt-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-gap: 1px;
+  margin-bottom: 28px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--line);
+}
+.agt-tab {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 16px 20px 20px;
+  text-align: left;
+  color: var(--text-3);
+  background: #121217;
+  border: 0;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .agt-tab:hover {
+    color: var(--text-2);
+    background-color: #16161c;
+  }
+}
+.agt-tab.is-on {
+  color: var(--text-strong);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(var(--purple-rgb) / 0.2), rgb(var(--purple-rgb) / 0) 60%),
+    var(--surface);
+}
+.agt-tab:focus-visible {
+  outline-offset: -3px;
+}
+.agt-tab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--purple-hi);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.agt-tab.is-on::after {
+  transform: scaleX(1);
+}
+.agt-tab-index {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: rgb(var(--text-3-rgb) / 0.6);
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.agt-tab.is-on .agt-tab-index {
+  color: var(--purple-hi);
+}
+.agt-tab-head {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+}
+.agt-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agt-tab-count {
+  flex-shrink: 0;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: var(--r-tile);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--text-3);
+  background: rgba(255, 255, 255, 0.06);
+}
+.agt-tab.is-on .agt-tab-count {
+  color: var(--purple-soft);
+  background: rgb(var(--purple-rgb) / 0.24);
+}
+.agt-tab-desc {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* 手机上一格只有约 114px：数量挪到编号那一行的右上角，名字独占一行、最多折两行
+   （英 / 越 / 泰的「全部客户」放不进一行，截成省略号就看不出是哪一格了）。
+   Phones give each cell ~114px: the count moves up to the index row's right corner and
+   the name gets its own line, wrapping to two (en/vi/th names do not fit one line). */
+@media (max-width: 639px) {
+  .agt-tabs {
+    margin-bottom: 20px;
+    border-radius: var(--r-panel);
+  }
+  .agt-tab {
+    padding: 12px 12px 14px;
+  }
+  .agt-tab-index {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .agt-tab-head {
+    margin-top: 6px;
+  }
+  .agt-tab-label {
+    display: -webkit-box;
+    font-size: 15px;
+    white-space: normal;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .agt-tab-count {
+    position: absolute;
+    top: 12px;
+    right: 10px;
+    margin: 0;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .agt-tab-desc {
+    display: none;
+  }
+}
+.agt-panel {
+  /* 每次切页签都会重挂载（AgentPage 里按页签给 key），是高频动作：只做一次很短的淡入，
+     表达「换了一块内容」，不上浮。
+     Remounted on every tab switch (keyed per tab in AgentPage), a frequent action: a
+     short fade says "different content now", without the rise. */
+  animation: agt-fade var(--dur-fast) var(--ease-out) backwards;
+}
+
+/* ── 分区标题 / section heads ──
+   每一区一个标题行：标题 + 紫色人数胶囊 + 一行副标题，这一区的工具（时间范围、搜索框）靠右。
+   One head per section: title, a violet count pill and a subtitle, with the section's
+   own tools (range, search) on the right. */
+.agt-sec {
+  margin-top: 48px;
+}
+.agt-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.agt-sec-titles {
+  min-width: 0;
+  margin-right: 24px;
+}
+.agt-sec-title {
+  display: flex;
+  align-items: center;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-strong);
+  letter-spacing: -0.01em;
+}
+.agt-sec-count {
+  margin-left: 10px;
+  padding: 0 9px;
+  border-radius: var(--r-tile);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--purple-soft);
+  background: rgb(var(--purple-rgb) / 0.2);
+}
+.agt-sec-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+.agt-sec-tools {
+  width: 100%;
+  margin-top: 14px;
+}
+@media (min-width: 768px) {
+  .agt-sec-tools {
+    width: auto;
+    margin-top: 0;
+  }
+}
+
+/* 搜索框：放大镜画在框里。/ Search box with the magnifier inside. */
+.agt-search {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.agt-search svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  margin-top: -7.5px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.agt-search .input {
+  height: 40px;
+  padding-left: 38px;
+}
+@media (min-width: 640px) {
+  .agt-search {
+    width: 280px;
+  }
+}
+
+/* 「全部客户」工具栏：手机上三样叠起来，宽屏一条排完、人数靠右。
+   The All-customers toolbar: stacked on phones, one strip with the count on the right. */
+.agt-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: 8px;
+  margin-bottom: 16px;
+}
+.agt-toolbar-count {
+  font-size: 12px;
+  color: var(--text-3);
+}
+/* 下拉与搜索框同高。/ The dropdown matches the search box height. */
+.agt-toolbar-select .select-trigger {
+  height: 40px;
+}
+@media (min-width: 640px) {
+  .agt-toolbar {
+    display: flex;
+    align-items: center;
+  }
+  .agt-toolbar-select {
+    width: 240px;
+    margin-left: 10px;
+  }
+  .agt-toolbar-count {
+    margin-left: auto;
+    padding-left: 12px;
+    white-space: nowrap;
+  }
+}
+
+/* 说明条：淡紫底 + 发丝框，左边一枚信息图标。/ A faint violet note with an info icon. */
+.agt-callout {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--r-panel);
+  background: rgb(var(--purple-rgb) / 0.07);
+  box-shadow: inset 0 0 0 1px rgb(var(--purple-hi-rgb) / 0.16);
+}
+.agt-callout > svg {
+  margin: 2px 10px 0 0;
+  color: var(--purple-hi);
+}
+.agt-callout p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.agt-callout p.is-dim {
+  margin-top: 4px;
+  color: var(--text-3);
+}

@@ -1,0 +1,439 @@
+/* ══════════════════════════════════════════════
+   交易终端 / trading terminal (charts page)
+   2026-09-08 按样例稿重做外壳（图表引擎、下单逻辑、画线层不动）：
+   · 一块地，三条发丝线：自选 ▏图表 ▏下单票 坐在同一块底色上，桌面端撑满
+     顶栏以下整个视口，不再是「三张各自带圆角边框的卡片」。
+   · 报价条用外汇的「大手 + 点位」写法（1.16 小 · 23 大 · 8 上标）。
+   · 画线工具收进图表左侧的竖轨；周期药丸与指标入口在图表上方一条。
+   · 下单票：连体卖/买大按钮 + 点差徽记，风险预览排成发丝线账本。
+   · 持仓停靠：发丝线行，不套表格，操作按钮悬停才出现。
+   · 手机：图表占满，报价条压成两行，底部固定「卖 | 点差 | 买」交易条，
+     自选 / 下单票 / 持仓都作为底部抽屉升起，不再有顶部四页签切换。
+   全部类名 term- 前缀。
+   Shell redesigned 2026-09-08 to the mock (engine, order logic and draw layer
+   untouched): one ground with three hairlines instead of three framed cards;
+   big-figure/pip price; draw tools in a left rail; conjoined sell/buy with a
+   spread badge; hairline ledger rows for risk and positions; on mobile the
+   chart fills the screen with a fixed trade bar and bottom sheets.
+   ══════════════════════════════════════════════ */
+
+:root {
+  /* 顶栏 65px（40 logo + 24 padding + 1 border）；手机底栏 = 底栏本体 + 12px 悬浮间距。
+     Header is 65px; the mobile tab bar clearance includes its 12px float gap. */
+  /* 65px / 92px 只是兜底：Layout.tsx 实测顶栏底边与底栏占位后写入 --app-hdr / --app-tabbar
+     （含安全区与悬浮间距）。全屏 / PWA 下顶栏会多出刘海安全区，硬写 65 会让壳比屏幕高。
+     65px / 92px are only fallbacks; Layout.tsx measures the header's bottom edge and the tab
+     bar's footprint (safe areas and float gap included) into --app-hdr / --app-tabbar. In
+     fullscreen / PWA the header grows by the notch inset, and a hard 65 overruns the screen. */
+  --term-hdr: var(--app-hdr, calc(65px + env(safe-area-inset-top, 0px)));
+  --term-tabbar: var(--app-tabbar, calc(92px + env(safe-area-inset-bottom, 0px)));
+}
+
+.no-sb { scrollbar-width: none; }
+.no-sb::-webkit-scrollbar { display: none; }
+
+/* ── 骨架 / shell ── */
+.term-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* 视口高度优先用 Layout.tsx 实测的 --app-vh（= window.innerHeight，fixed 元素真正贴的底边）；
+     没有时退到 dvh，再退到 vh。部分安卓 / 内嵌浏览器的 dvh 不扣工具栏，会让壳比屏幕高，
+     底部交易条被压到底栏下面点不到。
+     Viewport height prefers the measured --app-vh (window.innerHeight, the edge fixed
+     elements actually sit on), then dvh, then vh. Some Android / in-app browsers don't
+     subtract their toolbar from dvh, making the shell taller than the screen and pushing
+     the trade bar under the tab bar. */
+  height: calc(100vh - var(--term-hdr) - var(--term-tabbar));
+  height: calc(var(--app-vh, 100dvh) - var(--term-hdr) - var(--term-tabbar));
+  background: var(--bg);
+}
+.term-col {
+  display: none;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+}
+.term-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+@media (min-width: 1024px) {
+  .term-shell {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr) 312px;
+    grid-template-rows: minmax(0, 1fr);
+    height: calc(100vh - var(--term-hdr));
+    height: calc(var(--app-vh, 100dvh) - var(--term-hdr));
+  }
+  .term-col { display: flex; }
+  .term-col-left { border-right: 1px solid var(--line); }
+  .term-col-right { border-left: 1px solid var(--line); }
+}
+
+/* 栏目标题条 / pane head */
+.term-ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.term-ph h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-strong);
+}
+.term-ph span {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+/* ── 自选 / watchlist ── */
+.term-wls {
+  position: relative;
+  flex-shrink: 0;
+  padding: 12px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.term-wls svg {
+  position: absolute;
+  left: 24px;
+  top: 20px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.term-wls input {
+  width: 100%;
+  height: 32px;
+  padding: 0 12px 0 32px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  box-shadow: inset 0 0 0 1px var(--line-control);
+  outline: none;
+}
+/* 焦点靠 box-shadow 内描边；再加一条透明轮廓：普通模式看不见，Windows 高对比模式会把它
+   画出来（那里 box-shadow 被去掉）。下面 .term-pr-inp / .term-inp / .ind-srch / .ind-in 同理。
+   Focus is the inset box-shadow; the transparent outline is invisible normally but painted
+   in forced-colors mode, which drops box-shadow. Same for the inputs further down. */
+.term-wls input:focus { box-shadow: inset 0 0 0 1px var(--purple-hi); outline: 2px solid transparent; }
+.term-wl { flex: 1; min-height: 0; overflow-y: auto; }
+.term-wl-empty { padding: 20px 12px; font-size: 12px; color: var(--text-3); text-align: center; }
+/* gap 10、左内边距 14 不吸附到 4 的倍数（计划 039 E4 例外）：248px 左栏里每一像素都
+   算给品种代码列，BTCUSD 配六位整数价格时只剩 1px 余量，吸到 12 / 16 就开始出省略号。
+   gap 10 and the 14px left padding stay off the 4px grid (a plan 039 E4 exception): in
+   the 248px column every pixel goes to the symbol column, and BTCUSD beside a six-digit
+   price has about 1px to spare, so 12 / 16 would start truncating it. */
+.term-wr {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 52px auto;
+  gap: 0 10px;
+  align-items: center;
+  width: 100%;
+  height: 52px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+/* 悬停只给 3% 白底，比选中行（--surface + 左缘紫条）弱一档；门槛块在前，.on 同权重后写赢。
+   Hover is a 3% white wash, one step under the selected row; .on comes after and wins. */
+@media (hover: hover) and (pointer: fine) {
+  .term-wr:hover { background: rgba(255, 255, 255, 0.03); }
+}
+.term-wr.on { background: var(--surface); }
+/* 自选行整行可点：按下压深一档底色，不缩放（整行缩放会让相邻行之间露缝）。
+   A watchlist row is clickable across its full width: press darkens the fill one step
+   rather than scaling (a scaled row would open gaps against its neighbours). */
+.term-wr:active { background: var(--nest); }
+/* 选中态：左缘一道 2px 紫墨，不用渐变。/ Selected: a 2px violet ink bar, no gradient. */
+.term-wr.on::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  background: var(--purple-hi);
+}
+.term-wr .sym-ava { width: 24px; height: 24px; font-size: 12px; }
+.term-wr-sym { font: 600 13px/1.1 var(--font-mono); color: var(--text-strong); }
+.term-wr-nm { margin-top: 4px; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 迷你走势：页面打开后收到的报价序列，不是日线——没数据时空着，不编。
+   Sparkline of the ticks received since the page opened, not a daily series;
+   stays blank until there is data rather than inventing any. */
+.term-wr-spark { width: 52px; height: 20px; display: block; }
+/* 跳动色：变成涨 / 跌色时立刻生效（transition: none 写在 .up / .down 上，进入这两个
+   状态时不过渡），回到中性色时用 0.45s 慢慢褪。以前双向都是 0.4s：一秒好几跳时颜色
+   一直停在灰和红绿之间，看不出方向。
+   Tick colour: turning up / down applies at once (transition: none on .up / .down,
+   so entering those states doesn't animate), and fading back to neutral takes 0.45s.
+   Both directions used to take 0.4s, so with several ticks a second the colour sat
+   halfway between grey and red/green and the direction was unreadable. */
+.term-wr-px {
+  font: 500 13px var(--font-mono);
+  color: var(--text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  transition: color var(--dur-slow) var(--ease-out);
+}
+.term-wr-px.up { color: var(--up); transition: none; }
+.term-wr-px.down { color: var(--down); transition: none; }
+/* 涨跌除了颜色再给一个形状：红绿色弱分不出这一跳往哪走。平盘时三角仍占位
+   （visibility: hidden），数字不会随涨跌左右跳。content 写两遍：第二条带空的替代
+   文本，读屏不念「黑色上三角」；旧内核不认这个语法会丢掉第二条、留下第一条。
+   Direction gets a shape as well as a colour (red/green colour blindness). The glyph
+   keeps its slot when flat (visibility: hidden) so the number never shifts. content is
+   declared twice: the second form carries empty alt text so screen readers skip the
+   triangle; older engines drop it and keep the first. */
+.term-wr-px::before {
+  content: "▲";
+  content: "▲" / "";
+  display: inline-block;
+  margin-right: 4px;
+  font-size: 8px;
+  vertical-align: 1px;
+  visibility: hidden;
+}
+.term-wr-px.up::before {
+  visibility: visible;
+  color: var(--up);
+}
+.term-wr-px.down::before {
+  content: "▼";
+  content: "▼" / "";
+  visibility: visible;
+  color: var(--down);
+}
+/* 行情断开（WebSocket 断线）：自选价格退到 --text-3，涨跌色一并去掉，跳动方向已经没有意义；
+   列表上方一行说明，颜色与下单弹窗 / 下单票里的断线黄条一致（--mid）。
+   Quotes down (WebSocket lost): watchlist prices fall back to --text-3 and drop the tick colour,
+   which no longer means anything; a line above the list says so, in the strip's --mid. */
+.term-col-inner.quotes-down .term-wr-px { color: var(--text-3); }
+/* 断线时涨跌三角也收起（仍占位，数字不动），理由同上：方向已经没有意义。
+   The direction triangle hides too while quotes are down (slot kept), for the same reason. */
+.term-col-inner.quotes-down .term-wr-px::before { visibility: hidden; }
+/* 价格下面一行日内涨跌幅（对前一交易日收盘，红绿由行内 style 给）/ the day change % under the price (vs the previous close, colour inline) */
+.term-wr-pxw { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; }
+.term-wr-chg { font: 500 11px/1 var(--font-mono); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.term-col-inner.quotes-down .term-wr-chg { opacity: 0.55; }
+.term-wl-down { margin: 0; padding: 8px 12px; font-size: 12px; line-height: 1.5; color: var(--mid); }
+
+/* ── 报价条 / quote strip ── */
+/* SymbolLogo 自带圆底，不要再铺字母徽章的底色 / SymbolLogo draws its own disc */
+.term-wr svg.sym-ava { display: block; border-radius: 0; background: none; }
+/* 大手 + 点位：外汇报价的写法，点位（倒数第 2、3 位）放大，最后一位上标。
+   Big figure + pips: FX convention, pips enlarged and the last digit superscript. */
+/* 标签是文字（余额、卖价、止损……），走正文无衬线栈；只有会跳动的数字留在等宽栈。
+   Labels are words, so they use the body sans stack; only changing numbers stay mono. */
+/* 右端状态：实时 / 延迟。绿点只在真的有实时喂价时出现。
+   Right end: live / stale. The green dot appears only while the feed is live. */
+/* 行情断开：大价格与 BID / ASK 退到 --text-3；右端状态改写「行情已断开」，点和字用 --mid，点不呼吸。
+   Quotes down: headline and BID / ASK fall back to --text-3; the status reads "quotes disconnected"
+   in --mid with a still dot. */
+
+/* ── 图表区：左竖轨 + 工具条 + 画布 / chart area ── */
+.term-cv {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  /* 52px：经典版也用专业版那条画线栏（ProDrawRail）/ 52px: classic uses the pro draw bar too */
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-rows: 40px minmax(0, 1fr);
+}
+.term-rail {
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+.term-rail hr {
+  width: 18px;
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.term-tool-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--r-tile);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .term-tool-btn:hover:not(:disabled) { color: var(--text); background: var(--surface); }
+}
+.term-tool-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.term-tool-btn.on { color: var(--text-strong); background: var(--purple); }
+.term-tool-btn.warn.on { color: var(--bg); background: var(--warn); }
+.term-color-dot {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  margin: 4px 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.term-color-dot.on { box-shadow: 0 0 0 2px #fff; transform: scale(1.15); }
+.term-toolbar-divider { width: 1px; height: 18px; flex-shrink: 0; background: var(--line); }
+/* 手机报价条第二行的画线横条：单行不换行，左右滑动；按钮放大一档好点按。
+   Mobile draw bar in the quote strip's second row: one line, swiped sideways; larger buttons for thumbs. */
+.term-tools-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+.term-tools-strip .term-tool-btn { width: 32px; height: 32px; }
+.term-tools-strip .term-color-dot { width: 15px; height: 15px; margin: 0 4px; }
+.term-tools-strip .term-toolbar-divider { margin: 0 4px; }
+.term-tools-strip::after { content: ""; flex: 0 0 12px; }
+/* 右侧还有工具时（utils/useOverflowHint 打上 data-more）右缘渐隐，提示能往左滑；滑到头
+   不渐隐。与 .seg-tabs（competitions.css）同一做法。
+   While tools sit off to the right (data-more from utils/useOverflowHint) the right edge
+   fades as a swipe cue; nothing fades at the end. Same as .seg-tabs (competitions.css). */
+.term-tools-strip[data-more] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+/* 手机端右侧按钮钉住（见下方媒体查询），不渐隐 / phones pin the right-hand buttons (media query below), no fade */
+.term-tf {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.term-tf button {
+  height: 24px;
+  min-width: 34px;
+  padding: 0 9px;
+  border: 0;
+  /* 同心：轨道 10 − 内边距 3 = 7（轨道无边框）。/ Concentric: 10 − 3 = 7 (no track border). */
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-3);
+  font: 500 12px var(--font-mono);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .term-tf button:hover { color: var(--text); }
+}
+.term-tf button.on { background: var(--purple); color: var(--text-strong); }
+.term-tf button:active { transform: scale(0.96); }
+/* 手机「持仓」入口：紫底实色，一眼认出。/ Mobile positions entry: solid violet. */
+
+/* 图表容器：无边框无圆角，K 线自带底色。/ Chart container: seamless. */
+.term-chart {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+/* 图表容器可聚焦（见 ChartsPage 里 tabIndex 的说明）。全局 [tabindex]:focus-visible 的环
+   往外偏 2px，会压到上面的工具条和下面的停靠栏上；这里贴着边画（偏移 0）。鼠标点图表
+   不会出环（:focus-visible 只对键盘聚焦生效）。
+   The chart container is focusable (see the tabIndex note in ChartsPage). The global
+   [tabindex]:focus-visible ring sits 2px outside, over the toolbar above and the dock
+   below; here it hugs the edge (offset 0). A mouse click shows no ring (:focus-visible
+   matches keyboard focus only). */
+.term-chart:focus-visible { outline-offset: 0; }
+.term-chart-empty {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-size: 13px;
+  color: var(--text-3);
+}
+/* K 线收线倒计时：贴在价格轴最新价标签下面，宽度 = 价格轴宽（由 BarCountdown 写入）。
+   Bar-close countdown under the last-price label; width = price-scale width (set by BarCountdown). */
+.term-countdown {
+  position: absolute;
+  /* 纵向位置由 BarCountdown 写 transform: translateY（只合成、不重排），这里钉在顶边作原点。
+     BarCountdown sets the vertical position as transform: translateY (composite only, no layout); top: 0 is the origin. */
+  top: 0;
+  right: 0;
+  z-index: 5;
+  pointer-events: none;
+  padding: 1px 0 4px;
+  font: 600 12px/14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text-strong);
+  opacity: 0.85;
+}
+/* 触屏拖动放大镜：位置由 ChartLoupe 写 transform（视口坐标），这里钉在左上角作原点。
+   Touch-drag loupe: ChartLoupe writes the position as a transform (viewport coords); top-left is the origin. */
+.chart-loupe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1200;
+  width: 116px;
+  height: 116px;
+  border-radius: 12px;
+  overflow: hidden;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.chart-loupe canvas { display: block; width: 100%; height: 100%; }
+/* 指标图例：裸等宽字，不套模糊药丸。/ Indicator legends: plain mono, no blurred pill. */
+.term-legend {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  pointer-events: none;
+  font: 500 12px var(--font-mono);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.term-legend.main { left: calc(12px + var(--lsw, 0px)); top: 10px; }

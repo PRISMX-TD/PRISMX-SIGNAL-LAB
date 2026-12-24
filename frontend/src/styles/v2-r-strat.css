@@ -1,7 +1,7 @@
 /* 2.0 restyle (12-21): strat */
 /* 历史信号回放（/simulator）与升级 PRO（/upgrade）换成 2.0：黑底、玻璃色块、紫色只给选中和主操作，绿红只表示盈亏。
-   回放页复用自定义策略回测的那套类（dsh-cs-*，见 v2-misc.css），这里只补差异。
-   Signal replay and Upgrade in 2.0. The replay page reuses the custom-strategy backtest classes (dsh-cs-*, v2-misc.css);
+   回放页复用自定义策略回测的那套类（dsh-cs-*，见 v2-strategies.css），这里只补差异。
+   Signal replay and Upgrade in 2.0. The replay page reuses the custom-strategy backtest classes (dsh-cs-*, v2-strategies.css);
    only the differences live here. Motion is skipped under html.lq-calm. */
 
 /* ───────── 公用 / shared ───────── */

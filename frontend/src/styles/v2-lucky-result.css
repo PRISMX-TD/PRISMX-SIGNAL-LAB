@@ -1,0 +1,55 @@
+/* ───────── 抽奖结果弹窗（样稿 arena-luck-v.css 的 .lz-rv）：面板玻璃归引擎，这里只排内容 ─────────
+   the spin result dialog (sample .lz-rv): the engine owns the glass panel; this lays out the content */
+.dsh-gpop-host.dsh-lz-rvh { position: relative; color: #f5f5f7; --ink-2: rgba(255, 255, 255, 0.66); --ink-3: rgba(255, 255, 255, 0.46); }
+.dsh-lz-rv { position: relative; padding: 30px 26px 24px; text-align: center; }
+.dsh-lz-rv-art { position: relative; z-index: 1; display: grid; place-items: center; min-height: 170px; perspective: 900px; }
+.dsh-lz-rv-k { margin: 20px 0 0; font-size: 12.5px; letter-spacing: 0.16em; color: var(--ink-3); }
+.dsh-lz-rv.is-win .dsh-lz-rv-k { color: var(--violet-hi); }
+.dsh-lz-rv h2 { margin: 8px 0 0; font-size: 28px; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.dsh-lz-rv-s { margin: 8px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }
+.dsh-lz-rv-d { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); }
+.dsh-lz-rv-d.dsh-is-down { color: var(--down); }
+.dsh-lz-rv-b { display: grid; gap: 10px; margin-top: 24px; }
+.dsh-lz-rv-b .dsh-btn.dsh-primary, .dsh-lz-rv-2 { height: 48px; margin: 0; }
+.dsh-lz-rv-2 { display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 0 22px; border-radius: 999px; font-size: 15px; font-weight: 500; color: #fff; background: rgba(255, 255, 255, 0.11); transition: transform 0.18s var(--ease-out), background 0.15s; }
+@media (hover: hover) { .dsh-lz-rv-2:hover { background: rgba(255, 255, 255, 0.17); } }
+.dsh-lz-rv-2:active { transform: scale(0.975); }
+.dsh-lz-rv-n { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.dsh-lz-rv-f.dsh-lz-form { margin-top: 20px; padding: 0; text-align: left; }
+/* 会员卡：黑色拉丝金属，边上一圈品牌紫，翻着进来，一道光扫过去 / membership card: black brushed metal, flips in, a sheen sweeps */
+.dsh-lz-card { position: relative; width: 252px; height: 158px; overflow: hidden; border-radius: 16px; text-align: left; background: linear-gradient(152deg, #262236 0%, #131217 46%, #09090c 100%); box-shadow: 0 26px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 54px rgba(90, 34, 238, 0.28); animation: dsh-lz-card 0.95s var(--ease-out) both; }
+.dsh-lz-card::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, rgba(255, 255, 255, 0) 1px 3px); }
+.dsh-lz-card::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, rgba(146, 132, 255, 0), #9284ff 30%, #c9c0ff 60%, rgba(146, 132, 255, 0)); }
+@keyframes dsh-lz-card { from { opacity: 0; transform: rotateY(-72deg) translateY(18px) scale(0.86); } }
+.dsh-lz-card-sh { position: absolute; top: -20%; bottom: -20%; left: 0; right: 0; background: linear-gradient(105deg, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0.17) 46%, rgba(255, 255, 255, 0) 60%); transform: translateX(-130%); animation: dsh-lz-sh 1.7s 0.55s ease-in-out both; }
+@keyframes dsh-lz-sh { to { transform: translateX(130%); } }
+.dsh-lz-card-m { position: absolute; left: 18px; top: 17px; font-size: 9.5px; letter-spacing: 0.26em; color: var(--ink-3); }
+.dsh-lz-card-pro { position: absolute; right: 18px; top: 12px; font-size: 21px; font-weight: 600; letter-spacing: 0.1em; color: transparent; background: linear-gradient(180deg, #fff 25%, #9a9aa6); -webkit-background-clip: text; background-clip: text; }
+.dsh-lz-card-d { position: absolute; left: 16px; bottom: 14px; display: flex; align-items: baseline; gap: 6px; }
+.dsh-lz-card-d b { font-size: 60px; line-height: 0.9; font-weight: 400; font-stretch: 125%; letter-spacing: -0.05em; color: transparent; background: linear-gradient(105deg, #6a6a74 0%, #d6d6de 20%, #fff 30%, #8a8a94 42%, #e9e9ee 70%, #77777f 100%); -webkit-background-clip: text; background-clip: text; padding-right: 0.06em; }
+.dsh-lz-card-d small { font-size: 15px; color: var(--ink-2); }
+.dsh-lz-card-x { position: absolute; right: 18px; bottom: 17px; font-size: 9.5px; letter-spacing: 0.24em; color: var(--violet-hi); }
+.dsh-lz-rv-gift { animation: dsh-lz-gift 0.8s var(--ease-out) both; }
+.dsh-lz-rv-gift .dsh-lz-a { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 26px 60px rgba(0, 0, 0, 0.55); }
+@keyframes dsh-lz-gift { from { opacity: 0; transform: translateY(24px) scale(0.8); } 60% { transform: translateY(-4px) scale(1.02); } }
+/* 再来一次：那张券从上面落回来（票面是产品的 TicketWallet，只去掉外框）/ retry: the refunded ticket drops back in */
+.dsh-lz-rv-tk { width: 100%; max-width: 320px; margin: 0 auto; text-align: left; animation: dsh-lz-back 0.85s var(--ease-out) both; }
+.dsh-lz-rv-tk .lk-panel { padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dsh-lz-rv-tk .lk-panel-head { display: none; }
+@keyframes dsh-lz-back { from { opacity: 0; transform: translateY(-54px) rotate(-5deg); } }
+/* 没中：只写停在哪一格 / miss: just the slot it stopped on */
+.dsh-lz-chip { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; height: 46px; padding: 0 20px; border-radius: 999px; background: rgba(255, 255, 255, 0.045); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); font-size: 15px; color: var(--ink); animation: dsh-lz-gift 0.6s var(--ease-out) both; }
+.dsh-lz-chip i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.dsh-lz-chip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.dsh-lz-chip.is-sold b { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.4); }
+.dsh-lz-chip em { font-style: normal; font-size: 12px; color: var(--ink-3); }
+/* 彩纸：金、银、紫三种细条 / confetti */
+.dsh-lz-cf { position: absolute; left: 0; right: 0; top: 0; height: 0; z-index: 3; pointer-events: none; }
+.dsh-lz-bit { position: absolute; left: 50%; top: 110px; border-radius: 1px; opacity: 0; animation: dsh-lz-bit 2s cubic-bezier(0.15, 0.6, 0.3, 1) both; }
+@keyframes dsh-lz-bit { 0% { opacity: 1; transform: translate(0, 0) scale(0.3); } 40% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(calc(var(--r) * 0.5)); } 100% { opacity: 0; transform: translate(calc(var(--x) * 1.08), calc(var(--y) + 170px)) rotate(var(--r)); } }
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-lz-card, html.lq-calm .dsh-lz-card-sh, html.lq-calm .dsh-lz-rv-gift, html.lq-calm .dsh-lz-rv-tk, html.lq-calm .dsh-lz-chip { animation: none; } html.lq-calm .dsh-lz-cf { display: none; } 
+
+/* 公开比赛页的主按钮、手机底部报名条：引擎接管后玻璃归引擎画（样稿 data-lq="pill" 紫色 / data-lq="bar"），自己那层假玻璃让掉
+   public page main button and phone join bar: once the engine mounts (sample violet pill / bar), drop the CSS stand-in glass */
+.dsh-pc-go.lq, .dsh-pc-go.lq:hover { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--lq-shadow); }
+.dsh-pc-fx.lq { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), var(--lq-shadow); }

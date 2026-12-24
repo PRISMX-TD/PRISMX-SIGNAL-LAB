@@ -98,18 +98,29 @@
 /*! css-split charts */
 @import './v2-charts.css';
 /*! css-split trade */
-@import './v2-trade.css';
+@import './v2-trade.css';   /* 交易页：持仓、历史、日志、智能风控 */
+@import './v2-trade-report.css';   /* 交易报告：交易人格 + 月报 */
+@import './v2-trade-extra.css';   /* 交易页后加的几块：日期范围、部分平仓、K 线收起 */
 /*! css-split arena-a */
 @import './v2-arena-a.css';  /* 竞技场：等级勋章、排行榜 */
 /*! css-split arena-b */
-@import './v2-arena-b.css';  /* 竞技场：交易比赛、幸运轮盘、比赛公开页 */
+@import './v2-competitions.css';   /* 竞技场：交易比赛 */
+@import './v2-lucky.css';   /* 竞技场：幸运轮盘、我的奖品 */
+@import './v2-public-comp.css';   /* 比赛公开页 */
+@import './v2-lucky-result.css';   /* 抽奖结果弹窗 */
 /*! css-split info */
 @import './v2-info.css';     /* 财经日历、基本面分析、公告 */
 /*! css-split account */
-@import './v2-account2.css'; /* 账户、连接 MT5、下载 App、客服 */
+@import './v2-account2.css';   /* 账户 */
+@import './v2-connect.css';   /* 连接 MT5 */
+@import './v2-download.css';   /* 下载 App */
+@import './v2-support.css';   /* 客服工单 */
 /*! css-split core */
 /*! css-split misc */
-@import './v2-misc.css';     /* 自定义策略、登录注册、首页、条款 */
+@import './v2-strategies.css';   /* 自定义策略 */
+@import './v2-auth.css';   /* 登录注册 */
+@import './v2-public.css';   /* 首页、公开页外壳、条款、常见问题 */
+@import './v2-guest.css';   /* 游客预览 */
 @import './v2-ms.css';       /* 手动策略：标签、选择面板、策略页手动页签、交易页 */
 @import './v2-r-bits.css';
 /*! css-split restyle */

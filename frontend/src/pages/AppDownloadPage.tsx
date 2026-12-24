@@ -1,4 +1,4 @@
-// 下载 App 页（2.0，样稿 03 页面样稿/下载App.html，样式在 styles/v2-account2.css）。
+// 下载 App 页（2.0，样稿 03 页面样稿/下载App.html，样式在 styles/v2-download.css）。
 // 右边一台手机，点哪一步，屏幕就演哪一步。按打开的地方给不同的第一眼：电脑上先给二维码，安卓手机上
 // 先给按钮，iPhone 默认切到「iPhone」教怎么加到主屏幕（没有 iPhone 版 App），微信里先说怎么跳出去，
 // App 里（安装包带原生 SignalUpdate 插件，1.0.5 起）变成「下载并安装」，进度走在按钮里。

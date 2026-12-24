@@ -1,0 +1,389 @@
+/* 链接卡和票根 / link cards and the stub */
+/* ── 链接卡 / link cards ──
+   一张票：上半是推荐码、复制与四个数，下半隔一道齿孔（两侧半圆缺口 + 虚线）是开户链接。
+   多条链接时两列；只有一条时整行宽，桌面上左栏推荐码、右栏 2×2 数字格，票根也分左右。
+   A ticket: code, copy buttons and figures on top; past a perforation (half-round notches
+   and a dashed rule) the open-account stub. Two columns with several links; a single link
+   runs full width and splits into code left / 2×2 figures right on desktop. */
+.agt-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-gap: 16px;
+}
+@media (min-width: 768px) {
+  .agt-links.is-multi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* 竖排 flex：两栏时同一行的卡被拉成一样高，票根（flex:1）一直铺到卡底，不留一截浅色。
+   A column flex: in two columns the row stretches both cards, and the stub (flex:1) fills
+   down to the card bottom instead of leaving a band of lighter surface. */
+.agt-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(70% 90% at 100% 0%, rgb(var(--purple-rgb) / 0.12), rgb(var(--purple-rgb) / 0) 60%),
+    var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow var(--dur-base) var(--ease-out);
+  animation: agt-rise var(--dur-base) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.agt-link.is-pickable {
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .agt-link.is-pickable:hover {
+    box-shadow: inset 0 0 0 1px var(--line-hi);
+  }
+}
+.agt-link.is-active,
+.agt-link.is-active:hover {
+  box-shadow: inset 0 0 0 1px rgb(var(--purple-hi-rgb) / 0.55);
+}
+/* 选中的那张左上角一道短的紫色油墨，和页签的底条同一种笔触。
+   The selected card gets a short violet ink stroke top-left, same stroke as the tab bar. */
+.agt-link.is-active::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  left: 0;
+  width: 3px;
+  height: 22px;
+  border-radius: 0 3px 3px 0;
+  background: var(--purple-hi);
+}
+.agt-link-body {
+  flex: 0 0 auto;
+  padding: 22px 22px 20px;
+}
+.agt-link-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.agt-link-label {
+  min-width: 0;
+  margin-right: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-strong);
+}
+.agt-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--r-tile);
+  font-size: 12px;
+  color: var(--text-3);
+  background: rgba(255, 255, 255, 0.05);
+}
+.agt-chip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.8;
+}
+.agt-chip.is-on {
+  color: var(--up);
+  background: var(--up-bg);
+}
+.agt-link-code {
+  margin-top: 18px;
+}
+.agt-link-code-label {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+}
+.agt-link-code-value {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text-strong);
+}
+.agt-link.is-active .agt-link-code-value {
+  color: var(--purple-hi);
+}
+.agt-link-url {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.agt-link-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-gap: 8px;
+  margin-top: 18px;
+}
+.agt-link-actions.has-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* 两个按钮等宽分格，文字长（「复制失败，请手动选择」、泰文）时在按钮里折行，不撑出格子。
+   图标与文字的间距用外边距（.btn 的 flex gap 在 Chrome 70 上不生效）。
+   Equal cells; long labels (copy failed, Thai) wrap inside the button instead of spilling
+   out. The icon gap is a margin: .btn's flex gap does nothing on Chrome 70. */
+.agt-link-actions .btn {
+  min-width: 0;
+  height: auto;
+  min-height: 42px;
+  padding: 6px 12px;
+  gap: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
+}
+.agt-link-actions .btn svg {
+  margin-right: 7px;
+}
+.agt-link-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.agt-link-stats > div {
+  min-width: 0;
+  padding: 0 12px 12px 0;
+}
+.agt-link-stats dt {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.agt-link-stats dd {
+  margin: 4px 0 0;
+  font-size: 20px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--text);
+}
+@media (min-width: 480px) {
+  .agt-link-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .agt-link-stats > div + div {
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+  }
+}
+/* 票根：卡是 overflow:hidden，两枚页面底色的圆只露出里面那半，就是齿孔两头的缺口。
+   The stub: the card clips overflow, so two page-coloured discs show only their inner
+   halves — the notches at both ends of the perforation. */
+.agt-link-stub {
+  position: relative;
+  flex: 1 0 auto;
+  padding: 18px 22px 20px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.14);
+}
+.agt-link-stub::before,
+.agt-link-stub::after {
+  content: '';
+  position: absolute;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.agt-link-stub::before {
+  left: -9px;
+}
+.agt-link-stub::after {
+  right: -9px;
+}
+@media (min-width: 1024px) {
+  .agt-links.is-single .agt-link-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-column-gap: 48px;
+    padding: 30px 32px 28px;
+  }
+  .agt-links.is-single .agt-link-code-value {
+    font-size: 42px;
+  }
+  .agt-links.is-single .agt-link-actions {
+    margin-top: 26px;
+  }
+  .agt-links.is-single .agt-link-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-gap: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border-top: 0;
+    border-radius: var(--r-panel);
+    background: var(--line);
+  }
+  .agt-links.is-single .agt-link-stats > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 18px 20px;
+    border-left: 0;
+    background: #17171d;
+  }
+  .agt-links.is-single .agt-link-stats dd {
+    margin-top: 12px;
+    font-size: 34px;
+  }
+  .agt-links.is-single .agt-link-stub {
+    padding: 22px 32px 26px;
+  }
+}
+
+/* 开户链接（票根里）：说明在左、输入在右；窄的时候上下叠。
+   The open-account link on the stub: explanation left, input right; stacked when narrow. */
+.agt-open-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.agt-open-current {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text);
+  word-break: break-all;
+}
+.agt-open-current.is-unset {
+  color: var(--text-3);
+}
+.agt-open-explain {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+.agt-open-edit {
+  margin-top: 14px;
+}
+.agt-open-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-gap: 8px;
+}
+.agt-open-form.has-clear {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.agt-open-form .input {
+  height: 40px;
+  font-size: 13px;
+}
+.agt-open-form .btn {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+.agt-open-msg {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.agt-open-msg.is-ok {
+  color: var(--up);
+}
+.agt-open-msg.is-err {
+  color: var(--down);
+}
+@media (min-width: 1024px) {
+  .agt-links.is-single .agt-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-column-gap: 48px;
+    align-items: center;
+  }
+  .agt-links.is-single .agt-open-edit {
+    margin-top: 0;
+  }
+}
+
+/* 「数据口径说明」折叠框。/ The "how these are counted" fold. */
+.agt-fine {
+  margin-top: 16px;
+  border-radius: var(--r-panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.agt-fine > summary {
+  display: flex;
+  align-items: center;
+  padding: 13px 16px;
+  border-radius: var(--r-panel);
+  font-size: 12px;
+  color: var(--text-3);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.agt-fine > summary::-webkit-details-marker {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .agt-fine > summary:hover {
+    color: var(--text-2);
+  }
+}
+.agt-fine > summary > svg {
+  margin-right: 8px;
+  color: var(--purple-hi);
+}
+.agt-fine-chev {
+  display: inline-flex;
+  margin-left: auto;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.agt-fine[open] .agt-fine-chev {
+  transform: rotate(180deg);
+}
+.agt-fine ul {
+  margin: 0;
+  padding: 0 16px 16px 39px;
+  list-style: none;
+}
+.agt-fine li {
+  position: relative;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-3);
+}
+.agt-fine li + li {
+  margin-top: 6px;
+}
+.agt-fine li::before {
+  content: '';
+  position: absolute;
+  top: 0.75em;
+  left: -15px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(var(--purple-hi-rgb) / 0.6);
+}

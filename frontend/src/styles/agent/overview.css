@@ -1,0 +1,88 @@
+/* 看板 / overview */
+/* ── 看板 / overview ──
+   时间范围的胶囊沿用管理看板的组件，这里只换皮：选中的那颗是紫色油墨。
+   The range pills are the admin dashboard's component; only the skin changes here, with the
+   selected pill in violet ink.
+   发丝线格：容器底色是线色，格子之间 1px 缝，就是分隔线。
+   Hairline grid: the container is the line colour and a 1px gap is the divider. */
+.agt-range [role='group'] {
+  margin-bottom: 0;
+}
+.agt-range [role='group'] > button {
+  padding: 6px 12px;
+  border-radius: var(--r-tile);
+  font-size: 12px;
+  color: var(--text-3);
+  background: transparent;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .agt-range [role='group'] > button:hover {
+    color: var(--text-2);
+  }
+}
+/* 上面说的「紫色油墨」就是实色：24% 半透明底加淡紫描边不是油墨（见 tokens.css「选中态分三种」）。
+   "Violet ink" above means a solid fill; a 24% wash with a faint ring is not ink. */
+.agt-range [role='group'] > button[aria-pressed='true'] {
+  color: var(--text-strong);
+  background: var(--purple);
+  box-shadow: none;
+}
+.agt-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: 1px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--line);
+}
+@media (min-width: 640px) {
+  .agt-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .agt-kpis {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.agt-kpi {
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--surface);
+}
+/* 2 列时第 5 格独占一行。/ The fifth cell spans the row in the two-column layout. */
+@media (max-width: 639px) {
+  .agt-kpi:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .agt-kpi:last-child:nth-child(5) {
+    grid-column: span 2;
+  }
+}
+.agt-kpi-label {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.agt-kpi-value {
+  margin-top: 6px;
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 500;
+}
+.agt-chart {
+  padding: 20px 22px 18px;
+}
+.agt-chart h3 {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-strong);
+}
+.agt-chart > p {
+  margin: 4px 0 14px;
+  font-size: 12px;
+  color: var(--text-3);
+}

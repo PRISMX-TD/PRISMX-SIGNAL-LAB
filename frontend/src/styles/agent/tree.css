@@ -1,0 +1,541 @@
+/* 团队树和动效 / team tree and motion */
+/* ── 团队树 / team tree ──
+   每个推荐官一张节点卡，卡之间画树线：竖线从上级头像正下方落下，经过每个下级时伸出一道
+   横线接到他的头像；最后一个下级处竖线圆角拐进去收尾。线的位置都按头像中心算：
+   手机头像 32px、卡内边距 14px → 中心在 (30, 30)；宽屏头像 40px、内边距 18/20px → (40, 38)。
+   第 3、4 层（.is-deep）改成窄台阶：每层只缩 24px，竖线贴着上级卡的左边落下——层级徽标只有
+   一级推荐官看得到，别人全靠缩进分辨谁在谁下面，所以不能缩成 0；第 5 层起（.is-flat，只有
+   管理员调高层级上限才会出现）才不再缩进，免得卡被挤没。
+   One node card per ambassador, joined by tree lines: a rail drops from under the parent's
+   avatar, a tick branches into each child's avatar, and the last child gets a rounded
+   elbow. Positions follow the avatar centre: (30, 30) on phones (32px avatar, 14px
+   padding), (40, 38) wider up (40px avatar, 18/20px padding). Depths 3–4 (.is-deep) take a
+   narrow 24px step with the rail near the parent card's edge — only top-level ambassadors get
+   level badges, so everyone else reads the hierarchy from the indent alone. Indenting stops
+   at depth 5 (.is-flat, reachable only when an admin raises the depth cap) so cards keep a
+   usable width. */
+.agt-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agt-tree-item + .agt-tree-item {
+  margin-top: 10px;
+}
+.agt-tree.is-sub {
+  position: relative;
+  margin-top: 10px;
+  margin-left: 30px;
+  padding-left: 14px;
+}
+.agt-tree.is-sub > .agt-tree-item {
+  position: relative;
+}
+.agt-tree.is-sub > .agt-tree-item::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  bottom: 0;
+  left: -14px;
+  width: 1px;
+  background: var(--line-hi);
+}
+.agt-tree.is-sub > .agt-tree-item::after {
+  content: '';
+  position: absolute;
+  top: 30px;
+  left: -14px;
+  width: 10px;
+  height: 1px;
+  background: var(--line-hi);
+}
+.agt-tree.is-sub > .agt-tree-item:last-child::before {
+  bottom: auto;
+  width: 10px;
+  height: 41px;
+  border-bottom-left-radius: 10px;
+  border-left: 1px solid var(--line-hi);
+  border-bottom: 1px solid var(--line-hi);
+  background: none;
+}
+.agt-tree.is-sub > .agt-tree-item:last-child::after {
+  display: none;
+}
+@media (min-width: 640px) {
+  .agt-tree.is-sub {
+    margin-left: 40px;
+    padding-left: 20px;
+  }
+  .agt-tree.is-sub > .agt-tree-item::before,
+  .agt-tree.is-sub > .agt-tree-item::after {
+    left: -20px;
+  }
+  .agt-tree.is-sub > .agt-tree-item::after {
+    top: 38px;
+    width: 16px;
+  }
+  .agt-tree.is-sub > .agt-tree-item:last-child::before {
+    width: 16px;
+    height: 49px;
+    border-bottom-left-radius: 12px;
+  }
+}
+/* 放在宽屏规则之后，各种屏宽都压得过 .is-sub。/ After the wide rules so they beat .is-sub at every width. */
+.agt-tree.is-deep {
+  margin-left: 12px;
+  padding-left: 12px;
+}
+.agt-tree.is-deep > .agt-tree-item::before,
+.agt-tree.is-deep > .agt-tree-item::after {
+  left: -12px;
+}
+.agt-tree.is-deep > .agt-tree-item::after {
+  width: 8px;
+}
+.agt-tree.is-deep > .agt-tree-item:last-child::before {
+  width: 8px;
+  border-bottom-left-radius: 8px;
+}
+.agt-tree.is-flat {
+  margin-left: 0;
+  padding-left: 0;
+}
+.agt-tree.is-flat > .agt-tree-item::before,
+.agt-tree.is-flat > .agt-tree-item::after {
+  display: none;
+}
+.agt-tree-empty {
+  margin-top: 10px;
+  padding: 18px 20px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.agt-node {
+  position: relative;
+  padding: 14px;
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  animation: agt-rise var(--dur-base) var(--ease-out) backwards;
+}
+.agt-node.is-self {
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgb(var(--purple-rgb) / 0.16), rgb(var(--purple-rgb) / 0) 55%),
+    var(--surface);
+  box-shadow: inset 0 0 0 1px rgb(var(--purple-hi-rgb) / 0.24);
+}
+/* 手机：头像 + 名字一行，下面四个数，再下面操作。
+   Phones: avatar and name, then the four figures, then the actions. */
+.agt-node-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-areas: 'av who' 'stats stats' 'act act';
+  grid-column-gap: 12px;
+}
+.agt-node-row > .agt-avatar {
+  grid-area: av;
+  align-self: start;
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+/* 自己的头像套一圈全息箔，与凭证卡上的封印同一组色。
+   Your own avatar wears a holographic foil ring, the same foil as the card seal; the
+   child selector keeps it off the client avatars listed inside your card. */
+.agt-node.is-self > .agt-node-row > .agt-avatar {
+  color: var(--text-strong);
+  background:
+    linear-gradient(#1d1b26, #1d1b26) padding-box,
+    conic-gradient(#7a63f0, #b7a6ff, #e6deff, #9fd0f2, #7c5cf6, #c99cf6, #f2dcfb, #a48fff, #7a63f0) border-box;
+  border: 2px solid transparent;
+  box-shadow: none;
+}
+.agt-node-who {
+  grid-area: who;
+  align-self: center;
+  min-width: 0;
+}
+.agt-node-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text);
+}
+.agt-node-name-text {
+  min-width: 0;
+  max-width: 100%;
+  margin-right: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agt-node-name .agt-tag + .agt-tag {
+  margin-left: 6px;
+}
+/* 先按空格折行，放不下的长邮箱才硬断（break-all 会把日期也拆成「24/ 10/2026」）。
+   Wrap at spaces first and hard-break only an over-long address (break-all also split dates). */
+.agt-node-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3);
+  overflow-wrap: break-word;
+}
+.agt-node-stats {
+  display: grid;
+  grid-area: stats;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.agt-node-stats > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0 8px;
+}
+.agt-node-stats > div:first-child {
+  padding-left: 0;
+}
+.agt-node-stats > div + div {
+  border-left: 1px solid var(--line);
+}
+.agt-node-stats dt {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-3);
+}
+.agt-node-stats dd {
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 1.15;
+  font-weight: 600;
+  color: var(--text);
+}
+.agt-node-actions {
+  display: grid;
+  grid-area: act;
+  grid-template-columns: minmax(0, 1fr);
+  grid-gap: 8px;
+  margin-top: 12px;
+}
+.agt-node-actions.has-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.agt-node-actions .btn {
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+  gap: 0;
+  font-size: 13px;
+}
+.agt-node-actions .btn svg {
+  margin-left: 6px;
+}
+.agt-node-actions .btn.is-danger {
+  color: var(--down);
+}
+@media (hover: hover) and (pointer: fine) {
+  .agt-node-actions .btn.is-danger:hover:not(:disabled) {
+    color: var(--down);
+    background: var(--down-bg);
+    border-color: rgb(var(--down-rgb) / 0.35);
+  }
+}
+.agt-node-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  text-align: left;
+  color: var(--text-3);
+  background: none;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .agt-node-toggle:hover {
+    color: var(--text-2);
+  }
+}
+.agt-node-toggle > svg {
+  margin-left: auto;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.agt-node-toggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+/* 手机上四个数排成 2×2：一行四个时深层卡里每格只剩 40 来像素，四位数就压到隔壁。
+   Phones show the figures 2×2: four across leaves deep cards about 40px a cell, and a
+   four-digit count runs into its neighbour. */
+@media (max-width: 639px) {
+  .agt-node-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-row-gap: 10px;
+  }
+  .agt-node-stats > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+/* 竖排的操作格（768 以下）里按钮文字可以折行，长译文（「Remove ambassador」）不会撑出按钮。
+   In the stacked action cells (below 768) labels may wrap, so long translations stay
+   inside their button. */
+@media (max-width: 767px) {
+  .agt-node-actions .btn {
+    height: auto;
+    min-height: 36px;
+    padding: 6px 10px;
+    line-height: 1.3;
+    white-space: normal;
+    text-align: center;
+  }
+}
+/* 640 起头像放大、卡内边距加宽（树线位置跟着变），排法仍是竖排；768 起操作挪到名字右边。
+   From 640 the avatar and padding grow (the tree lines follow) but the card stays stacked;
+   from 768 the actions move up beside the name. */
+@media (min-width: 640px) {
+  .agt-node {
+    padding: 18px 20px;
+  }
+  .agt-node-row {
+    grid-template-columns: 40px minmax(0, 1fr);
+    grid-column-gap: 14px;
+  }
+  .agt-node-row > .agt-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+  /* 卡内的展开条与客户列表对齐名字那一栏。/ The toggle and clients align with the name column. */
+  .agt-node-toggle {
+    width: calc(100% - 54px);
+    margin-left: 54px;
+  }
+  .agt-clients,
+  .agt-clients-more,
+  .agt-clients-note {
+    margin-left: 54px;
+  }
+}
+@media (min-width: 768px) {
+  .agt-node-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: 'av who act' '. stats stats';
+  }
+  .agt-node-actions {
+    display: flex;
+    align-self: start;
+    justify-content: flex-end;
+    margin-top: 2px;
+  }
+  .agt-node-actions .btn + .btn {
+    margin-left: 8px;
+  }
+  .agt-node-stats {
+    max-width: 520px;
+    margin-top: 12px;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+.agt-node-spacer {
+  display: none;
+}
+/* 1280 起一行排完：头像、名字、四个数、操作。卡的右边缘本来就是齐的，各张卡操作栏一样宽
+   （自己那张靠 .agt-node-spacer 补齐），数字列就对得齐。这一行定宽的部分约 750px，
+   再早切过来，深层卡的名字栏就被挤成 0。
+   From 1280 everything fits one row: avatar, name, figures, actions. Card right edges
+   already align, so equal-width actions (your own card padded by .agt-node-spacer) line the
+   figures up. The fixed part of this row is about 750px; switching any earlier squeezes the
+   name column of deep cards to nothing. */
+@media (min-width: 1280px) {
+  .agt-node-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto auto;
+    grid-template-areas: 'av who stats act';
+    align-items: center;
+  }
+  .agt-node-stats {
+    grid-template-columns: repeat(4, 92px);
+    max-width: none;
+    margin: 0 18px 0 0;
+  }
+  .agt-node-stats > div,
+  .agt-node-stats > div:first-child {
+    padding: 0 14px;
+    border-left: 1px solid var(--line);
+  }
+  .agt-node-actions {
+    align-self: center;
+    margin-top: 0;
+  }
+  .agt-node-spacer {
+    display: inline-flex;
+    visibility: hidden;
+  }
+}
+
+/* 卡内展开的直属客户，各种屏宽都一行一个。/ Direct clients, expanded inside the card, one per row at every width. */
+.agt-clients {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-gap: 6px;
+  /* 只设上下：左边距在宽屏上要让给对齐名字栏的 54px。/ Top and bottom only: wider up, margin-left is the 54px name-column inset. */
+  margin-top: 10px;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+}
+.agt-client {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.03);
+}
+/* 768 以下套餐与最近活跃排在名字下面，放不下就折行；间距全用外边距（Chrome 70 不认 flex gap），
+   折下去的一段从左边起，不带前一项的间隔。
+   Below 768 the plan and last-active line sits under the name and wraps when it must. All
+   spacing is margins (Chrome 70 ignores flex gap), so a wrapped piece starts flush left. */
+.agt-client-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0 0 38px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.agt-client-meta > * {
+  margin: 4px 10px 0 0;
+}
+.agt-client-seen {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.agt-client-seen > span:first-child {
+  margin-right: 6px;
+}
+.agt-client-seen .agt-seen {
+  white-space: normal;
+}
+@media (min-width: 768px) {
+  .agt-client {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .agt-client .agt-person {
+    flex: 1 1 auto;
+    margin-right: 10px;
+  }
+  .agt-client-meta {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+  .agt-client-meta > * {
+    margin: 0 0 0 10px;
+  }
+  .agt-client-meta > *:first-child {
+    margin-left: 0;
+  }
+  .agt-client-seen {
+    flex-wrap: nowrap;
+  }
+  .agt-client-seen .agt-seen {
+    white-space: nowrap;
+  }
+}
+.agt-clients-more {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--purple-hi);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .agt-clients-more:hover {
+    color: var(--purple-soft);
+  }
+}
+.agt-clients-more svg {
+  margin-left: 6px;
+}
+.agt-clients-note {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.agt-clients-note.is-err {
+  color: var(--down);
+}
+
+/* ── 动效 / motion ── */
+@keyframes agt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes agt-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) rotateX(14deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotateX(0);
+  }
+}
+@keyframes agt-sweep {
+  from {
+    transform: translateX(-120%) skewX(-12deg);
+  }
+  to {
+    transform: translateX(330%) skewX(-12deg);
+  }
+}
+@keyframes agt-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agt-hero-head,
+  .agt-card-wrap,
+  .agt-card-sheen::after,
+  .agt-stats-lead,
+  .agt-stats-row > div,
+  .agt-panel,
+  .agt-link,
+  .agt-node {
+    animation: none;
+  }
+  .agt-card-sheen::after {
+    display: none;
+  }
+  .agt-card,
+  .agt-tab,
+  .agt-tab::after,
+  .agt-tab-index,
+  .agt-fine-chev,
+  .agt-node-toggle > svg {
+    transition: none;
+  }
+}

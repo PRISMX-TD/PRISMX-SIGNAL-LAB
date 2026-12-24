@@ -1,0 +1,131 @@
+/* ───────── 起止日期 + 自己画的月历（components/tr2/DateRange，「历史」和「日志」共用，12-21）─────────
+   两颗胶囊钮；月历从钮下面长出来：玻璃底、周一开头，起止之间连成一段淡紫，选中的那天紫色实心，今天一圈细环。
+   From–to pills and the hand-drawn month calendar shared by History and Log: glass panel, Monday first,
+   a tinted band between the two dates, the picked day solid violet, today ringed. */
+.dsh-dr { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsh-dr-sep { font-size: 13px; color: var(--ink-3); }
+.dsh-dp { position: relative; display: inline-flex; min-width: 0; }
+.dsh-dp-b { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 12px; border: 0; border-radius: 999px; background: var(--tile); font: 400 13px var(--font-sans); color: var(--ink-3); white-space: nowrap; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.dsh-dp-b .dsh-i { width: 15px; height: 15px; flex: none; color: var(--ink-3); }
+.dsh-dp-b:hover { background: var(--tile-2); color: var(--ink-2); }
+.dsh-dp-b.dsh-dp-set { color: var(--ink); }
+.dsh-dp-b.dsh-dp-set .dsh-i { color: var(--violet-hi); }
+.dsh-dp-b[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--violet-hi); color: var(--ink); }
+.dsh-dp-b:focus-visible { outline: 2px solid var(--violet-hi); outline-offset: 2px; }
+.dsh-dp-pop { position: absolute; top: calc(100% + 8px); z-index: 70; width: 308px; padding: 14px 14px 10px; border-radius: 24px;
+  background: #1e1e24; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  animation: dsh-pop-in 0.26s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+.dsh-dp-left { left: 0; transform-origin: top left; }
+.dsh-dp-right { right: 0; transform-origin: top right; }
+.dsh-dp-pop:not(.dsh-on) { animation: dsh-pop-out 0.16s ease-in both; pointer-events: none; }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .dsh-dp-pop { background: rgba(38, 38, 46, 0.82); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); }
+}
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-dp-pop, html.lq-calm .dsh-dp-pop:not(.dsh-on) { animation-duration: 0.01s; } 
+.dsh-dp-h { display: flex; align-items: center; gap: 2px; padding: 0 0 8px 6px; }
+.dsh-dp-h b { flex: 1; font-size: 15px; font-weight: 600; color: var(--ink); }
+.dsh-dp-nav { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
+.dsh-dp-nav:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
+.dsh-dp-nav:disabled { opacity: 0.3; cursor: default; }
+.dsh-dp-wk, .dsh-dp-g { display: grid; grid-template-columns: repeat(7, 1fr); }
+.dsh-dp-wk span { height: 26px; line-height: 26px; text-align: center; font-size: 11px; color: var(--ink-3); }
+.dsh-dp-g { row-gap: 2px; }
+.dsh-dp-d { position: relative; display: grid; place-items: center; height: 38px; padding: 0; border: 0; background: none; font: 400 13px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); cursor: pointer; }
+.dsh-dp-d > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; transition: background 0.12s, color 0.12s; }
+.dsh-dp-d:hover:not(:disabled) > span { background: rgba(255, 255, 255, 0.09); }
+.dsh-dp-d:focus-visible { outline: none; }
+html.kb-nav .dsh-dp-d:focus-visible > span { box-shadow: 0 0 0 2px var(--violet-hi); }
+.dsh-dp-out { color: var(--ink-3); }
+.dsh-dp-in { background: rgba(146, 132, 255, 0.16); }
+.dsh-dp-lo { background: linear-gradient(to right, transparent 50%, rgba(146, 132, 255, 0.16) 50%); }
+.dsh-dp-hi { background: linear-gradient(to left, transparent 50%, rgba(146, 132, 255, 0.16) 50%); }
+.dsh-dp-td > span { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.dsh-dp-lo > span, .dsh-dp-hi > span { background: rgba(146, 132, 255, 0.34); color: #fff; }
+.dsh-dp-on > span, .dsh-dp-on:hover:not(:disabled) > span { background: var(--violet); box-shadow: none; color: #fff; font-weight: 600; }
+.dsh-dp-d:disabled { color: var(--ink-3); opacity: 0.35; cursor: default; }
+.dsh-dp-f { display: flex; justify-content: space-between; margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.dsh-dp-f button { height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: none; font: 500 13px var(--font-sans); color: var(--violet-hi); transition: background 0.15s; }
+.dsh-dp-f button:hover:not(:disabled) { background: rgba(146, 132, 255, 0.14); }
+.dsh-dp-f button:disabled { color: var(--ink-3); opacity: 0.5; cursor: default; }
+/* 「历史」的筛选放在页签那一行右边（12-21）：起止日期 · 清除日期 · 全部 / 盈利 / 亏损 · 月度成绩单 / History filters on the tab row */
+.dsh-tp-tools.dsh-is-hist { flex-wrap: wrap; justify-content: flex-end; gap: 8px 10px; }
+.dsh-hs-mb { display: contents; }
+.dsh-hs-wait { padding: 28px 4px; font-size: 13px; color: var(--ink-3); }
+@media (max-width: 760px) {
+  .dsh-dr { width: 100%; }
+  .dsh-dp { flex: 1; }
+  .dsh-dp-b { width: 100%; justify-content: center; height: 40px; }
+  .dsh-dp-pop { width: min(320px, calc(100vw - 24px)); }
+  /* 手机：（账号）· 全部 / 盈利 / 亏损 · 月度成绩单 一行，起止日期 + 清除日期 下一行 / phone: (accounts) · result · card, then dates + clear */
+  .dsh-tp-bar > .dsh-tp-tools.dsh-is-hist { display: contents; }
+  .dsh-is-hist > .dsh-sgm { order: 3; }
+  .dsh-is-hist > .dsh-hs-mb > * { order: 3; margin-left: auto; }
+  .dsh-is-hist > .dsh-dr { order: 4; flex: 1 1 0; min-width: 60%; }   /* 至少六成宽：挤不进上一行，清除日期还能跟在旁边 */
+  .dsh-is-hist > .dsh-tbtn { order: 5; height: 40px; }
+  /* 有账号按钮时：账号左、成绩单右一行，全部 / 盈利 / 亏损单独一行占满 / with an account chip: chip + card, then a full-width result row */
+  .dsh-tp-bar:has(> .dsh-tp-accts) > .dsh-tp-accts { order: 0; }
+  .dsh-tp-bar:has(> .dsh-tp-accts) .dsh-is-hist > .dsh-hs-mb > * { order: 1; }
+  .dsh-tp-bar:has(> .dsh-tp-accts) .dsh-is-hist > .dsh-sgm { flex: 1 1 100%; }
+  .dsh-tp-bar:has(> .dsh-tp-accts) .dsh-is-hist > .dsh-sgm button { flex: 1; }
+}
+
+/* ───────── 卡片上的「部分平仓」面板（12-21，照样稿 .pq；屏幕中间长出来）/ the card's partial-close panel ───────── */
+.dsh-pq-pp .v2-pp-head h2 small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.dsh-pq { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 14px; }
+.dsh-pq-l { font-size: 12px; color: var(--ink-3); }
+.dsh-pq-s { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); transition: box-shadow 0.15s; }
+.dsh-pq-s:focus-within { box-shadow: inset 0 0 0 1.5px rgba(146, 132, 255, 0.8); }
+.dsh-pq-s.dsh-is-bad { box-shadow: inset 0 0 0 1.5px var(--down); }
+.dsh-pq-s button { height: 44px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.08); font-size: 20px; line-height: 1; color: var(--ink); transition: background 0.15s; }
+.dsh-pq-s button:hover { background: rgba(255, 255, 255, 0.14); }
+.dsh-pq-s input { width: 100%; min-width: 0; height: 44px; border: 0; background: none; color: var(--ink); text-align: center; font: 500 22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.dsh-pq-s input:focus { outline: none; }
+.dsh-pq-q { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dsh-pq-q button { height: 36px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.05); font-size: 13px; color: var(--ink-2); transition: background 0.15s, color 0.15s; }
+.dsh-pq-q button:hover { background: rgba(255, 255, 255, 0.1); color: var(--ink); }
+.dsh-pq-q button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); color: var(--ink); }
+.dsh-pq-n { margin: 0; font-size: 12px; color: var(--ink-3); }
+.dsh-pq-n.dsh-is-bad { color: var(--down); }
+.dsh-pq-go { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border: 0; border-radius: 999px; background: #f4654f; color: #fff; font-size: 15px; font-weight: 500; transition: opacity 0.15s, filter 0.15s; }
+.dsh-pq-go:hover:not(:disabled) { filter: brightness(1.08); }
+.dsh-pq-go:disabled { opacity: 0.4; cursor: default; }
+.dsh-pq-go span { color: #fff; font-weight: 400; opacity: 0.9; }
+
+/* 全部平仓确认面板 / close-all confirm panel */
+.dsh-ca { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 4px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); }
+.dsh-ca > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; }
+.dsh-ca > div + div { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.dsh-ca dt { font-size: 13px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); flex: none; }
+.dsh-ca dd { margin: 0; font-size: 14px; color: var(--ink, #fff); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.dsh-ca dd.dsh-is-up { color: var(--up); }
+.dsh-ca dd.dsh-is-down { color: var(--down); }
+.dsh-ca-bt { display: flex; gap: 8px; margin-top: 4px; }
+.dsh-ca-bt .dsh-tbtn { flex: 1; height: 42px; }
+.dsh-rn-acct { font-size: 12px; color: var(--ink-3, rgba(255, 255, 255, 0.5)); }
+
+/* ───────── 样稿方案 A（12-20）：操作在前，K 线退到详情最下面、默认收起（样稿 trade.css .pd-k）─────────
+   Sample plan A: actions first, the chart at the bottom of the detail, folded by default (the sample's .pd-k) */
+.dsh-pd-head + .dsh-pd-edit { margin-top: 18px; }
+.dsh-pd-k { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.dsh-pd-kh { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.dsh-pd-kt { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 2px; border-radius: 10px; font-size: 13px; color: var(--ink-2); transition: color 0.15s; }
+@media (hover: hover) { .dsh-pd-kt:hover { color: var(--ink); } }
+.dsh-pd-kt .dsh-i { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform 0.2s; }
+.dsh-pd-kt[aria-expanded="true"] .dsh-i { transform: none; }
+.dsh-pd-kin .dsh-pd-kbar { margin-top: 10px; }
+@media (max-width: 1099px) {
+  .dsh-tp-more .dsh-pd-k { margin-top: 10px; }
+  .dsh-tp-more .dsh-pd-edit, .dsh-pd.dsh-is-compact .dsh-pd-head + .dsh-pd-edit { margin-top: 0; }
+  .dsh-tp-more .dsh-pd-kin .dsh-pd-kbar, .dsh-pd.dsh-is-compact .dsh-pd-kin .dsh-pd-kbar { margin-top: 10px; }
+}
+/* 电脑上卡片也有那排快捷按钮（平仓 / 保本 / 部分平仓），不用先选中这一笔；「管理」只在窄屏有（样稿 trade.css ≥1100）
+   Desktop cards carry the quick row too, without Manage (the sample's .t-qk at ≥1100px) */
+@media (min-width: 1100px) {
+  .dsh-tp-qk { padding: 0 18px 14px; }
+  .dsh-tp-qk button { height: 32px; font-size: 12px; }
+  .dsh-tp-qk .dsh-qk-more { display: none; }
+}
+/* 日志的翻页（样稿 trade.css .pager）/ the log pager, as the sample's .pager */
+.dsh-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; font-size: 13px; color: var(--ink-3); }
+.dsh-pager > div { display: flex; gap: 6px; }
+.dsh-pager .dsh-tbtn:disabled { opacity: 0.4; }
