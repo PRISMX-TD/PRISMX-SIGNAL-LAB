@@ -20,7 +20,7 @@ import csv
 import io
 import logging
 import zipfile
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import httpx
 
@@ -181,7 +181,3 @@ def count_conflict(text: str) -> tuple[int, int] | None:
         if cols[_GDELT_QUAD_COL].strip() == "4":
             conflict += 1
     return (conflict, total) if total else None
-
-
-def utc_today() -> date:
-    return datetime.utcnow().date()

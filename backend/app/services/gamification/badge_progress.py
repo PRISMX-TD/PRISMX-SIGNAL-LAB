@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from .badge_judges import (
     CAMPAIGNER_THRESHOLDS, REGULAR_THRESHOLDS, VETERAN_THRESHOLDS,
-    _monthly_real_profit, _next_month, _resolved_real_positions, finished_competition_count,
+    _monthly_real_profit, _resolved_real_positions, finished_competition_count,
 )
 
 

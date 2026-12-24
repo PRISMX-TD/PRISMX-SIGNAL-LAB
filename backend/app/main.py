@@ -22,7 +22,7 @@ from app.core.database import init_db
 from app.core.rate_limit import limiter
 from app.core.strategy_limits import user_limiter
 from app.services.deps import get_current_user, require_admin, require_staff
-from app.engine.signal_engine import signal_expiry_loop, signal_loop
+from app.engine.signal_engine import signal_expiry_loop
 from app.routers import account, admin, admin_activity, admin_econ, admin_geo, announcements, auth, automation, bootstrap, bridge, chart, chart_alerts, chart_drawings, chart_layouts, chart_market, competitions, ea, econ, email_automations, emails, fundamentals, gamification, gateway, invite, lucky_wheel, manual_strategies, notifications, orders, payments, persona, public_competitions, public_preview, sentiment, share, signals, site, strategies, support, telemetry, tickets, trends, webhook, ws
 from app.routers import cs_diag
 from app.routers.cs_diag import require_cs_diag
@@ -228,11 +228,9 @@ async def lifespan(app: FastAPI):
     # （services/loop_health.py）。/ Record loop ERROR logs for the admin status page.
     loop_health.install_error_handler()
     loops = BackgroundLoops({
-        # 模拟信号引擎（本地开发用）/ mock signal engine (local development only)
-        **({"signal_engine": signal_loop} if settings.ENABLE_MOCK_SIGNAL_ENGINE else {}),
         "offline_monitor": offline_monitor_loop,
         "stale_orders": stale_order_monitor_loop,
-        # 信号过期广播：独立于模拟引擎，webhook 信号也依赖它 / expiry broadcast
+        # 信号过期广播 / expiry broadcast
         "signal_expiry": signal_expiry_loop,
         # 信号胜负判定的保险丝：清扫长期无行情更新的 PENDING 信号 / stale-signal safety net
         "stale_signals": stale_signal_sweep_loop,

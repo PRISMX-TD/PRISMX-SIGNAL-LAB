@@ -26,7 +26,7 @@ from app.core.rate_limit import (
     record_failed_mt5_verify_login,
     record_failed_mt5_verify_user,
 )
-from app.models import ClosedTrade, MT5Account, Order, User
+from app.models import MT5Account, Order, User
 from app.services.account_type import SOURCE_GROUP, classify_group
 from app.services.closed_trade_store import logins_needing_backfill, upsert_leg
 from app.services.deps import get_current_user, require_verified_email

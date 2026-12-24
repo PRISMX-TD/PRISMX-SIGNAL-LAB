@@ -3,7 +3,7 @@ import asyncio
 from types import SimpleNamespace
 
 from app.services import net_quality, quotes_store, shared_state
-from app.services.connection_manager import ConnectionManager
+from app.services.connection_manager import ConnectionManager, _dumps
 from app.services.deps import ONLINE_WINDOW
 
 
@@ -32,7 +32,7 @@ def test_background_connection_skips_quote_frames_only():
         await mgr.register_client("u1", bg)
         mgr.set_background(bg, True)
         await mgr.broadcast_to_clients({"type": "GLOBAL_QUOTES", "data": [1]})
-        await mgr._deliver_local("u1", {"type": "QUOTES", "data": [2]})
+        await mgr._deliver_local_text("u1", _dumps({"type": "QUOTES", "data": [2]}))
         await mgr.broadcast_to_clients({"type": "POSITIONS", "data": [3]})
         assert len(fg.sent) == 3 and len(bg.sent) == 1 and '"POSITIONS"' in bg.sent[0]
         # back to foreground: quotes flow again

@@ -348,21 +348,20 @@ def test_multi_target_reaches_only_listed_local_users(redis_on):
     assert c.sent == [{"type": "SIGNAL_NEW", "data": {"id": 1}}]
 
 
-def test_legacy_envelopes_are_still_handled(redis_on):
-    """灰度期间老 worker 发的 {"from":…} 格式照常投递。"""
+def test_unreadable_envelopes_are_dropped(redis_on):
+    """认不出信封开头的消息（坏数据、截断、别的格式）直接丢弃，不抛错、不误投。"""
     async def scenario():
         m = ConnectionManager()
         ws = _Sock()
         await m.register_client("u1", ws)
-        await m.handle_fanout_message(json.dumps({"from": "old-worker", "user": "u1", "message": {"type": "A"}}))
-        await m.handle_fanout_message(json.dumps({"from": "old-worker", "user": None, "message": {"type": "B"}}))
-        await m.handle_fanout_message(json.dumps({"from": "old-worker", "user": "u2", "message": {"type": "C"}}))
+        await m.handle_fanout_message(json.dumps({"from": "someone", "user": "u1", "message": {"type": "A"}}))
         await m.handle_fanout_message("not json")
-        await m.handle_fanout_message('{"user":"u1","message":')      # 截断的新格式 / truncated
+        await m.handle_fanout_message('{"user":"u1","message":')      # 截断 / truncated
+        await m.handle_fanout_message(cm._envelope("u1", '{"type":"OK"}'))      # 之后的正常消息照常投递 / later ones still land
         return ws
 
     ws = asyncio.run(scenario())
-    assert ws.sent == [{"type": "A"}, {"type": "B"}]
+    assert ws.sent == [{"type": "OK"}]
 
 
 def test_push_to_users_without_redis_delivers_locally(redis_off):

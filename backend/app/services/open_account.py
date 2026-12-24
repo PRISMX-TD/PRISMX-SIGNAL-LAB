@@ -106,14 +106,6 @@ def resolve_open_account(db: Session, comp: Competition, codes: list[str]) -> tu
     return chosen, comp.open_account_url
 
 
-def resolve_open_account_url(db: Session, comp: Competition, codes: list[str]) -> str | None:
-    """这位访客在这场比赛点「开户」该去哪：选中的链接活跃、有主人、填了开户链接就用
-    它，否则比赛的。
-    Where this visitor's open-account click goes: the chosen link's URL when it is
-    active, has an owner and carries one; otherwise the competition's."""
-    return resolve_open_account(db, comp, codes)[1]
-
-
 def agent_open_account_url(db: Session, user: User) -> str | None:
     """用户归属代理名下活跃、填了开户链接的链接——来源链接正好是其中一条就用它，否则取最早
     建的那条；没有则 None。按归属而不是按来源找：来源链接后来转了手，他也还是原代理的客户

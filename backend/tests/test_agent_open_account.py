@@ -18,7 +18,7 @@ from app.services.deps import get_db
 from app.services.open_account import (
     ALLOWED_OPEN_ACCOUNT_HOSTS,
     normalize_agent_open_url,
-    resolve_open_account_url,
+    resolve_open_account,
 )
 from app.services.settings_store import invalidate_gamification_cache, save_gamification_settings
 
@@ -257,36 +257,36 @@ def test_agent_url_schema_bounds():
 def test_resolve_agent_with_url_wins(db_session):
     comp = _comp(db_session)
     _agent_link(db_session, "agnt2345", url=AGENT_URL)
-    assert resolve_open_account_url(db_session, comp, ["agnt2345"]) == AGENT_URL
+    assert resolve_open_account(db_session, comp, ["agnt2345"])[1] == AGENT_URL
 
 
 def test_resolve_agent_without_url_falls_back(db_session):
     comp = _comp(db_session)
     _agent_link(db_session, "agnt2345")
-    assert resolve_open_account_url(db_session, comp, ["agnt2345"]) == COMP_URL
+    assert resolve_open_account(db_session, comp, ["agnt2345"])[1] == COMP_URL
 
 
 def test_resolve_platform_link_falls_back(db_session):
     comp = _comp(db_session)
     # 平台链接哪怕被写进了 URL（比如代理被撤掉之后），也不用它 / no agent → comp default
     _mk_link(db_session, "plat2345", open_account_url=AGENT_URL)
-    assert resolve_open_account_url(db_session, comp, ["plat2345"]) == COMP_URL
+    assert resolve_open_account(db_session, comp, ["plat2345"])[1] == COMP_URL
 
 
 def test_resolve_agent_priority_over_newer_platform_ref(db_session):
     comp = _comp(db_session)
     _mk_link(db_session, "plat2345")
     _agent_link(db_session, "agnt2345", url=AGENT_URL)
-    assert resolve_open_account_url(db_session, comp, ["plat2345", "agnt2345"]) == AGENT_URL
+    assert resolve_open_account(db_session, comp, ["plat2345", "agnt2345"])[1] == AGENT_URL
 
 
 def test_resolve_inactive_agent_link_and_no_refs(db_session):
     comp = _comp(db_session)
     _agent_link(db_session, "agnt2345", url=AGENT_URL, active=False)
-    assert resolve_open_account_url(db_session, comp, ["agnt2345"]) == COMP_URL
-    assert resolve_open_account_url(db_session, comp, []) == COMP_URL
+    assert resolve_open_account(db_session, comp, ["agnt2345"])[1] == COMP_URL
+    assert resolve_open_account(db_session, comp, [])[1] == COMP_URL
     nourl = _comp(db_session, open_account_url=None, public_view=False)
-    assert resolve_open_account_url(db_session, nourl, []) is None
+    assert resolve_open_account(db_session, nourl, [])[1] is None
 
 
 # ---------- 公开跳转 / public redirect ----------

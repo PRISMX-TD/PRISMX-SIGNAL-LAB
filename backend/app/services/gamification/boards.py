@@ -183,10 +183,6 @@ def capital_at(b, t: datetime) -> float:
     return float(b.baseline) + residue + sum(a for at, a in flows if at <= t)
 
 
-def position_denominator(b, opened_at: datetime, closed_at: datetime) -> float:
-    return max(capital_at(b, opened_at), capital_at(b, closed_at))
-
-
 # 本金门槛比较的容差。比赛可以把上下限设成同一个数（「只收 1000 USD 的账户」），
 # 这时本金必须"等于"它——而本金是基线加一串浮点流水算出来的，1000 可能变成
 # 999.9999999999 或 1000.0000000001。差这一点就整行掉榜显然不对；0.005 是半美分，
@@ -241,7 +237,7 @@ def position_capitals(b, resolved, min_baseline: float,
     """收益榜给每笔仓位用的本金，与 resolved 一一对应；None = 这笔不计入。
 
     两步（2026-10-26 产品定的口径）：
-    ① 够不够门槛只看入金本金 `position_denominator`（基线 + 出入金，取开 / 平仓时刻较大者，
+    ① 够不够门槛只看入金本金（基线 + 出入金，取开 / 平仓时刻较大者，
        不含盈亏）：低于门槛、高于上限或 ≤ 0 → 这一笔不计入，不连累其他笔。赚的钱凑不了门槛。
     ② 计入的那笔，分母再加上「平仓时刻之前已平掉的、不计入的单」的累计盈利（累计为亏损时
        按 0）。那笔钱确实在账户里参与了后面的交易；不加的话，门槛下赚了钱、补入金过门槛、
@@ -249,7 +245,7 @@ def position_capitals(b, resolved, min_baseline: float,
        防止先在门槛下亏小分母、补一点入金过门槛，再拿很小的分母刷收益率——这一步只会让
        收益率更保守。
     Per-position capital for the return board, aligned with `resolved`; None = not
-    counted. (1) The gate uses deposit capital only (`position_denominator`: baseline
+    counted. (1) The gate uses deposit capital only (baseline
     plus flows, the larger of open / close, no P&L); out of range → that position is
     skipped without sinking the rest, and profit can't lift an account over the floor.
     (2) A counted position's denominator adds the net profit (floored at 0) of skipped
@@ -351,12 +347,13 @@ def return_score(b, resolved, min_baseline: float, max_baseline: float | None = 
     return score, sample
 
 
-def _realized_since_bulk(db, baselines, until) -> dict:
-    """对一批基线一次查出各自的已实现盈亏：{(user_id, mt5_login): sum(profit)}。
+def _realized_legs_bulk(db, baselines, until) -> dict:
+    """对一批基线一次查出各自的已实现腿：{(user_id, mt5_login): [(closed_at, profit), ...]}。
     每条基线各查一次（N+1）改成一条 `user_id IN (...) AND closed_at >= min(taken_at)`
-    只取 4 列，再在 Python 里按各基线自己的 taken_at 求和（平仓时间 >= taken_at）。
+    只取 4 列，再在 Python 里按各基线自己的 taken_at 筛（平仓时间 >= taken_at）。
     没用 tuple IN：SQLite 测试库兼容，且 idx_closed_trades_position 的 (user_id,
     mt5_login) 前缀已能服务这个过滤。
+    不求和：对账要知道每条腿的平仓时刻，才能判断差额是不是平仓行与余额错拍（见 _reverse_flows）。
 
     **只认 verified=True 的腿（2026-10-10 审计）。** 这里不是计分，是对账：余额里减掉
     「平台内交易」的已实现盈亏，剩下的差额记成资金进出（cashflowFlagged 据此标黄）。
@@ -366,24 +363,17 @@ def _realized_since_bulk(db, baselines, until) -> dict:
     差额：盈利记入金（摊薄本金），亏损够门槛记出金，与真实的出入金同等对待、同样可见。
     计分路径（_resolved_in_period → stats._legs_by_position）本来就只认 verified，两边
     现在同一口径：被计分的交易才从余额差里扣掉。
-    Realized profit for a whole batch of baselines in one query instead of one per
+    Realized legs for a whole batch of baselines in one query instead of one per
     baseline: one `user_id IN (...) AND closed_at >= min(taken_at)` read of four
-    columns, summed in Python against each baseline's own taken_at. No tuple IN
+    columns, filtered in Python against each baseline's own taken_at. No tuple IN
     (SQLite test DB); the (user_id, mt5_login) prefix of an existing index serves it.
+    Not summed: the close times let the reconcile tell a close-row / balance timing
+    artifact from a real cash flow (see _reverse_flows).
     Verified legs only (2026-10-10 audit): this is reconciliation, not scoring. Counting
     unverified legs (manual MT5 trades carrying the platform comment prefix) let
     off-platform trading hide inside "realized" and never surface as cash flow; now
     their P&L lands in the delta like any other flow, matching the scoring path,
-    which already counts verified legs only.
-    """
-    return {k: sum(p for _c, p in legs) for k, legs in _realized_legs_bulk(db, baselines, until).items()}
-
-
-def _realized_legs_bulk(db, baselines, until) -> dict:
-    """同 _realized_since_bulk，但不求和：{(user_id, mt5_login): [(closed_at, profit), ...]}。
-    对账要知道每条腿的平仓时刻，才能判断差额是不是平仓行与余额错拍（见 _reverse_flows）。
-    Like _realized_since_bulk without summing: the close times let the reconcile tell a
-    close-row / balance timing artifact from a real cash flow (see _reverse_flows)."""
+    which already counts verified legs only."""
     if not baselines:
         return {}
     taken = {(b.user_id, b.mt5_login): _aware(b.taken_at) for b in baselines}
@@ -663,7 +653,7 @@ def reconcile_deposits(db, period_key: str, now: datetime = None,
     流水带时间，计分时按每笔仓位开/平仓时刻各取本金（见 capital_at）。
 
     只对当前进行中的周期调用（结束周期不对账）：周期结束后账户仍在正常交易，
-    期后的盈亏会被 _realized_since_bulk 当成「realized」减掉，从而把期后的正常
+    期后的盈亏会被 _realized_legs_bulk 当成「realized」减掉，从而把期后的正常
     交易误判成入金、永久污染一个已封存周期的分母——即使在 48h 重算窗内也不
     对账，重算窗只重算榜单快照，不重开基线/对账。
 

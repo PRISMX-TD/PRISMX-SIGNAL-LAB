@@ -149,7 +149,6 @@ _FRIDAY = 4
 _SATURDAY = 5
 _SUNDAY = 6
 WEEKEND_CLOSE_HOUR_UTC = 21  # 夏令时周五收盘钟点 / Friday close hour under US DST
-WEEKEND_OPEN_HOUR_UTC = 21   # 夏令时周日开盘钟点 / Sunday open hour under US DST
 
 # 2026-11-27 起周末边界跟随美国夏令时：外汇周末的真实边界是纽约 17:00，夏令时是
 # 21:00 UTC、冬令时是 22:00 UTC。以前写死 21:00 UTC，冬天每个周五最后一小时的真实

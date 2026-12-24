@@ -21,14 +21,11 @@ shared_cache. Values arrive as displayed (raw / 1e6) plus a power-of-ten multipl
 added when it is non-zero (Narwhal keeps some measures in thousands, others in units) and pick_scale
 keeps the copy whose previous is nearest ours.
 """
-import logging
 import threading
 from datetime import datetime, timedelta, timezone
 
 from app.services import shared_cache
 from app.services.econ import matcher
-
-logger = logging.getLogger("prismx.econ")
 
 SRC = "mt"
 CACHE_KEY = "econ:mt5:events"

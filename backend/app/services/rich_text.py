@@ -388,30 +388,3 @@ def sanitize_rich_html(raw: str) -> str:
     if len(out) > MAX_RICH_LEN:
         raise ValueError(f"正文过长 / body too long (max {MAX_RICH_LEN} characters)")
     return out
-
-
-def rich_plain_text(raw: str) -> str:
-    """富文本 → 纯文本，块之间用换行隔开。推送正文、日志、审计用。
-    Rich HTML to plain text with newlines between blocks — for pushes and logs."""
-    if not raw:
-        return ""
-    builder = _Builder()
-    builder.feed(raw)
-    builder.close()
-    breaks = BLOCK_TAGS | LIST_TAGS | {"li", "br", "hr"}
-
-    def walk(nodes: list[_Node | str], buf: list[str]) -> None:
-        for n in nodes:
-            if isinstance(n, str):
-                buf.append(n)
-                continue
-            if n.tag in DROP_TREE:
-                continue
-            if TAG_MAP.get(n.tag, n.tag) in breaks:
-                buf.append("\n")
-            walk(n.children, buf)
-
-    buf: list[str] = []
-    walk(builder.root.children, buf)
-    lines = [ln.strip() for ln in "".join(buf).split("\n")]
-    return "\n".join(ln for ln in lines if ln)

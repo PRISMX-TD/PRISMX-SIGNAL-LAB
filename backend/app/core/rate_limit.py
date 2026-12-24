@@ -354,18 +354,6 @@ def _clear_failures(namespace: str, key: str) -> None:
         logger.warning("失败锁定计数清除失败，忽略 / lockout clear failed, ignored", exc_info=True)
 
 
-class _FailuresCompat:
-    """老测试写 `rate_limit._failures.clear()` 清状态；保留这个名字，清的是共享状态。
-    Kept for tests that call `_failures.clear()`; resets the shared-state backend."""
-
-    def clear(self) -> None:
-        shared_state.reset_for_tests()
-        _local_clear()
-
-
-_failures = _FailuresCompat()
-
-
 # ---------------------------------------------------------------------------
 # 登录失败锁定 / login lockout
 #

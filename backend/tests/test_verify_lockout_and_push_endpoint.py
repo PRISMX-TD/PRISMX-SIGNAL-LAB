@@ -18,15 +18,18 @@ import time
 import pytest
 
 from app.core import rate_limit
+from app.services import shared_state
 from app.services.push_dispatch import is_allowed_push_endpoint
 
 
 @pytest.fixture(autouse=True)
 def _clean_failure_state():
     """失败计数是模块级进程内状态，用例之间必须清干净。"""
-    rate_limit._failures.clear()
+    shared_state.reset_for_tests()
+    rate_limit._local_clear()
     yield
-    rate_limit._failures.clear()
+    shared_state.reset_for_tests()
+    rate_limit._local_clear()
 
 
 # ---------- MT5 验证的失败锁定 ----------

@@ -30,11 +30,11 @@ from app.routers.invite import (
     agent_tree_set_plan,
     agent_tree_users,
     delete_invite_link,
-    is_agent,
     unassign_agent,
 )
 from app.schemas import AdminAgentAppoint, AdminAgentMove, AdminAgentPlanRight, AdminLinkOwnerUpdate, AgentPlanUpdate
 from app.services.agent_tree import check_customer_agent
+from app.services.agents import is_agent
 from app.services.settings_store import invalidate_agent_cache, save_agent_settings
 
 

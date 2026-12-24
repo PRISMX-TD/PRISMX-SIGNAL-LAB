@@ -8,14 +8,11 @@ HCOB / Jibun Bank PMI 这里有；revised 是修正后的前值，匹配时和�
 Fallback source: FXStreet's public calendar JSON (free, no key, unofficial). Carries the S&P Global /
 HCOB / Jibun Bank PMIs TradingView lacks; `revised` (the revised previous) counts as a previous.
 """
-import logging
 from datetime import datetime, timezone
 
 import httpx
 
 from app.services.econ import matcher
-
-logger = logging.getLogger("prismx.econ")
 
 SRC = "fx"
 URL = "https://calendar-api.fxstreet.com/en/api/v1/eventDates/{start}/{end}"

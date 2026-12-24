@@ -29,7 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models import User, UserBadge
 from .stats import compute_account_lifetime_stats, compute_comprehensive_stats, load_trade_data
 from .badge_judges import (  # noqa: F401  —— 判定函数在 badge_judges.py，这里转出给注册表与旧调用方
-    FOUNDER_DEADLINE, REAL, _LOT_EPS, _has_real_fill, _resolved_real_positions, _evergreen_months,
+    FOUNDER_DEADLINE, _evergreen_months,
     _j_profile_complete, _j_first_close, _j_first_real_trade,
     _j_hundred_wins, _j_midas_touch, _j_profit_factor, _j_founder_2026, _j_evergreen,
     VETERAN_THRESHOLDS, _j_veteran,

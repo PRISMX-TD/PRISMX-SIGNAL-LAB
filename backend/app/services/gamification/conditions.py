@@ -1,5 +1,5 @@
 """六级闯关条件（设计 §2.2/§2.3）。条件定义不进数据库；等级由 user_tasks 派生。"""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 from sqlalchemy.exc import IntegrityError
 

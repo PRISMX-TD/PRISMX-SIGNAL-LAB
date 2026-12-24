@@ -250,7 +250,6 @@ def _accumulate(
     result_key: str,
     day_idx: int,
     hour: int,
-    side_key: str | None,
     resolve_seconds: float | None,
 ) -> None:
     """把一条信号记进 `buckets` 里 `keys` 指定的那几个桶。
@@ -299,22 +298,6 @@ def _accumulate(
 # into pending: an unrecognized state must never be counted as a win, and must
 # not silently vanish from the totals either.
 _RESULT_KEYS = {"HIT_TP": "hitTp", "HIT_SL": "hitSl", "STALE": "stale"}
-
-
-def wilson_lower_bound(hit: int, n: int, z: float = 1.96) -> float | None:
-    """胜率的 Wilson 95% 置信区间下限，推荐榜的排序键。
-
-    用下限而不是原始胜率排序：样本少的高胜率（80% × 5 笔）区间宽、下限被压低，
-    样本多的稳定胜率（55% × 40 笔）区间窄、下限反而更高——薄样本自动沉底，
-    不需要另设门槛或合成分。n = 已判定笔数（hitTp + hitSl）。
-
-    The Wilson 95% lower bound, used as the recommendation ranking key. Ranking
-    by the bound rather than the raw rate makes thin samples sink on their own:
-    80% of 5 has a wide interval and a low bound, 55% of 40 a narrow one and a
-    higher bound. n is the resolved count.
-    """
-    bounds = wilson_bounds(hit, n, z)
-    return None if bounds is None else bounds[0]
 
 
 def wilson_bounds(hit: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
@@ -704,8 +687,8 @@ def compute_strategy_session_winrate(
         bucket_keys = ("total", *session_keys)
         if side_key is not None:
             bucket_keys = (*bucket_keys, side_key)
-        _accumulate(per_strategy[name], bucket_keys, key, day_idx, hour, side_key, resolve_seconds)
-        _accumulate(overall, bucket_keys, key, day_idx, hour, side_key, resolve_seconds)
+        _accumulate(per_strategy[name], bucket_keys, key, day_idx, hour, resolve_seconds)
+        _accumulate(overall, bucket_keys, key, day_idx, hour, resolve_seconds)
 
         # 品种子分层：同样避免 setdefault(key, {昂贵默认值}) ——两层查找都先判空
         # 再赋值，理由与上面 per_strategy 完全一致。
@@ -721,14 +704,13 @@ def compute_strategy_session_winrate(
         sym_map = per_strategy_symbols[name]
         if symbol not in sym_map:
             sym_map[symbol] = _bucket_set(days, all_keys, per_symbol=True)
-        _accumulate(sym_map[symbol], bucket_keys, key, day_idx, hour, side_key, resolve_seconds)
+        _accumulate(sym_map[symbol], bucket_keys, key, day_idx, hour, resolve_seconds)
 
         # 同一条信号再记进全平台的品种桶。同样先判空再赋值，不用 setdefault。
         # The same signal also lands in the platform-wide symbol bucket.
         if symbol not in overall_symbols:
             overall_symbols[symbol] = _bucket_set(days, all_keys, per_symbol=True)
-        _accumulate(overall_symbols[symbol], bucket_keys, key, day_idx, hour, side_key,
-                    resolve_seconds)
+        _accumulate(overall_symbols[symbol], bucket_keys, key, day_idx, hour, resolve_seconds)
 
     def _shape_symbols(sym_map: dict[str, dict]) -> list[dict]:
         rows = [

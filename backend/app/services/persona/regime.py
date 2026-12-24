@@ -24,8 +24,6 @@ from datetime import timezone
 from app.models import Candle
 from app.services.symbol_availability import canonical_symbol
 
-REGIMES = ("with", "against", "range", "nodata")
-
 # (持仓上限秒数, 周期, 每根秒数) / (hold upper bound, interval, bar seconds)
 TIMEFRAMES = ((2400, "5", 300), (86400, "60", 3600), (float("inf"), "240", 14400))
 HIGHER = {"5": ("60", 3600), "60": ("240", 14400), "240": ("D", 86400)}

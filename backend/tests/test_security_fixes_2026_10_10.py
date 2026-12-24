@@ -37,12 +37,12 @@ def _clean_state():
 
     shared_state.reset_for_tests()
     shared_cache.clear_for_tests()
-    rate_limit._failures.clear()
+    rate_limit._local_clear()
     invalidate_trial_cache()
     yield
     shared_state.reset_for_tests()
     shared_cache.clear_for_tests()
-    rate_limit._failures.clear()
+    rate_limit._local_clear()
     invalidate_trial_cache()
 
 
@@ -171,6 +171,7 @@ def test_claim_trial_refuses_an_alias_of_a_used_mailbox(db_session, monkeypatch)
 
 def test_invite_trials_skip_aliases(db_session, monkeypatch):
     from app.routers import invite
+    from app.services import invite_trial
 
     save_trial_settings(db_session, {"trial_enabled": True, "trial_days": 7})
     db_session.add(InviteLink(code="trial234", label="渠道", is_active=True, grants_trial=True))
@@ -180,7 +181,7 @@ def test_invite_trials_skip_aliases(db_session, monkeypatch):
 
     # 邮箱验证之后补发那条 / the deferred grant at verification
     alias = _mk_user(db_session, email="a.b+2@gmail.com", invite_code="trial234")
-    assert invite.grant_deferred_invite_trial(db_session, alias) is None
+    assert invite_trial.grant_deferred_invite_trial(db_session, alias) is None
     db_session.commit()
     db_session.refresh(alias)
     assert alias.trial_used_at is None

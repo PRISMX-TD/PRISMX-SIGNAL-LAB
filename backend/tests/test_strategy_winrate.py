@@ -286,27 +286,27 @@ def test_stalled_pipeline_shows_pending_not_an_empty_cell(db):
 
 # ---------- Wilson 置信下限 / Wilson lower bound ----------
 
-from app.services.strategy_winrate import wilson_lower_bound
+from app.services.strategy_winrate import wilson_bounds
 
 
 def test_wilson_known_values():
     """已知样本手算对照（z=1.96）。2/3 ≈ 0.2077，20/32 ≈ 0.4526。"""
-    assert wilson_lower_bound(2, 3) == pytest.approx(0.2077, abs=1e-3)
-    assert wilson_lower_bound(20, 32) == pytest.approx(0.4526, abs=1e-3)
+    assert wilson_bounds(2, 3)[0] == pytest.approx(0.2077, abs=1e-3)
+    assert wilson_bounds(20, 32)[0] == pytest.approx(0.4526, abs=1e-3)
 
 
 def test_wilson_empty_denominator_is_none():
-    assert wilson_lower_bound(0, 0) is None
+    assert wilson_bounds(0, 0) is None
 
 
 def test_wilson_prefers_large_stable_samples():
     """55% × 40 笔要排在 80% × 5 笔前面——这就是推荐榜存在的意义。"""
-    assert wilson_lower_bound(22, 40) > wilson_lower_bound(4, 5)
+    assert wilson_bounds(22, 40)[0] > wilson_bounds(4, 5)[0]
 
 
 def test_wilson_stays_in_unit_interval():
-    assert wilson_lower_bound(0, 5) == 0.0
-    assert 0.0 <= wilson_lower_bound(5, 5) < 1.0
+    assert wilson_bounds(0, 5)[0] == 0.0
+    assert 0.0 <= wilson_bounds(5, 5)[0] < 1.0
 
 
 # ---------- 桶扩展字段 / extended bucket fields ----------

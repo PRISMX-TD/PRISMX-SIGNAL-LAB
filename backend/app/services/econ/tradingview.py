@@ -7,14 +7,11 @@ GET https://economic-calendar.tradingview.com/events?from=…Z&to=…Z&countries
 Fallback source: TradingView's public economic-calendar JSON (free, no key, unofficial). S&P Global /
 HCOB PMIs carry no actuals here (licensing); FXStreet covers those. Matching lives in econ/matcher.py.
 """
-import logging
 from datetime import datetime, timezone
 
 import httpx
 
 from app.services.econ import matcher
-
-logger = logging.getLogger("prismx.econ")
 
 SRC = "tv"
 URL = "https://economic-calendar.tradingview.com/events"

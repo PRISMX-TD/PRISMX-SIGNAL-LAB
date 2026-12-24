@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from sqlalchemy.orm import Session
 
-from app.core.config import feed_symbol_allowlist, feed_token, settings
+from app.core.config import feed_symbol_allowlist, feed_token
 from app.core.database import get_db
 from app.core.strategy_limits import user_limiter
 from app.models import Candle

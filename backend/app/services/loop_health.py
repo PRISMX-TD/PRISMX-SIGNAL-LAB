@@ -27,8 +27,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 from app.services import shared_state
 
-logger = logging.getLogger("prismx.loop_health")
-
 TASK_PREFIX = "loop:"
 KEY_BEAT = "loophealth:beat:"
 KEY_ERROR = "loophealth:error:"

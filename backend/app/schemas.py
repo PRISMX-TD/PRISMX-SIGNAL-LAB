@@ -99,10 +99,10 @@ class RegisterRequest(AuthRequest):
     ref: str | None = Field(default=None, max_length=32)
 
     # 浏览器保存的最近几个 ref（最新在前，各 30 天，最多 5 个）。服务端用
-    # invite.pick_ref 按「30 天内代理优先」选一个再交给 apply_invite；老 App 包只发
+    # attribution.pick_ref 按「30 天内代理优先」选一个再交给 apply_invite；老 App 包只发
     # 上面的 ref，两个字段并存。
     # Recent refs kept by the browser (newest first, 30 days each, at most 5). The
-    # server picks one with invite.pick_ref (agent links win) before apply_invite;
+    # server picks one with attribution.pick_ref (agent links win) before apply_invite;
     # old app builds send only `ref`, so both fields coexist.
     refs: list[RefCode] | None = Field(default=None, max_length=5)
 

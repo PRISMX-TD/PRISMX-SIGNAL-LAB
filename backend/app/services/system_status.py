@@ -14,7 +14,7 @@ import asyncio
 import os
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Awaitable, Callable
+from typing import Any, Callable
 
 from sqlalchemy import func, text
 from starlette.concurrency import run_in_threadpool
@@ -56,7 +56,6 @@ LOOP_INTERVALS: dict[str, int] = {
     "candle_eval": 5,               # K 线评估队列兜底（rev 62）/ bar-evaluation recovery
     "ip_retention": 86400,
     "gateway_positions": 2,
-    "signal_engine": 15,
     "capacity": 60,
     "support_desk": 300,            # 客服台跟进提醒 / 过期（rev 41）/ support-desk reminders
     "lucky_wheel": 60,              # 幸运轮盘作废 / 提醒（rev 45）/ lucky wheel void + reminder

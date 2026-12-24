@@ -12,7 +12,7 @@ import time
 
 from app.models import MT5Account, Order, User
 from app.routers import bridge as bridge_router
-from app.routers.bridge import BridgeAccount, BridgePollRequest, _poll_db_work
+from app.routers.bridge import BridgeAccount, BridgePollRequest, _poll_first_pass
 from app.services import bridge_wake
 
 LOGIN = "80412337"
@@ -45,7 +45,7 @@ def test_status_only_poll_leaves_commands_for_the_command_loop(db_session, monke
     _pending(db_session, user, "c-1")
     accounts = [BridgeAccount(login=LOGIN)]
 
-    commands, voided, online, _balances, rejected, broker_rejected = _poll_db_work(
+    commands, voided, online, _balances, rejected, broker_rejected, *_ = _poll_first_pass(
         db_session, user, BridgePollRequest(accounts=accounts, fetchCommands=False)
     )
     assert commands == [] and voided == []
@@ -53,7 +53,7 @@ def test_status_only_poll_leaves_commands_for_the_command_loop(db_session, monke
     row = db_session.query(Order).filter_by(client_order_id="c-1").one()
     assert not row.delivered, "只上报状态的那一拍不能把指令标成已下发"
 
-    commands, *_ = _poll_db_work(db_session, user, BridgePollRequest(accounts=accounts))
+    commands, *_ = _poll_first_pass(db_session, user, BridgePollRequest(accounts=accounts))
     assert [c["clientOrderId"] for c in commands] == ["c-1"]
     db_session.refresh(row)
     assert row.delivered

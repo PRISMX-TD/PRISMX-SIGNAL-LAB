@@ -23,7 +23,7 @@ from app.core.database import get_db
 from app.services.image_upload import (
     UploadError, is_configured as is_upload_configured, read_upload_capped, upload_image,
 )
-from app.models import AdminAuditLog, AgentNode, Competition, InviteLink, MT5Account, PageVisitorDay, PageViewStat, User
+from app.models import AgentNode, Competition, InviteLink, MT5Account, PageVisitorDay, PageViewStat, User
 from app.services.agent_tree import check_customer_agent, set_customer_agent
 from app.services.audit import log_change
 from app.services import net_quality

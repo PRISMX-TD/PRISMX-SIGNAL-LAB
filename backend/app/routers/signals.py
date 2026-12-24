@@ -74,7 +74,6 @@ def list_signals(
 
 # 列表负载、策略分析的算法与缓存键在 services/public_feeds（游客预览也用）。
 # The list payload and strategy analysis live in services/public_feeds (the guest preview uses them too).
-ANALYSIS_DAYS = public_feeds.ANALYSIS_DAYS
 
 
 @router.get("/strategy-analysis", response_model=AdminStrategyWinRateOut)

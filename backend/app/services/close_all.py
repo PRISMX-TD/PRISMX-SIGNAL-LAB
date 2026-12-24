@@ -271,22 +271,13 @@ def lock_user_closes(db: Session, user_id: str) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"close_all:{user_id}"})
 
 
-def inflight_child_for(db: Session, user_id: str, mt5_login: str | None, ticket: int) -> Order | None:
-    """这张仓位（账号 + 票号）有没有一条还在途的一键平仓子指令（审计 L1）。
-    没记账号的子指令（旧记录）按「可能就是这一张」算，与 queue 的「忙」口径一致。
-    Is a close-all child for this (login, ticket) still in flight? A login-less child
-    (legacy) counts as possibly this one, matching queue()'s busy rule."""
-    return (
-        db.query(Order)
-        .filter(Order.user_id == user_id, inflight_child_clause(mt5_login, ticket))
-        .first()
-    )
-
-
 def inflight_child_clause(mt5_login: str | None, ticket: int):
-    """inflight_child_for 的 WHERE 条件（不含 user_id），供调用方并进自己的查询（不多加语句）。
-    The WHERE clause of inflight_child_for (without user_id), to fold into a caller's own
-    query without an extra statement."""
+    """「这张仓位（账号 + 票号）有没有一条还在途的一键平仓子指令」的 WHERE 条件（不含 user_id，
+    审计 L1），供调用方并进自己的查询（不多加语句）。没记账号的子指令（旧记录）按「可能就是
+    这一张」算，与 queue 的「忙」口径一致。
+    WHERE clause for "is a close-all child for this (login, ticket) still in flight?" (without
+    user_id), to fold into a caller's own query without an extra statement. A login-less child
+    (legacy) counts as possibly this one, matching queue()'s busy rule."""
     from sqlalchemy import and_
 
     conds = [

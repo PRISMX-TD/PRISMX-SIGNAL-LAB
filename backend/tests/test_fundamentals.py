@@ -9,6 +9,7 @@ import pytest
 from app.models import Candle, EconRelease
 from app.routers import fundamentals as router
 from app.services import shared_cache
+from app.services.deps import get_current_user
 from app.services.fundamentals import scoring, service, sources
 
 NOW = datetime(2026, 12, 10, 12, 0)
@@ -116,12 +117,12 @@ def test_cot_crowding_and_geo_heat_and_gsr():
 
 # ---- 权限 / access ----
 
-def test_open_to_all_signed_in_users(db_session):
-    # 2.0 起不再按 public 开关挡人 / from 2.0 the public switch no longer gates
-    user, admin = SimpleNamespace(role="user"), SimpleNamespace(role="admin")
-    assert service.get_settings(db_session) == {"public": False}
-    router._guard(user, db_session)
-    router._guard(admin, db_session)
+def test_reading_still_requires_a_login():
+    # 2.0 起不再按 public 开关挡人，但必须登录（普通用户能打开见下面 first_open 那条）
+    # The public switch no longer gates, but a login is still required
+    paths = {r.path: [d.call for d in r.dependant.dependencies] for r in router.router.routes}
+    assert set(paths) == {"/fundamentals", "/fundamentals/history"}
+    assert all(get_current_user in calls for calls in paths.values())
 
 
 def test_settings_ignore_junk(db_session):

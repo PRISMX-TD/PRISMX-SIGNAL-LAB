@@ -180,15 +180,6 @@ def _lane_for(scope) -> _Lane | None:
     return _http_lane
 
 
-def snapshot() -> dict:
-    """当前状态，给系统状态页 / 排查用。/ Current state for the status page and debugging."""
-    return {
-        lane.name: {"inflight": lane.inflight, "waiting": lane.waiting, "rejected": lane.rejected,
-                    "limit": lane.limit}
-        for lane in (_http_lane, _order_lane)
-    }
-
-
 async def _reject(send, lane: _Lane) -> None:
     body = json.dumps({"detail": lane.busy}, ensure_ascii=False).encode("utf-8")
     await send({

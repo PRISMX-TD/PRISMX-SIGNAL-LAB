@@ -431,7 +431,7 @@ def _keep_manual_actuals(old: list[dict], new: list[dict]) -> list[dict]:
     return out
 
 
-def correct_actual(db: Session, row: EconRelease, measure: str, actual: str, source: str) -> bool:
+def correct_actual(row: EconRelease, measure: str, actual: str, source: str) -> bool:
     """用兜底来源一致的值替换 Narwhal 的旧值（不提交）。/ Replace a stale Narwhal figure (no commit)."""
     values = values_of(row)
     target = next((v for v in values if v.get("measure") == measure), None)
@@ -444,7 +444,7 @@ def correct_actual(db: Session, row: EconRelease, measure: str, actual: str, sou
     return True
 
 
-def set_manual_actual(db: Session, row: EconRelease, measure: str, actual: str | None, now: datetime,
+def set_manual_actual(row: EconRelease, measure: str, actual: str | None, now: datetime,
                       source: str = MANUAL) -> bool:
     """管理员手动填 / 清除一项的公布值（不提交）。返回这组是不是因此新有了公布值。
     Admin sets / clears one measure's actual (no commit). Returns whether the row newly gained an actual."""

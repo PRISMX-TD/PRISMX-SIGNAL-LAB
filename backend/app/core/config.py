@@ -590,14 +590,16 @@ class Settings(BaseSettings):
     CORS_PREVIEW_ORIGIN_REGEX: str = r"^https://prismx-signal-[a-z0-9-]+-prism-xs-projects-40ae1c34\.vercel\.app$"
 
     # 信号引擎 / Signal engine
-    SIGNAL_INTERVAL_SECONDS: int = 15  # 信号生成节拍 / signal tick interval
     # 信号有效期（分钟）：webhook 信号超过此时长自动置为 EXPIRED。
     # Signal lifetime (minutes): webhook signals older than this become EXPIRED.
     SIGNAL_EXPIRE_MINUTES: int = 10
-    # 是否启用内置模拟信号引擎（本地测试用，接入 TradingView 后设为 false）。
-    # Enable the built-in mock signal engine (for local testing; set false once
-    # TradingView webhooks feed real signals).
-    ENABLE_MOCK_SIGNAL_ENGINE: bool = True
+    # 模拟信号引擎已删除，下面两项不再有任何作用。**别删这两个字段**：服务器 .env 里还写着，
+    # 而本类不接受未声明的配置项，删了字段后端就起不来。要删，先从服务器 .env 里去掉那两行。
+    # The mock signal engine is gone and these two do nothing. Keep the fields: the server's
+    # .env still sets them and this class rejects undeclared keys, so removing them stops the
+    # backend from starting. Drop the lines from the server's .env first.
+    SIGNAL_INTERVAL_SECONDS: int = 15
+    ENABLE_MOCK_SIGNAL_ENGINE: bool = False
 
     # 信号胜负判定的"数据源中断"保险丝（天）：一个信号追踪不到任何行情更新超过
     # 这么久，就判定为 STALE（不计入胜率），纯粹是防御 TradingView/网络中断导致
@@ -997,24 +999,6 @@ if settings.ENV.lower() == "production" and not settings.WEBHOOK_SECRET:
         " / WEBHOOK_SECRET is empty; set a strong random secret in .env when ENV=production."
     )
 
-# 模拟信号引擎：本地测试用的随机游走假信号会像真信号一样推给 PRO 用户、可被
-# 一键下单到真实 MT5 账户。生产环境（ENV=production）必须显式关闭，否则漏配
-# 一行 .env 就会让用户照着随机数下真单——与 JWT_SECRET/WEBHOOK_SECRET 同等
-# 危险，故同样在启动时硬性拒绝，绝不放行"默认开着"。
-# Mock signal engine: its random-walk fake signals are pushed to PRO users just
-# like real ones and can be one-click-traded into a live MT5 account. It must be
-# explicitly disabled in production (ENV=production); otherwise a single missing
-# .env line has users trading real money off random numbers — as dangerous as a
-# default JWT_SECRET/WEBHOOK_SECRET, so it's refused at startup the same way
-# rather than silently left on.
-if settings.ENV.lower() == "production" and settings.ENABLE_MOCK_SIGNAL_ENGINE:
-    raise RuntimeError(
-        "ENABLE_MOCK_SIGNAL_ENGINE 仍为开启，生产环境（ENV=production）必须在 .env 中设为 false，"
-        "否则会向用户推送随机生成的假信号。"
-        " / ENABLE_MOCK_SIGNAL_ENGINE is on; set it to false in .env when ENV=production,"
-        " or users will be shown randomly-generated fake signals."
-    )
-
 # 支付沙盒：沙盒模式打到 NOWPayments 测试域名，且创建支付时自动带 case=success
 # 模拟"支付成功"（见 services/nowpayments.py）。生产环境若忘了关，真实付款无法
 # 到账、测试流程还可能把人误升成 PRO。生产强制要求关闭。
@@ -1091,7 +1075,7 @@ def detect_worker_count(argv: list[str], env: dict) -> int | None:
 
 
 # 限流、登录锁定、MT5 验证锁定、回测并发闸门与回测缓存全部是进程内状态
-# （core/rate_limit.py 的 _failures、core/strategy_limits.py 的 _running 与
+# （core/rate_limit.py 的 _local_counts、core/strategy_limits.py 的 _running 与
 # _cache，以及 slowapi 在没配 Redis 时的内存计数）。多开一个
 # worker，这些防护就各自独立计数：配置成 8 次/5 分钟的登录失败锁定，在 4 个
 # worker 下实际要打满 32 次才锁——而且不会报错、不会有日志，防护静默减半到某个
@@ -1103,7 +1087,7 @@ def detect_worker_count(argv: list[str], env: dict) -> int | None:
 #
 # Rate limits, the login lockout, the MT5-verify lockout, the backtest
 # concurrency gate and the backtest cache are all in-process state
-# (_failures in core/rate_limit.py, _running and _cache in
+# (_local_counts in core/rate_limit.py, _running and _cache in
 # core/strategy_limits.py, and slowapi's in-memory counters when
 # no Redis is configured). Add a worker and each of these counts
 # independently: a lockout configured as 8 failures per 5 minutes really takes 32

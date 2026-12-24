@@ -79,8 +79,6 @@ _PRIORITY = [
 ]
 _RANK = {m: i for i, m in enumerate(_PRIORITY)}
 
-LEVEL_NAMES = {NONE: "none", LOW: "low", MEDIUM: "medium", HIGH: "high"}
-
 
 def measure_importance(country: str, family: str | None, measure: str) -> int:
     """单个数值的重要度。利率决议（family=policy_rate 且带数值）一律高。

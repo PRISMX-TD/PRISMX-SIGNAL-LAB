@@ -13,6 +13,7 @@ from fastapi import HTTPException
 
 from app.models import AdminAuditLog, InviteLink, User
 from app.services.agents import is_agent
+from app.services.attribution import pick_ref
 from app.routers.invite import (
     _active_link,
     agent_links,
@@ -22,7 +23,6 @@ from app.routers.invite import (
     list_invite_links,
     new_unique_code,
     offer_days,
-    pick_ref,
     record_click,
     update_invite_link,
 )
