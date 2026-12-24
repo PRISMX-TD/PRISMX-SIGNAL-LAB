@@ -11,12 +11,9 @@
 /*rtl:begin:ignore*/
 [dir="rtl"] .dsh-kl { direction: ltr; }
 .dsh-kl { position: relative; width: 100%; overflow: hidden; border-radius: 10px; cursor: crosshair; touch-action: pan-y; font-family: var(--font-sans); -webkit-user-select: none; user-select: none;
-  --kl-surface: var(--tile); --kl-grid: rgba(255, 255, 255, 0.05); --kl-axis: rgba(235, 235, 245, 0.46); --kl-cross: rgba(255, 255, 255, 0.34); --kl-last: #9284ff; --kl-line: #9284ff;
-  --kl-ma1: #e7c36a; --kl-ma2: #6fb1ff; --kl-ma3: #d48cf0; --kl-vol-up: rgba(33, 181, 144, 0.3); --kl-vol-down: rgba(244, 101, 79, 0.3); }
-.dsh-kl.dsh-is-pan { cursor: grabbing; }
+  --kl-surface: var(--tile); }
 .dsh-kl.dsh-is-drag { cursor: ns-resize; }
 .dsh-kl:focus-visible { outline-offset: -2px; }
-.dsh-kl-c { position: absolute; left: 0; top: 0; display: block; }
 /* 右侧刻度栏里的价位标签 */
 /* 参考线左端的名字；能拖的那种是一颗按钮 */
 .dsh-kl-name { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 7px; font-size: 11px; line-height: 1; white-space: nowrap; background: var(--kl-surface); color: rgba(255, 255, 255, 0.78); }
@@ -48,7 +45,6 @@
 .dsh-pp-note { padding: 8px 14px 10px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.56); }
 
 /* 小标签、结果 */
-.dsh-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 8px; background: var(--tile-2); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .dsh-res { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 26px; padding: 0 10px 0 8px; border-radius: 9px; font-size: 12px; white-space: nowrap; color: var(--ink-2); background: rgba(255, 255, 255, 0.07); }
 .dsh-res .dsh-i { width: 14px; height: 14px; stroke-width: 2.3; }
 /* 色调类带 res- 前缀：.dsh-tp 是交易页根节点（padding-bottom 40px），撞名会把小牌撑成一大块 / prefixed: .dsh-tp is the trade page root */
@@ -68,7 +64,7 @@
 }
 
 /* 财经数据那一行是链接：进财经日历 */
-a.dsh-cal-warn, a.dsh-sd-ev, a.dsh-dt-ev { text-decoration: none; }
+a.dsh-cal-warn, a.dsh-sd-ev { text-decoration: none; }
 a.dsh-sd-ev { color: var(--ink-2); }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -599,7 +595,7 @@ html.kb-nav .dsh-gc .dsh-gc-go .dsh-link:focus-visible::after { outline: 2px sol
 .dsh-pp-row[aria-pressed="true"] { background: rgba(255, 255, 255, 0.08); }
 .dsh-pp-ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.84); }
 .dsh-pp-ic .dsh-i { width: 18px; height: 18px; }
-.dsh-pp-row > .dsh-glyph, .dsh-pp-row > img, .dsh-pp-row > span:first-child:not(.dsh-pp-ic):not(.dsh-pp-t) { flex: none; }
+.dsh-pp-row > img, .dsh-pp-row > span:first-child:not(.dsh-pp-ic):not(.dsh-pp-t) { flex: none; }
 .dsh-pp-t { flex: 1; min-width: 0; }
 .dsh-pp-t b { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-pp-t small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, 0.62); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -333,7 +333,6 @@ export default function AgentsPanel() {
 
       {confirmMove && moving && moveTo !== null && (
         <ConfirmModal
-          center
           busy={busy}
           title={t('admin.invite.tree.moveTitle')}
           message={
@@ -348,7 +347,6 @@ export default function AgentsPanel() {
       )}
       {revoking && (
         <ConfirmModal
-          center
           danger
           busy={busy}
           title={t('admin.agents.revokeTitle', { name: nameOf(revoking) })}

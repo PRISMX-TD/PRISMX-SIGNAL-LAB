@@ -717,7 +717,6 @@ export default function CompetitionsPanel() {
 
       {pendingAction && pendingAction.kind !== 'settle' && (
         <ConfirmModal
-          center
           title={pendingAction.kind === 'delete' ? t('competition.admin.delete') : t('competition.admin.advance.toEnded')}
           message={
             pendingAction.kind === 'delete'

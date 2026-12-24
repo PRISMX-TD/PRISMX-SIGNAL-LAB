@@ -122,7 +122,6 @@ export default function TemplatesPanel({ onToast }: { onToast: (kind: 'ok' | 'er
 
       {deleting && (
         <ConfirmModal
-          center
           danger
           busy={saving}
           title={t('common.delete')}

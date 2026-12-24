@@ -371,14 +371,6 @@
      opacity-only fade of the same length, so the result still registers. */
   /* 下单被拒 / 结果未知：以前落在 .wait 上，紫底紫字，看起来像还在提交。
      Rejected / unknown: it used to fall through to .wait and read as still submitting. */
-  .spinner {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    border: 2px solid rgb(var(--purple-hi-rgb) / 0.3);
-    border-top-color: var(--purple-hi);
-    animation: spin 0.8s linear infinite;
-  }
   /* 提交进行中 ✕ 不可用（见 OrderSheet 的 guardedCancel）/ ✕ is inert while a submit is in flight */
   /* 弹窗内的断线黄条：用户正要按这个价下单，报价可能已过时要在这里就说清楚。
      In-sheet offline strip: the user is about to trade at this price, so say here
@@ -423,9 +415,6 @@
      phones without a gesture bar. The var() fallback applies only outside Layout.
      On desktop the bar is display:none and measures 0; pages restore desktop
      spacing with lg: utilities. */
-  .above-tabbar {
-    bottom: calc(var(--app-tabbar, calc(env(safe-area-inset-bottom, 0px) + 100px)) + 12px);
-  }
   .clears-tabbar {
     padding-bottom: calc(var(--app-tabbar, calc(env(safe-area-inset-bottom, 0px) + 100px)) + 16px);
   }
@@ -576,16 +565,6 @@
      position: relative：遮罩是绝对定位，面板不定位的话会被画在遮罩下面。
      position: relative: the scrim is absolutely positioned and would paint over an
      unpositioned sheet. */
-  .lg-sheet {
-    position: relative;
-    width: 100%;
-    padding: 8px 16px calc(env(safe-area-inset-bottom) + 16px);
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    background: var(--surface);
-    border-top: 1px solid var(--line-hi);
-    box-shadow: 0 -12px 40px -12px rgba(0, 0, 0, 0.7);
-    animation: lg-slide-up var(--dur-medium) var(--ease-out);
-  }
   /* 拖动区：整条把手行（满宽、32px 高），比 40×4 的把手本身好按得多。负外边距抵掉面板的
      内边距，几何与原来一致：把手离面板顶 12px，下方留 16px。touch-action: none，否则浏览器
      会把竖向拖动当成滚动接走、发 pointercancel。
@@ -621,11 +600,6 @@
      inline transform / transition, which win, so it continues from the release point. */
   /* 减弱动效：不滑，进出都是 --dur-fast 的淡入淡出。
      Reduced motion: no travel; in and out are --dur-fast fades. */
-  @media (prefers-reduced-motion: reduce) {
-    .lg-sheet {
-      animation: lg-fade var(--dur-fast) var(--ease-out);
-    }
-  }
 
   /* ══════════════════════════════════════════════
      图表全屏模式 / Chart fullscreen mode
@@ -758,9 +732,6 @@
     /* ── 行情表 / quotes table compact ── */
 
     /* ── 按钮全宽 / full-width btn ── */
-    .view-all-btn {
-      width: 100%;
-    }
   }
   /* 减弱动效：手机端下单弹层不滑，改淡入；退场只剩外层的淡出。
      Reduced motion: the phone order sheet fades in instead of sliding; the exit is

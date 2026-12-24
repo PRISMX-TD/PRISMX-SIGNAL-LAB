@@ -26,9 +26,9 @@
 .dsh-os-cd svg { width: 16px; height: 16px; transform: rotate(-90deg); }
 .dsh-os-cd-t { fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 2.5; }
 /* 每秒直接跳到新值，不加过渡：一秒只走零点零几像素，台阶看不见；加了过渡它就一刻不停地重画，
-   盖在上面的弹窗每一帧都要把背后整块模糊重算一遍（signals.css 的 .sig-ttl 早就是这样）
+   盖在上面的弹窗每一帧都要把背后整块模糊重算一遍
    Steps once a second: a few hundredths of a pixel, invisible. With a 1 s transition it repainted on every frame, and any popup
-   above had to re-blur its whole backdrop each time (same as .sig-ttl in signals.css) */
+   above had to re-blur its whole backdrop each time */
 .dsh-os-cd-p { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: calc(var(--p, 1) * 50.27px) 50.27px; }
 .dsh-os-x { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.74); transition: background 0.15s, color 0.15s; }
 .dsh-os-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }

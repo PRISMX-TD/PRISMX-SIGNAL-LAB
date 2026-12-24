@@ -110,4 +110,3 @@ export default function CompareDialog({ symbols, mainSymbol, entries, onChange, 
 }
 
 // 按钮拆到 CompareButton.tsx，弹窗才能按需加载 / the button lives in CompareButton.tsx so this dialog can lazy-load
-export { default as CompareButton } from './CompareButton'

@@ -490,8 +490,7 @@
    it outranks .term-mbar button:active, which lives later in a phone media query. */
 @media (prefers-reduced-motion: reduce) {
   .term-mbar button:active,
-  .term-tf button:active,
-  .term-tbr-btn:active {
+  .term-tf button:active {
     transform: none;
   }
 }

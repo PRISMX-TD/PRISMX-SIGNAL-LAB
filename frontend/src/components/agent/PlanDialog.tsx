@@ -159,7 +159,6 @@ export default function PlanDialog<U extends AgentLinkUser>({
     </div>
       {confirmDowngrade && (
         <ConfirmModal
-          center
           danger
           busy={busy}
           title={t('agent.plan.downgradeConfirmTitle')}

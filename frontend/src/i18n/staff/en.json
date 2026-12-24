@@ -186,7 +186,6 @@
         "week": "This week",
         "month": "This month",
         "periodKey": "Or enter a period, e.g. 2026-10 / 2026-W42",
-        "tier": "Ranks {{from}}–{{to}}: {{count}} each",
         "addTier": "+ Add tier",
         "from": "From",
         "to": "To",

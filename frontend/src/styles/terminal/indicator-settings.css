@@ -54,16 +54,6 @@
 .indx-add:disabled { opacity: 0.45; cursor: not-allowed; }
 .indx-add:focus-visible { outline: 2px solid var(--purple-hi); outline-offset: -2px; border-radius: var(--r-tile); }
 .indx-it.flash { background: rgb(var(--purple-rgb) / 0.12); transition: background-color 0.9s var(--ease-out); }
-.indx-n {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--purple);
-  color: var(--text-strong);
-  font: 600 12px/20px var(--font-mono);
-  text-align: center;
-}
 /* 购物车式步进器 / cart-style stepper: − n + */
 .indx-step { display: inline-flex; align-items: center; height: 28px; border-radius: 999px; border: 1px solid var(--border, rgb(255 255 255 / 0.12)); }
 .indx-step.on { border-color: rgb(var(--purple-rgb) / 0.55); background: rgb(var(--purple-rgb) / 0.12); }

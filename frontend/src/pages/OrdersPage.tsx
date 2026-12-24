@@ -1,25 +1,10 @@
-// 订单与回执页 / Orders & receipts page
+// 交易页（订单与回执）/ Trade page (orders & receipts)
 //
-// 2026-09-08 重做视觉（样式见 styles/orders.css）：三个页签共用页头（眉题 + 标题 +
-// 账号药丸 + 光谱线）；操作记录从表格改成「一行一张回执单」；绩效分析只剩净盈亏、
-// 胜率、品种盈亏三样加已平仓明细；持仓页签的账户信息改成账本条。数据流与筛选 /
-// 分页逻辑没有变，下面那些注释仍然有效。
-// Visual redesign 2026-09-08 (styles in styles/orders.css): one shared head; the
-// activity log became one receipt slip per order; the performance tab is just
-// net P&L, win rate, P&L by symbol plus the closed-trade list; the account bar
-// became a ledger strip. Data flow, filtering and paging are unchanged.
-//
-// 2026-09-11 手机版重设计（≤767px 走另一棵 DOM，桌面不变）：手机上页头药丸 + 六格
-// 账本条 + 两张就占满一屏的仓位卡，第一屏见不到自己的单子。现在手机版是
-//   页头（只有标题）→ 账户抬头（AccountMast：切换 / 净值大数 / 余额·浮动·杠杆 / 账户名）
-//   → 页签 → 手机卡（PositionCard mobile：抬头 + 价格轨 + 动作）→ 作用范围小字
-//   → 自动仓管。
-// 分支靠 utils/useMediaQuery 的 useIsPhone；桌面仍是页头药丸 + 账本条 + 仓位卡。
-// Mobile redesign 2026-09-11 (≤767px renders a different tree; desktop unchanged):
-// head (title only) → AccountMast (switcher / big equity / balance·floating·leverage /
-// account name) → tabs → phone cards (PositionCard mobile: header + price rail +
-// actions) → scope note → auto-manage. Branching via useIsPhone;
-// desktop keeps the head pills, the ledger strip and the position cards.
+// 2.0 布局：持仓（ordersPageParts 的 LiveBook）、历史（tr2/History2）、日志、智能风控（tr2/Risk2）、
+// 交易报告（PersonaPage）几个页签；账户用 tr2/AcctPick 选，日期用 tr2/DateRange。
+// 这个文件只管数据、筛选、分页和页签切换，各块的长相在上面那些组件里。
+// 2.0 layout: tabs for positions, history, log, risk and the trade report; the account is picked with
+// AcctPick and dates with DateRange. This file holds data, filters, paging and tab state only.
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SkeletonCard } from '../components/Skeleton'
 import { useOverflowHint } from '../utils/useOverflowHint'
@@ -46,7 +31,6 @@ import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard
 import Risk2 from '../components/tr2/Risk2'
 import AcctPick from '../components/tr2/AcctPick'
 import OnboardingCard from '../components/OnboardingCard'
-import { usePartnerBroker } from '../components/PartnerBrokerCard'
 import { readStorage, writeStorage } from '../utils/safeStorage'
 import { useClosedTrades } from '../utils/useClosedTrades'
 import { onRovingKeyDown } from '../utils/rovingTabs'
@@ -61,10 +45,6 @@ export default function OrdersPage() {
   const { t, i18n } = useTranslation()
   const { user, refreshUser } = useAuth()
   const { orders, accounts, upsertOrder, closedTradeTick, wsConnected } = useLive()
-  // gateway 账号不落库券商名，账户横条的券商列回落到合作券商名（与绑定页一致）
-  // Gateway rows don't store a company; the account bar's broker falls back to
-  // the partner broker name, matching the bind page.
-  const { name: brokerName } = usePartnerBroker()
   // 停留时长按种类（成功 3 秒 / 信息 4 秒 / 错误 6 秒），见 utils/useToastState。
   // showToast 是稳定引用（useCallback []）：它作为 onActionDone 传给每张持仓卡，PositionCard
   // 已 memo，每次渲染换一个新函数会让所有卡跟着重渲染。
@@ -394,10 +374,6 @@ export default function OrdersPage() {
     }
   }
 
-  const accountLabel = activeAccount
-    ? `${activeAccount.login} · ${activeAccount.company || (activeAccount.source === 'gateway' ? brokerName : '')}`.replace(/ · $/, '')
-    : ''
-
   // 一张回执单 / one receipt slip
   const renderSlip = (o: Order, i: number) => {
     const shown = displaySymbol(o.symbol)
@@ -544,7 +520,6 @@ export default function OrdersPage() {
         tab={tab}
         activeAccount={activeAccount}
         selectedLogin={selectedLogin}
-        accountLabel={accountLabel}
         showToast={showToast}
         tabsNav={tabsNav}
         onboarding={<OnboardingCard />}

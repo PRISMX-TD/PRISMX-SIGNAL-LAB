@@ -15,38 +15,10 @@
    violet). Opaque surfaces, no blur, no halo. */
 
 /* ── 状态点 + 词 / status dot + word ── */
-.sup-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--text-3);
-}
-.sup-status i {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--text-3);
-}
-.sup-status.open { color: var(--mid); }
-.sup-status.open i { background: var(--mid); }
 /* 处理中：在客服手里，是唯一允许用品牌紫的状态——它表示「进行中」而不是好坏。
    In progress: the one status allowed brand violet; it means "in hand", not good or bad. */
-.sup-status.in_progress { color: var(--purple-hi); }
-.sup-status.in_progress i { background: var(--purple-hi); animation: breathe 2.4s ease-in-out infinite; }
-.sup-status.closed { color: var(--text-3); }
-.sup-status.closed i { background: var(--text-3); }
 /* 页头里作为小标签：加一圈发丝边，坐进 26px 标题的基线。
    As the head badge: a hairline ring, seated on the 26px title's baseline. */
-.sup-status.badge {
-  height: 26px;
-  padding: 0 12px 0 10px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line-hi);
-}
 
 /* ── 列表：账本行 / ledger rows ── */
 
@@ -255,5 +227,4 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sup-lightbox { animation: none; }
-  .sup-status.in_progress i { animation: none; }
 }

@@ -4,14 +4,13 @@
 // 历史 K 线由后端 /api/chart/history 返回（一次性快照，切品种/周期时拉取），
 // 实时更新由 /api/chart/latest 轮询获得。两者都来自我们自己的域名，因此在
 // 任何网络环境（含中国大陆）都可访问——不再依赖 TradingView 的脚本与行情
-// 数据通道。详见项目根目录 CHART_SELFHOST_PLAN.md。
+// 数据通道。
 //
 // History candles come from the backend's /api/chart/history (a one-shot
 // snapshot fetched on symbol/interval change); live updates are polled from
 // /api/chart/latest. Both are served from our own domain, so the page works
 // in any network environment (including mainland China) — it no longer
-// depends on TradingView's script or data channel. See CHART_SELFHOST_PLAN.md
-// at the repo root.
+// depends on TradingView's script or data channel.
 //
 // 2026-09-06 拆分：常量与纯函数在 components/charts/chartConfig.ts，图表实例与
 // 指标 series 在 useChartEngine，历史/轮询在 useChartData，全屏在 useChartFullscreen。
@@ -1080,9 +1079,6 @@ export default function ChartsPage() {
       onRail={() => setRailOn(!railOn)}
       onSettings={() => setChartSetOpen(true)}
       more={moreRows}
-      // 回放和对比 12-21 起不在「更多」里了，点也就不亮：免得点开找不到原因（回放有自己的回放条可退出）
-      // Replay and compare left the More menu on 12-21, so no dot: it would point at nothing (replay has its own bar to exit)
-      dot={false}
       phone={!isDesktop}
     />
   )
@@ -1650,7 +1646,6 @@ export default function ChartsPage() {
             message={drawOrderMsg}
             confirmLabel={String(t('charts.trade.toOrderShort'))}
             busy={drawOrderBusy}
-            center
             onConfirm={() => { void placeDrawOrder(drawOrder) }}
             onCancel={() => setDrawOrder(null)}
           />

@@ -372,7 +372,6 @@ svg.pt-ava { display: block; border-radius: 0; }
   .pt-ivs > button:not(.on):hover { color: var(--text-strong); background: var(--pt-hover); }
 }
 .pt-top .term-tool-btn { width: 32px; height: 32px; border-radius: 6px; color: var(--text-2); }
-.pt-top-r { display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-left: auto; padding-left: 8px; }
 /* 窄桌面：先收搜索框的字，再收按钮文字与涨跌胶囊 / narrow desktops: drop the search text, then button labels and the capsule */
 @media (max-width: 1259px) {
   .pt-top .pt-btn > span { display: none; }
@@ -1037,7 +1036,6 @@ svg.pt-ava { display: block; border-radius: 0; }
 .pt-top--m .pt-sym { height: 46px; padding: 0 8px 0 4px; min-width: 0; flex-shrink: 1; }
 .pt-top--m .pt-ava { width: 32px; height: 32px; border-radius: 9px; font-size: 14px; }
 .pt-top--m .pt-sym-name { font-size: 16px; }
-.pt-top--m .pt-top-r { padding-left: 0; }
 .pt-top--m .pt-icon { width: 38px; height: 38px; border-radius: 10px; }
 .pt-dot-count {
   position: absolute;

@@ -375,15 +375,9 @@ export default {
         // gradient-x / marquee — unmotivated "make it move" decoration and the
         // most expensive source of continuous repaint on mobile.
         //
-        // fade-in-up 和 breathe 的帧只在 src/styles/keyframes.css 里定义一次。以前这里
-        // 也有一份（位移 10px、呼吸低点 0.45），但 keyframes.css 在层叠里排在后面，
-        // 实际生效的一直是它（8px、0.35），改这里不会有任何效果。下面的 animation
-        // 只引用名字，Tailwind 找不到同名帧时不生成 @keyframes，直接沿用 keyframes.css。
-        // fade-in-up and breathe frames live once, in src/styles/keyframes.css. A copy
-        // used to sit here (10px travel, 0.45 low point), but keyframes.css comes later
-        // in the cascade, so its 8px / 0.35 always won and editing this copy did nothing.
-        // The animations below reference the names only; with no frames here Tailwind
-        // emits no @keyframes and the keyframes.css ones apply.
+        // breathe 的帧只在 src/styles/keyframes.css 里定义，下面的 animation 只引用名字。
+        // The breathe frames live in src/styles/keyframes.css; the animation below only
+        // references the name.
         shimmer: {
           '0%': { transform: 'translateX(-150%)' },
           '100%': { transform: 'translateX(150%)' },
@@ -398,7 +392,6 @@ export default {
         // equals the element's own style so nothing looks different, but with both
         // the lingering transform makes the element the containing block for
         // position: fixed descendants and overrides later opacity state styles.
-        'fade-in-up': 'fade-in-up var(--dur-slow) var(--ease-out) backwards',
         breathe: 'breathe 2.4s ease-in-out infinite',
         shimmer: 'shimmer 1.8s ease-in-out infinite',
       },

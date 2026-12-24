@@ -19,20 +19,17 @@
  * interleave. To add a section, create a file and slot it by what it must
  * override / be overridden by.
  *
- * 2026-09-25 起，四份**只属于某一个懒加载页面**的样式不再列在这里，改由页面自己 import，
+ * 2026-09-25 起，**只属于某一个懒加载页面**的样式不再列在这里，改由页面自己 import，
  * Vite 把它们拆进该页的 CSS chunk，跟着页面按需加载，不再挤在首屏阻塞的 CSS 里：
  *   terminal.css   → pages/ChartsPage.tsx     （.term-* / .ind-*，只在图表页及 components/charts）
  *   orders.css     → pages/OrdersPage.tsx     （.ord-* / .pos-mc* / .pos-mlist）
- *   strategies.css → pages/StrategiesPage.tsx （.stg-*）
- *   bind.css       → pages/BindPage.tsx       （.bind-*）
- * 懒加载的 CSS 会插在全站 CSS 之后，相当于排到了清单末尾。挪之前逐条核过：这四份的选择器
+ * 懒加载的 CSS 会插在全站 CSS 之后，相当于排到了清单末尾。挪之前逐条核过：它们的选择器
  * 全部带本页前缀，清单里排在它们后面的文件没有同等优先级、又能命中同一元素的规则，
- * 所以顺序后移不改变层叠结果。其余页面级文件没挪：落地页三份要进预渲染 HTML（预渲染只
- * 注入入口 CSS，挪走会首屏无样式闪一下）；achievements 的陈列台落地页也用；announcements
+ * 所以顺序后移不改变层叠结果。其余页面级文件没挪：落地页的要进预渲染 HTML（预渲染只
+ * 注入入口 CSS，挪走会首屏无样式闪一下）；announcements
  * 的铃铛面板在顶栏；competitions 有全站 .seg-tabs 基定义；support 的 .sup-msg 公告页也用；
- * account 的 .acct-* 绑定页、订单页也用；signals / dashboard / guide 的类被多个页面与落地页
- * 手机样机共用。**新挪一份之前按同样的办法核一遍。**
- * Since 2026-09-25 four stylesheets that belong to exactly one lazy page are no
+ * account 的 .acct-* 绑定页、订单页也用；dashboard 的类被多个页面共用。**新挪一份之前按同样的办法核一遍。**
+ * Since 2026-09-25 stylesheets that belong to exactly one lazy page are no
  * longer listed here; each page imports its own, so Vite splits it into that
  * page's CSS chunk. Lazy CSS lands after the global sheet, i.e. at the end of
  * this list; each was checked to be fully page-prefixed with no later file
@@ -61,32 +58,26 @@
 @import './keyframes.css';   /* 全局 keyframes */
 @import './landing-primitives.css';   /* 落地页基础件：小节眉题 / 滚动显现 / 卡片悬浮 / 落地页卡片 */
 @import './motion.css';   /* 页面切换 / 骨架屏 / 内容淡入 / 列表错峰 */
-/* landing-story.css 不在此 @import：改由 pages/LandingPage.tsx 直接 import，只随落地页加载。 */
 @import './tabs.css';   /* 开关（Switch）。**不含**页内 Tab：.seg-tabs 的基定义在
-                              competitions.css，另有 landing-hero.css 与 leaderboard.css
-                              两处覆盖（见 tabs.css 文件头）。此前这行写的是「页内 Tab
+                              competitions.css，另有 landing-hero.css
+                              一处覆盖（见 tabs.css 文件头）。此前这行写的是「页内 Tab
                               （分段药丸轨道）」，与文件实际内容相反——本清单是全站找样式
                               的唯一索引，索引说谎比债本身更贵，所以先订正索引；文件不搬动，
                               搬动会改层叠顺序。
                               Switch only. NOT page tabs: .seg-tabs is defined in
-                              competitions.css with overrides in landing-hero.css and
-                              leaderboard.css. This line used to claim the opposite, and this
+                              competitions.css with an override in landing-hero.css.
+                              This line used to claim the opposite, and this
                               manifest is the only index into the stylesheets, so a lying
                               index costs more than the debt itself. Index corrected; the file
                               stays put because moving it would change the cascade. */
 /*! css-split old */
 @import './page-head.css';   /* 全站统一页头（components/PageHead.tsx） */
-@import './signals.css';   /* 信号面板：看板页头 / 信号牌面（价格阶梯 + 倒计时环） */
-@import './guide.css';   /* 策略介绍：目录牌 / 详情页（大标题 + 吸顶规格栏） */
 @import './dashboard.css';   /* 仪表盘：焦点趋势 / 可执行信号牌 / 其他活跃信号 / 行情 / 时段胜率 / 我的表现 */
 @import './support.css';   /* 客服工单：账本行 / 两栏表单 / 对话流 */
 @import './announcements.css';   /* 公告：铃铛面板 / 公告列表 / 公告详情 */
-@import './achievements.css';   /* 成就页：任务瓦片 / 陈列台 */
 @import './competitions.css';   /* 交易比赛：转播台 / 头版 / 详情 */
-@import './leaderboard.css';   /* 排行榜：领奖台悬浮 / 手机端控件 */
 @import './cashflow-rules.css';   /* 出入金计分说明：折叠块（排行榜 / 比赛共用） */
 @import './landing-hero.css';   /* 落地页首屏：分区标题 / 多周期轨道 / 下滑提示 / 移动端叙事 */
-@import './winrate.css';   /* 胜率页：拔河条进场 */
 @import './badges.css';   /* V5 铸币勋章：倾斜流光 + 铸造瞬间 */
 @import './account.css';   /* 账户页：身份牌 / 分区账本 / 药丸选择器 / 推送时段小时条 */
 @import './profile.css';   /* 公开主页：陈列台 / 榜单四格 / 交易画像 */

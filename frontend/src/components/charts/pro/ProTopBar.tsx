@@ -189,7 +189,7 @@ function MobileBar(p: Props & { ivOptions: { value: string; label: string }[] })
           <button type="button" className="pt-sym dsh-pt-sym" onClick={p.onSymbol} aria-haspopup="dialog">
             {p.symbol && <SymbolLogo symbol={p.symbol} size={26} className="dsh-pt-glyph" />}
             <b className="pt-sym-name">{p.symbol || EMPTY}</b>
-            <ProPrice symbol={p.symbol} digits={p.digits} dayStats={p.dayStats} fallback={p.fallbackPrice} down={p.quotesDown} compact />
+            <ProPrice symbol={p.symbol} digits={p.digits} dayStats={p.dayStats} fallback={p.fallbackPrice} down={p.quotesDown} />
             <IcChevron size={13} className="dsh-pt-dn" />
           </button>
         </div>
@@ -281,13 +281,13 @@ export function SymAvatar({ symbol }: { symbol: string }) {
 // 实时价：大字用 bid（与图上最新价、经典版报价条一致）+ 涨跌幅胶囊。只订阅当前品种一条报价。
 // Live price: the bid (matching the chart's last price and the classic strip) + a change
 // capsule. Subscribes to the active symbol's quote only.
-function ProPrice({ symbol, digits, dayStats, fallback, down, compact = false }: { symbol: string; digits: number; dayStats: DayStats | null; fallback: number; down: boolean; compact?: boolean }) {
+function ProPrice({ symbol, digits, dayStats, fallback, down }: { symbol: string; digits: number; dayStats: DayStats | null; fallback: number; down: boolean }) {
   const q = useGlobalQuote(symbol)
   const px = q?.bid ?? (fallback || null)
   const chg = dayStats?.changePct ?? null
   const up = chg != null && chg >= 0
   return (
-    <span className={`pt-px ${compact ? 'compact' : ''} ${down ? 'down-feed' : ''}`} title={symbol ? displaySymbol(symbol) : undefined}>
+    <span className={`pt-px compact ${down ? 'down-feed' : ''}`} title={symbol ? displaySymbol(symbol) : undefined}>
       <span className="pt-px-v">{px == null ? EMPTY : px.toFixed(digits)}</span>
       <span className={`pt-chg ${chg == null ? '' : up ? 'up' : 'dn'}`}>{chg == null ? EMPTY : `${up ? '+' : ''}${(chg * 100).toFixed(2)}%`}</span>
     </span>

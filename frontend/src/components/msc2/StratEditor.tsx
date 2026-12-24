@@ -104,7 +104,7 @@ function Evidence({ symbol, interval, conds, coverage, onRun }: { symbol: string
       {ovs.length > 0 && <p className="dsh-cs-leg">{ovs.map((o) => <span key={o.id}><i className="dsh-cs-dot" style={{ background: colorOf(o.id) }} />{o.label}</span>)}</p>}
       <div className="dsh-cs-kl">
         {bars == null ? <span className="dsh-cs-klsk" /> : bars.length === 0 ? <p className="dsh-cs-hint">{t('msc2.strat.evNoBars')}</p> : (
-          <BacktestChart bars={bars} trades={[]} openPositions={[]} overlays={ovs} colorOf={colorOf} v2 baseHeight={h} />
+          <BacktestChart bars={bars} trades={[]} openPositions={[]} overlays={ovs} colorOf={colorOf} baseHeight={h} />
         )}
       </div>
       <p className="dsh-cs-fire">

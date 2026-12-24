@@ -54,13 +54,13 @@ export function jumpTo(id: string) {
 }
 
 /** 一行标题按逗号拆成几段，换行只发生在段与段之间 / split a heading at commas so it only wraps between parts */
-export function Split({ text, block }: { text: string; block?: boolean }) {
+export function Split({ text }: { text: string }) {
   // 英文逗号后的空格要放在两个 span 之间，放进 inline-block 里会被吃掉
   // the space after an English comma goes between the spans; inside an inline-block it would collapse
   const parts = text.match(/[^，,]+[，,]?\s*/g) ?? [text]
   return <>{parts.map((p, i) => (
     <Fragment key={i}>
-      <span className={block ? 'dsh-blk' : undefined}>{p.trim()}</span>
+      <span>{p.trim()}</span>
       {i < parts.length - 1 && /(,|\s)$/.test(p) ? ' ' : null}
     </Fragment>
   ))}</>

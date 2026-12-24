@@ -173,7 +173,6 @@
 .dsh-cs-ssk i { display: block; height: 52px; margin-top: 8px; border-radius: 14px; background: var(--tile-2); animation: dsh-cs-bl2 1.5s ease-in-out infinite; }
 
 /* ═════════ 弹窗 / dialogs ═════════ */
-@keyframes dsh-cs-fade { from { opacity: 0; } }
 .dsh-cs-dlg { width: min(640px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto; overscroll-behavior: contain; padding: 24px; border-radius: 30px; background: rgba(36, 36, 44, 0.92); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 30px 80px rgba(0, 0, 0, 0.6); outline: none; animation: dsh-cs-pop 0.32s var(--ease-out) both; }
 .dsh-cs-dlg.dsh-wide { width: min(880px, 100%); }
 @keyframes dsh-cs-pop { from { opacity: 0; transform: scale(0.96) translateY(8px); } }
@@ -445,7 +444,7 @@ html.kb-nav .dsh-cs-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 2p
 .dsh-cs-pg .dsh-i { width: 18px; height: 18px; }
 
 /* 账户里关了动效（lq-calm）/ motion off in account prefs */
-  html.lq-calm .dsh-cs-c.dsh-tile, html.lq-calm .dsh-cs-dlg, html.lq-calm .dsh-cs-scrim { animation: none; }
+  html.lq-calm .dsh-cs-c.dsh-tile, html.lq-calm .dsh-cs-dlg { animation: none; }
   html.lq-calm .dsh-cs-now i, html.lq-calm .dsh-cs-scan i, html.lq-calm .dsh-cs-sk i, html.lq-calm .dsh-cs-ssk i, html.lq-calm .dsh-cs-minisk, html.lq-calm .dsh-cs-klsk { animation: none; }
 
 

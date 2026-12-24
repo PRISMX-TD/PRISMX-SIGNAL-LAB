@@ -1,4 +1,5 @@
-// 全站唯一的开关控件 / the one toggle switch used site-wide.
+// 开关控件：管理后台等处用；用户端 2.0 页面用 lq/LqSwitch。
+// Toggle switch for the admin side; the 2.0 user pages use lq/LqSwitch.
 //
 // 之前五处开关各自手写同一段 Tailwind（peer 复选框 + 轨道 + 滑块），滑块用
 // top-0.5 / left-0.5 当 2px 用——而 tailwind.config 为了 4px 网格把 0.5 档

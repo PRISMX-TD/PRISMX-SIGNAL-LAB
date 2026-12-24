@@ -268,7 +268,6 @@ export default function LuckyIssueTab({ round, onIssued }: { round: LuckyRoundAd
       </section>
       {pendingAction && (
         <ConfirmModal
-          center
           title={pendingAction.kind === 'issue' ? t('admin.lucky.issue.confirm') : t('admin.lucky.issue.revoke')}
           message={pendingAction.kind === 'issue'
             ? t('admin.lucky.issue.confirmAsk', tot)

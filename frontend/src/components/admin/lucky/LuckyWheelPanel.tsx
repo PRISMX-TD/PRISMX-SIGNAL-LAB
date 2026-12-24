@@ -235,7 +235,6 @@ export default function LuckyWheelPanel() {
       )}
       {leaveFn && (
         <ConfirmModal
-          center
           title={t('admin.lucky.leaveTitle')}
           message={t('admin.lucky.confirmLeave')}
           confirmLabel={t('admin.lucky.leave')}
@@ -250,7 +249,6 @@ export default function LuckyWheelPanel() {
       )}
       {endTarget && (
         <ConfirmModal
-          center
           title={t('admin.lucky.endTitle')}
           message={t('admin.lucky.confirmEndRound', { name: endTarget.name })}
           confirmLabel={t('admin.lucky.endNow')}

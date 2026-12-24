@@ -20,13 +20,6 @@
    Account switcher: pills mean clickable; the selected one is flat violet ink. */
 
 /* ── 通用：区块标题 / 状态药丸 ── */
-.ord-p {
-  margin: 8px 0 0;
-  max-width: 60ch;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--text-3);
-}
 .ord-chips {
   display: flex;
   flex-wrap: wrap;
@@ -67,10 +60,6 @@
   box-shadow: none;
 }
 .ord-chip.on b { color: rgba(255, 255, 255, 0.72); }
-.ord-k {
-  font-size: 12px;
-  color: var(--text-3);
-}
 
 /* ── 操作记录：筛选条 / filter bar ── */
 .ord-tb {
@@ -117,39 +106,9 @@
    Smaller fraction digits — the trade-confirmation convention; the integer reads first. */
 /* 印章：1.5px 描边、微倾 4°、等宽大写。颜色是数据（成交 / 待执行 / 拒绝），不是装饰。
    The stamp: 1.5px stroke, 4° tilt, mono caps. Its colour is data, not ornament. */
-.ord-stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border: 1.5px solid currentColor;
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1;
-  font-weight: 500;
-  white-space: nowrap;
-  transform: rotate(-4deg);
-  opacity: 0.9;
-  transition: opacity var(--dur-base) var(--ease-out);
-}
-.ord-stamp i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.7;
-}
-.ord-stamp .zh {
-  font-family: inherit;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: none;
-}
 /* 回执刚到：印章落下一次。只在状态真的变化时加这个类，首屏不播。
    A receipt just landed: the stamp drops once. Applied only on a real status
    change, never on first paint. */
-.ord-stamp.land { animation: ord-stamp-in 0.6s var(--ease-out) both; }
 
 /* 加载 / 空 / loading & empty */
 /* 空持仓的两个入口。并排用 margin-left 而不是 flex gap（Chrome 84 才支持）；上下内边距把
@@ -214,11 +173,6 @@
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes ord-stamp-in {
-  0% { transform: rotate(-11deg) scale(1.4); opacity: 0; }
-  55% { opacity: 1; }
-  100% { transform: rotate(-4deg) scale(1); opacity: 0.9; }
-}
 
 /* ── 手机：回执单变成三行（票根 + 印章 / 主体 / 成交价 + 单号）── */
 /* ── 自动仓位管理 / auto position management ──
@@ -268,12 +222,6 @@
     margin-left: 0;
   }
   .ord-tb-r .input.ord-in-sym { flex: 1; }
-  .ord-stamp { transform: rotate(-3deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ord-stamp.land {
-    animation: none;
-  }
 }
 
 /* 触屏：状态芯片 30→36。桌面树里芯片会换行，行距 6px 时上下两行的 44px 热区重叠；

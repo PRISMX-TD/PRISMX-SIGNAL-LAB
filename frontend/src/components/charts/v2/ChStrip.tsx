@@ -141,7 +141,7 @@ function TypeMenu({ value, onChange }: { value: ChartType; onChange: (t: ChartTy
 
 export default function ChStrip({
   interval, onInterval, favIntervals, onFavIntervals, chartType, onChartType, layoutMenu,
-  indCount, onIndicators, railOn, onRail, onSettings, more, dot, phone,
+  indCount, onIndicators, railOn, onRail, onSettings, more, phone,
 }: {
   interval: string
   onInterval: (c: string) => void
@@ -156,7 +156,6 @@ export default function ChStrip({
   onRail: () => void
   onSettings: () => void
   more: MoreRow[]
-  dot: boolean
   phone: boolean
 }) {
   const { t, i18n } = useTranslation()
@@ -235,7 +234,7 @@ export default function ChStrip({
         <button
           ref={mm.btn}
           type="button"
-          className={`dsh-ch-tl${dot ? ' dsh-ch-dot' : ''}`}
+          className="dsh-ch-tl"
           aria-haspopup="dialog"
           aria-label={moreLabel}
           onClick={mm.toggle}

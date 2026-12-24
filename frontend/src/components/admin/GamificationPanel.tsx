@@ -330,7 +330,6 @@ export default function GamificationPanel() {
             <p className="-mt-1 text-xs text-neutral-500">{t('admin.competitionPromo.publicSwitchHint')}</p>
             {pendingOpen && (
               <ConfirmModal
-                center
                 title={
                   pendingOpen === 'user'
                     ? t('gamification.admin.visibility')

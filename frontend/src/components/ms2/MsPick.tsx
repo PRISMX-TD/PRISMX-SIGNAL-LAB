@@ -16,12 +16,12 @@ import { ShellIc } from '../dash2/Shell'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
-export function MsChip({ s, empty, showArch = true, className }: { s: ManualStrategy | null | undefined; empty?: string; showArch?: boolean; className?: string }) {
+export function MsChip({ s, empty, className }: { s: ManualStrategy | null | undefined; empty?: string; className?: string }) {
   const { t } = useTranslation()
   if (!s) return empty ? <span className={cls('dsh-ms-chip dsh-is-none', className)}>{empty}</span> : null
   return (
     <span className={cls('dsh-ms-chip', s.archived && 'dsh-is-arch', className)} style={{ '--ms': s.color } as CSSProperties}>
-      <i aria-hidden="true" /><span>{s.name}</span>{showArch && s.archived && <small>{t('ms2.archived')}</small>}
+      <i aria-hidden="true" /><span>{s.name}</span>{s.archived && <small>{t('ms2.archived')}</small>}
     </span>
   )
 }

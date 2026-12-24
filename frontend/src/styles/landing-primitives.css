@@ -18,13 +18,7 @@
    only vw and px. min()/max()/clamp() are Chrome 79+, outside this project's
    Chrome 70 floor, and an unrecognised min() voids the whole enclosing calc() —
    which left those absolutely positioned copy columns with no left/right at all. */
-:root {
-  --frame: 100vw;
-}
 @media (min-width: 1440px) {
-  :root {
-    --frame: 1440px;
-  }
 }
 
 /* ── 流体标题字号 / fluid display sizes ──
@@ -67,12 +61,6 @@
    the two scripts sit on one line) and the colour dropped from brand violet to
    neutral grey: an eyebrow is secondary information and should not spend the
    page's only chroma. */
-.eyebrow {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-3);
-}
 
 /* ── 滚动显现 / scroll reveal ──
    位移 34px → 14px，去掉 scale 与 6px 模糊，时长 0.9s → 0.5s。

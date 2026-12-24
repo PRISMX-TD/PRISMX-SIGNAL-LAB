@@ -578,7 +578,6 @@ export default function CustomerCard({
 
   const dncModal = dncConfirm && (
     <ConfirmModal
-      center
       danger
       busy={saving}
       title={t('supportDesk.card.dnc')}

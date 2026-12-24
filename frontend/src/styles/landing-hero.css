@@ -15,23 +15,23 @@
 
 /* ═════════════ 与设计样本对齐的剩余几条 ═════════════ */
 
-/* 样本 24 曾让报价表整行可悬停，想把表格变成「可点的行」，但点击从来没接上：
-   QuotesTable.tsx 的 <tr> 没有 onClick。悬停底色在承诺一个不存在的操作，平板上
+/* 样本 24 曾让报价表整行可悬停，想把表格变成「可点的行」，但点击从来没接上。
+   悬停底色在承诺一个不存在的操作，平板上
    点一下还会粘住，所以去掉；过渡留给 .focus 行的底色变化。
    Sample 24 made whole quote rows hoverable to read as clickable rows, but no click
-   was ever wired (the <tr> in QuotesTable.tsx has no onClick). The tint promised an
+   was ever wired. The tint promised an
    action that does not exist and stuck after a tap on tablets, so it is gone; the
    transition stays for the .focus row. */
 
 /* ⚠ 注意：从这里到「多周期轨道」那一节之前，本文件管的**不是落地页**。
-   下面这几组规则（.seg-pill / .filter-cycle / .seg-tabs / .view-all-btn / .lg-tab
+   下面这几组规则（.seg-pill / .filter-cycle / .seg-tabs / .lg-tab
    的按下反馈与移动端触摸热区，以及 .sig-filters、.qt-table）作用的是
    **登录后全站的通用控件**，落地页一个都用不到。它们当初写在这里只是因为「按下
    反馈」这一批改动是和落地页首屏一起做的。
 
    为什么这件事有后果而不只是不整齐：index.css 的 @import 顺序**就是层叠顺序**，
-   而 landing-hero.css 排在第 49 位——晚于 signals / dashboard / orders / achievements /
-   competitions / leaderboard 全部页面样式。也就是说一个名字叫「落地页首屏」的文件，
+   而 landing-hero.css 排得靠后——晚于 dashboard / support / announcements /
+   competitions 这些页面样式。也就是说一个名字叫「落地页首屏」的文件，
    在层叠上**赢过所有业务页**，由它最终决定这些控件的触摸热区、Tab 高度与按下反馈。
    改这一段时请意识到：动 .seg-tabs 的高度会同时动到订单页、信号页、排行榜。
 
@@ -44,12 +44,12 @@
 
    WARNING: from here down to the multi-timeframe section, this file is not about the
    landing page. These rules (press feedback and mobile tap targets for .seg-pill,
-   .filter-cycle, .seg-tabs, .view-all-btn, .lg-tab, plus .sig-filters
+   .filter-cycle, .seg-tabs, .lg-tab, plus .sig-filters
    and .qt-table) govern shared controls in the logged-in app, none of which the
    landing page uses. They live here only because the press-feedback work shipped
    alongside the landing hero.
    Why that has consequences rather than merely being untidy: index.css's @import
-   order IS the cascade order, and landing-hero.css sits at position 49 — after every
+   order IS the cascade order, and landing-hero.css sits late — after every
    page stylesheet (signals, dashboard, orders, achievements, competitions,
    leaderboard). So a file named "landing hero" outranks all of them and has the
    final say over these controls' tap targets, tab heights and press feedback.
@@ -70,25 +70,19 @@
    every hover is gated to (hover: hover) and (pointer: fine) and touch feedback
    comes from the :active rules here. */
 .seg-tabs button,
-.view-all-btn,
-.lg-tab,
-.hero-arrow-btn {
+.lg-tab {
   transition: transform var(--dur-fast) var(--ease-out),
               background-color var(--dur-fast) var(--ease-out),
               border-color var(--dur-fast) var(--ease-out),
               color var(--dur-fast) var(--ease-out);
 }
 .seg-tabs button:active,
-.view-all-btn:active,
-.lg-tab:active,
-.hero-arrow-btn:active {
+.lg-tab:active {
   transform: scale(0.96);
 }
 @media (prefers-reduced-motion: reduce) {
   .seg-tabs button:active,
-  .view-all-btn:active,
-  .lg-tab:active,
-  .hero-arrow-btn:active {
+  .lg-tab:active {
     transform: none;
   }
 }
@@ -143,10 +137,6 @@
    切到第二幕就淡出——那之后叙事本身已经在说话，再留着就是噪音。
    Mobile, first scene only: desktop has a scrollbar to imply continuation,
    while on a phone the space below the CTA reads as the end of the page. */
-@keyframes cue-nudge {
-  0%, 100% { transform: translateY(0); opacity: 0.55; }
-  50% { transform: translateY(4px); opacity: 1; }
-}
 /* 箭头是邀请不是装饰，但静止的用户不该被强迫看动画。
    The nudge is an invitation, not decoration — it stops when motion is reduced. */
 

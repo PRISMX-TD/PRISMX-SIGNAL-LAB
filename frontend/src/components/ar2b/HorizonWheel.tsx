@@ -12,7 +12,8 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } f
 import { useTranslation } from 'react-i18next'
 import type { LuckyPrizePublic } from '../../api/luckyTypes'
 import { indexAtRotation, slotSpan, targetRotation } from '../../utils/luckyWheel'
-import { prefersReducedMotion, type LuckyWheelHandle, type WheelHub } from '../lucky/LuckyWheel'
+import type { LuckyWheelHandle, WheelHub } from '../lucky/LuckyWheel'
+import { isCalm } from '../../utils/calm'
 import { playTick } from '../lucky/luckySound'
 import { playSpin } from '../lucky/spinMotion'
 import { KIND_GLYPH, STROKE_GLYPH, labelInk, slotColor, splitLabel, textEm } from '../lucky/wheelArt'
@@ -225,7 +226,7 @@ const HorizonWheel = forwardRef<LuckyWheelHandle, {
         setHit(index)
         resolve()
       }
-      if (prefersReducedMotion()) {
+      if (isCalm()) {
         paint(to)
         window.setTimeout(done, 150)
         return
@@ -239,7 +240,7 @@ const HorizonWheel = forwardRef<LuckyWheelHandle, {
       }, done)
     }),
     celebrate: () => {
-      if (prefersReducedMotion()) return
+      if (isCalm()) return
       window.clearTimeout(winTimer.current)
       setPhase('win')
       winTimer.current = window.setTimeout(() => setPhase('idle'), 2800)

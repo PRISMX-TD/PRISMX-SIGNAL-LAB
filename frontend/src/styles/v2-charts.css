@@ -103,7 +103,6 @@
 .dsh-ch-strip .term-tool-btn.on, .dsh-ch-strip .term-tool-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.15); color: #fff; }
 .dsh-ch-strip .term-tool-btn svg { width: 17px; height: 17px; }
 .dsh-ch-tl-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; background: rgba(255, 255, 255, 0.16); font-size: 11px; font-weight: 500; font-style: normal; }
-.dsh-ch-dot::after { content: ''; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--violet-hi); }
 
 /* ───────── ChartPopover 的玻璃版（LQ.pop 面板里的那层）：形状、玻璃、动画都交给引擎，自己只留内距和字
    ChartPopover morph mode: the engine draws shape, glass and motion; this layer keeps padding and type only ───────── */

@@ -26,7 +26,7 @@ export interface LadderRowView {
   badgeTier?: number | null
 }
 
-export default function Ladder({ rows, emptyText, youTag }: { rows: LadderRowView[]; emptyText: string; youTag?: string }) {
+export default function Ladder({ rows, emptyText }: { rows: LadderRowView[]; emptyText: string }) {
   if (rows.length === 0) {
     return (
       <div className="cmp-empty">
@@ -44,7 +44,6 @@ export default function Ladder({ rows, emptyText, youTag }: { rows: LadderRowVie
             <b>
               {badgeOf(row.badgeId, row.badgeTier)}
               {row.name}
-              {row.isSelf && youTag && <span className="cmp-you">{youTag}</span>}
             </b>
             {row.sub != null && <span className="num">{row.sub}</span>}
           </div>

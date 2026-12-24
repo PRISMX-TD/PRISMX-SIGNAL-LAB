@@ -202,9 +202,9 @@ export function fmtDayShort(iso: string | null | undefined): string {
 // extracting" note beside it; by the 4th copy of fmtScorePct that note was stale.
 
 // 分数 → 百分比，一位小数：0.124 → "12.4%"。榜单 score 与比赛得分都是分数。
-// 收益榜可能为负，toFixed 同样处理；要带正号的看 LeaderboardPage 的 fmtScoreSigned。
+// 收益榜可能为负，toFixed 同样处理；要带正号的看 ar2a/Board2 的 fmtScore。
 // Fraction → percent with one decimal (0.124 → "12.4%"). Negative values (return board)
-// go through toFixed unchanged; the signed variant lives in LeaderboardPage.
+// go through toFixed unchanged; the signed variant is fmtScore in ar2a/Board2.
 export function fmtScorePct(v: number): string {
   return `${(v * 100).toFixed(1)}%`
 }

@@ -229,9 +229,8 @@
 .dsh-ara-dlg { --fx: 0px; --fy: 0px; position: relative; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 32px; color: var(--ink); outline: none; animation: dsh-ara-fly 0.46s cubic-bezier(0.3, 1.2, 0.45, 1) both; }
 .dsh-ara-dlg.gl { --gl-tint: rgba(24, 24, 29, 0.84); --gl-solid: #1d1d23; --ink-2: rgba(255, 255, 255, 0.66); --ink-3: rgba(255, 255, 255, 0.46); }
 .dsh-ara-dlg::-webkit-scrollbar { display: none; }
-@keyframes dsh-ara-fade { from { opacity: 0; } }
 @keyframes dsh-ara-fly { from { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.2); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
-/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-ara-scrim, html.lq-calm .dsh-ara-dlg { animation-duration: 0.01s !important; } 
+/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-ara-dlg { animation-duration: 0.01s !important; } 
 /* 小窗的版式（样稿 .pp / .pp-head / .xbtn / .wv-*）/ small dialog layout (sample pp and winView) */
 .dsh-ara-pp { padding: 6px; }
 .dsh-ara-pph { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 14px; }

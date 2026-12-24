@@ -5,7 +5,6 @@ import type { Candle } from '../../api/types'
 import type { ChartPrefs, ChartType } from './chartPrefs'
 import { autoBoxSize, transformBars, type BoxSizeMode, type TransformKind, type XBar } from './barTransforms'
 
-export type { TransformKind }
 
 export function transformKindOf(t: ChartType): TransformKind {
   switch (t) {

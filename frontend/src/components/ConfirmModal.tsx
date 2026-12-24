@@ -14,8 +14,6 @@ interface Props {
   cancelLabel?: string
   danger?: boolean
   busy?: boolean
-  /** 旧参数：原来区分「居中 / 手机底部抽屉」；样稿里确认框一律居中 / legacy: the sample always centres */
-  center?: boolean
   onConfirm: () => void
   onCancel: () => void
   // 正文下面的附加内容（如「连同客户迁移」勾选框）。/ Extra content under the message (e.g. an option checkbox).

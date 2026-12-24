@@ -102,41 +102,10 @@
      needs no emphasis, and a violet forward would make the amber reverse read as just
      another colour. The lots / risk switch in the same sheet is solid violet because it is
      a primary choice made every time. */
-  .stepper {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .stepper button {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: 1px solid var(--line-hi);
-    background: var(--nest-hi);
-    color: var(--text-2);
-    font-size: 15px;
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-    line-height: 1;
-    transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .stepper button:hover {
-      border-color: var(--purple-hi);
-      color: var(--purple-hi);
-    }
-  }
   /* 手数要连按好几下：按压只缩到 0.96、不回弹。以前是 0.88 + 过冲曲线，每按一下都弹
      一次，按到第五下就晕了。
      Lot steps get tapped several times in a row: press to 0.96 with no rebound. It
      used to be 0.88 on an overshoot curve, bouncing on every tap. */
-  .stepper button:active {
-    transform: scale(0.96);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .stepper button:active { transform: none; }
-  }
   /* 手数框没有边框和底色，上面那条 outline: none（0,2,0）又压过了全局焦点环（0,1,1），
      聚焦时只剩数字变紫。补回一圈轮廓，圆角与控件同一档。文本框聚焦就是要打字，
      所以用 :focus（旧内核也认），不用 :focus-visible。
@@ -169,10 +138,3 @@
    刻意放在 @layer 之外：芯片上还挂着 Tailwind 的 px-2 / text-xs，层内规则压不过
    utilities 层。/ Deliberately outside @layer: the chips also carry Tailwind px-2 /
    text-xs, which a layered rule can't override. */
-@media (max-width: 767px) {
-  .stepper button {
-    width: 44px;
-    height: 44px;
-    font-size: 17px;
-  }
-}

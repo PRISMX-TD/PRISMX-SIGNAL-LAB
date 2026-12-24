@@ -41,7 +41,6 @@ import { hideLoupe, showLoupe } from './ChartLoupe'
 import { useMediaQuery } from '../../utils/useMediaQuery'
 import { PRO_LAND_MQ } from './pro/proPrefs'
 
-export type { Tool, MagnetMode } from './draw/model'
 
 export interface DrawLayerHandle {
   tool: Tool
@@ -1504,7 +1503,7 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
       {notice && <div className="draw-notice" role="status">{notice}</div>}
 
       {confirmOpen && (
-        <ConfirmModal title={t('charts.draw.clear')} message={t('charts.draw.clearConfirm', { symbol })} confirmLabel={t('charts.draw.clear')} danger center
+        <ConfirmModal title={t('charts.draw.clear')} message={t('charts.draw.clearConfirm', { symbol })} confirmLabel={t('charts.draw.clear')} danger
           onConfirm={doClearAll} onCancel={() => setConfirmOpen(false)} />
       )}
     </>

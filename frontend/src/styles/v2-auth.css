@@ -78,7 +78,7 @@
 .dsh-au-v { padding: 26px 28px 28px; }
 .dsh-au-v.dsh-in { animation: dsh-au-in 0.46s 0.09s var(--ease-out) both; }
 .dsh-au-v h1 { font-size: 25px; font-weight: 500; line-height: 1.35; outline: none; }
-.dsh-au-v h1 + p, .dsh-au-v .dsh-au-p { margin-top: 8px; font-size: 15px; line-height: 1.65; color: rgba(255, 255, 255, 0.76); }
+.dsh-au-v h1 + p { margin-top: 8px; font-size: 15px; line-height: 1.65; color: rgba(255, 255, 255, 0.76); }
 .dsh-au-v p b { font-weight: 500; color: #fff; overflow-wrap: anywhere; }
 .dsh-au-sp1 { height: 22px; }
 .dsh-au-sp2 { height: 20px; }

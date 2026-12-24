@@ -286,7 +286,6 @@ export default function AgentTeamPanel({
 
       {removing && (
         <ConfirmModal
-          center
           danger
           busy={busy}
           title={t('agent.team.removeTitle')}

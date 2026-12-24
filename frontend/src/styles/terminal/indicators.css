@@ -63,7 +63,7 @@
   box-shadow: inset 0 0 0 1px var(--line-control);
 }
 .ind-srch input:focus { box-shadow: inset 0 0 0 1px var(--purple-hi); outline: 2px solid transparent; }
-.ind-close, .ind-back {
+.ind-close {
   display: grid;
   place-items: center;
   width: 32px;
@@ -77,7 +77,7 @@
   box-shadow: inset 0 0 0 1px var(--line-hi);
 }
 @media (hover: hover) and (pointer: fine) {
-  .ind-close:hover, .ind-back:hover { color: var(--text-strong); }
+  .ind-close:hover { color: var(--text-strong); }
 }
 
 /* 目录 / catalog */
@@ -125,9 +125,6 @@
   color: var(--text-3);
   box-shadow: inset 0 0 0 1px var(--line-hi);
 }
-.ind-prev-cap { position: absolute; right: 12px; bottom: 8px; font: 500 12px var(--font-mono); color: var(--text-3); }
-.ind-f { display: flex; flex-direction: column; gap: 8px; }
-.ind-f .l { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .ind-in {
   width: 72px;
   height: 34px;
@@ -193,9 +190,6 @@
 @media (hover: hover) and (pointer: fine) {
   .ind-btn.primary:hover { background: var(--purple-vivid); }
 }
-.ind-en { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; font: 500 12px var(--font-mono); color: var(--text-3); }
-.ind-en span { display: inline-flex; align-items: center; gap: 4px; }
-.ind-en i { width: 8px; height: 8px; border-radius: 50%; }
 
 @media (max-width: 767px) {
   .ind-overlay { place-items: end center; padding: 0; }
@@ -225,10 +219,9 @@
      .ind-srch's margin-left:auto already pushes it there. */
   .ind-close { margin-left: auto; }
   .ind-srch { order: 3; width: 100%; margin-left: 0; }
-  .ind-dlg.edit .ind-cat, .ind-dlg.edit .ind-srch, .ind-dlg.edit .ind-n { display: none; }
+  .ind-dlg.edit .ind-srch, .ind-dlg.edit .ind-n { display: none; }
   .ind-it { padding: 12px 16px; }
   .ind-ft { padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
-  .ind-en { display: none; }
 }
 
 /* 减弱动效：指标库不位移（桌面的 6px 上移、手机的上滑），改淡入；退场只剩整层淡出。

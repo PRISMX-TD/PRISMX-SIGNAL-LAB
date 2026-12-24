@@ -107,7 +107,7 @@ if (typeof Array.prototype.flatMap !== 'function') {
   })
 }
 
-// Chrome 92 / Safari 15.4 / Firefox 90。three.js（落地页桌面端）用到。
+// Chrome 92 / Safari 15.4 / Firefox 90。第三方库可能用到。
 if (typeof (Array.prototype as any).at !== 'function') {
   Object.defineProperty(Array.prototype, 'at', {
     configurable: true,

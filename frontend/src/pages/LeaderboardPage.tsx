@@ -2,7 +2,6 @@
 // 铺满窗口宽的领奖台（冠亚季军三枚立体勋章）、左边「你」、右边名单、最下面规则，手机上另有钉在底栏上方的名次条。
 // 数据流与旧版相同：board/period 状态、按 (榜, 周期) 缓存、403 门控退化、加载失败重试、gates 由后端下发、
 // 分享只在收益榜。入口本身按 leaderboardVisible 门控（见 Layout/UserMenu），这里只处理直接打 URL 的情况。
-// 旧的黑金卡（components/leaderboard/BoardStage、styles/leaderboard-board.css）文件还在，这一页不再用。
 //
 // Leaderboard page: two boards (return / win rate) x week/month. 2026-12: switched to the 2.0 "MNO fusion"
 // (components/ar2a/Board2) — a full-width podium with three 3D medals, the "you" card, the roster, the rules,

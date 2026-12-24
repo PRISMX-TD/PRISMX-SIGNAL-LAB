@@ -126,4 +126,3 @@ export default function ReplayBar({ replay, fmtTime, scopeRef }: {
 }
 
 // 按钮拆到 ReplayButton.tsx，控制条才能按需加载 / the button lives in ReplayButton.tsx so this bar can lazy-load
-export { default as ReplayButton } from './ReplayButton'

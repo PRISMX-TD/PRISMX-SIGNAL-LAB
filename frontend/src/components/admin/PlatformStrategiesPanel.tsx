@@ -418,7 +418,6 @@ export default function PlatformStrategiesPanel() {
 
       {pendingDelete && (
         <ConfirmModal
-          center
           danger
           title={t('common.delete')}
           message={t('admin.strategyGuide.deleteConfirm')}

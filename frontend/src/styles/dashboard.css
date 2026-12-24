@@ -50,28 +50,12 @@
    it the padding stays a symmetric 20px. */
 
 /* ── 实时行情 / live quotes ── */
-/* 报价表行不可点（QuotesTable.tsx 的 <tr> 没有 onClick），所以没有悬停底色，见 landing-hero.css 的说明。
+/* 报价表行不可点，所以没有悬停底色，见 landing-hero.css 的说明。
    Quote rows are not clickable, so they have no hover tint; see landing-hero.css. */
 /* 焦点品种那一行：一层从左淡出的微亮底，和英雄卡对上。
    The focus symbol's row carries a faint left-to-right tint, matching the hero. */
 
 /* ── 时段胜率 / win rate by hour ── */
-.dh-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--purple-hi);
-  white-space: nowrap;
-  transition: color var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .dh-link:hover {
-    color: var(--text-strong);
-  }
-}
 /* 最高 / 最低时段：紧凑三行，钟点段 · 胜率，胜率右对齐。
    Best / worst hours: three compact rows, hour range · rate, rate right-aligned. */
 
@@ -372,12 +356,10 @@
    :active 是唯一的反馈）。
    Symbol tabs and the favourite star are the most-tapped small controls on phones;
    press scales to 0.96 (hover is gated off on touch, :active is the only feedback). */
-.sym-tabs button:active,
 .fav-star:active {
   transform: scale(0.96);
 }
 @media (prefers-reduced-motion: reduce) {
-  .sym-tabs button:active,
   .fav-star:active {
     transform: none;
   }

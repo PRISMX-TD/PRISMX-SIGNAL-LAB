@@ -1,23 +1,12 @@
 /* ── 全局 keyframes ──
-   fade-in-up、breathe 只在这里定义：tailwind.config.js 的 animate-fade-in-up /
-   animate-breathe 只引用名字，不再自带一份帧。要改位移或呼吸深浅就改这里。
-   fade-in-up and breathe are defined only here: Tailwind's animate-fade-in-up /
-   animate-breathe reference the names and carry no frames of their own. Change the
-   travel or the pulse depth here. */
+   breathe 只在这里定义：tailwind.config.js 的 animate-breathe 只引用名字，要改呼吸深浅就改这里。
+   breathe is defined only here; Tailwind's animate-breathe just references the name. */
 @keyframes breathe {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 }
-@keyframes fade-in-up {
-  0% { opacity: 0; transform: translateY(8px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-@keyframes pop {
-  0% { opacity: 0; transform: translateY(10px) scale(0.97); }
-  100% { opacity: 1; }
 }
 
 /* 浮层提示：从正中稍稍放大着淡入。不从边缘滑入——它本来就在正中，滑动只会让眼睛

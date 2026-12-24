@@ -11,4 +11,3 @@ import { VOLUME } from './volume'
 import { MISC } from './misc'
 
 export const EXT: ToolDefs = { ...CHANNELS, ...FIBS, ...PATTERNS, ...SHAPES, ...NOTES, ...ADVANCED, ...VOLUME, ...MISC }
-export type { ToolDef, ToolDefs } from './types'

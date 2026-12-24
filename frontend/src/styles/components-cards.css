@@ -441,22 +441,6 @@
   /* 桌面端左右箭头：无按钮背景，纯图标点击；手机端隐藏（靠滑动切换即可）
      Desktop prev/next arrows: no button background, icon-only; hidden on
      mobile where swipe already handles navigation. */
-  .hero-arrow-btn {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
-    background: none;
-    border: none;
-    color: var(--text-3);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .hero-arrow-btn:hover {
-      color: var(--text-strong);
-    }
-  }
   /* .hero-arrow-btn、.view-all-btn、.seg-pill button、.filter-cycle 的过渡与按下缩放都在
      landing-hero.css（普通 CSS，层叠在所有页面样式之后，理由见那里 36-70 行的注释）。
      本文件在 @layer components 里，写在这里的过渡 / :active 永远被它覆盖，所以不写。
@@ -464,11 +448,6 @@
      and .filter-cycle live in landing-hero.css (plain CSS, after every page sheet; see
      its comment at lines 36-70). This file is in @layer components, so any transition
      or :active written here is always overridden; don't add them here. */
-  @media (min-width: 640px) {
-    .hero-arrow-btn {
-      display: flex;
-    }
-  }
   /* 立场大字（BUY / SELL）是信号卡的语义焦点。此前它靠一层 5s 呼吸的彩色
      光晕来「显得重要」——发光的文字既是本次重做要清掉的签名，也会关掉子像素
      抗锯齿让大字发虚，还要为一个纯装饰的无限循环付出持续重绘。
@@ -510,27 +489,6 @@
   /* 看板上的信号小卡整卡可点（SignalOthers.tsx），但它是列表里的一行：按下压深底色，不缩放。
      The dashboard's mini signal card is clickable as a whole (SignalOthers.tsx), but
      it is a row in a list: press darkens the fill instead of scaling. */
-  .view-all-btn {
-    height: 42px;
-    border-radius: var(--r-md);
-    border: 1px solid var(--line);
-    background: var(--nest);
-    color: var(--text-2);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .view-all-btn:hover {
-      color: var(--text-strong);
-      border-color: var(--line-hi);
-    }
-  }
 
   /* ── 卡片标题行 / card header ── */
 
@@ -562,9 +520,8 @@
      dash-exec's variable content height no longer stretches dash-hero. */
 
   /* ── 信号面板视图 / signals panel view ──
-     页头与牌面规则在 signals.css（2026-09-08 重做）；这里只剩筛选栏与网格。
-     Head and card rules live in signals.css (redesigned 2026-09-08); only the
-     filter bar and the grid remain here. */
+     信号页的牌面在 v2-signals.css；这里只剩筛选栏与网格。
+     Signal cards live in v2-signals.css; only the filter bar and the grid remain here. */
   /* 单排筛选栏：可横向滚动，避免窄屏换行错位 / single-row filter bar, horizontally scrollable */
   /* 通用隐藏滚动条工具类（横向滑动工具栏等） */
   .no-scrollbar {
@@ -600,7 +557,6 @@
    禁用、顶边一道来回扫的细光。桌面卡与手机卡（.pos-mc）同一套。/ Position card
    while a close is in flight: dimmed, inert, a sweeping hairline along the top
    edge until the positions feed removes it. Shared by the desktop and phone cards. */
-@keyframes pos-closing-sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 
 /* 触屏上可输入的框一律 16px。iOS Safari 聚焦字号小于 16px 的输入框会自动放大页面，
    现在只靠 index.html 的 maximum-scale=1.0 / user-scalable=no 加 main.tsx 的手势监听

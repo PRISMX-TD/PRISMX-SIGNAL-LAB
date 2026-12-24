@@ -94,7 +94,6 @@ export function LiveBook({ tab, activeAccount, selectedLogin, showToast, tabsNav
   onRisk: () => void
   activeAccount: MT5Account | undefined
   selectedLogin: string | null
-  accountLabel: string
   showToast: (msg: string, kind?: 'success' | 'error' | 'info') => void
   tabsNav: ReactNode
   onboarding: ReactNode

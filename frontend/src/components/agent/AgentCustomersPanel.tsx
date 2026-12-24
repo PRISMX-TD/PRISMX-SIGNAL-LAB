@@ -373,7 +373,6 @@ export default function AgentCustomersPanel({
       )}
       {promoting && (
         <ConfirmModal
-          center
           busy={busy}
           title={t('agent.promote.title')}
           message={

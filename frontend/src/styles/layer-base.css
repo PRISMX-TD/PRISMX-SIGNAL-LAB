@@ -348,15 +348,11 @@
     a.tag,
     .seg button,
     .seg-tabs button,
-    .view-all-btn,
     .ord-chip,
-    .ord-mast-sw,
-    .sym-tabs button,
     .select-trigger,
     .term-tf button,
     .term-pa button,
     .term-dk-tab,
-    .term-dl-btn,
     .nb-tabs > button {
       position: relative;
     }
@@ -367,15 +363,11 @@
     a.tag::after,
     .seg button::after,
     .seg-tabs button::after,
-    .view-all-btn::after,
     .ord-chip::after,
-    .ord-mast-sw::after,
-    .sym-tabs button::after,
     .select-trigger::after,
     .term-tf button::after,
     .term-pa button::after,
     .term-dk-tab::after,
-    .term-dl-btn::after,
     .nb-tabs > button::after {
       content: "";
       position: absolute;
@@ -483,13 +475,11 @@
      the next tap elsewhere (Android WebView and iOS alike). So every :hover lives
      inside @media (hover: hover) and (pointer: fine), for mice only, and touch
      feedback comes from :active alone, which the most-pressed controls must have. */
-  .seg button:active,
-  .view-all-btn:active {
+  .seg button:active {
     transform: scale(0.96);
   }
   @media (prefers-reduced-motion: reduce) {
-    .seg button:active,
-    .view-all-btn:active {
+    .seg button:active {
       transform: none;
     }
   }

@@ -4,13 +4,13 @@
      置顶标记 ｜ 标题与摘要 ｜ 日期），下段是原有的推送开关压成一行。角标：有未读
      公告显示紫色数字，无未读才退回推送状态点。
    · 列表页：与客服工单同一套账本行。
-   · 详情页：单栏 760px 的文章版式。正文排版 2026-09-21 从 guide.css 独立出来（.ann-rich），
+   · 详情页：单栏 760px 的文章版式。正文排版 2026-09-21 起自成一套（.ann-rich），
      因为后台换成了富文本框——排版规则从此由公告自己说了算，同一份也给后台编辑区用。
    材质同全站：实色面、无模糊无光晕；紫只落在未读点 / 未读数、置顶刻度与主按钮。
    Added 2026-09-08: the bell panel redone as an opaque 360px surface with recent
    announcements as ledger rows over the existing push toggle; a list page sharing
    the support ledger; a detail page as one 760px article column. Body typography
-   split off from guide.css into .ann-rich on 2026-09-21, when the admin moved to a
+   has had its own .ann-rich rules since 2026-09-21, when the admin moved to a
    rich-text box: announcements now own their layout rules, and the same set dresses
    the editor. Violet only as unread ink and the pinned tick. */
 
@@ -524,18 +524,6 @@
    The whole image is clickable. This container is deliberately not focusable:
    keyboard users tab to the real button inside, which does the same thing — no
    need to invent a second focus stop for a mouse convenience. */
-@keyframes ann-pop-veil-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes ann-pop-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.97); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes ann-pop-rise {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 
 /* ═════════════ 后台：公告正文编辑器 / admin: the announcement body editor ═════════════
    2026-09-21 起后台不再是一串内容块，而是一个所见即所得的框。编辑区直接挂

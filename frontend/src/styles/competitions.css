@@ -17,7 +17,6 @@
    rows". Detail: a 380px caption rail on the left, the ladder on the right with 54px
    outlined ranks and only the champion filled gold. Violet only for "you", gold only
    for #1 and the prize, scores green/red by sign. */
-.cmp-you { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: var(--r-md); background: rgb(var(--purple-vivid-rgb) / 0.25); color: var(--purple-pale); font-size: 12px; font-weight: 500; vertical-align: middle; }
 
 /* 头版 / front page */
 /* 赛事名可能是中文且会折行：中文界面字距归零、行高放到 1.15，否则两行汉字上下贴住。
@@ -38,17 +37,8 @@
    context painted at z-index 0 under ::after, so a z-index on the inner div never escapes it and
    the player names would sit under ::after. Scoped to .cmp-hero-card: the landing page's
    .cmp-hero is still a <button>. */
-.cmp-ticker {
-  display: flex; align-items: center; height: 38px; margin-top: 22px; overflow: hidden; white-space: nowrap;
-  border-top: 1px solid var(--line); font-size: 12px; color: #a1a1aa;
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-}
-.cmp-ticker > div { display: flex; gap: 40px; padding-right: 40px; animation: cmp-tick 28s linear infinite; }
-.cmp-ticker b { color: var(--text-strong); font-weight: 500; }
-.cmp-ticker .num { font-size: 12px; font-weight: 600; }
 
 /* 栏目 + 行 / column + rows */
-.cmp-champ-none { font-size: 13px; color: #a1a1aa; }
 
 /* 详情 / detail */
 /* 保留后台填写时的换行和空行 */
@@ -88,18 +78,12 @@
 .cmp-empty { display: grid; place-items: center; padding: 44px 20px; border: 1px dashed rgba(255, 255, 255, 0.10); border-radius: var(--r-panel); }
 .cmp-empty p { margin: 0; font-size: 13px; color: #a1a1aa; }
 
-@keyframes cmp-breathe { 50% { opacity: 0.35; } }
-@keyframes cmp-tick { to { transform: translateX(-100%); } }
-
 @media (max-width: 767px) {
   .cmp-ladder li { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; padding: 14px 0; }
   .cmp-ladder li.is-self { margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
   .cmp-ladder-rank { font-size: 40px; }
   .cmp-ladder-bar { grid-column: 2 / -1; grid-row: 2; }
   .cmp-ladder-score { font-size: 20px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cmp-live-dot, .cmp-ticker > div { animation: none; }
 }
 
 
@@ -168,50 +152,11 @@
    purple + green, is-join champagne gold. Gold is literal here rather than --gold,
    which is the terminal's warn/stale tone. About 40px tall, centred with the
    right-hand icon row so the bar doesn't grow. */
-.cmp-navlive {
-  --nl-glow: var(--purple-rgb);
-  --nl-edge: var(--purple-hi-rgb);
-  --nl-ramp: linear-gradient(180deg, #ffffff 0%, #d8d2ff 38%, var(--purple-hi) 62%, #6d3df5 100%);
-  --nl-accent: var(--up);
-  position: relative;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 3px 13px 4px;
-  border: 1px solid rgb(var(--nl-edge) / 0.35);
-  border-radius: var(--r-md);
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgb(var(--nl-glow) / 0.35), transparent 70%),
-    rgba(255, 255, 255, 0.02);
-  line-height: 1;
-  white-space: nowrap;
-  transition: border-color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .cmp-navlive:hover {
-    border-color: rgb(var(--nl-edge) / 0.7);
-    box-shadow: 0 0 18px rgb(var(--nl-glow) / 0.45);
-    transform: translateY(-1px);
-  }
-}
-.cmp-navlive:focus-visible { outline: 2px solid rgb(var(--nl-edge)); outline-offset: 2px; }
 /* 下行是本地化短语（比赛进行中 / On now），不是大写眉题：12px、500、不加字距。
    原来 10.5px、700、0.08em，雅黑下是全粗，笔画挤成一团，字距只是把汉字拆散。
    The lower line is a localized phrase, not an all-caps eyebrow: 12px, 500, no
    tracking. At 10.5px / 700 / 0.08em YaHei set it in full Bold with the strokes
    running together, and the tracking only pulled the characters apart. */
-@keyframes cmp-navlive-shine {
-  0%, 55% { background-position: -150% 0, 0 0; }
-  100% { background-position: 150% 0, 0 0; }
-}
-@keyframes cmp-navlive-ping {
-  0% { opacity: 0.8; transform: scale(0.6); }
-  100% { opacity: 0; transform: scale(1.6); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cmp-navlive:hover { transform: none; }
-}
 
 /* 手机顶栏（< lg）的迷你版：同一套两行结构缩小到约 50px 宽——手机顶栏左边 Logo
    约 145px、右边信号 / 连接 / 铃铛约 136px，375px 宽的屏只剩这么多。上行小号金属字
@@ -222,11 +167,6 @@
    which leaves about that much. A small metallic LIVE / JOIN on top (same palette
    variables and shimmer as .cmp-navlive) over a very short status word, so it never
    reads as bare English. No dot: there's no room, and the metal and colour carry it. */
-.cmp-navlive.is-mini {
-  gap: 1px;
-  padding: 4px;
-  border-radius: var(--r-tile);
-}
 /* 迷你版下行和电脑版一样是 12px（原来 9px，手机上认不出字）。12px 下中文、日文三个字
    约 36px，放得进约 50px 的徽标；英文用户本来就读得懂上行的 LIVE / JOIN，不必再垫
    一行；泰文、越南文的短词在 12px 下约 46–50px，加上内边距超出预算，会把左边字标挤到
@@ -237,7 +177,6 @@
    Thai and Vietnamese words run about 46–50px at 12px, which with padding overflows
    the budget and wraps the wordmark, so those three languages show the top line only.
    The full wording stays in the aria-label. */
-.cmp-navlive.is-mini:hover { transform: none; }
 /* 极窄屏兜底：< 375px 时（典型是 360px 的安卓机）迷你徽标 + 信号 + 多账户「已连接 ×N」
    + 铃铛会把左边的「Signal Lab / BY PRISMX」挤到换行，这时把字标收起来，只留 Logo 图标。
    只在徽标出现时生效；单账户用户的连接徽标窄 20 多 px，360 也放得下，但为一条规则区分

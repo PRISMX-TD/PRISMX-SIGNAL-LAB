@@ -67,11 +67,9 @@ import { dilute, mixTint } from './tint';
 
   /* ───────── 一个共用的动画循环 ───────── */
   var tasks = [], rafId = 0, lastT = 0;
-  /* 慢放：地址带 slow=4 就把所有弹簧放慢 4 倍（变形、透镜、按钮的弹性都跟着慢），方便看清楚中间过程 */
-  var SLOW = 1;
   function frame(t) {
     rafId = 0;
-    var dt = (lastT ? Math.min(0.034, (t - lastT) / 1000) : 0.016) / SLOW;
+    var dt = (lastT ? Math.min(0.034, (t - lastT) / 1000) : 0.016);
     lastT = t;
     for (var i = tasks.length - 1; i >= 0; i--) {
       var keep = false;
@@ -943,7 +941,7 @@ import { dilute, mixTint } from './tint';
     if (f && !f.landed && f.tx === this.X.to && f.tw === this.W.to) { run(this.tick); return; }
     this.drop();
     if (!CALM && th.animate) {
-      var plan = planFlight(twin(this.X), twin(this.W), twin(this.K), SLOW), F = Math.max(8, this.W.to), self = this, anim = null;
+      var plan = planFlight(twin(this.X), twin(this.W), twin(this.K)), F = Math.max(8, this.W.to), self = this, anim = null;
       try {
         anim = th.animate(plan.s.map(function (p) { return { transform: self.shape(p.x, p.xv, p.w, p.k, F) }; }), { duration: flightLength(plan), easing: 'linear' });
       } catch (e) { anim = null; }
@@ -1705,7 +1703,6 @@ import { dilute, mixTint } from './tint';
     pop: function (o) { return new Pop(o); }, rehearse: rehearse,
     closeAll: closeAll,
     hold: hold, busy: busy, safe: safeInsets,
-    slow: function (n) { if (n != null) SLOW = clamp(Number(n) || 1, 1, 20); return SLOW; },
     state: function (el) { return byEl ? byEl.get(el) : null; }
   };
 })(window);

@@ -44,7 +44,7 @@ export function StyleGlyph({ s, w = 18 }: { s: LineStyle; w?: number }) {
 
 // 颜色菜单：与设置对话框同一套取色面板（常用色 + 大色板 + 色值 + R/G/B + 不透明度）
 // Colour menu: the same picker panel as the settings dialog (presets, palette, hex, R/G/B, opacity)
-export function ColorGrid({ value, onPick }: { value: string; onPick: (c: string) => void; t?: Props['t'] }) {
+export function ColorGrid({ value, onPick }: { value: string; onPick: (c: string) => void }) {
   return (
     <div className="draw-cp">
       <AlphaColorPanel value={value} presets={PALETTE} onChange={onPick} />
@@ -107,7 +107,7 @@ export default function DrawFloatingBar({ drawings, onPatch, onSettings, onToggl
       <button type="button" className="draw-fbar-btn danger" title={tt('charts.draw.delete')} aria-label={tt('charts.draw.delete')} onClick={onDelete}>{I.trash}</button>
 
       <ChartPopover open={menu === 'color'} onClose={close} anchorRef={colorRef} width={268} label={tt('charts.draw.color')}>
-        <ColorGrid value={first.color} onPick={(c) => onPatch({ color: c })} t={t} />
+        <ColorGrid value={first.color} onPick={(c) => onPatch({ color: c })} />
       </ChartPopover>
       <ChartPopover open={menu === 'width'} onClose={close} anchorRef={widthRef} width={120} label={tt('charts.draw.width')}>
         {LINE_WIDTHS.map((w) => (

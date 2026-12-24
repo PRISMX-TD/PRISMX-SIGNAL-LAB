@@ -2,8 +2,8 @@
 //
 // 以前挂单只能在桌面图表上拖线改，手机的停靠抽屉里只有「撤销」——想把挂单价挪一点，
 // 只能撤了重下。这里与持仓行的「管理」同一套样式：三格输入、一个「修改」。
-// 只发改了的那几项：MODIFY_PENDING 从协议到网关都是「没传的不碰」（见 PositionOverlay 的
-// submitModifyPending）。止损 / 止盈清空 = 发 0 = 清除，与持仓表单同一语义。
+// 只发改了的那几项：MODIFY_PENDING 从协议到网关都是「没传的不碰」（见 PositionOverlay 里
+// 拖线改价那一段）。止损 / 止盈清空 = 发 0 = 清除，与持仓表单同一语义。
 //
 // The pending-order "manage" panel: edit trigger / SL / TP (QA report M2). Pending orders
 // could only be edited by dragging lines on the desktop chart; the mobile dock offered

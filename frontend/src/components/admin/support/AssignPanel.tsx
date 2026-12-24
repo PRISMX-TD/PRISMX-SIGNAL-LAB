@@ -168,7 +168,6 @@ export default function AssignPanel({
 
       {confirm && (
         <ConfirmModal
-          center
           busy={assigning}
           title={t('admin.support.assign.confirmTitle')}
           message={t('admin.support.assign.confirmBody', {

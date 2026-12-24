@@ -22,7 +22,6 @@ import { playSpin } from './spinMotion'
 import { KIND_GLYPH, STROKE_GLYPH, bulbCount, fitLabel, labelInk, labelMetrics, slicePath, slotColor } from './wheelArt'
 import './lucky.css'
 
-export { PALETTE } from './wheelArt'
 import { isCalm } from '../../utils/calm'
 
 export function prefersReducedMotion(): boolean {

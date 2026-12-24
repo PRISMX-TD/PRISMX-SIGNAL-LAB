@@ -38,10 +38,8 @@ export interface RefreshOptions {
 
 interface LiveContextValue {
   signals: Signal[]
-  // 用户自建策略触发的个人信号——与 signals 完全独立（见 strategy_engine.py
-  // 的分表说明），最新在前。/ Personal signals fired by the user's own
-  // strategies — fully separate from `signals` (see strategy_engine.py's
-  // rationale for the split table), newest first.
+  // 用户自建策略触发的个人信号——与 signals 完全独立（两张表分开存），最新在前。/ Personal signals fired by the user's own
+  // strategies — fully separate from `signals` (its own table), newest first.
   strategySignals: StrategySignal[]
   orders: Order[]
   // 多周期趋势 {symbol: Trend}（由 TradingView 经 webhook 推送）/ trends pushed via webhook

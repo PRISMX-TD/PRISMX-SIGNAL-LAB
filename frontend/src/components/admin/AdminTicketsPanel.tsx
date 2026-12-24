@@ -283,7 +283,6 @@ export default function AdminTicketsPanel({ onToast }: { onToast: (kind: 'ok' | 
 
         {deleteConfirm && (
           <ConfirmModal
-            center
             danger
             busy={deleting}
             title={t('admin.ticketDelete.title')}

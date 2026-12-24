@@ -11,7 +11,7 @@
    Mono, with Archivo's expanded widths for display text. Motion is entrance-only (.pr-rv reveals on
    scroll), nothing loops, and only transform / opacity / clip-path animate. */
 .pr {
-  --fam: var(--purple-hi); --fam-deep: #1c1444;
+  --fam: var(--purple-hi);
   --pr-ink: #101015; --pr-cell: #15151b;
   --pr-display: "Archivo", var(--font-sans);
   display: grid; gap: 28px; padding-bottom: 32px;
@@ -115,10 +115,6 @@
 
 /* ---------- 图鉴 / gallery ---------- */
 
-@keyframes pr-rise { from { opacity: 0; transform: translateY(22px) scale(0.96); } to { opacity: 1; transform: none; } }
-@keyframes pr-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes pr-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-
 /* 宽屏：一笔单排成一行——品种、方向、手数、时间、标签，盈亏靠右。
    Wide screens: one trade per line — symbol, side, lots, time, tags, with P&L on the right. */
 
@@ -141,11 +137,10 @@
   .pr-tags { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pr-seg button, .pr-btn, .pr-gal-i { transition: none; }
+  .pr-seg button, .pr-btn { transition: none; }
 }
 
 /* ================= 2026-11-28（rev 58）：周小结、连续记录、目标、同人格对比、亏损提醒、模拟盘预览、年度报告 ================= */
-.pr-grid2.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* 周小结 / weekly digest */
 
@@ -154,7 +149,6 @@
 .pr-streaks li { display: grid; gap: 6px; }
 .pr-streak-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-2); }
 .pr-streak-top b { font-size: 16px; font-weight: 700; color: var(--text-strong); }
-.pr-streaks li.is-best .pr-streak-top b { color: var(--fam); }
 
 /* 本月目标 / monthly goals */
 .pr-goal-edit { display: grid; gap: 12px; }
@@ -258,10 +252,6 @@
 .pr-board-tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; background: rgb(255 255 255 / 0.08); color: var(--text-2); }
 .pr-board-tag.is-down { background: var(--down-bg); color: var(--down); }
 .pr-board-more { justify-self: start; background: none; border: 0; padding: 6px 0; color: var(--purple-hi); font-size: 13px; cursor: pointer; }
-
-@media (max-width: 1020px) {
-  .pr-grid2.is-even { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 760px) {
   .pr-goal-line { grid-template-columns: minmax(0, 1fr) auto 84px auto auto; gap: 6px; }
   .pr-yr-top { padding: 22px 18px 20px; }

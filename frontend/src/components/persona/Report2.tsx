@@ -627,7 +627,6 @@ export interface Report2Props {
   peers?: PersonaPeers | null
   alert?: PersonaAlert | null
   onReload: () => void
-  children?: ReactNode   // 年度报告（选了年份时代替月报）/ the annual report, shown instead when a year is picked
 }
 
 export function MonthBar({ months, years, annualYear, period, onPickMonth, onPickYear, note, badges }: {

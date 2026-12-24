@@ -13,7 +13,7 @@ export type LuckyPhase = 'upcoming' | 'active' | 'ended'
 export type LuckyMode = 'qty' | 'prob'
 
 /** 用户端的期：不给模式、概率、份数 / A round as users see it: no mode, odds or stock. */
-// nameEn 等「英文版」字段（rev 63）：可空，非中文界面优先显示，空就退回中文那一份（见 lucky/luckyText.ts）。
+// nameEn 等「英文版」字段（rev 63）：可空，非中文界面优先显示，空就退回中文那一份（见 api/luckyText.ts）。
 // The English copies (rev 63) are optional: shown outside Chinese UIs, falling back to the Chinese text.
 export interface LuckyRoundPublic { id: string; name: string; nameEn?: string | null; startsAt: string; endsAt: string; phase: LuckyPhase }
 export interface LuckyRoundStats { issued: number; used: number; unused: number; pendingClaims: number; draws: number }

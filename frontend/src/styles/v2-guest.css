@@ -36,16 +36,8 @@
 /* ── 「演示数据」小标签：游客拿不到的数用演示补上时，贴在卡头或那一行上 / the demo-data tag ── */
 .dsh-gs-demo { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: 11px; font-weight: 400; line-height: 1; letter-spacing: 0; color: var(--ink-2); white-space: nowrap; vertical-align: 2px; }
 .dsh-gs .dsh-eyebrow .dsh-gs-demo { margin-left: 6px; vertical-align: 0; }
-.dsh-gs-ds b .dsh-gs-demo { height: 18px; margin-left: 6px; padding: 0 6px; font-size: 10px; vertical-align: 1px; }
 
 /* ── 走势：完整 K 线那颗带锁的钮、实时报价的小灯、图上的说明 / chart tile ── */
-.dsh-gs-kl { grid-area: seg; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 11px; border-radius: 999px; background: var(--tile-2); font-size: 13px; color: var(--ink-2); white-space: nowrap; transition: background 0.15s, color 0.15s; }
-.dsh-gs-kl:hover { background: var(--tile-3); color: var(--ink); }
-.dsh-gs-kl .dsh-gs-lk { width: 15px; height: 15px; opacity: 0.8; }
-.dsh-gs-live { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
-.dsh-gs-live .dsh-lamp { animation: dsh-gs-breathe 2.4s ease-in-out infinite; }
-@keyframes dsh-gs-breathe { 50% { opacity: 0.35; } }
-/* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-gs-live .dsh-lamp { animation: none; } 
 .dsh-gs-cv { grid-area: chart; align-self: stretch; position: relative; display: flex; flex-direction: column; min-height: 0; }
 .dsh-gs-cv .dsh-chart { flex: 1; min-height: 0; }
 /* 图左上角一行：演示走势，点了开「行情图表」那扇门 / top-left line: demo walk, opens the charts gate */

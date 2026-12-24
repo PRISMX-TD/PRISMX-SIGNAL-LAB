@@ -9,7 +9,7 @@
 import type { Candle } from '../../../api/types'
 import { kdj as kdjLegacy, parabolicSar, superTrend, xmaBand, maCandle, shenlong, wallZones } from '../../../utils/indicators'
 import { parseInterval } from '../intervals'
-import { brokerDay, brokerMonth, brokerWeek, periodKeyOf } from './periods'
+import { periodKeyOf } from './periods'
 import {
   ac, alma, ao, aroon, atr, bollinger, cci, dmi, donchian, envelope, fractals, ichimoku, keltner, ma, macd, mfi, mom, obv,
   pivots, roc, rsi, stdev, stoch, stochRsi, vwapAnchored, willr, zigzag, type MaType,
@@ -847,7 +847,6 @@ function sigMarkers(sig: (number | null)[]): IndMarker[] {
 }
 
 // 旧调用方从这里取券商日期函数 / older callers import the broker date helpers from here
-export { brokerDay, brokerMonth, brokerWeek }
 
 const ALL_DEFS = [...DEFS, ...DEFS3, ...DEFS4, ...DEFS5]
 export const IND_DEFS: ReadonlyMap<string, IndDef> = new Map(ALL_DEFS.map((d) => [d.id, d]))

@@ -91,7 +91,6 @@
      色相跟着现有灰阶。只此一处使用，起名是为了不让十六进制留在页面样式表里。
      Nested-card surface (the desktop .pos-card), ΔL* 8.3 above --surface. One user;
      named so the hex does not live in a page stylesheet. */
-  --surface-3: #25252c;
 
   /* 卡片填充：实色而非半透明。半透明 + backdrop-filter 是上一版的默认卡片
      材质，也是「万物玻璃」观感的来源。这里保留变量名（下游 ~2700 行仍在
@@ -101,7 +100,6 @@
      variable names are kept (the ~2700 lines downstream still reference them)
      but now resolve to opaque raised surfaces. */
   --card-a: #101013;
-  --card-b: #101013;
   /* 内嵌格跟着面走，保持对卡面约 6 的 ΔL*——对一个有填充的小方块足够。
      Nested tiles track the surface, keeping ~6 ΔL* above it. */
   --nest: #19191e;
@@ -278,8 +276,6 @@
      Light red for red text on a red tint (logout, the desktop position card).
      --down scores 4.62 on a 12% red tint over --surface-2, right on the AA line;
      this scores 5.50. On the --surface-3 position card: 4.84 against 5.76. */
-  --down-hi-rgb: 250 136 117;
-  --down-hi: rgb(var(--down-hi-rgb));
   /* 画布涨跌色：只给 canvas（K 线、图上持仓线、回测图）。比 --up / --down 饱和度高：
      这几条线压在密集的 K 线上，卡片上的数据色在那里会发灰。canvas 的 fillStyle 解析
      不了 var()，由 src/components/charts/canvasColors.ts 在加载时读这里的值，所以写成
@@ -432,21 +428,15 @@
      时长四档：--dur-fast 给按压、hover、变色；--dur-base 给小控件和列表进场；
      --dur-medium 给底部弹层、对话框这类大面；--dur-slow 只留给少数整块进场。
      离场比对应的进场低一档。
-     --spring 带过冲，只用在一次性的庆祝时刻（幸运抽奖的弹出与盖章），
-     不要用在每天按几十次的控件上：过冲第一次是惊喜，第一百次就是晕。
      Curves follow direction: enters and state changes use --ease-out, exits use
      --ease-in (slow start, then leaves decisively), on-screen moves use
      --ease-in-out. --ease-in is for exits only; on an enter it reads as lag.
      Durations: --dur-fast for press, hover and colour; --dur-base for small
      controls and list enters; --dur-medium for sheets and dialogs; --dur-slow for
-     the few whole-block enters. An exit runs one tier faster than its enter.
-     --spring overshoots, so it is kept for one-off celebration moments (the lucky
-     draw pop and stamp), never on controls pressed dozens of
-     times a day. */
+     the few whole-block enters. An exit runs one tier faster than its enter. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.3, 0, 0.8, 0.15);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --dur-fast: 0.14s;
   --dur-base: 0.24s;
   --dur-medium: 0.3s;

@@ -18,11 +18,9 @@
 
 .lk {
   --lk-accent: var(--gold);
-  --lk-accent-ink: #141418;
 }
 .lk[data-fest='spring'] {
   --lk-accent: #e8483c;
-  --lk-accent-ink: #fff;
 }
 .lk[data-fest='midautumn'] {
   --lk-accent: #f2b544;
@@ -57,7 +55,6 @@
 /* empty: three greyed blanks */
 
 /* the torn-off ticket: ::before = main part (flies up-right), ::after = stub (drops) */
-.lk-stack-n b,
 .lk-left b {
   display: inline-block;
   margin-left: 4px;
@@ -537,34 +534,8 @@
 /* 撕券只播一次，720ms；新的 .lk-stack-fly（换 key）会重播 / one-shot tear, 720 ms; a new .lk-stack-fly (new key) replays it */
 @media (prefers-reduced-motion: reduce) {
   .lk-ticket::after,
-  .lk-ticket-foil::before,
-  .lk-stack-n b.is-bump {
+  .lk-ticket-foil::before {
     animation: none;
-  }
-}
-@keyframes lk-fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes lk-pop {
-  0% {
-    opacity: 0;
-    transform: translateY(18px) scale(0.9);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes lk-stamp {
-  0% {
-    opacity: 0;
-    transform: scale(0.3) rotate(-24deg);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes lk-sheen {
@@ -587,68 +558,6 @@
   }
   100% {
     transform: translateY(-96px);
-  }
-}
-@keyframes lk-tear-main {
-  0% {
-    opacity: 1;
-    transform: none;
-    -webkit-filter: none;
-    filter: none;
-  }
-  20% {
-    opacity: 1;
-    transform: translate(-1px, -2px) rotate(-5deg);
-    -webkit-filter: brightness(1.35);
-    filter: brightness(1.35);
-  }
-  55% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(30px, -34px) rotate(24deg) scale(0.9);
-    -webkit-filter: none;
-    filter: none;
-  }
-}
-@keyframes lk-tear-stub {
-  0% {
-    opacity: 1;
-    transform: none;
-  }
-  20% {
-    opacity: 1;
-    transform: translate(1px, 1px) rotate(4deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(7px, 16px) rotate(-16deg);
-  }
-}
-@keyframes lk-bump {
-  0% {
-    transform: scale(1.32);
-    color: var(--text-strong);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes lk-confetti {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0deg) scale(0.3);
-    animation-timing-function: cubic-bezier(0.15, 0.7, 0.3, 1);
-  }
-  40% {
-    opacity: 1;
-    transform: translate(var(--x), var(--y)) rotate(calc(var(--r) * 0.45)) scale(1);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(var(--x) * 1.2), calc(var(--y) + var(--fall))) rotate(var(--r)) scale(0.9);
   }
 }
 

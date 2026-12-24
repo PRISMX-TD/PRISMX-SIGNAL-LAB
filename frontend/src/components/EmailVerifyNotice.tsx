@@ -69,7 +69,7 @@ function useResend() {
 // on success refreshes the session so every "verify first" prompt disappears.
 // v2：2.0 的样式（v2-r-bits.css），顶部那条和行内那一种都用。
 // v2: the 2.0 glass-strip styling (v2-r-bits.css); used by the top banner and the inline variant.
-function CodeForm({ v2 = false }: { v2?: boolean }) {
+function CodeForm() {
   const { t } = useTranslation()
   const { refreshUser } = useAuth()
   const [code, setCode] = useState('')
@@ -97,7 +97,7 @@ function CodeForm({ v2 = false }: { v2?: boolean }) {
 
   return (
     <form
-      className={v2 ? 'v2b-form' : 'flex flex-wrap items-center gap-2'}
+      className="v2b-form"
       onSubmit={(e) => {
         e.preventDefault()
         submit(code)
@@ -115,25 +115,17 @@ function CodeForm({ v2 = false }: { v2?: boolean }) {
         placeholder={t('emailVerify.codePlaceholder')}
         aria-label={t('emailVerify.codePlaceholder')}
         disabled={busy}
-        className={
-          v2
-            ? 'v2b-code'
-            : 'w-32 rounded-lg border border-warn/30 bg-black/20 px-2.5 py-1 font-mono tracking-[0.3em] text-neutral-100 placeholder:tracking-normal placeholder:text-neutral-500 focus:border-warn/60 focus:outline-none'
-        }
+        className="v2b-code"
       />
       <button
         type="submit"
         disabled={busy || code.length !== 6}
-        className={
-          v2
-            ? 'v2b-btn v2b-btn-p'
-            : 'rounded-lg bg-warn px-2.5 py-1 font-semibold text-black transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
-        }
+        className="v2b-btn v2b-btn-p"
       >
         {busy ? t('emailVerify.codeChecking') : t('emailVerify.codeSubmit')}
       </button>
       {msg && (
-        <span className={v2 ? `v2b-msg${msg.ok ? '' : ' v2b-bad'}` : msg.ok ? 'text-up' : 'text-down'} aria-live="polite">
+        <span className={`v2b-msg${msg.ok ? '' : ' v2b-bad'}`} aria-live="polite">
           {msg.text}
         </span>
       )}
@@ -175,7 +167,7 @@ export function EmailVerifyBanner() {
           <span>{t('emailVerify.bannerBody', { email: user?.email ?? '' })}</span>
         </div>
         <div className="v2b-bar-act">
-          <CodeForm v2 />
+          <CodeForm />
           {msg && <span className={`v2b-msg${msg.ok ? '' : ' v2b-bad'}`} aria-live="polite">{msg.text}</span>}
           <button type="button" onClick={resend} disabled={disabled} className="v2b-btn">
             {label}
@@ -203,7 +195,7 @@ export function EmailVerifyInline({ reason, className = '' }: { reason: 'bind' |
         <b>{reason === 'bind' ? t('emailVerify.inlineBind') : t('emailVerify.inlineTrial')}</b>
         <p>{t('emailVerify.inlineBody', { email: user?.email ?? '' })}</p>
         <div className="v2r-ev-act">
-          <CodeForm v2 />
+          <CodeForm />
           <button type="button" onClick={resend} disabled={disabled} className="v2b-btn">
             {label}
           </button>

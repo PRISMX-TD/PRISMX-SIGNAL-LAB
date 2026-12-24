@@ -37,7 +37,6 @@ export const scoreTone = (metric: CompetitionMetric, v: number) =>
   metric === 'return_pct' ? (v > 0 ? 'dsh-is-up' : v < 0 ? 'dsh-is-down' : '') : ''
 // 两个成绩之间差多少（百分点）/ gap between two scores, in points
 export const fmtGap = (v: number) => `${(Math.abs(v) * 100).toFixed(2)}%`
-export { fmtScorePct }
 // 样稿的成绩写法：收益榜两位小数（公开页再带正负号），胜率榜一位小数。数值是小数（0.1286 = 12.86%）。
 // The sample's score format: two decimals on return boards (signed on the public page), one on win rate.
 export function fmtCompPct(metric: CompetitionMetric, v: number, signed = false): string {
@@ -48,11 +47,11 @@ export function fmtCompPct(metric: CompetitionMetric, v: number, signed = false)
 
 // 「天 时 分 秒」一格一个单位的倒计时（金属数字）。
 // Countdown, one cell per unit (metallic digits).
-export function CdCells({ ms, t, className, seconds = true }: { ms: number; t: TFunction; className?: string; seconds?: boolean }) {
+export function CdCells({ ms, t, className }: { ms: number; t: TFunction; className?: string }) {
   const p = splitMs(ms)
   const cells: [string, string][] = [
     [String(p.d), t('lucky.unitD')], [pad2(p.h), t('lucky.unitH')], [pad2(p.m), t('lucky.unitM')],
-    ...(seconds ? [[pad2(p.s), t('lucky.unitS')] as [string, string]] : []),
+    [pad2(p.s), t('lucky.unitS')],
   ]
   return (
     <span className={cls('dsh-ab-cd num', className)} aria-hidden="true">

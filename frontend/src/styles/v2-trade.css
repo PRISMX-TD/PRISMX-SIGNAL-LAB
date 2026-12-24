@@ -386,7 +386,7 @@
 .dsh-lg-x { color: #ff907d; }
 @keyframes dsh-lg-land { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 /* 账户里关了动效（lq-calm）/ motion off in account prefs */ html.lq-calm .dsh-lg-r.is-in, html.lq-calm .dsh-lg-st b.dsh-land { animation: none; } 
-.dsh-tp .pager, .dsh-tp [data-pager] { font-family: inherit; }
+.dsh-tp [data-pager] { font-family: inherit; }
 
 @media (max-width: 760px) {
   .dsh-tp .dsh-lg-tb { flex-direction: column; align-items: stretch; }

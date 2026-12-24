@@ -9,7 +9,6 @@ import { tfKeyFn } from './periods'
 import { defOf, priceSource } from './registry'
 import type { IndDef, IndExtras, IndInstance, IndOutput, IntrabarOpt, VisKind } from './types'
 
-export { tfKeyFn }
 
 export interface InstResult {
   uid: string

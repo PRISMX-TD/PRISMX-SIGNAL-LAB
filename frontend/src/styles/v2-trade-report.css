@@ -11,7 +11,7 @@
 .dsh-tp .pr-panel { gap: 14px; padding: 22px 24px; border: 0; border-radius: 28px; background: var(--tile); box-shadow: none; }
 .dsh-tp .pr-h3 { font-weight: 500; }
 .dsh-tp .pr-grid2 { gap: 16px; }
-.dsh-tp .pr-row-k, .dsh-tp .pr-row-p b, .dsh-tp .pr-tag-p { font-weight: 500; }
+.dsh-tp .pr-tag-p { font-weight: 500; }
 .dsh-tp .pr-tags { gap: 8px; background: none; border: 0; border-radius: 0; overflow: visible; }
 .dsh-tp .pr-tag { border-radius: 18px; background: var(--tile-2); }
 .dsh-tp .pr-tag-n { font-family: inherit; font-stretch: normal; font-size: 32px; font-weight: 500; }
@@ -135,7 +135,6 @@
 .dsh-trd-dlg.gl { --gl-tint: rgba(38, 38, 46, 0.62); --gl-solid: #202027; }
 /* 动效开着（默认）/ motion on (default) */ html:not(.lq-calm) .dsh-trd-dlg { animation: dsh-trd-fly 0.46s cubic-bezier(0.3, 1.2, 0.45, 1) both; } 
 @keyframes dsh-trd-fly { from { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.2); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
-@keyframes dsh-trd-fade { from { opacity: 0; } }
 .dsh-trd-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: rgba(255, 255, 255, 0.66); transition: background 0.15s, color 0.15s; }
 .dsh-trd-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 .dsh-trd-x .dsh-i { width: 18px; height: 18px; }
@@ -502,16 +501,6 @@ ul.dsh-gl .dsh-no small { color: var(--warn); }
 }
 
 /* 日志顶上：近 7 天四个数 + 每条指令一根回执柱（样稿 .lg-top）/ log header: 7-day stats + receipt bars */
-.dsh-lg-g { flex: 0 1 auto; display: grid; grid-template-columns: minmax(0, auto); gap: 6px; min-width: 0; }
-.dsh-lg-g > div { display: flex; align-items: flex-end; gap: 2px; height: 72px; overflow: hidden; }
-.dsh-lg-g > span { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
-.dsh-lg-g i { flex: 0 1 12px; min-width: 4px; width: 12px; height: 100%; display: flex; align-items: flex-end; }
-.dsh-lg-g i::before { content: ''; width: 100%; height: calc(var(--h) * 100%); border-radius: 3px; background: rgba(235, 235, 245, 0.26); transition: background 0.15s; }
-.dsh-lg-g i:hover::before { background: #fff; }
-.dsh-lg-g .dsh-bad::before { background: var(--down); }
-.dsh-lg-k { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--ink-3); }
-.dsh-lg-k span { display: inline-flex; align-items: center; gap: 6px; }
-.dsh-lg-k i { width: 8px; height: 8px; border-radius: 50%; background: var(--down); }
 
 /* K 线上的风险 / 回报底色：v2-signals.css 里的 rgba(var(--up-rgb), a) 对空格分隔的色值无效，交易页这里写死；
    历史展开那一笔的开仓→平仓那段按样稿 0.13。
@@ -540,7 +529,6 @@ ul.dsh-gl .dsh-no small { color: var(--warn); }
 }
 
 /* 交易历史的「自定义」时间段（照 MT5 的自定义期间）/ the history's custom period, as in MT5 */
-.dsh-cr { display: flex; flex-direction: column; gap: 14px; padding: 2px 16px 16px; }
 /* 手机上多了「自定义」放不下：时间段一行，月度成绩单换到下一行 / phones: the month report wraps below */
 @media (max-width: 760px) {
   .dsh-tp-tools { flex-wrap: wrap; row-gap: 8px; }

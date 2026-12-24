@@ -829,7 +829,7 @@ export default function SystemStatusPanel() {
       <Runbook />
 
       {confirm && (
-        <ConfirmModal center title={confirm.title} message={confirm.message} busy={actionBusy}
+        <ConfirmModal title={confirm.title} message={confirm.message} busy={actionBusy}
           onConfirm={() => { void runConfirmed() }} onCancel={() => { if (!actionBusy) setConfirm(null) }} />
       )}
       {heavy && (

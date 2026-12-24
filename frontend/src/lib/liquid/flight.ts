@@ -18,7 +18,7 @@ const STEP = 1 / 120
 const MAX = 360   // 3 秒封顶 / 3 s cap
 
 /** 传进来的弹簧会被推着走，给拷贝 / the springs are advanced: pass copies */
-export function planFlight(X: FlightSpring, W: FlightSpring, K: FlightSpring, slow = 1): Flight {
+export function planFlight(X: FlightSpring, W: FlightSpring, K: FlightSpring): Flight {
   const s: FlightSample[] = []
   const push = () => { s.push({ x: X.x, xv: X.v, w: W.x, wv: W.v, k: K.x, kv: K.v }) }
   let land = -1
@@ -34,7 +34,7 @@ export function planFlight(X: FlightSpring, W: FlightSpring, K: FlightSpring, sl
   if (land < 0) land = s.length - 1
   // 收尾落在准确的终点上 / end exactly on the target
   s.push({ x: X.to, xv: 0, w: W.to, wv: 0, k: 0, kv: 0 })
-  return { ms: STEP * 1000 * slow, land, s }
+  return { ms: STEP * 1000, land, s }
 }
 
 export function flightLength(f: Flight): number { return (f.s.length - 1) * f.ms }

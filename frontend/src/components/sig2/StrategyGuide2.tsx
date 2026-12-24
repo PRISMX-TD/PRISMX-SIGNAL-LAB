@@ -37,7 +37,7 @@ import { useGuides, signalNameOf } from '../../store/guides'
 // background, so newly published strategies appear without a full reload. Simultaneous mounts
 // share one request (inflight); a fresh list is pushed to every mounted user.
 // 列表缓存和「介绍 ↔ 信号策略名」的对应挪到了 store/guides.ts，别处显示策略名也要用 / moved to store/guides.ts, shared with strategy-name display
-export { useGuides, signalNameOf }
+export { useGuides }
 
 /* ───────── 小部件 / pieces ───────── */
 

@@ -1,6 +1,6 @@
 // 技术评级的数据钩子。
 //   useTechBars    —— 取某个品种若干周期的 K 线（走指标共用的 otherBars 缓存：首次拉一页，之后 30 秒补最新）。
-//   useTechSummary —— 在这些 K 线上算评级摘要；同一份 K 线数组只算一次。
+//   useTechSummaries —— 在这些 K 线上算评级摘要；同一份 K 线数组只算一次。
 //   useTechNote    —— 按评级状态向后端要 AI 一句话解读；同一种状态本页只请求一次，状态稳定 1.2 秒后才发，
 //                     免得档位在边界上来回跳时连发请求。
 // Data hooks for the technical rating: bars per interval through the shared otherBars cache (one page,

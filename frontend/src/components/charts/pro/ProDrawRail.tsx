@@ -319,7 +319,6 @@ export default function ProDrawRail(p: Props) {
           message={tt(`charts.pro.rail.removeConfirm_${confirm}`, { d: drawCount, n: p.indCount })}
           confirmLabel={tt('charts.pro.rail.remove')}
           danger
-          center
           onConfirm={() => doRemove(confirm)}
           onCancel={() => setConfirm(null)}
         />

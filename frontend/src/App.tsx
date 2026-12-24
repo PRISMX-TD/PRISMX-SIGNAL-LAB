@@ -37,7 +37,7 @@ import GrowthHub from './pages/GrowthHub'
 // Route-level code splitting: only the current page's code loads up front;
 // heavy pages (e.g. the charts page) load on demand.
 // 节日预览面板只在演示构建里加载。/ The festival preview panel only loads in demo builds.
-const FestivalDemoPanel = lazyRetry(() => import('./festival/demo/DemoPanel'), 'FestivalDemoPanel')
+const FestivalDemoPanel = FESTIVAL_DEMO ? lazyRetry(() => import('./festival/demo/DemoPanel'), 'FestivalDemoPanel') : null
 // 可预加载的懒页面：用法与 lazyRetry 相同，多一个 preload()。
 // 为什么不直接 lazyRetry：React.lazy 第一次渲染**必然** suspend 一次——哪怕 chunk
 // 早已下载完，工厂返回的 Promise 也要等一个 microtask 才 resolve，而这一次 suspend
@@ -521,13 +521,13 @@ export default function App() {
               Invite-link attribution: captures ?ref= on any entry URL. Same
               placement rationale as MetaPixel — must cover every route. */}
           {/* 必须排在 <Routes> 之前：首次访问时 localStorage 还是空的，
-              LandingPage/LoginPage 里读 readRef() 的那个 effect 全靠这里的
+              首页、登录页里读 readRef() 的那个 effect 全靠这里的
               storeRef effect 在同一次渲染里先跑完才拿得到值。挪到 Routes
               内部、或包一层更晚才 resolve 的边界，首访落地页的邀请文案会
               悄悄消失，而这恰好是最难在手工测试里发现的情形——测试者的第
               二次浏览都还能正常工作。
               Must precede <Routes>: on a first-ever visit localStorage is
-              empty, and the readRef() effects in LandingPage/LoginPage only
+              empty, and the readRef() effects in the home and login pages only
               see a value because this component's storeRef effect flushes
               first in the same render pass. Moving it inside Routes, or
               behind a boundary that resolves later, silently breaks the
@@ -557,8 +557,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<PublicShell lang="zh" page="home"><Home /></PublicShell>} />
             <Route path="/en" element={<PublicShell lang="en" page="home"><Home /></PublicShell>} />
-            {/* /intro：游客预览开着时「了解更多」去的地方。12-21 起换成 2.0 新首页（旧落地页 LandingPage 不再用）
-                /intro: where the guest preview's "Learn more" goes; from 12-21 it shows the 2.0 home page instead of the old LandingPage */}
+            {/* /intro：游客预览开着时「了解更多」去的地方。12-21 起就是 2.0 首页
+                /intro: where the guest preview's "Learn more" goes; the 2.0 home page since 12-21 */}
             <Route path="/intro" element={<PublicShell lang="zh" page="home"><HomePage /></PublicShell>} />
             <Route path="/en/intro" element={<PublicShell lang="en" page="home"><HomePage /></PublicShell>} />
             <Route path="/login" element={<LoginPage />} />
@@ -747,7 +747,7 @@ export default function App() {
           </Suspense>
           </RouteErrorBoundary>
           </PwaBackGuard>
-          {FESTIVAL_DEMO && (
+          {FestivalDemoPanel && (
             <Suspense fallback={null}>
               <FestivalDemoPanel />
             </Suspense>

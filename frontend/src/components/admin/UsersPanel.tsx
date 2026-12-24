@@ -1122,7 +1122,6 @@ export default function UsersPanel({
         const assigningAgent = !!bulkAgent && bulkAgent !== BULK_CLEAR_INVITE
         return (
           <ConfirmModal
-            center
             danger
             busy={bulkSaving}
             title={t('admin.bulkConfirmTitle')}
@@ -1143,7 +1142,6 @@ export default function UsersPanel({
       {/* 单条提权的确认（user → admin）/ single-row promotion confirmation */}
       {promoteTarget && (
         <ConfirmModal
-          center
           danger
           busy={savingId === promoteTarget.id}
           title={t('admin.promoteTitle')}
@@ -1165,7 +1163,6 @@ export default function UsersPanel({
 
       {verifyTarget && (
         <ConfirmModal
-          center
           busy={verifySavingId === verifyTarget.id}
           title={t('admin.verifyEmailTitle')}
           message={t('admin.verifyEmailBody', { email: verifyTarget.email })}
@@ -1181,7 +1178,6 @@ export default function UsersPanel({
           carries the original reason so nobody restores without seeing why it was disabled. */}
       {enableTarget && (
         <ConfirmModal
-          center
           busy={statusSavingId === enableTarget.id}
           title={t('admin.enableTitle')}
           message={

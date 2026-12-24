@@ -303,7 +303,7 @@ export function BtResults({ bt, rules, symbol, interval }: { bt: Bt; rules: Cond
         <p className="dsh-cs-hint">{r.trades.length > CHART_TRADE_CAP ? t('strategy.chartHintCapped', { n: r.trades.length, shown: CHART_TRADE_CAP }) : t('strategy.chartHint', { n: r.trades.length })}</p>
         {bt.bars.length > 0 && (
           <div className="dsh-cs-kl">
-            <BacktestChart bars={bt.bars} trades={r.trades} openPositions={r.openPositions} overlays={drawn} colorOf={colorOf} v2 baseHeight={typeof window !== 'undefined' && window.innerWidth < 761 ? 260 : 360} />
+            <BacktestChart bars={bt.bars} trades={r.trades} openPositions={r.openPositions} overlays={drawn} colorOf={colorOf} baseHeight={typeof window !== 'undefined' && window.innerWidth < 761 ? 260 : 360} />
           </div>
         )}
         {r.openPositions.length > 0 && (

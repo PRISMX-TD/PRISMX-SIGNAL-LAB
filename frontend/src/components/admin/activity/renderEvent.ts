@@ -32,10 +32,9 @@ import type { ActivityItem, ActivityTag } from '../../../api/types'
 import { obj, fmtPnl, str, lbl, type Rendered, type Part } from './events/kit'
 import { isKind, R, kindName } from './events/renderers'
 
-export { ACTIVITY_KINDS, pxDigits, symDigits, fmtPx, fmtLots, fmtAmount, fmtPnl } from './events/kit'
-export type { ActivityKind, Part, Rendered } from './events/kit'
+export { ACTIVITY_KINDS, pxDigits, symDigits, fmtLots, fmtPnl } from './events/kit'
+export type { Part } from './events/kit'
 export { failReason } from './events/reasons'
-export { SETTING_GROUPS } from './events/pieces'
 export { kindName } from './events/renderers'
 export { changeFieldLabel, changeValueText } from './events/changes'
 

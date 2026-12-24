@@ -589,7 +589,6 @@ export default function ProgressPanel({ onToast }: { onToast: (kind: 'ok' | 'err
 
       {revokeConfirm && (
         <ConfirmModal
-          center
           danger
           busy={bulkBusy}
           title={t('admin.support.followUps.revoke')}
