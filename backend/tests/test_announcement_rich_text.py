@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 import pytest
 
 from app.schemas import AnnouncementBlock, AnnouncementIn
-from app.services.rich_text import MAX_RICH_LEN, rich_plain_text, sanitize_rich_html
+from app.services.rich_text import MAX_RICH_LEN, sanitize_rich_html
 
 
 class _AttrProbe(HTMLParser):
@@ -189,11 +189,6 @@ def test_empty_in_empty_out() -> None:
 def test_too_long_raises_rather_than_truncating() -> None:
     with pytest.raises(ValueError):
         sanitize_rich_html("<p>" + "x" * (MAX_RICH_LEN * 2 + 10) + "</p>")
-
-
-def test_plain_text_keeps_block_boundaries() -> None:
-    assert rich_plain_text("<p>a</p><ul><li>b</li><li>c</li></ul>") == "a\nb\nc"
-    assert rich_plain_text("") == ""
 
 
 # ---------- 走 schema 的那条路 / through the schema ----------

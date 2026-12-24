@@ -91,7 +91,7 @@ def test_poll_reads_mt5_accounts_once_and_throttles_heartbeat(db_session):
     req = BridgePollRequest(accounts=[BridgeAccount(login=LOGIN)])
     sql = _Sql(db_session.get_bind())
     try:
-        out = bridge_router._poll_db_work(db_session, user, req)
+        out = bridge_router._poll_first_pass(db_session, user, req)
         assert [c["clientOrderId"] for c in out[0]] == ["c-1"]
         # 以前是 3+N 次；现在一次取全（含网关名单、绑定名单、逐账号 upsert 的查找）
         assert sql.count("SELECT") == 1
@@ -101,7 +101,7 @@ def test_poll_reads_mt5_accounts_once_and_throttles_heartbeat(db_session):
 
         # 紧接着再来一拍：心跳很新 → 不再 UPDATE mt5_accounts
         sql.stmts.clear()
-        bridge_router._poll_db_work(db_session, user, req)
+        bridge_router._poll_first_pass(db_session, user, req)
         assert sql.count("UPDATE") == 0
         db_session.expire_all()
         assert db_session.query(MT5Account).filter_by(login=LOGIN).one().last_heartbeat == hb1
@@ -112,14 +112,14 @@ def test_poll_reads_mt5_accounts_once_and_throttles_heartbeat(db_session):
 def test_heartbeat_written_again_once_older_than_interval(db_session):
     user = _user(db_session)
     req = BridgePollRequest(accounts=[BridgeAccount(login=LOGIN)], fetchCommands=False)
-    bridge_router._poll_db_work(db_session, user, req)
+    bridge_router._poll_first_pass(db_session, user, req)
     row = db_session.query(MT5Account).filter_by(login=LOGIN).one()
     old = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
         seconds=bridge_router.HEARTBEAT_WRITE_MIN_INTERVAL + 0.5
     )
     row.last_heartbeat = old
     db_session.commit()
-    bridge_router._poll_db_work(db_session, user, req)
+    bridge_router._poll_first_pass(db_session, user, req)
     db_session.expire_all()
     assert db_session.query(MT5Account).filter_by(login=LOGIN).one().last_heartbeat > old
 
@@ -137,7 +137,7 @@ def test_offline_row_is_always_written(db_session):
     row.online = False
     row.last_heartbeat = datetime.now(timezone.utc).replace(tzinfo=None)  # 很新，但标记离线
     db_session.commit()
-    bridge_router._poll_db_work(
+    bridge_router._poll_first_pass(
         db_session, user, BridgePollRequest(accounts=[BridgeAccount(login=LOGIN)], fetchCommands=False)
     )
     db_session.expire_all()
@@ -450,7 +450,7 @@ def test_winrate_unknown_login_still_404_and_not_cached(db_session):
 # ---- 条目 9：网关单超时不再说「已自动取消，请重下」 ----
 
 def test_stale_gateway_order_gets_outcome_unknown_message(db_session):
-    from app.services.order_payload import GATEWAY_STALE_ORDER_MESSAGE, STALE_ORDER_MESSAGE, void_stale_order
+    from app.services.order_payload import GATEWAY_STALE_ORDER_MESSAGE, STALE_ORDER_MESSAGE, void_stale_order_if_pending
     from app.routers.orders import _gateway_login_pairs
 
     db_session.add(User(id="us", email="s@t.co", api_token="tok_s"))
@@ -465,7 +465,7 @@ def test_stale_gateway_order_gets_outcome_unknown_message(db_session):
     db_session.commit()
     pairs = _gateway_login_pairs(db_session, [og, ob])
     for o in (og, ob):
-        void_stale_order(o, gateway=(o.user_id, o.mt5_login) in pairs)
+        assert void_stale_order_if_pending(db_session, o, gateway=(o.user_id, o.mt5_login) in pairs)
     assert og.status == "FAILED" and og.message == GATEWAY_STALE_ORDER_MESSAGE
     assert "核对持仓" in og.message and "已自动取消" not in og.message
     assert ob.status == "FAILED" and ob.message == STALE_ORDER_MESSAGE

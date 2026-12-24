@@ -11,7 +11,6 @@ input, the transaction boundary and the audit trail.
 import csv
 import io
 import json
-import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
@@ -32,8 +31,6 @@ from app.services.lucky import claims, common, prizes, rounds
 from app.services.lucky import issue as issue_svc
 from app.services.lucky import spin as spin_svc
 from app.services.notification_feed import notify_ws, notify_ws_many
-
-logger = logging.getLogger("prismx.lucky")
 
 router = APIRouter(prefix="/lucky-wheel", tags=["lucky"])
 admin_router = APIRouter(prefix="/admin/lucky-wheel", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -78,7 +75,7 @@ def _open_or_409(r: LuckyRound, now) -> None:
 @admin_router.get("/rounds")
 def admin_list_rounds(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     now = common.utcnow()
-    rs = rounds.list_admin(db, now)
+    rs = rounds.list_admin(db)
     st = rounds.stats(db, [r.id for r in rs])
     return {"rounds": [rounds.admin_out(r, now, st[r.id]) for r in rs]}
 
@@ -106,7 +103,7 @@ def admin_update_round(round_id: str, body: LuckyRoundPatch, db: Session = Depen
                        admin: User = Depends(require_admin)):
     now = common.utcnow()
     r = rounds.get_or_404(db, round_id)
-    voided = rounds.update_round(db, r, admin, body.name, body.startsAt, body.endsAt, now)
+    voided = rounds.update_round(db, r, body.name, body.startsAt, body.endsAt, now)
     _audit(db, admin, "round_update", {"id": r.id, "name": r.name, "startsAt": r.starts_at, "endsAt": r.ends_at,
                                        "voided": voided})
     db.commit()
@@ -168,7 +165,7 @@ def admin_end_round(round_id: str, db: Session = Depends(get_db), admin: User = 
     now = common.utcnow()
     r = rounds.get_or_404(db, round_id)
     _open_or_409(r, now)
-    voided = rounds.end_round(db, r, now, admin.id)
+    voided = rounds.end_round(db, r, now)
     _audit(db, admin, "round_end", {"id": r.id, "name": r.name, "voided": voided})
     db.commit()
     return {**rounds.admin_out_one(db, r, now), "voided": voided}

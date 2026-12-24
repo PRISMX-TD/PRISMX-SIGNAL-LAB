@@ -17,7 +17,6 @@ stripped here**: entry / stopLoss / takeProfit become None and only the R:R and 
 risk|reward split survive (`locked`), which reveal no price level. Expired signals are
 passed through untouched — FREE users already see everything on them.
 """
-import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func
@@ -26,8 +25,6 @@ from sqlalchemy.orm import Session
 
 from app.models import GuestPreviewFunnelDaily, Signal
 from app.services import public_feeds, quotes_store, sentiment_store, shared_cache
-
-logger = logging.getLogger("prismx.guest_preview")
 
 PREVIEW_CACHE_KEY = "guest-preview:live"
 PREVIEW_CACHE_TTL = 3

@@ -229,10 +229,10 @@ def register(
     )
     # 邀请链接归因：只对新建用户生效，乱填/停用的 ref 静默忽略。**这里只归因、
     # 不发试用**：邮箱还没验证，链接送的 PRO 试用等用户点了验证链接再补发（见
-    # invite.grant_deferred_invite_trial）——否则随手填个不存在的邮箱就能白领试用。
+    # invite_trial.grant_deferred_invite_trial）——否则随手填个不存在的邮箱就能白领试用。
     # Invite attribution only; bad/disabled refs are ignored. The link's PRO
     # trial is held back until the address is verified (see
-    # invite.grant_deferred_invite_trial) — otherwise any made-up address would
+    # invite_trial.grant_deferred_invite_trial) — otherwise any made-up address would
     # collect a free trial.
     # 新前端上报最近几个 ref（refs），老 App 包只有 ref；pick_signup 分别挑出来源（最新的
     # 可用链接）与归属代理（最新的有主人的链接的主人），选了谁不回传。

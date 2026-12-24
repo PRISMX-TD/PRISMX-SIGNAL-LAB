@@ -257,12 +257,6 @@ def test_actually_paid_is_persisted_even_when_the_status_cannot_move(db_session)
 
 def test_claim_trial_refuses_a_non_positive_day_count(db_session, monkeypatch):
     """trial_days 被手改成 0 时不能烧掉用户唯一一次试用。"""
-    import app.services.plans as plans
-
-    monkeypatch.setattr(
-        plans, "get_trial_settings", lambda db: {"trial_enabled": True, "trial_days": 0},
-        raising=False,
-    )
     monkeypatch.setattr(
         "app.services.settings_store.get_trial_settings",
         lambda db: {"trial_enabled": True, "trial_days": 0},

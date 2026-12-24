@@ -1265,10 +1265,16 @@ def _fetch_commands_db_work(
 
 
 def _poll_first_pass(db: Session, user: User, req: BridgePollRequest) -> tuple:
-    """首轮：上报账号 + （fetchCommands 时）取指令。比 _poll_db_work 多返回
-    suffix_by_login 与 gateway_logins，供长轮询唤醒后的「只取指令」复用。
-    First pass: report accounts + (when fetchCommands) fetch commands. Also returns
-    suffix_by_login and gateway_logins for the wake-up fetch-only pass."""
+    """首轮：上报账号 + （fetchCommands 时）取指令（全部同步数据库工作，在线程池里跑）。
+
+    返回 (待下发指令, 被作废订单的推送载荷, 在线账号集合, 账号余额 {login: balance},
+    超额被拒的 login 列表, 非合作券商被拒的 login 列表, suffix_by_login, gateway_logins)；
+    最后两项供长轮询唤醒后的「只取指令」复用。
+    First pass: report accounts + (when fetchCommands) fetch commands; blocking DB work, run
+    in a thread pool. Returns (commands to deliver, voided-order push payloads, online logins,
+    balances keyed by login, logins rejected for exceeding the plan's account limit, logins
+    rejected for not matching the partner broker, suffix_by_login, gateway_logins); the last
+    two serve the wake-up fetch-only pass."""
     (
         online_logins, balances, suffix_by_login, rejected_logins, broker_rejected, gateway_logins,
     ) = _report_accounts_db_work(db, user, req)
@@ -1289,21 +1295,6 @@ def _poll_first_pass(db: Session, user: User, req: BridgePollRequest) -> tuple:
         commands, voided_payloads, online_logins, balances, rejected_logins, broker_rejected,
         suffix_by_login, gateway_logins,
     )
-
-
-def _poll_db_work(
-    db: Session, user: User, req: BridgePollRequest
-) -> tuple[list[dict], list[dict], set[str], dict[str, float], list[str], list[str]]:
-    """bridge_poll 的全部同步数据库工作（在线程池中执行）。
-    All blocking DB work of bridge_poll (runs in a thread pool).
-
-    返回 (待下发指令, 被作废订单的推送载荷, 在线账号集合, 账号余额 {login: balance},
-    超额被拒的 login 列表, 非合作券商被拒的 login 列表)。
-    Returns (commands to deliver, voided-order push payloads, online logins,
-    balances keyed by login, logins rejected for exceeding the plan's account
-    limit, logins rejected for not matching the partner broker).
-    """
-    return _poll_first_pass(db, user, req)[:6]
 
 
 @router.post("/poll")

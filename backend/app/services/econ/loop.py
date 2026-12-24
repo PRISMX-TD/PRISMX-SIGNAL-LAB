@@ -207,7 +207,7 @@ def correct_stale(db, rows: list[EconRelease], events: list[dict], learned: dict
             if got is None or len(srcs) < 2 or matcher.same(float(got), ours):
                 continue
             source = next(_SOURCE_LABEL[s] for s in (mt5cal.SRC, tradingview.SRC, fxstreet.SRC) if s in srcs)
-            if store.correct_actual(db, r, v["measure"], got, source):
+            if store.correct_actual(r, v["measure"], got, source):
                 logger.warning("econ: corrected stale Narwhal figure %s %s %s: %s -> %s (%s agree)",
                                r.country, r.at, v.get("measure"), v.get("actual"), got, "+".join(srcs))
                 groups.append(r.group_key or "")
@@ -312,7 +312,7 @@ def run_fallback(db, cfg: dict, now: datetime, force: bool = False) -> dict:
             # 多个来源一致时记 MT5 > TradingView > FXStreet（MT5 最先有值）/ label preference when sources agree
             source = next((_SOURCE_LABEL[s] for s in (mt5cal.SRC, tradingview.SRC, fxstreet.SRC) if s in srcs),
                           store.FXSTREET)
-            store.set_manual_actual(db, r, v["measure"], actual, now, source=source)
+            store.set_manual_actual(r, v["measure"], actual, now, source=source)
             filled += 1
             if r.group_key:
                 groups.add(r.group_key)
@@ -332,9 +332,6 @@ def run_fallback(db, cfg: dict, now: datetime, force: bool = False) -> dict:
                            ", ".join(f"{u['country']} {u['measure']} ({u['reason']})" for u in unfilled[:10]))
     store.update_status(**status)
     return {"filled": filled, "missing": len(rows), "unfilled": len(unfilled)}
-
-
-run_tradingview = run_fallback   # 旧名字 / old name
 
 
 # EA 推来新公布值时当场补（2026-12-10）。范围：这批事件时刻 ±10 分钟内、已到公布时间（留 2 分钟时钟差）、
@@ -369,7 +366,7 @@ def fill_now(db, raw_items: list[dict], now: datetime) -> dict:
                 if reason not in ("no_event", "no_candidate"):
                     missed.append(f"{r.country} {v.get('measure')} ({reason})")
                 continue
-            store.set_manual_actual(db, r, v["measure"], actual, now, source=store.MT5)
+            store.set_manual_actual(r, v["measure"], actual, now, source=store.MT5)
             filled += 1
             if r.group_key:
                 groups.add(r.group_key)

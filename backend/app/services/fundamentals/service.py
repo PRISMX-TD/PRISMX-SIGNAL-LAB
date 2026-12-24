@@ -4,7 +4,7 @@
 - 每 15 分钟算一次；财经日历补上公布值（store.CALENDAR_VERSION 变了）也马上重算，最多每分钟一次。
 - 最新结果放 shared_cache（多 worker 共读）；每天的分数另存一份到 platform_settings（fundamentals_history，
   保留 400 天），以后用来回看「说偏多的时候后来涨没涨」。
-- 开关 fundamentals.public：关着时只有管理员看得到（接口层判断，见 routers/fundamentals.py）。
+- 开关 fundamentals.public：只存不挡人，2.0 起所有登录用户都能看（见 routers/fundamentals.py）。
 
 Fetch, compute, publish, loop. External sources refresh on their own cadence into shared_cache (last good
 copy kept on failure). Recomputed every 15 minutes, and within a minute after a calendar actual lands.

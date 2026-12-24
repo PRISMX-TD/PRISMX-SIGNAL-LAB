@@ -772,17 +772,6 @@ def _apply_gateway_settlement(db: Session, o: Order, rsp: TradeRsp) -> bool:
     return landed
 
 
-def _settle_from_gateway(db: Session, o: Order) -> int:
-    """超时的网关 PENDING 单：问网关 + 条件落库（保留给旧调用方）。
-    返回 1 = 已按网关记录落库；0 = 网关答了但没有可采信的结果，或已被别处落定；-1 = 没问通。
-    Stale gateway PENDING order: ask + conditional record (kept for older callers).
-    1 settled, 0 no usable verdict (or already settled elsewhere), -1 unreachable."""
-    verdict, rsp = _lookup_gateway_result(o)
-    if verdict != 1 or rsp is None:
-        return verdict
-    return 1 if _apply_gateway_settlement(db, o, rsp) else 0
-
-
 def _void_stale_orders(db: Session, stale: list[Order]) -> list[Order]:
     """作废一批超时 PENDING 单，返回**实际被改动**的订单（只有这些才可以推送 / 发汇总）。
 

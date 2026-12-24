@@ -1867,7 +1867,7 @@ class _Ctx:
         return sorted({a.user_id for a in self.accounts.get(login or "", []) if not is_removed(a)})
 
 
-def _enrich(db: Session, protos: list[_Proto], ctx: _Ctx) -> None:
+def _enrich(protos: list[_Proto], ctx: _Ctx) -> None:
     """按依赖顺序批量查表（每类最多一条 IN）。
     Batched lookups in dependency order (at most one IN query per kind)."""
     ctx.load_close_all_children(protos)
@@ -2681,7 +2681,7 @@ def _build(db: Session, rows_by_src: dict[str, list[_Row]], *, user_filtered: bo
            window: tuple, fold_trials: bool) -> list[dict]:
     protos = _protos_from_rows(rows_by_src, user_filtered=user_filtered)
     ctx = _Ctx(db, window, fold_trials)
-    _enrich(db, protos, ctx)
+    _enrich(protos, ctx)
     items = []
     for p in protos:
         it = _safe_finalize(p, ctx)
@@ -3082,7 +3082,7 @@ def get_item(
 
     if not protos:
         return None
-    _enrich(db, protos, ctx)
+    _enrich(protos, ctx)
     if prefix in ("a", "g"):
         raw = _audit_raw(protos[0].audit_rows, ctx)
     item = _safe_finalize(protos[0], ctx, child=True)

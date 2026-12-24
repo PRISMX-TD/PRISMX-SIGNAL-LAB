@@ -93,7 +93,7 @@ def public_out(r: LuckyRound, now: datetime) -> dict:
     return {"id": r.id, "name": r.name, "startsAt": r.starts_at, "endsAt": r.ends_at, "phase": phase(r, now)}
 
 
-def list_admin(db: Session, now: datetime) -> list[LuckyRound]:
+def list_admin(db: Session) -> list[LuckyRound]:
     """未结束在前（开始时间倒序），再已结束（结束时刻倒序），合计最多 100 期。
     Unended first (newest start first), then ended (latest end first); at most 100 in all."""
     unended = (db.query(LuckyRound).filter(LuckyRound.ended_at.is_(None))
@@ -125,7 +125,7 @@ def create_round(db: Session, admin: User, name: str, starts_at: datetime, ends_
     return r
 
 
-def update_round(db: Session, r: LuckyRound, admin: User, name: str | None, starts_at: datetime | None,
+def update_round(db: Session, r: LuckyRound, name: str | None, starts_at: datetime | None,
                  ends_at: datetime | None, now: datetime) -> int:
     """返回作废张数。结束时间改到现在或过去 = 立即结束。已结束的期 409。
     Returns the voided count. Moving the end to now or earlier ends the round at once; an ended round is 409."""
@@ -142,14 +142,14 @@ def update_round(db: Session, r: LuckyRound, admin: User, name: str | None, star
         r.ends_at = to_utc_naive(ends_at)
     if r.ends_at <= r.starts_at:
         raise HTTPException(400, "结束时间要晚于开始时间 / End must be after start")
-    return end_round(db, r, now, admin.id) if r.ends_at <= now else 0
+    return end_round(db, r, now) if r.ends_at <= now else 0
 
 
-def end_round(db: Session, r: LuckyRound, now: datetime, actor_id: str | None) -> int:
-    """作废本期未用的券并写 ended_at；结束时间还在将来（立即结束）就拉到现在。不提交。
-    actor_id 本函数不用，留着是因为调用方（含审计路径）都会传。
-    Void unused tickets and stamp ended_at; an early end pulls ends_at to now. No commit.
-    actor_id is unused here; kept because callers (the audit path) pass it."""
+def end_round(db: Session, r: LuckyRound, now: datetime) -> int:
+    """作废本期未用的券并写 ended_at；结束时间还在将来（立即结束）就拉到现在。不提交，
+    审计由调用方写。
+    Void unused tickets and stamp ended_at; an early end pulls ends_at to now. No commit;
+    callers write the audit row."""
     if r.ends_at > now:
         r.ends_at = now
     n = (db.query(LuckyTicket)

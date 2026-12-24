@@ -19,7 +19,6 @@ on several. With REDIS_URL empty every call behaves exactly like the old dicts.
 from __future__ import annotations
 
 import json
-import logging
 import os
 import threading
 import time
@@ -27,8 +26,6 @@ import uuid
 from typing import Any, Callable
 
 from app.core.config import settings
-
-logger = logging.getLogger("prismx.shared_state")
 
 PREFIX = "prismx:"
 # 本进程的身份：锁的持有者标识、订阅时过滤自己发的消息都用它。

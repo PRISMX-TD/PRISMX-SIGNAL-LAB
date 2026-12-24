@@ -18,7 +18,6 @@ from the mail client) performs it.
 """
 import html as html_lib
 import json
-import logging
 from datetime import timedelta
 from typing import Literal
 from urllib.parse import parse_qs
@@ -51,8 +50,6 @@ from app.services import email_broadcast as eb
 from app.services import mailer
 from app.services.audit import log_change
 from app.services.deps import require_admin
-
-logger = logging.getLogger("prismx.emails")
 
 router = APIRouter(prefix="/email", tags=["email"])
 admin_router = APIRouter(prefix="/admin/emails", tags=["admin"], dependencies=[Depends(require_admin)])

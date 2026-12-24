@@ -94,9 +94,6 @@ namespace Prismx.Mt5Gateway
         private int _tradesUnknown;
         private int _lastSlowTradeAt;
 
-        public LatencyRing DealerLatency { get { return _dealerLatency; } }
-        public LatencyRing TradeLatency { get { return _tradeLatency; } }
-        public LatencyRing QueueLatency { get { return _queueLatency; } }
         public int TradesTotal { get { return Thread.VolatileRead(ref _tradesTotal); } }
         public int TradesFailed { get { return Thread.VolatileRead(ref _tradesFailed); } }
         public int TradesUnknown { get { return Thread.VolatileRead(ref _tradesUnknown); } }

@@ -16,7 +16,6 @@ queued. Editing only the wording leaves both alone — queued sends render at
 send time with the new text.
 """
 import json
-import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy.orm import Session
@@ -41,8 +40,6 @@ from app.services import email_broadcast as eb
 from app.services import mailer
 from app.services.audit import log_change
 from app.services.deps import require_admin
-
-logger = logging.getLogger("prismx.email_automations")
 
 admin_router = APIRouter(
     prefix="/admin/email-automations", tags=["admin"], dependencies=[Depends(require_admin)]

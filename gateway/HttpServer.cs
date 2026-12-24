@@ -724,8 +724,6 @@ namespace Prismx.Mt5Gateway
         private readonly Dictionary<string, AuthFailState> _authFails =
             new Dictionary<string, AuthFailState>(StringComparer.Ordinal);
 
-        private int _authBlockedCount;
-
         /// <summary>鉴权(带退避)。返回 false 表示已经回了 401/429。
         /// Auth with back-off; false means a 401/429 was already written.</summary>
         private bool CheckAuth(HttpListenerContext ctx, string method, string path)
@@ -740,7 +738,6 @@ namespace Prismx.Mt5Gateway
                 {
                     if (unchecked(st.BlockedUntil - now) > 0)
                     {
-                        Interlocked.Increment(ref _authBlockedCount);
                         WriteError(ctx, 429, "too_many_auth_failures", "鉴权失败次数过多,请稍后再试");
                         return false;
                     }

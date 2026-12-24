@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.models import ClosedTrade, MT5Account, Order, PeriodBaseline, User
 from app.services.gamification.boards import (
-    compute_board_rows, ensure_baselines, position_capitals, position_denominator, reconcile_deposits,
+    compute_board_rows, ensure_baselines, capital_at, position_capitals, reconcile_deposits,
     return_score,
 )
 
@@ -136,8 +136,7 @@ def test_return_score_helper_and_denominator():
     b = PeriodBaseline(user_id="u", mt5_login="A", period_key=PK, baseline=1000.0, adjust=-400.0,
                        taken_at=T0, flows='[["2026-09-02T00:00:00+00:00", -400.0]]')
     before, after = T0 + timedelta(days=1), T0 + timedelta(days=3)
-    assert position_denominator(b, before, after) == 1000.0     # 跨过出金：取大
-    assert position_denominator(b, after, after + timedelta(hours=1)) == 600.0
+    assert capital_at(b, before) == 1000.0 and capital_at(b, after) == 600.0
     assert return_score(b, [(after, after, 60.0)], 500.0) == (0.1, 1)
     assert return_score(b, [(after, after, 60.0)], 700.0) is None   # 本金 600 < 门槛
     assert return_score(b, [], 500.0) is None

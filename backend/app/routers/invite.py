@@ -75,11 +75,6 @@ from app.schemas import (
 )
 from app.services.account_type import CONTEST, DEMO, REAL
 from app.services.admin_overview import activity_daily, headline
-# 代理身份的判定与分页/范围解析都在 services 层：前者 account.py 也要用，后者
-# admin.py 也要用，从 router 互相 import 会把两个路由绑死（见那两个模块的开头）。
-# Both predicates live in services: account.py needs the first, admin.py the
-# second, and importing across routers would tie them together (see their docs).
-from app.services.agents import is_agent  # noqa: F401 — 再导出给既有调用方 / re-exported
 from app.services.agent_tree import (
     add_node,
     lock_extend_quota,
@@ -94,7 +89,6 @@ from app.services.agent_tree import (
     set_link_owner,
     subtree_height,
 )
-from app.services.attribution import pick_ref  # noqa: F401 — 再导出给既有调用方 / re-exported
 from app.services.audit import log_change as _log_change
 from app.services import invite_trial
 from app.services.email_domains import alias_trial_used
@@ -316,9 +310,6 @@ def apply_invite(
     user.trial_used_at = now
     user.plan_is_trial = True
     return days
-
-
-grant_deferred_invite_trial = invite_trial.grant_deferred_invite_trial
 
 
 def _link_kind(link: InviteLink) -> str:

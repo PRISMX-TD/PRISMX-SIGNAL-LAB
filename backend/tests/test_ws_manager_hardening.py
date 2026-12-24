@@ -19,7 +19,7 @@ import json
 
 import pytest
 
-from app.services.connection_manager import SEND_TIMEOUT_SECONDS, ConnectionManager
+from app.services.connection_manager import SEND_TIMEOUT_SECONDS, ConnectionManager, _dumps
 
 
 class FakeWS:
@@ -100,7 +100,7 @@ def test_positions_come_back_after_a_reconnect():
 
 def test_a_stalled_socket_does_not_hold_up_the_others():
     """卡住的那个连接不能让同一批里其他人等它——每条连接有自己的发件队列，投递只是入队。
-    以前 gather 要等满发送超时；现在 _deliver_local 立刻返回，健康连接此刻已经收到。"""
+    以前 gather 要等满发送超时；现在 _deliver_local_text 立刻返回，健康连接此刻已经收到。"""
     async def scenario():
         mgr = ConnectionManager()
         stalled, healthy = FakeWS(stalls=True), FakeWS()
@@ -108,7 +108,7 @@ def test_a_stalled_socket_does_not_hold_up_the_others():
         await mgr.register_client("u1", healthy)
 
         # 卡住的连接要 3600 秒才发得完；投递本身必须在远短于发送超时的时间内返回。
-        await asyncio.wait_for(mgr._deliver_local("u1", {"type": "PING"}), 0.5)
+        await asyncio.wait_for(mgr._deliver_local_text("u1", _dumps({"type": "PING"})), 0.5)
         return list(healthy.sent)
 
     assert asyncio.run(scenario()) == [{"type": "PING"}]
@@ -124,7 +124,7 @@ def test_a_stalled_socket_is_dropped_on_timeout(monkeypatch):
         await mgr.register_client("u1", stalled)
         await mgr.register_client("u1", healthy)
 
-        await mgr._deliver_local("u1", {"type": "PING"})
+        await mgr._deliver_local_text("u1", _dumps({"type": "PING"}))
         await asyncio.sleep(0.1)          # 写协程的 0.01 秒发送超时已到 / the writer's timeout has fired
         return mgr, healthy
 
@@ -150,7 +150,7 @@ def test_a_full_outbox_drops_and_closes_the_connection(monkeypatch):
         await mgr.register_client("u1", stalled)
         await mgr.register_client("u1", healthy)
         for i in range(6):                # 写协程卡在第一帧上，后面的帧只能堆队列
-            await mgr._deliver_local("u1", {"type": "TICK", "i": i})
+            await mgr._deliver_local_text("u1", _dumps({"type": "TICK", "i": i}))
         await asyncio.sleep(0.05)         # 让后台关闭任务跑完
         return mgr, stalled, healthy
 
@@ -168,7 +168,7 @@ def test_frames_to_one_connection_keep_their_order():
         ws = FakeWS()
         await mgr.register_client("u1", ws)
         for i in range(8):
-            await mgr._deliver_local("u1", {"i": i})
+            await mgr._deliver_local_text("u1", _dumps({"i": i}))
         return ws
 
     assert [m["i"] for m in asyncio.run(scenario()).sent] == list(range(8))
@@ -194,7 +194,7 @@ def test_a_failed_socket_is_still_dropped():
     async def scenario():
         mgr = ConnectionManager()
         await mgr.register_client("u1", FakeWS(fails=True))
-        await mgr._deliver_local("u1", {"type": "PING"})
+        await mgr._deliver_local_text("u1", _dumps({"type": "PING"}))
         return mgr
 
     assert "u1" not in asyncio.run(scenario())._clients
@@ -210,7 +210,7 @@ def test_broadcast_does_not_serialise_users(monkeypatch):
         await mgr.register_client("slow_user", slow)
         await mgr.register_client("fast_user", fast)
 
-        await mgr._broadcast_local({"type": "SIGNAL"})
+        await mgr._broadcast_local_text(_dumps({"type": "SIGNAL"}))
         return fast
 
     assert asyncio.run(scenario()).sent == [{"type": "SIGNAL"}]

@@ -14,7 +14,8 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.models import AdminAuditLog, Competition, CompetitionParticipant, InviteLink, User
-from app.routers.invite import assign_agent, pick_ref
+from app.routers.invite import assign_agent
+from app.services.attribution import pick_ref
 from app.schemas import GoogleAuthRequest, RegisterRequest
 
 UTC = timezone.utc

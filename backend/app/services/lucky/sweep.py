@@ -30,7 +30,7 @@ REMIND_BEFORE = timedelta(hours=24)
 def sweep_once(db, now: datetime) -> dict:
     out = {"ended": 0, "voided": 0, "reminded": 0}
     for r in db.query(LuckyRound).filter(LuckyRound.ended_at.is_(None), LuckyRound.ends_at <= now).all():
-        n = rounds.end_round(db, r, now, None)
+        n = rounds.end_round(db, r, now)
         # 到点自动结束也要留痕（设计 §2.2「已结束、作废 N 张」）：审计表的操作者非空，借期的创建者占位，
         # new_value 里 auto=true，操作日志据此显示成系统动作。
         # An automatic end is audited too (spec 2.2, "ended, N voided"): the table needs an actor, so the

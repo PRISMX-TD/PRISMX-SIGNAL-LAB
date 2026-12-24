@@ -2493,7 +2493,6 @@ class BridgeGUI:
     BORDER = "#262640"    # 描边 / border
     ACCENT = "#8b46ff"    # 荧光紫 / neon violet
     ACCENT_HI = "#a779ff" # 亮紫 / bright violet
-    ACCENT_DK = "#5b22c9" # 深紫 / deep violet
     OK = "#37e0a6"        # 在线绿 / online green
     WARN = "#f5c451"      # 警告黄 / warning amber
     ERR = "#ff5c7a"       # 错误红 / error red
@@ -2681,8 +2680,6 @@ class BridgeGUI:
         self._token_shown = False
         self.eye_btn = self._make_button(entry_row, "显示", self._toggle_token, kind="ghost", width=78, height=46)
         self.eye_btn["cv"].pack(side="left", padx=(12, 0))
-
-        self.backend_var = tk.StringVar(value=DEFAULT_BACKEND)
 
         # 连接 / 断开按钮 / connect & disconnect buttons
         btns = tk.Frame(conn, bg=self.CARD)

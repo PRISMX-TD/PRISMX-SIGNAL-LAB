@@ -485,20 +485,15 @@ async def _hold_async_redis() -> None:
 # 收到后先只解码开头那一小段（目标），不在本地就直接丢，message 一个字节都不解析；
 # 在本地时 message 那一段本身就是合法 JSON 文本，原样 send_text 出去，也不必解析再
 # 序列化。
-# 它仍然是合法 JSON：灰度期间还没升级的老 worker 照旧 json.loads，定向/广播两种照常
-# 投递；多目标那种老 worker 读到的 user 是 "*"，不是任何人的 id，会被安全地丢掉
-# （不会误投给不该收的人）。反过来，新 worker 解不出这个前缀时（老 worker 发来的
-# {"from":…} 格式）退回完整 json.loads，两种格式都认。
+# 解不出这个前缀的消息直接丢弃。
 #
 # Every message used to be json.dumps({"from", "user", "message"}), and every worker
 # subscribes to the channel, so each one fully parsed a per-user snapshot (tens of
 # KB) only to find the user wasn't connected there. The envelope now has a fixed
 # key order with the target first; a receiver decodes just that head and drops the
 # message untouched when the target isn't local, and when it is, the message slice
-# is already valid JSON text and goes out via send_text as is. It is still valid
-# JSON, so old workers during a rolling deploy parse it as before (a multi-target
-# envelope reads as user "*", which matches nobody and is safely dropped); new
-# workers fall back to a full json.loads for the old {"from", ...} shape.
+# is already valid JSON text and goes out via send_text as is. Anything without
+# this head is dropped.
 
 _ENV_USER = '{"user":'
 _ENV_USERS = ',"users":'
@@ -1460,11 +1455,6 @@ class ConnectionManager:
             return
         await _offload(lambda: shared_state._redis().publish(channel, raw))
 
-    async def _deliver_local(self, user_id: str, message: dict) -> None:
-        """向连在本进程的该用户连接推送（序列化一次，见 _deliver_local_text）。
-        Local delivery; serialized once, see _deliver_local_text."""
-        await self._deliver_local_text(user_id, _dumps(message))
-
     async def _deliver_many_local(self, user_ids, text: str) -> None:
         """把同一段文本投给本进程上的这批用户（不在本进程的直接跳过）。
         Deliver one text to whichever of these users are connected to this process."""
@@ -1656,9 +1646,6 @@ class ConnectionManager:
             except Exception as e:
                 logger.warning("WS 跨进程广播失败，退回本地 / broadcast publish failed, delivering locally: %s", e)
         await self._broadcast_local_text(text)
-
-    async def _broadcast_local(self, message: dict) -> None:
-        await self._broadcast_local_text(_dumps(message))
 
     async def _broadcast_local_text(self, text: str) -> None:
         # 只是把同一段文本放进每条连接的发件队列（不等发送）：真正的发送由各连接自己的写协程
@@ -1880,43 +1867,26 @@ class ConnectionManager:
         """处理一条来自 Redis 频道的转发消息（也供测试直接调用）。
         Handle one fan-out message from the channel (also called directly by tests).
 
-        先按新信封只看目标（见上方「消息格式」）：目标不在本进程就直接返回，message
-        不解析；在本进程则把 message 那段文本原样发出去。认不出新信封（老 worker 发的
-        {"from":…} 格式）才整条 json.loads，按原来的方式处理。
-        New envelopes are routed on their head alone (see "fan-out wire format"):
+        先按信封开头只看目标（见上方「消息格式」）：目标不在本进程就直接返回，message
+        不解析；在本进程则把 message 那段文本原样发出去。认不出信封的直接丢弃。
+        Envelopes are routed on their head alone (see "fan-out wire format"):
         not local → return without parsing the message; local → send the message
-        slice verbatim. Anything else (the old {"from", ...} shape) is parsed in
-        full and handled as before.
+        slice verbatim. Anything else is dropped.
         """
         if not isinstance(raw, str):
             return
         peeked = _peek_envelope(raw)
-        if peeked is not None:
-            user_id, users, text = peeked
-            if users is not None:
-                if user_id == _MULTI_TARGET:
-                    await self._deliver_many_local([str(u) for u in users], text)
-                return
-            if user_id is None:
-                await self._broadcast_local_text(text)
-            elif user_id in self._clients:
-                await self._deliver_local_text(user_id, text)
+        if peeked is None:
             return
-        # 老格式 / legacy shape
-        try:
-            data = json.loads(raw)
-        except (ValueError, TypeError):
+        user_id, users, text = peeked
+        if users is not None:
+            if user_id == _MULTI_TARGET:
+                await self._deliver_many_local([str(u) for u in users], text)
             return
-        if not isinstance(data, dict):
-            return
-        message = data.get("message")
-        if not isinstance(message, dict):
-            return
-        user_id = data.get("user")
         if user_id is None:
-            await self._broadcast_local(message)
+            await self._broadcast_local_text(text)
         elif user_id in self._clients:
-            await self._deliver_local(str(user_id), message)
+            await self._deliver_local_text(user_id, text)
 
     async def run_fanout_subscriber(self) -> None:
         """订阅 Redis 频道并投递到本进程的 socket。

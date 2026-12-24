@@ -143,12 +143,6 @@ async def broadcast_signal_new_realtime(payload: dict) -> None:
     await _broadcast_to_plan_group({"type": "SIGNAL_NEW", "data": payload}, free_only=False)
 
 
-async def broadcast_signal_new_free_tier(payload: dict) -> None:
-    """信号已过期：FREE 等级第一次看到它，连同最终状态一起推送。
-    A signal has expired: FREE tier's first reveal, delivered with its final state."""
-    await _broadcast_to_plan_group({"type": "SIGNAL_NEW", "data": payload}, free_only=True)
-
-
 async def broadcast_signals_new_free_tier(payloads: list[dict]) -> None:
     """同一轮过期的多条信号一起揭晓给 FREE 等级：名单与等级只查一次，而不是每条
     信号各查一遍（到期扫描每 5 秒一轮，一轮可能同时过期好几条）。

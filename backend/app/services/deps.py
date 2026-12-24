@@ -1,5 +1,4 @@
 """认证依赖与风控 / Auth dependencies and risk control."""
-import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -22,8 +21,6 @@ from app.services.symbol_aliases import is_volume_on_step, lot_step, min_lot
 # left, a fresh token is issued via this header; the frontend swaps it in
 # silently so active users are never forced to re-login.
 REFRESHED_TOKEN_HEADER = "X-Refreshed-Token"
-
-logger = logging.getLogger("prismx.deps")
 
 # 账号在线判定窗口（秒）：桥接心跳约 3 秒一次，留 3 个周期容错，
 # 既能快速反映断线（约 10 秒内置灰），又不会因偶发丢包误判离线。

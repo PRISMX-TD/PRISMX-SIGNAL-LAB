@@ -317,7 +317,7 @@ def _baseline_row(db, u, login="1"):
 
 def test_realized_since_counts_verified_legs_only(db_session):
     """手动在 MT5 下、带平台注释前缀的单（网关收为 verified=False）不能藏进 realized。"""
-    from app.services.gamification.boards import _realized_since_bulk
+    from app.services.gamification.boards import _realized_legs_bulk
     u = _user(db_session, email="rz@t.co")
     b = _baseline_row(db_session, u)
     for i, (profit, verified) in enumerate([(30.0, True), (500.0, False), (7.0, None)]):
@@ -325,7 +325,8 @@ def test_realized_since_counts_verified_legs_only(db_session):
                                    close_price=1, profit=profit, position_ticket=10 + i, deal_ticket=10 + i,
                                    closed_at=T_CLOSE, verified=verified))
     db_session.commit()
-    assert _realized_since_bulk(db_session, [b], None) == {(u.id, "1"): 30.0}
+    legs = _realized_legs_bulk(db_session, [b], None)
+    assert list(legs) == [(u.id, "1")] and [p for _t, p in legs[(u.id, "1")]] == [30.0]
 
 
 def test_reconcile_turns_offplatform_profit_into_cashflow(db_session):
@@ -481,7 +482,9 @@ def test_gateway_genuinely_flat_account_keeps_empty_snapshot(db_session, monkeyp
 def _verify_env(monkeypatch, rsp):
     from app.core import rate_limit
     from app.routers import gateway as gateway_mod
-    rate_limit._failures.clear()
+    from app.services import shared_state
+    shared_state.reset_for_tests()
+    rate_limit._local_clear()
     # 打在路由模块实际引用的那个对象上：别的用例可能 reload 过 rate_limit。
     # Patch the object the router actually holds; another test may have reloaded rate_limit.
     monkeypatch.setattr(gateway_mod.limiter, "enabled", False)

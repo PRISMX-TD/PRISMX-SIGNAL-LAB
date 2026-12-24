@@ -17,7 +17,6 @@ and the report splits results by them. Labels only — no signals, no orders, no
 stored in our database keyed by (user, MT5 login, position ticket). Limit: 2 on FREE, 20 on PRO, counting
 only unarchived ones. Names are unique per user (case-insensitive, archived included).
 """
-import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -29,8 +28,6 @@ from app.core.database import get_db
 from app.models import ManualStrategy, ManualStrategyTag, Order, User
 from app.schemas import LOGIN_PATTERN
 from app.services.deps import get_current_user
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/manual-strategies", tags=["manual-strategies"])
 

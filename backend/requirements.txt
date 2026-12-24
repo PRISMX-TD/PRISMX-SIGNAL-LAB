@@ -32,8 +32,8 @@ pydantic-settings==2.5.2
 PyJWT==2.15.1
 bcrypt==4.2.0
 python-multipart==0.0.33    # CVE-2026-42561 等 0.0.31 起全修；CVE-2024-53981：畸形 multipart 边界触发过量日志与 CPU 占用，0.0.18 起修复
-pandas==2.2.2
 numpy==1.26.4
+tzdata==2026.6             # ZoneInfo 用；Windows 和精简系统没有自带时区库，以前靠 pandas 顺带装上
 email-validator==2.2.0
 psycopg2-binary==2.9.9
 slowapi==0.1.9

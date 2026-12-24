@@ -738,7 +738,7 @@ def test_tradingview_fallback_fills_and_narwhal_wins_later(enabled, monkeypatch)
     monkeypatch.setattr(tradingview, "fetch_events",
                         lambda lo, hi, countries: asked.append(countries) or
                         [_tv("ISM Services PMI", at, 55.8, 54.5), _tv("ISM Services New Orders", at, 61.9, 55.9)])
-    out = loop.run_tradingview(db, store.get_settings(db), NOW)
+    out = loop.run_fallback(db, store.get_settings(db), NOW)
     assert out["filled"] == 2 and asked == [["USA"]]
     row = db.get(EconRelease, "ism")
     vals = {v["measure"]: v for v in store.values_of(row)}
@@ -746,7 +746,7 @@ def test_tradingview_fallback_fills_and_narwhal_wins_later(enabled, monkeypatch)
     assert vals["ism_services_pmi"]["actual"] == "55.8" and vals["ism_services_pmi"]["source"] == "tradingview"
     assert "actual" not in vals["ism_services_prices"]
     # 节流：一分钟内不再查 / throttled within a minute
-    assert loop.run_tradingview(db, store.get_settings(db), NOW) == {"filled": 0}
+    assert loop.run_fallback(db, store.get_settings(db), NOW) == {"filled": 0}
     # Narwhal 还是没值：保留 / Narwhal still pending: kept
     store.upsert_releases(db, [_release("ism", at=at, name="ISM services PMI", values=ISM)], NOW)
     db.commit()
@@ -768,7 +768,7 @@ def test_tradingview_error_does_not_break_the_pass(enabled, monkeypatch):
     def boom(*a, **k):
         raise tradingview.TradingViewError("down")
     monkeypatch.setattr(tradingview, "fetch_events", boom)
-    assert loop.run_tradingview(db, store.get_settings(db), NOW)["filled"] == 0
+    assert loop.run_fallback(db, store.get_settings(db), NOW)["filled"] == 0
 
 
 def test_tradingview_tolerates_a_revised_previous_on_an_exact_name():
@@ -789,7 +789,7 @@ def test_tradingview_fills_missing_figures_in_a_partly_published_row(enabled, mo
                                         status="published", values=vals)], NOW)
     db.commit()
     monkeypatch.setattr(tradingview, "fetch_events", lambda *a: [_tv("Nonfarm Payrolls Change", at, -6, 144)])
-    assert loop.run_tradingview(db, store.get_settings(db), NOW)["filled"] == 1
+    assert loop.run_fallback(db, store.get_settings(db), NOW)["filled"] == 1
     v = {x["measure"]: x for x in store.values_of(db.get(EconRelease, "emp"))}
     assert v["nonfarm_payrolls_change"]["actual"] == "-6" and v["unemployment_rate"]["actual"] == "4.0"
 

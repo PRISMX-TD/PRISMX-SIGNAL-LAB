@@ -386,12 +386,12 @@ def corrected_key(order_id: str) -> str:
     """结果更正（可选）：'corrected:<orders.id>'。一条指令最多从失败 / 已撤回更正成成交一次，
     带上它可以让网关（gateway_execute.try_gateway_execute）和桥接（bridge._result_db_work）
     两条回执路径重叠时也只记一条。只有这两处写 trade.corrected：超时清扫里的迟到结算
-    （orders._settle_from_gateway）刻意不加语句，极少数并发清扫下一条单会直接变成成交、
+    （orders._apply_gateway_settlement）刻意不加语句，极少数并发清扫下一条单会直接变成成交、
     没有更正行。
     Result correction (optional): an order flips to filled at most once, so this
     keeps the overlapping gateway (try_gateway_execute) and bridge (_result_db_work)
     result paths to a single row. Only those two write trade.corrected: the stale
-    sweep's late settlement (orders._settle_from_gateway) deliberately adds no
+    sweep's late settlement (orders._apply_gateway_settlement) deliberately adds no
     statement, so in rare concurrent sweeps an order just turns filled with no
     correction row."""
     return f"corrected:{order_id}"

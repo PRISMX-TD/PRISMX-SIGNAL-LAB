@@ -12,7 +12,6 @@ matters and three scenarios (above / in line / below consensus). No model call a
 the program compares the primary figure and picks the scenario (apply_outcomes).
 """
 import json
-import logging
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -21,8 +20,6 @@ from sqlalchemy.orm import Session
 
 from app.models import EconPreview, EconRelease
 from app.services.econ import deepseek, rules, store
-
-logger = logging.getLogger("prismx.econ")
 
 # 影响对象的固定清单（模型不能自己造品种）/ the fixed asset list (the model can't invent one)
 ASSETS = ["USD", "EUR", "JPY", "GBP", "AUD", "CAD", "CHF", "NZD", "CNY", "XAU", "XAG", "OIL",

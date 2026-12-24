@@ -116,15 +116,6 @@ GATEWAY_STALE_ORDER_MESSAGE = (
 )
 
 
-def void_stale_order(o: Order, gateway: bool = False) -> None:
-    """把超时订单置为 FAILED（不提交事务）/ mark a stale order FAILED (no commit).
-
-    gateway=True：网关通道的单，文案改成「结果未知，先核对持仓」，不误导用户重下。
-    gateway=True: a gateway-channel order; uses the outcome-unknown wording."""
-    o.status = "FAILED"
-    o.message = GATEWAY_STALE_ORDER_MESSAGE if gateway else STALE_ORDER_MESSAGE
-
-
 def conditional_order_update(db: Session, o: Order, values: dict, *extra_where) -> bool:
     """条件更新一条订单：仅当它在库里仍是 PENDING（且满足 extra_where）时才写入 values。
 
@@ -161,9 +152,9 @@ def conditional_order_update(db: Session, o: Order, values: dict, *extra_where) 
 
 
 def void_stale_order_if_pending(db: Session, o: Order, gateway: bool = False) -> bool:
-    """void_stale_order 的条件版本：只有库里仍是 PENDING 才置为 FAILED（不提交）。
+    """作废一条超时订单：只有库里仍是 PENDING 才置为 FAILED（不提交）。
     返回是否真的作废了——只有 True 才能推 ORDER_UPDATE / 一键平仓汇总。
-    Conditional void_stale_order: FAILED only while still PENDING in the database (no
+    Void one stale order: FAILED only while still PENDING in the database (no
     commit). Returns whether it actually voided; push only on True."""
     return conditional_order_update(db, o, {
         "status": "FAILED",

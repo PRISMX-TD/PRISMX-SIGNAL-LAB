@@ -1766,7 +1766,7 @@ class InviteLinkAgent(Base):
     /agent 页看到这条链接的点击数、注册人数与经它注册的用户名单（只读）。
 
     「代理」不是角色。users.role 不改、权益不变——代理身份完全由「本表里有没有
-    这个人的行」派生（见 routers/invite.py 的 is_agent）。这样后端所有 require_admin
+    这个人的行」派生（见 services/agents.py 的 is_agent）。这样后端所有 require_admin
     判定与前端所有 role === 'admin' 判定都不必碰，也不会出现代理被误当成半个
     管理员的可能。一个人可持有多条链接（一条链接只能有一个代理，见下）；取消指派删本表
     的行即可，不碰 invite_links。删除链接（硬删或软删）时本表该链接的行一并删除。

@@ -16,11 +16,11 @@ from app.routers.invite import (
     agent_overview,
     admin_set_plan_right,
     agent_set_plan,
-    is_agent,
     unassign_agent,
 )
 from app.routers.invite import assign_agent as _assign_agent
 from app.schemas import AdminAgentPlanRight, AgentPlanUpdate
+from app.services.agents import is_agent
 from app.services.stats_time import resolve_range
 from app.services.account_type import DEMO, REAL
 from app.services.gateway_binding import REASON_PASSWORD_CHANGED, REASON_USER_REMOVED

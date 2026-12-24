@@ -458,8 +458,6 @@ namespace Prismx.Mt5Gateway
         private int _gateFailFasts;
 
         public int GateFailFasts { get { return Thread.VolatileRead(ref _gateFailFasts); } }
-        public int GateHeldMs { get { return _gateTrace.HeldMs; } }
-        public string GateHolder { get { return _gateTrace.Site; } }
         public int GateSlowHolds { get { return _gateTrace.SlowHolds; } }
         public int GateMaxHoldMs { get { return _gateTrace.MaxHoldMs; } }
 

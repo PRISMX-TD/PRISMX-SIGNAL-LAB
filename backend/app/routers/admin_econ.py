@@ -263,7 +263,7 @@ def econ_manual_actual(body: ManualActualIn, db: Session = Depends(get_db), admi
         actual = raw
     before = next((v.get("actual") for v in store.values_of(row) if v.get("measure") == body.measure), None)
     try:
-        store.set_manual_actual(db, row, body.measure, actual, now)
+        store.set_manual_actual(row, body.measure, actual, now)
     except KeyError:
         raise HTTPException(404, "这条发布没有这项指标 / No such measure") from None
     except ValueError as exc:
