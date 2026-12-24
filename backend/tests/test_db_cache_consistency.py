@@ -293,7 +293,7 @@ def test_board_top50_limit_me_beyond_50_and_per_viewer_fields(db_session, monkey
 
     builds = []
     real_base = gamification._board_base
-    monkeypatch.setattr(gamification, "_board_base",
+    monkeypatch.setattr(gamification.boards, "_board_base",
                         lambda *a, **kw: builds.append(1) or real_base(*a, **kw))
 
     viewer = users[54]                                           # 第 55 名：不在前 50

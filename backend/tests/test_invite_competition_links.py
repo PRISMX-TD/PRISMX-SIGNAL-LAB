@@ -510,8 +510,8 @@ def test_list_reports_registrations_this_month(db_session, monkeypatch):
 
     admin = _mk_user(db_session, "admin@x.io", role="admin")
     _mk_link(db_session, code="plat2345")
-    monkeypatch.setattr(inv, "stats_today", lambda: date(2026, 10, 8))
-    month_start = inv.day_start_utc(date(2026, 10, 1))
+    monkeypatch.setattr(inv.agents, "stats_today", lambda: date(2026, 10, 8))
+    month_start = inv.agents.day_start_utc(date(2026, 10, 1))
     old = _mk_user(db_session, "old@x.io", invite_code="plat2345")
     old.created_at = month_start.replace(tzinfo=timezone.utc) - __import__("datetime").timedelta(seconds=1)
     new = _mk_user(db_session, "new@x.io", invite_code="plat2345")

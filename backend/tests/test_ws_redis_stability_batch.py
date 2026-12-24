@@ -892,7 +892,7 @@ def test_judge_claim_write_failure_still_judges_once(monkeypatch, redis_off):
     def boom(*a, **kw):
         raise ConnectionError("down")
 
-    monkeypatch.setattr(gamification.shared_state, "kv_set", boom)
+    monkeypatch.setattr(gamification.me.shared_state, "kv_set", boom)
     assert gamification._judge_due("u1", 1.0) is True
 
 
@@ -904,7 +904,11 @@ def test_winrate_summary_and_profile_stats_survive_a_redis_outage(db_session, re
     assert isinstance(payload, dict)
 
     monkeypatch.setattr(
-        gamification, "compute_comprehensive_stats",
+        gamification.me, "compute_comprehensive_stats",
+        lambda db, uid: {"win_rate": 0.5, "window_days": 30, "trades": 4},
+    )
+    monkeypatch.setattr(
+        gamification.share, "compute_comprehensive_stats",
         lambda db, uid: {"win_rate": 0.5, "window_days": 30, "trades": 4},
     )
     target = types.SimpleNamespace(id="t1", public_id="pub1")
@@ -915,7 +919,11 @@ def test_gamification_caches_live_in_shared_cache_namespace(db_session, redis_on
     from app.routers import gamification
 
     monkeypatch.setattr(
-        gamification, "compute_comprehensive_stats",
+        gamification.me, "compute_comprehensive_stats",
+        lambda db, uid: {"win_rate": 0.5, "window_days": 30, "trades": 4},
+    )
+    monkeypatch.setattr(
+        gamification.share, "compute_comprehensive_stats",
         lambda db, uid: {"win_rate": 0.5, "window_days": 30, "trades": 4},
     )
     target = types.SimpleNamespace(id="t1", public_id="pub1")

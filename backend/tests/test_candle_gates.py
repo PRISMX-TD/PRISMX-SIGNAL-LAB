@@ -456,8 +456,8 @@ def _fake_shared_state(monkeypatch, store=None):
         def kv_set(k, v, ttl=None):
             store[k] = v
 
-    monkeypatch.setattr(cs, "shared_state", _SS)
-    monkeypatch.setattr(cs, "_VERSION_LOCAL_TTL_SECONDS", 0.0)
+    monkeypatch.setattr(cs.windows, "shared_state", _SS)
+    monkeypatch.setattr(cs.windows, "_VERSION_LOCAL_TTL_SECONDS", 0.0)
     return store
 
 
@@ -522,7 +522,7 @@ def test_window_requeries_when_version_unreadable_or_too_old(db_session, monkeyp
     assert cs.filter_tradeable_bars(db_session, "BTCUSD", "5", copy) == []
     # Redis 出错：每次都回库
     _insert_behind_back(db_session, "BTCUSD", "5", _bar(cur - 1200, o=5.0, h=6.0, l=4.5, c=5.5, v=13))
-    monkeypatch.setattr(cs.shared_state, "kv_get", staticmethod(lambda k: (_ for _ in ()).throw(RuntimeError("redis down"))))
+    monkeypatch.setattr(cs.windows.shared_state, "kv_get", staticmethod(lambda k: (_ for _ in ()).throw(RuntimeError("redis down"))))
     counter = _count_sync_selects(db_session)
     cs.filter_tradeable_bars(db_session, "BTCUSD", "5", copy)
     assert counter["n"] >= 1
@@ -545,7 +545,7 @@ def test_window_never_syncs_without_shared_state(db_session, monkeypatch):
     cur = _now_grid(300)
     first = _bar(cur - 3000, o=1.0, h=2.0, l=0.5, c=1.5, v=90)
     _seed(db_session, "5", [first], symbol="BTCUSD")
-    monkeypatch.setattr(cs.shared_state, "enabled", lambda: False)
+    monkeypatch.setattr(cs.windows.shared_state, "enabled", lambda: False)
     cs.filter_tradeable_bars(db_session, "BTCUSD", "5", [first])
     other = _bar(cur - 1500, o=3.0, h=4.0, l=2.5, c=3.5, v=11)
     _insert_behind_back(db_session, "BTCUSD", "5", other)

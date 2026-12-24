@@ -256,7 +256,7 @@ def test_deposit_without_previous_mark_falls_back_one_interval(db_session):
     row.adjust, row.flows = 0.0, None
     db_session.commit()
     from app.services.gamification import boards as _boards
-    _boards.shared_state.kv_delete(_boards._reconcile_mark_key(PK))
+    _boards.deposits.shared_state.kv_delete(_boards._reconcile_mark_key(PK))
     assert reconcile_deposits(db_session, PK, now=NOW + timedelta(minutes=5)) == 1
     (stamp, _), = _json.loads(db_session.query(PeriodBaseline).first().flows)
     assert datetime.fromisoformat(stamp) == NOW

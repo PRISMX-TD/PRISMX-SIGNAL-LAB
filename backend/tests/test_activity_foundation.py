@@ -569,7 +569,7 @@ def test_daily_candle_sweep_also_prunes_activity_events(Session, engine, monkeyp
     import app.services.candle_store as cs
 
     _seed_events(engine, [900, 1])
-    monkeypatch.setattr(cs, "SessionLocal", Session)
+    monkeypatch.setattr(cs.retention, "SessionLocal", Session)
     cs._run_retention_sweep()
     assert _event_ids(engine) == {"e001"}
 
@@ -580,8 +580,8 @@ def test_activity_prune_failure_does_not_fail_the_candle_sweep(Session, engine, 
     def boom(_db):
         raise RuntimeError("db down")
 
-    monkeypatch.setattr(cs, "SessionLocal", Session)
-    monkeypatch.setattr(cs, "prune_expired_activity", boom)
+    monkeypatch.setattr(cs.retention, "SessionLocal", Session)
+    monkeypatch.setattr(cs.retention, "prune_expired_activity", boom)
     with caplog.at_level(logging.WARNING, logger="prismx.candle_store"):
         cs._run_retention_sweep()          # 不抛 / no raise
     assert "activity_events 清理失败" in caplog.text

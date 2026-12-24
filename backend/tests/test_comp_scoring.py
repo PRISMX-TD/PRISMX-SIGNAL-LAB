@@ -624,7 +624,8 @@ def test_refresh_comp_board_swallows_integrity_error(db_session, monkeypatch):
 
     def boom(db, c):
         raise IntegrityError("insert", {}, Exception("duplicate key"))
-    monkeypatch.setattr(C, "_snapshot_one_comp", boom)
+    monkeypatch.setattr(C.refresh, "_snapshot_one_comp", boom)
+    monkeypatch.setattr(C.settle, "_snapshot_one_comp", boom)
 
     assert C.refresh_comp_board(db_session, comp, force=True) is False
     assert rollbacks, "必须 rollback，否则 Postgres 下 session 已废"

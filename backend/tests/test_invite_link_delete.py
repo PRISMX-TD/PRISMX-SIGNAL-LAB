@@ -87,7 +87,7 @@ def test_hard_deleted_code_can_be_generated_again(db_session, monkeypatch):
     db = db_session
     link = _mk_link(db, "reuse234")
     delete_invite_link(link.id, db=db, admin=_admin(db))
-    monkeypatch.setattr("app.routers.invite.generate_code", lambda: "reuse234")
+    monkeypatch.setattr("app.routers.invite.common.generate_code", lambda: "reuse234")
     assert new_unique_code(db) == "reuse234"
 
 
@@ -165,7 +165,7 @@ def test_soft_deleted_is_not_an_active_link(db_session, soft_deleted):
 def test_new_unique_code_never_returns_soft_deleted_code(db_session, soft_deleted, monkeypatch):
     db = db_session
     seq = iter(["soft2345", "fresh234"])
-    monkeypatch.setattr("app.routers.invite.generate_code", lambda: next(seq))
+    monkeypatch.setattr("app.routers.invite.common.generate_code", lambda: next(seq))
     assert new_unique_code(db) == "fresh234"
 
 

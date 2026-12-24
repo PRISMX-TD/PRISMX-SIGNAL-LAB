@@ -170,7 +170,7 @@ def _stub_rows(monkeypatch, comp, rows):
     """同 test_comp_settle._stub_compute_rows：钉死本场 compute_comp_rows 的返回。"""
     import app.services.gamification.competitions as comp_mod
     real = comp_mod.compute_comp_rows
-    monkeypatch.setattr(comp_mod, "compute_comp_rows",
+    monkeypatch.setattr(comp_mod.refresh, "compute_comp_rows",
                         lambda db, c: list(rows) if c.id == comp.id else real(db, c))
 
 

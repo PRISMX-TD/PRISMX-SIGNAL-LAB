@@ -161,12 +161,13 @@ def test_cache_hit_then_recompute_after_ttl(db_session, monkeypatch):
     import app.routers.gamification as G
     u = _user(db_session, email="cache@t.co", tok="tok_cache")
     calls = []
-    real_compute = G.compute_comprehensive_stats
+    real_compute = G.me.compute_comprehensive_stats
 
     def _spy(db, user_id):
         calls.append(user_id)
         return real_compute(db, user_id)
-    monkeypatch.setattr(G, "compute_comprehensive_stats", _spy)
+    monkeypatch.setattr(G.me, "compute_comprehensive_stats", _spy)
+    monkeypatch.setattr(G.share, "compute_comprehensive_stats", _spy)
 
     p1 = build_winrate_summary_payload(db_session, u)
     p2 = build_winrate_summary_payload(db_session, u)   # 60 秒内命中缓存

@@ -199,7 +199,7 @@ def test_comp_snapshot_skips_only_while_inputs_and_snapshot_match(db_session, fa
                                                                  monkeypatch):
     comp = _seed_comp(db_session)
     key = comp_mod.comp_period_key(comp.id)
-    computed = _count_calls(monkeypatch, comp_mod, "compute_comp_rows")
+    computed = _count_calls(monkeypatch, comp_mod.refresh, "compute_comp_rows")
     now = T0 + timedelta(days=2)
     try:
         first = comp_mod.snapshot_competitions(db_session, now)
@@ -226,7 +226,7 @@ def test_comp_snapshot_skips_only_while_inputs_and_snapshot_match(db_session, fa
 
 def test_comp_refresh_skip_and_force(db_session, fake_sig, monkeypatch):
     comp = _seed_comp(db_session)
-    computed = _count_calls(monkeypatch, comp_mod, "compute_comp_rows")
+    computed = _count_calls(monkeypatch, comp_mod.refresh, "compute_comp_rows")
     try:
         assert comp_mod.refresh_comp_board(db_session, comp, force=True) is True
         assert computed["n"] == 1
@@ -252,9 +252,9 @@ def test_board_snapshot_skips_when_unchanged(db_session, fake_sig, monkeypatch):
                                   trade_mode=2))
         db_session.commit()
     ensure_baselines(db_session, "2026-W36", T0)
-    computed = _count_calls(monkeypatch, boards_mod, "compute_board_rows")
+    computed = _count_calls(monkeypatch, boards_mod.ranking, "compute_board_rows")
     now = T0 + timedelta(days=2, hours=12)
-    keys = boards_mod.active_period_keys(now)
+    keys = boards_mod.ranking.active_period_keys(now)
     try:
         first = boards_mod.snapshot_boards(db_session, now)
         assert computed["n"] == len(keys)

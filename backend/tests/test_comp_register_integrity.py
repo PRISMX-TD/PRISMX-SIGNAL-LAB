@@ -34,7 +34,7 @@ def live_funds(monkeypatch):
         return (float(acct.balance),
                 float(acct.equity if acct.equity is not None else acct.balance))
 
-    monkeypatch.setattr(comp_mod, "read_live_funds", fake, raising=False)
+    monkeypatch.setattr(comp_mod.entry, "read_live_funds", fake, raising=False)
     return state
 
 
@@ -251,7 +251,7 @@ def test_live_read_runs_without_holding_a_db_connection(db_session, monkeypatch)
         seen["in_tx"] = db_session.in_transaction()
         return (2000.0, 2000.0)
 
-    monkeypatch.setattr(comp_mod, "read_live_funds", fake)
+    monkeypatch.setattr(comp_mod.entry, "read_live_funds", fake)
     register_participant(db_session, comp, u, "A", IN_WINDOW)
 
     assert seen == {"login": "A", "in_tx": False}

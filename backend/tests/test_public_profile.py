@@ -98,7 +98,9 @@ def test_profile_shape_masking_and_stats_hidden_by_default(db_session, monkeypat
                                final_rank=None),                       # 未终审的不列
     ])
     db_session.commit()
-    monkeypatch.setattr("app.routers.gamification.compute_comprehensive_stats",
+    monkeypatch.setattr("app.routers.gamification.me.compute_comprehensive_stats",
+                        lambda db, uid, data=None: pytest.fail("stats must not be computed when private"))
+    monkeypatch.setattr("app.routers.gamification.share.compute_comprehensive_stats",
                         lambda db, uid, data=None: pytest.fail("stats must not be computed when private"))
 
     p = build_profile_payload(db_session, viewer, target.public_id)
@@ -150,7 +152,8 @@ def test_profile_stats_for_self_and_when_public_with_cache(db_session, monkeypat
     def fake_stats(db, uid, data=None):
         calls.append(uid)
         return {"win_rate": 0.61, "window_days": 365, "trades": 42}
-    monkeypatch.setattr("app.routers.gamification.compute_comprehensive_stats", fake_stats)
+    monkeypatch.setattr("app.routers.gamification.me.compute_comprehensive_stats", fake_stats)
+    monkeypatch.setattr("app.routers.gamification.share.compute_comprehensive_stats", fake_stats)
 
     # 本人自看：开关关着也给，且提示 statsPublic=False
     me = build_profile_payload(db_session, target, target.public_id)

@@ -18,9 +18,9 @@ from app.models import (
     PeriodBaseline, User)
 from app.routers.competitions import admin_list_participants
 from app.services.gamification import competitions as comps
-from app.services.gamification.boards import _resolved_in_period
+from app.services.gamification.boards import _aware, _resolved_in_period
 from app.services.gamification.competitions import (
-    _aware, _cashflow_flagged, _end_valuation, _offplatform_end_exposure, _offplatform_flagged,
+    _cashflow_flagged, _end_valuation, _offplatform_end_exposure, _offplatform_flagged,
     _opened_since, comp_gates, comp_period_key, comp_return_score, participant_details,
     track_modes)
 
@@ -203,7 +203,7 @@ def _parts(db, comp):
     (1, {}), (2, {"metric": "win_rate"}), (3, {"track": "real"}), (4, {"end": 2}),
     (5, {"start": 2, "end": 6}), (6, {"start": -9, "end": -3})])
 def test_batched_details_equal_the_per_entry_ones(db_session, monkeypatch, seed, kw):
-    monkeypatch.setattr(comps, "_IN_CHUNK", 7)      # 逼出跨批的情况 / force several chunks
+    monkeypatch.setattr(comps.ends, "_IN_CHUNK", 7)      # 逼出跨批的情况 / force several chunks
     comp = _seed(db_session, seed, **kw)
     _seed(db_session, seed + 50, name="other")      # 别场的数据不能串进来 / another contest must not leak in
     parts = _parts(db_session, comp)

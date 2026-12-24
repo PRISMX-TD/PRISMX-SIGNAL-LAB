@@ -60,7 +60,8 @@ def test_incr_throttle_error_skips_refresh(monkeypatch):
         raise AssertionError("snapshot must not run")
 
     monkeypatch.setattr(shared_state, "incr_with_ttl", boom)
-    monkeypatch.setattr(c, "_snapshot_one_comp", not_called)
+    monkeypatch.setattr(c.refresh, "_snapshot_one_comp", not_called)
+    monkeypatch.setattr(c.settle, "_snapshot_one_comp", not_called)
     assert c.refresh_comp_board(None, SimpleNamespace(status="running", id=1)) is False
 
 

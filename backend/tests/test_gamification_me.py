@@ -54,9 +54,9 @@ def test_badge_owners_and_population(db_session):
 def test_judge_throttled(db_session, monkeypatch):
     import app.routers.gamification as G
     calls = []
-    monkeypatch.setattr(G, "judge_and_record_conditions",
+    monkeypatch.setattr(G.me, "judge_and_record_conditions",
                         lambda db, uid: calls.append(uid) or [])
-    monkeypatch.setattr(G, "judge_and_award_badges", lambda db, uid: [])
+    monkeypatch.setattr(G.me, "judge_and_award_badges", lambda db, uid: [])
     u = _user(db_session, role="t2")
     build_me_payload(db_session, u, judge=True)
     build_me_payload(db_session, u, judge=True)   # 60 秒内第二次：只读

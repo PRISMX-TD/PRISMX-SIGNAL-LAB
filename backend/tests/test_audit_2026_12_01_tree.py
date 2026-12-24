@@ -134,8 +134,8 @@ def test_extend_quota_takes_the_lock_before_counting_and_is_enforced(db_session,
         calls.append(("count", target_id))
         return real_count(db, target_id, now)
 
-    monkeypatch.setattr(invite_mod, "lock_extend_quota", spy_lock)
-    monkeypatch.setattr(invite_mod, "_agent_extended_days", spy_count)
+    monkeypatch.setattr(invite_mod.plans, "lock_extend_quota", spy_lock)
+    monkeypatch.setattr(invite_mod.plans, "_agent_extended_days", spy_count)
 
     limit = invite_mod.AGENT_MAX_EXTEND_DAYS_PER_WINDOW
     step = invite_mod.AGENT_MAX_EXTEND_DAYS
@@ -198,7 +198,7 @@ def test_promote_unique_violation_maps_to_409(db_session, monkeypatch):
     def boom(*args, **kwargs):
         raise IntegrityError("INSERT INTO agent_nodes", {}, Exception("UNIQUE constraint failed: agent_nodes.user_id"))
 
-    monkeypatch.setattr(invite_mod, "add_node", boom)
+    monkeypatch.setattr(invite_mod.tree, "add_node", boom)
     with pytest.raises(HTTPException) as exc:
         agent_promote(db_session, a, c1.email)
     assert exc.value.status_code == 409

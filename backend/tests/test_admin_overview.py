@@ -235,7 +235,7 @@ def test_potential_customers_route(db_session, monkeypatch):
     门槛 3 天永远够不着，用例会随星期几时好时坏。"""
     from app.routers import admin as admin_router
 
-    monkeypatch.setattr(admin_router, "stats_today", lambda: TODAY)
+    monkeypatch.setattr(admin_router.dashboard, "stats_today", lambda: TODAY)
     adm = _admin(db_session)
     u = _user(db_session, "lead@t.co")
     for i in range(3):

@@ -2,7 +2,8 @@
 都走现行入口（admin_set_link_owner / agent_tree_users），不另写规则。
 Three steps many tests repeat: appoint an agent and hand over a link, take it back, list a
 link's people. All go through the live entry points, with no rules of their own."""
-from app.routers.invite import _log_change, _owned_link, admin_set_link_owner, agent_tree_users
+from app.services.audit import log_change as _log_change
+from app.routers.invite import _owned_link, admin_set_link_owner, agent_tree_users
 from app.schemas import AdminLinkOwnerUpdate
 from app.services.agent_tree import add_node, node_of
 

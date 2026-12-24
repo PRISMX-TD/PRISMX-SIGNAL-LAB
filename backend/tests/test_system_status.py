@@ -332,7 +332,7 @@ def test_refresh_competitions_endpoint(db_session, monkeypatch):
                                    starts_at=now - timedelta(days=1), ends_at=now + timedelta(days=1)))
     db_session.commit()
     seen = []
-    monkeypatch.setattr(admin_router, "refresh_comp_board",
+    monkeypatch.setattr(admin_router.dashboard, "refresh_comp_board",
                         lambda db, comp, force=False: seen.append((comp.id, force)) or True)
     out = admin_router.ops_refresh_competitions(db_session, admin)
     assert out == {"running": 2, "refreshed": 2}
@@ -347,8 +347,9 @@ def test_reconnect_gateway_endpoint(db_session, monkeypatch):
 
     admin = _admin_user(db_session)
     engine = db_session.get_bind()
-    monkeypatch.setattr(admin_router, "SessionLocal", lambda: type(db_session)(bind=engine))
-    monkeypatch.setattr(admin_router, "run_in_threadpool", _run_inline)
+    monkeypatch.setattr(admin_router.dashboard, "SessionLocal", lambda: type(db_session)(bind=engine))
+    monkeypatch.setattr(admin_router.content, "run_in_threadpool", _run_inline)
+    monkeypatch.setattr(admin_router.dashboard, "run_in_threadpool", _run_inline)
 
     async def ok():
         return {"ok": True, "accepted": True}

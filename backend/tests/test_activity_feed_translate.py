@@ -1161,8 +1161,8 @@ def test_a_row_that_fails_to_translate_does_not_break_the_page(db, monkeypatch, 
     def boom(*args, **kwargs):
         raise RuntimeError("bad row")
 
-    monkeypatch.setattr(feed, "_audit_params", boom)
-    monkeypatch.setattr(feed, "_order_params", boom)
+    monkeypatch.setattr(feed.listing, "_audit_params", boom)
+    monkeypatch.setattr(feed.listing, "_order_params", boom)
     with caplog.at_level("WARNING", logger="prismx.activity_feed"):
         items = {it["key"]: it for it in _items(db)}
     fa = items[f"a:{a.id}"]

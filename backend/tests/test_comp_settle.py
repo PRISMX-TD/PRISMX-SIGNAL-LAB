@@ -17,7 +17,7 @@ def _no_integrity_gate(monkeypatch):
     The settle gate is covered in test_comp_integrity.py; entries here mostly have no
     gateway account rows, so the gate is stubbed out."""
     import app.services.gamification.competitions as comp_mod
-    monkeypatch.setattr(comp_mod, "top_entry_flags", lambda db, comp, rows, top_n=10: [])
+    monkeypatch.setattr(comp_mod.settle, "top_entry_flags", lambda db, comp, rows, top_n=10: [])
 
 UTC = timezone.utc
 # 远早于任何测试运行时的真实 now——settle_competition 现在（§5.3）要求
@@ -70,7 +70,7 @@ def _stub_compute_rows(monkeypatch, comp, rows):
             return list(rows)
         return real_compute(db, c)
 
-    monkeypatch.setattr(comp_mod, "compute_comp_rows", _fake)
+    monkeypatch.setattr(comp_mod.refresh, "compute_comp_rows", _fake)
 
 
 def _badges(db, user_id):
@@ -296,14 +296,14 @@ def test_settle_badge_award_failure_lands_in_badgeErrors_finality_intact(db_sess
     _stub_compute_rows(monkeypatch, comp,
                        [{"userId": u.id, "login": "A", "score": 0.5, "sample": 10}])
 
-    real_award_badge = comp_mod.award_badge
+    real_award_badge = comp_mod.settle.award_badge
 
     def _boom(db, user_id, badge_id, tier=0):
         if badge_id == "arena" and tier == 3:
             raise RuntimeError("simulated award failure")
         return real_award_badge(db, user_id, badge_id, tier)
 
-    monkeypatch.setattr(comp_mod, "award_badge", _boom)
+    monkeypatch.setattr(comp_mod.settle, "award_badge", _boom)
 
     result = settle_competition(db_session, comp, admin.id)
 
@@ -349,7 +349,7 @@ def test_settle_award_failure_actually_calls_rollback(db_session, monkeypatch):
 
     def _always_boom(db, user_id, badge_id, tier=0):
         raise RuntimeError("connection reset mid-commit")
-    monkeypatch.setattr(comp_mod, "award_badge", _always_boom)
+    monkeypatch.setattr(comp_mod.settle, "award_badge", _always_boom)
 
     rollbacks = []
     real_rollback = db_session.rollback

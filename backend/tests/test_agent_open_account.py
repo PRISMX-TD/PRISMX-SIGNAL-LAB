@@ -239,7 +239,7 @@ def test_agent_invalid_url_is_400(db_session):
 def test_agent_endpoint_is_rate_limited():
     from app.core.rate_limit import limiter
 
-    assert limiter._route_limits.get("app.routers.invite.my_agent_set_open_account_url")
+    assert limiter._route_limits.get("app.routers.invite.my.my_agent_set_open_account_url")
 
 
 def test_agent_url_schema_bounds():

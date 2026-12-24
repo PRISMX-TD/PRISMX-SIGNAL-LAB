@@ -54,7 +54,7 @@ def _racing_funds(db, comp, user, rival_logins):
 
 def test_demo_cap_rechecked_after_live_funds_read(db_session, monkeypatch):
     u, comp = _setup(db_session, "demo", ["D1", "D2"])
-    monkeypatch.setattr(comp_mod, "read_live_funds", _racing_funds(db_session, comp, u, ["D2"]))
+    monkeypatch.setattr(comp_mod.entry, "read_live_funds", _racing_funds(db_session, comp, u, ["D2"]))
     with pytest.raises(HTTPException) as e:
         register_participant(db_session, comp, u, "D1", IN_WINDOW)
     assert e.value.status_code == 400
@@ -66,7 +66,7 @@ def test_demo_cap_rechecked_after_live_funds_read(db_session, monkeypatch):
 
 def test_real_cap_rechecked_after_live_funds_read(db_session, monkeypatch):
     u, comp = _setup(db_session, "real", ["R1", "R2", "R3", "R4"])
-    monkeypatch.setattr(comp_mod, "read_live_funds",
+    monkeypatch.setattr(comp_mod.entry, "read_live_funds",
                         _racing_funds(db_session, comp, u, ["R2", "R3", "R4"]))
     with pytest.raises(HTTPException) as e:
         register_participant(db_session, comp, u, "R1", IN_WINDOW)
@@ -77,7 +77,7 @@ def test_real_cap_rechecked_after_live_funds_read(db_session, monkeypatch):
 
 def test_under_cap_still_registers(db_session, monkeypatch):
     u, comp = _setup(db_session, "real", ["R1", "R2"])
-    monkeypatch.setattr(comp_mod, "read_live_funds", _racing_funds(db_session, comp, u, ["R2"]))
+    monkeypatch.setattr(comp_mod.entry, "read_live_funds", _racing_funds(db_session, comp, u, ["R2"]))
     p = register_participant(db_session, comp, u, "R1", IN_WINDOW)
     assert p is not None and p.mt5_login == "R1"
     assert db_session.query(CompetitionParticipant).filter_by(

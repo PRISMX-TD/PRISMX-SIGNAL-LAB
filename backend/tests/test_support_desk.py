@@ -67,7 +67,7 @@ def _quiet(monkeypatch):
     monkeypatch.setattr(pd, "dispatch_ticket_reply", lambda *a, **k: None)
     monkeypatch.setattr(pd, "dispatch_event_push", lambda *a, **k: None)
     monkeypatch.setattr(tk, "notify_ws", lambda *a, **k: None)
-    monkeypatch.setattr(sp, "notify_ws", lambda *a, **k: None)
+    monkeypatch.setattr(sp.customer, "notify_ws", lambda *a, **k: None)
     monkeypatch.setattr(nf, "notify_ws", lambda *a, **k: None)
     monkeypatch.setattr(support_desk, "notify_ws", lambda *a, **k: None)
     monkeypatch.setattr(ev, "send_verification_email", lambda *a, **k: None)
@@ -1285,7 +1285,7 @@ def test_comp_days_capped_per_agent_across_customers(client, db, people):
 def test_support_search_is_rate_limited(client, db, people, monkeypatch):
     from app.core.rate_limit import limiter
 
-    monkeypatch.setattr(support, "SEARCH_RATE_LIMIT", "3/hour")
+    monkeypatch.setattr(support.customer, "SEARCH_RATE_LIMIT", "3/hour")
     limiter.reset()
     try:
         h = _auth(people["outsourced"])

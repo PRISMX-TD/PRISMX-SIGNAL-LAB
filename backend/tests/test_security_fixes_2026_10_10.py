@@ -552,7 +552,7 @@ def test_admin_upload_reads_at_most_cap_plus_one(monkeypatch):
     from app.core.config import settings
     from app.routers import admin as admin_mod
 
-    monkeypatch.setattr(admin_mod, "is_upload_configured", lambda: True)
+    monkeypatch.setattr(admin_mod.content, "is_upload_configured", lambda: True)
     reads = []
 
     class _File:

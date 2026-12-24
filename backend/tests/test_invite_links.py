@@ -67,13 +67,13 @@ def test_generate_code_shape():
 def test_new_unique_code_retries_on_collision(db_session, monkeypatch):
     _mk_link(db_session, code="collide1")
     seq = iter(["collide1", "fresh234"])
-    monkeypatch.setattr("app.routers.invite.generate_code", lambda: next(seq))
+    monkeypatch.setattr("app.routers.invite.common.generate_code", lambda: next(seq))
     assert new_unique_code(db_session) == "fresh234"
 
 
 def test_new_unique_code_gives_up_after_10(db_session, monkeypatch):
     _mk_link(db_session, code="collide1")
-    monkeypatch.setattr("app.routers.invite.generate_code", lambda: "collide1")
+    monkeypatch.setattr("app.routers.invite.common.generate_code", lambda: "collide1")
     with pytest.raises(HTTPException) as exc:
         new_unique_code(db_session)
     assert exc.value.status_code == 500
