@@ -66,7 +66,7 @@ namespace Prismx.Mt5Gateway
         public int ReconcileGaveUp { get { return Thread.VolatileRead(ref _reconcileGaveUp); } }
 
         private void ScheduleReconcile(ulong login, string kind, string clientOrderId, string code,
-            ulong ticket, TradeResult r)
+            ulong ticket)
         {
             // 只有开仓和平仓能按成交记录核对;改单/撤单/挂单没有成交可找。
             // Only opens and closes leave deals to find.

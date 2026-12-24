@@ -301,11 +301,6 @@ namespace Prismx.Mt5Gateway
             entry.Done.Set();
         }
 
-        public int Count
-        {
-            get { lock (_lock) { return _entries.Count; } }
-        }
-
         /// <summary>
         /// 淘汰最旧的已完成条目,把表压回 MaxEntries - EvictBatch。调用方持有 _lock
         /// (或在构造期,没有别的线程)。返回淘汰条数。

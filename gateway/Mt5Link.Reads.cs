@@ -959,11 +959,6 @@ namespace Prismx.Mt5Gateway
         }
 
         /// <summary>读挂单。</summary>
-        public OrderInfo[] GetOrders(ulong login, out MTRetCode res)
-        {
-            bool busy;
-            return GetOrders(login, out res, out busy, true);
-        }
 
         /// <summary>
         /// allowSpill=false:查询通道全忙(排满上限)时不溢到交易连接,readBusy=true、返回 null,
@@ -1085,11 +1080,6 @@ namespace Prismx.Mt5Gateway
         /// the offset and subtracts it before persisting. The earlier note claiming
         /// the Manager API was immune was wrong (disproved 2026-09-05).
         /// </summary>
-        public DealInfo[] GetDeals(ulong login, long fromUnix, long toUnix, out MTRetCode res)
-        {
-            bool busy;
-            return GetDeals(login, fromUnix, toUnix, out res, out busy, true);
-        }
 
         /// <summary>
         /// allowSpill=false:查询通道全忙(排满上限)时不溢到交易连接,readBusy=true、返回 null,

@@ -17,20 +17,10 @@ namespace Prismx.Mt5Gateway
     /// <summary>一笔交易的时间线。/ One trade's timeline.</summary>
     internal sealed class TradeTimeline
     {
-        public readonly string Kind;
-        public readonly ulong Login;
-        public readonly string Symbol;
         private readonly Stopwatch _sw = Stopwatch.StartNew();
 
         public long AdmittedMs = -1;
         public long TotalMs;
-
-        public TradeTimeline(string kind, ulong login, string symbol)
-        {
-            Kind = kind;
-            Login = login;
-            Symbol = symbol;
-        }
 
         public void Mark(string what)
         {
@@ -38,7 +28,7 @@ namespace Prismx.Mt5Gateway
                 AdmittedMs = _sw.ElapsedMilliseconds;
         }
 
-        public void Done(TradeResult r)
+        public void Done()
         {
             TotalMs = _sw.ElapsedMilliseconds;
         }

@@ -2456,7 +2456,6 @@ class BridgeGUI:
         root.resizable(False, False)
         root.configure(bg=self.BG)
         self._set_app_icon(root)
-        self._buttons: dict[str, dict] = {}
         self._init_style()
         self._build_widgets()
         # 启动后在后台检查更新（不阻塞 UI）/ check for updates in background after launch

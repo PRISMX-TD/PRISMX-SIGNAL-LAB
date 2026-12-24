@@ -212,7 +212,7 @@ namespace Prismx.Mt5Gateway
             string kind, string symbol)
         {
             Stopwatch sw = Stopwatch.StartNew();
-            TradeTimeline tl = new TradeTimeline(kind, login, symbol);
+            TradeTimeline tl = new TradeTimeline();
 
             // 平仓类对"锁被占"更有耐心,见 EffectiveFailFastMs。/ Closes are more patient.
             int previousOverride = _failFastOverrideMs;
@@ -307,7 +307,7 @@ namespace Prismx.Mt5Gateway
                     // Unknown outcome: reconcile by the comment code in the background.
                     if (r != null && r.SentUnknown && !string.IsNullOrEmpty(_commentCode)
                         && !string.IsNullOrEmpty(clientOrderId))
-                        ScheduleReconcile(login, kind, clientOrderId, _commentCode, ticket, r);
+                        ScheduleReconcile(login, kind, clientOrderId, _commentCode, ticket);
 
                     return Finish(tl, r, sw);
                 }
@@ -336,7 +336,7 @@ namespace Prismx.Mt5Gateway
             if (r != null && r.ElapsedMs == 0)
                 r.ElapsedMs = sw.ElapsedMilliseconds;
 
-            tl.Done(r);
+            tl.Done();
             NoteTrade(tl, r);
             return r;
         }
