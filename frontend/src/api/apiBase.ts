@@ -144,6 +144,10 @@ const SG_IP = '43.134.110.47'
 const IP_BASE = `https://${SG_IP}/_b`
 const HK_IP = '124.156.167.169'
 const HK_IP_BASE = `https://${HK_IP}/_b`
+// 两个 IP 的 `/` 就是网页。Service Worker 在主域名连不上时用它们兜底（main.tsx 发给 sw.js）。
+// Both IPs serve the website at `/`; the service worker falls back to them when the main domain is
+// unreachable (main.tsx passes them to sw.js).
+export const IP_WEB_ORIGINS: readonly string[] = [`https://${HK_IP}`, `https://${SG_IP}`]
 const STORAGE_KEY = 'prismx.apiBase'
 // 管理员在后台追加的入口（GET /api/site/entries），能连上时拉取、记在本地。
 // Admin-added entries (GET /api/site/entries), fetched while connected and kept locally.

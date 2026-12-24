@@ -12,6 +12,7 @@ import { wireLiquid } from './lib/liquid/wire'
 import { i18nReady } from './i18n'
 import App, { bootPreload } from './App'
 import { onIdle } from './utils/idle'
+import { IP_WEB_ORIGINS } from './api/apiBase'
 import { trackKeyboardNav } from './utils/keyboardFocus'
 import { recordDiag } from './utils/pushDiag'
 import { FESTIVAL_DEMO } from './festival/FestivalProvider'
@@ -59,7 +60,13 @@ if ('serviceWorker' in navigator) {
   const registerSW = () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
-      .then(() => recordDiag('sw-register'))
+      .then(() => {
+        recordDiag('sw-register')
+        // 主域名连不上时可用的 IP 入口，sw.js 存起来备用 / IP entries sw.js may use when the main domain is unreachable
+        void navigator.serviceWorker.ready.then((reg) =>
+          reg.active?.postMessage({ type: 'BACKUP_ORIGINS', origins: IP_WEB_ORIGINS })
+        )
+      })
       // 失败仍然不影响启动，但原因记进诊断供面板读取。
       // Still non-fatal to boot, but the reason is recorded for the panel.
       .catch((err) => recordDiag('sw-register', err))

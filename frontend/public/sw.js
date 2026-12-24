@@ -95,9 +95,182 @@ const SHELL = [OFFLINE_URL, "/icons/icon-192.png"]
 //   · The shell and its files are one set: it is replaced only once every file is in, else the old one stays,
 //     and trimming never drops files the current shell references.
 //   · API and auth responses are never cached: only same-origin /assets/ and /app.html are touched.
+//
+// 2026-12-24 改：主域名连不上时，页面和 /assets/ 改从备用域名拿（接口早就会自动换入口，见 apiBase.ts）。
+//   · 起因：有的网络按名字拦主域名。接口走备用入口照常能用，页面却只能用本机存的旧壳；发版后旧壳要的
+//     文件哪里都没有了，没打开过的页面一直「加载失败」，刷新多少次都还是旧版。
+//   · 顺序：主域名失败就立刻换；一直没应答，页面等 NAV_BACKUP_MS、文件等 ASSET_BACKUP_MS 后同时去问备用的，
+//     谁先到用谁。主域名正常时一个多余的请求都不发。
+//   · 备用域名的响应重新包一层再交给页面：不包的话它带着别的域名的地址，会被页面的 CSP 拦下，模块之间的
+//     相对引用也会指到别的域名去。只带路径，不带查询串（重设密码之类的链接里有口令）。
+//   · 备用域名回的网页必须带着 CSP（vercel.json 用 Access-Control-Expose-Headers 放行读取），否则不用。
+//   · 只列已经公开的域名：新买的不要加在这里，理由见 apiBase.ts 文件头。IP 入口由页面发消息告诉这里
+//     （BACKUP_ORIGINS），存在缓存里。fetch 受 sw.js 自己的 CSP 约束，新增主机还要进 vercel.json 的 connect-src。
+// Changed 2026-12-24: when the main domain is unreachable, pages and /assets/ come from a backup domain (the API
+// already fails over, see apiBase.ts).
+//   · Some networks block the main domain by name. The API kept working through its backups while pages were stuck on
+//     the cached old shell, whose files no longer exist anywhere after a release: endless "failed to load".
+//   · On failure switch at once; on silence, ask the backups too after NAV_BACKUP_MS (pages) / ASSET_BACKUP_MS (files)
+//     and take whichever answers first. Nothing extra is requested while the main domain works.
+//   · Backup responses are re-wrapped: otherwise they carry another origin's URL, which the page's CSP rejects and
+//     which breaks relative module imports. Only the path is sent, never the query (reset links carry tokens).
+//   · A backup page must come with its CSP (readable via Access-Control-Expose-Headers in vercel.json), else unused.
+//   · Public domains only; do not add newly bought ones (see the header of apiBase.ts). The page tells us the IP
+//     entries by message (BACKUP_ORIGINS). fetch() here obeys sw.js's own CSP: new hosts need connect-src too.
 const ASSET_CACHE = "prismx-assets-v1"
 const ASSET_MAX = 400
 const NAV_TIMEOUT_MS = 5000
+const SITE_ORIGINS = [
+  "https://www.prismxsignallab.com",
+  "https://www.pmxsl.com",
+  "https://www.ljlhxhsys.com",
+  "https://www.xhljlh.com",
+  "https://www.shbywz.com",
+]
+const EXTRA_ORIGINS_KEY = "/__backup-origins"
+const NAV_BACKUP_MS = 3000
+const ASSET_BACKUP_MS = 4000
+// 前一个备用域名多久没应答就同时问下一个 / how long one backup gets before the next is asked too
+const BACKUP_GAP_MS = 1500
+// 页面主请求已经失败时，最多再等备用域名多久才用本机的壳：平常打开 / 主动刷新（必须是新版，多等一会）
+// Once the main request failed, how long the backups get before the cached shell: normal open / reload (wants fresh)
+const NAV_FAILED_GRACE_MS = 2000
+const RELOAD_FAILED_GRACE_MS = 8000
+// 主域名刚失败过：这段时间里文件先问备用域名 / main just failed: files ask the backups first for this long
+const MAIN_DOWN_MS = 2 * 60 * 1000
+const STATIC_PATH = /^\/(?:fonts|icons|persona-art)\/|^\/logo[\w-]*\.png$/
+let _mainDownUntil = 0
+let _goodBackup = ""
+
+let _backups
+// 本页可用的备用域名，按优先级排；本地开发、预览部署等不认识的域名上是空的。
+// Backups usable from this origin, in priority order; empty on origins we don't know (dev, preview deploys).
+function backupOrigins() {
+  if (!_backups) {
+    _backups = caches
+      .match(EXTRA_ORIGINS_KEY, { cacheName: CACHE })
+      .then((r) => (r ? r.json() : []))
+      .catch(() => [])
+      .then((extra) => {
+        const all = SITE_ORIGINS.concat(extra)
+        return all.includes(self.location.origin) ? all.filter((o) => o !== self.location.origin) : []
+      })
+  }
+  return _backups.then((list) => {
+    if (self.navigator && self.navigator.onLine === false) return []
+    return _goodBackup ? [_goodBackup].concat(list.filter((o) => o !== _goodBackup)) : list
+  })
+}
+
+// 依次试：前一个失败、或 gapMs 没结果，就开始下一个；第一个成功的算数，全部失败才 reject。
+// 有了结果就取消还在下载的其他几个（慢网络上不重复占带宽）；外层取消时整组停下。
+// Try in turn: the next starts when one fails or stays silent for gapMs; first success wins, rejects if all fail.
+// The others are cancelled once one wins (no double download on a slow line); an outer abort stops them all.
+function inTurn(tries, gapMs, outer) {
+  return new Promise((resolve, reject) => {
+    let next = 0
+    let running = 0
+    let timer
+    let lastErr = new TypeError("no backup")
+    const controllers = []
+    const stop = (keep) => {
+      next = tries.length
+      clearTimeout(timer)
+      controllers.forEach((c) => { if (c !== keep) c.abort() })
+    }
+    if (outer) outer.addEventListener("abort", () => { stop(); reject(new TypeError("cancelled")) })
+    const start = () => {
+      clearTimeout(timer)
+      if (next >= tries.length) {
+        if (!running) reject(lastErr)
+        return
+      }
+      const attempt = tries[next++]
+      const controller = new AbortController()
+      controllers.push(controller)
+      running++
+      if (next < tries.length) timer = setTimeout(start, gapMs)
+      attempt(controller.signal).then(
+        (v) => {
+          stop(controller)
+          resolve(v)
+        },
+        (err) => {
+          running--
+          lastErr = err
+          start()
+        }
+      )
+    }
+    start()
+  })
+}
+
+// 从备用域名拿一份，accept 不认的（被劫持的页面、防抓取的空白页）换下一家。
+// Fetch from the backups; whatever accept refuses (hijacked or anti-crawler pages) moves on to the next.
+function fromBackup(path, accept, cache, outer) {
+  return backupOrigins().then((origins) =>
+    inTurn(
+      origins.map((origin) => (signal) =>
+        fetch(origin + path, { mode: "cors", credentials: "omit", cache, signal }).then((res) => {
+          if (!accept(res)) throw new TypeError("backup refused " + res.status)
+          return res.blob().then((body) => {
+            const headers = new Headers(res.headers)
+            headers.delete("content-encoding")
+            headers.delete("content-length")
+            _goodBackup = origin
+            return new Response(body, { status: 200, headers })
+          })
+        })
+      ),
+      BACKUP_GAP_MS,
+      outer
+    )
+  )
+}
+
+function isBackupPage(res) {
+  return (
+    res.ok &&
+    !res.redirected &&
+    (res.headers.get("content-type") || "").includes("text/html") &&
+    res.headers.has("content-security-policy")
+  )
+}
+const pageFromBackup = (path) => fromBackup(path, isBackupPage, "no-cache")
+
+// 一个 /assets/ 文件：主域名，不行再备用域名 / one /assets/ file: the main domain, else the backups
+function fetchAsset(req, path) {
+  let cancelled = false
+  // 备用的也都不行时，页面看到的仍是主域名那次的结果 / if the backups fail too, the page still sees main's own outcome
+  let serverError
+  let mainErr
+  const main = () =>
+    fetch(req).then(
+      (res) => {
+        if (res.status < 500) return res
+        serverError = res
+        throw new TypeError("HTTP " + res.status)
+      },
+      (err) => {
+        // 页面自己取消的，不是连不上 / cancelled by the page, not a dead line
+        cancelled = !!err && err.name === "AbortError"
+        mainErr = err
+        throw err
+      }
+    )
+  const backup = (signal) =>
+    cancelled
+      ? Promise.reject(new TypeError("cancelled"))
+      : fromBackup(path, isStorableAsset, "default", signal).then((res) => {
+          _mainDownUntil = Date.now() + MAIN_DOWN_MS
+          return res
+        })
+  return inTurn(Date.now() < _mainDownUntil ? [backup, main] : [main, backup], ASSET_BACKUP_MS).catch((err) => {
+    if (serverError) return serverError
+    throw mainErr || err
+  })
+}
 
 function isStorableAsset(res) {
   if (!res || !res.ok || res.redirected) return false
@@ -147,7 +320,7 @@ function cacheShellAssets(html) {
         shellAssetUrls(html).map((u) =>
           c.match(u).then((hit) => {
             if (hit) return true
-            return fetch(u)
+            return fetchAsset(u, u)
               .then((res) => (isStorableAsset(res) ? c.put(u, res).then(() => true) : false))
               .catch(() => false)
           })
@@ -161,7 +334,9 @@ function cacheShellAssets(html) {
 // 拉一份最新的 SPA 壳进缓存。失败不影响任何流程（离线时最多少一个兜底）。
 // Fetch a fresh SPA shell into the cache. Failure changes nothing else.
 function cacheAppShell() {
-  return fetch(APP_SHELL_URL, { cache: "no-cache" })
+  const main = () => fetch(APP_SHELL_URL, { cache: "no-cache" })
+  const backup = () => pageFromBackup(APP_SHELL_URL)
+  return inTurn(Date.now() < _mainDownUntil ? [backup, main] : [main, backup], ASSET_BACKUP_MS)
     .then((res) => {
       // 重定向（如公共 WiFi 认证页）或非 HTML 的响应不能当壳缓存
       // A redirected (e.g. captive portal) or non-HTML response must not become the shell
@@ -257,7 +432,7 @@ self.addEventListener("fetch", (event) => {
     if (url.origin === self.location.origin && url.pathname.startsWith("/assets/")) {
       const local = () => caches.match(url.pathname, { cacheName: ASSET_CACHE }).catch(() => undefined)
       const fromNetwork = () =>
-        fetch(req).then((res) => {
+        fetchAsset(req, url.pathname).then((res) => {
           if (isStorableAsset(res)) {
             const copy = res.clone()
             const stored = caches
@@ -284,6 +459,12 @@ self.addEventListener("fetch", (event) => {
       }
       return
     }
+    // 主域名刚失败过：字体、图标、插画也去备用域名拿；平时不碰，浏览器自己处理
+    // Main just failed: fonts, icons and artwork come from the backups too; otherwise left to the browser
+    if (url.origin === self.location.origin && Date.now() < _mainDownUntil && STATIC_PATH.test(url.pathname)) {
+      event.respondWith(fetchAsset(req, url.pathname))
+      return
+    }
   }
   // 其余只管页面导航。API / WS / 图片等一概不碰——不调用
   // respondWith 就等于把它们交回浏览器原生处理。
@@ -297,6 +478,7 @@ self.addEventListener("fetch", (event) => {
   const path = new URL(req.url).pathname
   if (path.startsWith("/dl/")) return
   let servedShell = false
+  let mainOk = false
   const network =
     // 先用导航预加载的响应（activate 里开的），没有（不支持 / 没开上）再自己 fetch。
     // preloadResponse 在不支持的浏览器上是 undefined，Promise.resolve 一并接住。
@@ -314,6 +496,8 @@ self.addEventListener("fetch", (event) => {
         // waitUntil 在 respondWith 的 promise 解决前调用，事件仍处于活跃期；保险起见仍包 try。
         // Called before respondWith's promise settles, so the event is still active; try anyway.
         if (res && res.ok) {
+          mainOk = true
+          _mainDownUntil = 0
           if (servedShell) _shellRefreshedAt = 0
           try { event.waitUntil(maybeRefreshAppShell()) } catch (e) { /* ignore */ }
         }
@@ -329,20 +513,46 @@ self.addEventListener("fetch", (event) => {
   // A reload (lazyRetry's post-release one included) must get the fresh page; a path with an extension is a file.
   const isReload = req.cache === "reload" || req.cache === "no-cache" || req.isReloadNavigation === true
   const canTimeOut = req.method === "GET" && !isReload && !/\.[^/]*$/.test(path)
+  // 带扩展名的是文件，不去备用域名找网页 / a path with an extension is a file, not a page the backups can give
+  const wantsBackup = req.method === "GET" && !/\.[^/]*$/.test(path)
+  let backup
+  // 只问一次；拿到后顺手把本机的壳也换成新版 / asked once; a success also refreshes the cached shell
+  const askBackup = () =>
+    backup ||
+    (backup = pageFromBackup(path).then((res) => {
+      if (!mainOk) _mainDownUntil = Date.now() + MAIN_DOWN_MS
+      try { event.waitUntil(maybeRefreshAppShell()) } catch (e) { /* ignore */ }
+      return res
+    }))
   event.respondWith(
     new Promise((resolve) => {
       let timer
-      network.then(
-        (res) => { clearTimeout(timer); resolve(res) },
-        () => { clearTimeout(timer); resolve(fallback()) }
-      )
+      let backupTimer
+      const done = (res) => {
+        clearTimeout(timer)
+        clearTimeout(backupTimer)
+        resolve(res)
+      }
+      if (wantsBackup) {
+        const wait = Date.now() < _mainDownUntil ? 0 : NAV_BACKUP_MS
+        backupTimer = setTimeout(() => askBackup().then(done, () => {}), wait)
+      }
+      network.then(done, () => {
+        clearTimeout(timer)
+        clearTimeout(backupTimer)
+        if (!wantsBackup) return done(fallback())
+        // 备用域名有限时：先到用新页面，到点或失败就用本机的壳
+        // The backups get a limited time: a fresh page if it arrives, else the cached shell
+        timer = setTimeout(() => done(fallback()), isReload ? RELOAD_FAILED_GRACE_MS : NAV_FAILED_GRACE_MS)
+        askBackup().then(done, () => done(fallback()))
+      })
       if (!canTimeOut) return
       timer = setTimeout(() => {
         completeShell().then((shell) => {
           // 没有成套的壳就接着等网络 / no complete shell: keep waiting for the network
           if (!shell) return
           servedShell = true
-          resolve(shell)
+          done(shell)
         }).catch(() => {})
       }, NAV_TIMEOUT_MS)
     })
@@ -507,6 +717,18 @@ self.addEventListener("notificationclick", (event) => {
 // was likely killed by the OS and re-spawned — the frontend uses this to
 // decide whether to silently re-subscribe.
 self.addEventListener("message", (event) => {
+  // 页面告诉我们 IP 入口（不写在这个文件里），存起来：SW 随时会被系统回收
+  // The page tells us the IP entries (kept out of this file); stored because the worker can be killed any time
+  if (event.data && event.data.type === "BACKUP_ORIGINS" && Array.isArray(event.data.origins)) {
+    const origins = event.data.origins.filter((o) => typeof o === "string" && /^https:\/\/[\w.-]+$/.test(o)).slice(0, 10)
+    _backups = undefined
+    event.waitUntil(
+      caches.open(CACHE).then((c) => c.put(EXTRA_ORIGINS_KEY, new Response(JSON.stringify(origins))))
+        .then(() => { _backups = undefined })
+        .catch(() => {})
+    )
+    return
+  }
   if (event.data && event.data.type === "PING_PUSH_HEARTBEAT") {
     const p = event.ports ? event.ports[0] : undefined
     if (p) p.postMessage({ lastPushAt: _lastPushAt })
