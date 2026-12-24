@@ -83,8 +83,8 @@ def admin_list_rounds(db: Session = Depends(get_db), admin: User = Depends(requi
 @admin_router.post("/rounds")
 def admin_create_round(body: LuckyRoundIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     now = common.utcnow()
-    r = rounds.create_round(db, admin, body.name, body.startsAt, body.endsAt, body.mode, now)
-    _audit(db, admin, "round_create", {"id": r.id, "name": r.name, "mode": r.mode,
+    r = rounds.create_round(db, admin, body.name, body.startsAt, body.endsAt, body.mode, now, body.nameEn)
+    _audit(db, admin, "round_create", {"id": r.id, "name": r.name, "nameEn": r.name_en, "mode": r.mode,
                                        "startsAt": r.starts_at, "endsAt": r.ends_at})
     db.commit()
     return rounds.admin_out(r, now)
@@ -103,8 +103,9 @@ def admin_update_round(round_id: str, body: LuckyRoundPatch, db: Session = Depen
                        admin: User = Depends(require_admin)):
     now = common.utcnow()
     r = rounds.get_or_404(db, round_id)
-    voided = rounds.update_round(db, r, body.name, body.startsAt, body.endsAt, now)
-    _audit(db, admin, "round_update", {"id": r.id, "name": r.name, "startsAt": r.starts_at, "endsAt": r.ends_at,
+    voided = rounds.update_round(db, r, body.name, body.startsAt, body.endsAt, now, body.nameEn)
+    _audit(db, admin, "round_update", {"id": r.id, "name": r.name, "nameEn": r.name_en,
+                                       "startsAt": r.starts_at, "endsAt": r.ends_at,
                                        "voided": voided})
     db.commit()
     return {**rounds.admin_out_one(db, r, now), "voided": voided}
@@ -353,19 +354,22 @@ def user_spin(request: Request, body: LuckySpinIn, db: Session = Depends(get_db)
     now = common.utcnow()
     r = db.get(LuckyRound, d.round_id)
     left = spin_svc.unused_count(db, user.id, d.round_id)
-    return {**spin_svc.draw_out(d, spin_svc.slot_index(db, d.round_id, d.prize_id), r.name if r else None),
+    return {**spin_svc.draw_out(d, spin_svc.slot_index(db, d.round_id, d.prize_id), r.name if r else None,
+                                r.name_en if r else None),
             "ticketsLeft": left, "round": rounds.public_out(r, now) if r is not None else None}
 
 
-def _round_names(db: Session, draws: list[LuckyDraw]) -> dict[str, str]:
+def _round_names(db: Session, draws: list[LuckyDraw]) -> dict[str, tuple[str, str | None]]:
+    """期 id → (中文名, 英文名) / round id → (name, English name)."""
     ids = list({d.round_id for d in draws})
     if not ids:
         return {}
-    return dict(db.query(LuckyRound.id, LuckyRound.name).filter(LuckyRound.id.in_(ids)).all())
+    return {i: (n, ne) for i, n, ne in
+            db.query(LuckyRound.id, LuckyRound.name, LuckyRound.name_en).filter(LuckyRound.id.in_(ids)).all()}
 
 
 def _one_draw_out(db: Session, d: LuckyDraw) -> dict:
-    return spin_svc.draw_out(d, None, _round_names(db, [d]).get(d.round_id))
+    return spin_svc.draw_out(d, None, *_round_names(db, [d]).get(d.round_id, (None, None)))
 
 
 @router.get("/draws")
@@ -379,7 +383,7 @@ def user_draws(db: Session = Depends(get_db), user: User = Depends(get_current_u
             .order_by(LuckyDraw.created_at.desc(), LuckyDraw.id.desc()).limit(100).all())
     rows = sorted(open_rows + rest, key=lambda d: (d.created_at, d.id), reverse=True)
     names = _round_names(db, rows)
-    return {"draws": [spin_svc.draw_out(d, None, names.get(d.round_id)) for d in rows]}
+    return {"draws": [spin_svc.draw_out(d, None, *names.get(d.round_id, (None, None))) for d in rows]}
 
 
 @router.post("/draws/{draw_id}/claim-info")

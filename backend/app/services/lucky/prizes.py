@@ -68,6 +68,8 @@ def save_prizes(db: Session, r: LuckyRound, mode: str, items: list) -> list[Luck
         p.sort_order = order
         p.name = i.name.strip()
         p.description = (i.description or "").strip() or None
+        p.name_en = (i.nameEn or "").strip() or None
+        p.description_en = (i.descriptionEn or "").strip() or None
         p.image_url = i.imageUrl or None
         p.color = i.color
         p.kind = i.kind
@@ -76,6 +78,7 @@ def save_prizes(db: Session, r: LuckyRound, mode: str, items: list) -> list[Luck
         p.stock = d.stock
         p.claim_mode = d.claim_mode
         p.claim_hint = ((i.claimHint or "").strip() or None) if i.kind == KIND_CUSTOM else None
+        p.claim_hint_en = ((i.claimHintEn or "").strip() or None) if i.kind == KIND_CUSTOM else None
         p.updated_at = now
         kept.append(p)
     for p in existing.values():
@@ -88,13 +91,14 @@ def save_prizes(db: Session, r: LuckyRound, mode: str, items: list) -> list[Luck
 
 def public_out(p: LuckyPrize) -> dict:
     """用户端：不给概率、份数（设计 §1.6）。/ user-facing: no odds or quantities."""
-    return {"id": p.id, "name": p.name, "description": p.description, "imageUrl": p.image_url,
+    return {"id": p.id, "name": p.name, "nameEn": p.name_en, "description": p.description,
+            "descriptionEn": p.description_en, "imageUrl": p.image_url,
             "color": p.color, "kind": p.kind, "proDays": p.pro_days}
 
 
 def admin_out(p: LuckyPrize) -> dict:
     return {**public_out(p), "probBp": p.prob_bp, "stock": p.stock, "stockUsed": p.stock_used or 0,
-            "claimMode": p.claim_mode, "claimHint": p.claim_hint}
+            "claimMode": p.claim_mode, "claimHint": p.claim_hint, "claimHintEn": p.claim_hint_en}
 
 
 def audit_view(p: LuckyPrize) -> dict:

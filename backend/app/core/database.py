@@ -520,7 +520,13 @@ def _hash_legacy_api_tokens() -> None:
 #          never touches it, so rows left by a rollback are harmless. ② index
 #          idx_ticket_replies_ticket_created (ticket_id, created_at DESC); only ticket_id was indexed. Small
 #          table, plain CREATE INDEX as in rev 29. No ADD COLUMN, no backfill.
-CURRENT_SCHEMA_REV = 62
+#
+# rev 63 — 幸运轮盘英文名（2026-12-24）：lucky_wheel_rounds 加 name_en；lucky_wheel_prizes 加 name_en、
+#          description_en、claim_hint_en。都可空、不回填——NULL 就是「没填英文，非中文界面也显示中文那一份」。
+#          纯 ADD COLUMN，不重写表。
+#          rev 63 — lucky-wheel English names: rounds.name_en; prizes.name_en, description_en, claim_hint_en.
+#          Nullable, no backfill (NULL = no English copy, the Chinese one is shown). A plain ADD COLUMN.
+CURRENT_SCHEMA_REV = 63
 
 _SCHEMA_REV_KEY = "schema_rev"
 
@@ -1620,6 +1626,18 @@ def _migrate_columns() -> None:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE announcement_reads ADD COLUMN source VARCHAR"))
                 conn.execute(text("UPDATE announcement_reads SET source = 'open' WHERE source IS NULL"))
+
+    # rev 63：幸运轮盘的英文名、英文说明。可空、不回填。
+    # rev 63: lucky-wheel English copies. Nullable, no backfill.
+    for _tbl, _cols in (("lucky_wheel_rounds", (("name_en", "VARCHAR"),)),
+                        ("lucky_wheel_prizes", (("name_en", "VARCHAR"), ("description_en", "TEXT"),
+                                                ("claim_hint_en", "VARCHAR")))):
+        if _tbl in inspector.get_table_names():
+            _have = {c["name"] for c in inspector.get_columns(_tbl)}
+            with engine.begin() as conn:
+                for _name, _type in _cols:
+                    if _name not in _have:
+                        conn.execute(text(f"ALTER TABLE {_tbl} ADD COLUMN {_name} {_type}"))
 
     # rev 31：工单消息附图。可空、不回填——NULL 就是「这条没有图」，正是存量每一行该有的
     # 状态。纯 ADD COLUMN，不重写表。

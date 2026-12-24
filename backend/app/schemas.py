@@ -2680,6 +2680,8 @@ class EmailAutomationSendListOut(BaseModel):
 
 class LuckyRoundIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)
+    # 英文名，可空（空 = 非中文界面也显示 name）/ English name, optional (empty = name everywhere)
+    nameEn: str | None = Field(default=None, max_length=60)
     startsAt: datetime
     endsAt: datetime
     mode: Literal["qty", "prob"]
@@ -2687,6 +2689,8 @@ class LuckyRoundIn(BaseModel):
 
 class LuckyRoundPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=40)
+    # None = 不改；"" = 清空 / None = unchanged; "" = clear
+    nameEn: str | None = Field(default=None, max_length=60)
     startsAt: datetime | None = None
     endsAt: datetime | None = None
 
@@ -2704,6 +2708,9 @@ class LuckyPrizeIn(BaseModel):
     id: str | None = None
     name: str = Field(min_length=1, max_length=40)
     description: str | None = Field(default=None, max_length=300)
+    # 英文版，可空（空 = 非中文界面也显示中文那一份）/ English copies, optional (empty = the Chinese one)
+    nameEn: str | None = Field(default=None, max_length=60)
+    descriptionEn: str | None = Field(default=None, max_length=400)
     imageUrl: str | None = Field(default=None, max_length=500)
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     kind: Literal["pro_days", "none", "retry", "custom"]
@@ -2715,6 +2722,7 @@ class LuckyPrizeIn(BaseModel):
     stock: int | None = Field(default=None, ge=0, le=1_000_000)
     claimMode: Literal["form", "ticket"] | None = None
     claimHint: str | None = Field(default=None, max_length=200)
+    claimHintEn: str | None = Field(default=None, max_length=300)
 
 
 class LuckyPrizesIn(BaseModel):

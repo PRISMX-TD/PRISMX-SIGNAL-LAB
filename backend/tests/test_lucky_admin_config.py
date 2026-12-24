@@ -68,7 +68,7 @@ def test_v1_endpoints_are_gone():
 
 def test_create_round_shape_defaults_and_several_at_once(db_session, admin):
     a = _create(db_session, admin, name="  国庆场  ", mode="qty")
-    assert set(a) == {"id", "name", "mode", "visible", "startsAt", "endsAt", "phase", "endedAt", "stats"}
+    assert set(a) == {"id", "name", "nameEn", "mode", "visible", "startsAt", "endsAt", "phase", "endedAt", "stats"}
     assert a["name"] == "国庆场" and a["mode"] == "qty" and a["visible"] is False and a["phase"] == "active"
     assert a["stats"] == {"issued": 0, "used": 0, "unused": 0, "pendingClaims": 0, "draws": 0}
     b = _create(db_session, admin, name="周末场")               # 多期可以并存 / rounds may overlap
@@ -111,8 +111,8 @@ def test_get_round_detail_and_404(db_session, admin):
     _save(db_session, admin, r["id"], "prob", [P(name="A"), P(name="B")])
     out = router.admin_get_round(r["id"], db_session, admin)
     assert out["round"]["id"] == r["id"] and [p["name"] for p in out["prizes"]] == ["A", "B"]
-    assert set(out["prizes"][0]) == {"id", "name", "description", "imageUrl", "color", "kind", "proDays", "probBp",
-                                     "stock", "stockUsed", "claimMode", "claimHint"}
+    assert set(out["prizes"][0]) == {"id", "name", "nameEn", "description", "descriptionEn", "imageUrl", "color", "kind",
+                                     "proDays", "probBp", "stock", "stockUsed", "claimMode", "claimHint", "claimHintEn"}
     with pytest.raises(HTTPException) as e:
         router.admin_get_round("missing", db_session, admin)
     assert e.value.status_code == 404

@@ -38,6 +38,7 @@ import type { LuckyPrizePublic } from '../api/luckyTypes'
 import { newRequestId } from '../utils/luckyWheel'
 import { onRovingKeyDown } from '../utils/rovingTabs'
 import '../components/lucky/luckyPage.css'
+import { zhUi } from '../api/luckyText'
 
 const pad = (n: number) => (n < 10 ? `0${n}` : String(n))
 
@@ -137,7 +138,7 @@ function MineEntry({ draws }: { draws: LuckyDraw[] }) {
 }
 
 export default function LuckyPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { refreshUser } = useAuth()
   const festival = useFestivalOptional()?.festival ?? null
@@ -169,10 +170,12 @@ export default function LuckyPage() {
   const load = () => Promise.all([luckyApi.state(), luckyApi.draws()])
     .then(([s, d]) => { setState(s); setDraws(d.draws) })
     .catch((e) => setErr(errText(e)))
+  // 换语言时重拉：期名、奖品名的英文版是拿数据时换上的（luckyApi）/ refetch on a language switch: the English copies are swapped in on fetch
+  const zh = zhUi(i18n.resolvedLanguage || i18n.language)
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [zh])
 
   const rounds = state ? openRounds(state) : []
   const cur = pickRound(rounds, selId)

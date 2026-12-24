@@ -44,6 +44,7 @@ MIN_SLOTS = 2
 MAX_SLOTS = 12
 MAX_BATCH_TICKETS = 20000
 MAX_ROUND_NAME = 40
+MAX_ROUND_NAME_EN = 60
 
 
 def opens_text(starts_at: datetime) -> str:

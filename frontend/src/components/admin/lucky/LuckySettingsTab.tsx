@@ -193,6 +193,14 @@ export default function LuckySettingsTab({ round, onSaved, onDirty }: {
                       <ImageField compact value={r.imageUrl} onChange={(url) => patch(r.key, { imageUrl: url })} />
                     </div>
                   </div>
+                  {/* 英文版：非中文界面（英、日、泰、越、阿拉伯语）显示它，空着就显示中文 / English copies: shown outside Chinese UIs, blank = the Chinese text */}
+                  <div className="lka-slot-row is-sub">
+                    <input className="input lka-in-name" maxLength={60} placeholder={t('admin.lucky.nameEn')} dir="ltr"
+                      aria-label={t('admin.lucky.nameEn')} value={r.nameEn} onChange={(e) => patch(r.key, { nameEn: e.target.value })} />
+                    <input className="input lka-in-grow" maxLength={400} placeholder={t('admin.lucky.descriptionEn')} dir="ltr"
+                      aria-label={t('admin.lucky.descriptionEn')} value={r.descriptionEn}
+                      onChange={(e) => patch(r.key, { descriptionEn: e.target.value })} />
+                  </div>
                   {r.kind === 'custom' && (
                     <div className="lka-slot-row is-sub">
                       <select className="input lka-in-kind" value={r.claimMode} aria-label={t('admin.lucky.claimMode.pick')}
@@ -205,6 +213,11 @@ export default function LuckySettingsTab({ round, onSaved, onDirty }: {
                         <input className="input lka-in-grow" maxLength={200} placeholder={t('admin.lucky.claimHint')}
                           aria-label={t('admin.lucky.claimHint')} value={r.claimHint}
                           onChange={(e) => patch(r.key, { claimHint: e.target.value })} />
+                      )}
+                      {r.claimMode === 'form' && (
+                        <input className="input lka-in-grow" maxLength={300} placeholder={t('admin.lucky.claimHintEn')} dir="ltr"
+                          aria-label={t('admin.lucky.claimHintEn')} value={r.claimHintEn}
+                          onChange={(e) => patch(r.key, { claimHintEn: e.target.value })} />
                       )}
                     </div>
                   )}

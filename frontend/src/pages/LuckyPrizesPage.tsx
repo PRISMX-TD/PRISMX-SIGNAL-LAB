@@ -20,6 +20,7 @@ import Ic from '../components/dash2/Ic'
 import { wonDraws } from '../utils/luckyView'
 import { onRovingKeyDown } from '../utils/rovingTabs'
 import { EMPTY } from '../utils/format'
+import { zhUi } from '../api/luckyText'
 
 type Filter = 'all' | 'pending' | 'submitted' | 'done' | 'cancelled'
 const FILTERS: Filter[] = ['all', 'pending', 'submitted', 'done', 'cancelled']
@@ -39,6 +40,8 @@ export default function LuckyPrizesPage() {
 
   // 加载失败时有「重试」：再拉一次（tries 变一下就重跑）/ a failed load offers Retry, which re-runs this effect
   const [tries, setTries] = useState(0)
+  // 换语言时重拉：英文版是拿数据时换上的 / refetch on a language switch (copies are swapped in on fetch)
+  const zh = zhUi(i18n.resolvedLanguage || i18n.language)
   useEffect(() => {
     let alive = true
     luckyApi.draws()
@@ -46,7 +49,7 @@ export default function LuckyPrizesPage() {
       .catch((e) => { if (alive) setErr(e instanceof Error ? localizeApiError(e.message) : t('common.error')) })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tries])
+  }, [tries, zh])
   const retry = () => { setErr(''); setDraws(null); setTries((n) => n + 1) }
 
   const won = useMemo(() => (draws ? wonDraws(draws) : []), [draws])

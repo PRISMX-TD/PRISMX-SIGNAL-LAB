@@ -10,6 +10,7 @@ import type { LuckyMode, LuckyRoundAdmin, LuckyRoundPatch } from '../../../api/l
 import { fmtTime, parseTime } from '../../../api/utils'
 
 export const NAME_MAX = 40
+export const NAME_EN_MAX = 60
 
 /** 未结束的在前、已结束的在后（后端已排好序，这里只分组）/ Open rounds first, ended after (the backend already sorts). */
 export function splitRounds(rounds: LuckyRoundAdmin[]): { open: LuckyRoundAdmin[]; ended: LuckyRoundAdmin[] } {
@@ -43,7 +44,8 @@ export const fromLocalInput = (v: string) => new Date(v).toISOString()
 // 输入框当前值在站点时区下的样子；空或非法返回空串 / the input's value as the site shows it; '' if empty or invalid
 export const shown = (v: string) => (localValid(v) ? fmtTime(fromLocalInput(v)) : '')
 
-export interface RoundForm { name: string; start: string; end: string; mode: LuckyMode }
+// nameEn：英文期名（rev 63），可空 / the optional English round name (rev 63)
+export interface RoundForm { name: string; nameEn?: string; start: string; end: string; mode: LuckyMode }
 export type RoundFormProblem = 'name' | 'nameLong' | 'start' | 'end' | 'order' | 'past'
 
 /**
@@ -56,6 +58,7 @@ export function roundFormProblem(f: RoundForm, nowMs: number, editing = false): 
   const name = f.name.trim()
   if (!name) return 'name'
   if (name.length > NAME_MAX) return 'nameLong'
+  if ((f.nameEn ?? '').trim().length > NAME_EN_MAX) return 'nameLong'
   if (!localValid(f.start)) return 'start'
   if (!localValid(f.end)) return 'end'
   if (new Date(f.end).getTime() <= new Date(f.start).getTime()) return 'order'
@@ -73,6 +76,8 @@ export const endsInPast = (end: string, nowMs: number) => localValid(end) && new
 export function roundPatch(orig: LuckyRoundAdmin, f: RoundForm): LuckyRoundPatch | null {
   const out: LuckyRoundPatch = {}
   if (f.name.trim() !== orig.name) out.name = f.name.trim()
+  // 英文名清空要发 ''（后端 None = 不改）/ clearing sends '' (None means unchanged on the backend)
+  if (f.nameEn !== undefined && f.nameEn.trim() !== (orig.nameEn ?? '')) out.nameEn = f.nameEn.trim()
   if (orig.phase === 'upcoming' && localValid(f.start) && f.start !== toLocalInput(orig.startsAt)) out.startsAt = fromLocalInput(f.start)
   if (localValid(f.end) && f.end !== toLocalInput(orig.endsAt)) out.endsAt = fromLocalInput(f.end)
   return Object.keys(out).length ? out : null

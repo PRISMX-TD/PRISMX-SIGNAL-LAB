@@ -87,10 +87,12 @@ describe('prizeForm · shared', () => {
     const p: LuckyPrizeAdmin = {
       id: 'p1', name: ' Gift ', description: 'd', imageUrl: 'https://x/y.png', color: '#112233', kind: 'custom',
       proDays: null, probBp: 1055, stock: 5, stockUsed: 2, claimMode: 'form', claimHint: ' hint ',
+      nameEn: ' T-shirt ', descriptionEn: null, claimHintEn: 'Your size',
     }
     expect(toInput([fromAdmin(p)], 'prob')[0]).toEqual({
       id: 'p1', name: 'Gift', description: 'd', imageUrl: 'https://x/y.png', color: '#112233', kind: 'custom',
       proDays: null, probPct: 10.55, stock: 5, claimMode: 'form', claimHint: 'hint',
+      nameEn: 'T-shirt', descriptionEn: null, claimHintEn: 'Your size',
     })
     expect(toInput([blankRow('none')], 'qty')[0]).not.toHaveProperty('id')
   })
@@ -100,6 +102,8 @@ describe('prizeForm · shared', () => {
     for (const r of [none, retry]) expect(r).toMatchObject({ proDays: null, claimMode: null, claimHint: null, color: null })
     expect(pro).toMatchObject({ proDays: 9, claimMode: null, claimHint: null })
     expect(custom).toMatchObject({ proDays: null, claimMode: 'form', claimHint: 'h' })
+    // 英文提示同样只跟着自定义奖品走 / the English hint is custom-only too
+    expect(toInput([{ ...ok('none', stale), claimHintEn: 'x' }], 'prob')[0].claimHintEn).toBeNull()
   })
   it('checks slot count, names and fractional PRO days in both modes', () => {
     for (const mode of ['qty', 'prob'] as const) {

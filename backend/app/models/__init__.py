@@ -2490,6 +2490,8 @@ class LuckyRound(Base):
 
     id = Column(String, primary_key=True, default=_uuid)
     name = Column(String, nullable=False)
+    # 英文名（rev 63）：非中文界面显示它，空就显示 name / English name (rev 63): shown outside Chinese UIs, falls back to name
+    name_en = Column(String, nullable=True)
     mode = Column(String, nullable=False, default="prob")   # qty / prob
     visible = Column(Boolean, nullable=False, default=False)
     starts_at = Column(DateTime, nullable=False)
@@ -2513,6 +2515,9 @@ class LuckyPrize(Base):
     sort_order = Column(Integer, nullable=False, default=0)
     name = Column(String, nullable=False)
     description = Column(Text, nullable=True)
+    # 英文版（rev 63）：非中文界面显示，空就退回中文那一份 / English copies (rev 63), falling back to the Chinese ones
+    name_en = Column(String, nullable=True)
+    description_en = Column(Text, nullable=True)
     image_url = Column(String, nullable=True)
     color = Column(String, nullable=True)
     kind = Column(String, nullable=False)              # pro_days / none / retry / custom
@@ -2522,6 +2527,7 @@ class LuckyPrize(Base):
     stock_used = Column(Integer, nullable=False, default=0)
     claim_mode = Column(String, nullable=True)         # custom 才有：form / ticket
     claim_hint = Column(String, nullable=True)
+    claim_hint_en = Column(String, nullable=True)
     archived = Column(Boolean, nullable=False, default=False)
     updated_at = Column(DateTime, default=_now)
 

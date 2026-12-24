@@ -156,7 +156,9 @@
           "past": "结束时间要晚于现在"
         },
         "meterLabel": "已使用 {{used}} / {{issued}} 张",
-        "pending": "待发奖 {{n}}"
+        "pending": "待发奖 {{n}}",
+        "nameEn": "英文期名（选填）",
+        "nameEnPh": "非中文界面显示它，空着就显示中文期名"
       },
       "del": {
         "title": "删除这一期",
@@ -295,7 +297,10 @@
         "shareQty": "按剩余份数计算，份数为 0 的格抽不中",
         "shareProb": "按设置的概率计算；份数用完的格仍占概率，抽中算未中奖",
         "shareEmpty": "还没有可抽的份数"
-      }
+      },
+      "nameEn": "英文名（选填）",
+      "descriptionEn": "英文说明（选填）",
+      "claimHintEn": "英文填写提示（选填）"
     },
     "planBreakdown": "订阅等级",
     "log": {

@@ -17,12 +17,14 @@ export interface PrizeRow {
   key: string; id?: string; name: string; description: string; imageUrl: string; color: string
   kind: LuckyPrizeKind; proDays: string; probPct: string; stock: string
   claimMode: LuckyClaimMode | ''; claimHint: string; stockUsed: number
+  // 英文版（rev 63），空 = 非中文界面也显示中文 / English copies (rev 63); empty = the Chinese text everywhere
+  nameEn: string; descriptionEn: string; claimHintEn: string
 }
 
 let seq = 0
 export const blankRow = (kind: LuckyPrizeKind = 'none'): PrizeRow => ({
   key: `new-${++seq}`, name: '', description: '', imageUrl: '', color: '', kind, proDays: '', probPct: '0',
-  stock: '', claimMode: '', claimHint: '', stockUsed: 0,
+  stock: '', claimMode: '', claimHint: '', stockUsed: 0, nameEn: '', descriptionEn: '', claimHintEn: '',
 })
 
 export const fromAdmin = (p: LuckyPrizeAdmin): PrizeRow => ({
@@ -30,6 +32,7 @@ export const fromAdmin = (p: LuckyPrizeAdmin): PrizeRow => ({
   color: p.color ?? '', kind: p.kind, proDays: p.proDays ? String(p.proDays) : '', probPct: String(p.probBp / 100),
   stock: p.stock == null ? '' : String(p.stock),
   claimMode: p.claimMode ?? '', claimHint: p.claimHint ?? '', stockUsed: p.stockUsed,
+  nameEn: p.nameEn ?? '', descriptionEn: p.descriptionEn ?? '', claimHintEn: p.claimHintEn ?? '',
 })
 
 const blank = (s: string) => s.trim() === ''
@@ -85,6 +88,8 @@ export const toInput = (rows: PrizeRow[], mode: LuckyMode): LuckyPrizeInput[] =>
   stock: num(r.stock),
   claimMode: r.kind === 'custom' ? (r.claimMode || null) : null,
   claimHint: r.kind === 'custom' ? r.claimHint.trim() || null : null,
+  nameEn: r.nameEn.trim() || null, descriptionEn: r.descriptionEn.trim() || null,
+  claimHintEn: r.kind === 'custom' ? r.claimHintEn.trim() || null : null,
 }))
 
 // ── 预览：分布图与「试转」/ preview: the share bar and the local test spin ──

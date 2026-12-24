@@ -156,7 +156,9 @@
           "past": "The end must be in the future"
         },
         "meterLabel": "{{used}} of {{issued}} tickets used",
-        "pending": "{{n}} to deliver"
+        "pending": "{{n}} to deliver",
+        "nameEn": "English round name (optional)",
+        "nameEnPh": "Shown outside Chinese; blank shows the Chinese name"
       },
       "del": {
         "title": "Delete round",
@@ -295,7 +297,10 @@
         "shareQty": "Based on remaining quantity; a slot at 0 can't be won",
         "shareProb": "Based on the set odds; a slot that has run out keeps its odds and counts as a miss",
         "shareEmpty": "Nothing to win yet"
-      }
+      },
+      "nameEn": "English name (optional)",
+      "descriptionEn": "English description (optional)",
+      "claimHintEn": "English form hint (optional)"
     },
     "planBreakdown": "Subscription plan",
     "log": {

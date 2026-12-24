@@ -547,10 +547,10 @@ def test_route_state_lists_visible_rounds_for_users_and_all_open_for_admins(worl
     assert [x["round"]["name"] for x in body["rounds"]] == ["第一期", "下一期"]   # 按开始时间升序 / by start
     first_, nxt = body["rounds"]
     assert first_["tickets"]["unused"] == 2 and len(first_["prizes"]) == 2
-    assert set(first_["round"]) == {"id", "name", "startsAt", "endsAt", "phase"}  # 不给 mode / no mode
+    assert set(first_["round"]) == {"id", "name", "nameEn", "startsAt", "endsAt", "phase"}  # 不给 mode / no mode
     assert nxt["round"]["phase"] == "upcoming" and nxt["prizes"] == []
     for p in first_["prizes"]:
-        assert set(p) == {"id", "name", "description", "imageUrl", "color", "kind", "proDays"}
+        assert set(p) == {"id", "name", "nameEn", "description", "descriptionEn", "imageUrl", "color", "kind", "proDays"}
     admin_names = [x["round"]["name"] for x in lw.user_state(db, admin)["rounds"]]
     assert admin_names == ["内测期", "第一期", "下一期"] and hidden.id
     r.visible = False
@@ -575,7 +575,7 @@ def test_route_spin_and_draws(world):
     body = lw.user_spin(_request(), LuckySpinIn(requestId="req-12345678", roundId=r.id), db, u)
     assert body["prize"]["name"] == "谢谢" and body["ticketsLeft"] == 0 and body["slotIndex"] == 0
     assert body["soldOut"] is False and body["roundId"] == r.id and body["roundName"] == "第一期"
-    assert body["round"] == {"id": r.id, "name": "第一期", "startsAt": r.starts_at, "endsAt": r.ends_at,
+    assert body["round"] == {"id": r.id, "name": "第一期", "nameEn": None, "startsAt": r.starts_at, "endsAt": r.ends_at,
                              "phase": "active"}
     again = lw.user_spin(_request(), LuckySpinIn(requestId="req-12345678", roundId=r.id), db, u)   # 幂等
     assert again["id"] == body["id"]

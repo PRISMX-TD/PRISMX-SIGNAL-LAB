@@ -12,7 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import LuckyDraw, LuckyPrize, LuckyRound, LuckyTicket, LuckyTicketBatch, User
-from app.services.lucky.common import F_OPEN, MAX_ROUND_NAME, MODES, T_UNUSED, T_USED, T_VOIDED
+from app.services.lucky.common import F_OPEN, MAX_ROUND_NAME, MAX_ROUND_NAME_EN, MODES, T_UNUSED, T_USED, T_VOIDED
 
 LIST_LIMIT = 100
 
@@ -79,7 +79,7 @@ def stats(db: Session, round_ids: list[str]) -> dict[str, dict]:
 
 
 def admin_out(r: LuckyRound, now: datetime, st: dict | None = None) -> dict:
-    return {"id": r.id, "name": r.name, "mode": r.mode, "visible": bool(r.visible),
+    return {"id": r.id, "name": r.name, "nameEn": r.name_en, "mode": r.mode, "visible": bool(r.visible),
             "startsAt": r.starts_at, "endsAt": r.ends_at, "phase": phase(r, now), "endedAt": r.ended_at,
             "stats": st if st is not None else {"issued": 0, "used": 0, "unused": 0, "pendingClaims": 0, "draws": 0}}
 
@@ -90,7 +90,8 @@ def admin_out_one(db: Session, r: LuckyRound, now: datetime) -> dict:
 
 def public_out(r: LuckyRound, now: datetime) -> dict:
     """用户端：不给模式、概率、份数。/ user-facing: no mode, odds or quantities."""
-    return {"id": r.id, "name": r.name, "startsAt": r.starts_at, "endsAt": r.ends_at, "phase": phase(r, now)}
+    return {"id": r.id, "name": r.name, "nameEn": r.name_en, "startsAt": r.starts_at, "endsAt": r.ends_at,
+            "phase": phase(r, now)}
 
 
 def list_admin(db: Session) -> list[LuckyRound]:
@@ -111,14 +112,21 @@ def _clean_name(name: str) -> str:
     return n
 
 
+def _clean_name_en(name_en: str | None) -> str | None:
+    n = (name_en or "").strip()
+    if len(n) > MAX_ROUND_NAME_EN:
+        raise HTTPException(400, f"英文名最多 {MAX_ROUND_NAME_EN} 个字符 / English name: at most {MAX_ROUND_NAME_EN} chars")
+    return n or None
+
+
 def create_round(db: Session, admin: User, name: str, starts_at: datetime, ends_at: datetime, mode: str,
-                 now: datetime) -> LuckyRound:
+                 now: datetime, name_en: str | None = None) -> LuckyRound:
     starts_at, ends_at = to_utc_naive(starts_at), to_utc_naive(ends_at)
     if mode not in MODES:
         raise HTTPException(400, "奖品模式不对 / Unknown prize mode")
     if ends_at <= starts_at or ends_at <= now:
         raise HTTPException(400, "结束时间要晚于开始时间和现在 / End must be after start and now")
-    r = LuckyRound(name=_clean_name(name), mode=mode, visible=False, starts_at=starts_at, ends_at=ends_at,
+    r = LuckyRound(name=_clean_name(name), name_en=_clean_name_en(name_en), mode=mode, visible=False, starts_at=starts_at, ends_at=ends_at,
                    created_by=admin.id, created_at=now)
     db.add(r)
     db.flush()
@@ -126,13 +134,15 @@ def create_round(db: Session, admin: User, name: str, starts_at: datetime, ends_
 
 
 def update_round(db: Session, r: LuckyRound, name: str | None, starts_at: datetime | None,
-                 ends_at: datetime | None, now: datetime) -> int:
+                 ends_at: datetime | None, now: datetime, name_en: str | None = None) -> int:
     """返回作废张数。结束时间改到现在或过去 = 立即结束。已结束的期 409。
     Returns the voided count. Moving the end to now or earlier ends the round at once; an ended round is 409."""
     if phase(r, now) == "ended":
         raise HTTPException(409, "这一期已经结束，不能再改 / This round has ended")
     if name is not None:
         r.name = _clean_name(name)
+    if name_en is not None:
+        r.name_en = _clean_name_en(name_en)
     if starts_at is not None:
         starts_at = to_utc_naive(starts_at)
         if phase(r, now) != "upcoming":

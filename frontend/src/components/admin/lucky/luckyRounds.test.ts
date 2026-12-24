@@ -90,6 +90,13 @@ describe('luckyRounds.roundPatch', () => {
     const end = toLocalInput('2026-11-12T00:00:00')
     expect(roundPatch(orig, { ...form, end })).toEqual({ endsAt: '2026-11-12T00:00:00.000Z' })
   })
+  it('英文期名：改了才发，清空发空串 / English name: sent when changed, cleared as an empty string', () => {
+    expect(roundPatch(orig, { ...form, nameEn: '' })).toBeNull()
+    expect(roundPatch(orig, { ...form, nameEn: ' Xmas ' })).toEqual({ nameEn: 'Xmas' })
+    const named = { ...orig, nameEn: 'Xmas' }
+    expect(roundPatch(named, { ...form, nameEn: 'Xmas' })).toBeNull()
+    expect(roundPatch(named, { ...form, nameEn: '' })).toEqual({ nameEn: '' })
+  })
   it('only moves the start while the round is upcoming', () => {
     const start = toLocalInput('2026-11-02T00:00:00')
     expect(roundPatch(orig, { ...form, start })).toEqual({ startsAt: '2026-11-02T00:00:00.000Z' })

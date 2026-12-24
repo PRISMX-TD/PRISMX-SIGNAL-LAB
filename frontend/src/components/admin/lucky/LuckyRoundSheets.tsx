@@ -14,7 +14,7 @@ import AdminSheet from '../AdminSheet'
 import ConfirmModal from '../../ConfirmModal'
 import LuckyModeOptions from './LuckyModeOptions'
 import {
-  NAME_MAX, deleteNameMatches, endsInPast, fromLocalInput, roundFormProblem, roundPatch, shown, toLocalInput, type RoundForm,
+  NAME_EN_MAX, NAME_MAX, deleteNameMatches, endsInPast, fromLocalInput, roundFormProblem, roundPatch, shown, toLocalInput, type RoundForm,
 } from './luckyRounds'
 
 const HOUR = 3600_000
@@ -22,7 +22,7 @@ const HOUR = 3600_000
 // 新建时的默认时间：下一个整点开始，7 天后结束 / defaults for a new round: next full hour, for 7 days
 function defaults(): RoundForm {
   const start = Math.ceil(Date.now() / HOUR) * HOUR
-  return { name: '', start: toLocalInput(new Date(start).toISOString()), end: toLocalInput(new Date(start + 7 * 24 * HOUR).toISOString()), mode: 'prob' }
+  return { name: '', nameEn: '', start: toLocalInput(new Date(start).toISOString()), end: toLocalInput(new Date(start + 7 * 24 * HOUR).toISOString()), mode: 'prob' }
 }
 
 export function RoundFormSheet({ round, onClose, onDone }: {
@@ -33,7 +33,7 @@ export function RoundFormSheet({ round, onClose, onDone }: {
 }) {
   const { t } = useTranslation()
   const [f, setF] = useState<RoundForm>(() => round
-    ? { name: round.name, start: toLocalInput(round.startsAt), end: toLocalInput(round.endsAt), mode: round.mode }
+    ? { name: round.name, nameEn: round.nameEn ?? '', start: toLocalInput(round.startsAt), end: toLocalInput(round.endsAt), mode: round.mode }
     : defaults())
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -54,7 +54,7 @@ export function RoundFormSheet({ round, onClose, onDone }: {
     setBusy(true); setErr('')
     try {
       if (!round) {
-        onDone(await adminApi.luckyCreateRound({ name: f.name.trim(), startsAt: fromLocalInput(f.start), endsAt: fromLocalInput(f.end), mode: f.mode }))
+        onDone(await adminApi.luckyCreateRound({ name: f.name.trim(), ...(f.nameEn?.trim() ? { nameEn: f.nameEn.trim() } : {}), startsAt: fromLocalInput(f.start), endsAt: fromLocalInput(f.end), mode: f.mode }))
         return
       }
       const patch = roundPatch(round, f)
@@ -72,6 +72,11 @@ export function RoundFormSheet({ round, onClose, onDone }: {
           <span className="mb-1 block text-xs text-neutral-400">{t('admin.lucky.round.name')}</span>
           <input className="input w-full" maxLength={NAME_MAX} placeholder={t('admin.lucky.round.namePh')}
             value={f.name} onChange={(e) => set({ name: e.target.value })} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs text-neutral-400">{t('admin.lucky.round.nameEn')}</span>
+          <input className="input w-full" maxLength={NAME_EN_MAX} placeholder={t('admin.lucky.round.nameEnPh')} dir="ltr"
+            value={f.nameEn ?? ''} onChange={(e) => set({ nameEn: e.target.value })} />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block min-w-0">

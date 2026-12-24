@@ -56,15 +56,16 @@ def slot_index(db: Session, round_id: str, prize_id: str) -> int | None:
     return ids.index(prize_id) if prize_id in ids else None
 
 
-def draw_out(d: LuckyDraw, slot_idx: int | None, round_name: str | None) -> dict:
+def draw_out(d: LuckyDraw, slot_idx: int | None, round_name: str | None, round_name_en: str | None = None) -> dict:
     snap = json.loads(d.prize_snapshot or "{}")
     return {
         "id": d.id, "createdAt": d.created_at, "slotIndex": slot_idx,
-        "prize": {k: snap.get(k) for k in ("id", "name", "description", "imageUrl", "color", "kind",
-                                            "proDays", "claimMode", "claimHint")},
+        "prize": {k: snap.get(k) for k in ("id", "name", "nameEn", "description", "descriptionEn", "imageUrl",
+                                            "color", "kind", "proDays", "claimMode", "claimHint", "claimHintEn")},
         "fulfillmentStatus": d.fulfillment_status, "claimInfo": d.claim_info,
         "supportTicketId": d.support_ticket_id, "adminNote": d.admin_note,
         "soldOut": bool(d.sold_out_miss), "roundId": d.round_id, "roundName": round_name,
+        "roundNameEn": round_name_en,
     }
 
 

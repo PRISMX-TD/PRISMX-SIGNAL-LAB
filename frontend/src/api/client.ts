@@ -8,6 +8,7 @@ import type { ManualStrategy, ManualStrategyList } from './types'
 import type { FundamentalsData } from './types'
 import type { ChartAlert, ChartAlertIn, ChartAlertLogItem, ChartDrawingsOut, ChartDrawingsSaved } from './types'
 import type { ChartBatchOut, ChartDayRef, ChartLayout, ChartRangeOut, ChartSessions, ChartSymbolSpec } from './types'
+import { localizeDraw, localizeState } from './luckyText'
 import type { LuckyAdminDraw, LuckyBatch, LuckyDraw, LuckyFulfillment, LuckyIssueBody, LuckyIssueResult, LuckyIssueRow, LuckyMode, LuckyPrizeInput, LuckyRankSource, LuckyRoundAdmin, LuckyRoundCreate, LuckyRoundDeleted, LuckyRoundDetail, LuckyRoundPatch, LuckySpinResult, LuckyState } from './luckyTypes'
 import type { Announcement, AnnouncementInput, AnnouncementList, AnnouncementPopup, NotificationFeed } from './types'
 import type { EmailAudienceInput, EmailAudienceSummary, EmailCampaign, EmailContentInput, EmailKind, EmailPickerQuery, EmailPickerUser, EmailPreview, EmailStatus } from './types'
@@ -1568,15 +1569,19 @@ export const personaApi = {
   clients: () => request<PersonaBoard>('/persona/clients'),
 }
 
+// 拿到数据就按界面语言换上英文版（见 luckyText.ts）/ English copies swapped in on arrival (see luckyText.ts)
 export const luckyApi = {
-  state: () => request<LuckyState>('/lucky-wheel'),
+  state: () => request<LuckyState>('/lucky-wheel').then((s) => localizeState(s)),
   spin: (roundId: string, requestId: string) =>
-    request<LuckySpinResult>('/lucky-wheel/spin', { method: 'POST', body: JSON.stringify({ requestId, roundId }) }),
-  draws: () => request<{ draws: LuckyDraw[] }>('/lucky-wheel/draws'),
+    request<LuckySpinResult>('/lucky-wheel/spin', { method: 'POST', body: JSON.stringify({ requestId, roundId }) })
+      .then((d) => localizeDraw(d)),
+  draws: () => request<{ draws: LuckyDraw[] }>('/lucky-wheel/draws').then((r) => ({ ...r, draws: r.draws.map((d) => localizeDraw(d)) })),
   claimInfo: (id: string, text: string) =>
-    request<LuckyDraw>(`/lucky-wheel/draws/${encodeURIComponent(id)}/claim-info`, { method: 'POST', body: JSON.stringify({ text }) }),
+    request<LuckyDraw>(`/lucky-wheel/draws/${encodeURIComponent(id)}/claim-info`, { method: 'POST', body: JSON.stringify({ text }) })
+      .then((d) => localizeDraw(d)),
   claimTicket: (id: string) =>
-    request<{ ticketId: string; draw: LuckyDraw }>(`/lucky-wheel/draws/${encodeURIComponent(id)}/claim-ticket`, { method: 'POST' }),
+    request<{ ticketId: string; draw: LuckyDraw }>(`/lucky-wheel/draws/${encodeURIComponent(id)}/claim-ticket`, { method: 'POST' })
+      .then((r) => ({ ...r, draw: localizeDraw(r.draw) })),
 }
 
 // 分享卡图片中转：App（WebView）里存不了图，传上去换一个 24 小时有效的保存页，交给系统浏览器打开。
