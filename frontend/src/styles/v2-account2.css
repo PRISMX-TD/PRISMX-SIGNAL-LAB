@@ -1,5 +1,6 @@
 /* ══════════════════════════════════════════════════════════════════════════
-   Signal Lab 2.0 · 账户区：账户、连接 MT5、下载 App、客服
+   Signal Lab 2.0 · 账户页，以及账户区共用的弹窗、按钮、转圈
+   （连接 MT5、下载 App、客服在 v2-connect.css、v2-download.css、v2-support.css）
    样稿：03 页面样稿/账户.html、连接MT5.html、下载App.html、客服.html（assets/acct*.css、bind.css、dl.css、sup.css）。
    类名都带 dsh- 前缀；样稿里按卡宽算的 cqw 换成了 calc(var(--q) * N)，--q 由 JS 量出来（老内核不认 cqw）。
    Account area for 2.0, ported from the samples. Every class carries the dsh- prefix; the sample's cqw units

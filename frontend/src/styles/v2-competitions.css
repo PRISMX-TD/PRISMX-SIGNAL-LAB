@@ -1,8 +1,8 @@
-/* 2.0 竞技场 B：交易比赛（样稿 竞技场.html「AC 融合版」）、幸运轮盘（「D 地平线」）、比赛公开页（比赛公开页.html）。
+/* 2.0 交易比赛（样稿 竞技场.html「AC 融合版」），以及它和幸运轮盘（v2-lucky.css）、比赛公开页（v2-public-comp.css）共用的部分。
    类名都带 dsh- 前缀：dsh-ab-* 三页共用，dsh-cz-* 交易比赛，dsh-lz-* 幸运轮盘，dsh-pc-* 公开页。
    主次：领奖台 / 转盘是主角；「你」和倒计时第二；事实、规则第三。金银铜只给前三名；紫色只给你和那一个主要动作。
    兼容 Chrome 70：不用 :is() / :where() / :has()，不用 inset 简写。
-   2.0 arena B: competitions, lucky wheel, public competition page. dsh-ab-* shared, dsh-cz-* competitions,
+   2.0 competitions, plus what they share with v2-lucky.css and v2-public-comp.css. dsh-ab-* shared, dsh-cz-* competitions,
    dsh-lz-* lucky wheel, dsh-pc-* public page. Chrome 70 safe: no :is()/:where()/:has(), no inset shorthand. */
 
 .dsh-ab, .dsh-pc { --hl: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.1) 12%, rgba(255, 255, 255, 0.1) 88%, rgba(255, 255, 255, 0)); --vl: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.1) 14%, rgba(255, 255, 255, 0.1) 86%, rgba(255, 255, 255, 0)); }
