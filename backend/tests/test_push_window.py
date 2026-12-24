@@ -10,13 +10,7 @@ SQLite.
 from datetime import datetime, timezone
 
 from app.models import NotificationPref
-from app.services.push_dispatch import (
-    EVENT_BADGE_AWARDED,
-    EVENT_TYPES,
-    _event_prefs_allow,
-    _parse_event_types,
-    _within_push_window,
-)
+from app.services.push_dispatch import EVENT_TYPES, _event_prefs_allow, _parse_event_types, _within_push_window
 
 
 def _pref(start=None, end=None, tz=None) -> NotificationPref:

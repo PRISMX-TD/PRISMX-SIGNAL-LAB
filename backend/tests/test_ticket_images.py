@@ -312,7 +312,6 @@ def _upload_client(monkeypatch, configured=True, result="uid-1/" + HEX + ".png#w
     monkeypatch.setattr(tk, "upload_private_image", _up)
     app = FastAPI()
     app.state.limiter = limiter
-    app.state.user_limiter = user_limiter
     app.include_router(tk.router)
     app.dependency_overrides[get_current_user_id_light] = lambda: "uid-1"
     return TestClient(app, raise_server_exceptions=False), seen

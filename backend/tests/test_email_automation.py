@@ -11,7 +11,6 @@
 
 照仓库惯例走 service 级测试：直接调函数，Depends 当普通参数传。
 """
-import asyncio
 from datetime import datetime, timedelta, timezone
 
 import pytest

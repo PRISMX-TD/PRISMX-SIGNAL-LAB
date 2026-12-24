@@ -26,7 +26,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 import app.models  # noqa: F401  —— 注册模型 / registers the tables
-from app.models import ActivityEvent, AdminAuditLog, Order, User
+from app.models import ActivityEvent, Order, User
 from app.services import activity_log as al
 from app.services import audit
 from app.services import plan_expiry as pe

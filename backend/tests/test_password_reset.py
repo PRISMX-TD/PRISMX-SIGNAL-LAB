@@ -31,13 +31,7 @@ from app.models import PasswordResetToken, User
 from app.routers.auth import forgot_password as _forgot_decorated
 from app.routers.auth import reset_password as _reset_decorated
 from app.schemas import ForgotPasswordRequest, ResetPasswordRequest
-from app.services.password_reset import (
-    RESET_MAX_PER_HOUR,
-    consume_token,
-    hash_token,
-    issue_token,
-    too_many_recent_requests,
-)
+from app.services.password_reset import consume_token, hash_token, issue_token
 
 
 @pytest.fixture(autouse=True)

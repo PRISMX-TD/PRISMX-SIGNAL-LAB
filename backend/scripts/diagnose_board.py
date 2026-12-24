@@ -37,8 +37,6 @@ from app.services.gamification.stats import _filled_orders, _legs_by_position, _
 from app.services.settings_store import get_gamification_settings
 from app.services.trade_performance import position_id_of
 
-_VOL_EPS = 1e-6
-
 
 def _fmt(dt) -> str:
     return _aware(dt).strftime("%Y-%m-%d %H:%M UTC") if dt else "—"

@@ -16,7 +16,7 @@ import types
 from datetime import datetime, timezone
 
 import pytest
-from fastapi import HTTPException, Response
+from fastapi import HTTPException
 
 from app.core import rate_limit
 from app.core.config import settings
@@ -1002,7 +1002,6 @@ def test_slowapi_middleware_is_gone_but_limiting_and_the_429_handler_stay():
     # 换掉模块里的实例；这里只确认两个限流器都还挂在 app.state 上（端点装饰器靠它读 429 头）。
     from slowapi import Limiter
     assert isinstance(main.app.state.limiter, Limiter)
-    assert isinstance(main.app.state.user_limiter, Limiter)
 
 
 def test_pool_timeout_maps_to_503_with_retry_after():

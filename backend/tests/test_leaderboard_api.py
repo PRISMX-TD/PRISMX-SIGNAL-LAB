@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi import HTTPException
-from app.models import ClosedTrade, LeaderboardSnapshot, MT5Account, Order, PeriodBaseline, User
+from app.models import ClosedTrade, LeaderboardSnapshot, MT5Account, Order, User
 from app.routers.gamification import build_leaderboard_payload, _check_leaderboard_visible
 from app.services.gamification import periods
 from app.services.gamification.boards import ensure_baselines

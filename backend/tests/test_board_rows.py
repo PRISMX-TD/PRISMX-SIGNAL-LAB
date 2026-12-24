@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from app.models import User, MT5Account, Order, ClosedTrade, PeriodBaseline
+from app.models import User, MT5Account, Order, ClosedTrade
 from app.services.gamification.boards import ensure_baselines, compute_board_rows
 from app.services.settings_store import save_gamification_settings, invalidate_gamification_cache
 

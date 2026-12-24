@@ -20,7 +20,6 @@ from app.core.admission import AdmissionMiddleware, BodyLimitMiddleware
 from app.core.config import settings, _WORKER_COUNT
 from app.core.database import init_db
 from app.core.rate_limit import limiter
-from app.core.strategy_limits import user_limiter
 from app.services.deps import get_current_user, require_admin, require_staff
 from app.engine.signal_engine import signal_expiry_loop
 from app.routers import account, admin, admin_activity, admin_econ, admin_geo, announcements, auth, automation, bootstrap, bridge, chart, chart_alerts, chart_drawings, chart_layouts, chart_market, competitions, ea, econ, email_automations, emails, fundamentals, gamification, gateway, invite, lucky_wheel, manual_strategies, notifications, orders, payments, persona, public_competitions, public_preview, sentiment, share, signals, site, strategies, support, telemetry, tickets, trends, webhook, ws
@@ -331,7 +330,6 @@ app.state.limiter = limiter
 # The strategy endpoints use a second, user-keyed limiter. slowapi's middleware
 # reads app.state.limiter, so the user-keyed one takes effect through its
 # endpoint decorators; only the rate-limit exception handler is shared.
-app.state.user_limiter = user_limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 

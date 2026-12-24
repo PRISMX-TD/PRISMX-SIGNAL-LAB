@@ -178,10 +178,10 @@ def build_profile_payload(db: Session, viewer: User, public_id: str) -> dict:
                       .order_by(LeaderboardSnapshot.rank).all())
             boards.append({
                 "board": board, "period": period, "periodKey": key,
-                # 账户号与榜单行（见 _board_payload 的 shown_login）同一个口径：
+                # 账户号与榜单行（见 build_board_rows_payload 的 shown_login）同一个口径：
                 # 别人的主页只给打码号，本人自看才是真号。主页是「拿到 public_id
                 # 就能看」的入口，比榜单更容易被遍历，口径不能比榜单松。
-                # Same rule as a board row (see shown_login in _board_payload):
+                # Same rule as a board row (see shown_login in build_board_rows_payload):
                 # another user's profile shows the masked number, only the owner
                 # sees the real one. A profile is reachable by public_id alone, so
                 # it must not be laxer than the board it mirrors.

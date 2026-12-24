@@ -2,7 +2,6 @@
 Expiry sweep with the time condition in SQL: only due ACTIVE signals flip to EXPIRED."""
 from datetime import datetime, timedelta, timezone
 
-import pytest
 from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 

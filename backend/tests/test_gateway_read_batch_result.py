@@ -24,7 +24,7 @@ import pytest
 import app.routers.gateway as gw
 import app.services.gateway_client as gc
 from app.models import MT5Account, Order, User
-from app.services.gateway_client import AccountRsp, DealRsp, PositionRsp
+from app.services.gateway_client import AccountRsp, PositionRsp
 
 # 复用慢拍测试的整套假依赖 / reuse the slow-tick harness
 from test_gateway_loop_isolation import (  # noqa: F401

@@ -6,7 +6,6 @@ _migrate_columns 整段跑在 uvicorn bind 端口之前，每多花一秒就是�
 这是本项唯一的行为改变，所以重点验：命中就跳过、不命中就跑、跑完写回、
 中途失败不写回（下次重跑）、版本号调小能强制重跑。
 """
-import json
 
 import pytest
 from sqlalchemy import create_engine, text

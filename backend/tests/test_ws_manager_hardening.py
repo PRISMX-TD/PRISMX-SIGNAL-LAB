@@ -17,7 +17,6 @@ radius of one slow client. (仓库里没有 pytest-asyncio，异步用例一律 
 import asyncio
 import json
 
-import pytest
 
 from app.services.connection_manager import SEND_TIMEOUT_SECONDS, ConnectionManager, _dumps
 

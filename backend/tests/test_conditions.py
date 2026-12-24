@@ -1,5 +1,4 @@
-from datetime import datetime, timedelta, timezone
-from app.models import User, UserTask, UserActiveDay, MT5Account, UserStrategy
+from app.models import User, UserTask, UserActiveDay, MT5Account
 from app.services.gamification.conditions import (
     judge_and_record_conditions, level_of, has_consecutive_active_days, GROUPS,
     current_active_streak, condition_states)

@@ -17,7 +17,6 @@ then blocks every later close on that position.
 """
 import pytest
 
-from app.core.config import settings
 from app.models import MT5Account, Order, User
 from app.services import gateway_client
 from app.services import gateway_execute as gx

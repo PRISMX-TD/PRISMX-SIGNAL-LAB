@@ -7,7 +7,6 @@ from app.models import (
 from app.services.gamification.competitions import (
     comp_gates, comp_period_key, compute_comp_rows, snapshot_competitions,
 )
-from app.services.gamification.boards import reconcile_deposits
 from app.services.settings_store import (
     get_gamification_settings, invalidate_gamification_cache, save_gamification_settings,
 )

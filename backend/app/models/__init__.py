@@ -1,7 +1,7 @@
 """ORM 数据模型 / ORM data models."""
 
 # 拆成几个文件，外面照旧从这里取 / split into files; importers keep using this module
-from .common import _now, _uuid, new_public_id, PUBLIC_ID_ALPHABET
+from .common import new_public_id  # noqa: F401
 from .account import EmailVerificationToken, MT5Account, PasswordResetToken, User, UserPref
 from .trading import (
     AutoManagedPosition, AutoManageSettings, ClosedTrade, EXTERNAL_SIGNAL_SOURCES, Order, Signal,

@@ -1,5 +1,4 @@
 """经济数据面（2026-12-10）：打分规则、只给管理员看的开关、用测试库整体算一遍。"""
-import asyncio
 import json
 from datetime import datetime, timedelta
 from types import SimpleNamespace

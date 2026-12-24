@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from app.models import MT5Account, Signal, User
+from app.models import MT5Account, User
 from app.routers import bootstrap as bs
 from app.routers import bridge, signals, trends
 

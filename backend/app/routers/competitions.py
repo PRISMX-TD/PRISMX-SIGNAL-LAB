@@ -307,7 +307,7 @@ admin_router = APIRouter(prefix="/admin/competitions", tags=["admin"],
 _METRICS = ("return_pct", "win_rate")
 _ENROLLMENTS = ("signup", "auto")
 # draft→upcoming→running→ended 只进不退一步；settled 只能走 /settle 端点，PATCH
-# 一律拒绝（哪怕当前状态是 ended，"相邻"也不包含它——见下方 _advance_status）。
+# 一律拒绝（哪怕当前状态是 ended，"相邻"也不包含它——见 PATCH 端点里用到 _ADVANCE 的那一处）。
 _ADVANCE = {"draft": "upcoming", "upcoming": "running", "running": "ended"}
 # 非 draft 状态下 PATCH 仅允许改这些「文案 + 报名窗口」字段；其余出现在
 # model_fields_set 里一律 400。
@@ -739,9 +739,9 @@ def admin_list_participants(
         offset: Annotated[int | None, Query(ge=0)] = None,
         q: Annotated[str | None, Query(max_length=200)] = None,
         status: Annotated[ParticipantStatus | None, Query()] = None):
-    """参赛名单。不带参数 = 整份数组（旧前端照旧）；带任意一个参数 = {total, items} 的一页。
+    """参赛名单。不带参数 = 整份数组（结算弹窗在用）；带任意一个参数 = {total, items} 的一页。
     q 找邮箱 / 昵称 / 账户号，status 是明细里的计分状态。
-    Participants. No parameters: the full array, as older frontends expect. Any parameter:
+    Participants. No parameters: the full array (used by the settle dialog). Any parameter:
     one page as {total, items}. q matches email / nickname / login; status is the scoring
     status from the details."""
     comp = _get_comp_or_404(db, comp_id)

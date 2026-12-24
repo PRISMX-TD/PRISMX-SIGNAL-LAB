@@ -72,9 +72,10 @@ def my_agent_set_user_plan(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """旧接口（留一版给旧热更新包，新前端用 PATCH /agent/customers/plan）：按链接改会员。
+    """按链接改会员：代理页单条链接的名单在用（整个名下客户的名单用 PATCH /agent/customers/plan），不要删。
     边界与审计见 agent_set_plan；限流理由：能改别人的权益，被脚本连点会把一整批人开成 PRO。
-    Legacy per-link plan change (one release; new clients use /agent/customers/plan).
+    Per-link plan change, used by the agent page's single-link list (the all-customers list uses
+    /agent/customers/plan). Still in use: do not remove.
     Rate-limited because a script could mint PRO in bulk."""
     return agent_set_plan(db, user, link_id, body)
 

@@ -8,7 +8,6 @@
 Trusted sources decide trade_mode; the bridge's self-report is only a hint,
 marked `self`, re-checked hourly, and flagged in the admin leaderboard preview.
 """
-from datetime import datetime, timezone
 
 from app.models import LeaderboardSnapshot, MT5Account, User
 from app.routers.bridge import BridgeAccount, _upsert_account

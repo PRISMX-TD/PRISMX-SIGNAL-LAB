@@ -21,7 +21,6 @@ MT5 服务器对同一张仓位只允许存在一张平仓单。券商那边若�
 --ticket 可省略，省略时列出该账号最近的全部 CLOSE 指令。
 """
 import argparse
-import asyncio
 
 import httpx
 

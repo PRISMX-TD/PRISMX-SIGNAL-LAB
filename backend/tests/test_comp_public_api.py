@@ -41,7 +41,6 @@ T0 = datetime(2026, 9, 1, 0, 0, tzinfo=UTC)
 ENDS = T0 + timedelta(days=7)
 REG_OPENS = T0 - timedelta(days=3)
 REG_CLOSES = T0 - timedelta(hours=1)
-IN_WINDOW = REG_OPENS + timedelta(days=1)
 
 
 def _user(db, email, role="user"):

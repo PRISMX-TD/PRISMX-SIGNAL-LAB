@@ -85,24 +85,21 @@ def position_id_of(order) -> int | None:
       `services/gateway_execute.apply_trade_result` 与 routers/gateway.py 的入库注释：拿 `mt5_ticket` 去
       比对平仓成交的 position_id「永远不中」）。
 
-    此前本模块与 discipline.py 都只按 `mt5_ticket` 匹配，于是 gateway 账号的仓位
-    永远匹配不到自己的平仓腿、永远"分不出胜负"——个人胜率与纪律分对这批用户
-    整体失灵。取 `mt5_position or mt5_ticket` 之后两条通道都成立：gateway 用真实
+    此前只按 `mt5_ticket` 匹配，于是 gateway 账号的仓位
+    永远匹配不到自己的平仓腿、永远"分不出胜负"——个人胜率对这批用户整体失灵。取 `mt5_position or mt5_ticket` 之后两条通道都成立：gateway 用真实
     仓位号，bridge 的 `mt5_position` 为空则回落到原有行为，不改变既有统计。
 
-    定义放在这里、由 discipline.py 导入而不是各自复制：两边一旦对"什么是仓位
-    编号"产生分歧，就会重新长出上面这个 bug（与 _VOLUME_EPS 那种"改了也互不
-    影响"的容差常量不同）。
+    别处要用就从这里导入，不要各自复制：两边一旦对"什么是仓位编号"产生分歧，
+    就会重新长出上面这个 bug。
 
     The MT5 **position id** for a filled opening order — the only key closing
     legs can be attributed by. Bridge orders carry it in `mt5_ticket` (for a
     market fill MT5 numbers the position the same as the order), while gateway
     orders keep an order/deal ticket there and the real position id in
     `mt5_position`. Matching on `mt5_ticket` alone therefore never resolved a
-    single gateway position, silently breaking personal win rate and the
-    discipline score for those accounts. Shared with discipline.py by import
-    rather than duplicated: if the two modules ever disagree on what a position
-    id is, this bug grows back.
+    single gateway position, silently breaking personal win rate for those
+    accounts. Import it rather than copying it: if two modules ever disagree on what
+    a position id is, this bug grows back.
     """
     return order.mt5_position or order.mt5_ticket
 

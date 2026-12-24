@@ -1,4 +1,4 @@
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from app.services.gamification.periods import (
     week_key, month_key, period_bounds, active_period_keys)
 

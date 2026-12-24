@@ -16,7 +16,7 @@ Every assertion here covers a failure mode that stays silent: a ban that only
 takes effect in a month, an admin console nobody can get back into, an "enable"
 that quietly loses the user's plan, and an audit row that records nothing.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 from fastapi import HTTPException, Response

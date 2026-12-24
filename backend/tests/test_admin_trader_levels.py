@@ -5,7 +5,7 @@
 
 每条用例都放一个管理员，任何数字把他算进去都要红。
 """
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 import pytest
 
