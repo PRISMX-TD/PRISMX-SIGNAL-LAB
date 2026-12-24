@@ -30,12 +30,12 @@ from app.routers.invite import (
     agent_tree_set_plan,
     agent_tree_users,
     delete_invite_link,
-    unassign_agent,
 )
 from app.schemas import AdminAgentAppoint, AdminAgentMove, AdminAgentPlanRight, AdminLinkOwnerUpdate, AgentPlanUpdate
 from app.services.agent_tree import check_customer_agent
 from app.services.agents import is_agent
 from app.services.settings_store import invalidate_agent_cache, save_agent_settings
+from tests.invite_helpers import unassign_agent
 
 
 @pytest.fixture(autouse=True)
@@ -507,7 +507,7 @@ def test_deleting_a_link_keeps_its_customers_in_the_tree(db_session):
 
 def test_taking_a_link_back_keeps_customers_and_agent(db_session):
     admin, a, la, a1, b, lb, c1 = _tree(db_session)
-    unassign_agent(db_session, admin, lb, b.id)
+    unassign_agent(db_session, admin, lb)
     db_session.refresh(lb)
     assert lb.owner_user_id is None and is_agent(db_session, b.id)
     assert _emails(agent_tree_users(db_session, b)) == {c1.email}

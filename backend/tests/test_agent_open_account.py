@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from app.models import AdminAuditLog, Competition, InviteLink, PromoFunnelDaily, User
-from app.routers.invite import assign_agent
+from tests.invite_helpers import assign_agent
 from app.services.deps import get_db
 from app.services.open_account import (
     ALLOWED_OPEN_ACCOUNT_HOSTS,

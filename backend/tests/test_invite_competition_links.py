@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.models import AdminAuditLog, Competition, CompetitionParticipant, InviteLink, User
-from app.routers.invite import assign_agent
+from tests.invite_helpers import assign_agent
 from app.services.attribution import pick_ref
 from app.schemas import GoogleAuthRequest, RegisterRequest
 
@@ -397,16 +397,16 @@ def test_competition_link_cannot_get_agents(db_session):
     assert db_session.query(AdminAuditLog).filter(AdminAuditLog.field == "link_owner:comp2345").count() == 0
 
 
-def test_assign_endpoint_rejects_competition_link(db_session):
-    from app.routers.invite import assign_invite_agent
-    from app.schemas import InviteLinkAssignAgent
+def test_owner_endpoint_rejects_competition_link(db_session):
+    from app.routers.invite import put_invite_link_owner
+    from app.schemas import AdminLinkOwnerUpdate
 
     admin = _mk_user(db_session, "admin@x.io", role="admin")
     agent = _mk_user(db_session, "agent@x.io")
     comp = _mk_comp(db_session)
     link = _mk_link(db_session, code="comp2345", competition_id=comp.id)
     with pytest.raises(HTTPException) as exc:
-        assign_invite_agent(link.id, InviteLinkAssignAgent(userId=agent.id), db=db_session, admin=admin)
+        put_invite_link_owner(link.id, AdminLinkOwnerUpdate(userId=agent.id), db=db_session, admin=admin)
     assert exc.value.status_code == 400
 
 

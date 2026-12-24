@@ -55,7 +55,6 @@ from app.schemas import (
     AdminLinkOwnerUpdate,
     AgentLinkOut,
     AgentLinkUserOut,
-    AgentLinkUsersOut,
     AgentMT5AccountOut,
     AgentOpenAccountUrlUpdate,
     AgentOverviewOut,
@@ -68,7 +67,6 @@ from app.schemas import (
     OverviewRangeOut,
     InviteClickRequest,
     InviteLinkAgentOut,
-    InviteLinkAssignAgent,
     InviteLinkCreate,
     InviteLinkOut,
     InviteLinkUpdate,
@@ -597,28 +595,6 @@ def _mt5_accounts(db: Session, user_ids: list[str]) -> dict[str, list[AgentMT5Ac
     return out
 
 
-def assign_agent(db: Session, admin: User, link: InviteLink, target: User) -> None:
-    """旧的「指派代理」（rev 50 前的 POST /admin/invite-links/{id}/agents，留一版给旧热更新包）：
-    他还不是代理就先任命为一级，再把链接给他。链接已有主人 409。不迁移老客户。
-    The pre-rev-50 assignment, kept one release for old app bundles: appoint as
-    top level if needed, then hand over the link. 409 if it has an owner."""
-    if link.owner_user_id:
-        raise HTTPException(
-            status_code=409,
-            detail="这条链接已有推荐官，一条链接只能有一个推荐官 / This link already has an ambassador; a link can have only one",
-        )
-    if link.competition_id:
-        raise HTTPException(
-            status_code=400, detail="比赛推广链接不能指派推荐官 / Competition promo links cannot have ambassadors"
-        )
-    # 树写锁（见 agent_tree.lock_tree）/ Tree write lock (see agent_tree.lock_tree).
-    lock_tree(db)
-    if node_of(db, target.id) is None:
-        add_node(db, target.id, None, admin.id)
-        _log_change(db, admin.id, target.id, "agent_parent", None, "-")
-    admin_set_link_owner(db, admin, link, AdminLinkOwnerUpdate(userId=target.id))
-
-
 _MSG_HAS_CHILDREN = (
     "该推荐官下面还有下级推荐官，请先改挂或撤销下级推荐官 / "
     "This ambassador still has downline ambassadors; move or remove them first"
@@ -627,16 +603,6 @@ _MSG_HAS_CHILDREN = (
 
 def _has_children(db: Session, user_id: str) -> bool:
     return db.query(AgentNode.id).filter(AgentNode.parent_user_id == user_id).first() is not None
-
-
-def unassign_agent(db: Session, admin: User, link: InviteLink, user_id: str) -> None:
-    """旧的「取消指派」（留一版）：只把链接收回成平台链接。rev 50 起**不再顺带撤销代理**——
-    撤销代理只有一个入口（admin_revoke_agent / agent_demote），老客户也不跟着动。
-    The pre-rev-50 unassign, kept one release: the link just becomes a platform
-    link. It no longer revokes anyone, and customers stay where they are."""
-    if link.owner_user_id != user_id:
-        raise HTTPException(status_code=404, detail="指派不存在 / Assignment not found")
-    admin_set_link_owner(db, admin, link, AdminLinkOwnerUpdate(userId=None))
 
 
 def agent_links(db: Session, user: User) -> list[AgentLinkOut]:
@@ -687,27 +653,6 @@ def _owned_link(db: Session, user: User, link_id: str) -> InviteLink:
         # 不存在与不是你的同一个 404 / not-found and not-yours are the same 404
         raise HTTPException(status_code=404, detail="链接不存在 / Link not found")
     return link
-
-
-def agent_link_users(
-    db: Session,
-    user: User,
-    link_id: str,
-    limit: int = PAGE_SIZE_DEFAULT,
-    offset: int = 0,
-    q: str | None = None,
-) -> AgentLinkUsersOut:
-    """旧接口（留一版）：我这条链接带来、此刻仍在我范围里的人。新前端用 /agent/customers?link=。
-    Legacy (one release): people from my link still in my scope; new clients use
-    /agent/customers?link=."""
-    link = _owned_link(db, user, link_id)
-    page = agent_tree_users(db, user, limit, offset, q, link_id=link.id)
-    return AgentLinkUsersOut(
-        users=[AgentLinkUserOut(**u.model_dump(include=set(AgentLinkUserOut.model_fields))) for u in page.users],
-        total=page.total,
-        limit=limit,
-        offset=offset,
-    )
 
 
 def agent_overview(db: Session, user: User, link_id: str, spec: RangeSpec) -> AgentOverviewOut:
@@ -1932,35 +1877,6 @@ def put_invite_link_owner(
     return _link_out_full(db, link)
 
 
-@admin_router.post("/{link_id}/agents", response_model=InviteLinkOut)
-def assign_invite_agent(
-    link_id: str,
-    body: InviteLinkAssignAgent,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-):
-    """旧接口（留一版给旧热更新包）：见 assign_agent。/ Legacy, see assign_agent."""
-    link = _admin_link(db, link_id)
-    target = db.query(User).filter(User.id == body.userId).first()
-    if target is None:
-        raise HTTPException(status_code=404, detail="用户不存在 / User not found")
-    assign_agent(db, admin, link, target)
-    return _link_out_full(db, link)
-
-
-@admin_router.delete("/{link_id}/agents/{user_id}", response_model=InviteLinkOut)
-def unassign_invite_agent(
-    link_id: str,
-    user_id: str,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-):
-    """旧接口（留一版）：见 unassign_agent。/ Legacy, see unassign_agent."""
-    link = _admin_link(db, link_id)
-    unassign_agent(db, admin, link, user_id)
-    return _link_out_full(db, link)
-
-
 # ---------- 代理端点 / agent endpoints ----------
 
 
@@ -2031,18 +1947,6 @@ def my_agent_set_open_account_url(
     return _agent_link_outs(db, [link])[0]
 
 
-@agent_router.get("/links/{link_id}/users", response_model=AgentLinkUsersOut)
-def my_agent_link_users(
-    link_id: str,
-    limit: int = Query(default=PAGE_SIZE_DEFAULT, ge=1, le=PAGE_SIZE_MAX),
-    offset: int = Query(default=0, ge=0),
-    q: str | None = Query(default=None, max_length=128, description="按昵称或邮箱模糊搜索 / fuzzy search by nickname or email"),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    return agent_link_users(db, user, link_id, limit, offset, q)
-
-
 # ---------- 代理层级端点（rev 47）/ agent hierarchy endpoints ----------
 
 
@@ -2102,9 +2006,8 @@ def my_agent_demote(
 
 
 @admin_agents_router.get("/tree", response_model=AdminAgentTreeOut)
-@admin_router.get("/agent-tree", response_model=AdminAgentTreeOut)
 def get_agent_tree(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
-    """全部代理。旧路径 /admin/invite-links/agent-tree 留一版。/ Legacy path kept one release."""
+    """全部代理。/ Every agent."""
     return admin_agent_tree(db)
 
 
@@ -2118,7 +2021,6 @@ def post_appoint_agent(
 
 
 @admin_agents_router.post("/move", response_model=AdminAgentTreeOut)
-@admin_router.post("/agent-tree/move", response_model=AdminAgentTreeOut)
 def post_agent_tree_move(
     body: AdminAgentMove,
     db: Session = Depends(get_db),
@@ -2157,7 +2059,6 @@ def post_revoke_agent(
 
 
 @admin_agents_router.put("/settings", response_model=AdminAgentTreeOut)
-@admin_router.put("/agent-settings", response_model=AdminAgentTreeOut)
 def put_agent_settings(
     body: AdminAgentSettingsUpdate,
     db: Session = Depends(get_db),

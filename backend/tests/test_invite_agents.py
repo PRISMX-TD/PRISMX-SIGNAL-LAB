@@ -11,20 +11,19 @@ from pydantic import ValidationError
 from app.models import AdminAuditLog, InviteLink, MT5Account, PageVisitorDay, User
 from app.routers.invite import (
     AGENT_MAX_EXTEND_DAYS,
-    agent_link_users,
     agent_links,
     agent_overview,
     admin_set_plan_right,
     agent_set_plan,
-    unassign_agent,
 )
-from app.routers.invite import assign_agent as _assign_agent
 from app.schemas import AdminAgentPlanRight, AgentPlanUpdate
 from app.services.agents import is_agent
 from app.services.stats_time import resolve_range
 from app.services.account_type import DEMO, REAL
 from app.services.gateway_binding import REASON_PASSWORD_CHANGED, REASON_USER_REMOVED
 from app.services.stats_time import today as stats_today
+from tests.invite_helpers import agent_link_users, unassign_agent
+from tests.invite_helpers import assign_agent as _assign_agent
 
 
 def assign_agent(db, admin, link, agent):
@@ -76,7 +75,7 @@ def test_agent_is_derived_not_a_role(db_session):
 
     # rev 50：收回链接不再顺带撤销代理——代理身份只看节点，撤销只有一个入口。
     # rev 50: taking the link back no longer revokes; agent-ness is the node alone.
-    unassign_agent(db_session, admin, link, agent.id)
+    unassign_agent(db_session, admin, link)
     assert is_agent(db_session, agent.id) is True
     db_session.refresh(link)
     assert link.owner_user_id is None
@@ -94,12 +93,12 @@ def test_duplicate_assignment_is_409(db_session):
     assert link.owner_user_id == agent.id
 
 
-def test_unassign_missing_is_404(db_session):
+def test_unassign_without_an_owner_is_409(db_session):
     admin = _mk_user(db_session, "a@x.io", role="admin")
     link = _mk_link(db_session)
     with pytest.raises(HTTPException) as exc:
-        unassign_agent(db_session, admin, link, "nobody")
-    assert exc.value.status_code == 404
+        unassign_agent(db_session, admin, link)
+    assert exc.value.status_code == 409
 
 
 def test_agent_sees_only_own_links_with_counts(db_session):
@@ -205,7 +204,7 @@ def test_assignment_writes_audit_with_real_target(db_session):
     agent = _mk_user(db_session, "agent@x.io")
     link = _mk_link(db_session)
     assign_agent(db_session, admin, link, agent)
-    unassign_agent(db_session, admin, link, agent.id)
+    unassign_agent(db_session, admin, link)
 
     # rev 50：任命（agent_parent，"-" = 一级）+ 主人给出 + 主人收回，目标都是那位代理。
     # rev 50: appointment, owner set, owner cleared — all targeting the agent.

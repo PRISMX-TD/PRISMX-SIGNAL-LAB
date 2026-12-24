@@ -151,7 +151,7 @@ async def browse_vu(ctx, sess, user, on_chart):
     try:
         # first screen: what refreshAll + the dashboard cards fetch in parallel
         first = [("auth_me", "/api/auth/me"), ("bootstrap", "/api/bootstrap"), ("orders", "/api/orders"),
-                 ("orders_winrate", "/api/orders/winrate"), ("signals_winrate", "/api/signals/winrate"),
+                 ("orders_winrate", "/api/orders/winrate"),
                  ("announce_popup", "/api/announcements/popup"),
                  ("notif_feed", "/api/notifications/feed?limit=20"), ("sentiment", "/api/sentiment")]
         await asyncio.gather(*(do_req(ctx, sess, n, "GET", p, headers=h) for n, p in first))

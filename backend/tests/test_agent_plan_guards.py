@@ -19,10 +19,10 @@ from app.routers.invite import (
     AGENT_MAX_EXTEND_DAYS_PER_WINDOW,
     admin_set_plan_right,
     agent_set_plan,
-    assign_agent,
 )
 from app.schemas import AdminAgentPlanRight, AgentPlanUpdate
 from app.services.notification_feed import KIND_AGENT_PLAN_CHANGE
+from tests.invite_helpers import assign_agent
 
 
 def _mk_link(db, code="abcd2345", label="测试渠道"):

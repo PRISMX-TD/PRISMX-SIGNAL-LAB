@@ -256,27 +256,11 @@ def test_webhook_persist_invalidates_signal_caches(db_session, monkeypatch):
 
     monkeypatch.setattr(webhook, "SessionLocal", sessionmaker(bind=db_session.get_bind()))
     shared_cache.set_json(shared_cache.SIGNAL_LIST_KEY_REALTIME, {"signals": []}, 60)
-    shared_cache.set_json(shared_cache.SIGNAL_WINRATE_KEY, {"x": 1}, 60)
     payload = webhook.TradingViewSignal(
         secret="s", symbol="XAUUSD", side="BUY", entry=1.0, stopLoss=0.9, takeProfit=1.2)
     deduped, data, _sig = webhook._persist_signal_sync(payload)
     assert deduped is None and data is not None
     assert shared_cache.get_json(shared_cache.SIGNAL_LIST_KEY_REALTIME) is None
-    assert shared_cache.get_json(shared_cache.SIGNAL_WINRATE_KEY) is None
-
-
-def test_signal_winrate_is_cached(db_session):
-    from app.routers.signals import signal_winrate
-
-    u = _user_with_plan(db_session, "PRO")
-    _signal(db_session, result="HIT_TP")
-    first = signal_winrate(user=u, db=db_session)
-    assert first["hitTp"] == 1 and first["winRate"] == 1.0
-
-    _signal(db_session, result="HIT_SL")
-    assert signal_winrate(user=u, db=db_session) == first               # 缓存
-    shared_cache.invalidate_signal_caches()
-    assert signal_winrate(user=u, db=db_session)["hitSl"] == 1
 
 
 # ---------------------------------------------------------------------------

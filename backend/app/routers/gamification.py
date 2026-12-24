@@ -15,7 +15,7 @@ from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.models import (ClosedTrade, Competition, CompetitionParticipant, LeaderboardSnapshot,
                         MT5Account, PeriodBaseline, User, UserBadge, UserTask)
-from app.schemas import GamificationSettingsPatchIn, VisibilityPatchIn
+from app.schemas import GamificationSettingsPatchIn
 from app.services.audit import log_change
 from app.services.deps import get_current_user, get_db, require_admin
 from app.services.gamification import (
@@ -906,11 +906,6 @@ def admin_inspect_user(user_id: str, db: Session = Depends(get_db)):
     return payload
 
 
-@admin_router.get("/visibility")
-def admin_get_visibility(db: Session = Depends(get_db)):
-    return {"userVisible": bool(get_gamification_settings(db).get("user_visible"))}
-
-
 def _audit_settings_patch(db: Session, admin, old: dict, patch: dict) -> None:
     """管理员改游戏化设置的审计：逐键一行 `gamification:<存储键>`，只写真的变了的键
     （log_change 自己跳过没变的）。值走 json.dumps，与 admin._log_settings_diff 同一口径——
@@ -937,21 +932,6 @@ def _audit_settings_patch(db: Session, admin, old: dict, patch: dict) -> None:
             json.dumps(old.get(key), ensure_ascii=False),
             json.dumps(new_value, ensure_ascii=False),
         )
-
-
-@admin_router.patch("/visibility")
-def admin_set_visibility(body: VisibilityPatchIn, db: Session = Depends(get_db),
-                         admin: User = Depends(require_admin)):
-    # 守卫已在 admin_router 上，这里再声明一次只为拿到是谁（FastAPI 同一请求内只算一次）。
-    # The router already guards this; declared again only to learn who it is
-    # (FastAPI evaluates it once per request).
-    old = get_gamification_settings(db)
-    patch = {"user_visible": bool(body.userVisible)}
-    save_gamification_settings(db, patch)
-    _audit_settings_patch(db, admin, old, patch)
-    db.commit()
-    invalidate_gamification_cache()
-    return {"userVisible": bool(body.userVisible)}
 
 
 # snake_case 存储键 ↔ camelCase API 字段——两处写死在一起，改字段时两侧一起改。

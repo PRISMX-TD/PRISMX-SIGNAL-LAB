@@ -17,16 +17,16 @@ from app.services.attribution import pick_ref
 from app.routers.invite import (
     _active_link,
     agent_links,
-    assign_agent,
-    assign_invite_agent,
     delete_invite_link,
     list_invite_links,
     new_unique_code,
     offer_days,
+    put_invite_link_owner,
     record_click,
     update_invite_link,
 )
-from app.schemas import InviteLinkAssignAgent, InviteLinkUpdate
+from app.schemas import AdminLinkOwnerUpdate, InviteLinkUpdate
+from tests.invite_helpers import assign_agent
 
 
 def _mk_user(db, email, **kw):
@@ -177,7 +177,7 @@ def test_soft_deleted_rejects_patch_and_assign(db_session, soft_deleted):
         update_invite_link(link.id, InviteLinkUpdate(label="x"), db=db, admin=_admin(db))
     assert exc.value.status_code == 404
     with pytest.raises(HTTPException) as exc:
-        assign_invite_agent(link.id, InviteLinkAssignAgent(userId=other.id), db=db, admin=_admin(db))
+        put_invite_link_owner(link.id, AdminLinkOwnerUpdate(userId=other.id), db=db, admin=_admin(db))
     assert exc.value.status_code == 404
 
 

@@ -2,8 +2,8 @@ import pytest
 from fastapi import HTTPException
 
 from app.models import User
-from app.routers.gamification import admin_inspect_user, admin_set_visibility
-from app.schemas import VisibilityPatchIn
+from app.routers.gamification import admin_inspect_user, admin_patch_settings
+from app.schemas import GamificationSettingsPatchIn
 from app.services.gamification.badges import BADGES
 from app.services.settings_store import get_gamification_settings, invalidate_gamification_cache
 
@@ -21,6 +21,6 @@ def test_inspector_404_when_user_missing(db_session):
 
 
 def test_visibility_toggle(db_session):
-    admin_set_visibility(VisibilityPatchIn(userVisible=True), db=db_session)
+    admin_patch_settings(GamificationSettingsPatchIn(userVisible=True), db=db_session)
     invalidate_gamification_cache()
     assert get_gamification_settings(db_session)["user_visible"] is True

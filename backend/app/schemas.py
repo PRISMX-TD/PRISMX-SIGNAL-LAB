@@ -364,27 +364,13 @@ class AdminUserUpdate(BaseModel):
     agentUserId: str | None = Field(default=None, max_length=64)
 
 
-class VisibilityPatchIn(BaseModel):
-    """游戏化功能对用户端的可见性开关（管理端）。
-    Gamification user-facing visibility toggle (admin)."""
-
-    userVisible: bool
-
-
 class GamificationSettingsPatchIn(BaseModel):
     """游戏化设置组局部更新（管理端）：全部字段可选，只改传了的那些。
 
-    与 `VisibilityPatchIn`（Phase 1 面板，只管 userVisible）并存——两者都
-    落到同一份 settings_store 记录，靠 `save_gamification_settings` 的
-    读-合并-写语义组合，互不清空对方的键。用 model_fields_set 而非
-    `is not None` 判断是否传了某字段，照 ProfilePatchIn 的先例。
+    用 model_fields_set 而非 `is not None` 判断是否传了某字段，照 ProfilePatchIn 的先例。
 
     Partial update for the gamification settings group (admin): every field
-    is optional, only the ones actually sent are changed. Coexists with
-    `VisibilityPatchIn` (the Phase 1 panel, which only knows userVisible) —
-    both write to the same settings_store record, composed via
-    `save_gamification_settings`'s read-merge-write semantics, so neither
-    clobbers the other's keys. Uses model_fields_set rather than `is not
+    is optional, only the ones actually sent are changed. Uses model_fields_set rather than `is not
     None` to tell "field sent" from "field absent", matching ProfilePatchIn's
     precedent.
     """
@@ -2065,10 +2051,6 @@ class InviteLinkAgentOut(BaseModel):
     level: int | None = None
 
 
-class InviteLinkAssignAgent(BaseModel):
-    userId: str = Field(min_length=1, max_length=64)
-
-
 # ---------- 代理页 / Agent view ----------
 class AgentLinkOut(BaseModel):
     """代理看到的一条链接。刻意**不含** grantsTrial：送不送试用是管理员与全局总闸
@@ -2200,13 +2182,6 @@ class AgentLinkUserOut(BaseModel):
     # 该用户名下的 MT5 绑定，能用的在前。空数组 = 从未绑过（前端显示「未连接」）。
     # This user's MT5 bindings, usable ones first. Empty = never bound.
     mt5Accounts: list[AgentMT5AccountOut] = []
-
-
-class AgentLinkUsersOut(BaseModel):
-    users: list[AgentLinkUserOut]
-    total: int
-    limit: int
-    offset: int
 
 
 class AgentOverviewOut(BaseModel):

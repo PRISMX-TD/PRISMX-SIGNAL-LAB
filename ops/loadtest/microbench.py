@@ -31,7 +31,6 @@ def main():
         ("GET", "/api/bootstrap", None, jwt),
         ("GET", "/api/orders", None, jwt),
         ("GET", "/api/orders/winrate", None, jwt),
-        ("GET", "/api/signals/winrate", None, jwt),
         ("GET", "/api/announcements/popup", None, jwt),
         ("GET", "/api/notifications/feed?limit=20", None, jwt),
         ("GET", "/api/sentiment", None, jwt),

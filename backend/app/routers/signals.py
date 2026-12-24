@@ -4,13 +4,12 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models import EXTERNAL_SIGNAL_SOURCES, Signal, User
 from app.schemas import AdminStrategyWinRateOut, PlatformStrategyListOut, PlatformStrategyOut
-from app.services import public_feeds, shared_cache
+from app.services import public_feeds
 from app.services.deps import get_current_user, require_admin
 from app.services.plans import is_realtime_plan
 from app.services.settings_store import get_platform_strategies, get_winrate_settings
@@ -40,7 +39,6 @@ router = APIRouter(prefix="/signals", tags=["signals"])
 # rate 60s, strategy analysis 60s keyed by the published list so
 # an admin edit switches keys at once. Payloads are cached JSON-encoded, byte
 # for byte what FastAPI would emit; on a Redis error shared_cache just computes.
-_WINRATE_CACHE_SECONDS = 60
 
 
 @router.get("", response_model=dict)
@@ -141,62 +139,6 @@ def list_platform_strategies(
     visible = [PlatformStrategyOut(**it) for it in items if it.get("published", True)]
     visible.sort(key=lambda s: (s.order, s.nameEn or s.nameZh))
     return PlatformStrategyListOut(items=visible)
-
-
-@router.get("/winrate", response_model=dict)
-def signal_winrate(
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """真实（TradingView）信号的客观胜率：基于行情是否先碰到止盈或止损判定，
-    与任何用户的实际下单/平仓行为无关。STALE（追踪中断）与 PENDING（未分胜负）
-    不计入胜率分母。
-
-    Objective win rate for real (TradingView) signals: based on whether price
-    reached take-profit or stop-loss first, independent of any user's actual
-    order/close behavior. STALE (tracking interrupted) and PENDING (not yet
-    resolved) are excluded from the win-rate denominator.
-    """
-    return shared_cache.cached_json(
-        shared_cache.SIGNAL_WINRATE_KEY, _WINRATE_CACHE_SECONDS, lambda: _signal_winrate_payload(db))
-
-
-def _signal_winrate_payload(db: Session) -> dict:
-    # 在库里聚合，而不是把整张 signals 表的 result 列拉回来在 Python 里数。
-    #
-    # 原来是 `.all()` 之后逐行累加：每次请求都要把**全部历史信号**的一列搬过网络，
-    # 而这个端点是公开展示用的、访问频率不低，行数只增不减。本项目对 Supabase 的
-    # egress 是敏感的（见 2026-09 那次翻三倍的排查），这种"随时间线性变大"的查询
-    # 正是要避免的形状。GROUP BY 之后回来的永远是至多四行。
-    #
-    # Aggregate in the database instead of pulling every signal's result column
-    # over the wire and counting in Python. The old `.all()` transferred the whole
-    # history on every request to a public, frequently-hit endpoint, growing
-    # without bound. Supabase egress is a standing concern on this project, and a
-    # query whose payload grows linearly with table size is exactly the shape to
-    # avoid. The GROUP BY returns at most four rows.
-    counts = {"PENDING": 0, "HIT_TP": 0, "HIT_SL": 0, "STALE": 0}
-    rows = (
-        db.query(Signal.result, func.count())
-        .filter(Signal.source.in_(EXTERNAL_SIGNAL_SOURCES))
-        .group_by(Signal.result)
-        .all()
-    )
-    for result, n in rows:
-        # 未知/NULL 的 result 与原来一样并进 PENDING / unknown and NULL fold into PENDING
-        key = result if result in counts else "PENDING"
-        counts[key] += n
-
-    resolved = counts["HIT_TP"] + counts["HIT_SL"]
-    win_rate = counts["HIT_TP"] / resolved if resolved > 0 else None
-    return {
-        "hitTp": counts["HIT_TP"],
-        "hitSl": counts["HIT_SL"],
-        "pending": counts["PENDING"],
-        "stale": counts["STALE"],
-        "totalResolved": resolved,
-        "winRate": win_rate,
-    }
 
 
 # ---------- 历史信号回放（模拟器）/ historical signal replay (simulator) ----------

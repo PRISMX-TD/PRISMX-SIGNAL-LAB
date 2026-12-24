@@ -7,7 +7,6 @@ Chart drawings: one row per user and symbol (rev 55, table chart_drawings).
 
   GET  /chart/drawings?symbol=XAUUSD  → {symbol, drawings, updatedAt}   没有行时 drawings=[]、updatedAt=null
   PUT  /chart/drawings  {symbol, drawings} → {symbol, updatedAt}        空数组 = 删掉这一行（updatedAt=null）
-  GET  /chart/drawings/symbols        → {symbols: [{symbol, count, updatedAt}]}  不读 data 列
 
 保存成功后给该用户的所有在线连接推 CHART_DRAWINGS_UPDATE {symbol, updatedAt}，**不带画线本身**：
 别的设备要是正开着这个品种，自己再 GET 一次；没开着的什么都不用做。
@@ -282,30 +281,6 @@ def get_drawings(
     if not isinstance(drawings, list):
         drawings = []
     return {"symbol": sym, "drawings": drawings, "updatedAt": _iso(row[1])}
-
-
-@router.get("/symbols")
-@user_limiter.limit(DRAWINGS_READ_RATE_LIMIT)
-def list_drawing_symbols(
-    request: Request,
-    db: Session = Depends(get_db),
-    user_id: str = Depends(get_current_user_id_light),
-):
-    """当前用户有画线的品种（新改的在前），带画线个数与更新时间。**不读 data 列**。
-    Symbols the user has drawings on (most recently changed first), with count and updatedAt.
-    Never reads the data column."""
-    rows = (
-        db.query(ChartDrawing.symbol, ChartDrawing.count, ChartDrawing.updated_at)
-        .filter(ChartDrawing.user_id == user_id)
-        .order_by(ChartDrawing.updated_at.desc())
-        .limit(DRAWINGS_MAX_SYMBOLS)
-        .all()
-    )
-    return {
-        "symbols": [
-            {"symbol": r[0], "count": int(r[1] or 0), "updatedAt": _iso(r[2])} for r in rows
-        ]
-    }
 
 
 @router.put("")

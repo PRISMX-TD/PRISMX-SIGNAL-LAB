@@ -17,8 +17,8 @@ from fastapi import HTTPException
 
 import app.routers.tickets as tk
 from app.models import AdminAuditLog, Ticket, User
-from app.routers.gamification import admin_patch_settings, admin_set_visibility
-from app.schemas import AdminTicketReplyCreate, AdminTicketUpdate, GamificationSettingsPatchIn, VisibilityPatchIn
+from app.routers.gamification import admin_patch_settings
+from app.schemas import AdminTicketReplyCreate, AdminTicketUpdate, GamificationSettingsPatchIn
 from app.services.settings_store import get_gamification_settings, invalidate_gamification_cache
 
 
@@ -54,7 +54,7 @@ def test_visibility_patch_is_audited_once_per_real_change(db_session):
     admin = _user(db_session, "admin@x.io", role="admin")
     before = bool(get_gamification_settings(db_session).get("user_visible"))
 
-    admin_set_visibility(VisibilityPatchIn(userVisible=not before), db=db_session, admin=admin)
+    admin_patch_settings(GamificationSettingsPatchIn(userVisible=not before), db=db_session, admin=admin)
     [row] = _audits(db_session, "gamification:")
     assert row.field == "gamification:user_visible"
     assert row.admin_user_id == admin.id and row.target_user_id == admin.id
@@ -62,7 +62,7 @@ def test_visibility_patch_is_audited_once_per_real_change(db_session):
     assert row.op_id
 
     invalidate_gamification_cache()
-    admin_set_visibility(VisibilityPatchIn(userVisible=not before), db=db_session, admin=admin)  # 原样再存
+    admin_patch_settings(GamificationSettingsPatchIn(userVisible=not before), db=db_session, admin=admin)  # 原样再存
     assert len(_audits(db_session, "gamification:")) == 1
 
 

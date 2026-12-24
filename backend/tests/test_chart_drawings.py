@@ -94,7 +94,6 @@ def _line(i: int = 0) -> dict:
 def test_all_endpoints_require_login(api_db):
     c = _make_client(api_db, None)
     assert c.get("/api/chart/drawings?symbol=XAUUSD").status_code == 401
-    assert c.get("/api/chart/drawings/symbols").status_code == 401
     assert c.put("/api/chart/drawings", json={"symbol": "XAUUSD", "drawings": []}).status_code == 401
     cd.user_limiter.reset()
 
@@ -244,28 +243,16 @@ def test_write_rate_limit(client):
     assert codes[0] == 200 and codes[limit - 1] == 200 and 429 in codes[limit:]
 
 
-# ---------------------------------------------------------------- 品种列表 / symbols list
-
-def test_symbols_list(client):
-    assert client.get("/api/chart/drawings/symbols").json() == {"symbols": []}
-    client.put("/api/chart/drawings", json={"symbol": "XAUUSD", "drawings": [_line(0), _line(1)]})
-    client.put("/api/chart/drawings", json={"symbol": "EURUSD", "drawings": [_line(0)]})
-    out = client.get("/api/chart/drawings/symbols").json()["symbols"]
-    by = {s["symbol"]: s for s in out}
-    assert set(by) == {"XAUUSD", "EURUSD"}
-    assert by["XAUUSD"]["count"] == 2 and by["EURUSD"]["count"] == 1
-    assert all(s["updatedAt"].endswith("Z") for s in out)
-    assert out[0]["updatedAt"] >= out[1]["updatedAt"]          # 新改的在前 / newest first
-
+# ---------------------------------------------------------------- 流量 / egress
 
 def _select_list(sql: str) -> str:
     """SELECT 与 FROM 之间的列清单 / the column list between SELECT and FROM."""
     return re.split(r"\sfrom\s", sql, maxsplit=1)[0]
 
 
-def test_symbols_and_get_select_only_needed_columns(client, api_db):
-    """流量：品种列表不读 data 列；读单个品种只选 data 与 updated_at。
-    Egress: the symbol list never reads data; a single-symbol read selects data and updated_at only."""
+def test_get_selects_only_needed_columns(client, api_db):
+    """流量：读单个品种只选 data 与 updated_at。
+    Egress: a single-symbol read selects data and updated_at only."""
     client.put("/api/chart/drawings", json={"symbol": "XAUUSD", "drawings": [_line()]})
     seen: list[str] = []
 
@@ -275,11 +262,6 @@ def test_symbols_and_get_select_only_needed_columns(client, api_db):
 
     event.listen(api_db.get_bind(), "before_cursor_execute", _hook)
     try:
-        client.get("/api/chart/drawings/symbols")
-        assert len(seen) == 1
-        cols = _select_list(seen[0])
-        assert "chart_drawings.data" not in cols
-        seen.clear()
         client.get("/api/chart/drawings?symbol=XAUUSD")
         assert len(seen) == 1
         cols = _select_list(seen[0])
@@ -305,7 +287,6 @@ def test_users_are_isolated(client, users):
     client.put("/api/chart/drawings", json={"symbol": "XAUUSD", "drawings": [_line(1)]})
     client.who["id"] = b.id
     assert client.get("/api/chart/drawings?symbol=XAUUSD").json()["drawings"] == []
-    assert client.get("/api/chart/drawings/symbols").json() == {"symbols": []}
     client.put("/api/chart/drawings", json={"symbol": "XAUUSD", "drawings": [_line(2)]})
     # B 删自己的不影响 A / B deleting its own leaves A's alone
     client.put("/api/chart/drawings", json={"symbol": "XAUUSD", "drawings": []})

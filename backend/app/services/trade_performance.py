@@ -27,12 +27,9 @@ def known_position_ids(db, user_id: str, logins: set[str]) -> set[tuple[str, int
 
     两条通道的仓位编号存在不同列：bridge 在 mt5_ticket，gateway 在 mt5_position
     （见 position_id_of），两个都收。只查上报涉及的账号，不扫全表。
-    以前叫 routers/bridge._known_position_ids，scripts/backfill_verified.py 从
-    router 反向 import；搬到这里之后 router 与脚本都从 services 拿。
     (login, position id) pairs of this user's filled opening orders — the basis
     for attributing closed legs. Both id columns are collected (bridge stores the
-    ticket, gateway the real position id). Moved here from routers/bridge.py so
-    scripts stop importing from a router.
+    ticket, gateway the real position id).
     """
     if not logins:
         return set()
