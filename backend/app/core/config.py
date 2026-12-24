@@ -184,7 +184,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_REGISTER: str = "5/minute"
     RATE_LIMIT_GOOGLE: str = "10/minute"
     # 邀请链接点击打点限流：公开无鉴权端点，只挡病态刷量。点击数本就是参考值
-    # （见 routers/invite.py 模型注释），真实指标是注册数。按客户端 IP 计。
+    # （见 routers/invite/ 模型注释），真实指标是注册数。按客户端 IP 计。
     # Invite-click counter limit: public unauthenticated endpoint; only stops
     # pathological hammering. Clicks are indicative anyway — registrations are
     # the real number. Keyed by client IP.

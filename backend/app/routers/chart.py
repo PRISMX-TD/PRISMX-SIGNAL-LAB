@@ -451,7 +451,7 @@ async def feed_candles(
     顺手把已经走完的 K 线写进数据库长期保存（供策略回测/更长回看用），并在回复
     之后对这个品种/周期下所有已启用的用户策略求值——两者都只在真的有一根新
     K 线收盘时才触发实质工作，绝大多数 tick 调用（bar 还在形成中）直接
-    是空操作。见 services/candle_store.py、services/strategy/eval_queue.py。
+    是空操作。见 services/candle_store/、services/strategy/eval_queue.py。
 
     Also persists closed bars to the database (for strategy backtests/longer
     lookback) and, after the reply, evaluates every enabled user strategy on

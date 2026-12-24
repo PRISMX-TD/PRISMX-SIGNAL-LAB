@@ -4,14 +4,14 @@ import { readJson, writeJson, removeStorage } from '../../utils/safeStorage'
 // ---- 邀请链接归因 / invite-link attribution ----
 // RefCapture 在任意入口页捕获 ?ref= 后写入；注册请求读取携带，成功后清除。
 // 保存最近 5 个不同的码（各带时间、30 天过期、新的在前、重复点击挪到最前）：注册 /
-// Google 时全部上报，由后端按「30 天内代理优先」挑一个（backend routers/invite.py 的
+// Google 时全部上报，由后端按「30 天内代理优先」挑一个（backend routers/invite/ 的
 // pick_ref）；不回传挑了谁。老键 prismx.ref 仍同步写最新一个：readRef() 的调用方
 // （落地页 / 登录页的试用横幅）与老 App 包只认它。老用户带着残留 ref 登录不会被污染——
 // 后端只在新建用户时应用（apply_invite）。
 // Written by RefCapture on any entry URL; attached by the register calls, cleared on success.
 // Keeps the 5 most recent distinct codes (each stamped, 30-day TTL, newest first, a repeat
 // click moves to the front). All are sent at signup and the backend picks one ("agent wins
-// within 30 days", pick_ref in backend routers/invite.py) without echoing its choice. The
+// within 30 days", pick_ref in backend routers/invite/) without echoing its choice. The
 // legacy prismx.ref key still mirrors the newest code for readRef() callers and older app
 // bundles. Returning users are safe: the backend applies refs to new users only.
 const REF_KEY = 'prismx.ref'

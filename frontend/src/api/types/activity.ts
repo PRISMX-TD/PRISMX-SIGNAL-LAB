@@ -2,13 +2,13 @@
 
 // ---- 管理后台「操作日志」（设计 2026-10-09 §5–6）/ admin activity log ----
 // 形状的唯一事实来源是契约文档 docs/superpowers/specs/2026-10-09-admin-activity-log-contract.md
-// （后端 services/activity_feed.py 生成）。键名是后端原样的 snake_case——这两个端点回的是
+// （后端 services/activity_feed/ 生成）。键名是后端原样的 snake_case——这两个端点回的是
 // dict，不走任何 camelCase 转换。kind 在这里只写 string：53 种 kind 的清单和逐个拼句放在
 // components/admin/activity/renderEvent.ts，那里用 Record<ActivityKind, …> 保证一个不漏；
 // 写进本文件会把 'admin.email' 这类字面量带进入口包的模块闭包（i18n.test 会把它当成在引用
 // admin.email.* 那批按需键）。
 // The single source of truth for these shapes is the contract doc (generated from the
-// backend's services/activity_feed.py). Keys stay snake_case exactly as the backend sends
+// backend's services/activity_feed/). Keys stay snake_case exactly as the backend sends
 // them — both endpoints return plain dicts with no camelCase conversion. `kind` is a plain
 // string here; the 53-kind list and the per-kind sentences live in
 // components/admin/activity/renderEvent.ts, whose Record<ActivityKind, …> keeps the list

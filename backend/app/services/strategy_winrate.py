@@ -136,11 +136,11 @@ def session_keys_for(ts: datetime) -> list[str]:
     """某个时刻落在哪些时段内；不落在任何时段则返回 [OUTSIDE_KEY]。
 
     naive 输入按 UTC 解读——signals.created_at 列存的就是 naive UTC（见
-    models/__init__.py 的 _now）。
+    models/common.py 的 _now）。
 
     Which sessions an instant falls in; [OUTSIDE_KEY] when it's in none. A naive
     input is read as UTC — signals.created_at stores naive UTC (see _now in
-    models/__init__.py)."""
+    models/common.py)."""
     aware = ts if ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)
     keys = [
         s.key

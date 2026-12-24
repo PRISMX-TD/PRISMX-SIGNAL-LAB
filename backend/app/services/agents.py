@@ -4,7 +4,7 @@
 节点（rev 50 起，设计 2026-10-27 R1）——与他持有几条链接无关。rev 47–49 曾按
 invite_link_agents 判，于是「有链接没节点」「有节点没链接」两种半状态会让入口与权限对不上。
 
-单独放一个模块，是因为它有几个消费方：routers/invite.py（代理页自己）、routers/account.py
+单独放一个模块，是因为它有几个消费方：routers/invite/（代理页自己）、routers/account.py
 （/auth/me 下发 isAgent 让前端露出入口）、邮件的代理筛选。从 router 互相 import 会把它们
 绑死（见 services/pagination.py 顶部）。
 

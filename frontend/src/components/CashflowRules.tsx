@@ -1,6 +1,6 @@
 // 出入金计分说明（排行榜 / 比赛详情共用，默认收起）。
 //
-// 两个榜的口径是同一份代码（backend gamification/boards.py 的 return_score，
+// 两个榜的口径是同一份代码（backend gamification/boards/ 的 return_score，
 // 比赛走 competitions.py:137 复用它），所以说明也只能有一份——分成两段各写各的，
 // 迟早会漂成两套说法。
 //
@@ -17,7 +17,7 @@
 // competition detail page, collapsed by default.
 //
 // Both boards score through one implementation (return_score in the backend's
-// gamification/boards.py, reused by competitions.py), so the copy is shared too:
+// gamification/boards/, reused by competitions.py), so the copy is shared too:
 // two separately-worded copies would drift apart.
 //
 // Why it exists: the denominator is not "balance at period start" but each

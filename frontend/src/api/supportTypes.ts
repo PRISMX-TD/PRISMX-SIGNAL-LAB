@@ -1,6 +1,6 @@
-// 客服台（设计 2026-10-17）的接口类型。形状照 backend/app/routers/support.py 与
+// 客服台（设计 2026-10-17）的接口类型。形状照 backend/app/routers/support/ 与
 // services/support_view.py 的返回值；权限过滤全在后端，字段缺失 = 调用者无权看。
-// Support-desk API types (design 2026-10-17), mirroring backend/app/routers/support.py and
+// Support-desk API types (design 2026-10-17), mirroring backend/app/routers/support/ and
 // services/support_view.py. Permission filtering is server-side: an absent field means the
 // caller may not see it.
 

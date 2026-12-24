@@ -1,11 +1,11 @@
 """邀请链接的试用判定与邮箱验证后的补发试用。
 
-原来写在 routers/invite.py，邮箱验证（services/email_verification）通过时要补发试用，只能反过来
+原来写在 routers/invite/，邮箱验证（services/email_verification）通过时要补发试用，只能反过来
 import 路由层（2026-11-18 审计）。查链接、算天数、补发三件事搬到这里，routers/invite 用同名别名
 继续调用，判定仍然只有一处。
 
 Invite-link trial decisions and the trial granted once an email is verified. Moved out of
-routers/invite.py so email verification no longer imports the router layer (2026-11-18
+routers/invite/ so email verification no longer imports the router layer (2026-11-18
 audit); the router keeps its old names as aliases, so there is still one decision point.
 """
 from datetime import datetime, timedelta, timezone

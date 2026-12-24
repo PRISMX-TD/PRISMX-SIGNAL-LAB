@@ -35,10 +35,10 @@ const PLAN_OPTIONS: UserPlan[] = ['FREE', 'PRO']
 const ROLE_OPTIONS: UserRole[] = ['user', 'support', 'admin']
 type SupportTierDraft = '' | 'internal' | 'outsourced'
 
-// 归因筛选里「只看没有归因的人」的哨兵值，与后端 routers/admin.py 的 NO_INVITE
+// 归因筛选里「只看没有归因的人」的哨兵值，与后端 routers/admin/ 的 NO_INVITE
 // 是同一个字符串——真码是 8 位、字母表里没有 o，'none' 永远撞不上某条真链接。
 // Sentinel for "only unattributed" in the filter; the same string as NO_INVITE in
-// routers/admin.py. Real codes are 8 chars from an alphabet without "o".
+// routers/admin/. Real codes are 8 chars from an alphabet without "o".
 const NO_INVITE = 'none'
 
 // 批量指派下拉里「清除归因」的哨兵。只活在前端：发出去时翻译成 payload 里的

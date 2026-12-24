@@ -1,10 +1,10 @@
 """客服台的服务层（设计 2026-10-17）：日志、计数、通知、客服降级后的回收、提醒 / 过期扫描。
 
-路由在 routers/support.py；用户卡片序列化在 services/support_view.py；转化在 services/conversions.py。
+路由在 routers/support/；用户卡片序列化在 services/support_view.py；转化在 services/conversions.py。
 
 Support-desk service layer: activity logging, counters, notifications, cleanup when
 an agent is demoted / disabled, and the reminder / expiry sweep. Routes live in
-routers/support.py, the customer card in services/support_view.py, conversions in
+routers/support/, the customer card in services/support_view.py, conversions in
 services/conversions.py.
 """
 from __future__ import annotations
@@ -45,10 +45,10 @@ FOLLOW_UP_GOALS = ("open_mt5", "open_signallab", "renew", "activate_trial", "rev
 ACT_VIEW = "view_customer"
 ACT_REVEAL = "reveal_phone"
 ACT_SEARCH = "search"
-# 搜索的异常告警阈值（每小时）。搜索另有 60 次/小时的硬限流（routers/support.py
+# 搜索的异常告警阈值（每小时）。搜索另有 60 次/小时的硬限流（routers/support/
 # SEARCH_RATE_LIMIT），这里必须比它低，否则永远到不了（2026-11-10）。
 # Hourly alert threshold for searches; must stay below the 60/hour hard limit in
-# routers/support.py or it can never fire.
+# routers/support/ or it can never fire.
 SEARCH_ALERT_PER_HOUR = 40
 ACT_RESET_TRIAL = "reset_trial"
 ACT_COMP_DAYS = "comp_days"

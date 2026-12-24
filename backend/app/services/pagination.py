@@ -1,6 +1,6 @@
 """列表分页与看板时间范围的共用件 / shared list-paging and dashboard-range helpers.
 
-这些东西原先长在 routers/admin.py 里，于是 routers/invite.py 为了拿分页常量和
+这些东西原先长在 routers/admin/ 里，于是 routers/invite/ 为了拿分页常量和
 范围解析就得 `from app.routers.admin import ...`——一个 router 反向依赖另一个
 router。services/audit.py 顶部那段迁移说明已经为「services 不该 import router」
 做过同样的事；router 之间互相 import 是同一个问题的另一半：
@@ -12,7 +12,7 @@ router。services/audit.py 顶部那段迁移说明已经为「services 不该 i
 
 放在 services 层之后，admin / invite / 将来任何列表端点都从这一处取同一份定义。
 
-These lived in routers/admin.py, which forced routers/invite.py to import from
+These lived in routers/admin/, which forced routers/invite/ to import from
 another router. The note atop services/audit.py made the same move for "services
 must not import routers"; router-to-router imports are the other half of it: one
 future need in the opposite direction closes an import cycle, and site-wide page

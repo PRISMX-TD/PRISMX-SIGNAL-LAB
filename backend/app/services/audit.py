@@ -4,10 +4,10 @@
 邀请链接、比赛终审这类没有目标用户的操作沿用同一张表：`target_user_id` 用操作者
 自己占位，`field` 加 `setting:` / `invite:` / `plan:` 之类前缀区分（见 admin.py）。
 
-以前这个函数是 routers/admin.py 里的 `_log_change`，routers/competitions.py 从
+以前这个函数是 routers/admin/ 里的 `_log_change`，routers/competitions.py 从
 router 反向 import 它——services 层（比赛终审）依赖 routers 层，将来拆模块时会
 绕不开。搬到 services 之后两边都从这里拿；admin.py 保留同名别名，调用点不动。
-Moved out of routers/admin.py so services no longer import from a router;
+Moved out of routers/admin/ so services no longer import from a router;
 admin.py keeps a same-named alias so its call sites are untouched.
 """
 import uuid

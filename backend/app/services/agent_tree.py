@@ -7,14 +7,14 @@
 - 一个代理的范围 = 归属在他与全部下级名下的普通客户 + 全部下级代理本人；
 - 链接主人（invite_links.owner_user_id）只决定以后经它注册的人归谁。
 
-这里只放「树本身怎么走、怎么改」，谁有权限、返回什么形状在 routers/invite.py——services
+这里只放「树本身怎么走、怎么改」，谁有权限、返回什么形状在 routers/invite/——services
 不反向依赖 router。
 
 Agent-tree data operations. Since rev 50: the tree (agent_nodes) alone says who
 is an agent and who their parent is; users.agent_user_id alone says which agent
 owns a customer; invite_code is the ad source only. An agent's scope is the
 customers owned by them or any descendant plus the descendant agents. Who may
-do what lives in routers/invite.py.
+do what lives in routers/invite/.
 """
 from datetime import datetime, timezone
 

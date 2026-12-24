@@ -31,7 +31,7 @@ class RegisterRequest(AuthRequest):
     phone: str = Field(min_length=3, max_length=24, description="国内号码部分")
 
     # 邀请链接归因码（落地页 ?ref= 捕获）。可选；乱填或已停用一律静默忽略，
-    # 绝不影响注册本身（见 routers/invite.py 的 apply_invite）。
+    # 绝不影响注册本身（见 routers/invite/ 的 apply_invite）。
     # Optional invite-link code captured from ?ref=; unknown or disabled codes
     # are silently ignored and never block registration (see apply_invite).
     ref: str | None = Field(default=None, max_length=32)

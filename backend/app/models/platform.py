@@ -13,12 +13,12 @@ class PlatformSetting(Base):
     存放"管理员想在后台改、不想改代码"的运营配置——当前是合作券商锁
     （broker_lock_enabled / broker_patterns / broker_display_name /
     broker_referral_url），未来的同类配置也放这里。读取走
-    services/settings_store.py 的进程内缓存，未写入的键回落到代码里的默认值。
+    services/settings_store/ 的进程内缓存，未写入的键回落到代码里的默认值。
 
     Platform-wide settings (key-value, JSON-encoded values). Holds operational
     config admins want to change from the panel without a deploy — currently
     the partner-broker lock; future knobs of the same kind belong here too.
-    Reads go through the in-process cache in services/settings_store.py, and
+    Reads go through the in-process cache in services/settings_store/, and
     missing keys fall back to code defaults.
     """
     __tablename__ = "platform_settings"

@@ -108,7 +108,7 @@ class InviteLinkAgent(Base):
     can then see that link's clicks, signups and the (read-only) list of users
     it brought in on the /agent page. "Agent" is not a role: users.role is
     untouched and entitlements are unchanged — agent-ness is derived purely from
-    having a row here (see is_agent in routers/invite.py), so no require_admin
+    having a row here (see is_agent in routers/invite/), so no require_admin
     or role === 'admin' check anywhere needs to know about it. Many links per
     agent; unassigning deletes the row here and leaves invite_links alone.
     Deleting a link (hard or soft) removes its rows here too.

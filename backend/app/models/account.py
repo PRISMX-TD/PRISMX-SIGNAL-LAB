@@ -75,11 +75,11 @@ class User(Base):
     plan_is_trial = Column(Boolean, default=False, nullable=False)
     # 注册来源归因：经邀请链接注册时写入该链接的 code，此后永不改动。注册人数
     # 统计按它分组——与 plan_note 里的标记名快照解耦，管理员手改备注不影响统计
-    # （见 routers/invite.py 的 apply_invite 与 admin 列表的 GROUP BY）。
+    # （见 routers/invite/ 的 apply_invite 与 admin 列表的 GROUP BY）。
     # Signup attribution: the invite link's code, written once at registration
     # and never changed. Registration counts group by this column — decoupled
     # from the label snapshot in plan_note, so admins editing notes can't skew
-    # the stats (see apply_invite in routers/invite.py).
+    # the stats (see apply_invite in routers/invite/).
     invite_code = Column(String, nullable=True)
     # rev 50：归属代理（users.id）。与 invite_code（来源）分开存：注册时如果带的是代理链接，
     # 写入那条链接当时的主人；之后只有管理员手动改、撤销代理、转链接时勾了「连同客户迁移」

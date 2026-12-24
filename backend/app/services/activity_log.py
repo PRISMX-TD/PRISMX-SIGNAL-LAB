@@ -1,7 +1,7 @@
 """操作日志（管理后台「操作日志」页）的写入工具：activity_events 表的唯一写入口。
 
 **这张表只装别处没有记录的事件。** 交易指令在 orders、MT5 侧平仓在 closed_trades、管理员
-改动在 admin_audit_logs，读接口（services/activity_feed.py）按时间把它们和这里合并，不要把
+改动在 admin_audit_logs，读接口（services/activity_feed/）按时间把它们和这里合并，不要把
 那些事再往这里抄一遍。
 
 **写法只有两种，都不加新的提交：**
@@ -120,7 +120,7 @@ Postgres 上整笔事务不会被打成「已中止」而让业务的 COMMIT 悄
 Write-side helpers for the admin activity log; the only writer of activity_events.
 
 The table only holds events nothing else records. Orders, closing deals and admin
-edits have their own tables and the reader (services/activity_feed.py) merges them
+edits have their own tables and the reader (services/activity_feed/) merges them
 by time — don't copy those here.
 
 Two ways to write, neither adds a commit:

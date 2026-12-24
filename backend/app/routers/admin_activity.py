@@ -1,6 +1,6 @@
 """管理后台「操作日志」页的两个只读端点（设计 2026-10-09 §5.1 / §5.2）。
 
-逻辑全在 services/activity_feed.py（纯函数为主、SQLite 可测），这里只做参数解析与错误
+逻辑全在 services/activity_feed/（纯函数为主、SQLite 可测），这里只做参数解析与错误
 映射：参数不合法 400，详情找不到 404，Postgres 语句超时（SET LOCAL statement_timeout）503。
 
 和 gamification / competitions 的管理 router 一样，require_admin 挂在 router 自己身上，
@@ -8,7 +8,7 @@ main.py 挂载时再挂一层——单独 include 这个对象也不会裸奔（
 同一条规矩）。
 
 Two read-only endpoints for the admin "activity log" page (design 2026-10-09
-§5.1 / §5.2). All logic lives in services/activity_feed.py; this module only
+§5.1 / §5.2). All logic lives in services/activity_feed/; this module only
 parses parameters and maps errors (bad input 400, unknown detail 404, a
 Postgres statement timeout 503).
 require_admin sits on the router itself as well as on main.py's mount, so

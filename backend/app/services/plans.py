@@ -23,11 +23,11 @@ from datetime import datetime, timedelta, timezone
 
 # 每个付费套餐买到的天数。放在这里而不是 routers/payments.py：除了下单与入账，
 # 「这笔付费到今天还在不在有效期内」也要用它（代理降级前的付费保护，见
-# routers/invite.py），而那是另一个 router——router 之间互相 import 正是
+# routers/invite/），而那是另一个 router——router 之间互相 import 正是
 # services/pagination.py 顶部那段说明要消灭的东西。
 # Days bought by each paid plan. Kept here rather than in routers/payments.py
 # because "is this payment still inside its window" is also asked from another
-# router (the paid-customer guard in routers/invite.py), and router-to-router
+# router (the paid-customer guard in routers/invite/), and router-to-router
 # imports are exactly what services/pagination.py's note is about.
 PLAN_DAYS: dict[str, int] = {"pro_monthly": 30, "pro_yearly": 365}
 

@@ -8,7 +8,7 @@
 pick_ref 仍保留那个旧口径，只给公开比赛页的「开户」跳转用：那里要的是「这位访客该去哪个
 开户地址」，代理链接优先正是想要的行为，漏斗也一直按它记。
 
-放在 services 里，是因为 routers/invite.py（注册）与 services/open_account.py（开户跳转）都要用，
+放在 services 里，是因为 routers/invite/（注册）与 services/open_account.py（开户跳转）都要用，
 service 不能反过来依赖 router（同 services/agents.py 的说明）。「30 天」只靠前端的 ref TTL 保证，
 后端不知道 ref 是什么时候存的。
 
@@ -29,7 +29,7 @@ MAX_REFS = 5
 
 
 def normalize_code(code: str) -> str:
-    """查库前去空白转小写——码的字符集全小写，所以无损（详见 routers/invite.py 的说明）。
+    """查库前去空白转小写——码的字符集全小写，所以无损（详见 routers/invite/ 的说明）。
     Trim and lowercase before lookup; lossless since codes are lowercase-only."""
     return code.strip().lower()
 
