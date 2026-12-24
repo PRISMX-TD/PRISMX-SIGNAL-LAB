@@ -300,7 +300,6 @@
     "planBreakdown": "订阅等级",
     "log": {
       "title": "操作日志",
-      "subtitle": "注册、绑定 MT5、交易、止盈止损、管理员操作……每件事一行，点开看详情。",
       "tz": "时间均为北京时间（UTC+8）",
       "userRowBtn": "日志",
       "userRowBtnHint": "看这位用户的操作日志",
@@ -455,12 +454,9 @@
         "l8": "上线前的登录、改密码、邮箱验证没有历史；不记录 IP。"
       },
       "detail": {
-        "title": "记录详情",
         "loading": "正在读取详情…",
         "loadError": "详情没有加载出来",
         "basic": "基本信息",
-        "kind": "类型",
-        "occurredAt": "发生时间",
         "dealAt": "MT5 成交时间",
         "recordedAt": "记录时间",
         "user": "用户",
@@ -1544,14 +1540,10 @@
       "hint": "生成带标记名的推广链接（?ref=码）。通过链接注册的用户，用户列表的「备注」栏会自动写入该链接的标记名。点击数为参考值——无法防刷、跨设备点击不计；注册数以实际创建的账号为准。链接不可删除，合作结束请停用。打开「送试用」后，经该链接注册的用户会在注册当刻自动开通 PRO 试用（天数取运营设置里的全局天数）；全局免费试用关闭时该开关不生效。",
       "labelPlaceholder": "标记名，如：KOL-小王",
       "create": "生成链接",
-      "colLabel": "标记名",
       "colLink": "链接",
       "colClicks": "点击",
       "colRegistrations": "注册",
       "colStatus": "状态",
-      "colGrantsTrial": "送试用",
-      "grantsTrialOn": "送",
-      "grantsTrialOff": "不送",
       "grantsTrialBlocked": "全局免费试用已关闭，此开关暂不生效",
       "colCreated": "创建时间",
       "copy": "复制",
@@ -1560,12 +1552,7 @@
       "save": "保存",
       "active": "启用中",
       "inactive": "已停用",
-      "enable": "启用",
-      "disable": "停用",
       "empty": "还没有邀请链接，先在上方生成一条",
-      "colAgents": "推荐官",
-      "assign": "指派",
-      "assignTitle": "指派推荐官",
       "assignSearch": "搜邮箱或手机号",
       "assignNoResult": "没有匹配的用户",
       "assignAlready": "已指派",
@@ -1742,7 +1729,6 @@
       "published": "已发布",
       "draft": "草稿",
       "publishedLabel": "对用户可见",
-      "delete": "删除",
       "deleteConfirm": "确认删除这条策略介绍？",
       "moveUp": "上移",
       "moveDown": "下移",
@@ -1757,8 +1743,6 @@
       "uploading": "上传中…",
       "imageUrlOrUpload": "图片地址，或点左侧上传",
       "legacyDetailHint": "这是旧版的整段说明，仍会在详情页显示（当上面的详细说明为空时）。建议把内容粘贴进上面的详细说明后清空这里。",
-      "detailZh": "详细说明（中文）",
-      "detailEn": "详细说明（英文）",
       "marketRegimeZh": "适用行情（中文）",
       "marketRegimeEn": "适用行情（英文）",
       "holdingTimeZh": "典型持仓时长（中文）",
@@ -2370,7 +2354,6 @@
         "noUrl": "打开公开页前要先填本场开户链接",
         "urlNotHttps": "开户链接必须是 https:// 开头的完整网址"
       },
-      "featured": "主推比赛",
       "setFeatured": "设为主推比赛",
       "unsetFeatured": "取消主推",
       "featuredNeedsPublic": "先打开这场比赛的公开页，才能设为主推",
@@ -2384,10 +2367,6 @@
       "openAccount": "开户链接",
       "notSet": "未填写",
       "noRows": "还没有上榜选手",
-      "colRank": "名次",
-      "colName": "选手",
-      "colScore": "成绩",
-      "colSample": "已平仓",
       "integrity": "完整性报告",
       "integrityEmpty": "没有发现可疑标记",
       "flagsTitle": "有标记的参赛条目",
@@ -2493,7 +2472,6 @@
         "assignee": "客服",
         "chooseAssignee": "选择客服",
         "priority": "优先级",
-        "expires": "跟进期限（天）",
         "notePlaceholder": "给客服的说明（可选）",
         "willAssign": "将分配 {{n}} 位",
         "skipDnc": "{{n}} 位要求不再联系，跳过",
@@ -2546,7 +2524,6 @@
         "col": {
           "customer": "客户",
           "agent": "客服",
-          "goal": "目标",
           "label": "标签",
           "latest": "最近记录",
           "notes": "记录",
@@ -2567,7 +2544,6 @@
           "agent": "客服",
           "goal": "目标",
           "priority": "优先级",
-          "assignedBy": "分配人",
           "assignedAt": "分配时间",
           "firstContact": "首次联系",
           "expires": "截止",
@@ -2612,7 +2588,6 @@
         "none": "没有待审批的项目",
         "by": "申请人：{{name}}",
         "conversions": "待审核转化（{{n}}）",
-        "credited": "计入：{{name}}",
         "approveBody": "确认批准？",
         "rejectBody": "确认驳回？",
         "notePlaceholder": "审批备注（可选）",
@@ -2654,18 +2629,6 @@
         "empty": "还没有快捷回复",
         "edit": "编辑",
         "deleteBody": "删除快捷回复「{{title}}」？"
-      },
-      "settings": {
-        "support_comp_days_max": "客服单次补偿天数上限",
-        "support_comp_days_max_hint": "超过要管理员审批",
-        "support_follow_up_days": "默认跟进期限（天）",
-        "support_follow_up_days_hint": "分配时未填写就用这个值",
-        "support_outsourced_reveal_daily": "外包客服每日查看电话上限",
-        "support_outsourced_reveal_daily_hint": "个人设置的上限优先",
-        "support_alert_reveal_per_hour": "每小时查看电话告警阈值",
-        "support_alert_reveal_per_hour_hint": "超过会通知管理员",
-        "support_alert_views_per_hour": "每小时查看客户告警阈值",
-        "support_alert_views_per_hour_hint": "超过会通知管理员"
       }
     },
     "ticketDelete": {
@@ -2729,7 +2692,6 @@
       "openHint": "打开用户档案：资料、MT5、IP、最近动态",
       "loadFail": "加载失败",
       "retry": "重试",
-      "plan": "等级",
       "expires": "到期",
       "permanent": "永久",
       "registered": "注册",
@@ -2738,7 +2700,6 @@
       "source": "来源",
       "agent": "归属推荐官",
       "note": "备注",
-      "role": "角色",
       "verified": "邮箱已验证",
       "unverified": "邮箱未验证",
       "disabled": "已停用",
@@ -2771,35 +2732,6 @@
       "empty": "没有匹配的用户",
       "typeMore": "至少输入 2 个字"
     },
-    "econ": {
-      "keySet": "已配置",
-      "keyMissing": "未配置",
-      "counts": "{{releases}} 条发布 · {{previews}} 份预案",
-      "syncNow": "立即同步",
-      "hint": "第一期只在管理员页面可见。总开关关闭时不会自动请求；「立即同步」约消耗 2–3 次 Narwhal 调用。预案只描述倾向，不构成交易建议。",
-      "days": "{{n}} 天",
-      "atLeast": "≥{{n}} 星",
-      "refresh": "刷新",
-      "empty": "这段时间没有数据。先点「立即同步」。",
-      "cancelled": "已取消",
-      "previewFailed": "预案失败",
-      "measure": "指标",
-      "indicative": "时间为预估",
-      "writing": "生成中…",
-      "regenerate": "重写预案",
-      "generate": "生成预案",
-      "outcome": {
-        "above": "高于预期",
-        "inline": "符合预期",
-        "below": "低于预期"
-      },
-      "outcomeShort": {
-        "above": "高于",
-        "inline": "符合",
-        "below": "低于"
-      },
-      "generateHint": "只写橙色和红色，已写好且预期值没变的会跳过。每组一次模型调用，受每日上限约束。周五起系统也会自动写好下一整周。"
-    },
     "persona": {
       "title": "交易报告",
       "visible": "对用户开放",
@@ -2823,10 +2755,8 @@
     "retry": "重试",
     "yes": "是",
     "no": "否",
-    "pickSomething": "从左侧选一张工单或一位跟进用户",
     "pickCustomer": "正在载入提交人资料…",
     "backToList": "返回列表",
-    "backToThread": "返回工单",
     "tab": {
       "tickets": "工单",
       "followUps": "我的跟进"
@@ -2853,7 +2783,6 @@
       "me": "我的",
       "none": "未分配",
       "all": "全部",
-      "anyStatus": "全部状态",
       "empty": "这里没有工单",
       "assignedTo": "{{name}} 跟进中",
       "unassignedTag": "待回复",
@@ -2864,7 +2793,6 @@
       "internalTag": "内部备注",
       "assigned": "指派已更新",
       "noteSaved": "内部备注已保存",
-      "customer": "查看客户",
       "assignTo": "指派给",
       "unassign": "未分配",
       "me": "我自己",
@@ -2882,9 +2810,6 @@
     "followUps": {
       "count": "进行中 {{n}} 位",
       "empty": "暂时没有分配给你的跟进",
-      "overdue": "已逾期：",
-      "next": "下次跟进：",
-      "noNext": "未设置下次跟进时间",
       "tabCustomers": "跟进客户",
       "emptyHint": "管理员分配跟进客户后，会出现在这里。",
       "noMatch": "这个标签下暂时没有客户",
@@ -2955,7 +2880,6 @@
     "card": {
       "groupContact": "联系",
       "groupAccount": "账户",
-      "groupSource": "来源",
       "noNickname": "（未设昵称）",
       "real": "真实",
       "demo": "模拟",
@@ -2994,13 +2918,8 @@
       "noMt5": "还没有绑定 MT5 账户",
       "balance": "余额",
       "followUp": "我的跟进",
-      "expires": "截止 {{time}}",
       "status": "跟进状态",
       "statusSaved": "跟进状态已更新",
-      "closingHint": "选「已转化 / 无意向」会结束这条跟进；「联系不上」仍保留在名单里，可以继续跟进。",
-      "nextContact": "下次跟进时间（UTC+8）",
-      "nextSaved": "下次跟进时间已更新",
-      "clearNext": "清除",
       "notes": "跟进记录",
       "noNotes": "还没有跟进记录",
       "outcome": "结果",
@@ -3062,8 +2981,7 @@
       "nickname": "昵称",
       "email": "邮箱",
       "phone": "手机号",
-      "account": "账号",
-      "text": "内容"
+      "account": "账号"
     },
     "activity": {
       "title": "最近动态",
@@ -3128,8 +3046,7 @@
       "cancel": "取消",
       "saveTemplate": "存为快捷回复",
       "templateTitle": "给这条快捷回复起个名字",
-      "templateSaved": "已存为快捷回复",
-      "templateVars": "可用变量：{nickname} 昵称、{email} 邮箱、{ticket} 工单标题"
+      "templateSaved": "已存为快捷回复"
     }
   }
 }

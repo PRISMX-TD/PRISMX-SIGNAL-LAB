@@ -4,10 +4,8 @@
     "retry": "Thử lại",
     "yes": "Có",
     "no": "Không",
-    "pickSomething": "Chọn một phiếu hỗ trợ hoặc một khách cần theo dõi ở bên trái",
     "pickCustomer": "Đang tải thông tin người gửi…",
     "backToList": "Về danh sách",
-    "backToThread": "Về phiếu hỗ trợ",
     "tab": {
       "tickets": "Phiếu hỗ trợ",
       "followUps": "Khách tôi theo dõi"
@@ -34,7 +32,6 @@
       "me": "Của tôi",
       "none": "Chưa giao",
       "all": "Tất cả",
-      "anyStatus": "Mọi trạng thái",
       "empty": "Không có phiếu nào",
       "assignedTo": "{{name}} đang xử lý",
       "unassignedTag": "Chờ trả lời",
@@ -45,7 +42,6 @@
       "internalTag": "Ghi chú nội bộ",
       "assigned": "Đã cập nhật người xử lý",
       "noteSaved": "Đã lưu ghi chú nội bộ",
-      "customer": "Xem khách hàng",
       "assignTo": "Giao cho",
       "unassign": "Chưa giao",
       "me": "Tôi",
@@ -63,9 +59,6 @@
     "followUps": {
       "count": "Đang theo dõi {{n}} người",
       "empty": "Chưa có khách nào được giao cho bạn",
-      "overdue": "Quá hạn:",
-      "next": "Liên hệ tiếp:",
-      "noNext": "Chưa đặt thời gian liên hệ tiếp",
       "tabCustomers": "Khách hàng theo dõi",
       "emptyHint": "Khách hàng sẽ xuất hiện ở đây khi quản trị viên phân công cho bạn.",
       "noMatch": "Không có khách hàng với nhãn này",
@@ -136,7 +129,6 @@
     "card": {
       "groupContact": "Liên hệ",
       "groupAccount": "Tài khoản",
-      "groupSource": "Nguồn",
       "noNickname": "(chưa đặt biệt danh)",
       "real": "Thật",
       "demo": "Demo",
@@ -175,13 +167,8 @@
       "noMt5": "Chưa liên kết tài khoản MT5",
       "balance": "Số dư",
       "followUp": "Theo dõi của tôi",
-      "expires": "Hạn {{time}}",
       "status": "Trạng thái theo dõi",
       "statusSaved": "Đã cập nhật trạng thái",
-      "closingHint": "Chọn Đã chuyển đổi / Không quan tâm sẽ đóng việc theo dõi; Không liên lạc được vẫn giữ trong danh sách.",
-      "nextContact": "Liên hệ tiếp (UTC+8)",
-      "nextSaved": "Đã cập nhật thời gian liên hệ tiếp",
-      "clearNext": "Xóa",
       "notes": "Ghi chép theo dõi",
       "noNotes": "Chưa có ghi chép",
       "outcome": "Kết quả",
@@ -243,8 +230,7 @@
       "nickname": "Biệt danh",
       "email": "Email",
       "phone": "Số điện thoại",
-      "account": "Tài khoản",
-      "text": "Nội dung"
+      "account": "Tài khoản"
     },
     "activity": {
       "title": "Hoạt động gần đây",
@@ -309,8 +295,7 @@
       "cancel": "Hủy",
       "saveTemplate": "Lưu thành trả lời nhanh",
       "templateTitle": "Đặt tên cho trả lời nhanh",
-      "templateSaved": "Đã lưu thành trả lời nhanh",
-      "templateVars": "Biến: {nickname} biệt danh, {email} email, {ticket} tiêu đề phiếu"
+      "templateSaved": "Đã lưu thành trả lời nhanh"
     }
   }
 }

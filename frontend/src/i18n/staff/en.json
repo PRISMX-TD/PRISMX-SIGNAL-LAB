@@ -300,7 +300,6 @@
     "planBreakdown": "Subscription plan",
     "log": {
       "title": "Activity log",
-      "subtitle": "Sign-ups, MT5 links, trades, stops and targets, admin actions — one line each; open a row for details.",
       "tz": "All times are Beijing time (UTC+8)",
       "userRowBtn": "Log",
       "userRowBtnHint": "Open this user's activity log",
@@ -456,12 +455,9 @@
         "l8": "Sign-ins, password changes and email verifications from before the release have no history; IP addresses are not recorded."
       },
       "detail": {
-        "title": "Record details",
         "loading": "Loading details…",
         "loadError": "Couldn't load the details",
         "basic": "Basics",
-        "kind": "Type",
-        "occurredAt": "Happened at",
         "dealAt": "MT5 fill time",
         "recordedAt": "Recorded at",
         "user": "User",
@@ -1552,14 +1548,10 @@
       "hint": "Create labeled promo links (?ref=code). Users who register through a link get its label written into the Note column of the user list automatically. Clicks are indicative only — not abuse-proof, and cross-device clicks are invisible; registrations reflect real accounts. Links cannot be deleted; deactivate them when a campaign ends. Turning on \"Trial\" auto-grants a PRO trial the moment a user registers through that link (days come from the global setting in operations settings); it has no effect while the global free trial is off.",
       "labelPlaceholder": "Label, e.g. KOL-Jamie",
       "create": "Create link",
-      "colLabel": "Label",
       "colLink": "Link",
       "colClicks": "Clicks",
       "colRegistrations": "Signups",
       "colStatus": "Status",
-      "colGrantsTrial": "Trial",
-      "grantsTrialOn": "On",
-      "grantsTrialOff": "Off",
       "grantsTrialBlocked": "The global free trial is off — this switch has no effect right now",
       "colCreated": "Created",
       "copy": "Copy",
@@ -1568,12 +1560,7 @@
       "save": "Save",
       "active": "Active",
       "inactive": "Disabled",
-      "enable": "Enable",
-      "disable": "Disable",
       "empty": "No invite links yet — create one above",
-      "colAgents": "Ambassadors",
-      "assign": "Assign",
-      "assignTitle": "Assign an ambassador",
       "assignSearch": "Search by email or phone",
       "assignNoResult": "No matching users",
       "assignAlready": "Assigned",
@@ -1750,7 +1737,6 @@
       "published": "Published",
       "draft": "Draft",
       "publishedLabel": "Visible to users",
-      "delete": "Delete",
       "deleteConfirm": "Delete this strategy write-up?",
       "moveUp": "Move up",
       "moveDown": "Move down",
@@ -1765,8 +1751,6 @@
       "uploading": "Uploading…",
       "imageUrlOrUpload": "Image URL, or upload on the left",
       "legacyDetailHint": "This is the old single-block description; it still shows on the detail page when the description above is empty. Paste it into the description above, then clear this field.",
-      "detailZh": "Full description (Chinese)",
-      "detailEn": "Full description (English)",
       "marketRegimeZh": "Market regime (Chinese)",
       "marketRegimeEn": "Market regime (English)",
       "holdingTimeZh": "Typical holding time (Chinese)",
@@ -2380,7 +2364,6 @@
         "noUrl": "Fill in the account-opening link before going public",
         "urlNotHttps": "The account-opening link must be a full https:// URL"
       },
-      "featured": "Featured",
       "setFeatured": "Set as featured",
       "unsetFeatured": "Unset featured",
       "featuredNeedsPublic": "Turn on this competition's public page before featuring it",
@@ -2394,10 +2377,6 @@
       "openAccount": "Account link",
       "notSet": "Not set",
       "noRows": "No ranked entries yet",
-      "colRank": "Rank",
-      "colName": "Trader",
-      "colScore": "Score",
-      "colSample": "Closed",
       "integrity": "Integrity report",
       "integrityEmpty": "No flags found",
       "flagsTitle": "Flagged entries",
@@ -2503,7 +2482,6 @@
         "assignee": "Agent",
         "chooseAssignee": "Choose an agent",
         "priority": "Priority",
-        "expires": "Follow-up window (days)",
         "notePlaceholder": "Notes for the agent (optional)",
         "willAssign": "{{n}} will be assigned",
         "skipDnc": "{{n}} asked not to be contacted; skipped",
@@ -2556,7 +2534,6 @@
         "col": {
           "customer": "Customer",
           "agent": "Agent",
-          "goal": "Goal",
           "label": "Label",
           "latest": "Latest note",
           "notes": "Notes",
@@ -2577,7 +2554,6 @@
           "agent": "Agent",
           "goal": "Goal",
           "priority": "Priority",
-          "assignedBy": "Assigned by",
           "assignedAt": "Assigned",
           "firstContact": "First contact",
           "expires": "Deadline",
@@ -2622,7 +2598,6 @@
         "none": "Nothing waiting for approval",
         "by": "Requested by {{name}}",
         "conversions": "Conversions to review ({{n}})",
-        "credited": "Credited to {{name}}",
         "approveBody": "Approve this?",
         "rejectBody": "Reject this?",
         "notePlaceholder": "Review note (optional)",
@@ -2664,18 +2639,6 @@
         "empty": "No canned replies yet",
         "edit": "Edit",
         "deleteBody": "Delete the canned reply “{{title}}”?"
-      },
-      "settings": {
-        "support_comp_days_max": "Max compensation days per agent action",
-        "support_comp_days_max_hint": "More than this needs admin approval",
-        "support_follow_up_days": "Default follow-up window (days)",
-        "support_follow_up_days_hint": "Used when an assignment doesn't set one",
-        "support_outsourced_reveal_daily": "Outsourced daily phone-view limit",
-        "support_outsourced_reveal_daily_hint": "A per-agent limit takes priority",
-        "support_alert_reveal_per_hour": "Phone views per hour alert threshold",
-        "support_alert_reveal_per_hour_hint": "Admins are notified above this",
-        "support_alert_views_per_hour": "Customer views per hour alert threshold",
-        "support_alert_views_per_hour_hint": "Admins are notified above this"
       }
     },
     "ticketDelete": {
@@ -2740,7 +2703,6 @@
       "openHint": "Open the user profile: details, MT5, IPs, recent activity",
       "loadFail": "Failed to load",
       "retry": "Retry",
-      "plan": "Plan",
       "expires": "Expires",
       "permanent": "Permanent",
       "registered": "Signed up",
@@ -2749,7 +2711,6 @@
       "source": "Source",
       "agent": "Ambassador",
       "note": "Note",
-      "role": "Role",
       "verified": "Email verified",
       "unverified": "Email unverified",
       "disabled": "Disabled",
@@ -2782,35 +2743,6 @@
       "empty": "No matching users",
       "typeMore": "Type at least 2 characters"
     },
-    "econ": {
-      "keySet": "set",
-      "keyMissing": "missing",
-      "counts": "{{releases}} releases · {{previews}} previews",
-      "syncNow": "Sync now",
-      "hint": "Admin-only for now. With the switch off nothing is requested automatically; Sync now costs about 2–3 Narwhal calls. Previews describe tendencies only, not trading advice.",
-      "days": "{{n}} days",
-      "atLeast": "≥{{n}} stars",
-      "refresh": "Refresh",
-      "empty": "No data in this range. Try Sync now.",
-      "cancelled": "Cancelled",
-      "previewFailed": "Preview failed",
-      "measure": "Measure",
-      "indicative": "Time is indicative",
-      "writing": "Writing…",
-      "regenerate": "Rewrite preview",
-      "generate": "Write preview",
-      "outcome": {
-        "above": "Above consensus",
-        "inline": "In line",
-        "below": "Below consensus"
-      },
-      "outcomeShort": {
-        "above": "Above",
-        "inline": "In line",
-        "below": "Below"
-      },
-      "generateHint": "Orange and red only; cached previews with an unchanged consensus are skipped. One model call per group, bound by the daily cap. From Friday the system also writes the whole next week."
-    },
     "persona": {
       "title": "Trading report",
       "visible": "Open to users",
@@ -2834,10 +2766,8 @@
     "retry": "Retry",
     "yes": "Yes",
     "no": "No",
-    "pickSomething": "Pick a ticket or a follow-up on the left",
     "pickCustomer": "Loading the submitter's profile…",
     "backToList": "Back to list",
-    "backToThread": "Back to ticket",
     "tab": {
       "tickets": "Tickets",
       "followUps": "My follow-ups"
@@ -2864,7 +2794,6 @@
       "me": "Mine",
       "none": "Unassigned",
       "all": "All",
-      "anyStatus": "Any status",
       "empty": "No tickets here",
       "assignedTo": "{{name}} is on it",
       "unassignedTag": "Awaiting reply",
@@ -2875,7 +2804,6 @@
       "internalTag": "Internal note",
       "assigned": "Assignment updated",
       "noteSaved": "Internal note saved",
-      "customer": "View customer",
       "assignTo": "Assign to",
       "unassign": "Unassigned",
       "me": "Me",
@@ -2893,9 +2821,6 @@
     "followUps": {
       "count": "{{n}} active",
       "empty": "No follow-ups assigned to you yet",
-      "overdue": "Overdue:",
-      "next": "Next contact:",
-      "noNext": "No next contact time set",
       "tabCustomers": "Customers",
       "emptyHint": "Customers appear here once an admin assigns them to you.",
       "noMatch": "No customers with this label",
@@ -2966,7 +2891,6 @@
     "card": {
       "groupContact": "Contact",
       "groupAccount": "Account",
-      "groupSource": "Source",
       "noNickname": "(no nickname)",
       "real": "Real",
       "demo": "Demo",
@@ -3005,13 +2929,8 @@
       "noMt5": "No MT5 account linked yet",
       "balance": "Balance",
       "followUp": "My follow-up",
-      "expires": "Due {{time}}",
       "status": "Follow-up status",
       "statusSaved": "Status updated",
-      "closingHint": "Converted / Not interested closes the follow-up; Unreachable keeps it on your list.",
-      "nextContact": "Next contact (UTC+8)",
-      "nextSaved": "Next contact time updated",
-      "clearNext": "Clear",
       "notes": "Notes",
       "noNotes": "No notes yet",
       "outcome": "Outcome",
@@ -3073,8 +2992,7 @@
       "nickname": "Nickname",
       "email": "Email",
       "phone": "Phone",
-      "account": "Account",
-      "text": "Text"
+      "account": "Account"
     },
     "activity": {
       "title": "Recent activity",
@@ -3139,8 +3057,7 @@
       "cancel": "Cancel",
       "saveTemplate": "Save as canned reply",
       "templateTitle": "Name this canned reply",
-      "templateSaved": "Saved as a canned reply",
-      "templateVars": "Variables: {nickname}, {email}, {ticket} (ticket title)"
+      "templateSaved": "Saved as a canned reply"
     }
   }
 }

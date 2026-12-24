@@ -15,20 +15,7 @@
     "error": "操作失败，请重试",
     "processing": "处理中…"
   },
-  "auth": {
-    "completeTitle": "完善资料",
-    "completeSubtitle": "还差一步：请填写手机号码，之后即可开始使用",
-    "completeSubtitleNickname": "还差一步：给自己起个昵称，之后即可开始使用",
-    "completeSubtitleBoth": "还差一步：填写手机号码并给自己起个昵称，之后即可开始使用",
-    "nicknamePlaceholder": "你的昵称",
-    "nicknameHint": "2–20 个字符，全站唯一；这是你在榜单与主页上的名字，之后可以在账户设置里修改",
-    "completeSubmit": "提交并继续",
-    "completeSignOut": "退出登录，换个账号"
-  },
   "signals": {
-    "title": "实时交易信号",
-    "subtitle": "棱镜量化因子驱动",
-    "countUnit": "条",
     "tabs": {
       "realtime": "实时信号",
       "platformStrategies": "策略介绍",
@@ -47,11 +34,8 @@
       "readMore": "查看详细说明",
       "backToList": "返回策略列表",
       "notFound": "找不到这条策略，它可能已被下架。",
-      "prev": "上一条",
-      "next": "下一条",
       "disclaimer": "以上描述的是策略的设计思路，不是收益承诺。"
     },
-    "waitingForSignals": "等待信号引擎或 TradingView 推送信号……",
     "entry": "入场价",
     "stopLoss": "止损",
     "takeProfit": "止盈",
@@ -66,16 +50,12 @@
     "sortBy": "排序",
     "all": "全部",
     "focus": {
-      "backToDashboard": "返回仪表盘",
       "prev": "上一个信号",
       "next": "下一个信号",
       "heading": "多周期趋势",
       "bull": "看多",
       "bear": "看空",
       "neutral": "中性",
-      "adviceBull": "多周期趋势一致向上，整体看多。",
-      "adviceBear": "多周期趋势一致向下，整体看空。",
-      "adviceNeutral": "各周期方向分歧，趋势暂不明朗。",
       "signalHeading": "可执行信号",
       "communitySentiment": "市场情绪",
       "tfRail": "趋势共振",
@@ -84,8 +64,6 @@
       "remainingTtl": "剩余时效",
       "otherActive": "其他活跃信号",
       "rrLabel": "盈亏比",
-      "signalTotal": "信号总数",
-      "signalVolume7d": "信号发出量 (7日)",
       "quotesHeading": "实时行情报价",
       "marketClosed": "休市",
       "live": "MT5 在线",
@@ -105,7 +83,6 @@
     "colEntry": "入场",
     "colSl": "止损",
     "colTp": "止盈",
-    "colIndicator": "触发指标",
     "analysis": {
       "title": "策略分析",
       "subtitle": "近 {{days}} 天 · 已公开策略的客观胜率",
@@ -146,14 +123,11 @@
     "volumeDec": "减少手数",
     "volumeInc": "增加手数",
     "account": "账户",
-    "estMargin": "预估保证金占用",
     "currentPrice": "现价",
     "refPrice": "参考价",
     "slowBroker": "券商响应较慢，请勿重复下单",
     "slowBrokerLeave": "券商响应较慢，请勿重复下单。可以先关闭，稍后在「交易」页查看结果",
     "sizeMode": "手数模式",
-    "sizeModeLots": "手数",
-    "sizeModeRisk": "风险百分比",
     "riskPct": "风险",
     "riskNeedsSl": "先设置止损才能按风险百分比计算手数",
     "riskUnsupportedPair": "该品种暂不支持按风险百分比估算手数，请手动填写手数",
@@ -172,7 +146,6 @@
     "filled": "已成交 @ {{price}}",
     "rejected": "下单被拒绝：{{msg}}",
     "ackTimeout": "暂未收到回执，请到「交易」页查看最新状态",
-    "timeoutNote": "指令若在 5 分钟内未被执行，将自动取消，不会在之后按过时价格成交。本平台仅提供信号工具，不构成投资建议，交易风险自负。",
     "noBridge": "尚未连接 MT5。前往「连接 MT5」填入账号和密码即可直接连接，无需安装任何程序。",
     "allOffline": "已连接的 MT5 账户当前都已离线。请前往「连接 MT5」查看连接状态后重试。",
     "pendingPlaced": "挂单已挂出 @ {{price}}",
@@ -194,25 +167,19 @@
     "reverseLevelsStale": "价格已变化，反向后的止损/止盈已失效，请手动调整"
   },
   "account": {
-    "title": "账户详情",
     "loadError": "账户信息没有加载出来，请检查网络后刷新页面",
     "neverExpires": "永不过期",
-    "planTrialTag": "PRO（试用）",
     "balance": "余额",
     "equity": "净值",
     "marginLevel": "保证金比例",
     "leverage": "杠杆",
     "changePassword": "修改密码",
-    "oldPassword": "旧密码",
-    "newPassword": "新密码（至少 8 位）",
     "pwTooShort": "新密码至少 8 位",
     "pwChanged": "密码已更新",
     "pwError": "密码更新失败",
-    "notifications": "通知设置",
     "notifUpgradeRequired": "免费版不支持通知推送，升级后即可解锁",
     "notifNoCategories": "暂无指标类别，信号引擎运行后将自动出现",
     "notifNoSymbols": "暂无品种，信号引擎运行后将自动出现",
-    "notifFilterHint": "策略与品种需同时命中才会推送，例如勾选「AIFT + 黄金」时只有 AIFT 发出的黄金信号才会通知。勾选「全部」则该维度不做限制，且后续新增的品种也会自动覆盖。",
     "notifStrategyLabel": "按策略",
     "notifEconLabel": "财经提醒",
     "notifSymbolLabel": "按品种",
@@ -221,10 +188,6 @@
       "strategy_signal": "我的策略信号",
       "econ_alert": "红色数据公布前 30 分钟"
     },
-    "notifWindowHeading": "推送时段",
-    "notifWindowEnable": "仅在指定时段推送",
-    "notifWindowTo": "至",
-    "notifWindowHint": "跨零点的时段（如 22:00 至 07:00）按隔夜处理；时段外产生的通知不会补发。时区取自本设备：{{tz}}",
     "notifProcessing": "处理中…",
     "autoTitle": "智能风控",
     "autoHint": "以 R 为单位设定规则（R = 开仓时的止损距离）。例如浮盈达到 1R 时自动把止损移到入场价。仅作用于通过 PRISMX 下单开出的仓位，手动开的仓不受影响；开仓时未设止损的仓位无法计算 R，会被跳过。所有自动指令都会出现在「交易」页，全程可追溯。",
@@ -234,9 +197,6 @@
     "autoBe": "自动保本",
     "autoTrail": "追踪止损",
     "autoPtp": "分批止盈",
-    "autoTriggerAt": "浮盈达到",
-    "autoTrailDistance": "跟随距离",
-    "autoPtpFraction": "平仓比例",
     "autoScopeNote": "止损只会朝有利方向移动，绝不放大风险。由服务器自动执行。",
     "autoSaved": "智能风控设置已保存",
     "autoSaveError": "规则没有保存，请检查网络后重试",
@@ -259,189 +219,30 @@
     "notifDiagYes": "是",
     "notifDiagNo": "否",
     "notifDiagNever": "从未",
-    "notifDiagNotConfigured": "服务端未配置推送密钥",
-    "plateMemberSince": "加入于",
-    "plateValidThru": "有效期至",
-    "plateLevel": "等级",
-    "mt5Linked": "已连接 {{count}} 个 MT5 账户",
-    "mt5None": "尚未连接 MT5 账户",
-    "goBind": "管理连接",
-    "profileDesc": "昵称是你在 PRISMX 的显示名，全站唯一，会原样出现在排行榜、比赛榜与公开主页上；同行的交易账户号只显示打码后的形式。",
-    "profileDescBasic": "昵称是你在 PRISMX 的显示名，全站唯一。",
-    "nicknameHelp": "2–20 个字符，全站唯一",
-    "leaderboardOptOutDesc": "你的账户不再出现在任何排行榜上；已报名的比赛不受影响",
     "securityTitle": "安全",
-    "securityDesc": "修改密码后，其它设备上的登录会立即失效，需要重新登录；PRISMX Bridge 使用的 API Token 也会一并重置，请到「连接 MT5」页重新生成。",
-    "setPasswordHint": "你目前使用 Google 登录。为确认是你本人，设置密码需要通过邮件完成：点击下方按钮，我们会把设置密码链接发到你的注册邮箱。",
-    "setPasswordByEmail": "发送设置密码邮件",
     "pwEmailSent": "我们已向你的邮箱发送设置密码链接，请查收（含垃圾邮件箱）。",
     "logoutAll": "退出所有设备",
-    "logoutAllDesc": "怀疑账号被他人使用？可以让所有设备（包括本机）上的登录立即失效。",
-    "logoutAllConfirm": "所有设备上的登录都会立即失效，本机也会一起退出，之后需要重新登录。确定继续吗？",
     "logoutAllError": "操作失败，请稍后再试",
-    "pwStrengthLabel": "强度",
     "pwStrength": {
       "1": "弱",
       "2": "一般",
       "3": "良好",
       "4": "很强"
     },
-    "notifDesc": "推送到本设备的系统通知。开启后，信号、交易与账户事件、成就都会推送；信号可按策略与品种筛选。",
-    "notifStateOn": "推送已开启",
-    "notifStateOff": "推送已关闭",
-    "notifStateLocked": "PRO 专属",
-    "notifWindowAllDay": "全天",
-    "statsPublic": "公开交易画像",
-    "statsPublicDesc": "允许别人在你的主页看到综合胜率与考核笔数"
+    "statsPublic": "公开交易画像"
   },
   "charts": {
-    "footer": "UTC+8 · 数据源自平台自有喂价，仅供参考",
     "empty": "图表数据加载中或暂不可用…",
     "stale": "数据延迟",
     "quotesDown": "行情已断开",
     "openPositions": "持仓",
-    "sheetTicket": "快速下单",
-    "tools": "画线工具",
     "indicators": {
       "button": "添加指标",
       "short": "指标",
-      "ma": "MA 均线",
-      "ema": "EMA 指数均线",
-      "boll": "布林带",
-      "volume": "成交量",
-      "rsi": "RSI",
-      "macd": "MACD",
-      "settingsTitle": "指标",
-      "period": "周期",
-      "multiplier": "标准差倍数",
-      "color": "颜色",
-      "upColor": "上涨颜色",
-      "downColor": "下跌颜色",
-      "overbought": "超买",
-      "oversold": "超卖",
-      "fast": "快线",
-      "slow": "慢线",
-      "signal": "信号线",
-      "reset": "恢复默认",
       "done": "完成",
-      "addLine": "添加均线",
-      "removeLine": "删除均线",
-      "enabledCount": "已开 {{n}} / {{total}}",
-      "donch": "唐奇安通道",
-      "vwap": "成交量加权均价",
-      "st": "超级趋势",
-      "sar": "抛物线转向",
-      "kdj": "随机指标 KDJ",
-      "cci": "顺势指标 CCI",
-      "wr": "威廉指标 W%R",
-      "atr": "真实波幅 ATR",
-      "obv": "能量潮 OBV",
-      "desc": {
-        "ma": "简单移动平均，多条叠加看均线排列",
-        "ema": "近期价格权重更高，转向更快",
-        "boll": "均线上下各 k 倍标准差，看波动收放",
-        "donch": "N 根内最高最低价包络",
-        "vwap": "当日按成交量加权的平均成本",
-        "st": "ATR 追踪止损线，翻转即变向",
-        "sar": "加速追踪的止损反转点",
-        "rsi": "0 到 100 的动能摆动，看超买超卖",
-        "macd": "快慢线差值与柱状动能",
-        "kdj": "K、D、J 三线的超买超卖摆动",
-        "cci": "价格偏离统计均值的程度",
-        "wr": "收盘价在 N 根区间中的位置",
-        "atr": "平均真实波动范围，定止损距离",
-        "volume": "每根 K 线的成交量柱",
-        "obv": "按涨跌累计成交量，看资金进出",
-        "xmab": "用户共享 · 双重 XMA 高低点外扩的波段通道",
-        "macandle": "合作作者 · 均线红涨绿跌 + 拐头做多/做空提示",
-        "kpsq": "合作作者 · 压力/支撑墙 + 三条均线",
-        "shenlong": "合作作者 · 趋势通道 + 多空 / 平仓 / 止损提示"
-      },
-      "hint": {
-        "ma": "多条均线自上而下同向排列即为多头排列；价格回踩不破中期均线是常见的顺势入场位。",
-        "ema": "EMA 对最新价格更敏感，适合短周期跟踪；与同周期 MA 对比可看出动能变化。",
-        "boll": "带宽收窄常先于大波动；价格贴上轨走并不等于超买，趋势中会沿轨运行。",
-        "donch": "突破上轨买、突破下轨卖是最古老的趋势跟随规则之一，海龟法则用 20 / 55。上轨不含当根，与回测口径一致。",
-        "vwap": "机构常用的成本基准：价格在 VWAP 上方视为买方占优。锚点按交易日（UTC+8）重置。",
-        "st": "线在价格下方为多头、上方为空头；很多人直接把它当移动止损位。",
-        "sar": "点在价格下方持多、上方持空；震荡行情里会频繁翻转，配合趋势指标过滤。",
-        "rsi": "趋势行情里 RSI 可长期停留在 70 以上；顶背离比单纯超买更值得注意。",
-        "macd": "柱由负转正是金叉；零轴之上的金叉更可靠。",
-        "kdj": "J 线最灵敏，超过 100 或低于 0 时常是短线极值。",
-        "cci": "±100 之外为强势区，从 +100 回落到 100 以内常作离场信号。",
-        "wr": "与 KDJ 的 K 值互为镜像，习惯用 -20 / -80 做超买超卖阈值。",
-        "atr": "止损设在 1.5 到 2 倍 ATR 之外，能避开正常噪音；也是下单票「按风险 %」估手数的基础。",
-        "volume": "量能配合价格：放量突破可信度高，缩量新高要警惕。",
-        "obv": "OBV 先于价格创新高，是资金提前进场的迹象。",
-        "xmab": "由用户提供的指标公式：H/L 各做两次 XMA(N)，以两者之差外扩出上下轨（×P1/P2）与超买超卖线（再 +1.2），上下轨都下移时变绿。",
-        "macandle": "合作作者授权的 MT4 指标：SMA(N) 向上画红、向下画绿；均线拐头后第 N 根（信号延迟）开收盘都站在均线同侧时提示做多/做空，同向信号不重复。只看已收盘 K 线，不重绘。仅 Pro 会员可用。",
-        "kpsq": "合作作者授权的 MT4 指标：用 ZigZag 找出逐级抬高的高点与逐级降低的低点，从该 K 线实体向右画出压力墙（绿）与支撑墙（红），被价格重新进入过的自动剔除；另叠加三条可调均线（默认 50 / 72 / 180）。只看已收盘 K 线。仅 Pro 会员可用。",
-        "shenlong": "合作作者授权的 MT5 指标：高低点双重 XMA(N) 构成上下轨，灰带为高低点加权均价的 EMA(90)。按上下轨与灰带分界判定涨（红）/ 跌（绿）/ 盘整（灰）通道，下轨上穿 K 线低点提示「多」，K 线高点上穿上轨提示「空」，并标出多损 / 空损价；方向不符时提示平空 / 平多。XMA 为居中均线，最近 N/2 根会随新 K 线变化（与原版一致）。仅 Pro 会员可用。"
-      },
-      "group": {
-        "trend": "趋势",
-        "momentum": "动量",
-        "volatility": "波动",
-        "volume": "成交量",
-        "custom": "自定义指标"
-      },
-      "tpl": {
-        "ma": "均线簇",
-        "trend": "趋势跟踪",
-        "osc": "震荡",
-        "vol": "量价"
-      },
-      "templates": "组合模板",
-      "search": "搜索指标，如 MACD、布林",
-      "params": "参数",
-      "linesLabel": "均线",
-      "style": "样式",
-      "lineWidth": "线宽",
-      "lineStyle": "线型",
-      "solid": "实线",
-      "dashed": "虚线",
-      "paneHeight": "副图高度",
-      "sizeSm": "小",
-      "sizeMd": "中",
-      "sizeLg": "大",
-      "mainPane": "主图叠加",
-      "subPane": "副图",
-      "previewCaption": "预览 · 最近 {{n}} 根",
-      "back": "返回",
-      "step": "步长",
-      "maxStep": "最大步长",
-      "macdLine": "MACD 线",
-      "kSmooth": "K 平滑",
-      "dSmooth": "D 平滑",
-      "kLine": "K 值",
-      "dLine": "D 值",
-      "jLine": "J 值",
-      "xmab": "XMA 波段通道",
       "customDisclaimer": "该指标由用户提供，不代表平台立场。",
-      "upperMult": "上轨倍数 P1",
-      "lowerMult": "下轨倍数 P2",
-      "bandColor": "通道颜色",
-      "midColor": "中轨颜色",
-      "macandle": "汇盈趋势分析系统",
-      "signalDelay": "信号延迟(根)",
-      "buyColor": "做多颜色",
-      "sellColor": "做空颜色",
       "buyMark": "做多",
       "sellMark": "做空",
-      "proOnly": "该指标为 Pro 会员专属，升级后即可使用；会员到期会自动停止显示。",
-      "kpsq": "看盘神器",
-      "ma1": "均线 1",
-      "ma2": "均线 2",
-      "ma3": "均线 3",
-      "ma1Color": "均线 1 颜色",
-      "ma2Color": "均线 2 颜色",
-      "ma3Color": "均线 3 颜色",
-      "resColor": "压力墙颜色",
-      "supColor": "支撑墙颜色",
-      "shenlong": "汇盈神龙指标",
-      "upChannel": "上涨通道",
-      "downChannel": "下跌通道",
-      "sideChannel": "盘整通道",
       "closeBuyMark": "平多",
       "closeSellMark": "平空",
       "slBuyMark": "多损",
@@ -720,8 +521,7 @@
       "ask": "买价",
       "spread": "点差",
       "high": "日内高",
-      "low": "日内低",
-      "change": "涨跌"
+      "low": "日内低"
     },
     "watchlist": {
       "title": "行情",
@@ -749,10 +549,8 @@
       "noBridge": "还没有可下单的 MT5 账户，先去绑定一个",
       "offline": "账户暂时连不上券商，请稍后再试",
       "offlineGateway": "账户暂时连不上券商，请稍后再试",
-      "submitting": "提交中…",
       "place": "{{side}} · {{volume}} 手",
       "invalidVolume": "手数无效：请输入不小于该品种最小手数的数字",
-      "submitted": "已提交，等待回执",
       "placeFailed": "下单失败：券商没有返回原因。请先在「持仓」「挂单」页签确认没有成交，再重试",
       "points": "点",
       "spreadUnit": "点差",
@@ -780,9 +578,6 @@
       "balance": "余额",
       "equity": "净值",
       "floating": "浮动盈亏",
-      "leverage": "杠杆 1:{{leverage}}",
-      "online": "● 在线",
-      "offlineDot": "○ 离线",
       "leverageK": "杠杆",
       "onlineK": "在线",
       "offlineK": "离线"
@@ -2043,7 +1838,6 @@
         "tab_inputs": "输入",
         "tab_style": "样式",
         "tab_vis": "可见性",
-        "defaults": "默认值",
         "resetDefault": "恢复默认",
         "factoryDefault": "恢复出厂设置",
         "saveDefault": "存为默认",
@@ -2343,11 +2137,8 @@
     "pro": {
       "name": "专业版终端",
       "enter": "专业版终端",
-      "short": "专业版",
       "enterTip": "切换到专业版终端：全屏图表、命令面板、可调面板",
       "classic": "经典版",
-      "pro": "专业版",
-      "layout": "界面",
       "toClassic": "切回经典版",
       "menu": "导航",
       "more": "更多",
@@ -2501,7 +2292,6 @@
       "deleteGroup": "删除分组",
       "confirmDelete": "再点一次确认删除",
       "addTo": "把 {{symbol}} 加入分组",
-      "addToShort": "加入分组",
       "newGroupWith": "新建分组并加入",
       "groupEmpty": "这个分组还没有品种。在品种行上右键（触屏长按）即可加入。",
       "rowMenu": "{{symbol}} 的分组",
@@ -2674,8 +2464,6 @@
     "windowHint": "统计范围：近 {{days}} 天。"
   },
   "orders": {
-    "title": "订单与回执",
-    "subtitle": "下单指令的执行状态与成交回执。每一笔发进 MT5 的指令，都会在这里留下一张回执单。",
     "empty": "暂无订单记录",
     "emptyHint": "在信号页或图表页下单后，每一笔指令的执行状态与成交回执都会在这里留底。",
     "awaitingReceipt": "已发出，等待执行回执…",
@@ -2701,8 +2489,6 @@
     "colSymbol": "品种",
     "colSide": "方向",
     "colVolume": "手数",
-    "colTicket": "MT5 单号",
-    "colPrice": "成交价",
     "closed": {
       "openTime": "开仓时间",
       "position": "仓位",
@@ -2760,8 +2546,6 @@
       "CANCEL_PENDING": "已撤销"
     },
     "fullClose": "全部",
-    "positions": "当前持仓",
-    "positionsScopeHint": "仅显示经 PRISMX 下单开出的仓位；在 MT5 客户端手动开的仓不会出现在这里，也不会被这里的操作影响。",
     "closeAll": {
       "btn": "全部平仓",
       "title": "平掉全部持仓？",
@@ -2800,10 +2584,6 @@
     "linkStale": "平台与交易商的数据连接暂时中断，以下是最近一次同步到的持仓，浮动盈亏可能不是最新的。",
     "goSignals": "去信号",
     "goCharts": "去图表",
-    "summary": {
-      "positions": "持仓数",
-      "totalPnl": "总浮动盈亏"
-    },
     "filterStatus": "状态",
     "filterSymbol": "品种",
     "symbolPlaceholder": "如 XAUUSD",
@@ -2862,8 +2642,6 @@
     "accountQuota": "已连接 {{n}} / {{max}} 个账户",
     "accountQuotaUnlimited": "已连接 {{n}} 个账户 · 不限",
     "accountQuotaReached": "已达到当前订阅等级的账户数上限，升级后可连接更多 MT5 账户。",
-    "brokerOnly": "仅支持 {{name}} 的 MT5 账户（实盘与模拟均可），其他券商的账号无法连接。",
-    "brokerOpenAccount": "前往开户",
     "accountName": "账户名",
     "company": "券商",
     "balance": "余额",
@@ -2894,12 +2672,7 @@
     "suffixNeedAccount": "后缀按账号保存。请先运行桥接程序上报账号后再设置。",
     "suffixPerAccountHint": "可直接在上方每个账号所在行编辑后缀。",
     "gw": {
-      "pageSubtitle": "填入你的 {{name}} MT5 账号和密码即可直接连接，无需安装任何程序",
-      "title": "{{name}} MT5 直连",
-      "hint": "无需本地 Bridge / VPS，直接通过网关连接 MT5",
-      "loginPlaceholder": "MT5 账号 (Login)",
       "passwordPlaceholder": "MT5 密码",
-      "verify": "验证并绑定",
       "verifying": "验证中…",
       "errLogin": "请输入有效的 MT5 账号",
       "errPassword": "请输入密码",
@@ -2909,8 +2682,6 @@
       "boundTitle": "已绑定账号",
       "tag": "直连",
       "unbind": "解绑",
-      "needsReverify": "需重新验证",
-      "revokedBanner": "账号 {{logins}} 的 MT5 密码已变更，直连已断开，自动下单已停止。在上方重新输入该账号的主密码即可恢复。",
       "unbindFailed": "解绑失败，请稍后重试"
     },
     "bridgeEntry": {
@@ -3037,24 +2808,10 @@
     "activatesInstantly": "链上确认后即刻自动开通"
   },
   "appDownload": {
-    "title": "把 Signal Lab 装进手机",
-    "subtitle": "信号、持仓与通知随身查看。安装后用当前账号登录即可。",
     "platform": "Android 8.0 及以上",
-    "iosNotice": "App 目前仅支持 Android，iPhone 请继续使用网页版。",
     "scanTitle": "用手机扫码下载",
     "scanDesc": "用浏览器或相机扫描",
-    "stepsTitle": "安装只需三步",
-    "s1Title": "下载安装包",
-    "s1Desc": "点击上方按钮，或在电脑上扫码，把 SignalLab.apk 下载到手机。",
-    "s2Title": "允许安装",
-    "s2Desc": "若提示「未知来源」，在设置中允许当前浏览器安装应用。",
-    "s3Title": "登录使用",
-    "s3Desc": "打开 Signal Lab，用本账号登录，设置与策略自动同步。",
-    "n1": "新版本发布后重新下载安装即可覆盖升级，登录状态与设置不会丢失。",
-    "n2": "请只从本页下载安装包，不要安装他人转发的 APK。",
-    "n3": "在微信里扫码或打开链接无法下载安装包，请点右上角「···」选择「在浏览器打开」。",
     "downloadBtn": "下载 APK",
-    "notesTitle": "安装说明",
     "inApp": {
       "installBtn": "下载并安装",
       "installOnlyBtn": "安装",
@@ -3515,7 +3272,6 @@
     "clicksNote": "点击数为参考值：无法防刷，跨设备点击不计；注册数以实际创建的账号为准。",
     "active": "启用中",
     "inactive": "已停用",
-    "copy": "复制链接",
     "copied": "已复制",
     "copyFailed": "复制失败，请手动选中复制",
     "usersTitle": "经此链接注册的用户",
@@ -3539,7 +3295,6 @@
     "prev": "上一页",
     "next": "下一页",
     "pageOf": "第 {{page}} / {{pages}} 页",
-    "totalUnit": "人",
     "copyInvite": "复制邀请链接",
     "copyCompetition": "复制比赛链接",
     "competitionLinkNote": "比赛链接固定不变：别人打开时看到的是平台当前主推的比赛，经它注册的客户同样记在你名下。",
@@ -3620,7 +3375,6 @@
   },
   "announcements": {
     "countUnit": "条",
-    "subtitle": "平台更新、维护安排与重要提醒都会发布在这里。",
     "empty": "暂无公告",
     "emptyHint": "有新公告时会在这里和顶栏的铃铛里出现。",
     "unread": "未读",
@@ -3633,13 +3387,8 @@
   "tickets": {
     "title": "客服工单",
     "newTicket": "提交工单",
-    "subtitle": "账户、支付、技术故障或功能建议都可以在这里提交；客服的回复会同步到对应工单。",
-    "countUnit": "张",
-    "emptyHint": "提交后可以在这里跟进每一次回复。",
     "thread": "对话",
-    "replyUnit": "条回复",
     "openedAt": "提交于",
-    "me": "我",
     "listTitle": "我的工单",
     "empty": "暂无工单",
     "form": {
@@ -3676,8 +3425,6 @@
     "reply": "回复",
     "sending": "发送中…",
     "replyPlaceholder": "输入回复内容…",
-    "reopen": "重开工单",
-    "closedWarning": "此工单已关闭。回复将自动重开工单。",
     "backToList": "返回列表",
     "admin": {
       "title": "工单管理",
@@ -3767,8 +3514,7 @@
     },
     "taskProgress": {
       "pending": "待完成",
-      "profitTarget": "盈亏为正",
-      "groupDone": "已完成 {{done}} / {{total}}"
+      "profitTarget": "盈亏为正"
     },
     "progressUnit": {
       "days": "天",
@@ -3792,11 +3538,6 @@
       "onyx": "乌金"
     },
     "shelf": {
-      "tiered": "进阶勋章",
-      "tieredHint": "每枚三档：铜 → 银 → 金，只升不降",
-      "special": "特殊勋章",
-      "specialHint": "没有档位，条件达成即得",
-      "limited": "绝版勋章",
       "limitedHint": "窗口关闭后永久停发"
     },
     "limited": {
@@ -3823,13 +3564,11 @@
       "owners": "全站拥有 {{n}} 人 · {{pct}}",
       "wearHint": "佩戴中的用户会在排行榜与比赛榜的名字旁显示它",
       "close": "关闭",
-      "tierOwners": "{{n}} 人",
-      "nextTier": "下一档：{{desc}}"
+      "tierOwners": "{{n}} 人"
     },
     "winRateCard": {
       "realOnly": "仅实盘账户；模拟盘、竞赛账户不计。",
       "combined": "综合胜率（考核口径）",
-      "account": "账户胜率",
       "toNext": "距下一级还差 {{pct}}%",
       "metNext": "已达下一级胜率要求",
       "breakdown": "构成",
@@ -3849,9 +3588,6 @@
     },
     "stage": {
       "backToCurrent": "返回当前关卡",
-      "startPoint": "注册即达成，这一级没有关卡",
-      "vault": "勋章库",
-      "vaultHint": "八枚进阶勋章各有铜银金三档 · 特殊与绝版单独陈列 · 未获得的显示轮廓与条件",
       "nth": "第 {{n}} 关",
       "toward": "通往{{title}}",
       "awardedOn": "{{date}} 获得"
@@ -3864,7 +3600,6 @@
       "saved": "已保存"
     },
     "admin": {
-      "tab": "游戏化",
       "inspect": "用户检查器",
       "searchUser": "搜索用户邮箱",
       "visibility": "用户端可见性",
@@ -3895,20 +3630,16 @@
     "sampleCount": "{{n}} 笔",
     "periodWeek": "{{year}} 年 · 第 {{week}} 周",
     "periodMonth": "{{year}} 年 · {{month}} 月",
-    "sealRunning": "进行中 · {{time}} 封存",
-    "sealIn": "进行中 · 距封存 {{time}}",
     "rulesTitle": "上榜条件",
     "showAll": "展开全部 {{n}} 名",
     "leadOver": "领先第 {{rank}} 名",
     "openSeat": "虚位以待",
     "sealed": "已封存",
-    "gapToNext": "再赢 {{gap}} 就能超过第 {{rank}} 名",
     "atTop": "你在榜首",
     "progressCount": "本期已完成 {{s}} / {{n}} 笔完整平仓",
     "progressBaselineOk": "本金 {{usd}} USD 已达门槛",
     "progressBaselineLow": "本金 {{usd}} USD，还差 {{gap}} USD 达到门槛",
     "progressNote": "分子只算基线拍照之后平掉的仓位。本期基线拍于 {{time}}。",
-    "emptyHeading": "本期还没有人上榜",
     "emptyBody": "基线在期初（{{time}}）拍下，之后平掉的仓位才计入。达到 ≥{{n}} 笔且本金 ≥{{usd}} USD 的账户会在下一次刷新时出现。",
     "lastRefresh": "上次刷新 {{time}}",
     "prevWinner": "上期冠军 {{name}}",
@@ -3973,7 +3704,6 @@
       "regOpens": "距报名开放"
     },
     "myPending": "成绩计算中，达到笔数门槛后进榜",
-    "myRank": "你的名次",
     "registerMore": "再报一个账户",
     "hall": "荣誉墙",
     "champion": "冠军",
@@ -4006,7 +3736,6 @@
     "starts": "开赛时间",
     "ends": "结束时间",
     "scoringFrom": "计分起点",
-    "finalRank": "最终名次",
     "disqualified": "已取消资格",
     "register": "报名",
     "pickAccount": "选择参赛账户",
@@ -4110,7 +3839,6 @@
     },
     "pub": {
       "badge": "模拟账户比赛 · 虚拟资金",
-      "signUp": "注册",
       "participants": "{{n}} 人参赛",
       "notFound": "比赛不存在或未公开",
       "notFoundHome": "回到首页",
@@ -4198,8 +3926,7 @@
     "trades": "考核笔数",
     "window": "口径窗口",
     "windowDays": "近 {{n}} 天",
-    "statsPrivateSelf": "仅你可见，未公开",
-    "viewMine": "查看我的公开主页"
+    "statsPrivateSelf": "仅你可见，未公开"
   },
   "cashflowRules": {
     "comp": {
@@ -4288,8 +4015,6 @@
         "w": "单子算在平仓那一期，用那一期的本金；之前的浮盈浮亏一起算进来。"
       }
     },
-    "noteCeiling": "本场账户资金高于 {{usd}} USD 时不参与排名。报名后入金超过上限同样不计。",
-    "noteExact": "本场只接受资金正好 {{usd}} USD 的账户；报名后出入金让资金偏离这个数的，不参与排名。",
     "noteWinRate": "胜率榜完全不受出入金影响：它只看你赢了几笔、输了几笔。",
     "noteSealedBoard": "周期结束后成绩就封存了，之后再怎么出入金、怎么交易，都不会改动已经结束的排名。",
     "noteSealedComp": "比赛结束后名次以终审结果为准，之后的出入金和交易都不会再改动它。",
@@ -4367,16 +4092,8 @@
       "login": "登录",
       "register": "免费注册"
     },
-    "banner": {
-      "tag": "预览模式",
-      "text": "你正在看的是 Signal Lab 的实时面板，信号价位已隐藏",
-      "textShort": "实时面板 · 信号价位已隐藏",
-      "cta": "免费注册，解锁完整信号",
-      "issued24h": "近 24 小时发出 {{n}} 条信号"
-    },
     "sticky": {
       "live": "{{n}} 条信号进行中",
-      "next": "后失效",
       "cta": "免费注册"
     },
     "newSignal": {
@@ -4482,7 +4199,6 @@
   "lucky": {
     "closed": "幸运轮盘暂未开放",
     "voidNotice": "本期结束后，未使用的抽奖券将自动作废",
-    "notStarted": "尚未开始",
     "noTicketsHint": "本期还没有抽奖券",
     "retryTicket": "再来一次",
     "prizes": "奖品一览",
@@ -4575,11 +4291,6 @@
       "medium": "中",
       "weak": "弱"
     },
-    "date": "日期",
-    "time": "时间",
-    "currency": "货币",
-    "impact": "影响",
-    "event": "事件",
     "previewCol": "预案",
     "today": {
       "title": "今日财经",
@@ -4615,7 +4326,6 @@
       "2": "中影响",
       "3": "高影响"
     },
-    "noPreview": "暂无预案",
     "emptyWeek": "这一周没有数据。",
     "aiNote": "预案由 AI 根据公开数据生成，仅供参考，不构成投资建议。",
     "thisWeek": "本周",
@@ -4632,11 +4342,7 @@
   },
   "persona": {
     "closed": "交易报告还没开放，敬请期待。",
-    "note": "只统计在平台内下的实盘单 · 时间按 UTC",
     "window": "人格按最近 90 天的实盘单计算，每月 1 号重算一次。",
-    "provisional": "初测结果 · {{n}} 笔，满 {{need}} 笔转为正式",
-    "formal": "正式结果 · 依据 {{n}} 笔",
-    "changed": "上个月是「{{from}}」",
     "art": {
       "label": "插画风格",
       "voxel": "手办",
@@ -4693,7 +4399,6 @@
       "daysValue": "{{g}} / {{n}} 天",
       "openLosers": "另有 {{n}} 笔持仓正在浮亏，月底存档时按亏损计入。",
       "wl": "{{w}} 盈 · {{l}} 亏",
-      "curve": "当月累计盈亏",
       "stat": {
         "profit": "净盈亏",
         "trades": "交易笔数",
@@ -4772,9 +4477,6 @@
     },
     "break": {
       "title": "分类报表",
-      "trades": "笔数",
-      "winRate": "胜率",
-      "profit": "盈亏",
       "symbol": {
         "tab": "品种"
       },
@@ -4817,8 +4519,6 @@
     },
     "tags": {
       "title": "自动标签",
-      "lead": "系统按规则给每笔单贴的标签，不用你手写日志。",
-      "trades": "被贴了标签的单",
       "open": "未平仓",
       "more": "再看 {{n}} 笔",
       "less": "收起",
@@ -4846,9 +4546,7 @@
         "name": "强平",
         "desc": "被系统强制平仓"
       },
-      "onChart": "在图表上看这一单",
-      "tapHint": "点一笔单右侧的箭头，可以在图表上看它的进出场。",
-      "allTrades": "全部交易"
+      "onChart": "在图表上看这一单"
     },
     "side": {
       "buy": "做多",
@@ -4856,7 +4554,6 @@
     },
     "comment": {
       "title": "AI 点评",
-      "pending": "月底存档时生成。",
       "none": "这个月没有 AI 点评。"
     },
     "locked": {
@@ -4869,8 +4566,7 @@
     },
     "demo": {
       "title": "开通实盘，解锁你的交易人格",
-      "lead": "交易人格和月度交易报告只根据实盘单计算，模拟盘不计入。",
-      "cta": "去绑定实盘账户"
+      "lead": "交易人格和月度交易报告只根据实盘单计算，模拟盘不计入。"
     },
     "client": {
       "title": "{{name}} 的交易报告",
@@ -4883,7 +4579,6 @@
     },
     "gallery": {
       "title": "16 种交易人格",
-      "lead": "点一个人格，看它的一句话。",
       "me": "你"
     },
     "types": {
@@ -4953,24 +4648,16 @@
       }
     },
     "intro": {
-      "title": "交易人格是怎么算的",
       "how": "系统看你最近 90 天在平台内下的实盘单，从判断、风控、节奏、管理四个方面各取一个字母，拼成四个字母的代号，一共 16 种。每月 1 号重算一次，满 50 笔之前是初测结果。"
     },
     "outlook": {
-      "title": "本月走向",
       "same": "照目前的走势，下个月你仍是「{{name}}」。",
       "changed": "照目前的走势，下个月你会从「{{from}}」变成「{{to}}」。",
-      "flip": "{{from}} → {{to}}",
       "drift": "往「{{pole}}」偏了 {{n}}",
-      "still": "没有变化",
       "note": "按最近 90 天的实盘单和当前持仓估算，算法和每月 1 号的结算相同；正式人格到那时才更新。"
     },
     "compare": {
-      "vs": "比 {{month}}",
-      "short": "比上月",
-      "trend": "综合评分走势",
-      "note": "箭头是和 {{month}} 比。",
-      "noteLive": "箭头是和 {{month}} 比；本月还没结束，净盈亏和笔数等存档后再比。"
+      "note": "箭头是和 {{month}} 比。"
     },
     "week": {
       "title": "周小结",
@@ -5095,7 +4782,6 @@
     },
     "annual": {
       "chip": "{{y}} 年度",
-      "title": "{{y}} 年度交易报告",
       "none": "这一年还没有年度报告。",
       "empty": "这一年没有平仓的单。",
       "preview": "预览：今年到目前为止的数据。正式的年度报告在 1 月 1 日出炉。",
@@ -5162,21 +4848,11 @@
     }
   },
   "fundamentals": {
-    "subtitle": "用宏观数据给每个品种打分：看多还是看空、主要因为什么。日线级别，每 15 分钟更新，重要数据公布后马上重算。",
-    "updated": "更新于 {{t}}",
-    "notReady": "正在第一次计算，请稍后刷新。",
     "na": "暂缺",
     "sep": "、",
     "up": "看多",
     "down": "看空",
     "coverage": "数据覆盖 {{n}}%",
-    "weight": "权重 {{n}}%",
-    "show": "看每个因素",
-    "hide": "收起",
-    "unsupported": "这个品种还没有基本面评分。",
-    "howto": "怎么看：每个因素打 -100% 到 +100% 的分（正数看多、负数看空），按权重合成总分；+15% 以上看多，+50% 以上强烈看多，反过来就是看空、强烈看空，中间 ±15% 算中性。缺数据的因素不计入，覆盖不足 40% 不下结论。",
-    "disclaimer": "仅供参考，不构成投资建议。基本面分析看的是中长期方向，短线行情可能完全相反；请结合技术面和自己的风险管理。",
-    "sources": "数据来源：",
     "bias": {
       "strong_bull": "强烈看多",
       "bull": "看多",
@@ -5223,8 +4899,7 @@
       "gsr": "金银比 {{r}}（相对近一年 z = {{z}}，越高白银越便宜）"
     },
     "admin": {
-      "refresh": "立即重新取数",
-      "refreshing": "取数中…"
+      "refresh": "立即重新取数"
     },
     "sym": {
       "XAUUSD": "黄金",
@@ -5234,11 +4909,6 @@
       "USDJPY": "美元/日元",
       "WTI": "原油",
       "BTCUSD": "比特币"
-    },
-    "gauge": {
-      "bear": "空",
-      "bull": "多",
-      "neutral": "中性"
     }
   },
   "ms2": {

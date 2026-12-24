@@ -15,20 +15,7 @@
     "error": "Operation failed, please try again",
     "processing": "Working…"
   },
-  "auth": {
-    "completeTitle": "Complete your profile",
-    "completeSubtitle": "One more step: enter your phone number to get started",
-    "completeSubtitleNickname": "One more step: pick a nickname to get started",
-    "completeSubtitleBoth": "One more step: enter your phone number and pick a nickname to get started",
-    "nicknamePlaceholder": "Your nickname",
-    "nicknameHint": "2–20 characters, unique across PRISMX. This is your name on leaderboards and your profile; you can change it later in account settings.",
-    "completeSubmit": "Submit and continue",
-    "completeSignOut": "Log out and use another account"
-  },
   "signals": {
-    "title": "Live trading signals",
-    "subtitle": "Powered by Signal Lab quant factors",
-    "countUnit": "signals",
     "tabs": {
       "realtime": "Live signals",
       "platformStrategies": "Strategy guide",
@@ -47,11 +34,8 @@
       "readMore": "Read full description",
       "backToList": "Back to strategies",
       "notFound": "This strategy can't be found. It may have been unpublished.",
-      "prev": "Previous",
-      "next": "Next",
       "disclaimer": "The above describes how each strategy is designed, not a return you should expect."
     },
-    "waitingForSignals": "Waiting for the signal engine or TradingView to push signals…",
     "entry": "Entry",
     "stopLoss": "Stop loss",
     "takeProfit": "Take profit",
@@ -66,16 +50,12 @@
     "sortBy": "Sort",
     "all": "All",
     "focus": {
-      "backToDashboard": "Back to dashboard",
       "prev": "Previous signal",
       "next": "Next signal",
       "heading": "Multi-timeframe trend",
       "bull": "Bullish",
       "bear": "Bearish",
       "neutral": "Neutral",
-      "adviceBull": "Multi-timeframe trend is aligned to the upside.",
-      "adviceBear": "Multi-timeframe trend is aligned to the downside.",
-      "adviceNeutral": "Timeframes disagree, trend is unclear for now.",
       "signalHeading": "Actionable signal",
       "communitySentiment": "Market sentiment",
       "tfRail": "Trend alignment",
@@ -84,8 +64,6 @@
       "remainingTtl": "Time left",
       "otherActive": "Other active signals",
       "rrLabel": "R:R",
-      "signalTotal": "Total signals",
-      "signalVolume7d": "Signal volume (7D)",
       "quotesHeading": "Live quotes",
       "marketClosed": "Closed",
       "live": "MT5 online",
@@ -105,7 +83,6 @@
     "colEntry": "Entry",
     "colSl": "SL",
     "colTp": "TP",
-    "colIndicator": "Trigger",
     "analysis": {
       "title": "Strategy analysis",
       "subtitle": "Last {{days}} days · objective win rate of published strategies",
@@ -146,14 +123,11 @@
     "volumeDec": "Decrease volume",
     "volumeInc": "Increase volume",
     "account": "Account",
-    "estMargin": "Est. margin used",
     "currentPrice": "Price",
     "refPrice": "Ref. price",
     "slowBroker": "The broker is responding slowly. Please don’t place the order again",
     "slowBrokerLeave": "The broker is responding slowly. Please don’t place the order again. You can close this and check the result on the Trade page later",
     "sizeMode": "Sizing",
-    "sizeModeLots": "Lots",
-    "sizeModeRisk": "Risk %",
     "riskPct": "Risk",
     "riskNeedsSl": "Set a stop loss to size by risk %",
     "riskUnsupportedPair": "Risk-based sizing isn't supported for this symbol yet. Enter the volume manually",
@@ -172,7 +146,6 @@
     "filled": "Filled @ {{price}}",
     "rejected": "Order rejected: {{msg}}",
     "ackTimeout": "No receipt yet. Check the Trade page for the latest status",
-    "timeoutNote": "If the order is not executed within 5 minutes, it is cancelled automatically and will never fill later at a stale price. This platform provides signal tooling only, not investment advice. Trade at your own risk.",
     "noBridge": "No MT5 connected yet. Head to Connect MT5 and enter your login and password. There is nothing to install.",
     "allOffline": "All connected MT5 accounts are currently offline. Check their status on the Connect MT5 page, then retry.",
     "pendingPlaced": "Pending order placed @ {{price}}",
@@ -194,25 +167,19 @@
     "reverseLevelsStale": "Price has moved. The swapped SL/TP are no longer valid, please adjust them"
   },
   "account": {
-    "title": "Account",
     "loadError": "Couldn’t load your account. Check your connection and reload the page",
     "neverExpires": "No expiry",
-    "planTrialTag": "PRO (trial)",
     "balance": "Balance",
     "equity": "Equity",
     "marginLevel": "Margin level",
     "leverage": "Leverage",
     "changePassword": "Change password",
-    "oldPassword": "Old password",
-    "newPassword": "New password (min 8 chars)",
     "pwTooShort": "New password must be at least 8 characters",
     "pwChanged": "Password updated",
     "pwError": "Failed to update password",
-    "notifications": "Notifications",
     "notifUpgradeRequired": "Push notifications aren't included in the free tier. Upgrade to unlock",
     "notifNoCategories": "No strategy categories yet. They appear once the signal engine runs.",
     "notifNoSymbols": "No symbols yet. They appear once the signal engine runs.",
-    "notifFilterHint": "A signal only notifies when both dimensions match, e.g. ticking \"AIFT + Gold\" only notifies for AIFT signals on gold. Tick \"All\" to leave that dimension unrestricted, which also auto-covers symbols added later.",
     "notifStrategyLabel": "By strategy",
     "notifEconLabel": "Economic alerts",
     "notifSymbolLabel": "By symbol",
@@ -221,10 +188,6 @@
       "strategy_signal": "My strategy signals",
       "econ_alert": "30 min before red releases"
     },
-    "notifWindowHeading": "Push hours",
-    "notifWindowEnable": "Only push during these hours",
-    "notifWindowTo": "to",
-    "notifWindowHint": "A range crossing midnight (e.g. 22:00 to 07:00) wraps overnight; notifications outside the window are skipped, not re-sent. Timezone from this device: {{tz}}",
     "notifProcessing": "Processing…",
     "autoTitle": "Smart risk",
     "autoHint": "Rules are set in R units (R = the stop distance at open). E.g. move the stop to entry once the trade is up 1R. Applies only to positions opened through PRISMX. Manual trades are never touched; positions opened without a stop have no defined R and are skipped. Every automated command shows up on the Trade page, fully traceable.",
@@ -234,9 +197,6 @@
     "autoBe": "Auto break-even",
     "autoTrail": "Trailing stop",
     "autoPtp": "Partial take-profit",
-    "autoTriggerAt": "Trigger at",
-    "autoTrailDistance": "trail distance",
-    "autoPtpFraction": "close",
     "autoScopeNote": "The stop only ever moves in your favor. Risk is never widened. It runs on the server automatically.",
     "autoSaved": "Smart risk settings saved",
     "autoSaveError": "Your rules weren’t saved. Check your connection and try again",
@@ -259,189 +219,30 @@
     "notifDiagYes": "Yes",
     "notifDiagNo": "No",
     "notifDiagNever": "Never",
-    "notifDiagNotConfigured": "Server has no push keys configured",
-    "plateMemberSince": "Member since",
-    "plateValidThru": "Valid thru",
-    "plateLevel": "Level",
-    "mt5Linked": "{{count}} MT5 account(s) linked",
-    "mt5None": "No MT5 account linked",
-    "goBind": "Manage connections",
-    "profileDesc": "Your nickname is your display name on PRISMX, unique across the platform, and appears as typed on leaderboards, competition boards and your public profile; the trading account number next to it is shown masked.",
-    "profileDescBasic": "Your nickname is your display name on PRISMX, unique across the platform.",
-    "nicknameHelp": "2–20 characters, unique across PRISMX",
-    "leaderboardOptOutDesc": "Your accounts stop appearing on every leaderboard; competitions you've already entered are not affected",
     "securityTitle": "Security",
-    "securityDesc": "Changing the password signs out every other device immediately; they will need to sign in again. The API token used by PRISMX Bridge is reset too. Generate a new one on the Connect MT5 page.",
-    "setPasswordHint": "You currently sign in with Google. To confirm it's you, setting a password is done by email: tap the button below and we'll send a set-password link to your registered address.",
-    "setPasswordByEmail": "Email me a set-password link",
     "pwEmailSent": "We've sent a set-password link to your email. Check your inbox and spam folder.",
     "logoutAll": "Log out of all devices",
-    "logoutAllDesc": "Think someone else is using your account? Instantly end the sessions on every device, including this one.",
-    "logoutAllConfirm": "Every device will be signed out immediately, including this one, and you'll need to sign in again. Continue?",
     "logoutAllError": "Something went wrong. Please try again later",
-    "pwStrengthLabel": "Strength",
     "pwStrength": {
       "1": "Weak",
       "2": "Fair",
       "3": "Good",
       "4": "Strong"
     },
-    "notifDesc": "System notifications on this device. When on, signals, trading & account events and achievements all push; signals can be filtered by strategy and symbol.",
-    "notifStateOn": "Push on",
-    "notifStateOff": "Push off",
-    "notifStateLocked": "PRO only",
-    "notifWindowAllDay": "All day",
-    "statsPublic": "Show trading stats publicly",
-    "statsPublicDesc": "Let others see your win rate and trade count on your profile"
+    "statsPublic": "Show trading stats publicly"
   },
   "charts": {
-    "footer": "UTC+8 · Data from platform feed, for reference only",
     "empty": "Chart data is loading or temporarily unavailable…",
     "stale": "Data delayed",
     "quotesDown": "Quotes disconnected",
     "openPositions": "Positions",
-    "sheetTicket": "Quick order",
-    "tools": "Drawing tools",
     "indicators": {
       "button": "Add indicators",
       "short": "Indicators",
-      "ma": "MA",
-      "ema": "EMA",
-      "boll": "Bollinger Bands",
-      "volume": "Volume",
-      "rsi": "RSI",
-      "macd": "MACD",
-      "settingsTitle": "Indicators",
-      "period": "Period",
-      "multiplier": "Std dev",
-      "color": "Color",
-      "upColor": "Up color",
-      "downColor": "Down color",
-      "overbought": "Overbought",
-      "oversold": "Oversold",
-      "fast": "Fast",
-      "slow": "Slow",
-      "signal": "Signal",
-      "reset": "Reset to defaults",
       "done": "Done",
-      "addLine": "Add line",
-      "removeLine": "Remove line",
-      "enabledCount": "{{n}} / {{total}} on",
-      "donch": "Donchian Channel",
-      "vwap": "VWAP",
-      "st": "SuperTrend",
-      "sar": "Parabolic SAR",
-      "kdj": "KDJ Stochastic",
-      "cci": "CCI",
-      "wr": "Williams %R",
-      "atr": "ATR",
-      "obv": "On-Balance Volume",
-      "desc": {
-        "ma": "Simple moving averages; stack several to read alignment",
-        "ema": "Weights recent prices more, turns faster",
-        "boll": "k standard deviations around a mean; watch the squeeze",
-        "donch": "Highest high / lowest low over N bars",
-        "vwap": "Volume-weighted average price for the day",
-        "st": "ATR trailing stop that flips direction",
-        "sar": "Accelerating stop-and-reverse dots",
-        "rsi": "0 to 100 momentum oscillator for overbought / oversold",
-        "macd": "Fast minus slow EMA with a histogram",
-        "kdj": "K, D and J stochastic lines",
-        "cci": "How far price sits from its statistical mean",
-        "wr": "Where the close sits inside the N-bar range",
-        "atr": "Average true range for stop distances",
-        "volume": "Volume bars per candle",
-        "obv": "Volume accumulated by up / down closes",
-        "xmab": "User-shared · band channel widened from double-XMA highs/lows",
-        "macandle": "Partner author · MA red up / green down + turn buy/sell marks",
-        "kpsq": "Partner author · resistance/support walls + three MAs",
-        "shenlong": "Partner author · trend channel + buy/sell/close/stop marks"
-      },
-      "hint": {
-        "ma": "Averages stacked in order from short to long mark a bullish alignment; a pullback that holds the mid-term average is a common continuation entry.",
-        "ema": "EMA reacts to the latest prices sooner, suited to short timeframes; compare it with the same-period MA to read momentum.",
-        "boll": "A narrowing band often precedes a big move; riding the upper band is not overbought in a trend.",
-        "donch": "Buy the upper break, sell the lower one: one of the oldest trend rules (Turtles used 20 / 55). The bands exclude the current bar, matching the backtester.",
-        "vwap": "The institutional cost benchmark: price above VWAP means buyers are in control. Anchors reset each trading day (UTC+8).",
-        "st": "Line below price is bullish, above is bearish; many traders use it directly as a trailing stop.",
-        "sar": "Dots below price hold longs, above hold shorts; flips often in ranges, so filter with a trend indicator.",
-        "rsi": "In a trend RSI can sit above 70 for a long time; a bearish divergence matters more than a plain overbought reading.",
-        "macd": "Histogram turning positive is the golden cross; crosses above the zero line are more reliable.",
-        "kdj": "J is the most sensitive line; beyond 100 or below 0 usually marks a short-term extreme.",
-        "cci": "Beyond ±100 is the strong zone; falling back inside from +100 is a common exit.",
-        "wr": "Mirror image of the KDJ K value; -20 / -80 are the usual thresholds.",
-        "atr": "Stops 1.5 to 2 ATR away clear normal noise; it also underpins the ticket's risk-percent sizing.",
-        "volume": "Volume confirms price: breakouts on volume are credible, new highs on thin volume are suspect.",
-        "obv": "OBV making a new high before price signals money moving in early.",
-        "xmab": "A user-provided indicator formula: highs and lows each get a double XMA(N); their gap widens the bands (×P1/P2) and the overbought/oversold lines (+1.2 more). Bands turn green when both step down.",
-        "macandle": "A partner-licensed MT4 indicator: SMA(N) is red while rising and green while falling. When the MA turns, the bar N later (signal delay) that opens and closes on the new side gets a buy/sell mark; repeated same-direction signals are skipped. Closed bars only, no repaint. Pro members only.",
-        "kpsq": "A partner-licensed MT4 indicator: ZigZag pivots that step up (highs) or down (lows) become resistance (green) and support (red) walls drawn from the pivot candle body to now; walls price has re-entered are dropped. Three adjustable MAs are overlaid (default 50 / 72 / 180). Closed bars only. Pro members only.",
-        "shenlong": "A partner-licensed MT5 indicator: double XMA(N) of highs and lows form the rails; the grey belt is an EMA(90) of weighted highs/lows. Rails vs the belt bounds classify the channel as up (red), down (green) or sideways (grey). The lower rail crossing above a bar low marks Buy, a bar high crossing above the upper rail marks Sell, with stop prices; otherwise Close Sell / Close Buy. XMA is centered, so the latest N/2 bars change as new bars arrive (as in the original). Pro members only."
-      },
-      "group": {
-        "trend": "Trend",
-        "momentum": "Momentum",
-        "volatility": "Volatility",
-        "volume": "Volume",
-        "custom": "Custom indicators"
-      },
-      "tpl": {
-        "ma": "MA stack",
-        "trend": "Trend following",
-        "osc": "Oscillators",
-        "vol": "Volume"
-      },
-      "templates": "Templates",
-      "search": "Search indicators, e.g. MACD, Bollinger",
-      "params": "Parameters",
-      "linesLabel": "Lines",
-      "style": "Style",
-      "lineWidth": "Line width",
-      "lineStyle": "Line style",
-      "solid": "Solid",
-      "dashed": "Dashed",
-      "paneHeight": "Pane height",
-      "sizeSm": "S",
-      "sizeMd": "M",
-      "sizeLg": "L",
-      "mainPane": "Overlay",
-      "subPane": "Sub-pane",
-      "previewCaption": "Preview · last {{n}} bars",
-      "back": "Back",
-      "step": "Step",
-      "maxStep": "Max step",
-      "macdLine": "MACD line",
-      "kSmooth": "K smoothing",
-      "dSmooth": "D smoothing",
-      "kLine": "K",
-      "dLine": "D",
-      "jLine": "J",
-      "xmab": "XMA Band Channel",
       "customDisclaimer": "This indicator was provided by a user and does not represent our views.",
-      "upperMult": "Upper mult P1",
-      "lowerMult": "Lower mult P2",
-      "bandColor": "Band color",
-      "midColor": "Mid line color",
-      "macandle": "Huiying Trend Analysis System",
-      "signalDelay": "Signal delay (bars)",
-      "buyColor": "Buy color",
-      "sellColor": "Sell color",
       "buyMark": "Buy",
       "sellMark": "Sell",
-      "proOnly": "This indicator is Pro-only. Upgrade to use it; it stops showing automatically when membership expires.",
-      "kpsq": "Market Scanner Pro",
-      "ma1": "MA 1",
-      "ma2": "MA 2",
-      "ma3": "MA 3",
-      "ma1Color": "MA 1 color",
-      "ma2Color": "MA 2 color",
-      "ma3Color": "MA 3 color",
-      "resColor": "Resistance color",
-      "supColor": "Support color",
-      "shenlong": "Huiying Dragon",
-      "upChannel": "Up channel",
-      "downChannel": "Down channel",
-      "sideChannel": "Sideways channel",
       "closeBuyMark": "Close Buy",
       "closeSellMark": "Close Sell",
       "slBuyMark": "SL Buy",
@@ -720,8 +521,7 @@
       "ask": "Ask",
       "spread": "Spread",
       "high": "High",
-      "low": "Low",
-      "change": "Chg"
+      "low": "Low"
     },
     "watchlist": {
       "title": "Markets",
@@ -749,10 +549,8 @@
       "noBridge": "No MT5 account to trade with yet. Link one first",
       "offline": "The account can't reach the broker right now. Try again shortly",
       "offlineGateway": "The account can't reach the broker right now. Try again shortly",
-      "submitting": "Submitting…",
       "place": "{{side}} · {{volume}} lots",
       "invalidVolume": "Invalid volume: enter at least the symbol’s minimum lot",
-      "submitted": "Submitted, awaiting confirmation",
       "placeFailed": "Order failed: the broker gave no reason. Check the Positions and Pending tabs to make sure it didn’t fill, then try again",
       "points": "pts",
       "spreadUnit": "spread",
@@ -780,9 +578,6 @@
       "balance": "Balance",
       "equity": "Equity",
       "floating": "Floating P/L",
-      "leverage": "Leverage 1:{{leverage}}",
-      "online": "● Online",
-      "offlineDot": "○ Offline",
       "leverageK": "Leverage",
       "onlineK": "Online",
       "offlineK": "Offline"
@@ -2043,7 +1838,6 @@
         "tab_inputs": "Inputs",
         "tab_style": "Style",
         "tab_vis": "Visibility",
-        "defaults": "Defaults",
         "resetDefault": "Reset settings",
         "factoryDefault": "Factory defaults",
         "saveDefault": "Save as default",
@@ -2343,11 +2137,8 @@
     "pro": {
       "name": "Pro terminal",
       "enter": "Pro terminal",
-      "short": "Pro",
       "enterTip": "Switch to the Pro terminal: full-screen chart, command palette, adjustable panels",
       "classic": "Classic",
-      "pro": "Pro",
-      "layout": "Layout",
       "toClassic": "Back to Classic",
       "menu": "Navigation",
       "more": "More",
@@ -2501,7 +2292,6 @@
       "deleteGroup": "Delete group",
       "confirmDelete": "Tap again to delete",
       "addTo": "Add {{symbol}} to groups",
-      "addToShort": "Add to group",
       "newGroupWith": "New group with this symbol",
       "groupEmpty": "This group is empty. Right-click (long-press on touch) a symbol row to add it.",
       "rowMenu": "Groups for {{symbol}}",
@@ -2674,8 +2464,6 @@
     "windowHint": "Covering the last {{days}} days."
   },
   "orders": {
-    "title": "Orders & receipts",
-    "subtitle": "Execution status and fill receipts. Every instruction sent to MT5 leaves a receipt here.",
     "empty": "No orders yet",
     "emptyHint": "Once you place an order from the Signals or Charts page, every instruction's status and fill receipt is kept here.",
     "awaitingReceipt": "Sent: waiting for the execution receipt…",
@@ -2701,8 +2489,6 @@
     "colSymbol": "Symbol",
     "colSide": "Side",
     "colVolume": "Vol",
-    "colTicket": "MT5 ticket",
-    "colPrice": "Fill price",
     "closed": {
       "openTime": "Open time",
       "position": "Position",
@@ -2760,8 +2546,6 @@
       "CANCEL_PENDING": "Cancelled"
     },
     "fullClose": "All",
-    "positions": "Open positions",
-    "positionsScopeHint": "Only shows positions opened via PRISMX orders; positions you open manually in the MT5 client never appear here and are never affected by actions here.",
     "closeAll": {
       "btn": "Close all",
       "title": "Close every position?",
@@ -2800,10 +2584,6 @@
     "linkStale": "The platform's data link to the broker is temporarily down. These are the positions from the last sync; floating P/L may not be current.",
     "goSignals": "Go to Signals",
     "goCharts": "Go to Charts",
-    "summary": {
-      "positions": "Positions",
-      "totalPnl": "Total floating P/L"
-    },
     "filterStatus": "Status",
     "filterSymbol": "Symbol",
     "symbolPlaceholder": "e.g. XAUUSD",
@@ -2862,8 +2642,6 @@
     "accountQuota": "{{n}} / {{max}} accounts connected",
     "accountQuotaUnlimited": "{{n}} accounts connected · unlimited",
     "accountQuotaReached": "You've reached your plan's account limit. Upgrade to connect more MT5 accounts.",
-    "brokerOnly": "Only {{name}} MT5 accounts can connect (live and demo alike); accounts from other brokers are not accepted.",
-    "brokerOpenAccount": "Open an account",
     "accountName": "Account name",
     "company": "Broker",
     "balance": "Balance",
@@ -2894,12 +2672,7 @@
     "suffixNeedAccount": "The suffix is saved per account. Run the Bridge app so an account is reported first.",
     "suffixPerAccountHint": "Edit the suffix directly in each account's row above.",
     "gw": {
-      "pageSubtitle": "Enter your {{name}} MT5 login and password to connect directly, no software to install",
-      "title": "{{name}} MT5 direct connect",
-      "hint": "Connects to MT5 through our gateway, no local Bridge or VPS required",
-      "loginPlaceholder": "MT5 login",
       "passwordPlaceholder": "MT5 password",
-      "verify": "Verify & connect",
       "verifying": "Verifying…",
       "errLogin": "Enter a valid MT5 login",
       "errPassword": "Enter your password",
@@ -2909,8 +2682,6 @@
       "boundTitle": "Connected accounts",
       "tag": "Direct",
       "unbind": "Disconnect",
-      "needsReverify": "Re-verify needed",
-      "revokedBanner": "The MT5 password for {{logins}} changed, so the direct connection was revoked and automated orders have stopped. Re-enter that account's master password above to restore it.",
       "unbindFailed": "Could not disconnect, please try again"
     },
     "bridgeEntry": {
@@ -3037,24 +2808,10 @@
     "activatesInstantly": "Activates instantly after on-chain confirmation"
   },
   "appDownload": {
-    "title": "Put Signal Lab on your phone",
-    "subtitle": "Signals, positions and alerts wherever you are. Sign in with this account once installed.",
     "platform": "Android 8.0 or later",
-    "iosNotice": "The app is Android only for now. On iPhone, keep using the web version.",
     "scanTitle": "Scan to download",
     "scanDesc": "Use your phone camera or browser",
-    "stepsTitle": "Three steps to install",
-    "s1Title": "Download",
-    "s1Desc": "Tap the button above, or scan the code on your computer, to get SignalLab.apk on your phone.",
-    "s2Title": "Allow install",
-    "s2Desc": "If your phone blocks unknown sources, allow your browser to install apps in Settings.",
-    "s3Title": "Sign in",
-    "s3Desc": "Open Signal Lab and sign in with this account. Settings and strategies sync automatically.",
-    "n1": "When a new version is out, install it over the old one. Your login and settings are kept.",
-    "n2": "Only download the installer from this page. Never install an APK someone forwarded to you.",
-    "n3": "Downloads are blocked inside WeChat. If you scanned with WeChat, tap ··· in the top-right corner and choose Open in Browser.",
     "downloadBtn": "Download APK",
-    "notesTitle": "Install notes",
     "inApp": {
       "installBtn": "Download & install",
       "installOnlyBtn": "Install",
@@ -3515,7 +3272,6 @@
     "clicksNote": "Clicks are indicative only, not abuse-proof, and cross-device clicks are invisible. Signups reflect real accounts.",
     "active": "Active",
     "inactive": "Disabled",
-    "copy": "Copy link",
     "copied": "Copied",
     "copyFailed": "Copy failed: select and copy manually",
     "usersTitle": "Users who registered through this link",
@@ -3539,7 +3295,6 @@
     "prev": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pages}}",
-    "totalUnit": "users",
     "copyInvite": "Copy invite link",
     "copyCompetition": "Copy competition link",
     "competitionLinkNote": "The competition link never changes: it always opens the competition we're currently featuring, and sign-ups through it still count as yours.",
@@ -3620,7 +3375,6 @@
   },
   "announcements": {
     "countUnit": "posts",
-    "subtitle": "Platform updates, maintenance windows and important notices are published here.",
     "empty": "No announcements yet",
     "emptyHint": "New announcements appear here and in the bell at the top.",
     "unread": "unread",
@@ -3633,13 +3387,8 @@
   "tickets": {
     "title": "Support tickets",
     "newTicket": "Submit ticket",
-    "subtitle": "Account, billing, technical faults and feature requests all go here; support replies land in the ticket thread.",
-    "countUnit": "tickets",
-    "emptyHint": "Once submitted, every reply is tracked here.",
     "thread": "Thread",
-    "replyUnit": "replies",
     "openedAt": "Opened",
-    "me": "Me",
     "listTitle": "My tickets",
     "empty": "No tickets yet",
     "form": {
@@ -3676,8 +3425,6 @@
     "reply": "Reply",
     "sending": "Sending…",
     "replyPlaceholder": "Type your reply…",
-    "reopen": "Reopen ticket",
-    "closedWarning": "This ticket is closed. Replying will reopen it.",
     "backToList": "Back to list",
     "admin": {
       "title": "Ticket management",
@@ -3767,8 +3514,7 @@
     },
     "taskProgress": {
       "pending": "Not yet",
-      "profitTarget": "P/L above zero",
-      "groupDone": "{{done}} / {{total}} done"
+      "profitTarget": "P/L above zero"
     },
     "progressUnit": {
       "days": "days",
@@ -3792,11 +3538,6 @@
       "onyx": "Dark Gold"
     },
     "shelf": {
-      "tiered": "Tiered badges",
-      "tieredHint": "Three tiers each: bronze → silver → gold, never downgraded",
-      "special": "Special badges",
-      "specialHint": "No tiers - awarded once the condition is met",
-      "limited": "Limited badges",
       "limitedHint": "Never awarded again once the window closes"
     },
     "limited": {
@@ -3823,13 +3564,11 @@
       "owners": "{{n}} holders sitewide · {{pct}}",
       "wearHint": "Equipping it shows next to your name on the leaderboard and competition boards",
       "close": "Close",
-      "tierOwners": "{{n}} holders",
-      "nextTier": "Next tier: {{desc}}"
+      "tierOwners": "{{n}} holders"
     },
     "winRateCard": {
       "realOnly": " Live accounts only; demo and contest accounts are not counted.",
       "combined": "Combined win rate (qualifying basis)",
-      "account": "Account win rate",
       "toNext": "{{pct}}% to the next level",
       "metNext": "Meets the next level's win-rate bar",
       "breakdown": "Breakdown",
@@ -3849,9 +3588,6 @@
     },
     "stage": {
       "backToCurrent": "Back to current stage",
-      "startPoint": "Granted on sign-up: this level has no stage",
-      "vault": "Badge vault",
-      "vaultHint": "Eight tiered badges in bronze, silver and gold · special and limited badges shelved separately · unearned ones show their outline and condition",
       "nth": "Stage {{n}}",
       "toward": "toward {{title}}",
       "awardedOn": "Awarded {{date}}"
@@ -3864,7 +3600,6 @@
       "saved": "Saved"
     },
     "admin": {
-      "tab": "Gamification",
       "inspect": "User Inspector",
       "searchUser": "Search by user email",
       "visibility": "User-facing visibility",
@@ -3895,20 +3630,16 @@
     "sampleCount": "{{n}} trades",
     "periodWeek": "{{year}} · Week {{week}}",
     "periodMonth": "{{year}} · Month {{month}}",
-    "sealRunning": "Running · seals {{time}}",
-    "sealIn": "Running · seals in {{time}}",
     "rulesTitle": "Entry rules",
     "showAll": "Show all {{n}}",
     "leadOver": "Ahead of #{{rank}}",
     "openSeat": "Open seat",
     "sealed": "Sealed",
-    "gapToNext": "Gain {{gap}} more to pass rank #{{rank}}",
     "atTop": "You're at the top",
     "progressCount": "Completed {{s}} / {{n}} full closes this period",
     "progressBaselineOk": "Baseline {{usd}} USD already clears the threshold",
     "progressBaselineLow": "Baseline {{usd}} USD: {{gap}} USD short of the threshold",
     "progressNote": "Only positions closed after the baseline snapshot count. This period's baseline was taken at {{time}}.",
-    "emptyHeading": "Nobody has ranked this period yet",
     "emptyBody": "The baseline is taken at the start of the period ({{time}}); only positions closed after that count. An account reaching ≥{{n}} trades and a {{usd}} USD baseline will appear on the next refresh.",
     "lastRefresh": "Last refreshed {{time}}",
     "prevWinner": "Previous winner {{name}}",
@@ -3973,7 +3704,6 @@
       "regOpens": "Registration opens in"
     },
     "myPending": "Score pending - you enter the board once the trade gate is met",
-    "myRank": "Your rank",
     "registerMore": "Enter another account",
     "hall": "Hall of champions",
     "champion": "Champion",
@@ -4006,7 +3736,6 @@
     "starts": "Starts",
     "ends": "Ends",
     "scoringFrom": "Scoring from",
-    "finalRank": "Final rank",
     "disqualified": "Disqualified",
     "register": "Register",
     "pickAccount": "Pick your entry account",
@@ -4110,7 +3839,6 @@
     },
     "pub": {
       "badge": "Demo-account contest · virtual funds",
-      "signUp": "Sign up",
       "participants": "{{n}} traders entered",
       "notFound": "This competition doesn't exist or isn't public",
       "notFoundHome": "Back to home",
@@ -4198,8 +3926,7 @@
     "trades": "Trades counted",
     "window": "Window",
     "windowDays": "Last {{n}} days",
-    "statsPrivateSelf": "Only you can see this; not public",
-    "viewMine": "View my public profile"
+    "statsPrivateSelf": "Only you can see this; not public"
   },
   "cashflowRules": {
     "comp": {
@@ -4288,8 +4015,6 @@
         "w": "A trade belongs to the period it closes in and uses that period's capital, including any floating profit or loss carried over."
       }
     },
-    "noteCeiling": "An account above {{usd}} USD of capital doesn't rank in this competition, including deposits past the ceiling after signing up.",
-    "noteExact": "This competition only accepts accounts with exactly {{usd}} USD; if deposits or withdrawals after signing up move the capital off that amount, the account doesn't rank.",
     "noteWinRate": "The win-rate board is unaffected by cash flows: it only counts how many trades you won and lost.",
     "noteSealedBoard": "Once a period ends its results are sealed; no later deposit, withdrawal or trade can change a finished ranking.",
     "noteSealedComp": "Once a competition ends, the settled result is final; later deposits, withdrawals and trades no longer move it.",
@@ -4367,16 +4092,8 @@
       "login": "Sign in",
       "register": "Sign up free"
     },
-    "banner": {
-      "tag": "Preview",
-      "text": "This is the live Signal Lab board. Signal prices are hidden",
-      "textShort": "Live board · prices hidden",
-      "cta": "Sign up free to unlock full signals",
-      "issued24h": "{{n}} signals in the last 24h"
-    },
     "sticky": {
       "live": "{{n}} signals live",
-      "next": "left",
       "cta": "Sign up free"
     },
     "newSignal": {
@@ -4482,7 +4199,6 @@
   "lucky": {
     "closed": "The lucky wheel isn't open right now",
     "voidNotice": "Unused tickets expire automatically when this round ends",
-    "notStarted": "Not started yet",
     "noTicketsHint": "No tickets this round yet",
     "retryTicket": "Free respin",
     "prizes": "Prizes",
@@ -4575,11 +4291,6 @@
       "medium": "medium",
       "weak": "weak"
     },
-    "date": "Date",
-    "time": "Time",
-    "currency": "Cur.",
-    "impact": "Impact",
-    "event": "Event",
     "previewCol": "Preview",
     "today": {
       "title": "Today's calendar",
@@ -4615,7 +4326,6 @@
       "2": "Medium",
       "3": "High"
     },
-    "noPreview": "No preview",
     "emptyWeek": "No releases this week.",
     "aiNote": "Previews are AI-generated from public data, for reference only, and are not investment advice.",
     "thisWeek": "This week",
@@ -4632,11 +4342,7 @@
   },
   "persona": {
     "closed": "The trading report is not open yet. Stay tuned.",
-    "note": "Counts only live trades placed on this platform · times in UTC",
     "window": "Your persona is based on the last 90 days of live trades and is recalculated on the 1st of each month.",
-    "provisional": "First read · {{n}} trades, final at {{need}}",
-    "formal": "Final result · based on {{n}} trades",
-    "changed": "Last month: {{from}}",
     "art": {
       "label": "Art style",
       "voxel": "Figure",
@@ -4693,7 +4399,6 @@
       "daysValue": "{{g}} / {{n}} days",
       "openLosers": "{{n}} more open positions are in the red; they count as losses when the month is archived.",
       "wl": "{{w}} wins · {{l}} losses",
-      "curve": "Cumulative P/L this month",
       "stat": {
         "profit": "Net P/L",
         "trades": "Trades",
@@ -4772,9 +4477,6 @@
     },
     "break": {
       "title": "Breakdown",
-      "trades": "Trades",
-      "winRate": "Win",
-      "profit": "P/L",
       "symbol": {
         "tab": "Symbol"
       },
@@ -4817,8 +4519,6 @@
     },
     "tags": {
       "title": "Auto tags",
-      "lead": "Tags the system puts on each trade by rule — no journal to write.",
-      "trades": "Tagged trades",
       "open": "Open",
       "more": "Show {{n}} more",
       "less": "Show less",
@@ -4846,9 +4546,7 @@
         "name": "Stop-out",
         "desc": "Closed by the system as a forced stop-out"
       },
-      "onChart": "View this trade on the chart",
-      "tapHint": "Tap the arrow beside a trade to see its entry and exit on the chart.",
-      "allTrades": "All trades"
+      "onChart": "View this trade on the chart"
     },
     "side": {
       "buy": "Buy",
@@ -4856,7 +4554,6 @@
     },
     "comment": {
       "title": "AI comment",
-      "pending": "Written when the month is archived.",
       "none": "No AI comment for this month."
     },
     "locked": {
@@ -4869,8 +4566,7 @@
     },
     "demo": {
       "title": "Go live to unlock your trading persona",
-      "lead": "The persona and monthly report use live trades only. Demo trades do not count.",
-      "cta": "Link a live account"
+      "lead": "The persona and monthly report use live trades only. Demo trades do not count."
     },
     "client": {
       "title": "{{name}}'s trading report",
@@ -4883,7 +4579,6 @@
     },
     "gallery": {
       "title": "The 16 trading personas",
-      "lead": "Tap one to read its line.",
       "me": "You"
     },
     "types": {
@@ -4953,24 +4648,16 @@
       }
     },
     "intro": {
-      "title": "How the trading persona works",
       "how": "We look at your live trades on this platform over the last 90 days and pick one letter on each of four axes — judgment, risk, tempo and management. The four letters make your code; there are 16 in all. It is recalculated on the 1st of each month and stays a first read until 50 trades."
     },
     "outlook": {
-      "title": "This month's direction",
       "same": "On current form you stay \"{{name}}\" next month.",
       "changed": "On current form you move from \"{{from}}\" to \"{{to}}\" next month.",
-      "flip": "{{from}} → {{to}}",
       "drift": "{{n}} toward \"{{pole}}\"",
-      "still": "No change",
       "note": "Estimated from your last 90 days of live trades plus open positions, with the same math as the settlement on the 1st. The official persona only updates then."
     },
     "compare": {
-      "vs": "vs {{month}}",
-      "short": "vs last month",
-      "trend": "Score trend",
-      "note": "Arrows compare with {{month}}.",
-      "noteLive": "Arrows compare with {{month}}. The month is not over, so net P/L and trade count are compared once it is archived."
+      "note": "Arrows compare with {{month}}."
     },
     "week": {
       "title": "Weekly digest",
@@ -5095,7 +4782,6 @@
     },
     "annual": {
       "chip": "{{y}} annual",
-      "title": "{{y}} annual trading report",
       "none": "No annual report for this year yet.",
       "empty": "No closed trades in this year.",
       "preview": "Preview: the year so far. The official annual report comes out on January 1.",
@@ -5162,21 +4848,11 @@
     }
   },
   "fundamentals": {
-    "subtitle": "Scores each symbol from macro data: bullish or bearish, and why. Daily horizon, updated every 15 minutes and right after key releases.",
-    "updated": "Updated {{t}}",
-    "notReady": "Computing for the first time — please refresh shortly.",
     "na": "n/a",
     "sep": ", ",
     "up": "Bullish",
     "down": "Bearish",
     "coverage": "Data coverage {{n}}%",
-    "weight": "weight {{n}}%",
-    "show": "Show factors",
-    "hide": "Hide",
-    "unsupported": "No fundamental score for this symbol yet.",
-    "howto": "How to read: each factor scores -100% to +100% (positive = bullish), combined by weight; above +15% is bullish, above +50% strongly bullish, and the mirror for bearish; within ±15% is neutral. Missing factors are left out; below 40% coverage there is no verdict.",
-    "disclaimer": "For reference only, not investment advice. This reads the medium-term direction; short-term moves can go the other way. Combine it with technicals and your own risk management.",
-    "sources": "Sources:",
     "bias": {
       "strong_bull": "Strongly bullish",
       "bull": "Bullish",
@@ -5223,8 +4899,7 @@
       "gsr": "Gold/silver ratio {{r}} (1-year z = {{z}}; higher = silver cheaper)"
     },
     "admin": {
-      "refresh": "Refetch now",
-      "refreshing": "Fetching…"
+      "refresh": "Refetch now"
     },
     "sym": {
       "XAUUSD": "Gold",
@@ -5234,11 +4909,6 @@
       "USDJPY": "US dollar / Yen",
       "WTI": "Crude oil",
       "BTCUSD": "Bitcoin"
-    },
-    "gauge": {
-      "bear": "Bear",
-      "bull": "Bull",
-      "neutral": "Neutral"
     }
   },
   "ms2": {

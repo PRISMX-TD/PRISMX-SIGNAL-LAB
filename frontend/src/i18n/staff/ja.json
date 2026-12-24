@@ -4,10 +4,8 @@
     "retry": "再試行",
     "yes": "はい",
     "no": "いいえ",
-    "pickSomething": "左からチケットまたはフォローアップを選択してください",
     "pickCustomer": "提出者の情報を読み込み中…",
     "backToList": "一覧に戻る",
-    "backToThread": "チケットに戻る",
     "tab": {
       "tickets": "チケット",
       "followUps": "担当フォロー"
@@ -34,7 +32,6 @@
       "me": "自分",
       "none": "未割り当て",
       "all": "すべて",
-      "anyStatus": "すべての状態",
       "empty": "チケットはありません",
       "assignedTo": "{{name}} が対応中",
       "unassignedTag": "返信待ち",
@@ -45,7 +42,6 @@
       "internalTag": "社内メモ",
       "assigned": "担当を更新しました",
       "noteSaved": "社内メモを保存しました",
-      "customer": "顧客を表示",
       "assignTo": "担当者",
       "unassign": "未割り当て",
       "me": "自分",
@@ -63,9 +59,6 @@
     "followUps": {
       "count": "対応中 {{n}} 件",
       "empty": "割り当てられたフォローはまだありません",
-      "overdue": "期限超過：",
-      "next": "次回連絡：",
-      "noNext": "次回連絡日時は未設定",
       "tabCustomers": "フォロー顧客",
       "emptyHint": "管理者が割り当てると、ここに表示されます。",
       "noMatch": "このラベルの顧客はいません",
@@ -136,7 +129,6 @@
     "card": {
       "groupContact": "連絡先",
       "groupAccount": "アカウント",
-      "groupSource": "流入元",
       "noNickname": "（ニックネーム未設定）",
       "real": "リアル",
       "demo": "デモ",
@@ -175,13 +167,8 @@
       "noMt5": "MT5 口座は未連携です",
       "balance": "残高",
       "followUp": "担当フォロー",
-      "expires": "期限 {{time}}",
       "status": "フォロー状態",
       "statusSaved": "状態を更新しました",
-      "closingHint": "「成約 / 興味なし」を選ぶとフォローは終了します。「連絡不可」はリストに残ります。",
-      "nextContact": "次回連絡（UTC+8）",
-      "nextSaved": "次回連絡日時を更新しました",
-      "clearNext": "クリア",
       "notes": "フォロー記録",
       "noNotes": "記録はまだありません",
       "outcome": "結果",
@@ -243,8 +230,7 @@
       "nickname": "ニックネーム",
       "email": "メール",
       "phone": "電話番号",
-      "account": "口座番号",
-      "text": "テキスト"
+      "account": "口座番号"
     },
     "activity": {
       "title": "最近のアクティビティ",
@@ -309,8 +295,7 @@
       "cancel": "キャンセル",
       "saveTemplate": "定型文として保存",
       "templateTitle": "定型文の名前",
-      "templateSaved": "定型文として保存しました",
-      "templateVars": "変数：{nickname} ニックネーム、{email} メール、{ticket} チケット件名"
+      "templateSaved": "定型文として保存しました"
     }
   }
 }

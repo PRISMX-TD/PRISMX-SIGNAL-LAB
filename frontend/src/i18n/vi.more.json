@@ -15,20 +15,7 @@
     "error": "Thao tác thất bại, vui lòng thử lại",
     "processing": "Đang xử lý…"
   },
-  "auth": {
-    "completeTitle": "Hoàn tất hồ sơ",
-    "completeSubtitle": "Chỉ còn một bước: nhập số điện thoại để bắt đầu",
-    "completeSubtitleNickname": "Chỉ còn một bước: chọn biệt danh để bắt đầu",
-    "completeSubtitleBoth": "Chỉ còn một bước: nhập số điện thoại và chọn biệt danh để bắt đầu",
-    "nicknamePlaceholder": "Biệt danh của bạn",
-    "nicknameHint": "2–20 ký tự, không trùng trên toàn PRISMX. Đây là tên hiển thị của bạn trên bảng xếp hạng và hồ sơ; bạn có thể đổi sau trong cài đặt tài khoản.",
-    "completeSubmit": "Gửi và tiếp tục",
-    "completeSignOut": "Đăng xuất và dùng tài khoản khác"
-  },
   "signals": {
-    "title": "Tín hiệu giao dịch trực tiếp",
-    "subtitle": "Vận hành bởi các yếu tố định lượng của Signal Lab",
-    "countUnit": "tín hiệu",
     "tabs": {
       "realtime": "Tín hiệu trực tiếp",
       "platformStrategies": "Cẩm nang chiến lược",
@@ -47,11 +34,8 @@
       "readMore": "Xem mô tả đầy đủ",
       "backToList": "Quay lại danh sách chiến lược",
       "notFound": "Không tìm thấy chiến lược này. Có thể đã bị gỡ.",
-      "prev": "Trước",
-      "next": "Tiếp",
       "disclaimer": "Nội dung trên mô tả cách thiết kế từng chiến lược, không phải mức lợi nhuận bạn nên kỳ vọng."
     },
-    "waitingForSignals": "Đang chờ công cụ tín hiệu hoặc TradingView gửi tín hiệu…",
     "entry": "Giá vào",
     "stopLoss": "Cắt lỗ (SL)",
     "takeProfit": "Chốt lời (TP)",
@@ -66,16 +50,12 @@
     "sortBy": "Sắp xếp",
     "all": "Tất cả",
     "focus": {
-      "backToDashboard": "Quay lại bảng điều khiển",
       "prev": "Tín hiệu trước",
       "next": "Tín hiệu tiếp",
       "heading": "Xu hướng đa khung thời gian",
       "bull": "Tăng",
       "bear": "Giảm",
       "neutral": "Trung lập",
-      "adviceBull": "Xu hướng đa khung thời gian đồng thuận tăng.",
-      "adviceBear": "Xu hướng đa khung thời gian đồng thuận giảm.",
-      "adviceNeutral": "Các khung thời gian chưa đồng thuận, xu hướng hiện chưa rõ.",
       "signalHeading": "Tín hiệu có thể vào lệnh",
       "communitySentiment": "Tâm lý cộng đồng",
       "tfRail": "Hợp lưu xu hướng",
@@ -84,8 +64,6 @@
       "remainingTtl": "Thời gian còn lại",
       "otherActive": "Tín hiệu đang hiệu lực khác",
       "rrLabel": "R:R",
-      "signalTotal": "Tổng tín hiệu",
-      "signalVolume7d": "Số tín hiệu (7 ngày)",
       "quotesHeading": "Báo giá trực tiếp",
       "marketClosed": "Đóng cửa",
       "live": "MT5 trực tuyến",
@@ -105,7 +83,6 @@
     "colEntry": "Giá vào",
     "colSl": "SL",
     "colTp": "TP",
-    "colIndicator": "Kích hoạt",
     "analysis": {
       "title": "Phân tích chiến lược",
       "subtitle": "{{days}} ngày gần nhất · tỷ lệ thắng khách quan của các chiến lược đã công bố",
@@ -146,14 +123,11 @@
     "volumeDec": "Giảm khối lượng",
     "volumeInc": "Tăng khối lượng",
     "account": "Tài khoản",
-    "estMargin": "Ký quỹ ước tính",
     "currentPrice": "Hiện tại",
     "refPrice": "Giá tham chiếu",
     "slowBroker": "Sàn đang phản hồi chậm. Vui lòng không đặt lệnh lại",
     "slowBrokerLeave": "Sàn đang phản hồi chậm. Vui lòng không đặt lệnh lại. Bạn có thể đóng và xem kết quả ở trang Giao dịch sau",
     "sizeMode": "Khối lượng",
-    "sizeModeLots": "Lot",
-    "sizeModeRisk": "% rủi ro",
     "riskPct": "Rủi ro",
     "riskNeedsSl": "Hãy đặt cắt lỗ để tính khối lượng theo % rủi ro",
     "riskUnsupportedPair": "Mã này chưa hỗ trợ tính khối lượng theo rủi ro. Vui lòng nhập khối lượng thủ công",
@@ -172,7 +146,6 @@
     "filled": "Đã khớp @ {{price}}",
     "rejected": "Lệnh bị từ chối: {{msg}}",
     "ackTimeout": "Chưa nhận được phản hồi. Hãy xem trạng thái mới nhất ở trang Giao dịch",
-    "timeoutNote": "Nếu lệnh không được thực thi trong 5 phút, lệnh sẽ tự động hủy và không bao giờ khớp sau đó ở mức giá cũ. Nền tảng chỉ cung cấp công cụ tín hiệu, không phải lời khuyên đầu tư. Bạn tự chịu rủi ro khi giao dịch.",
     "noBridge": "Chưa kết nối MT5. Hãy vào mục Kết nối MT5 và nhập số tài khoản cùng mật khẩu. Không cần cài đặt gì.",
     "allOffline": "Tất cả tài khoản MT5 đã kết nối hiện đang ngoại tuyến. Hãy kiểm tra trạng thái ở trang Kết nối MT5 rồi thử lại.",
     "pendingPlaced": "Đã đặt lệnh chờ @ {{price}}",
@@ -194,25 +167,19 @@
     "reverseLevelsStale": "Giá đã thay đổi, SL/TP sau khi hoán đổi không còn hợp lệ, vui lòng chỉnh lại"
   },
   "account": {
-    "title": "Tài khoản",
     "loadError": "Không tải được thông tin tài khoản. Kiểm tra kết nối rồi tải lại trang",
     "neverExpires": "Không thời hạn",
-    "planTrialTag": "PRO (dùng thử)",
     "balance": "Số dư",
     "equity": "Equity",
     "marginLevel": "Mức ký quỹ",
     "leverage": "Đòn bẩy",
     "changePassword": "Đổi mật khẩu",
-    "oldPassword": "Mật khẩu cũ",
-    "newPassword": "Mật khẩu mới (tối thiểu 8 ký tự)",
     "pwTooShort": "Mật khẩu mới phải có ít nhất 8 ký tự",
     "pwChanged": "Đã cập nhật mật khẩu",
     "pwError": "Cập nhật mật khẩu thất bại",
-    "notifications": "Thông báo",
     "notifUpgradeRequired": "Gói miễn phí không bao gồm thông báo đẩy. Nâng cấp để mở khóa",
     "notifNoCategories": "Chưa có nhóm chỉ báo, hãy chạy công cụ tín hiệu trước",
     "notifNoSymbols": "Chưa có mã giao dịch, hãy chạy công cụ tín hiệu trước",
-    "notifFilterHint": "Tín hiệu chỉ được thông báo khi khớp cả hai tiêu chí, ví dụ chọn \"AIFT + Vàng\" thì chỉ báo tín hiệu AIFT trên vàng. Chọn \"Tất cả\" để không giới hạn tiêu chí đó, đồng thời tự động bao gồm các mã được thêm sau này.",
     "notifStrategyLabel": "Theo chiến lược",
     "notifEconLabel": "Cảnh báo kinh tế",
     "notifSymbolLabel": "Theo mã giao dịch",
@@ -221,10 +188,6 @@
       "strategy_signal": "Tín hiệu từ chiến lược của tôi",
       "econ_alert": "30 phút trước tin đỏ"
     },
-    "notifWindowHeading": "Khung giờ nhận thông báo",
-    "notifWindowEnable": "Chỉ gửi thông báo trong khung giờ này",
-    "notifWindowTo": "đến",
-    "notifWindowHint": "Khung giờ qua nửa đêm (ví dụ 22:00 đến 07:00) sẽ kéo sang hôm sau; thông báo ngoài khung giờ sẽ bị bỏ qua, không gửi lại. Múi giờ theo thiết bị này: {{tz}}",
     "notifProcessing": "Đang xử lý…",
     "autoTitle": "Quản lý rủi ro thông minh",
     "autoHint": "Quy tắc được đặt theo đơn vị R (R = khoảng cách SL lúc mở lệnh). Ví dụ: dời SL về giá vào khi lệnh lãi 1R. Chỉ áp dụng cho vị thế mở qua PRISMX. Lệnh mở thủ công không bao giờ bị động đến; vị thế mở không có SL thì không xác định được R và sẽ bị bỏ qua. Mọi lệnh tự động đều hiển thị ở trang Giao dịch, truy vết đầy đủ.",
@@ -234,9 +197,6 @@
     "autoBe": "Tự động hòa vốn",
     "autoTrail": "Cắt lỗ động (trailing stop)",
     "autoPtp": "Chốt lời từng phần",
-    "autoTriggerAt": "Khi lãi đạt",
-    "autoTrailDistance": "khoảng cách bám giá",
-    "autoPtpFraction": "tỷ lệ đóng",
     "autoScopeNote": "SL chỉ dời theo hướng có lợi cho bạn. Rủi ro không bao giờ bị nới rộng. Máy chủ tự động thực thi.",
     "autoSaved": "Đã lưu cài đặt quản lý rủi ro thông minh",
     "autoSaveError": "Chưa lưu được quy tắc. Kiểm tra kết nối rồi thử lại",
@@ -259,189 +219,30 @@
     "notifDiagYes": "Có",
     "notifDiagNo": "Không",
     "notifDiagNever": "Chưa từng",
-    "notifDiagNotConfigured": "Máy chủ chưa cấu hình khóa thông báo đẩy",
-    "plateMemberSince": "Thành viên từ",
-    "plateValidThru": "Hiệu lực đến",
-    "plateLevel": "Cấp độ",
-    "mt5Linked": "Đã liên kết {{count}} tài khoản MT5",
-    "mt5None": "Chưa liên kết tài khoản MT5",
-    "goBind": "Quản lý kết nối",
-    "profileDesc": "Biệt danh là tên hiển thị của bạn trên PRISMX, không trùng trên toàn nền tảng, và xuất hiện đúng như bạn nhập trên bảng xếp hạng, bảng thi đấu và hồ sơ công khai; số tài khoản giao dịch bên cạnh sẽ được ẩn bớt.",
-    "profileDescBasic": "Biệt danh là tên hiển thị của bạn trên PRISMX, không trùng trên toàn nền tảng.",
-    "nicknameHelp": "2–20 ký tự, không trùng trên toàn PRISMX",
-    "leaderboardOptOutDesc": "Tài khoản của bạn sẽ không còn xuất hiện trên mọi bảng xếp hạng; các cuộc thi bạn đã đăng ký không bị ảnh hưởng",
     "securityTitle": "Bảo mật",
-    "securityDesc": "Đổi mật khẩu sẽ đăng xuất ngay mọi thiết bị khác; các thiết bị đó cần đăng nhập lại. API Token mà PRISMX Bridge dùng cũng được đặt lại. Hãy tạo token mới ở trang \"Kết nối MT5\".",
-    "setPasswordHint": "Bạn đang đăng nhập bằng Google. Để xác nhận đúng là bạn, việc đặt mật khẩu được thực hiện qua email: bấm nút bên dưới, chúng tôi sẽ gửi liên kết đặt mật khẩu tới email đã đăng ký.",
-    "setPasswordByEmail": "Gửi email đặt mật khẩu",
     "pwEmailSent": "Chúng tôi đã gửi liên kết đặt mật khẩu tới email của bạn. Hãy kiểm tra hộp thư (kể cả thư rác).",
     "logoutAll": "Đăng xuất khỏi mọi thiết bị",
-    "logoutAllDesc": "Nghi ngờ người khác đang dùng tài khoản của bạn? Có thể vô hiệu hóa ngay phiên đăng nhập trên mọi thiết bị, kể cả thiết bị này.",
-    "logoutAllConfirm": "Phiên đăng nhập trên mọi thiết bị sẽ bị vô hiệu hóa ngay, kể cả thiết bị này, và bạn cần đăng nhập lại. Tiếp tục?",
     "logoutAllError": "Thao tác thất bại. Vui lòng thử lại sau",
-    "pwStrengthLabel": "Độ mạnh",
     "pwStrength": {
       "1": "Yếu",
       "2": "Trung bình",
       "3": "Khá",
       "4": "Mạnh"
     },
-    "notifDesc": "Thông báo hệ thống trên thiết bị này. Khi bật, tín hiệu, sự kiện giao dịch & tài khoản và thành tích đều được gửi; tín hiệu có thể lọc theo chiến lược và mã giao dịch.",
-    "notifStateOn": "Đang bật thông báo",
-    "notifStateOff": "Đang tắt thông báo",
-    "notifStateLocked": "Chỉ dành cho PRO",
-    "notifWindowAllDay": "Cả ngày",
-    "statsPublic": "Công khai thống kê giao dịch",
-    "statsPublicDesc": "Cho phép người khác xem tỷ lệ thắng và số lệnh trên hồ sơ của bạn"
+    "statsPublic": "Công khai thống kê giao dịch"
   },
   "charts": {
-    "footer": "UTC+8 · Dữ liệu từ nguồn của nền tảng, chỉ mang tính tham khảo",
     "empty": "Dữ liệu biểu đồ đang tải hoặc tạm thời không khả dụng…",
     "stale": "Dữ liệu bị trễ",
     "quotesDown": "Mất kết nối giá",
     "openPositions": "Vị thế",
-    "sheetTicket": "Đặt lệnh nhanh",
-    "tools": "Công cụ vẽ",
     "indicators": {
       "button": "Thêm chỉ báo",
       "short": "Chỉ báo",
-      "ma": "MA",
-      "ema": "EMA",
-      "boll": "Bollinger Bands",
-      "volume": "Khối lượng",
-      "rsi": "RSI",
-      "macd": "MACD",
-      "settingsTitle": "Chỉ báo",
-      "period": "Chu kỳ",
-      "multiplier": "Độ lệch chuẩn",
-      "color": "Màu",
-      "upColor": "Màu tăng",
-      "downColor": "Màu giảm",
-      "overbought": "Quá mua",
-      "oversold": "Quá bán",
-      "fast": "Nhanh",
-      "slow": "Chậm",
-      "signal": "Đường tín hiệu",
-      "reset": "Khôi phục mặc định",
       "done": "Xong",
-      "addLine": "Thêm đường",
-      "removeLine": "Xóa đường",
-      "enabledCount": "Đang bật {{n}} / {{total}}",
-      "donch": "Donchian Channel",
-      "vwap": "VWAP",
-      "st": "Supertrend",
-      "sar": "Parabolic SAR",
-      "kdj": "KDJ Stochastic",
-      "cci": "CCI",
-      "wr": "Williams %R",
-      "atr": "ATR",
-      "obv": "On-Balance Volume (OBV)",
-      "desc": {
-        "ma": "Đường trung bình động đơn giản; xếp nhiều đường để đọc sự sắp xếp",
-        "ema": "Ưu tiên giá gần đây hơn, đổi hướng nhanh hơn",
-        "boll": "k độ lệch chuẩn quanh đường trung bình; chú ý giai đoạn co hẹp",
-        "donch": "Đỉnh cao nhất / đáy thấp nhất trong N nến",
-        "vwap": "Giá trung bình theo khối lượng trong ngày",
-        "st": "Đường cắt lỗ động theo ATR, tự đảo chiều",
-        "sar": "Các chấm dừng và đảo chiều có gia tốc",
-        "rsi": "Dao động động lượng từ 0 đến 100 để xác định quá mua / quá bán",
-        "macd": "EMA nhanh trừ EMA chậm, kèm histogram",
-        "kdj": "Ba đường stochastic K, D và J",
-        "cci": "Mức độ giá lệch khỏi trung bình thống kê",
-        "wr": "Vị trí giá đóng cửa trong biên độ N nến",
-        "atr": "Biên độ dao động thực trung bình, dùng để đặt khoảng cách SL",
-        "volume": "Cột khối lượng theo từng nến",
-        "obv": "Khối lượng tích lũy theo nến đóng tăng / giảm",
-        "xmab": "Người dùng chia sẻ · kênh mở rộng từ XMA kép của đỉnh/đáy",
-        "macandle": "Tác giả đối tác · MA tăng đỏ / giảm xanh + dấu mua/bán khi đảo chiều",
-        "kpsq": "Tác giả đối tác · tường kháng cự/hỗ trợ + ba đường MA",
-        "shenlong": "Tác giả đối tác · kênh xu hướng + dấu mua/bán/đóng/cắt lỗ"
-      },
-      "hint": {
-        "ma": "Các đường MA xếp theo thứ tự từ ngắn đến dài là dấu hiệu xu hướng tăng; nhịp hồi giữ được MA trung hạn là điểm vào tiếp diễn phổ biến.",
-        "ema": "EMA phản ứng với giá mới nhanh hơn, phù hợp khung thời gian ngắn; so sánh với MA cùng chu kỳ để đọc động lượng.",
-        "boll": "Dải co hẹp thường báo trước một nhịp biến động mạnh; giá bám dải trên trong xu hướng không có nghĩa là quá mua.",
-        "donch": "Mua khi phá dải trên, bán khi phá dải dưới: một trong những quy tắc xu hướng lâu đời nhất (Turtles dùng 20 / 55). Dải không tính nến hiện tại, khớp với công cụ backtest.",
-        "vwap": "Mốc giá vốn của tổ chức: giá trên VWAP nghĩa là phe mua đang kiểm soát. Điểm neo đặt lại mỗi ngày giao dịch (UTC+8).",
-        "st": "Đường nằm dưới giá là tăng, nằm trên là giảm; nhiều trader dùng trực tiếp làm mức cắt lỗ động.",
-        "sar": "Chấm dưới giá thì giữ lệnh Mua, trên giá thì giữ lệnh Bán; đảo chiều liên tục khi đi ngang, nên kết hợp chỉ báo xu hướng để lọc.",
-        "rsi": "Trong xu hướng, RSI có thể nằm trên 70 rất lâu; phân kỳ giảm quan trọng hơn một tín hiệu quá mua đơn thuần.",
-        "macd": "Histogram chuyển dương là giao cắt vàng; giao cắt phía trên đường 0 đáng tin cậy hơn.",
-        "kdj": "J là đường nhạy nhất; vượt 100 hoặc dưới 0 thường là vùng cực trị ngắn hạn.",
-        "cci": "Ngoài ±100 là vùng mạnh; quay lại từ +100 là điểm thoát lệnh phổ biến.",
-        "wr": "Là hình ảnh phản chiếu của giá trị K trong KDJ; -20 / -80 là ngưỡng thường dùng.",
-        "atr": "Đặt SL cách 1,5 đến 2 ATR để tránh nhiễu thông thường; đây cũng là cơ sở tính khối lượng theo % rủi ro khi đặt lệnh.",
-        "volume": "Khối lượng xác nhận giá: phá vỡ kèm khối lượng lớn đáng tin, đỉnh mới với khối lượng thấp cần nghi ngờ.",
-        "obv": "OBV lập đỉnh mới trước giá là dấu hiệu dòng tiền đang vào sớm.",
-        "xmab": "Công thức chỉ báo do người dùng cung cấp: giá cao và thấp mỗi bên áp XMA(N) hai lần; khoảng chênh mở rộng dải (×P1/P2) và đường quá mua/quá bán (thêm +1.2). Dải chuyển xanh lá khi cả hai cùng đi xuống.",
-        "macandle": "Chỉ báo MT4 do tác giả đối tác cấp phép: SMA(N) màu đỏ khi đi lên, xanh khi đi xuống. Khi MA đảo chiều, nến thứ N sau đó (độ trễ tín hiệu) mở và đóng cửa ở phía mới sẽ có dấu mua/bán; tín hiệu cùng chiều lặp lại bị bỏ qua. Chỉ dùng nến đã đóng, không vẽ lại. Chỉ dành cho thành viên Pro.",
-        "kpsq": "Chỉ báo MT4 do tác giả đối tác cấp phép: dùng ZigZag tìm đỉnh nâng dần và đáy hạ dần, vẽ tường kháng cự (xanh) và hỗ trợ (đỏ) từ thân nến đó đến hiện tại; tường bị giá quay lại sẽ bị loại. Kèm ba đường MA điều chỉnh được (mặc định 50 / 72 / 180). Chỉ dùng nến đã đóng. Chỉ dành cho thành viên Pro.",
-        "shenlong": "Chỉ báo MT5 do tác giả đối tác cấp phép: XMA(N) kép của giá cao và thấp tạo thành biên trên và biên dưới; dải xám là EMA(90) của giá cao/thấp có trọng số. So hai biên với dải xám để phân loại kênh tăng (đỏ) / giảm (xanh) / đi ngang (xám). Biên dưới cắt lên trên đáy nến cho tín hiệu Mua, đỉnh nến cắt lên trên biên trên cho tín hiệu Bán, kèm giá cắt lỗ; nếu không đúng hướng thì báo Đóng. XMA là trung bình trung tâm nên N/2 nến gần nhất thay đổi khi có nến mới (như bản gốc). Chỉ dành cho thành viên Pro."
-      },
-      "group": {
-        "trend": "Xu hướng",
-        "momentum": "Động lượng",
-        "volatility": "Biến động",
-        "volume": "Khối lượng",
-        "custom": "Chỉ báo tùy chỉnh"
-      },
-      "tpl": {
-        "ma": "Hệ MA",
-        "trend": "Theo xu hướng",
-        "osc": "Dao động",
-        "vol": "Giá & khối lượng"
-      },
-      "templates": "Mẫu",
-      "search": "Tìm chỉ báo, ví dụ MACD, Bollinger",
-      "params": "Tham số",
-      "linesLabel": "Đường",
-      "style": "Kiểu",
-      "lineWidth": "Độ dày",
-      "lineStyle": "Kiểu đường",
-      "solid": "Liền",
-      "dashed": "Nét đứt",
-      "paneHeight": "Chiều cao khung",
-      "sizeSm": "Nhỏ",
-      "sizeMd": "Vừa",
-      "sizeLg": "Lớn",
-      "mainPane": "Chồng lên giá",
-      "subPane": "Khung phụ",
-      "previewCaption": "Xem trước · {{n}} nến gần nhất",
-      "back": "Quay lại",
-      "step": "Bước",
-      "maxStep": "Bước tối đa",
-      "macdLine": "Đường MACD",
-      "kSmooth": "Làm mượt K",
-      "dSmooth": "Làm mượt D",
-      "kLine": "K",
-      "dLine": "D",
-      "jLine": "J",
-      "xmab": "Kênh dải XMA",
       "customDisclaimer": "Chỉ báo này do người dùng cung cấp, không đại diện cho quan điểm của chúng tôi.",
-      "upperMult": "Hệ số trên P1",
-      "lowerMult": "Hệ số dưới P2",
-      "bandColor": "Màu dải",
-      "midColor": "Màu đường giữa",
-      "macandle": "Hệ thống phân tích xu hướng Huiying",
-      "signalDelay": "Độ trễ tín hiệu (nến)",
-      "buyColor": "Màu mua",
-      "sellColor": "Màu bán",
       "buyMark": "Mua",
       "sellMark": "Bán",
-      "proOnly": "Chỉ báo này chỉ dành cho thành viên Pro. Nâng cấp để sử dụng; chỉ báo sẽ tự ẩn khi hết hạn thành viên.",
-      "kpsq": "Thần khí xem chart",
-      "ma1": "MA 1",
-      "ma2": "MA 2",
-      "ma3": "MA 3",
-      "ma1Color": "Màu MA 1",
-      "ma2Color": "Màu MA 2",
-      "ma3Color": "Màu MA 3",
-      "resColor": "Màu kháng cự",
-      "supColor": "Màu hỗ trợ",
-      "shenlong": "Chỉ báo Rồng Huiying",
-      "upChannel": "Kênh tăng",
-      "downChannel": "Kênh giảm",
-      "sideChannel": "Kênh đi ngang",
       "closeBuyMark": "Đóng mua",
       "closeSellMark": "Đóng bán",
       "slBuyMark": "SL mua",
@@ -720,8 +521,7 @@
       "ask": "Giá mua",
       "spread": "Spread",
       "high": "Cao",
-      "low": "Thấp",
-      "change": "Thay đổi"
+      "low": "Thấp"
     },
     "watchlist": {
       "title": "Thị trường",
@@ -749,10 +549,8 @@
       "noBridge": "Chưa có tài khoản MT5 để giao dịch. Hãy liên kết một tài khoản trước",
       "offline": "Tài khoản tạm thời không kết nối được sàn, vui lòng thử lại sau",
       "offlineGateway": "Tài khoản tạm thời không kết nối được sàn, vui lòng thử lại sau",
-      "submitting": "Đang gửi…",
       "place": "{{side}} · {{volume}} lot",
       "invalidVolume": "Khối lượng không hợp lệ: nhập số không nhỏ hơn lot tối thiểu của mã này",
-      "submitted": "Đã gửi, đang chờ xác nhận",
       "placeFailed": "Đặt lệnh thất bại: sàn không trả về lý do. Kiểm tra tab Vị thế và Lệnh chờ để chắc lệnh chưa khớp rồi thử lại",
       "points": "điểm",
       "spreadUnit": "spread",
@@ -780,9 +578,6 @@
       "balance": "Số dư",
       "equity": "Equity",
       "floating": "Lãi/lỗ thả nổi",
-      "leverage": "Đòn bẩy 1:{{leverage}}",
-      "online": "● Trực tuyến",
-      "offlineDot": "○ Ngoại tuyến",
       "leverageK": "Đòn bẩy",
       "onlineK": "Trực tuyến",
       "offlineK": "Ngoại tuyến"
@@ -2043,7 +1838,6 @@
         "tab_inputs": "Đầu vào",
         "tab_style": "Kiểu",
         "tab_vis": "Hiển thị",
-        "defaults": "Mặc định",
         "resetDefault": "Đặt lại",
         "factoryDefault": "Mặc định gốc",
         "saveDefault": "Lưu làm mặc định",
@@ -2343,11 +2137,8 @@
     "pro": {
       "name": "Terminal Pro",
       "enter": "Terminal Pro",
-      "short": "Pro",
       "enterTip": "Chuyển sang Terminal Pro: biểu đồ toàn màn hình, bảng lệnh, bảng điều chỉnh được",
       "classic": "Cổ điển",
-      "pro": "Pro",
-      "layout": "Bố cục",
       "toClassic": "Về giao diện cổ điển",
       "menu": "Điều hướng",
       "more": "Thêm",
@@ -2501,7 +2292,6 @@
       "deleteGroup": "Xóa nhóm",
       "confirmDelete": "Chạm lần nữa để xóa",
       "addTo": "Thêm {{symbol}} vào nhóm",
-      "addToShort": "Thêm vào nhóm",
       "newGroupWith": "Tạo nhóm mới với mã này",
       "groupEmpty": "Nhóm này đang trống. Nhấp chuột phải (nhấn giữ trên màn hình cảm ứng) vào dòng mã để thêm.",
       "rowMenu": "Nhóm của {{symbol}}",
@@ -2674,8 +2464,6 @@
     "windowHint": "Trong {{days}} ngày gần nhất."
   },
   "orders": {
-    "title": "Lệnh & phản hồi",
-    "subtitle": "Trạng thái thực thi và phản hồi khớp lệnh. Mọi lệnh gửi tới MT5 đều để lại phản hồi tại đây.",
     "empty": "Chưa có lệnh nào",
     "emptyHint": "Khi bạn đặt lệnh từ trang Tín hiệu hoặc Biểu đồ, trạng thái và phản hồi khớp lệnh của mỗi lệnh sẽ được lưu tại đây.",
     "awaitingReceipt": "Đã gửi: đang chờ phản hồi thực thi…",
@@ -2701,8 +2489,6 @@
     "colSymbol": "Mã",
     "colSide": "Chiều",
     "colVolume": "KL",
-    "colTicket": "Ticket MT5",
-    "colPrice": "Giá khớp",
     "closed": {
       "openTime": "Thời gian mở",
       "position": "Vị thế",
@@ -2760,8 +2546,6 @@
       "CANCEL_PENDING": "Đã hủy"
     },
     "fullClose": "Toàn bộ",
-    "positions": "Vị thế đang mở",
-    "positionsScopeHint": "Chỉ hiển thị vị thế mở qua lệnh PRISMX; vị thế bạn mở thủ công trên MT5 sẽ không bao giờ xuất hiện ở đây và không bị ảnh hưởng bởi thao tác tại đây.",
     "closeAll": {
       "btn": "Đóng tất cả",
       "title": "Đóng mọi vị thế?",
@@ -2800,10 +2584,6 @@
     "linkStale": "Kết nối dữ liệu giữa nền tảng và sàn môi giới tạm thời bị gián đoạn. Dưới đây là các vị thế từ lần đồng bộ gần nhất; lãi/lỗ thả nổi có thể chưa cập nhật.",
     "goSignals": "Tới Tín hiệu",
     "goCharts": "Tới Biểu đồ",
-    "summary": {
-      "positions": "Vị thế",
-      "totalPnl": "Tổng lãi/lỗ thả nổi"
-    },
     "filterStatus": "Trạng thái",
     "filterSymbol": "Mã giao dịch",
     "symbolPlaceholder": "ví dụ XAUUSD",
@@ -2862,8 +2642,6 @@
     "accountQuota": "Đã kết nối {{n}} / {{max}} tài khoản",
     "accountQuotaUnlimited": "Đã kết nối {{n}} tài khoản · không giới hạn",
     "accountQuotaReached": "Bạn đã đạt giới hạn tài khoản của gói. Nâng cấp để kết nối thêm tài khoản MT5.",
-    "brokerOnly": "Chỉ tài khoản MT5 của {{name}} được kết nối (cả tài khoản thật và demo); không chấp nhận tài khoản của sàn khác.",
-    "brokerOpenAccount": "Mở tài khoản",
     "accountName": "Tên tài khoản",
     "company": "Sàn",
     "balance": "Số dư",
@@ -2894,12 +2672,7 @@
     "suffixNeedAccount": "Hậu tố được lưu theo từng tài khoản. Hãy chạy ứng dụng Bridge để tài khoản được báo lên trước.",
     "suffixPerAccountHint": "Sửa hậu tố trực tiếp trên dòng của từng tài khoản ở trên.",
     "gw": {
-      "pageSubtitle": "Nhập số tài khoản và mật khẩu MT5 {{name}} để kết nối trực tiếp, không cần cài phần mềm",
-      "title": "Kết nối trực tiếp MT5 {{name}}",
-      "hint": "Kết nối MT5 qua gateway của chúng tôi, không cần Bridge cục bộ hay VPS",
-      "loginPlaceholder": "Số tài khoản MT5",
       "passwordPlaceholder": "Mật khẩu MT5",
-      "verify": "Xác minh & kết nối",
       "verifying": "Đang xác minh…",
       "errLogin": "Nhập số tài khoản MT5 hợp lệ",
       "errPassword": "Nhập mật khẩu",
@@ -2909,8 +2682,6 @@
       "boundTitle": "Tài khoản đã kết nối",
       "tag": "Trực tiếp",
       "unbind": "Ngắt kết nối",
-      "needsReverify": "Cần xác minh lại",
-      "revokedBanner": "Mật khẩu MT5 của {{logins}} đã thay đổi nên kết nối trực tiếp bị thu hồi và các lệnh tự động đã dừng. Hãy nhập lại mật khẩu chính của tài khoản đó ở trên để khôi phục.",
       "unbindFailed": "Không thể ngắt kết nối, vui lòng thử lại"
     },
     "bridgeEntry": {
@@ -3037,24 +2808,10 @@
     "activatesInstantly": "Kích hoạt ngay sau khi xác nhận trên chuỗi"
   },
   "appDownload": {
-    "title": "Cài Signal Lab lên điện thoại",
-    "subtitle": "Tín hiệu, vị thế và thông báo mọi lúc mọi nơi. Cài xong hãy đăng nhập bằng tài khoản này.",
     "platform": "Android 8.0 trở lên",
-    "iosNotice": "Hiện ứng dụng chỉ có trên Android. Trên iPhone, bạn hãy tiếp tục dùng bản web.",
     "scanTitle": "Quét để tải",
     "scanDesc": "Dùng camera hoặc trình duyệt trên điện thoại",
-    "stepsTitle": "Cài đặt trong ba bước",
-    "s1Title": "Tải về",
-    "s1Desc": "Nhấn nút phía trên, hoặc quét mã trên máy tính, để tải SignalLab.apk về điện thoại.",
-    "s2Title": "Cho phép cài đặt",
-    "s2Desc": "Nếu điện thoại chặn nguồn không xác định, hãy cho phép trình duyệt cài ứng dụng trong Cài đặt.",
-    "s3Title": "Đăng nhập",
-    "s3Desc": "Mở Signal Lab và đăng nhập bằng tài khoản này. Cài đặt và chiến lược được đồng bộ tự động.",
-    "n1": "Khi có phiên bản mới, cứ cài đè lên bản cũ. Thông tin đăng nhập và cài đặt vẫn được giữ.",
-    "n2": "Chỉ tải bộ cài từ trang này. Không bao giờ cài file APK do người khác gửi cho bạn.",
-    "n3": "Không thể tải xuống trong WeChat. Nếu bạn quét bằng WeChat, hãy nhấn ··· ở góc trên bên phải và chọn Mở trong trình duyệt.",
     "downloadBtn": "Tải APK",
-    "notesTitle": "Lưu ý khi cài đặt",
     "inApp": {
       "installBtn": "Tải và cài đặt",
       "installOnlyBtn": "Cài đặt",
@@ -3382,7 +3139,6 @@
     "clicksNote": "Lượt nhấp chỉ mang tính tham khảo, không chống gian lận và không ghi nhận nhấp chéo thiết bị. Lượt đăng ký phản ánh tài khoản thật.",
     "active": "Đang hoạt động",
     "inactive": "Đã vô hiệu",
-    "copy": "Sao chép liên kết",
     "copied": "Đã sao chép",
     "copyFailed": "Sao chép thất bại: hãy chọn và sao chép thủ công",
     "usersTitle": "Người dùng đăng ký qua liên kết này",
@@ -3406,7 +3162,6 @@
     "prev": "Trước",
     "next": "Sau",
     "pageOf": "Trang {{page}}/{{pages}}",
-    "totalUnit": "người dùng",
     "copyInvite": "Sao chép link mời",
     "copyCompetition": "Sao chép link cuộc thi",
     "competitionLinkNote": "Link cuộc thi cố định: khi mở sẽ hiển thị cuộc thi đang được nền tảng giới thiệu, người đăng ký qua link này vẫn được tính là khách của bạn.",
@@ -3487,7 +3242,6 @@
   },
   "announcements": {
     "countUnit": "bài",
-    "subtitle": "Cập nhật nền tảng, lịch bảo trì và thông báo quan trọng được đăng tại đây.",
     "empty": "Chưa có thông báo nào",
     "emptyHint": "Thông báo mới sẽ hiện ở đây và ở biểu tượng chuông phía trên.",
     "unread": "chưa đọc",
@@ -3500,13 +3254,8 @@
   "tickets": {
     "title": "Phiếu hỗ trợ",
     "newTicket": "Gửi phiếu hỗ trợ",
-    "subtitle": "Tài khoản, thanh toán, lỗi kỹ thuật và đề xuất tính năng đều gửi tại đây; phản hồi của bộ phận hỗ trợ sẽ hiện trong phiếu.",
-    "countUnit": "phiếu",
-    "emptyHint": "Sau khi gửi, mọi phản hồi đều được theo dõi tại đây.",
     "thread": "Trao đổi",
-    "replyUnit": "phản hồi",
     "openedAt": "Tạo lúc",
-    "me": "Tôi",
     "listTitle": "Phiếu của tôi",
     "empty": "Chưa có phiếu nào",
     "form": {
@@ -3543,8 +3292,6 @@
     "reply": "Phản hồi",
     "sending": "Đang gửi…",
     "replyPlaceholder": "Nhập phản hồi…",
-    "reopen": "Mở lại phiếu",
-    "closedWarning": "Phiếu này đã đóng. Phản hồi sẽ mở lại phiếu.",
     "backToList": "Về danh sách",
     "admin": {
       "title": "Quản lý phiếu hỗ trợ",
@@ -3634,8 +3381,7 @@
     },
     "taskProgress": {
       "pending": "Chưa đạt",
-      "profitTarget": "Lãi/lỗ dương",
-      "groupDone": "Đã xong {{done}} / {{total}}"
+      "profitTarget": "Lãi/lỗ dương"
     },
     "progressUnit": {
       "days": "ngày",
@@ -3659,11 +3405,6 @@
       "onyx": "Vàng đen"
     },
     "shelf": {
-      "tiered": "Huy hiệu theo bậc",
-      "tieredHint": "Mỗi huy hiệu có ba bậc: đồng → bạc → vàng, không bao giờ bị hạ",
-      "special": "Huy hiệu đặc biệt",
-      "specialHint": "Không chia bậc - nhận ngay khi đạt điều kiện",
-      "limited": "Huy hiệu giới hạn",
       "limitedHint": "Hết thời hạn sẽ không bao giờ được trao nữa"
     },
     "limited": {
@@ -3690,13 +3431,11 @@
       "owners": "{{n}} người sở hữu toàn trang · {{pct}}",
       "wearHint": "Khi đeo, huy hiệu hiển thị cạnh tên bạn trên bảng xếp hạng và bảng cuộc thi",
       "close": "Đóng",
-      "tierOwners": "{{n}} người sở hữu",
-      "nextTier": "Bậc tiếp theo: {{desc}}"
+      "tierOwners": "{{n}} người sở hữu"
     },
     "winRateCard": {
       "realOnly": "Chỉ tính tài khoản thật; không tính tài khoản demo và thi đấu.",
       "combined": "Tỷ lệ thắng tổng hợp (cơ sở xét cấp)",
-      "account": "Tỷ lệ thắng tài khoản",
       "toNext": "Còn {{pct}}% để lên cấp tiếp theo",
       "metNext": "Đã đạt ngưỡng tỷ lệ thắng của cấp tiếp theo",
       "breakdown": "Chi tiết",
@@ -3716,9 +3455,6 @@
     },
     "stage": {
       "backToCurrent": "Về chặng hiện tại",
-      "startPoint": "Nhận khi đăng ký: cấp này không có chặng",
-      "vault": "Kho huy hiệu",
-      "vaultHint": "Tám huy hiệu theo bậc đồng, bạc, vàng · huy hiệu đặc biệt và giới hạn xếp riêng · huy hiệu chưa đạt hiển thị đường viền và điều kiện",
       "nth": "Chặng {{n}}",
       "toward": "hướng tới {{title}}",
       "awardedOn": "Nhận ngày {{date}}"
@@ -3731,7 +3467,6 @@
       "saved": "Đã lưu"
     },
     "admin": {
-      "tab": "Cấp độ & huy hiệu",
       "inspect": "Tra cứu người dùng",
       "searchUser": "Tìm theo email người dùng",
       "visibility": "Hiển thị với người dùng",
@@ -3762,20 +3497,16 @@
     "sampleCount": "{{n}} lệnh",
     "periodWeek": "{{year}} · Tuần {{week}}",
     "periodMonth": "{{year}} · Tháng {{month}}",
-    "sealRunning": "Đang diễn ra · chốt lúc {{time}}",
-    "sealIn": "Đang diễn ra · chốt sau {{time}}",
     "rulesTitle": "Điều kiện lên bảng",
     "showAll": "Xem tất cả {{n}} người",
     "leadOver": "Dẫn hạng {{rank}}",
     "openSeat": "Còn trống",
     "sealed": "Đã chốt",
-    "gapToNext": "Cần thêm {{gap}} để vượt hạng #{{rank}}",
     "atTop": "Bạn đang dẫn đầu",
     "progressCount": "Đã hoàn tất {{s}} / {{n}} lệnh đóng hoàn toàn trong kỳ",
     "progressBaselineOk": "Vốn cơ sở {{usd}} USD đã vượt ngưỡng",
     "progressBaselineLow": "Vốn cơ sở {{usd}} USD: còn thiếu {{gap}} USD so với ngưỡng",
     "progressNote": "Chỉ tính các vị thế đóng sau thời điểm chụp vốn cơ sở. Vốn cơ sở kỳ này được chụp lúc {{time}}.",
-    "emptyHeading": "Kỳ này chưa có ai được xếp hạng",
     "emptyBody": "Vốn cơ sở được chụp lúc đầu kỳ ({{time}}); chỉ tính các vị thế đóng sau đó. Tài khoản đạt ≥{{n}} lệnh và vốn cơ sở {{usd}} USD sẽ xuất hiện ở lần cập nhật tiếp theo.",
     "lastRefresh": "Cập nhật lần cuối {{time}}",
     "prevWinner": "Quán quân kỳ trước {{name}}",
@@ -3840,7 +3571,6 @@
       "regOpens": "Mở đăng ký sau"
     },
     "myPending": "Chưa có điểm - bạn sẽ lên bảng khi đạt đủ số lệnh yêu cầu",
-    "myRank": "Hạng của bạn",
     "registerMore": "Đăng ký thêm tài khoản",
     "hall": "Đại sảnh vinh danh",
     "champion": "Quán quân",
@@ -3873,7 +3603,6 @@
     "starts": "Bắt đầu",
     "ends": "Kết thúc",
     "scoringFrom": "Tính điểm từ",
-    "finalRank": "Hạng chung cuộc",
     "disqualified": "Bị loại",
     "register": "Đăng ký",
     "pickAccount": "Chọn tài khoản dự thi",
@@ -3977,7 +3706,6 @@
     },
     "pub": {
       "badge": "Cuộc thi tài khoản demo · tiền ảo",
-      "signUp": "Đăng ký",
       "participants": "{{n}} người tham gia",
       "notFound": "Cuộc thi không tồn tại hoặc chưa công khai",
       "notFoundHome": "Về trang chủ",
@@ -4065,8 +3793,7 @@
     "trades": "Số lệnh được tính",
     "window": "Khoảng thời gian",
     "windowDays": "{{n}} ngày gần nhất",
-    "statsPrivateSelf": "Chỉ bạn thấy mục này; không công khai",
-    "viewMine": "Xem hồ sơ công khai của tôi"
+    "statsPrivateSelf": "Chỉ bạn thấy mục này; không công khai"
   },
   "cashflowRules": {
     "comp": {
@@ -4155,8 +3882,6 @@
         "w": "Lệnh thuộc về kỳ mà nó được đóng và dùng vốn của kỳ đó, gồm cả lãi lỗ thả nổi chuyển sang."
       }
     },
-    "noteCeiling": "Trong cuộc thi này, tài khoản có vốn trên {{usd}} USD không được xếp hạng, kể cả nạp thêm vượt mức trần sau khi đăng ký.",
-    "noteExact": "Cuộc thi này chỉ nhận tài khoản có vốn đúng {{usd}} USD; nếu nạp/rút sau khi đăng ký làm vốn lệch khỏi con số này, tài khoản không được xếp hạng.",
     "noteWinRate": "Bảng tỷ lệ thắng không bị ảnh hưởng bởi nạp rút: chỉ đếm số lệnh thắng và thua.",
     "noteSealedBoard": "Khi kỳ kết thúc, kết quả được chốt; mọi khoản nạp, rút hay lệnh sau đó không thể thay đổi thứ hạng đã chốt.",
     "noteSealedComp": "Khi cuộc thi kết thúc, kết quả tổng kết là cuối cùng; nạp, rút và lệnh sau đó không còn ảnh hưởng.",
@@ -4234,16 +3959,8 @@
       "login": "Đăng nhập",
       "register": "Đăng ký miễn phí"
     },
-    "banner": {
-      "tag": "Xem trước",
-      "text": "Đây là bảng tín hiệu trực tiếp của Signal Lab. Giá tín hiệu đang được ẩn",
-      "textShort": "Bảng trực tiếp · đã ẩn giá",
-      "issued24h": "{{n}} tín hiệu trong 24 giờ qua",
-      "cta": "Đăng ký miễn phí để xem đầy đủ tín hiệu"
-    },
     "sticky": {
       "live": "{{n}} tín hiệu đang chạy",
-      "next": "nữa là hết hạn",
       "cta": "Đăng ký miễn phí"
     },
     "newSignal": {
@@ -4349,7 +4066,6 @@
   "lucky": {
     "closed": "Vòng quay may mắn hiện chưa mở",
     "voidNotice": "Khi kỳ này kết thúc, vé chưa dùng sẽ tự động hết hiệu lực",
-    "notStarted": "Chưa bắt đầu",
     "noTicketsHint": "Kỳ này chưa có vé",
     "retryTicket": "Quay lại (hoàn vé)",
     "prizes": "Danh sách phần thưởng",
@@ -4442,11 +4158,6 @@
       "medium": "vừa",
       "weak": "yếu"
     },
-    "date": "Ngày",
-    "time": "Giờ",
-    "currency": "Tiền tệ",
-    "impact": "Tác động",
-    "event": "Sự kiện",
     "previewCol": "Kịch bản",
     "today": {
       "title": "Lịch kinh tế hôm nay",
@@ -4482,7 +4193,6 @@
       "2": "Tác động vừa",
       "3": "Tác động cao"
     },
-    "noPreview": "Chưa có kịch bản",
     "emptyWeek": "Tuần này không có dữ liệu.",
     "aiNote": "Kịch bản do AI tạo từ dữ liệu công khai, chỉ để tham khảo, không phải lời khuyên đầu tư.",
     "thisWeek": "Tuần này",
@@ -4499,11 +4209,7 @@
   },
   "persona": {
     "closed": "Báo cáo giao dịch chưa mở. Hãy chờ nhé.",
-    "note": "Chỉ tính lệnh tài khoản thật đặt trên nền tảng này · giờ UTC",
     "window": "Tính cách dựa trên lệnh tài khoản thật trong 90 ngày gần nhất, tính lại vào ngày 1 mỗi tháng.",
-    "provisional": "Kết quả sơ bộ · {{n}} lệnh, đủ {{need}} lệnh là chính thức",
-    "formal": "Kết quả chính thức · dựa trên {{n}} lệnh",
-    "changed": "Tháng trước: {{from}}",
     "art": {
       "label": "Phong cách minh họa",
       "voxel": "Mô hình",
@@ -4560,7 +4266,6 @@
       "daysValue": "{{g}} / {{n}} ngày",
       "openLosers": "Còn {{n}} vị thế đang lỗ thả nổi, sẽ được tính là lỗ khi lưu cuối tháng.",
       "wl": "{{w}} thắng · {{l}} thua",
-      "curve": "Lãi lỗ lũy kế trong tháng",
       "stat": {
         "profit": "Lãi/lỗ ròng",
         "trades": "Số lệnh",
@@ -4639,9 +4344,6 @@
     },
     "break": {
       "title": "Báo cáo phân loại",
-      "trades": "Lệnh",
-      "winRate": "% thắng",
-      "profit": "Lãi/lỗ",
       "symbol": {
         "tab": "Mã"
       },
@@ -4684,8 +4386,6 @@
     },
     "tags": {
       "title": "Nhãn tự động",
-      "lead": "Hệ thống tự gắn nhãn cho từng lệnh theo quy tắc, bạn không cần viết nhật ký.",
-      "trades": "Lệnh được gắn nhãn",
       "open": "Chưa đóng",
       "more": "Xem thêm {{n}} lệnh",
       "less": "Thu gọn",
@@ -4713,9 +4413,7 @@
         "name": "Đóng bắt buộc",
         "desc": "Bị hệ thống đóng lệnh bắt buộc (stop out)"
       },
-      "onChart": "Xem lệnh này trên biểu đồ",
-      "tapHint": "Chạm mũi tên bên cạnh một lệnh để xem điểm vào và điểm ra trên biểu đồ.",
-      "allTrades": "Tất cả lệnh"
+      "onChart": "Xem lệnh này trên biểu đồ"
     },
     "side": {
       "buy": "Mua",
@@ -4723,7 +4421,6 @@
     },
     "comment": {
       "title": "Nhận xét AI",
-      "pending": "Sẽ viết khi lưu cuối tháng.",
       "none": "Tháng này không có nhận xét AI."
     },
     "locked": {
@@ -4736,8 +4433,7 @@
     },
     "demo": {
       "title": "Mở tài khoản thật để mở khóa tính cách giao dịch",
-      "lead": "Tính cách giao dịch và báo cáo tháng chỉ tính lệnh tài khoản thật, không tính tài khoản demo.",
-      "cta": "Liên kết tài khoản thật"
+      "lead": "Tính cách giao dịch và báo cáo tháng chỉ tính lệnh tài khoản thật, không tính tài khoản demo."
     },
     "client": {
       "title": "Báo cáo giao dịch của {{name}}",
@@ -4750,7 +4446,6 @@
     },
     "gallery": {
       "title": "16 tính cách giao dịch",
-      "lead": "Chạm để đọc một câu.",
       "me": "Bạn"
     },
     "types": {
@@ -4820,24 +4515,16 @@
       }
     },
     "intro": {
-      "title": "Tính cách giao dịch được tính thế nào",
       "how": "Hệ thống xem các lệnh tài khoản thật bạn đặt trên nền tảng này trong 90 ngày gần nhất, chọn một chữ cái cho mỗi trục — phán đoán, quản lý rủi ro, nhịp độ và quản lý lệnh — ghép thành mã bốn chữ, tổng cộng 16 loại. Tính lại vào ngày 1 mỗi tháng và là kết quả sơ bộ cho đến khi đủ 50 lệnh."
     },
     "outlook": {
-      "title": "Xu hướng tháng này",
       "same": "Cứ theo đà này, tháng sau bạn vẫn là \"{{name}}\".",
       "changed": "Cứ theo đà này, tháng sau bạn sẽ chuyển từ \"{{from}}\" sang \"{{to}}\".",
-      "flip": "{{from}} → {{to}}",
       "drift": "Lệch {{n}} về phía \"{{pole}}\"",
-      "still": "Không đổi",
       "note": "Ước tính từ lệnh tài khoản thật 90 ngày gần nhất và các vị thế đang mở, cùng cách tính với kỳ chốt ngày 1 hằng tháng. Tính cách chính thức chỉ cập nhật vào lúc đó."
     },
     "compare": {
-      "vs": "so với {{month}}",
-      "short": "so với tháng trước",
-      "trend": "Diễn biến điểm tổng hợp",
-      "note": "Mũi tên so sánh với {{month}}.",
-      "noteLive": "Mũi tên so sánh với {{month}}. Tháng chưa kết thúc nên lãi lỗ ròng và số lệnh sẽ được so sánh sau khi lưu báo cáo."
+      "note": "Mũi tên so sánh với {{month}}."
     },
     "week": {
       "title": "Tổng kết tuần",
@@ -4962,7 +4649,6 @@
     },
     "annual": {
       "chip": "Năm {{y}}",
-      "title": "Báo cáo giao dịch năm {{y}}",
       "none": "Năm này chưa có báo cáo năm.",
       "empty": "Năm này không có lệnh nào đã đóng.",
       "preview": "Xem trước: dữ liệu của năm nay tính đến hiện tại. Báo cáo năm chính thức ra ngày 1 tháng 1.",
@@ -5029,21 +4715,11 @@
     }
   },
   "fundamentals": {
-    "subtitle": "Chấm điểm từng mã theo dữ liệu vĩ mô: tăng hay giảm, và vì sao. Khung ngày, cập nhật mỗi 15 phút và ngay sau khi có số liệu quan trọng.",
-    "updated": "Cập nhật {{t}}",
-    "notReady": "Đang tính lần đầu — vui lòng làm mới sau ít phút.",
     "na": "chưa có",
     "sep": ", ",
     "up": "Tăng",
     "down": "Giảm",
     "coverage": "Độ phủ dữ liệu {{n}}%",
-    "weight": "trọng số {{n}}%",
-    "show": "Xem từng yếu tố",
-    "hide": "Thu gọn",
-    "unsupported": "Mã này chưa có điểm vĩ mô.",
-    "howto": "Cách đọc: mỗi yếu tố được chấm từ -100% đến +100% (dương = tăng), cộng theo trọng số; trên +15% là tăng, trên +50% là tăng mạnh, ngược lại là giảm, giảm mạnh; trong khoảng ±15% là trung lập. Yếu tố thiếu dữ liệu không được tính; độ phủ dưới 40% thì không kết luận.",
-    "disclaimer": "Chỉ để tham khảo, không phải lời khuyên đầu tư. Đây là hướng trung và dài hạn; giá ngắn hạn có thể đi ngược lại. Hãy kết hợp với phân tích kỹ thuật và quản lý rủi ro của bạn.",
-    "sources": "Nguồn dữ liệu:",
     "bias": {
       "strong_bull": "Tăng mạnh",
       "bull": "Tăng",
@@ -5090,8 +4766,7 @@
       "gsr": "Tỷ lệ vàng/bạc {{r}} (z một năm = {{z}}; càng cao bạc càng rẻ)"
     },
     "admin": {
-      "refresh": "Lấy lại dữ liệu",
-      "refreshing": "Đang lấy…"
+      "refresh": "Lấy lại dữ liệu"
     },
     "sym": {
       "XAUUSD": "Vàng",
@@ -5101,11 +4776,6 @@
       "USDJPY": "Đô la Mỹ/Yên",
       "WTI": "Dầu thô",
       "BTCUSD": "Bitcoin"
-    },
-    "gauge": {
-      "bear": "Giảm",
-      "bull": "Tăng",
-      "neutral": "Trung lập"
     }
   },
   "ms2": {
