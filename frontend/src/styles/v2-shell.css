@@ -307,7 +307,7 @@
 /* 长出来那一下里按钮的拷贝：玻璃圆钮的图标、状态胶囊的灯和字、「其他」的字、底栏的图标（样稿 .lq-pop-ghost）
    The ghost copy of the button while the panel grows: icon, status lamp and text, the More label, the tab icon */
 .v2-pp-lq .lq-pop-ghost svg { width: 20px; height: 20px; fill: none; stroke: currentColor; }
-.v2-pp-lq .lq-pop-ghost .fd-topper, .v2-pp-lq .lq-pop-ghost .v2-badge-dot, .v2-pp-lq .lq-pop-ghost .nb-dot { display: none; }
+.v2-pp-lq .lq-pop-ghost .v2-badge-dot, .v2-pp-lq .lq-pop-ghost .nb-dot { display: none; }
 .v2-pp-lq .lq-pop-ghost .v2-lamp { width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: rgb(var(--up-rgb)); }
 .v2-pp-lq .lq-pop-ghost .v2-lamp.is-re { background: rgb(var(--warn-rgb)); }
 .v2-pp-lq .lq-pop-ghost .v2-lamp.is-out { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
@@ -426,7 +426,7 @@ html.v2-tb-min .lq-pop-ghost.v2-g-tab .lg-tab-label { display: none; }
   html.v2-tb-min .lg-tabbar-inner, html.v2-tb-min .lg-tabbar-inner.gl { padding: 0; }
   html.v2-tb-min .lg-tab { height: 62px; }
   html.v2-tb-min .lg-tab:not(.on):not(.v2-tb-keep) { flex-grow: 0.0001; opacity: 0; pointer-events: none; }
-  html.v2-tb-min .lg-tab .lg-tab-label, html.v2-tb-min .lg-tab .fd-topper { display: none; }
+  html.v2-tb-min .lg-tab .lg-tab-label { display: none; }
   html.v2-tb-min .lg-tabbar .lq-thumb { opacity: 0 !important; }
 
   /* 搜索圆钮：和底栏同一种玻璃 / the search button, same glass as the tab bar */
@@ -508,12 +508,6 @@ html.v2-has-dock footer.clears-tabbar { padding-bottom: calc(var(--app-tabbar, c
 /* 哪个品种都没有信号时没有钮：右边留出和左边一样的空 / no button when nothing has a signal: pad the right like the left */
 .v2-dock-in.is-bare { padding-right: 20px; }
 @media (max-width: 1023.98px) { .v2-dock-in.is-bare { padding-right: 14px; } }
-
-/* 节日小挂饰的定位放在常驻样式里：festival.css 跟着节日那一块晚一步载入，
-   在那之前挂饰占着位置，会把铃铛、账户按钮里的图标挤偏（看着像跑位）。
-   The festival topper's placement lives in always-loaded CSS: festival.css arrives later
-   with the festival chunk, and until then the topper took up room and pushed the icon off centre. */
-.fd-topper { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 
 /* 信号条的关闭：电脑上一颗小 ×；手机上左右划掉（Dock.tsx），所以不放 ×。
    Dock dismissal: a small × on desktop; phones swipe it away (Dock.tsx), so no × there. */

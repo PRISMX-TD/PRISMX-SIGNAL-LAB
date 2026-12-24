@@ -2759,8 +2759,6 @@
         "unnamed": "Unnamed strategy"
       },
       "detail": {
-        "bySideHint": "Older signals with an unrecognized direction count toward neither side.",
-        "byHourHint": "The last {{days}} days grouped by hour of day, shown in your local time. Days around a DST changeover are off by an hour. Resolved signals only."
       },
       "unit": {
         "min": "min",

@@ -16,7 +16,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
          飞到 Logo 下面倒挂住——就是挂饰里那只。背景是 WebGL2 着色器（天空、月面、远山教堂剪影、枯树、四层体积雾、南瓜），
          前景蝙蝠 / 蛛网 / 字用 2D 画在上面。
    常驻：页面底边低低的一层慢雾，右上角极淡的月晕，偶尔一两只远处的蝙蝠从页边飞过。
-   挂饰：Logo 下倒挂的小蝙蝠、页眉角上的露水蛛网和挂着南瓜/蝙蝠/弯月的蛛丝花环、铃铛旁的南瓜、头像上的女巫帽、选中行情卡的烛光边和站着的蝙蝠、
+   挂饰：Logo 下倒挂的小蝙蝠、页眉角上的露水蛛网和挂着南瓜/蝙蝠/弯月的蛛丝花环、铃铛旁的南瓜、头像上的女巫帽、
          各面板顶边的月光、持仓卡下角的蛛网、卡缝里吊下来的蜘蛛、下单按钮掠过的暖光、页脚的雾和整条墓园夜景、
          手机底栏顶边的蛛丝和搜索钮上的蝙蝠、当前页签的弯月。开场时全部藏着，开场结束后依次浮现。 */
 (function (g) {
@@ -1222,15 +1222,9 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     /* 4 铃铛旁亮着的南瓜、5 头像上的女巫帽 */
     if (api.bell) onHost(api.bell, svgPumpkin(), K + '-pk');
     if (api.avatar) onHost(api.avatar, svgHat(), K + '-hat');
-    /* 6–10 只在仪表盘上 */
+    /* 7–10 只在仪表盘上 */
     var isDash = /^\/dashboard\/?$/.test(api.page || '') || !!q('main section.dsh-hero');
     if (isDash) {
-    /* 6 选中的行情卡：顶边一道烛光，桌面上卡顶再站一只收翅的小蝙蝠；卡在横滑条里露不全时先藏起来 */
-    var rail = q('main .dsh-rail');
-    function selChip() { return q('main .dsh-rail .dsh-chip[aria-pressed="true"]'); }
-    function chipVisible(c) { var cr = dr(c), rr = dr(c.parentElement); return cr && rr && cr.x >= rr.x - 0.5 && cr.r <= rr.r + 0.5 ? cr : null; }
-    placedPiece(K + '-crim', function () { var c = selChip(), cr = c && chipVisible(c), r0 = c && rad(c); if (!cr) return null; return { x: cr.x, y: cr.y, w: cr.w, h: r0 + 10, key: Math.round(cr.w) + ':' + r0, svg: function () { return svgRim(cr.w, r0, true); } }; });
-    placedPiece(K + '-perch', function () { var c = selChip(), cr = c && chipVisible(c); if (small() || !cr) return null; return { x: cr.r - 28, y: cr.y - 20, w: 15, h: 21, key: 'pb', svg: svgPerch }; });
     /* 7 各面板顶边一道极淡的月光 / 烛光 */
     [['main .dsh-hero', 0], ['main .dsh-wr', 1], ['main .dsh-cal', 0], ['main .dsh-pos', 1], ['main .dsh-perf', 0]].forEach(function (s) {
       placedPiece(K + '-rim', function () { var e = q(s[0]), rr = dr(e), r0 = e && rad(e); if (!rr || r0 < 8) return null; return { x: rr.x, y: rr.y, w: rr.w, h: r0 + 10, key: Math.round(rr.w) + ':' + r0, svg: function () { return svgRim(rr.w, r0, !!s[1]); } }; });
@@ -1356,7 +1350,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     on(g, 'resize', relayout);
     function onScroll() { root.classList.toggle(K + '-sc', g.scrollY > 24); }
     onScroll(); on(g, 'scroll', onScroll, { passive: true });
-    if (rail) on(rail, 'scroll', relayout, { passive: true });
     on(doc, 'click', function () { setTimeout(relayout, 30); }, true);
     if (g.ResizeObserver) { ro = new ResizeObserver(relayout); ro.observe(doc.body); var m = q('main'); if (m) ro.observe(m); if (header) ro.observe(header); if (tabbar) ro.observe(tabbar); if (fab) ro.observe(fab); }
     /* 页内切页签、数据刷新会换内容：节流后重排 */

@@ -337,25 +337,15 @@
     button.tag,
     a.tag,
     .seg button,
-    .seg-pill button,
     .seg-tabs button,
-    .filter-cycle,
     .view-all-btn,
-    .pos-act,
-    .ord-acct,
     .ord-chip,
-    .ord-closeall,
     .ord-mast-sw,
     .sym-tabs button,
     .select-trigger,
-    .slide-dir button,
-    .slide-acct-trigger,
-    .slide-seg,
     .term-tf button,
     .term-pa button,
     .term-dk-tab,
-    .term-mode button,
-    .term-pre button,
     .term-dl-btn,
     .nb-tabs > button {
       position: relative;
@@ -366,25 +356,15 @@
     button.tag::after,
     a.tag::after,
     .seg button::after,
-    .seg-pill button::after,
     .seg-tabs button::after,
-    .filter-cycle::after,
     .view-all-btn::after,
-    .pos-act::after,
-    .ord-acct::after,
     .ord-chip::after,
-    .ord-closeall::after,
     .ord-mast-sw::after,
     .sym-tabs button::after,
     .select-trigger::after,
-    .slide-dir button::after,
-    .slide-acct-trigger::after,
-    .slide-seg::after,
     .term-tf button::after,
     .term-pa button::after,
     .term-dk-tab::after,
-    .term-mode button::after,
-    .term-pre button::after,
     .term-dl-btn::after,
     .nb-tabs > button::after {
       content: "";
@@ -407,12 +387,10 @@
 
     /* ② 文字型按钮（返回、清空）：纵向 44px，左右各再外扩 8px。
        Text-only buttons (back, clear): 44px tall plus 8px on each side. */
-    .page-head-back,
-    .sig-filter-note button {
+    .page-head-back {
       position: relative;
     }
-    .page-head-back::after,
-    .sig-filter-note button::after {
+    .page-head-back::after {
       content: "";
       position: absolute;
       left: -8px;
@@ -438,7 +416,6 @@
     .hit-44 {
       position: relative;
     }
-    .slide-cancel-x::after,
     .term-sheet-x::after,
     .hit-44::after,
     .ind-x::after,
@@ -497,15 +474,11 @@
      inside @media (hover: hover) and (pointer: fine), for mice only, and touch
      feedback comes from :active alone, which the most-pressed controls must have. */
   .seg button:active,
-  .seg-pill button:active,
-  .filter-cycle:active,
   .view-all-btn:active {
     transform: scale(0.96);
   }
   @media (prefers-reduced-motion: reduce) {
     .seg button:active,
-    .seg-pill button:active,
-    .filter-cycle:active,
     .view-all-btn:active {
       transform: none;
     }

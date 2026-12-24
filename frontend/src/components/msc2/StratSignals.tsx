@@ -47,7 +47,7 @@ function Row({ x, name, now, onOrder }: { x: StrategySignal; name: string | null
         {live ? (
           <>
             <Ttl expireAt={new Date(born + SIGNAL_TTL_MS).toISOString()} label={t('strategy.ttlLabel')} />
-            <button className="dsh-tbtn dsh-go" type="button" data-fd-plain onClick={() => onOrder(x)}>{t('strategy.oneClickOrder')}</button>
+            <button className="dsh-tbtn dsh-go" type="button" onClick={() => onOrder(x)}>{t('strategy.oneClickOrder')}</button>
           </>
         ) : resolved ? (
           <>

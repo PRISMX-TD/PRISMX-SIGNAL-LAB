@@ -1339,7 +1339,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       raf = 0; if (dead) return;
       var pro = proMode();
       pieces.forEach(function (p) {
-        if (p.retarget) { var nt = p.retarget(); if (nt) p.t = nt; }
         if (!p.t.isConnected) { p.el.style.display = 'none'; return; }
         var r = rel(p.t, p.m);
         if (!r.vis) { p.el.style.display = 'none'; return; }
@@ -1447,7 +1446,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       var grid = q('.dsh-grid');
       return {
         hint: (function () { var h = q('.dsh-hints'); if (!h) return null; for (var c = h.firstElementChild; c; c = c.nextElementSibling) if (vis(c) && c.getBoundingClientRect().height >= 30 && !c.classList.contains('fx-piece')) return c; return null; })(),
-        acct: first('section.dsh-acct'), rail: first('nav.dsh-rail'), hero: first('section.dsh-hero'),
+        acct: first('section.dsh-acct'), hero: first('section.dsh-hero'),
         heroChart: first('.dsh-hero-chart'), sig: first('.dsh-hero-sig'), btn: first('.dsh-hero-sig .dsh-primary'),
         grid: grid, tiles: grid ? Array.prototype.filter.call(grid.children, function (e) { return e.classList.contains('dsh-tile') && vis(e); }) : []
       };
@@ -1475,18 +1474,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
           if (p.w !== Math.round(w)) { p.w = Math.round(w); p.el.innerHTML = ornamentsSvg(p.w, 92); }
           return { l: r.l + (leftEdge - ab.left) + free * 0.62 - w / 2, t: r.t - 4, w: p.w, h: 92 };
         }));
-      }
-      /* 选中的报价卡：顶边金光 + 中间一粒小星（换了选中跟着走） */
-      var rail = k.rail;
-      if (rail) {
-        var pick = function () { return rail.querySelector('.dsh-chip[aria-pressed="true"]') || rail.querySelector('.dsh-chip'); };
-        var c0 = pick();
-        if (c0) {
-          var railMount = safeMount(rail);
-          var rp = pg(add(c0, railMount, rimHtml(), 'rim', function (r) { return { l: r.l + 22, t: r.t, w: r.w - 44 }; }));
-          var rs = pg(add(c0, railMount, tinyStarSvg(), 'chipstar', function (r) { return { l: r.l + r.w / 2 - 6, t: r.t - 5, w: 12, h: 12 }; }));
-          if (rp) rp.retarget = pick; if (rs) rs.retarget = pick;
-        }
       }
       /* 主图卡（手机：图表卡）左上角彩带 */
       var heroT = mobile ? k.heroChart : k.hero;
@@ -1591,7 +1578,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     function keyOf(k) {
       if (!k) return '';
       if (k.pro) return 'pro';
-      if (k.dash) return [k.hint, k.acct, k.rail, k.hero, k.heroChart, k.sig, k.btn].concat(k.tiles).map(idOf).join(',') + '|' + mobile;
+      if (k.dash) return [k.hint, k.acct, k.hero, k.heroChart, k.sig, k.btn].concat(k.tiles).map(idOf).join(',') + '|' + mobile;
       return [k.seg, k.title, k.btn].concat(k.panels.slice(0, 2)).map(idOf).join(',') + '|' + mobile;
     }
     function buildContent() {

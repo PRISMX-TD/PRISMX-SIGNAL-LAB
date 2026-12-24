@@ -237,7 +237,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     C + 'frame .tw{animation:' + P + 'tw 4.8s ease-in-out infinite}',
     '@keyframes ' + P + 'tw{0%,100%{opacity:.55}50%{opacity:1}}',
     /* 选中行情块 */
-    C + 'chipdec{left:0;top:0;right:0;height:22px;border-radius:22px 22px 0 0;overflow:hidden}',
     /* 下单按钮的月光 */
     C + 'btnglint{inset:0;border-radius:inherit;overflow:hidden;mix-blend-mode:screen}',
     C + 'btnglint i{position:absolute;top:-20%;bottom:-20%;left:0;width:34%;background:linear-gradient(100deg,rgba(255,240,210,0) 0%,rgba(255,240,210,.32) 50%,rgba(255,240,210,0) 100%);transform:translateX(-120%) skewX(-18deg);animation:' + P + 'sweep 7.5s cubic-bezier(.45,0,.3,1) infinite}',
@@ -414,15 +413,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       + '<svg x="100%" y="0" overflow="visible"><g transform="scale(-1 1)">' + corner + '</g></svg>'
       + '</svg>';
   }
-  /* 选中行情块：顶边月光金线 + 右上两朵桂花 */
-  function svgChip() {
-    return '<svg width="100%" height="22"><defs>' + GOLD_DEFS + '<linearGradient id="' + P + 'crim" x1="0" x2="1"><stop offset="0" stop-color="#ffe2b0" stop-opacity="0"/><stop offset=".5" stop-color="#ffe7bd" stop-opacity=".75"/><stop offset="1" stop-color="#ffe2b0" stop-opacity="0"/></linearGradient>'
-      + '<radialGradient id="' + P + 'cgl" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#ffdca0" stop-opacity=".16"/><stop offset="1" stop-color="#ffdca0" stop-opacity="0"/></radialGradient></defs>'
-      + '<rect x="0" y="0" width="100%" height="22" fill="url(#' + P + 'cgl)"/>'
-      + '<rect x="18%" y="1.2" width="64%" height=".9" fill="url(#' + P + 'crim)"/>'
-      + '<svg x="100%" y="0" overflow="visible"><g transform="translate(-13 8)">' + floretSVG(0, 0, 4.2, 18) + floretSVG(-6.5, -2.6, 2.6, 50) + '</g></svg>'
-      + '</svg>';
-  }
   /* 页脚：地平线上升起半轮月，两侧祥云托着，再接桂枝；远处两枚小卷云 */
   function svgBand() {
     var gid = P + 'bcg';
@@ -580,7 +570,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         T.acct = q('.dsh-acct');
         T.chipA = q('.dsh-acct-chip');
         T.panels = Array.prototype.slice.call(main.querySelectorAll('.dsh-hero, .dsh-grid > .dsh-tile'));
-        T.railSel = q('.dsh-rail [aria-pressed="true"]');
         T.btn = q('.dsh-hero-sig .dsh-btn.dsh-primary');
         return T;
       }
@@ -595,7 +584,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       for (var b = 0; b < bs.length; b++) if (vis(bs[b]) && !bs[b].closest('li')) { T.btn = bs[b]; break; }
       return T;
     }
-    function flat(T) { return [T.pro, T.dash, T.hint, T.acct, T.chipA, T.railSel, T.btn, T.h, T.seg, T.sel].concat(T.panels || []); }
+    function flat(T) { return [T.pro, T.dash, T.hint, T.acct, T.chipA, T.btn, T.h, T.seg, T.sel].concat(T.panels || []); }
     var cur = null;
     function clearMain() {
       items.forEach(function (it) { it.el.remove(); });
@@ -634,7 +623,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
           return { l: r.left - mr.left + 16, t: r.top - mr.top - 22, w: 27, h: 23 };
         });
         T.panels.forEach(frame);
-        if (T.railSel) mainPiece(T.railSel, svgChip(), P + 'chipdec');
         if (T.btn) mainPiece(T.btn, '<i></i><b></b>', P + 'btnglint');
       } else {
         /* 其他页面（稍微加点）：标题旁小月、分段选中桂花 + 一小枝、一两块面板描金角、主按钮月光 */

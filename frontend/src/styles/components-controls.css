@@ -602,31 +602,6 @@
   /* 当前页：与底栏 .lg-tab.on 同一种实色紫、同一组声明（理由见那里的注释）。
      Current page: the same solid violet and the same declarations as .lg-tab.on (see the
      note there). */
-  /* 「其他」面板的入口：按下压亮底色。点下去就跳页、面板随之关闭，缩放来不及被看见，
-     底色变化在按下那一刻就能看到。
-     Entries in the "More" sheet: press lifts the fill. A tap navigates and closes the
-     sheet at once, too fast for a scale to register; a fill change shows on contact. */
-  .lg-sheet-logout {
-    width: 100%;
-    margin-top: 12px;
-    padding: 12px;
-    border-radius: var(--r-md);
-    background: rgb(var(--down-rgb) / 0.12);
-    border: 1px solid rgb(var(--down-rgb) / 0.32);
-    color: var(--down-hi);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: transform var(--dur-fast) var(--ease-out);
-    -webkit-tap-highlight-color: transparent;
-  }
-  .lg-sheet-logout:active {
-    transform: scale(0.96);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .lg-sheet-logout:active { transform: none; }
-  }
   @keyframes lg-slide-up {
     from { transform: translateY(100%); }
     to { transform: translateY(0); }
@@ -647,8 +622,7 @@
   /* 减弱动效：不滑，进出都是 --dur-fast 的淡入淡出。
      Reduced motion: no travel; in and out are --dur-fast fades. */
   @media (prefers-reduced-motion: reduce) {
-    .lg-sheet,
-    .lg-sheet-scrim {
+    .lg-sheet {
       animation: lg-fade var(--dur-fast) var(--ease-out);
     }
   }

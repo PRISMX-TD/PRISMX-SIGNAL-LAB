@@ -54,8 +54,6 @@
 /* ---------- 四个主轴（连在舞台下面）/ the four axes, attached under the stage ---------- */
 
 /* ---------- 月报标题 + 月份 / statement head + months ---------- */
-.pr-months { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-.pr-months::-webkit-scrollbar { display: none; }
 .pr-month { display: grid; gap: 14px; }
 .pr-live { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); }
 .pr-live-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--up); }
@@ -143,7 +141,7 @@
   .pr-tags { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pr-prog-track span, .pr-seg button, .pr-chip, .pr-btn, .pr-intro-toggle svg, .pr-gal-i { transition: none; }
+  .pr-seg button, .pr-btn, .pr-gal-i { transition: none; }
 }
 
 /* ================= 2026-11-28（rev 58）：周小结、连续记录、目标、同人格对比、亏损提醒、模拟盘预览、年度报告 ================= */
@@ -161,14 +159,14 @@
 /* 本月目标 / monthly goals */
 .pr-goal-edit { display: grid; gap: 12px; }
 .pr-goal-line { display: grid; grid-template-columns: minmax(0, 1.6fr) auto minmax(0, 0.8fr) auto auto; gap: 8px; align-items: center; max-width: 620px; }
-.pr-goal-line .input, .pr-goal-target .input, .pr-alert-row .input { min-height: 40px; }
+.pr-goal-line .input, .pr-goal-target .input { min-height: 40px; }
 .pr-goal-dir, .pr-goal-unit { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .pr-goal-unit { min-width: 1.4em; }
 .pr-goal-x { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; background: none; color: var(--text-3); cursor: pointer; }
 .pr-goal-x:hover { background: rgb(255 255 255 / 0.07); color: var(--text-strong); }
 .pr-goal-target { display: grid; gap: 6px; max-width: 420px; font-size: 12px; color: var(--text-3); }
 .pr-goal-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.pr-goal-actions .pr-btn, .pr-alert-row .pr-btn { min-height: 40px; padding: 0 18px; }
+.pr-goal-actions .pr-btn { min-height: 40px; padding: 0 18px; }
 
 /* 同人格对比 / 年度前后半段 / comparison tables */
 .pr-peers { display: grid; }

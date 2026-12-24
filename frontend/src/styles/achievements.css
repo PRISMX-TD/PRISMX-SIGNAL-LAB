@@ -74,17 +74,6 @@
    transitions via transform. */
 /* 摇摆放在内层，MedalTilt 的行内 transform 才不会被动画压住
    The sway lives on an inner layer so MedalTilt's inline transform isn't overridden by the animation */
-/* 空位：虚线圈占着位置，邀请去戴 / empty slot: a dashed ring holding the place */
-.ach-cap {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.ach-cap b { display: block; margin-bottom: 3px; font-size: 15px; font-weight: 500; color: var(--text-strong); }
 
 /* 小节标题：粗体名 + 浅色说明 + 右侧数字 / section header: bold name + muted note + right figure */
 /* 台座光晕按材质（= 档位）：铜 / 银 / 金 / 足金星芒 / 青铜火漆。

@@ -1104,7 +1104,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     /* 状态胶囊上的积雪 */
     capOn(hL, function () { return q('.v2-status > button') || q('.v2-status'); }, full, 3, { kind: 'pillow', th: 5 });
 
-    var isDash = !!(q('section.dsh-hero') || q('nav.dsh-rail'));
+    var isDash = !!q('section.dsh-hero');
     if (isDash) {
     /* 账户区中间空处：三颗垂下来的玻璃球（只在桌面，那里有一大片空白） */
     if (!phone) follow(mL, function () { return q('section.dsh-acct'); }, function (R) {
@@ -1116,9 +1116,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     if (phone) {
       capOn(mL, function () { return q('section.dsh-acct'); }, part(0.04, 0.46), 7, { kind: 'icicle' });
     }
-    /* 选中的行情卡：上沿积雪 + 暖色边光（行情条可以横向滚，跟着滚） */
-    function selChip() { return q('nav.dsh-rail .dsh-chip[aria-pressed="true"]'); }
-    capOn(mL, selChip, function (R) { var rail = q('nav.dsh-rail'), rb = rail && rect(rail, main); if (rb && (R.x < rb.x - 4 || R.x + R.w > rb.x + rb.w + 4)) return null; return [0, R.w]; }, 9, { kind: 'pillow', th: 5.5 });
     /* 行情主面板上沿：一条冷杉花环（桌面是整块面板，手机是图表卡） */
     follow(mL, function () { return phone ? q('.dsh-hero-chart') : q('section.dsh-hero'); }, function (R) { return { x: R.x + 34, y: R.y - GAR_MID + 1, w: R.w - 68 }; }, function (w) { return garland(w, 13, { amp: 1.8, waves: phone ? 2 : 4 }); });
     /* 各面板：上沿积雪 + 边光 */
@@ -1132,7 +1129,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     rims.forEach(function (s) {
       follow(mL, function () { return q(s); }, function (R) { return { x: R.x + 26, y: R.y, w: R.w - 52, ww: R.w - 52, hh: 1 }; }, null, P + 'rim');
     });
-    follow(mL, selChip, function (R) { var rail = q('nav.dsh-rail'), rb = rail && rect(rail, main); if (rb && (R.x < rb.x - 4 || R.x + R.w > rb.x + rb.w + 4)) return null; return { x: R.x + 18, y: R.y, w: R.w - 36, ww: R.w - 36, hh: 1 }; }, null, P + 'rim');
     /* 面板角上的冷杉枝 */
     var sprigs = phone ? [['.dsh-cal', -1, 31], ['.dsh-perf', 1, 33]] : [['.dsh-wr', 1, 31], ['.dsh-perf', -1, 33], ['.dsh-cal', -1, 35]];
     sprigs.forEach(function (c) {
@@ -1345,19 +1341,15 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     }
 
     update();
-    /* 位置跟着走：窗口变化、元素尺寸变化、行情条横向滚动、选中卡切换 */
+    /* 位置跟着走：窗口变化、元素尺寸变化 */
     var ro = g.ResizeObserver ? new ResizeObserver(schedule) : null;
     if (ro) [main, header, tabbar, fab, api.footer].concat(specs.map(function (s) { return s.target(); })).forEach(function (e) { if (e) ro.observe(e); });
-    var rail = q('nav.dsh-rail');
     var onResize = function () {
       var p2 = g.innerWidth < 760;
       if (p2 !== phone) { rebuild(); return; }
       schedule();
     };
     g.addEventListener('resize', onResize);
-    if (rail) rail.addEventListener('scroll', schedule, { passive: true });
-    var mo = g.MutationObserver && rail ? new MutationObserver(schedule) : null;
-    if (mo) mo.observe(rail, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
     var lateT = setTimeout(schedule, 600);   /* 字体、行情数据到位后再对一次 */
 
     /* 入场：等开场结束（红球落到 Logo 上）再依次出现 */
@@ -1380,8 +1372,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     function teardown() {
       clearTimeout(lateT); clearTimeout(revT); if (rq) cancelAnimationFrame(rq);
       g.removeEventListener('resize', onResize); offs.forEach(function (f) { f(); });
-      if (rail) rail.removeEventListener('scroll', schedule);
-      if (ro) ro.disconnect(); if (mo) mo.disconnect(); if (ro2) ro2.disconnect();
+      if (ro) ro.disconnect(); if (ro2) ro2.disconnect();
       pieces.forEach(function (p) { p.remove(); }); layers.forEach(function (l) { l.remove(); });
       posd.forEach(function (h) { h.style.position = ''; });
       ornEl = null;

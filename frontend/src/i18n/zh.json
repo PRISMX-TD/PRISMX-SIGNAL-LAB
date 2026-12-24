@@ -661,16 +661,6 @@
       "newyear": "新年快乐"
     },
     "newYearSub": "{{year}}，继续进阶",
-    "empty": {
-      "spring": "暂时没有新信号，灯笼先替你守着。",
-      "midautumn": "暂时没有新信号，先赏个月吧。",
-      "halloween": "暂时没有新信号，南瓜灯先替你盯着。",
-      "christmas": "暂时没有新信号，雪还在下。",
-      "newyear": "暂时没有新信号，新的一年慢慢来。"
-    },
-    "greetHintA": "节日装饰可在",
-    "greetHintLink": "账户设置",
-    "greetHintB": "里关闭",
     "close": "关闭节日问候"
   },
   "emailVerify": {

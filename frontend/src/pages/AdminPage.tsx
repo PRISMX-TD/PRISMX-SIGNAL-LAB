@@ -307,9 +307,8 @@ function AdminConsole({ section }: { section: AdminSection }) {
   const groupHref = (g: AdminGroup) => `/admin/${lastSection.current[g] ?? sectionsOf(g)[0]}`
 
   return (
-    // 后台是内部工具，不加节日按钮小饰。/ admin is an internal tool: no festival button charms
     <UserDrawerContext.Provider value={drawerActions}>
-    <div data-fd-plain className="dsh v2ad adm">
+    <div className="dsh v2ad adm">
       <div className="adm-shell">
         <aside className="adm-rail" aria-label={t('admin.console.title')}>
           <div className="adm-rail-id">

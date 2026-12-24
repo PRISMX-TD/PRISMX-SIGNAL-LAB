@@ -508,10 +508,10 @@
 /* ════════ 交易报告：给旧报告换 2.0 皮（结构不动，components/persona/persona.css 之上覆盖）
    Trading report: a 2.0 skin over the existing report (structure untouched; overrides persona.css) ════════ */
 .dsh-tp .pr { --line: var(--hair); --line-hi: rgba(255, 255, 255, 0.14); --surface: var(--tile); --surface-2: var(--tile-2); --pr-ink: var(--tile); --pr-cell: var(--tile); gap: 16px; }
-.dsh-tp .pr .num, .dsh-tp .pr-curve-x, .dsh-tp .pr-ring-num span { font-family: inherit; font-variant-numeric: tabular-nums; }
+.dsh-tp .pr .num { font-family: inherit; font-variant-numeric: tabular-nums; }
 .dsh-tp .pr-slab { border: 0; border-radius: 28px; box-shadow: none; }
 .dsh-tp .pr-pnl-num { font-family: inherit; font-stretch: normal; font-size: clamp(38px, 4.2vw, 52px); font-weight: 500; letter-spacing: -0.03em; }
-.dsh-tp .pr-facts dd, .dsh-tp .pr-rail dd, .dsh-tp .pr-wk dd, .dsh-tp .pr-cal-peaks b, .dsh-tp .pr-streak-top b, .dsh-tp .pr-peer b { font-weight: 500; }
+.dsh-tp .pr-rail dd, .dsh-tp .pr-streak-top b, .dsh-tp .pr-peer b { font-weight: 500; }
 .dsh-tp .pr-rail { gap: 0; background: none; border-top-color: var(--hair); }
 .dsh-tp .pr-rail > div { padding: 16px 22px; background: none; }
 .dsh-tp .pr-rail > div + div { box-shadow: inset 1px 0 0 var(--hair); }
@@ -523,7 +523,7 @@
 .dsh-tp .pr-tag { border-radius: 18px; background: var(--tile-2); }
 .dsh-tp .pr-tag-n { font-family: inherit; font-stretch: normal; font-size: 32px; font-weight: 500; }
 .dsh-tp .pr-badges li { border-radius: 18px; background: var(--tile-2); box-shadow: none; }
-.dsh-tp .pr-wk-facts li, .dsh-tp .pr-peer { border-top-color: var(--hair); }
+.dsh-tp .pr-peer { border-top-color: var(--hair); }
 @media (max-width: 760px) {
   .dsh-tp .pr-panel { padding: 20px; border-radius: 24px; }
   .dsh-tp .pr-tags { grid-template-columns: minmax(0, 1fr); }

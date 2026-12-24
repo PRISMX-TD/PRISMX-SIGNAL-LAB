@@ -822,9 +822,6 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
               : isWorkspace ? 'mx-auto max-w-[1600px] px-4 pt-6 sm:px-6 pb-6' : 'v2-wrap v2-main'
           }`}
         >
-          {/* 节日问候卡：放在路由切换容器之外，换页不重播。行情终端全屏，不放。
-              Festival greeting: outside the per-route wrapper so it does not
-              replay on navigation; skipped on the full-bleed terminal. */}
           {/* 懒加载页面切换时导航保持可见 / keep the nav visible while a lazy page loads */}
           <Suspense
             fallback={

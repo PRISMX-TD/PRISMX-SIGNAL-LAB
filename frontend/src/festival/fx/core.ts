@@ -494,14 +494,6 @@ export function replayIntro(): void {
   playIntro()
 }
 
-// 别人（如偏好里切换「减少动效」）改了 calm 之后，重开常驻和挂饰。
-// Restart ambient and ornaments after calm changes.
-export function restartQuiet(): void {
-  if (!def) return
-  startAmb()
-  startDecor()
-}
-
 // 开发环境：控制台里 __fxReplay() 重播开场（热更新后 import 会拿到另一份模块，挂在 window 上才稳）。
 // Dev only: __fxReplay() in the console replays the intro (after HMR a fresh import gets a different module copy).
 if (import.meta.env.DEV) (window as unknown as { __fxReplay?: () => void }).__fxReplay = playIntro

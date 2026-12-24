@@ -34,7 +34,7 @@ export function loadGsap(): Promise<Gsap> {
   return loader
 }
 
-export type Surface = 'ornament' | 'icon' | 'empty'
+export type Surface = 'ornament' | 'icon'
 
 // 入场结束后加 .fa-live，CSS 待机循环才开始。入场前的待机动画会和 GSAP 抢同一个
 // transform，所以两者在时间上严格错开。
@@ -85,8 +85,7 @@ export function playEntrance(el: Element, surface: Surface, key: ArtKey, reduced
 
 function build(gsap: Gsap, tl: Timeline, el: Element, surface: Surface, key: ArtKey) {
   if (surface === 'ornament') return buildOrnament(gsap, tl, el, key)
-  if (surface === 'icon') return buildIcon(tl, el, key)
-  return buildEmpty(tl, el, key)
+  return buildIcon(tl, el, key)
 }
 
 function buildOrnament(gsap: Gsap, tl: Timeline, el: Element, key: ArtKey) {
@@ -170,34 +169,6 @@ function buildIcon(tl: Timeline, el: Element, key: ArtKey) {
       break
     case 'newyear':
       tl.from(q(el, '.fa-i-burst'), { scale: 0.1, opacity: 0, transformOrigin: '50% 50%', duration: 0.8, ease: 'expo.out', stagger: 0.18 })
-      break
-  }
-}
-
-function buildEmpty(tl: Timeline, el: Element, key: ArtKey) {
-  switch (key) {
-    case 'halloween':
-      tl.from(q(el, '.fa-pumpkin'), { y: 30, scaleY: 0.72, scaleX: 1.12, transformOrigin: '50% 100%', duration: 1, ease: 'elastic.out(1, 0.45)' })
-        .from(q(el, '.fa-e-bat'), { x: 60, y: -30, opacity: 0, duration: 1.1, ease: 'power3.out', stagger: 0.2 }, 0.2)
-      break
-    case 'midautumn':
-      tl.from(q(el, '.fa-e-moon'), { y: 26, opacity: 0, duration: 1.8, ease: 'power3.out' }).from(
-        q(el, '.fa-rabbit'),
-        { x: 40, duration: 0.9, ease: 'power2.out' },
-        0.5
-      )
-        .from(q(el, '.fa-rabbit-body'), { y: -14, duration: 0.3, ease: 'power1.out', yoyo: true, repeat: 3 }, 0.5)
-      break
-    case 'spring':
-      tl.fromTo(q(el, '.fa-e-lantern'), { y: -80, rotation: 20 }, { y: 0, duration: 0.6, ease: 'power2.out' })
-        .to(q(el, '.fa-e-lantern'), { rotation: 0, transformOrigin: '50% 0%', duration: 3, ease: 'elastic.out(1, 0.16)' }, 0.3)
-        .from(q(el, '.fa-bloom'), { scale: 0, transformOrigin: '50% 50%', duration: 0.5, ease: 'back.out(2.4)', stagger: 0.08 }, 0.2)
-      break
-    case 'christmas':
-      tl.from(q(el, '.fa-e-star'), { scale: 0, rotation: -216, transformOrigin: '50% 50%', duration: 1.1, ease: 'back.out(2)' })
-      break
-    case 'newyear':
-      tl.from(q(el, '.fa-e-burst'), { scale: 0.1, opacity: 0, transformOrigin: '50% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.2 })
       break
   }
 }

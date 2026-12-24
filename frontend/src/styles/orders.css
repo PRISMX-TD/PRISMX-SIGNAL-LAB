@@ -271,15 +271,7 @@
   .ord-stamp { transform: rotate(-3deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ord-slip.is-in,
-  .ord-tug i,
-  .ord-stamp.land,
-  .ord-acct.online .ord-acct-dot,
-  .ord-pill-on::before,
-  .ord-mast-dot.on,
-  .ord-mast-list,
-  .pos-mc,
-  .ord-slip[data-status="PENDING"] .ord-stamp {
+  .ord-stamp.land {
     animation: none;
   }
 }

@@ -38,7 +38,6 @@ const fetchSessions = (s: string) => chartApi.sessions(s)
 const fetchSpec = (s: string) => chartApi.spec(s)
 export const useSymbolSessions = (symbol: string | null) => useCached(sessCache, symbol, fetchSessions)
 export const useChartSpec = (symbol: string | null) => useCached(specCache, symbol, fetchSpec)
-export function _resetSymbolMeta() { sessCache.clear(); specCache.clear() }
 
 // ── 时段换算 / session conversion ──
 // 一段：图表时区里的星期几（0=周日）+ 起止分钟（同一天内；跨零点的拆成两段）

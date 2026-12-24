@@ -464,22 +464,6 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       } else if (acct && ph) {
         corners(acct, ['tl', 'tr'], 26);
       }
-      /* 6. 品种条：选中的那块包一个金角 + 一颗星芒 */
-      var rail = q('main .dsh-rail');
-      if (rail) {
-        var chipCorner = null, chipStar = null, onChip = null;
-        var placeChip = function () {
-          var on = rail.querySelector('.dsh-chip[aria-pressed="true"]') || rail.querySelector('.dsh-chip');
-          if (!on || on === onChip) return;
-          onChip = on;
-          [chipCorner, chipStar].forEach(function (p) { if (p) { p.remove(); var k = pieces.indexOf(p); if (k >= 0) pieces.splice(k, 1); } });
-          chipCorner = corners(on, ['tl'], 30)[0] || null;
-          chipStar = put(on, starSVG(), '', 'width:12px;height:12px;left:3px;top:3px');
-        };
-        placers.push(placeChip);
-        var mo = new MutationObserver(placeChip); mo.observe(rail, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
-        observers.push(mo);
-      }
       /* 7. 大卡片：上两角金边包角；桌面在左上角外侧的页边挂一个中国结 */
       var hero = q('main .dsh-hero');
       if (hero && !ph && radius(hero) > 4) {

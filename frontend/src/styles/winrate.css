@@ -18,33 +18,7 @@
   to { transform: scaleX(1); }
 }
 
-/* 说明性小字：全页统一一档（11px / 500 / 0.08em）。原来是 10px 大写宽字距的
-   眉题写法——中文没有大写，那条规则在这页 95% 的文字上什么都不做。
-   Captions: one recipe page-wide. The old 10px uppercase-tracked eyebrow did
-   nothing for Chinese, which is 95% of this page. */
-.wr-cap {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-}
-.wr-cap .hint {
-  margin-left: 10px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--text-3);
-  opacity: 0.8;
-}
-
 /* 最高 / 最低时段榜的标题小点：绿 = 最高、红 = 最低。/ best (green) / worst (red) marker. */
-
-/* ── 按时段看胜率 / win rate by hour ── */
-.wr-none {
-  margin-top: 10px;
-  font-size: 13px;
-  color: var(--text-3);
-}
 
 /* 胜率芯片 / rate chip：钟点白、胜率着色，底色是判定的 13% 色。
    Hour in white, rate in the verdict colour over its 13% tint. */

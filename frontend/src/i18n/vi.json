@@ -431,16 +431,6 @@
       "newyear": "Chúc mừng năm mới"
     },
     "newYearSub": "{{year}}, tiếp tục leo hạng",
-    "empty": {
-      "spring": "Chưa có tín hiệu mới. Đèn lồng vẫn đang canh chừng.",
-      "midautumn": "Chưa có tín hiệu mới. Cùng ngắm trăng thôi.",
-      "halloween": "Chưa có tín hiệu mới. Bí ngô vẫn đang canh chừng.",
-      "christmas": "Chưa có tín hiệu mới. Tuyết vẫn đang rơi.",
-      "newyear": "Chưa có tín hiệu mới. Năm mới chỉ vừa bắt đầu."
-    },
-    "greetHintA": "Bạn có thể tắt trang trí lễ hội trong ",
-    "greetHintLink": "cài đặt tài khoản",
-    "greetHintB": ".",
     "close": "Đóng lời chúc lễ hội"
   },
   "emailVerify": {

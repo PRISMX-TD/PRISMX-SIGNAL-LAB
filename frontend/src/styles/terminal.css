@@ -240,7 +240,7 @@
 
 /* ── 报价条 / quote strip ── */
 /* SymbolLogo 自带圆底，不要再铺字母徽章的底色 / SymbolLogo draws its own disc */
-.term-qs-id svg.sym-ava, .term-wr svg.sym-ava { display: block; border-radius: 0; background: none; }
+.term-wr svg.sym-ava { display: block; border-radius: 0; background: none; }
 /* 大手 + 点位：外汇报价的写法，点位（倒数第 2、3 位）放大，最后一位上标。
    Big figure + pips: FX convention, pips enlarged and the last digit superscript. */
 /* 标签是文字（余额、卖价、止损……），走正文无衬线栈；只有会跳动的数字留在等宽栈。
@@ -801,41 +801,7 @@
    Not .term-step:focus-within: Chrome and Android WebView focus the +/- buttons on tap,
    which would leave the whole stepper framed after every press. The transparent outline
    is for forced-colors mode. */
-/* 容器 overflow: hidden 会裁掉按钮向外 2px 的键盘焦点环，改成往里收。
-   The container's overflow: hidden clips the buttons' outer ring; draw it inside. */
-.term-pre {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  margin-top: 6px;
-}
-.term-pre button {
-  height: 26px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text-3);
-  font: 500 12px var(--font-mono);
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--line);
-  transition: color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .term-pre button:hover { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-hi); }
-}
-.term-pre button.on { color: var(--text-strong); background: var(--purple); box-shadow: none; }
 /* 下单按钮是实色底，同上用半透明表示「这个价已过时」。/ Solid CTA: fade the stale price, as above. */
-/* 等回执中：按钮不再是"变灰的禁用态"，而是保持本色、转圈 + 跑秒。用户看到的是
-   "在办"，不是"点不动"。/ Waiting for the fill: keep the colour, spin and tick
-   instead of greying out — reads as "working", not "disabled". */
-.term-cta-spin {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid rgb(var(--bg-rgb) / 0.25);
-  border-top-color: var(--bg);
-  animation: term-spin 0.7s linear infinite;
-}
 
 /* ── 账户条 / account ── */
 
@@ -970,9 +936,7 @@
   .term-sheet-x:active { color: var(--text-strong); background: var(--nest-hi); }
   .term-sheet-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   /* 抽屉里的面用再抬一档，与抽屉底色分开。/ Inner planes step up once more. */
-  .term-sheet .term-wls input, .term-sheet .term-side button, .term-sheet .term-step,
-  .term-sheet .term-inp, .term-sheet .term-mode, .term-sheet .term-acct-select .select-trigger,
-  .term-sheet .term-pr.open, .term-sheet .term-pr-x, .term-sheet .term-dk-tab.on { background: var(--nest); }
+  .term-sheet .term-wls input, .term-sheet .term-acct-select .select-trigger, .term-sheet .term-pr.open, .term-sheet .term-pr-x, .term-sheet .term-dk-tab.on { background: var(--nest); }
   /* 抽屉里手指操作：把全部平仓的热区抬高一档（头本身 38px，30 放得下）。
      Bigger touch target for close-all inside the sheet (the head is 38px). */
   .term-sheet .term-dk-closeall { height: 30px; padding: 0 16px; }
@@ -1040,7 +1004,7 @@
     opacity: 0;
     transition: opacity var(--dur-fast) var(--ease-in);
   }
-  .term-pr.closing::after, .term-closing i, .term-cta-spin { animation: none; }
+  .term-pr.closing::after, .term-closing i { animation: none; }
 }
 
 /* ── 指标库 / indicator library ──
@@ -1793,30 +1757,10 @@
    Reduced motion for the chart page's press scales. It sits at the end of the file so
    it outranks .term-mbar button:active, which lives later in a phone media query. */
 @media (prefers-reduced-motion: reduce) {
-  .term-side button:active,
   .term-mbar button:active,
   .term-tf button:active,
   .term-tbr-btn:active {
     transform: none;
-  }
-}
-
-/* 触屏尺寸（热区本身在 layer-base.css 的触摸目标块）。
-   · 自选栏标签是换行排列的，行距 4px 时上下两行的 44px 带子会重叠 8px；行距加到 12px
-     （32 + 12 = 44），两行带子正好相接。.sym-tabs 在 dashboard.css 给的负外边距这里不要。
-   · 星标列 22→32，右内边距 6→2，只从品种名那一列让出 6px。
-   · 下单方式 / 手数模式按钮 20px 低于 WCAG 的 24px 下限，触屏抬到 28px；快捷手数 26→32，
-     上方 6px 就是步进器，44 的带子每边外扩 6px 正好相接。
-   Touch sizes (the hit areas live in layer-base.css).
-   · The watchlist tabs wrap; at a 4px row gap the 44px bands of two rows overlap by
-     8px, so the gap becomes 12px (32 + 12 = 44) and the bands meet. Drop the negative
-     margin .sym-tabs gets in dashboard.css.
-   · Star column 22→32, right padding 6→2: only 6px comes out of the symbol column.
-   · The entry/size mode buttons (20px) are below WCAG's 24px floor: 28px on touch.
-     Quick lots 26→32: the stepper is 6px above, and a 44px band reaches exactly to it. */
-@media (hover: none) and (pointer: coarse) {
-  .term-pre button {
-    height: 32px;
   }
 }
 
@@ -1828,7 +1772,6 @@
 @media (forced-colors: active) {
   .term-wls input,
   .term-pr-inp,
-  .term-inp,
   .ind-srch input,
   .ind-in {
     border: 1px solid CanvasText;

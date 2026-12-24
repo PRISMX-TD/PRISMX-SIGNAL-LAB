@@ -49,8 +49,7 @@ body {
    after utilities). Re-checked 2026-09-19: zero overscroll-* utilities exist in the
    repo, so nothing conflicts today. Override with higher specificity if needed. */
 .overflow-auto,
-.overflow-y-auto,
-.overflow-scroll {
+.overflow-y-auto {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }

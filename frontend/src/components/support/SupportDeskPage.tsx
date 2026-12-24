@@ -274,7 +274,7 @@ export default function SupportDeskPage() {
   ]
 
   return (
-    <div data-fd-plain className="sd-page">
+    <div className="sd-page">
       {me.watermark && <Watermark text={me.watermark} />}
 
       {showHeader && (

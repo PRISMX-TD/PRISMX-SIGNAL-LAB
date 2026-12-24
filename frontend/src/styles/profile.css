@@ -21,13 +21,6 @@
    提到最前。DOM order is [default, second, third]; the default should sit in
    the middle visually, so the second one is pulled in front. */
 
-/* ── 分区 / sections ── */
-.pf-none {
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--text-3);
-}
-
 /* 榜单四格 / four standings tiles */
 .pf-boards {
   display: grid;
@@ -39,11 +32,6 @@
   .pf-boards {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-}
-.pf-tile-none {
-  margin-top: 14px;
-  font-size: 12px;
-  color: var(--text-3);
 }
 
 /* 交易画像 / trading profile */

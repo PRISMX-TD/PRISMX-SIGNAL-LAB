@@ -160,16 +160,14 @@
      以前是直角（下载页、桥接页「复制」、后台「保存」）。
      The radius lives here, not only on .btn: 55 call sites use btn-primary /
      btn-brand without .btn and used to render square-cornered. */
-  .btn-primary,
-  .btn-brand {
+  .btn-primary {
     background: var(--purple);
     color: var(--text-strong);
     border-color: var(--purple);
     border-radius: var(--r-md);
   }
   @media (hover: hover) and (pointer: fine) {
-    .btn-primary:hover:not(:disabled),
-    .btn-brand:hover:not(:disabled) {
+    .btn-primary:hover:not(:disabled) {
       background: var(--purple-vivid);
       border-color: var(--purple-vivid);
     }
@@ -287,14 +285,12 @@
     font-weight: 500;
     letter-spacing: 0.01em;
   }
-  .chip.buy,
-  .chip-buy {
+  .chip.buy {
     background: var(--up-bg);
     color: var(--up);
     border: 1px solid rgb(var(--up-rgb) / 0.32);
   }
-  .chip.sell,
-  .chip-sell {
+  .chip.sell {
     background: var(--down-bg);
     color: var(--down);
     border: 1px solid rgb(var(--down-rgb) / 0.32);
@@ -304,8 +300,7 @@
     color: var(--up);
     border: 1px solid rgb(var(--up-rgb) / 0.28);
   }
-  .chip.dim,
-  .chip-dim {
+  .chip.dim {
     background: var(--nest);
     color: var(--text-2);
     border: 1px solid var(--line);
@@ -357,11 +352,6 @@
      fill is gone: it is one of the most-flagged AI signatures, and it disables
      subpixel antialiasing, which makes headings look soft on low-DPI screens.
      It is now a flat, tightly-tracked editorial heading. */
-  /* 需要品牌色强调时用这个，而不是渐变。/ Use this, not a gradient, when the
-     brand hue genuinely needs to carry an accent. */
-  .text-uv {
-    color: var(--purple-hi);
-  }
 
   /* ═════════════ 动画 / animations ═════════════ */
   /* .animate-breathe / .animate-fade-in-up / .animate-spin 由 Tailwind 工具类生成
@@ -635,13 +625,10 @@
 @media (hover: none) and (pointer: coarse) {
   input.input,
   textarea.input,
-  input.touch-16,
-  .term-inp,
   .term-wls input,
   .term-pr-inp,
   .ind-srch input,
-  .ind-in,
-  .phone-dial-select .select-trigger {
+  .ind-in {
     font-size: 16px !important;
   }
 }

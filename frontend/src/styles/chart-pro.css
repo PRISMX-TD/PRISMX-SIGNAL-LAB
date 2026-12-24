@@ -1129,7 +1129,7 @@ svg.pt-ava { display: block; border-radius: 0; }
   .pt-island { background: #0c0c0f; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pt-seg-thumb, .pt-range-bar i { transition: none; }
+  .pt-range-bar i { transition: none; }
   .pt-cmd-ov, .pt-cmd, .pt-island, .pt-island-ic svg, .pt-drawbar, .pt-al-skel i { animation: none; }
   .pt-icon:active, .pt-btn:active, .pt-strip-btn:active, .pt-tab:active .pt-tab-ic { transform: none; }
 }

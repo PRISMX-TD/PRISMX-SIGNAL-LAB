@@ -69,8 +69,6 @@
    On touch a tap triggers :hover and it sticks (it does not "never fire"), so
    every hover is gated to (hover: hover) and (pointer: fine) and touch feedback
    comes from the :active rules here. */
-.seg-pill button,
-.filter-cycle,
 .seg-tabs button,
 .view-all-btn,
 .lg-tab,
@@ -80,8 +78,6 @@
               border-color var(--dur-fast) var(--ease-out),
               color var(--dur-fast) var(--ease-out);
 }
-.seg-pill button:active,
-.filter-cycle:active,
 .seg-tabs button:active,
 .view-all-btn:active,
 .lg-tab:active,
@@ -89,8 +85,6 @@
   transform: scale(0.96);
 }
 @media (prefers-reduced-motion: reduce) {
-  .seg-pill button:active,
-  .filter-cycle:active,
   .seg-tabs button:active,
   .view-all-btn:active,
   .lg-tab:active,

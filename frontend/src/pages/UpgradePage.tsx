@@ -686,7 +686,7 @@ export default function UpgradePage() {
               onClick={handlePay}
               disabled={loading || !selectedPlan}
               aria-busy={loading}
-              data-fd-plain className="dsh-tbtn dsh-go v2s-up-wide v2s-up-cta"
+              className="dsh-tbtn dsh-go v2s-up-wide v2s-up-cta"
             >
               {loading ? (
                 <>
@@ -730,7 +730,7 @@ export default function UpgradePage() {
         {expired ? (
           <section className="dsh-tile v2s-up-box v2s-c">
             <p className="v2s-up-mute">{t("upgrade.expiredRetry")}</p>
-            <button type="button" onClick={handleRetry} data-fd-plain className="dsh-tbtn dsh-go v2s-up-btn">{t("upgrade.retry")}</button>
+            <button type="button" onClick={handleRetry} className="dsh-tbtn dsh-go v2s-up-btn">{t("upgrade.retry")}</button>
           </section>
         ) : (
           <>
@@ -774,7 +774,7 @@ export default function UpgradePage() {
               <button
                 type="button"
                 onClick={() => copyAddress(state.payAddress)}
-                data-fd-plain className={`dsh-tbtn v2s-up-wide${copyState === "fail" ? " v2s-bad" : ""}`}
+                className={`dsh-tbtn v2s-up-wide${copyState === "fail" ? " v2s-bad" : ""}`}
               >
                 {copyState === "ok"
                   ? t("upgrade.copied")
@@ -797,7 +797,7 @@ export default function UpgradePage() {
             </p>
 
             <div className="v2s-c">
-              <button type="button" onClick={handleRetry} data-fd-plain className="dsh-tbtn dsh-line v2s-up-btn">{t("common.cancel")}</button>
+              <button type="button" onClick={handleRetry} className="dsh-tbtn dsh-line v2s-up-btn">{t("common.cancel")}</button>
             </div>
           </>
         )}
@@ -843,7 +843,7 @@ export default function UpgradePage() {
             })}
           </p>
         )}
-        <button type="button" onClick={handleRetry} data-fd-plain className="dsh-tbtn dsh-go v2s-up-btn">{t("upgrade.retry")}</button>
+        <button type="button" onClick={handleRetry} className="dsh-tbtn dsh-go v2s-up-btn">{t("upgrade.retry")}</button>
       </div>
     );
   }

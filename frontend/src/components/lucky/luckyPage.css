@@ -87,7 +87,6 @@
   font-weight: 500;
   color: var(--text);
 }
-.lk-panel-aux,
 .lk-left {
   font-size: 12px;
   color: var(--text-3);
@@ -537,14 +536,8 @@
 }
 /* 撕券只播一次，720ms；新的 .lk-stack-fly（换 key）会重播 / one-shot tear, 720 ms; a new .lk-stack-fly (new key) replays it */
 @media (prefers-reduced-motion: reduce) {
-  .lk-scrim,
-  .lk-reveal,
-  .lk-reveal-art,
   .lk-ticket::after,
   .lk-ticket-foil::before,
-  .lk-stack-cards i:nth-child(3)::after,
-  .lk-stack-fly::before,
-  .lk-stack-fly::after,
   .lk-stack-n b.is-bump {
     animation: none;
   }

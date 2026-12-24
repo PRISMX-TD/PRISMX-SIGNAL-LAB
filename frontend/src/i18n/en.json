@@ -661,16 +661,6 @@
       "newyear": "Happy New Year"
     },
     "newYearSub": "Here's to {{year}}",
-    "empty": {
-      "spring": "No new signals yet. The lanterns are keeping watch.",
-      "midautumn": "No new signals yet. Time to enjoy the moon.",
-      "halloween": "No new signals yet. The pumpkin is keeping watch.",
-      "christmas": "No new signals yet. The snow is still falling.",
-      "newyear": "No new signals yet. The year is just getting started."
-    },
-    "greetHintA": "Festival decorations can be turned off in ",
-    "greetHintLink": "account settings",
-    "greetHintB": ".",
     "close": "Dismiss festival greeting"
   },
   "emailVerify": {

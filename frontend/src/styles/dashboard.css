@@ -12,15 +12,6 @@
 
 /* 栏间距 16 → 20：卡片外轮廓已取消，边界靠面与负空间。/ 16 → 20 now that cards have no outline. */
 
-/* 说明性小字：与信号板同一档 / captions, same recipe as the board */
-.dh-cap {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-}
-
 /* ── 焦点趋势 / focus hero ── */
 /* 六周期轨道满宽、格子等分；格子仍透明，颜色只落在箭头上（规则见 .tf-tag）。
    Full-width track with equal cells; cells stay transparent, only the arrow is coloured. */
