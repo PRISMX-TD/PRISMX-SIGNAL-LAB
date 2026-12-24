@@ -1176,16 +1176,6 @@ namespace Prismx.Mt5Gateway
         private readonly ServerPool _servers;
         private readonly ServerCursor _tradeCursor;
 
-        internal ServerPool AccessServers
-        {
-            get { return _servers; }
-        }
-
-        internal ServerCursor TradeCursor
-        {
-            get { return _tradeCursor; }
-        }
-
         /// <summary>/health 的 accessServers 段。/ The accessServers block of /health.</summary>
         internal void WriteAccessServers(JsonWriter j)
         {

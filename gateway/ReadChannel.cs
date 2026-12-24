@@ -433,7 +433,6 @@ namespace Prismx.Mt5Gateway
         private const int MaxAbandoned = 2;
 
         private int _abandoned;
-        private int _replacedTotal;
         private volatile bool _everConnected;
 
         /// <summary>辅助通道在数组里的下标;-1 = 没有单独保留(只有一条通道,或 helper_channel=false)。
@@ -477,17 +476,6 @@ namespace Prismx.Mt5Gateway
         public bool EverConnected
         {
             get { return _everConnected; }
-        }
-
-        public bool HasHelper
-        {
-            get { return _helper >= 0; }
-        }
-
-        /// <summary>累计换下的卡死通道条数,/health 用。/ Stuck channels replaced so far.</summary>
-        public int ReplacedTotal
-        {
-            get { return Thread.VolatileRead(ref _replacedTotal); }
         }
 
         public void Maintain()
@@ -549,7 +537,6 @@ namespace Prismx.Mt5Gateway
             fresh.IsHelper = c.IsHelper;
             c.Abandon();
             _channels[slot] = fresh;
-            Interlocked.Increment(ref _replacedTotal);
 
             // 竞态:持有者可能恰好在上面确认之后、Abandon 之前 Release,它当时读到
             // Abandoned=false 就不会去关——旧连接就漏了。所以置完标志再试一次锁:拿得到
