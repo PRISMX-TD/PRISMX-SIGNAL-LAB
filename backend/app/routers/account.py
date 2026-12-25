@@ -36,6 +36,7 @@ from app.services.phone import compose_phone
 from app.services.connection_manager import manager
 from app.services import activity_log
 from app.services.agents import is_agent
+from app.services import deps
 from app.services.deps import get_current_user
 from app.services.settings_store import get_gamification_settings
 from app.services.pending_competition import pending_competition
@@ -214,7 +215,7 @@ def account_info(db: Session, current_user: User, bindings: list[MT5Account]) ->
                 "equity": b.equity,
                 "leverage": b.leverage,
                 "company": b.company,
-                "online": b.online,
+                "online": bool(deps.is_account_online(b)),  # 直连行的 online 列永远是 False
             }
             for b in bindings
         ],

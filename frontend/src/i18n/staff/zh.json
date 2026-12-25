@@ -3023,6 +3023,7 @@
         "mt5_bind": "绑定 MT5 {{login}}",
         "mt5_unbind": "解绑 MT5 {{login}}",
         "mt5_revoked": "MT5 {{login}} 授权失效",
+        "mt5_reverify": "MT5 {{login}} 授权已恢复",
         "other": "账号事件"
       }
     },

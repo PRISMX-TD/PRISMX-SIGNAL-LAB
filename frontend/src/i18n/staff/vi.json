@@ -283,6 +283,7 @@
         "mt5_bind": "Liên kết MT5 {{login}}",
         "mt5_unbind": "Hủy liên kết MT5 {{login}}",
         "mt5_revoked": "MT5 {{login}} mất ủy quyền",
+        "mt5_reverify": "MT5 {{login}} đã khôi phục ủy quyền",
         "other": "Sự kiện tài khoản"
       }
     },

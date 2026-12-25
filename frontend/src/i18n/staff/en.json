@@ -3034,6 +3034,7 @@
         "mt5_bind": "Linked MT5 {{login}}",
         "mt5_unbind": "Unlinked MT5 {{login}}",
         "mt5_revoked": "MT5 {{login}} authorisation lost",
+        "mt5_reverify": "MT5 {{login}} authorisation restored",
         "other": "Account event"
       }
     },

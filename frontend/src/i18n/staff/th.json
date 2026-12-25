@@ -283,6 +283,7 @@
         "mt5_bind": "เชื่อม MT5 {{login}}",
         "mt5_unbind": "ยกเลิกเชื่อม MT5 {{login}}",
         "mt5_revoked": "สิทธิ์ MT5 {{login}} หมดอายุ",
+        "mt5_reverify": "สิทธิ์ MT5 {{login}} กลับมาใช้งานได้",
         "other": "เหตุการณ์บัญชี"
       }
     },

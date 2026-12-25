@@ -283,6 +283,7 @@
         "mt5_bind": "ربط MT5 {{login}}",
         "mt5_unbind": "فك ربط MT5 {{login}}",
         "mt5_revoked": "انتهى تفويض MT5 {{login}}",
+        "mt5_reverify": "تمت استعادة تفويض MT5 {{login}}",
         "other": "حدث في الحساب"
       }
     },

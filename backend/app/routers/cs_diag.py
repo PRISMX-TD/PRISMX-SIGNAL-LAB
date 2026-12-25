@@ -33,12 +33,18 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import is_mt5_verify_login_locked, limiter
 from app.models import ActivityEvent, ClosedTrade, MT5Account, Order, User
-from app.services import gateway_client
+from app.services import deps, gateway_client
 from app.services.account_type import is_real
 from app.services.gateway_binding import is_removed
 from app.services.support_view import mask_email
 
 logger = logging.getLogger("prismx.cs_diag")
+
+# 在线口径统一走 deps.is_account_online：mt5_accounts.online 只有桥接心跳会写，直连（gateway）
+# 行永远是 False，直接读它会把所有直连账号显示成离线。按模块属性调用，不 from-import：测试里
+# 替身打在 deps 上时不会被本模块永久绑走。
+# Liveness goes through deps.is_account_online: mt5_accounts.online is only written by the bridge
+# heartbeat, so it is always False for gateway rows. Called via the module attribute on purpose.
 
 router = APIRouter(prefix="/cs-diag", tags=["cs-diag"])
 
@@ -208,7 +214,7 @@ def _account_view(a: MT5Account) -> dict:
         "balance": a.balance,
         "equity": a.equity,
         "margin": a.margin,
-        "online": bool(a.online),
+        "online": bool(deps.is_account_online(a)),
         "lastHeartbeat": _iso(a.last_heartbeat),
         "removedByUser": is_removed(a),
         "revokedAt": _iso(a.revoked_at),
@@ -299,7 +305,7 @@ def lookup(
         results.append({
             **_user_brief(u),
             "accounts": [
-                {"login": str(a.login), "channel": a.source, "online": bool(a.online),
+                {"login": str(a.login), "channel": a.source, "online": bool(deps.is_account_online(a)),
                  "removedByUser": is_removed(a)}
                 for a in accounts
             ],

@@ -24,6 +24,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import Competition, CompetitionParticipant, InviteLink, MT5Account, Payment, User
+from app.services import deps
 from app.services.deps import StaffCtx
 
 # 常见国家 / 地区区号（最长匹配），只用于把 E.164 拆成「区号 + 号码」好脱敏、好显示地区。
@@ -122,7 +123,7 @@ def _account_view(acc: MT5Account, ctx: StaffCtx, gateway_broker: str | None) ->
         "real": _is_real(acc),
         "broker": broker,
         "channel": acc.source if acc.source in ("gateway", "bridge") else None,
-        "online": bool(acc.online),
+        "online": bool(deps.is_account_online(acc)),  # 不读 acc.online：直连行永远 False
     }
     if ctx.is_outsourced:
         # 外包：只给「已绑定 · 真实/模拟 · 券商名」/ outsourced: bound + real/demo + broker only
@@ -205,8 +206,9 @@ def serialize_customer(db: Session, user: User, ctx: StaffCtx) -> dict:
         "emailVerified": user.email_verified_at is not None,
         "competitions": [{"id": c.id, "name": c.name, "status": c.status} for c in comps],
         "lastActiveAt": user.last_active_at,
-        "bridgeOnline": any(a.online and a.source != "gateway" for a in accounts),
-        "gatewayOnline": any(a.online and a.source == "gateway" for a in accounts),
+        # 同 _account_view：按 deps.is_account_online 判，直连行的 online 列永远是 False
+        "bridgeOnline": any(a.source != "gateway" and deps.is_account_online(a) for a in accounts),
+        "gatewayOnline": any(a.source == "gateway" and deps.is_account_online(a) for a in accounts),
         "disabled": user.disabled_at is not None,
         "doNotContact": user.do_not_contact_at is not None,
         "email": user.email if full else mask_email(user.email),

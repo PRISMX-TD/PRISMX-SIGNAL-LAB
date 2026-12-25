@@ -283,6 +283,7 @@
         "mt5_bind": "MT5 {{login}} を連携",
         "mt5_unbind": "MT5 {{login}} の連携を解除",
         "mt5_revoked": "MT5 {{login}} の認証が失効",
+        "mt5_reverify": "MT5 {{login}} の認証が回復",
         "other": "アカウントイベント"
       }
     },

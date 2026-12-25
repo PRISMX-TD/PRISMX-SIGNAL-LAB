@@ -221,3 +221,51 @@ def test_internal_support_writes_templates_outsourced_cannot(client, db, people)
     assert client.patch(f"/api/support/templates/{tid}", json={"body": "z"}, headers=ho).status_code == 403
     # 删除仍只有管理员 / delete stays admin-only
     assert client.delete(f"/api/admin/support/templates/{tid}", headers=hi).status_code == 403
+
+
+# 2026-12-25：重新验证（mt5.reverify）要上时间线，否则客服只看到「授权失效」
+def test_recent_activity_shows_reverify_masked_per_tier(db, people):
+    c = people["customer"]
+    t0 = _now() - timedelta(days=1)
+    db.add_all([
+        ActivityEvent(kind="mt5.revoked", actor_type="system", user_id=c.id, mt5_login="608088", created_at=t0),
+        ActivityEvent(kind="mt5.reverify", actor_type="user", user_id=c.id, mt5_login="608088",
+                      created_at=t0 + timedelta(hours=1)),
+    ])
+    db.commit()
+    admin = [i for i in recent_activity(db, c, staff_ctx_for(people["admin"])) if i["kind"] == "event"]
+    assert [e["event"] for e in admin][:2] == ["mt5.reverify", "mt5.revoked"]  # 新的在前
+    assert admin[0]["login"] == "608088"
+    internal = [i for i in recent_activity(db, c, staff_ctx_for(people["internal"])) if i["kind"] == "event"]
+    assert internal[0]["event"] == "mt5.reverify" and internal[0]["login"] == "****8088"
+    outsourced = [i for i in recent_activity(db, c, staff_ctx_for(people["outsourced"])) if i["kind"] == "event"]
+    assert outsourced[0]["event"] == "mt5.reverify" and outsourced[0]["login"] is None
+
+
+# 2026-12-25：直连行的 online 列永远 False，客服卡片要按 is_account_online 判在线
+def test_support_card_gateway_online_follows_gateway_not_column(client, db, people, monkeypatch):
+    from app.services import gateway_client
+
+    _seed_activity(db, people)  # 客服台只看得到有往来的客户
+    c = people["customer"]
+    acc = db.query(MT5Account).filter(MT5Account.user_id == c.id).one()
+    acc.online = False
+    db.commit()
+
+    def card():
+        r = client.get(f"/api/support/users/{c.id}", headers=_auth(people["internal"]))
+        assert r.status_code == 200, r.text
+        body = r.json()
+        return body.get("customer", body)
+
+    monkeypatch.setattr(gateway_client, "is_gateway_online", lambda: True)
+    cc = card()
+    assert cc["gatewayOnline"] is True and cc["mt5Accounts"][0]["online"] is True
+    acc.revoked_at, acc.revoked_reason = _now(), "password_changed"
+    db.commit()
+    cc = card()
+    assert cc["gatewayOnline"] is False and cc["mt5Accounts"][0]["online"] is False
+    acc.revoked_at = acc.revoked_reason = None
+    db.commit()
+    monkeypatch.setattr(gateway_client, "is_gateway_online", lambda: False)
+    assert card()["gatewayOnline"] is False

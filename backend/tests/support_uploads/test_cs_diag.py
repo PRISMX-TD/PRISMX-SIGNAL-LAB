@@ -142,7 +142,8 @@ def test_staff_accounts_are_invisible(client, people):
     assert client.get("/api/cs-diag/accounts/99990000", headers=HDR).json()["bindings"] == []
 
 
-def test_user_detail_never_leaks_secrets(client, people):
+def test_user_detail_never_leaks_secrets(client, people, monkeypatch):
+    monkeypatch.setattr(cs_diag.deps, "is_account_online", lambda row: True)
     r = client.get(f"/api/cs-diag/users/{people['cust'].id}", headers=HDR)
     assert r.status_code == 200
     body = r.json()
@@ -308,3 +309,31 @@ def test_password_changed_zero_means_not_provided(client, db, people):
 def test_iso_tolerates_non_datetime():
     assert cs_diag._iso(0) == "1970-01-01T00:00:00+00:00"
     assert cs_diag._iso("garbage") is None
+
+
+# 2026-12-25：直连账号 online 列永远 False；CS AI 要按 is_account_online（网关可达 + 未撤销）判
+def test_gateway_online_follows_gateway_not_column(client, db, people, monkeypatch):
+    from app.services import gateway_client
+
+    acc = db.query(MT5Account).filter(MT5Account.login == "12345678").one()
+    acc.online = False
+    db.commit()
+
+    def view():
+        r = client.get("/api/cs-diag/accounts/12345678", headers=HDR)
+        assert r.status_code == 200, r.text
+        return r.json()["bindings"][0]["account"]
+
+    def lookup_online():
+        r = client.get("/api/cs-diag/lookup", params={"q": "12345678"}, headers=HDR)
+        return r.json()["results"][0]["accounts"][0]["online"]
+
+    monkeypatch.setattr(gateway_client, "is_gateway_online", lambda: True)
+    assert view()["online"] is True and lookup_online() is True
+    acc.revoked_at, acc.revoked_reason = _now(), "password_changed"
+    db.commit()
+    assert view()["online"] is False and lookup_online() is False
+    acc.revoked_at = acc.revoked_reason = None
+    db.commit()
+    monkeypatch.setattr(gateway_client, "is_gateway_online", lambda: False)
+    assert view()["online"] is False
