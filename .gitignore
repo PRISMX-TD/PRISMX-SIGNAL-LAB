@@ -46,11 +46,25 @@ htmlcov/
 *.key
 *.p12
 *.pfx
+# 安卓签名、SSH 登录钥匙、推送服务配置：平时都在 keys/ 和 APP Pack/ 里，这几条防的是文件被挪到别处
+# Android signing keys, SSH keys, push config: normally inside keys/ and APP Pack/; these catch a moved copy
+*.jks
+*.keystore
+*.p8
+*_ed25519
+id_rsa*
+id_ed25519*
+google-services.json
 
 # MT5 网关配置：含 manager 明文密码与 API token，绝不入库
 # MT5 gateway config: plaintext manager password + API token, never commit
 gateway/gateway.ini
 !gateway/gateway.ini.example
+gateway.ini
+
+# 改经理密码的本机脚本 / local scripts that change the manager password
+gateway/Change-ManagerPassword.cmd
+gateway/change-manager-password.ps1
 
 # MT5 SDK 运行时 DLL（由 build.ps1 从 SDK 复制，不入库）
 # MT5 SDK runtime DLLs: copied by build.ps1, not committed
@@ -93,6 +107,9 @@ pnpm-debug.log*
 # 部署平台本地缓存（含项目 ID）/ deploy platform local state
 .vercel/
 .turbo/
+supabase/.temp/
+# 本机连线上接口预览用的配置 / local config for previewing against the live API
+frontend/vite.prodapi.config.mjs
 
 # ===== Bridge 打包产物 / build artifacts =====
 bridge/build/
@@ -101,6 +118,8 @@ bridge/build_log.txt
 bridge/*.log
 *.exe
 *.msi
+*.apk
+*.aab
 
 # 打包配置**要**入库（2026-09-20 改）。此前 `bridge/*.spec` 被一并忽略，理由大概是
 # 「PyInstaller 会自己生成」——但这份 spec 早就不是生成物了：它手工维护着 hiddenimports
@@ -131,6 +150,8 @@ docs/
 # release-signing section, and one mistake there sends every installed user back to
 # manual downloads. No secrets in it.
 !bridge/README.md
+# 例外：中国省级地图数据的生成方法，全是公开资料 / Exception: how the province map data is built; public info only
+!frontend/scripts/build-cn-provinces.md
 
 # ===== EA：本地/MT5 机器专用，不纳入公开仓库 =====
 # EA: local/MT5-machine only, kept out of the public repo
@@ -168,6 +189,8 @@ bases/
 # reason as the MetaTrader5SDK rule above — one `git add .` writes them into
 # history permanently.
 brag-output*/
+# 宣传视频工程，同上 / promo video project, same reason
+/video/
 
 # 安卓打包器 apppack 的源码与产物镜像（独立 git 仓库，无 remote，不进本仓库）。
 # 此前只写在 .git/info/exclude 里——那是本机私有文件，不随仓库分发：换一台机器
