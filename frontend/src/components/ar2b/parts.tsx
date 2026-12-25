@@ -1,35 +1,16 @@
-// 竞技场 B（交易比赛、幸运轮盘、比赛公开页）2.0 共用的小零件：倒计时格子、赛程线、状态行、成绩写法、领奖台。
+// 竞技场 B（交易比赛、幸运轮盘、比赛公开页）2.0 共用的小零件：赛程线、状态行、成绩写法、领奖台。倒计时在 countdown.tsx。
 // 样稿：03 页面样稿/竞技场.html（交易比赛 AC 融合版、幸运轮盘 D 地平线）和 比赛公开页.html。
 //
 // Small shared pieces for the 2.0 arena pages (competitions, lucky wheel, public competition page):
-// countdown cells, the phase line, the status row, score formatting and the podium.
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+// the phase line, the status row, score formatting and the podium. Countdowns live in countdown.tsx.
+import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { fmtScorePct, fmtStamp, parseTime } from '../../api/utils'
 import type { CompetitionMetric, CompetitionSummary } from '../../api/types'
 import { podSvg } from '../ar2a/art'
-import { badgeOf } from '../competition/ScoreText'
+import { badgeOf } from '../competition/compBadge'
 import { startSide } from '../../i18n'
-
-export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
-export const pad2 = (n: number) => (n < 10 ? `0${n}` : String(n))
-export const DAY_MS = 86_400_000
-
-// 每秒走一次的时钟，只给需要秒的倒计时用 / a once-a-second clock, only for countdowns that show seconds
-export function useSecond(on = true): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!on) return
-    const id = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [on])
-  return now
-}
-
-export function splitMs(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  return { d: Math.floor(s / 86400), h: Math.floor(s / 3600) % 24, m: Math.floor(s / 60) % 60, s: s % 60 }
-}
+import { DAY_MS, cls } from './countdown'
 
 // 成绩：收益榜有正负，用涨跌色；胜率榜只有大小，不上色。
 // Score: return boards carry a sign and take up/down colour; win-rate boards are plain.
@@ -43,28 +24,6 @@ export function fmtCompPct(metric: CompetitionMetric, v: number, signed = false)
   if (metric !== 'return_pct') return fmtScorePct(v)
   const p = Math.abs(v * 100).toFixed(2)
   return (v > 0 && signed ? '+' : v < 0 ? '\u2212' : '') + p + '%'
-}
-
-// 「天 时 分 秒」一格一个单位的倒计时（金属数字）。
-// Countdown, one cell per unit (metallic digits).
-export function CdCells({ ms, t, className }: { ms: number; t: TFunction; className?: string }) {
-  const p = splitMs(ms)
-  const cells: [string, string][] = [
-    [String(p.d), t('lucky.unitD')], [pad2(p.h), t('lucky.unitH')], [pad2(p.m), t('lucky.unitM')],
-    [pad2(p.s), t('lucky.unitS')],
-  ]
-  return (
-    <span className={cls('dsh-ab-cd num', className)} aria-hidden="true">
-      {cells.map(([v, u]) => (
-        <span key={u} className="dsh-ab-u"><b>{v}</b><small>{u}</small></span>
-      ))}
-    </span>
-  )
-}
-// 读屏用的一句话 / the sentence a screen reader hears
-export function cdAria(label: string, ms: number, t: TFunction): string {
-  const p = splitMs(ms)
-  return `${label} ${p.d} ${t('lucky.unitD')} ${pad2(p.h)}:${pad2(p.m)}:${pad2(p.s)}`
 }
 
 // 状态行：状态药丸 + 计分口径 · 账户类型 · 参赛方式

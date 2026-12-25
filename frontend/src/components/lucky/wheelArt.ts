@@ -1,8 +1,8 @@
-// 转盘的纯绘图数据：默认配色、扇区路径、文字该用深色还是浅色、奖品名怎么断成两行、灯珠排布。
-// 放在 .ts 里是因为仓库没有 DOM 测试环境；LuckyWheel.tsx 只负责把这些画出来。
-// Pure drawing data for the wheel: default palette, slice paths, dark-or-light label ink, how a prize
-// name breaks into two lines, and where the rim bulbs go. Kept in .ts (no DOM test env); LuckyWheel.tsx
-// only renders what these return.
+// 转盘的纯绘图数据：默认配色、扇区路径、文字该用深色还是浅色、奖品名怎么断成两行。
+// 放在 .ts 里是因为仓库没有 DOM 测试环境；ar2b/HorizonWheel.tsx 只负责把这些画出来。
+// Pure drawing data for the wheel: default palette, slice paths, dark-or-light label ink and how a
+// prize name breaks into two lines. Kept in .ts (no DOM test env); ar2b/HorizonWheel.tsx only renders
+// what these return.
 import type { LuckyPrizeKind } from '../../api/luckyTypes'
 import { slotSpan } from '../../utils/luckyWheel'
 
@@ -81,49 +81,6 @@ export function splitLabel(name: string, maxEm: number): string[] {
     rest = rc.slice(0, k).join('').trimEnd() + '…'
   }
   return rest ? [first, rest] : [first]
-}
-
-/**
- * 按格数给出字号与每行可容纳的字宽。名字写在半径 R 附近，那里的弧长是 2πR/n，
- * 再留出两侧分隔线的余量。
- * Font size and line capacity by slot count. Names sit near radius R, where the arc is 2πR/n, minus
- * room for the divider lines either side.
- */
-export function labelMetrics(n: number, fontSize?: number): { size: number; maxEm: number; r: number } {
-  const size = fontSize ?? (n <= 4 ? 11 : n <= 6 ? 10 : n <= 8 ? 9 : 8)
-  const r = 66
-  const arc = (2 * Math.PI * r) / Math.max(n, 1)
-  // 保留一位小数，不取整：取整会白白丢掉将近一个字宽，「7 天 PRO 会员」这种就被截了。
-  // One decimal, not an integer: flooring throws away up to a whole em and truncates names like "7 天 PRO 会员".
-  const maxEm = Math.max(3, Math.min(9, Math.floor(((arc * 0.78) / size) * 10) / 10))
-  return { size, maxEm, r }
-}
-
-/**
- * 给一格的名字定字号和断行：先用这个格数的标准字号，两行放不下就每次缩 1 号（最小 7）再试，
- * 都放不下才用最小号截断。
- * Pick the font size and lines for a slot name: the standard size for this slot count first, then one
- * size smaller at a time (down to 7) while two lines can't hold it; only then truncate at the smallest.
- */
-export function fitLabel(name: string, n: number): { lines: string[]; size: number } {
-  const base = labelMetrics(n).size
-  const bare = (s: string) => s.replace(/\s+/g, '')
-  let last = { lines: [''], size: base }
-  for (let size = base; size >= Math.min(base, 7); size--) {
-    const lines = splitLabel(name, labelMetrics(n, size).maxEm)
-    last = { lines, size }
-    if (bare(lines.join('')) === bare(name)) return last
-  }
-  return last
-}
-
-/**
- * 灯珠个数：至少 16 颗，并且是格数的整数倍，让每条分隔线正对一颗灯。
- * Bulb count: at least 16 and a multiple of the slot count, so every divider lines up with a bulb.
- */
-export function bulbCount(n: number): number {
-  const k = Math.max(1, Math.ceil(16 / Math.max(n, 1)))
-  return Math.max(n, 1) * k
 }
 
 /** 奖品种类在格子里的小图标路径（24×24 网格、居中于 0,0）/ Kind glyph path on a 24-grid centred at 0,0. */

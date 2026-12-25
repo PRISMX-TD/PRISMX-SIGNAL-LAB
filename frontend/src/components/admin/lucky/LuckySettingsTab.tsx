@@ -1,12 +1,12 @@
 // 一期的「奖品设置」（v2）。左边：奖品模式两张选项卡（这一期已有抽奖记录就锁住）+ 奖品格编辑（每格一张卡：
 // 颜色、名称、类型、份数 / 概率、排序删除；第二行是说明、图片和自定义奖品的领取方式）+ 底栏（加格、合计、
-// 问题提示、保存）。右边：预览（与用户端同一个转盘，可选节日皮肤）、按当前设置算的抽中占比、「试转」：
+// 问题提示、保存）。右边：预览（与用户端同一个转盘）、按当前设置算的抽中占比、「试转」：
 // 本地按同样的权重挑一格转过去，不扣券、不记录，只用来看效果。合计不等于 100% 等问题存在时保存键禁用；
 // 已结束的期只读。外壳按 round.id 做 key，换期即重载。
 // One round's prize settings (v2). Left: the two mode cards (locked once the round has draws), the slot
 // editor (one card per slot: colour, name, kind, stock / odds, reorder and remove; a second row for the
 // description, image and a custom prize's claim method) and a footer (add slot, totals, problems, Save).
-// Right: a preview (the same wheel users see, with an optional festival skin), the share each slot gets
+// Right: a preview (the same wheel users see), the share each slot gets
 // under the current settings, and a test spin that picks a slot locally by those weights: no ticket, no
 // record, just a look. Save stays disabled while there are problems; an ended round is read-only. The
 // shell keys this by round.id, so switching rounds reloads.
@@ -15,14 +15,13 @@ import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import type { LuckyMode, LuckyPrizeKind, LuckyPrizePublic, LuckyRoundAdmin } from '../../../api/luckyTypes'
 import { localizeApiError } from '../../../api/utils'
-import { useFestivalOptional } from '../../../festival/FestivalProvider'
-import LuckyWheel, { type LuckyWheelHandle } from '../../lucky/LuckyWheel'
+import HorizonWheel, { type LuckyWheelHandle } from '../../ar2b/HorizonWheel'
 import { slotColor } from '../../lucky/wheelArt'
 import ImageField from '../ImageField'
 import LuckyModeOptions from './LuckyModeOptions'
 import {
-  FESTIVAL_CHOICES, autoColor, blankRow, fromAdmin, pickWeighted, previewWeights, problems, resolveFestival, sharePct,
-  slotSoldOut, toInput, totalPct, totalQty, type FestivalChoice, type PrizeRow,
+  autoColor, blankRow, fromAdmin, pickWeighted, previewWeights, problems, sharePct, slotSoldOut, toInput, totalPct,
+  totalQty, type PrizeRow,
 } from './prizeForm'
 
 const KINDS: LuckyPrizeKind[] = ['pro_days', 'custom', 'retry', 'none']
@@ -36,7 +35,6 @@ export default function LuckySettingsTab({ round, onSaved, onDirty }: {
   onDirty?: (dirty: boolean) => void
 }) {
   const { t } = useTranslation()
-  const siteFestival = useFestivalOptional()?.festival ?? null
   const [rows, setRows] = useState<PrizeRow[] | null>(null)
   const [mode, setMode] = useState<LuckyMode>(round.mode)
   // 抽奖记录数以详情接口为准（列表可能稍旧）/ the draw count from the detail call (the list may be a bit stale)
@@ -44,7 +42,6 @@ export default function LuckySettingsTab({ round, onSaved, onDirty }: {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
-  const [fest, setFest] = useState<FestivalChoice>('auto')
   const [testing, setTesting] = useState(false)
   const [testMsg, setTestMsg] = useState('')
   const wheel = useRef<LuckyWheelHandle>(null)
@@ -255,24 +252,13 @@ export default function LuckySettingsTab({ round, onSaved, onDirty }: {
           </div>
         </div>
         <div className="lka-preview-wheel">
-          <LuckyWheel ref={wheel} size="sm" prizes={preview} festival={resolveFestival(fest, siteFestival)}
+          <HorizonWheel ref={wheel} prizes={preview}
             hub={{
               label: t('admin.lucky.preview.spin'), sub: t('admin.lucky.preview.spinSub'),
               ariaLabel: t('admin.lucky.preview.spinAria'), busy: testing, disabled: rows.length < 2, onPress: () => void testSpin(),
             }} />
         </div>
         <p className="lka-test" role="status" aria-live="polite">{testMsg}</p>
-
-        <div className="lka-sect">
-          <p className="lka-sect-title">{t('admin.lucky.preview.festLabel')}</p>
-          <div className="adm-seg lka-scroll" role="radiogroup" aria-label={t('admin.lucky.preview.festLabel')}>
-            {FESTIVAL_CHOICES.map((c) => (
-              <button key={c} type="button" role="radio" aria-checked={fest === c} className={fest === c ? 'is-on' : ''}
-                onClick={() => setFest(c)}>{t(`admin.lucky.preview.fest.${c}`)}</button>
-            ))}
-          </div>
-          <p className="lka-note mt-2">{t('admin.lucky.preview.festHint')}</p>
-        </div>
 
         <div className="lka-sect">
           <p className="lka-sect-title">{t('admin.lucky.preview.share')}</p>

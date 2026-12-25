@@ -12,7 +12,7 @@ import PrizeTile from './PrizeTile'
 import GlassPop from '../pops/GlassPop'
 import Ic from '../dash2/Ic'
 import { slotColor } from '../lucky/wheelArt'
-import { cls } from './parts'
+import { cls } from './countdown'
 
 const clockOf = (iso: string) => {
   const d = parseTime(iso)

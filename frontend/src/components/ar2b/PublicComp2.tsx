@@ -27,10 +27,11 @@ import Logo from '../Logo'
 import Ic from '../dash2/Ic'
 import { GlobeIcon, usePop } from '../msc2/PubChrome'
 import RankCoin from '../badges/RankCoin'
-import { badgeOf } from '../competition/ScoreText'
+import { badgeOf } from '../competition/compBadge'
 import CompetitionDesc from '../competition/CompetitionDesc'
 import { statusTagKey } from '../competition/compClock'
-import { DAY_MS, cdAria, cls, fmtCompPct, pad2, scoreTone, splitMs, useSecond } from './parts'
+import { DAY_MS, cdAria, cls, pad2, splitMs, useSecond } from './countdown'
+import { fmtCompPct, scoreTone } from './parts'
 import { medalSvg } from '../ar2a/art'
 
 type Ping = () => void

@@ -35,6 +35,11 @@ import { classifyPublicError, shouldSendView, type PublicLoadError } from '../ut
 // history). Fetching, polling, events and the sign-up intent stay here.
 import { PubNotice as Notice, PubShell as PublicFrame, PubSkeleton, PubView } from '../components/ar2b/PublicComp2'
 
+// 后台「预览公开页」也画这一份，从本页的 chunk 里取：公开页自己不用为此多拆一个文件、多发一个请求。
+// The admin's page preview draws the same view, taken from this page's chunk so the public page itself
+// isn't split into an extra file (one more request).
+export { PubView }
+
 const POLL_MS = 60_000
 const refOrUndef = () => readRef() ?? undefined
 

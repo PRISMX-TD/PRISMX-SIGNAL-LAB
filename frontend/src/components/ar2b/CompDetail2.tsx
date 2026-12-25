@@ -28,7 +28,7 @@ import { competitionOpenAccountUrl } from '../../utils/openAccountLink'
 import CashflowRules from '../CashflowRules'
 import CompetitionDesc from '../competition/CompetitionDesc'
 import PrepChecklist from '../competition/PrepChecklist'
-import { badgeOf } from '../competition/ScoreText'
+import { badgeOf } from '../competition/compBadge'
 import { statusTagKey } from '../competition/compClock'
 import Ic from '../dash2/Ic'
 import GlassPop from '../pops/GlassPop'
@@ -38,7 +38,8 @@ import { compCard, compPublicLink } from '../share/cardData'
 import { usePollWhileVisible } from '../../utils/usePollWhileVisible'
 import { SkeletonPage } from '../Skeleton'
 import Switch from '../lq/LqSwitch'
-import { CdCells, DAY_MS, Podium, StatusRow, cdAria, cls, fmtCompPct, fmtGap, goalOf, mdRange, scoreTone, useSecond, type PodiumSeat } from './parts'
+import { CdCells, DAY_MS, cdAria, cls, useSecond } from './countdown'
+import { Podium, StatusRow, fmtCompPct, fmtGap, goalOf, mdRange, scoreTone, type PodiumSeat } from './parts'
 
 // 参赛账户选择弹窗（居中）。焦点进弹窗、Tab 在里面转、Esc 关、背景不滚——和旧弹窗一样。
 // Entry-account picker, centred. Focus moves in and is trapped, Esc closes, background scroll locks — as before.

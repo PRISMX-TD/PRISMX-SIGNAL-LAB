@@ -445,8 +445,42 @@
 }
 
 /* ── 预览 / preview ── */
+/* 转盘本身的样式在 styles/v2-lucky.css（用户页同一份），这里只给它预览用的尺寸：半径比手机上略小，
+   左右伸出卡片的部分裁掉，和手机上一样只看见上半圈。
+   The wheel's own rules live in styles/v2-lucky.css (same as the user page); this only sizes the preview:
+   a slightly smaller radius than on phones, with the overflow at the sides clipped as it is there. */
 .lka-preview-wheel {
-  padding: 8px 4px 4px;
+  --R: 200px;
+  --hr: calc(var(--R) * 0.25);
+  --hh: 0px;
+  --rf: 56px;
+  position: relative;
+  /* 抵掉卡片的内边距，裁切边正好落在卡片边上 / cancels the card's padding so the clip lands on the card's edge */
+  margin: 0 -20px;
+  overflow: hidden;
+}
+/* 投影和日出的光是给纯黑页面配的，在灰卡片上会被裁出一个方块 / made for the black page; on the grey card they'd be clipped into a box */
+.lka-preview-wheel .dsh-lz-w {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.9);
+}
+.lka-preview-wheel .dsh-lz-haze {
+  display: none;
+}
+.lka-preview-wheel .dsh-lz-stw {
+  margin-top: 6px;
+}
+.lka-preview-wheel .dsh-lz-st {
+  margin: 0;
+}
+.lka-preview-wheel .dsh-lz-hub {
+  padding-top: calc(var(--hr) * 0.3);
+}
+.lka-preview-wheel .dsh-lz-ht {
+  font-size: 15px;
+}
+.lka-preview-wheel .dsh-lz-hs {
+  margin-top: 2px;
+  font-size: 10.5px;
 }
 .lka-test {
   min-height: 20px;

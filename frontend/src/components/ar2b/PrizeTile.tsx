@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LuckyPrizeKind } from '../../api/luckyTypes'
 import PrizeArt from '../lucky/PrizeArt'
-import { cls } from './parts'
+import { cls } from './countdown'
 
 const GIFT = (
   <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

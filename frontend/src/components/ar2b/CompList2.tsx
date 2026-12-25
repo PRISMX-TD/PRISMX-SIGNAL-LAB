@@ -19,10 +19,11 @@ import { useNowTicker } from '../../utils/competitionTime'
 import { EMPTY } from '../../utils/format'
 import { countdownOf, statusTagKey } from '../competition/compClock'
 import { podSvg } from '../ar2a/art'
-import { badgeOf } from '../competition/ScoreText'
+import { badgeOf } from '../competition/compBadge'
 import Ic from '../dash2/Ic'
 import ProfileLink from '../ProfileLink'
-import { PhaseLine, Podium, StatusRow, cdAria, cls, fmtCompPct, goalOf, mdRange, pad2, scoreTone, splitMs, useSecond } from './parts'
+import { cdAria, cls, pad2, splitMs, useSecond } from './countdown'
+import { PhaseLine, Podium, StatusRow, fmtCompPct, goalOf, mdRange, scoreTone } from './parts'
 
 export const TrophyIc = () => (
   <svg className="dsh-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

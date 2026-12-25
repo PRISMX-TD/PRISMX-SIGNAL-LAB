@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LuckyPrizeAdmin } from '../../../api/luckyTypes'
 import { PALETTE } from '../../lucky/wheelArt'
-import { autoColor, blankRow, fromAdmin, pickWeighted, previewWeights, problems, resolveFestival, sharePct, slotSoldOut, toInput, totalPct, totalQty } from './prizeForm'
+import { autoColor, blankRow, fromAdmin, pickWeighted, previewWeights, problems, sharePct, slotSoldOut, toInput, totalPct, totalQty } from './prizeForm'
 
 const ok = (kind: Parameters<typeof blankRow>[0], p: Record<string, unknown> = {}) => ({ ...blankRow(kind), name: 'x', ...p })
 
@@ -149,11 +149,5 @@ describe('prizeForm · 预览 preview', () => {
     expect(slotSoldOut(ok('custom', { stock: '', stockUsed: 9 }), 'prob')).toBe(false)
     expect(slotSoldOut(ok('custom', { stock: '2', stockUsed: 1 }), 'prob')).toBe(false)
     expect(slotSoldOut(ok('custom', { stock: '2', stockUsed: 2 }), 'qty')).toBe(false)
-  })
-  it('resolves the festival preview choice', () => {
-    expect(resolveFestival('auto', 'halloween')).toBe('halloween')
-    expect(resolveFestival('auto', null)).toBeNull()
-    expect(resolveFestival('none', 'halloween')).toBeNull()
-    expect(resolveFestival('spring', null)).toBe('spring')
   })
 })

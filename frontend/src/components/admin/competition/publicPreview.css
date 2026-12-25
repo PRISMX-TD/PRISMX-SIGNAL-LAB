@@ -1,0 +1,17 @@
+/* 后台「预览公开页」里那张缩小的整页。页面自己的样式在 styles/v2-public-comp.css，这里只管外框和预览里不该有的东西。
+   The scaled-down page inside the admin's public-page preview. The page's own rules live in
+   styles/v2-public-comp.css; this only frames it and drops what makes no sense in a preview. */
+.adm-pc-thumb {
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.adm-pc-thumb > .dsh-pc {
+  min-height: 0;
+}
+/* 手机上那条贴底的报名条是贴着窗口的，会盖住弹窗 / the phone's sticky sign-up bar pins to the window and would cover the dialog */
+.adm-pc-thumb .dsh-pc-fx {
+  display: none;
+}

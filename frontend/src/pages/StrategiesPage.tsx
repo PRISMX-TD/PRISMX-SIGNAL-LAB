@@ -297,7 +297,7 @@ export default function StrategiesPage() {
   useBackToClose(deleteTarget != null, () => setDeleteTarget(null))
   useBackToClose(orderTarget != null, () => setOrderTarget(null))
   // 下单弹窗关闭后多留 240ms 播退场。/ The order sheet stays 240ms after closing for its exit.
-  // 按信号 id 加 key 的理由见 DashboardPage 同一处。/ Keyed by signal id: see the same spot in DashboardPage.
+  // key 带打开次数的理由见 signals/useSignalTrade。/ Why the key carries the open count: see signals/useSignalTrade.
   const orderPresence = usePresence(orderTarget, SHEET_EXIT_MS)
   useBackToClose(confirmClearSignals, () => setConfirmClearSignals(false))
 

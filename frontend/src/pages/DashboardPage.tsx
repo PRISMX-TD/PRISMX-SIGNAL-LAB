@@ -9,9 +9,9 @@
 //
 // Dashboard (2.0). One focus symbol drives the chart, confluence, signal and win-rate tiles.
 // The order flow is unchanged from the previous dashboard.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useLive } from '../store/live'
 import { useAuth } from '../store/auth'
 import { useSentiment } from '../api/useSentiment'
@@ -23,9 +23,8 @@ import CompetitionMarquee from '../components/CompetitionMarquee'
 import LuckyTicketsCard from '../components/lucky/LuckyTicketsCard'
 import { SkeletonPage } from '../components/Skeleton'
 import { useHeroSymbols } from '../components/signals/SymbolTabs'
-import Toast from '../components/Toast'
-import SlideOrderModal from '../components/SlideOrderModal'
-import { useBucketedNow, useFocusEntries, useOrderPlacement } from '../components/signals/hooks'
+import { useBucketedNow, useFocusEntries } from '../components/signals/hooks'
+import { useSignalTrade } from '../components/signals/useSignalTrade'
 import { strategySignalToDisplay, type DisplaySignal } from '../components/signals/SignalView'
 import { useDayRefs } from '../components/charts/useDayChange'
 import { useTechSummaries } from '../components/charts/tech/useTech'
@@ -38,8 +37,6 @@ import Dock from '../components/dash2/Dock'
 import { useSearchTarget } from '../lib/searchBus'
 import { parseTime } from '../api/utils'
 import { hourRateOf, useClosedSummary, useCurrentAccount, useFocusSeries, useSparks, type RangeKey } from '../components/dash2/data'
-import { useBackToClose } from '../utils/useBackToClose'
-import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
 import { useDelayedFlag } from '../utils/useDelayedFlag'
 import { usePrefs } from '../store/prefs'
 
@@ -47,7 +44,6 @@ const TECH_TF = ['60'] as const
 
 export default function DashboardPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const { user } = useAuth()
   const { signals, strategySignals, accounts, loaded, trends, activeSymbols } = useLive()
   const showSkel = useDelayedFlag(!loaded)
@@ -145,29 +141,8 @@ export default function DashboardPage() {
   const { acct, login, choose } = useCurrentAccount(accounts)
   const closed = useClosedSummary(acct ? login : null)
 
-  /* 下单（和原来一样）/ ordering, unchanged */
-  const { toast, placeOrder, placeStrategyOrder } = useOrderPlacement()
-  const [activeSignal, setActiveSignal] = useState<DisplaySignal | null>(null)
-  const placedRef = useRef(false)
-  useBackToClose(activeSignal != null, () => { placedRef.current = false; setActiveSignal(null) })
-  const orderPresence = usePresence(activeSignal, SHEET_EXIT_MS)
-  const openTrade = useCallback((s: DisplaySignal) => { placedRef.current = false; setActiveSignal(s) }, [])
-  const closeTrade = () => {
-    setActiveSignal(null)
-    const placed = placedRef.current
-    placedRef.current = false
-    if (placed) navigate('/orders', { state: { tab: 'positions' } })
-  }
-  const handleConfirm = async (volume: number, mt5Login: string | null, stopLoss: number | null, takeProfit: number | null, clientOrderId: string, reverse = false) => {
-    if (!activeSignal) throw new Error(String(t('common.error')))
-    const sig = activeSignal
-    if (sig.strategySignal) {
-      await placeStrategyOrder(sig.symbol, reverse ? (sig.side === 'BUY' ? 'SELL' : 'BUY') : sig.side, volume, mt5Login, stopLoss, takeProfit, clientOrderId)
-    } else {
-      await placeOrder(sig, volume, mt5Login, stopLoss, takeProfit, clientOrderId, reverse)
-    }
-    placedRef.current = true
-  }
+  /* 下单（和信号页共用）/ ordering, shared with the signals page */
+  const { openTrade, orderLayer } = useSignalTrade()
   const onFocus = useCallback((s: string) => setPicked(s), [setPicked])
   // 外壳上的「搜索品种」选了一个品种：设成焦点（样稿 D.setFocus）/ the shell's symbol search sets the focus
   useSearchTarget(onFocus, focus)
@@ -220,8 +195,7 @@ export default function DashboardPage() {
       )}
       {/* 底部信号条（样稿 .dock）/ the bottom signal dock */}
       {loaded && focus && <Dock symbol={focus} signal={signal} urgent={urgentSig} onTrade={openTrade} onFocus={onFocus} />}
-      {orderPresence.shown && <SlideOrderModal key={`${orderPresence.shown.id}:${orderPresence.openSeq}`} signal={orderPresence.shown} accounts={accounts} onCancel={closeTrade} onConfirm={handleConfirm} closing={orderPresence.closing} />}
-      {toast && <Toast key={toast.id} toast={toast} />}
+      {orderLayer}
     </div>
   )
 }

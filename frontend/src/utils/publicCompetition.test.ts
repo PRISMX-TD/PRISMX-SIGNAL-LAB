@@ -56,7 +56,7 @@ describe('publicLadderRows', () => {
   const label = (n: number) => `${n} closed`
   it('anonymous rows show the anon label and never a badge', () => {
     const [a, b] = publicLadderRows([row({ displayName: null }), row({ rank: 2, displayName: '   ' })], 'Anon', label)
-    expect(a).toMatchObject({ name: 'Anon', badgeId: null, badgeTier: 0, sub: '7 closed', isSelf: false })
+    expect(a).toMatchObject({ name: 'Anon', badgeId: null, badgeTier: 0, sub: '7 closed' })
     expect(b.name).toBe('Anon')
   })
   it('named rows keep name, badge, score and unique keys', () => {

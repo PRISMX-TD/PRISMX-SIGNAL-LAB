@@ -1,9 +1,8 @@
-// 公开比赛页的纯逻辑（设计 §4）：CTA 状态机、错误分类、载荷→名次梯视图、每会话一次的浏览打点。
+// 公开比赛页的纯逻辑（设计 §4）：CTA 状态机、错误分类、载荷→榜单行、每会话一次的浏览打点。
 // Pure logic for the public competition page: CTA state machine, error classification,
-// payload → ladder view mapping, once-per-session view ping.
+// payload → board rows, once-per-session view ping.
 import { PublicHttpError } from '../api/publicCompetition'
 import type { PublicCompetition, PublicCompetitionRow } from '../api/types'
-import type { LadderRowView } from '../components/competition/Ladder'
 import { regState } from './competitionTime'
 import { readStorage, writeStorage } from './safeStorage'
 
@@ -41,6 +40,17 @@ export function classifyPublicError(err: unknown): PublicLoadError {
   return err instanceof PublicHttpError && err.status === 404 ? 'notFound' : 'retry'
 }
 
+export interface PublicBoardRow {
+  key: string
+  rank: number
+  name: string
+  // 名字下面的灰字：平仓笔数 / the grey line under the name: closed-trade count
+  sub: string
+  score: number
+  badgeId: string | null
+  badgeTier: number
+}
+
 // 公开榜：没有昵称（后端按 public_name / name_hidden / 退榜规则置 null）→「匿名选手」，
 // 徽章也一并不显示（后端已置空，这里再兜一次）。名字是纯文本，不链到 /u/:id。
 // Public board: a null name (the backend nulls it per public_name / name_hidden / opt-out)
@@ -50,7 +60,7 @@ export function publicLadderRows(
   rows: PublicCompetitionRow[],
   anonLabel: string,
   sampleLabel: (n: number) => string,
-): LadderRowView[] {
+): PublicBoardRow[] {
   return rows.map((r, i) => {
     const name = r.displayName && r.displayName.trim() ? r.displayName : null
     return {
@@ -59,7 +69,6 @@ export function publicLadderRows(
       name: name ?? anonLabel,
       sub: sampleLabel(r.sample),
       score: r.score,
-      isSelf: false,
       badgeId: name ? r.equippedBadge : null,
       badgeTier: name ? r.equippedBadgeTier : 0,
     }

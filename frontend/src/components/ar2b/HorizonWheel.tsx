@@ -2,26 +2,25 @@
 // 转盘圆心压在地平线上，只露出上半圈，像太阳刚升起来；地平线下面一道很淡的倒影。
 // 盘面照腕表做：外圈彩色表圈（每格后台给的颜色）刻着细刻度和 01–08 编号，里面每格往圆心慢慢暗下去；
 // 指针是一枚银色小表扣，停下时扣上的小宝石变成中的那一格的颜色；中间的玻璃圆顶就是抽奖键。
-// 转动的算法、音效、震动和旧转盘（components/lucky/LuckyWheel）完全一样：同一套 targetRotation / playSpin。
+// 用户抽奖页和后台「奖品设置」的预览共用这一个。结果由后端（预览时由本地）决定，这里只负责转到指定格并停准。
 //
 // The 2.0 "horizon" wheel: centred on the horizon so only the top half shows, with a faint reflection
 // below; a watch-bezel band with ticks and slot numbers; a silver pointer whose jewel takes the landed
-// slot's colour; the glass dome at the centre is the spin button. Spin maths, sound and haptics are the
-// same as the old LuckyWheel (targetRotation / playSpin).
+// slot's colour; the glass dome at the centre is the spin button. Shared by the user page and the admin
+// prize-settings preview. The result comes from the backend (locally in the preview); this only lands on it.
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LuckyPrizePublic } from '../../api/luckyTypes'
 import { indexAtRotation, slotSpan, targetRotation } from '../../utils/luckyWheel'
-import type { LuckyWheelHandle, WheelHub } from '../lucky/LuckyWheel'
 import { isCalm } from '../../utils/calm'
 import { playTick } from '../lucky/luckySound'
 import { playSpin } from '../lucky/spinMotion'
 import { KIND_GLYPH, STROKE_GLYPH, labelInk, slotColor, splitLabel, textEm } from '../lucky/wheelArt'
-import { cls } from './parts'
+import { cls } from './countdown'
 
 const BAND = 88.6
-// 角度从正上方起、顺时针：第 i 格占 i·span 到 (i+1)·span（和旧转盘同一个约定）
-// Angles start at 12 o'clock, clockwise: slot i spans i·span to (i+1)·span (same as the old wheel).
+// 角度从正上方起、顺时针：第 i 格占 i·span 到 (i+1)·span
+// Angles start at 12 o'clock, clockwise: slot i spans i·span to (i+1)·span.
 const pt = (r: number, d: number) => {
   const a = (d * Math.PI) / 180
   return `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`
@@ -142,6 +141,31 @@ function Face({ prizes, id, hit, kinds }: { prizes: LuckyPrizePublic[]; id: stri
   )
 }
 
+export interface LuckyWheelHandle {
+  /**
+   * 转到第 index 格并停下；播完（或减弱动效时立刻）resolve。count 是这次要按几格算：刚拉了新奖品列表、
+   * 转盘还没按新格数重画时必须传（否则按旧格数算角度，会停错格）；不传就用当前画着的格数。
+   * Spin to slot `index`; resolves when it stops. `count` is the slot count to aim with: pass it right
+   * after fetching a fresh prize list, before the wheel has re-rendered (aiming with the old count lands
+   * on the wrong slot); omitted, the currently drawn count is used.
+   */
+  spinTo: (index: number, count?: number) => Promise<void>
+  /** 中的那一格闪一阵 / Flash the landed slot for a moment. */
+  celebrate: () => void
+}
+
+export interface WheelHub {
+  label: string
+  sub?: string
+  ariaLabel?: string
+  disabled?: boolean
+  // 转动中：不可点，但保持品牌紫，不像「坏了」那样变灰 / mid-spin: not clickable, but stays violet instead of greying out
+  busy?: boolean
+  // 有券可抽、正在等用户：按钮轻轻「呼吸」一下 / waiting for a tap with tickets in hand: the hub breathes
+  invite?: boolean
+  onPress?: () => void
+}
+
 type Phase = 'idle' | 'spinning' | 'win'
 
 // 外层（期名、倒计时、鼓励的话）由页面放进 header / dock 两个口子里。
@@ -189,7 +213,7 @@ const HorizonWheel = forwardRef<LuckyWheelHandle, {
   // 换了一期（格子变了）就把上一次停下的高亮清掉 / a different slot list clears the last highlight
   useEffect(() => { setHit(null) }, [prizes.map((p) => p.id).join()])
 
-  // 每过一格：指针抖一下、嘀一声、轻轻震一下（和旧转盘一样）/ per slot: pointer flick, tick, light buzz
+  // 每过一格：指针抖一下、嘀一声、轻轻震一下/ per slot: pointer flick, tick, light buzz
   const kick = () => {
     const el = pin.current
     if (el && typeof el.animate === 'function') {

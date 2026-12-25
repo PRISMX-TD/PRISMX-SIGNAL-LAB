@@ -10,7 +10,6 @@
 //   prob: every slot needs 0–100% with at most two decimals, summing to 100%; the stock cap is optional.
 //   Both: 2–12 slots, names, PRO days 1–3650, a claim mode for custom prizes, stock >= already given.
 import type { LuckyClaimMode, LuckyMode, LuckyPrizeAdmin, LuckyPrizeInput, LuckyPrizeKind } from '../../../api/luckyTypes'
-import type { FestivalKey } from '../../../festival/calendar'
 import { PALETTE } from '../../lucky/wheelArt'
 
 export interface PrizeRow {
@@ -47,8 +46,8 @@ export const totalPct = (rows: PrizeRow[]) => rows.reduce((a, r) => a + bp(r.pro
 /** 按份量模式的总份数（不合法的格按 0 算）/ Total stock in qty mode (invalid cells count as 0). */
 export const totalQty = (rows: PrizeRow[]) => rows.reduce((a, r) => a + (isInt(r.stock, 0) ? Number(r.stock) : 0), 0)
 
-// 格子没存颜色时转盘按序号取 LuckyWheel 的 PALETTE；这里直接引用同一份，不再各抄一遍。
-// A slot with no saved colour is painted with LuckyWheel's PALETTE entry by index; import the same
+// 格子没存颜色时转盘按序号取 wheelArt 的 PALETTE；这里直接引用同一份，不再各抄一遍。
+// A slot with no saved colour is painted with wheelArt's PALETTE entry by index; import the same
 // array rather than keeping a second copy.
 export const autoColor = (i: number) => PALETTE[i % PALETTE.length]
 
@@ -130,13 +129,6 @@ export function pickWeighted(weights: number[], rand: number): number {
   for (let i = weights.length - 1; i >= 0; i--) if (weights[i] > 0) return i
   return -1
 }
-
-export type FestivalChoice = 'auto' | 'none' | FestivalKey
-export const FESTIVAL_CHOICES: FestivalChoice[] = ['auto', 'none', 'spring', 'midautumn', 'halloween', 'christmas', 'newyear']
-
-/** 预览用哪个节日皮肤：「自动」跟着站点当前的节日 / Which festival skin the preview uses; auto follows the site. */
-export const resolveFestival = (choice: FestivalChoice, site: FestivalKey | null): FestivalKey | null =>
-  choice === 'auto' ? site : choice === 'none' ? null : choice
 
 /** 按概率模式里份数已经发完的格（试转抽到它时提示「用户抽到算未中奖」）/ A prob-mode slot whose cap is used up. */
 export const slotSoldOut = (r: PrizeRow, mode: LuckyMode) =>

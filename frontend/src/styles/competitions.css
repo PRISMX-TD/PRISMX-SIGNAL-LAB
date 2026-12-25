@@ -10,12 +10,11 @@
 /* ── 转播台 / broadcast ──
    把比赛当成一场正在直播的赛事。列表：赛名 76px 的头版 + 角标倒计时 + 前三名
    跑马灯；即将开始与荣誉墙是"栏目 + 发丝线行"。详情：左 380px 字幕条（赛名、大钟、
-   你的名次、事实、报名），右边名次梯——54px 描边名次、只有冠军填金。
+   你的名次、事实、报名）。
    紫只给"你"，金只给第一名与奖品，分数按正负绿红。
    Treat the competition as a live broadcast. List: a 76px front page with a countdown
    bug and a top-three ticker; upcoming and the hall of champions as "column + hairline
-   rows". Detail: a 380px caption rail on the left, the ladder on the right with 54px
-   outlined ranks and only the champion filled gold. Violet only for "you", gold only
+   rows". Detail: a 380px caption rail on the left. Violet only for "you", gold only
    for #1 and the prize, scores green/red by sign. */
 
 /* 头版 / front page */
@@ -57,36 +56,6 @@
 @media (prefers-reduced-motion: reduce) {
   .cmp-btn:active { transform: none; }
 }
-.cmp-ladder { margin: 0; padding: 0; list-style: none; }
-.cmp-ladder li {
-  position: relative; display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px 150px; align-items: center; gap: 18px;
-  padding: 16px 0; border-bottom: 1px solid var(--line);
-}
-.cmp-ladder li:first-child { border-top: 1px solid var(--line); }
-.cmp-ladder li.is-self { margin: 0 -14px; padding-left: 14px; padding-right: 14px; background: linear-gradient(90deg, rgb(var(--purple-vivid-rgb) / 0.14), transparent 60%); }
-.cmp-ladder-rank {
-  font-family: var(--font-display, 'Archivo'), sans-serif; font-size: 54px; font-weight: 500; line-height: 1; letter-spacing: -0.05em;
-  color: transparent; -webkit-text-stroke: 1px rgba(255, 255, 255, 0.28);
-}
-.cmp-ladder li:first-child .cmp-ladder-rank { color: #c9a24a; -webkit-text-stroke: 0; }
-.cmp-ladder-who { min-width: 0; }
-.cmp-ladder-who b { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 500; color: var(--text-strong); }
-.cmp-ladder-who > span { display: block; margin-top: 2px; font-size: 12px; color: var(--text-3); }
-.cmp-ladder-bar { display: block; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--up), rgb(var(--up-rgb) / 0.15)); }
-.cmp-ladder-bar.is-neg { background: linear-gradient(90deg, var(--down), rgba(240, 78, 90, 0.15)); }
-.cmp-ladder-score { text-align: right; font-family: var(--font-display, 'Archivo'), sans-serif; font-size: 26px; font-weight: 500; letter-spacing: -0.02em; }
-.cmp-empty { display: grid; place-items: center; padding: 44px 20px; border: 1px dashed rgba(255, 255, 255, 0.10); border-radius: var(--r-panel); }
-.cmp-empty p { margin: 0; font-size: 13px; color: #a1a1aa; }
-
-@media (max-width: 767px) {
-  .cmp-ladder li { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; padding: 14px 0; }
-  .cmp-ladder li.is-self { margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
-  .cmp-ladder-rank { font-size: 40px; }
-  .cmp-ladder-bar { grid-column: 2 / -1; grid-row: 2; }
-  .cmp-ladder-score { font-size: 20px; }
-}
-
-
 .seg-tabs {
   display: flex;
   gap: 4px;

@@ -3,11 +3,11 @@
    ───────────────────────────────────────────────────────────────────────────
    舞台卡（转盘）+ 侧栏三块。卡片、按钮、输入框沿用全站的 .card / .btn-* / .input；
    这里只补这一页自己的东西：倒计时格、券叠、票根、揭晓卡、彩纸。转盘本身的样式在
-   lucky.css（后台预览也用）。由 pages/LuckyPage.tsx 引入，跟着页面 chunk 按需加载。
+   styles/v2-lucky.css（后台预览也用）。由 pages/LuckyPage.tsx 引入，跟着页面 chunk 按需加载。
    The stage card (wheel) plus three side panels. Cards, buttons and inputs reuse
    the site's .card / .btn-* / .input; this adds only what is specific to the
    page: countdown cells, the ticket stack, ticket stubs, the reveal and confetti.
-   The wheel's own styles are in lucky.css (the admin preview uses them too).
+   The wheel's own styles are in styles/v2-lucky.css (the admin preview uses them too).
    Imported by pages/LuckyPage.tsx, so it ships in that page's chunk.
 
    兼容下限 Chrome 70：不用 inset 简写、不用 aspect-ratio、不用 :has()；渐变色标只写单个位置

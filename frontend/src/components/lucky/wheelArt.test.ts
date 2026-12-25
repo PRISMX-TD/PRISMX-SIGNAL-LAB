@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INK_DARK, INK_LIGHT, PALETTE, bulbCount, fitLabel, labelInk, labelMetrics, luminance, slicePath, slotColor, splitLabel } from './wheelArt'
+import { INK_DARK, INK_LIGHT, PALETTE, labelInk, luminance, slicePath, slotColor, splitLabel } from './wheelArt'
 
 const contrast = (a: string, b: string) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
@@ -55,51 +55,8 @@ describe('splitLabel', () => {
   })
 })
 
-describe('fitLabel', () => {
-  it('keeps a mixed CJK / Latin name whole at the standard size', () => {
-    expect(fitLabel('7 天 PRO 会员', 8)).toEqual({ lines: ['7 天', 'PRO 会员'], size: 9 })
-  })
-
-  it('steps the font down before it truncates', () => {
-    expect(fitLabel('一二三四五六七八九十', 8)).toEqual({ lines: ['一二三四五', '六七八九十'], size: 8 })
-  })
-
-  it('truncates at the smallest size when nothing fits', () => {
-    const { lines, size } = fitLabel('一二三四五六七八九十一二三四五六七八九十', 8)
-    expect(size).toBe(7)
-    expect(lines[1].endsWith('…')).toBe(true)
-  })
-})
-
 describe('slicePath', () => {
   it('starts slot 0 at the top and sweeps clockwise', () => {
     expect(slicePath(0, 4, 100)).toBe('M0 0 L0.000 -100.000 A100 100 0 0 1 100.000 0.000 Z')
-  })
-})
-
-describe('labelMetrics', () => {
-  it('stays within 3 to 9 ems and never grows as slots are added', () => {
-    let prev = Infinity
-    for (let n = 2; n <= 16; n++) {
-      const { maxEm, size } = labelMetrics(n)
-      expect(maxEm).toBeGreaterThanOrEqual(3)
-      expect(maxEm).toBeLessThanOrEqual(9)
-      expect(maxEm).toBeLessThanOrEqual(prev)
-      expect(size).toBeGreaterThanOrEqual(8)
-      prev = maxEm
-    }
-  })
-})
-
-describe('bulbCount', () => {
-  it('is at least 16 and a multiple of the slot count', () => {
-    for (let n = 2; n <= 16; n++) {
-      const b = bulbCount(n)
-      expect(b).toBeGreaterThanOrEqual(16)
-      expect(b % n).toBe(0)
-    }
-    expect(bulbCount(3)).toBe(18)
-    expect(bulbCount(8)).toBe(16)
-    expect(bulbCount(12)).toBe(24)
   })
 })
