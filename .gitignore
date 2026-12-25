@@ -37,11 +37,18 @@ htmlcov/
 *.db
 *.sqlite
 *.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
 
 # ===== 环境变量与密钥 / secrets =====
 .env
 .env.*
 !.env.example
+# 前面带名字的也算，例如照 ops/servers.env.example 填好的 ops/servers.env
+# Named env files too, e.g. ops/servers.env filled in from its .example
+*.env
+watchdog.ini
 *.pem
 *.key
 *.p12
@@ -176,6 +183,10 @@ $RECYCLE.BIN/
 # ===== AI 工具辅助文件（不纳入仓库）=====
 **/.claude/
 .superpowers/
+.hermes/
+.codex/
+.cursor/
+.gemini/
 
 # ===== 运行时产生目录（不纳入仓库）=====
 # Runtime directories, never committed
