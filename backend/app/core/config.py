@@ -703,12 +703,6 @@ class Settings(BaseSettings):
     # Refuse orders outside the symbol's MT5 trade sessions (weekends: crypto only).
     # Off = emergency bypass; closed-market orders then reach the broker unchecked.
     MARKET_HOURS_GATE: bool = True
-    # 报价连续多少秒没变就按休市处理：标「休市」，并停收开仓和新挂单（平仓照常）。券商的 MT5 假日表
-    # 没填节假日，只能靠它认。900 = 开市时 22 个品种 17 天里几乎没有停过 10 分钟的。0 = 关掉。
-    # Seconds without a price move before a symbol counts as closed: labelled closed, new positions and
-    # pending orders refused, closes still allowed. The broker's holiday table is empty, so this is the
-    # only holiday test. In-session gaps over 10 minutes are almost unknown. 0 = off.
-    QUOTE_STALL_SEC: int = 900
     # 按账户净值粗估的手数上限：每手所需净值（账户币种）。净值/该值 = 允许的最大手数。
     # Rough equity-based lot cap: required equity per lot (account currency).
     EQUITY_PER_LOT: float = 200.0

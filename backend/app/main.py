@@ -28,6 +28,7 @@ from app.routers.cs_diag import require_cs_diag
 from app.routers.bridge import offline_monitor_loop
 from app.routers.gateway import gateway_positions_loop
 from app.routers.orders import stale_order_monitor_loop
+from app.services import market_hours
 from app.services.candle_store import candle_retention_sweep_loop
 from app.services.strategy import eval_queue
 from app.services.ip_log import ip_retention_sweep_loop
@@ -266,6 +267,8 @@ async def lifespan(app: FastAPI):
         "econ_calendar": econ_calendar_loop,
         # 交易报告月底存档（10 分钟看一眼，每月 1 号存上个月）/ trading-report month-end archive
         "persona": persona_loop,
+        # 全站报价的「休市」标记：每分钟按券商时段与假日表刷新 / closed labels from the broker's schedule
+        "market_labels": market_hours.closed_labels_loop,
         # 每日亏损提醒（60 秒，只看开着提醒的人）/ self-set daily loss alerts
         "persona_alerts": loss_alert_loop,
         # 经济数据面：取免费数据 + 每 15 分钟 / 公布值一到就重算（2026-12-10）/ economic-data panel

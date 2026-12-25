@@ -20,7 +20,6 @@ import time
 
 from starlette.concurrency import run_in_threadpool
 
-from app.core.config import settings
 from app.services import shared_state
 
 # ---- 进程内 / in-process ----
@@ -28,8 +27,9 @@ from app.services import shared_state
 _quotes: dict[str, dict] = {}
 # symbol -> 最近一次被 EA 写入的 epoch 秒 / epoch seconds of the last EA write
 _updated_at: dict[str, float] = {}
-# symbol -> 价格最近一次真的变动的 epoch 秒 / epoch seconds of the last real price move
-_moved_at: dict[str, float] = {}
+
+# symbol -> (券商时段说休市, 写入的 epoch 秒) / (the broker says closed, epoch seconds written)
+_session_closed: dict[str, tuple[bool, float]] = {}
 
 logger = logging.getLogger("prismx.quotes_store")
 
@@ -39,12 +39,17 @@ logger = logging.getLogger("prismx.quotes_store")
 _last_good: dict[str, list] = {"all": [], "active": []}
 
 # ---- Redis 键 / keys ----
-# hash：品种 -> 报价 JSON；hash：品种 -> 更新时刻；hash：品种 -> 价格最近变动时刻；list：品种首次出现的顺序（对齐 EA
+# hash：品种 -> 报价 JSON；hash：品种 -> 更新时刻；list：品种首次出现的顺序（对齐 EA
 # 的 InpSymbols 顺序，见 get_active_symbols）。
 _KEY_QUOTES = "quotes"
 _KEY_TS = "quotes:ts"
-_KEY_MOVED = "quotes:moved"
 _KEY_ORDER = "quotes:order"
+# hash：品种 -> 券商时段是否休市（"1" / "0"），由 market_hours.closed_labels_loop 每分钟写。
+# hash: symbol -> whether the broker's schedule says closed; written every minute.
+_KEY_CLOSED = "quotes:closed"
+# 没人续写就作废：循环停了或网关长时间不通，标记退回 EA 报的，不会卡在「休市」。
+# Expires unless rewritten, so a dead loop or a long gateway outage cannot leave symbols stuck on closed.
+SESSION_CLOSED_TTL = 180
 
 
 def _changed(old: dict | None, q: dict) -> bool:
@@ -60,24 +65,30 @@ def _changed(old: dict | None, q: dict) -> bool:
     )
 
 
-def _price_moved(old: dict | None, q: dict) -> bool:
-    return old is None or old.get("bid") != q.get("bid") or old.get("ask") != q.get("ask")
+def _label(q: dict, session_closed: bool) -> dict:
+    return {**q, "closed": True} if session_closed and not q.get("closed") else q
 
 
-def _too_long(moved_at: float | None, now: float) -> bool:
-    limit = settings.QUOTE_STALL_SEC
-    return limit > 0 and moved_at is not None and now - moved_at >= limit
+def set_session_closed(labels: dict[str, bool]) -> None:
+    """写入券商时段判定的「休市」；下一次 EA 推送就会带上并广播。**配了 Redis 时是阻塞调用**。
+    Store the broker-schedule closed flags; the EA's next push carries and broadcasts them. Blocking with Redis."""
+    if not labels:
+        return
+    if shared_state.enabled():
+        key = shared_state._k(_KEY_CLOSED)
+        pipe = shared_state._redis().pipeline()
+        pipe.hset(key, mapping={s: "1" if c else "0" for s, c in labels.items()})
+        pipe.expire(key, SESSION_CLOSED_TTL)
+        pipe.execute()
+        return
+    now = time.time()
+    _session_closed.update({s: (c, now) for s, c in labels.items()})
 
 
-def _with_stall(q: dict, moved_at: float, now: float) -> dict:
-    """价格停太久就把 closed 置真。EA 只在券商把买卖价清零时才报 closed，本券商休市时价格停住
-    但不清零，圣诞那天 22 个品种全显示开市（2026-12-25）。这里按真实时间量，不看券商时钟。
-    Force closed once the price has sat still too long. The EA reports closed only when the broker
-    zeroes bid/ask; this broker freezes them instead, so everything read as open on Christmas Day.
-    Measured on our own clock, not the broker's."""
-    if _too_long(moved_at, now) and not q.get("closed"):
-        return {**q, "closed": True}
-    return q
+async def set_session_closed_async(labels: dict[str, bool]) -> None:
+    if not shared_state.enabled():
+        return set_session_closed(labels)
+    await run_in_threadpool(set_session_closed, labels)
 
 
 def update(quotes: list[dict]) -> list[dict]:
@@ -93,11 +104,9 @@ def update(quotes: list[dict]) -> list[dict]:
         sym = q.get("symbol")
         if not sym:
             continue
-        old = _quotes.get(sym)
-        if _price_moved(old, q) or sym not in _moved_at:
-            _moved_at[sym] = now
-        q = _with_stall(q, _moved_at[sym], now)
-        if _changed(old, q):
+        closed, at = _session_closed.get(sym, (False, 0.0))
+        q = _label(q, closed and now - at < SESSION_CLOSED_TTL)
+        if _changed(_quotes.get(sym), q):
             _quotes[sym] = q
             changed.append(q)
         _updated_at[sym] = now
@@ -125,14 +134,11 @@ def _update_redis(quotes: list[dict], now: float) -> list[dict]:
     """
     r = shared_state._redis()
     kq, kt, ko = shared_state._k(_KEY_QUOTES), shared_state._k(_KEY_TS), shared_state._k(_KEY_ORDER)
-    km = shared_state._k(_KEY_MOVED)
     # 两条读合成一次往返 / two reads in one round-trip
     pipe = r.pipeline()
     pipe.hgetall(kq)
-    pipe.hgetall(km)
-    stored, moved = pipe.execute()
-    stored, moved = stored or {}, moved or {}
-    moved_map: dict[str, str] = {}
+    pipe.hgetall(shared_state._k(_KEY_CLOSED))
+    stored, session_closed = (x or {} for x in pipe.execute())
     changed: list[dict] = []
     new_syms: list[str] = []
     changed_map: dict[str, str] = {}
@@ -152,14 +158,7 @@ def _update_redis(quotes: list[dict], now: float) -> list[dict]:
             old = json.loads(changed_map[sym])
         elif raw is None and sym not in new_syms:
             new_syms.append(sym)
-        try:
-            moved_at = float(moved_map.get(sym) or moved.get(sym) or 0.0)
-        except (ValueError, TypeError):
-            moved_at = 0.0
-        if _price_moved(old, q) or moved_at <= 0:
-            moved_at = now
-            moved_map[sym] = str(now)
-        q = _with_stall(q, moved_at, now)
+        q = _label(q, session_closed.get(sym) == "1")
         if _changed(old, q):
             changed_map[sym] = json.dumps(q, default=str)
             changed.append(q)
@@ -171,8 +170,6 @@ def _update_redis(quotes: list[dict], now: float) -> list[dict]:
         pipe.rpush(ko, *new_syms)
     if changed_map:
         pipe.hset(kq, mapping=changed_map)
-    if moved_map:
-        pipe.hset(km, mapping=moved_map)
     pipe.hset(kt, mapping=ts_map)
     pipe.execute()
     return changed
@@ -269,44 +266,6 @@ def get_digits(symbol: str) -> int | None:
 # tolerates a few missed/delayed pushes while still catching an InpSymbols
 # add/remove on the EA side within half a minute.
 ACTIVE_WINDOW_SECONDS = 30
-
-
-def is_stalled(symbol: str) -> bool:
-    """这个品种的价格是不是停了太久（>= QUOTE_STALL_SEC）——节假日休市的判据，券商的假日表没填时
-    只有它看得出来。行情 EA 没在推（断了、没配这个品种）时判不了，返回 False，不拦下单。
-    **配了 Redis 时是阻塞调用**，协程里用 is_stalled_async。
-    Whether this symbol's price has sat still for QUOTE_STALL_SEC or more: the holiday test, the only
-    one that works when the broker's holiday table is empty. With no live feed for the symbol it cannot
-    tell and answers False (never blocks). Blocking with Redis on; coroutines use is_stalled_async."""
-    if settings.QUOTE_STALL_SEC <= 0:
-        return False
-    now = time.time()
-    name = symbol.strip().upper()
-    # 报价表用不带券商后缀的名字 / the quote table uses names without the broker suffix
-    for sym in dict.fromkeys((name, name.split(".")[0])):
-        if shared_state.enabled():
-            pipe = shared_state._redis().pipeline()
-            pipe.hget(shared_state._k(_KEY_TS), sym)
-            pipe.hget(shared_state._k(_KEY_MOVED), sym)
-            ts, moved = pipe.execute()
-        else:
-            ts, moved = _updated_at.get(sym), _moved_at.get(sym)
-        if ts is None or moved is None:
-            continue
-        return now - float(ts) <= ACTIVE_WINDOW_SECONDS and _too_long(float(moved), now)
-    return False
-
-
-async def is_stalled_async(symbol: str) -> bool:
-    """同 is_stalled，协程里用；读不到就当没停，不能因为 Redis 抖一下就不让下单。
-    Same as is_stalled, for coroutines; a failed read counts as not stalled, never as a block."""
-    try:
-        if not shared_state.enabled():
-            return is_stalled(symbol)
-        return await run_in_threadpool(is_stalled, symbol)
-    except Exception as e:  # noqa: BLE001
-        logger.warning("报价停滞判定失败，按没停处理 / stall check failed, treated as live: %s", e)
-        return False
 
 
 def get_active_symbols() -> list[str]:

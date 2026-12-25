@@ -61,6 +61,7 @@ LOOP_INTERVALS: dict[str, int] = {
     "lucky_wheel": 60,              # 幸运轮盘作废 / 提醒（rev 45）/ lucky wheel void + reminder
     "econ_calendar": 30,            # 财经日历（rev 52）/ economic calendar
     "persona": 600,                 # 交易报告月底存档（rev 53）/ trading-report archive
+    "market_labels": 60,            # 按券商时段刷新「休市」标记 / closed labels
     "persona_alerts": 60,           # 每日亏损提醒（rev 58）/ daily loss alerts
     "fundamentals": 60,             # 经济数据面（2026-12-10）/ economic-data panel
 }

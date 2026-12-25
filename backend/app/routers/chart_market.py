@@ -344,7 +344,7 @@ async def chart_sessions(
     key = f"chart:sessions:{base}"
     hit = await run_in_threadpool(shared_cache.get_json, key)
     if isinstance(hit, dict):
-        return await _sessions_with_stall({**hit, "symbol": sym}, base)
+        return {**hit, "symbol": sym}
 
     login = await run_in_threadpool(_gateway_login_for, db, user_id)
     data = None
@@ -361,14 +361,6 @@ async def chart_sessions(
         out = _unknown_sessions(sym)
         ttl = _SESSIONS_FAIL_TTL
     await run_in_threadpool(shared_cache.set_json, key, out, ttl)
-    return await _sessions_with_stall(out, base)
-
-
-async def _sessions_with_stall(out: dict, base: str) -> dict:
-    """时段说开市、但报价停太久：和下单闸门一样显示休市（现查，不进缓存）。
-    In session but the price stopped: shown closed, matching the order gate (live, never cached)."""
-    if out.get("openNow") and await quotes_store.is_stalled_async(base):
-        return {**out, "openNow": False}
     return out
 
 
