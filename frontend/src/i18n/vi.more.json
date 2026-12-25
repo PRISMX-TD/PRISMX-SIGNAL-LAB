@@ -106,6 +106,7 @@
     "signalExpiredInModal": "Tín hiệu này vừa hết hạn, không thể giao dịch nữa",
     "marketClosed": "Thị trường đóng cửa, tạm không thể đặt lệnh (cuối tuần chỉ giao dịch được crypto)",
     "marketClosedUntil": "Thị trường đóng cửa, dự kiến mở lại khoảng {{time}}, tạm không thể đặt lệnh",
+    "quotesStalled": "Giá đã ngừng cập nhật (thị trường đóng cửa hoặc ngày lễ). Tạm không thể mở lệnh mới, vẫn có thể đóng vị thế đang giữ",
     "slTpInvalid": "Hãy sửa cắt lỗ / chốt lời trước khi xác nhận",
     "riskNote": "Khớp theo giá của sàn MT5; tự động hủy nếu không khớp trong 5 phút. Chỉ là công cụ tín hiệu, không phải lời khuyên đầu tư.",
     "submitting": "Đang gửi…",

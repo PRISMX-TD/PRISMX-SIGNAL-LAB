@@ -79,6 +79,7 @@ export function useMarketStatus(symbol: string): MarketState {
 export function useMarketClosedText(state: MarketState): string {
   const { t } = useTranslation()
   if (!state.closed) return ''
+  if (state.status?.source === 'stale') return String(t('order.quotesStalled'))
   return state.reopenText
     ? String(t('order.marketClosedUntil', { time: state.reopenText }))
     : String(t('order.marketClosed'))
