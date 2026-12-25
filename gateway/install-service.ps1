@@ -587,9 +587,20 @@ if ((Split-Path $GatewayDir -Parent) -and (Split-Path $GatewayDir -Leaf)) {
 foreach ($target in @($IniPath, (Join-Path $GatewayDir 'logs'), $StateDir)) {
     if (-not (Test-Path $target)) { continue }
     try {
-        & icacls.exe $target /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)" /T /C | Out-Null
-        if ($LASTEXITCODE -eq 0) { Write-Ok "已收紧权限:$target(仅 SYSTEM / Administrators)" }
-        else                     { Write-Note "icacls 返回 $LASTEXITCODE,请手工核对 $target 的权限" }
+        # 文件夹的授权必须带 (OI)(CI) 往下传:上面刚把里面的旧文件改成只继承文件夹,不带的话它们一条
+        # 权限都不剩,连 SYSTEM 都打不开(日志停写、去重记录读不回来,2026-12-26)。
+        # Folder grants must inherit: the files inside were just reset to inherit-only, so without
+        # (OI)(CI) they end up with an empty ACL that even SYSTEM cannot open.
+        $flags = ""
+        if (Test-Path $target -PathType Container) { $flags = "(OI)(CI)" }
+        & icacls.exe $target /inheritance:r /grant:r "SYSTEM:$flags(F)" "Administrators:$flags(F)" | Out-Null
+        $rc = $LASTEXITCODE
+        if ($flags -and (Get-ChildItem -LiteralPath $target -Force)) {
+            & icacls.exe (Join-Path $target '*') /reset /T /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { $rc = $LASTEXITCODE }
+        }
+        if ($rc -eq 0) { Write-Ok "已收紧权限:$target(仅 SYSTEM / Administrators)" }
+        else            { Write-Note "icacls 返回 $rc,请手工核对 $target 的权限" }
     } catch {
         Write-Note "收紧 $target 权限失败:$($_.Exception.Message)。请手工执行 icacls。"
     }
