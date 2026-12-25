@@ -284,6 +284,12 @@ function GroupBlock({
             <>
               <h4>{zh ? c.title_zh : c.title_en}</h4>
               <p>{zh ? c.why_zh : c.why_en}</p>
+              {(zh ? c.focus_zh : c.focus_en) && (
+                <p>
+                  <span className="k">{t('econ.focus')}</span>
+                  {zh ? c.focus_zh : c.focus_en}
+                </p>
+              )}
               {(zh ? c.background_zh : c.background_en) && (
                 <p>
                   <span className="k">{t('econ.background')}</span>

@@ -243,8 +243,10 @@ export default function CalDetail({ g, rows, state, now, zh, when, title, mine, 
 
       {c ? (
         <>
-          {((zh ? c.background_zh : c.background_en) || (zh ? c.watch_zh : c.watch_en)) && (
+          {((zh ? c.focus_zh : c.focus_en) || (zh ? c.background_zh : c.background_en) || (zh ? c.watch_zh : c.watch_en)) && (
             <dl className="dsh-fc-dd">
+              {/* 这一组里哪一项最要紧；模型可能留空 / which figure in the group matters most; the model may leave it empty */}
+              {(zh ? c.focus_zh : c.focus_en) && <div><dt>{t('econ.focus')}</dt><dd>{zh ? c.focus_zh : c.focus_en}</dd></div>}
               {(zh ? c.background_zh : c.background_en) && <div><dt>{t('econ.background')}</dt><dd>{zh ? c.background_zh : c.background_en}</dd></div>}
               {(zh ? c.watch_zh : c.watch_en) && <div><dt>{t('econ.watch')}</dt><dd>{zh ? c.watch_zh : c.watch_en}</dd></div>}
             </dl>

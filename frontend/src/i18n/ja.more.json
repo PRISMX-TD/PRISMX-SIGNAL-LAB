@@ -3801,6 +3801,7 @@
       "full": "カレンダー全体"
     },
     "impactFilter": "表示する重要度",
+    "focus": "最重要指標",
     "background": "背景",
     "watch": "注目点",
     "scenario": {
