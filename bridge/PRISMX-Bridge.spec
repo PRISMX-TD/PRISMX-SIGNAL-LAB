@@ -2,7 +2,7 @@
 """PRISMX Bridge 打包配置 / PyInstaller build spec.
 
 用法 / usage:
-    pip install -r requirements.txt pyinstaller
+    pip install --require-hashes -r requirements-build.lock
     pyinstaller --clean --noconfirm PRISMX-Bridge.spec
 产出 dist/PRISMX-Bridge-Setup.exe（单文件，双击即用），文件名必须与 GitHub
 Release 的资产名、以及 bridge_app.py 的 BRIDGE_ASSET_FILENAME 保持一致。
@@ -16,7 +16,7 @@ Release 的资产名、以及 bridge_app.py 的 BRIDGE_ASSET_FILENAME 保持一�
 它不是 PyInstaller 的生成物，而是手工维护的——hiddenimports（pystray/PIL 的运行时
 后端、cryptography 的 ed25519 与 Rust 扩展）、datas、upx/console 的取舍都写在这里。
 不入库的话只有打过包的那台机器能复现构建，重新生成的 spec 漏掉的依赖不会报错，
-只会让「一键更新」悄悄退回手动下载。打包与发版签名流程见 README。
+只会让「一键更新」验不了签、停止更新。打包与发版签名流程见 README。
 """
 
 block_cipher = None

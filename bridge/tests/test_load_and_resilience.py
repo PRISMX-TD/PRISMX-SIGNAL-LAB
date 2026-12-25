@@ -14,11 +14,13 @@ heartbeat gate, backoff on backend failure, long-poll timeout > wait, async resu
 """
 import threading
 import time
+import types
 from urllib import error
 
 import pytest
 
 import bridge_app
+import mt5_worker
 
 TERMINAL = r"C:\fake\terminal64.exe"
 LOGIN = "500123"
@@ -452,3 +454,130 @@ def test_leftovers_are_persisted_on_final_drain(engine):
     engine._report_q.append({"clientOrderId": "x"})
     engine._drain_reports(final=True)
     assert engine._pending_reports == [{"clientOrderId": "x"}]
+
+
+# ---- 查询失败不当成「没有」 / a failed query is not "none open" ------------------
+
+def _tick_with(monkeypatch, engine, by_path):
+    """by_path: {终端路径: (login, positions, pendingOrders)}；None = 查询失败。"""
+    monkeypatch.setattr(bridge_app, "scan_terminals", lambda: list(by_path))
+    monkeypatch.setattr(bridge_app, "poll_terminal", lambda path, **kw: {
+        "account": {"login": by_path[path][0]}, "positions": by_path[path][1],
+        "pendingOrders": by_path[path][2], "quotes": [], "results": [], "closedTrades": [], "error": None})
+    monkeypatch.setattr(bridge_app, "scan_closed_trades",
+                        lambda *a, **k: {"closedTrades": [], "error": None})
+    engine._tick()
+
+
+def test_failed_positions_query_is_not_reported_as_flat(monkeypatch, engine):
+    """positions_get 失败的那一拍不上报；恢复后照常报。"""
+    _tick_with(monkeypatch, engine, {TERMINAL: (LOGIN, [_pos()], [])})
+    engine._clock.t += 60   # 过了保活间隔也不能发 / not even for the keep-alive
+    _tick_with(monkeypatch, engine, {TERMINAL: (LOGIN, None, [])})
+    assert len(engine._http.paths("/api/bridge/positions")) == 1
+    assert engine._positions_by_path[TERMINAL] == [_pos()]
+    _tick_with(monkeypatch, engine, {TERMINAL: (LOGIN, [], [])})
+    assert engine._http.paths("/api/bridge/positions")[-1][1] == {"data": [], "pendingOrders": []}
+
+
+def test_one_terminal_failing_does_not_drop_its_rows(monkeypatch, engine):
+    """上报是整表替换：两台里一台没读到就整张不发，否则等于说那台没有仓位。"""
+    _tick_with(monkeypatch, engine, {TERMINAL: (LOGIN, [_pos()], []), "B": ("2", None, [])})
+    assert engine._http.paths("/api/bridge/positions") == []
+
+
+def test_failed_pending_query_omits_the_key(monkeypatch, engine):
+    """挂单没读到：持仓照报，不带 pendingOrders（后端就会保留现有挂单列表）。"""
+    _tick_with(monkeypatch, engine, {TERMINAL: (LOGIN, [_pos()], None)})
+    assert engine._http.paths("/api/bridge/positions") == [("/api/bridge/positions", {"data": [_pos()]})]
+
+
+def test_immediate_report_never_invents_an_empty_book(monkeypatch, engine):
+    """成交后即时重读失败、又从没读到过这台的持仓：不发，不能发一张空表。"""
+    engine._login_to_path = {LOGIN: TERMINAL}
+    monkeypatch.setattr(bridge_app, "poll_terminal", lambda path, **kw: {
+        "results": [{"clientOrderId": "c-1", "status": "FILLED", "success": True}], "error": None})
+    monkeypatch.setattr(bridge_app, "read_positions", lambda path: None)
+    monkeypatch.setattr(bridge_app, "read_pending_orders", lambda path: [])
+    engine._execute_commands([{"clientOrderId": "c-1", "login": LOGIN}], engine._http)
+    assert engine._http.paths("/api/bridge/positions") == []
+
+
+def test_worker_distinguishes_failed_from_empty(monkeypatch):
+    """mt5_worker 这一层：None 原样传上去，空元组才是 []；读到一半抛异常也算没读到。"""
+    fake = types.SimpleNamespace(positions_get=lambda: None, orders_get=lambda: None)
+    monkeypatch.setattr(mt5_worker, "mt5", fake)
+    assert mt5_worker._positions_payload() is None
+    assert mt5_worker._pending_orders_payload() is None
+    fake.positions_get = fake.orders_get = lambda: ()
+    fake.account_info = lambda: types.SimpleNamespace(login=1)
+    assert mt5_worker._positions_payload() == []
+    assert mt5_worker._pending_orders_payload() == []
+
+    monkeypatch.setattr(mt5_worker, "_ensure_attached", lambda path: True)
+    monkeypatch.setattr(mt5_worker, "_detect_suffix", lambda: "")
+    monkeypatch.setattr(mt5_worker, "_account_payload", lambda suffix: {"login": "1"})
+
+    def boom():
+        raise RuntimeError("ipc")
+    monkeypatch.setattr(mt5_worker, "_positions_payload", boom)
+    out = mt5_worker.poll_terminal(TERMINAL, scan_closed=False)
+    assert out["positions"] is None and out["pendingOrders"] is None and out["error"]
+
+
+# ---- 多开时一台暂时读不到 / one of several terminals briefly unreadable -----------
+
+def _tick_multi(monkeypatch, engine, by_path):
+    """by_path: {终端路径: (login, positions, pendingOrders)}；值是 None = 连账号都读不到。"""
+    def poll(path, **kw):
+        row = by_path[path]
+        base = {"quotes": [], "results": [], "closedTrades": []}
+        if row is None:
+            return {**base, "account": None, "positions": [], "pendingOrders": [], "error": "initialize failed"}
+        return {**base, "account": {"login": row[0]}, "positions": row[1], "pendingOrders": row[2], "error": None}
+    monkeypatch.setattr(bridge_app, "scan_terminals", lambda: list(by_path))
+    monkeypatch.setattr(bridge_app, "poll_terminal", poll)
+    monkeypatch.setattr(bridge_app, "scan_closed_trades", lambda *a, **k: {"closedTrades": [], "error": None})
+    engine._tick()
+
+
+def _last_positions(engine):
+    return engine._http.paths("/api/bridge/positions")[-1][1]
+
+
+def test_briefly_unreadable_terminal_keeps_its_positions(monkeypatch, engine):
+    a, b = ("1", [{"ticket": 1}], [{"ticket": 11}]), ("2", [{"ticket": 2}], [{"ticket": 22}])
+    _tick_multi(monkeypatch, engine, {"A": a, "B": b})
+    engine._clock.t += 20
+    _tick_multi(monkeypatch, engine, {"A": a, "B": None})
+    body = _last_positions(engine)
+    assert [p["ticket"] for p in body["data"]] == [1, 2]
+    assert [p["ticket"] for p in body["pendingOrders"]] == [11, 22]
+    # 恢复后照常用新数据，宽限重新计 / fresh data again after recovery, grace restarts
+    engine._clock.t += 20
+    _tick_multi(monkeypatch, engine, {"A": a, "B": ("2", [], [])})
+    assert [p["ticket"] for p in _last_positions(engine)["data"]] == [1]
+    assert engine._unreadable_since == {}
+
+
+def test_logged_out_terminal_is_dropped_after_the_grace(monkeypatch, engine):
+    a, b = ("1", [{"ticket": 1}], []), ("2", [{"ticket": 2}], [])
+    _tick_multi(monkeypatch, engine, {"A": a, "B": b})
+    _tick_multi(monkeypatch, engine, {"A": a, "B": None})
+    engine._clock.t += bridge_app.UNREADABLE_TERMINAL_GRACE
+    _tick_multi(monkeypatch, engine, {"A": a, "B": None})
+    assert [p["ticket"] for p in _last_positions(engine)["data"]] == [1]
+    assert "B" not in engine._positions_by_path and "B" not in engine._pending_by_path
+
+
+def test_terminal_never_logged_in_does_not_hold_up_the_others(monkeypatch, engine):
+    _tick_multi(monkeypatch, engine, {"A": ("1", [{"ticket": 1}], []), "B": None})
+    assert [p["ticket"] for p in _last_positions(engine)["data"]] == [1]
+    assert engine._unreadable_since == {}
+
+
+def test_closed_terminal_is_dropped_at_once(monkeypatch, engine):
+    a = ("1", [{"ticket": 1}], [])
+    _tick_multi(monkeypatch, engine, {"A": a, "B": ("2", [{"ticket": 2}], [])})
+    _tick_multi(monkeypatch, engine, {"A": a})
+    assert [p["ticket"] for p in _last_positions(engine)["data"]] == [1]

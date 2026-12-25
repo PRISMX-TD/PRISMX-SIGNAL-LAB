@@ -15,6 +15,7 @@ machine signed into the user's real trading account; these four cases pin it dow
 """
 import hashlib
 import os
+import types
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -195,18 +196,17 @@ def test_open_update_page_never_opens_unpinned_hosts(monkeypatch):
     assert opened == [bridge_app.RELEASES_PAGE]
 
 
-def test_verification_failure_falls_back_to_releases_page(monkeypatch):
-    """校验没过时，提示条说「前往官方发布页」，点击就必须真的打开发布页，而不是
-    刚刚校验失败的那个直链。On verification failure the banner must open the releases
-    page, not the direct link to the file that just failed verification."""
+def _banner_after_update_error(monkeypatch, error):
+    """跑一遍自更新、让取清单那步抛 error，再点一次提示条；返回 (假界面, 打开过的网址)。
+    Run the self-update with the manifest step raising `error`, then click the banner."""
     direct = f"https://github.com/owner/repo/releases/download/v9/{bridge_app.BRIDGE_ASSET_FILENAME}"
     opened = []
     monkeypatch.setattr(bridge_app.webbrowser, "open", lambda url: opened.append(url))
     monkeypatch.setattr(bridge_app, "frozen_exe_path", lambda: r"C:\nowhere\PRISMX-Bridge-Setup.exe")
 
-    def _bad_manifest(release, filename=bridge_app.BRIDGE_ASSET_FILENAME):
-        raise bridge_app.UpdateVerificationError("bad")
-    monkeypatch.setattr(bridge_app, "fetch_expected_sha256", _bad_manifest)
+    def _boom(release, filename=bridge_app.BRIDGE_ASSET_FILENAME):
+        raise error
+    monkeypatch.setattr(bridge_app, "fetch_expected_sha256", _boom)
 
     class _Var:
         def set(self, v):
@@ -229,8 +229,40 @@ def test_verification_failure_falls_back_to_releases_page(monkeypatch):
     fake = _Fake()
     bridge_app.BridgeGUI._self_update_worker(fake, fake._update_release)
     assert fake._update_failed is True and fake._updating is False
-    assert fake._update_url == bridge_app.RELEASES_PAGE
     fake._on_update_click()
+    return fake, opened
+
+
+def test_verification_failure_opens_nothing_and_points_to_support(monkeypatch):
+    """校验没过：发布页上挂的就是同一个包，点提示条不能打开任何下载，只提示联系客服。
+    The releases page serves the very file that failed, so the banner opens nothing."""
+    fake, opened = _banner_after_update_error(monkeypatch, bridge_app.UpdateVerificationError("bad"))
+    assert opened == []
+    assert "客服" in fake.update_var.v and "contact support" in fake.update_var.v
+
+
+def test_network_failure_opens_the_fixed_releases_page_not_the_direct_link(monkeypatch):
+    """网络出错：手动下载只给固定的官方发布页，不用 Release 信息里没验过的直链。
+    A network error offers only the fixed releases page, never the unverified link."""
+    fake, opened = _banner_after_update_error(monkeypatch, OSError("connection reset"))
+    assert opened == [bridge_app.RELEASES_PAGE]
+    assert "客服" not in fake.update_var.v
+
+
+def test_new_version_banner_never_uses_the_direct_link(monkeypatch):
+    """不能一键更新时（源码态 / 没有资产），点提示条打开的也是固定发布页。
+    When one-click update is unavailable the banner still opens the fixed page."""
+    opened = []
+    monkeypatch.setattr(bridge_app.webbrowser, "open", lambda url: opened.append(url))
+    monkeypatch.setattr(bridge_app, "frozen_exe_path", lambda: None)
+    fake = types.SimpleNamespace(
+        _update_release=None, _update_failed=False, _updating=False, _update_url=None, _title_row=None,
+        update_var=types.SimpleNamespace(set=lambda v: None),
+        update_bar=types.SimpleNamespace(pack=lambda **k: None))
+    fake._open_update_page = lambda: bridge_app.BridgeGUI._open_update_page(fake)
+    direct = f"https://github.com/owner/repo/releases/download/v9/{bridge_app.BRIDGE_ASSET_FILENAME}"
+    bridge_app.BridgeGUI._show_update(fake, {"tag": "v9.9.9", "download_url": direct})
+    bridge_app.BridgeGUI._on_update_click(fake)
     assert opened == [bridge_app.RELEASES_PAGE]
 
 
@@ -374,3 +406,30 @@ def test_download_release_verifies_what_it_actually_wrote(signer, tmp_path, monk
     # 清单与实际字节一致 → 放行 / matching digest passes
     bridge_app.download_release(url, dest, lambda d, t: None, hashlib.sha256(served).hexdigest())
     assert os.path.exists(dest)
+
+
+def test_a_cut_off_download_is_a_network_error_not_a_verification_failure(tmp_path, monkeypatch):
+    """下到一半断线：按网络错误处理，不能提示「校验未通过、联系客服」。
+    A truncated download is a network error, not a failed verification."""
+    class _ShortResponse:
+        headers = {"Content-Length": "1000"}
+        _left = b"MZ" + b"x" * 98
+
+        def read(self, n=-1):
+            chunk, self._left = self._left, b""
+            return chunk
+
+        def geturl(self):
+            return "https://objects.githubusercontent.com/whatever"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(bridge_app.request, "urlopen", lambda req, timeout=None: _ShortResponse())
+    url = f"https://github.com/owner/repo/releases/download/v1/{bridge_app.BRIDGE_ASSET_FILENAME}"
+    with pytest.raises(OSError) as exc:
+        bridge_app.download_release(url, str(tmp_path / "setup.exe"), lambda d, t: None, "a" * 64)
+    assert not isinstance(exc.value, bridge_app.UpdateVerificationError)

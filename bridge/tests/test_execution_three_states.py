@@ -454,3 +454,159 @@ def test_symbol_filling_bits_are_not_in_the_python_package():
     for name in ("SYMBOL_FILLING_FOK", "SYMBOL_FILLING_IOC"):
         assert getattr(real, name, None) is None, \
             f"{name} 现在存在了（={getattr(real, name)}），去核对 _alternate_filling 的硬编码值"
+
+
+# ---- 结果不明的返回码不许报 REJECTED / ambiguous retcodes are never REJECTED ----
+#
+# REJECTED 在界面上等于「请重下」。部分成交、超时、断连时单子可能已经（部分）成交，报成
+# REJECTED 用户再下一次就是双倍仓位（2026-12-25 安全审计 #53）。
+
+AMBIGUOUS = {
+    "TRADE_RETCODE_DONE_PARTIAL": 10010, "TRADE_RETCODE_ERROR": 10011,
+    "TRADE_RETCODE_TIMEOUT": 10012, "TRADE_RETCODE_ORDER_CHANGED": 10023,
+    "TRADE_RETCODE_LOCKED": 10028, "TRADE_RETCODE_CONNECTION": 10031,
+}
+
+
+class TradeMt5(FakeMt5):
+    """能走完六种指令的替身：order_send 依次吐出 replies（None = 没读到回应）。
+    Stand-in that can run all six commands; order_send yields `replies` in turn."""
+
+    def __init__(self, *replies):
+        super().__init__(positions=[types.SimpleNamespace(
+            magic=mt5_worker.PRISMX_MAGIC, symbol="XAUUSD", volume=1.0, type=0, sl=0.0, tp=0.0)])
+        self.replies = list(replies)
+        self.sent: list[dict] = []
+
+    def __getattr__(self, name):   # 用不到具体值的常量一律给 0 / constants whose value is irrelevant
+        if name.isupper():
+            return 0
+        raise AttributeError(name)
+
+    def symbol_info(self, _s):
+        return types.SimpleNamespace(
+            volume_step=0.01, volume_min=0.01, volume_max=100.0, point=0.01, digits=2,
+            trade_tick_size=0.01, trade_stops_level=0, trade_mode=4, filling_mode=3)
+
+    def symbol_info_tick(self, _s):
+        return types.SimpleNamespace(bid=3300.0, ask=3300.2)
+
+    def symbol_select(self, *_a):
+        return True
+
+    def symbols_get(self):
+        return [types.SimpleNamespace(name="XAUUSD")]
+
+    def account_info(self):
+        return types.SimpleNamespace(login=1)
+
+    def last_error(self):
+        return (-1, "x")
+
+    def orders_get(self, ticket=None):
+        return (types.SimpleNamespace(magic=mt5_worker.PRISMX_MAGIC, symbol="XAUUSD", type=0,
+                                      price_open=3200.0, sl=0.0, tp=0.0),)
+
+    def order_send(self, req):
+        self.sent.append(dict(req))
+        return self.replies.pop(0)
+
+
+def _reply(retcode, order=0, volume=0.0):
+    return types.SimpleNamespace(retcode=retcode, order=order, volume=volume, price=0.0, deal=0, comment="")
+
+
+COMMANDS = {
+    "ORDER": {"side": "BUY", "symbol": "XAUUSD", "volume": 1.0},
+    "CLOSE": {"ticket": 5},
+    "MODIFY": {"ticket": 5, "stopLoss": 3200.0},
+    "PENDING": {"symbol": "XAUUSD", "pendingType": "BUY_LIMIT", "volume": 1.0, "price": 3200.0},
+    "MODIFY_PENDING": {"ticket": 7, "price": 3210.0},
+    "CANCEL_PENDING": {"ticket": 7},
+}
+
+
+def _dispatch(monkeypatch, fake, action):
+    monkeypatch.setattr(mt5_worker, "mt5", fake)
+    monkeypatch.setattr(mt5_worker, "_resolve_broker_symbol", lambda requested, suffix="": requested)
+    return mt5_worker._dispatch_command({"clientOrderId": "c-1", "action": action, **COMMANDS[action]})
+
+
+@pytest.mark.parametrize("action", list(COMMANDS))
+@pytest.mark.parametrize("retcode", [*AMBIGUOUS.values(), 0, 10999])
+def test_ambiguous_retcodes_are_failed_on_every_path(monkeypatch, fast_confirm, action, retcode):
+    """六条执行路径都一样：结果不明（含不认识的码）一律 FAILED，文案不说被拒绝。"""
+    out = _dispatch(monkeypatch, TradeMt5(_reply(retcode)), action)
+    assert (out["status"], out["success"]) == ("FAILED", False)
+    assert "拒绝" not in out["message"] and "reject" not in out["message"].lower()
+
+
+@pytest.mark.parametrize("action", list(COMMANDS))
+@pytest.mark.parametrize("retcode", [10006, 10014, 10018, 10019, 10027])
+def test_definite_rejections_stay_rejected_on_every_path(monkeypatch, action, retcode):
+    """对照组：券商明确拒绝的码仍是 REJECTED（可以重下），不能一刀切成 FAILED。"""
+    out = _dispatch(monkeypatch, TradeMt5(_reply(retcode)), action)
+    assert (out["status"], out["success"]) == ("REJECTED", False)
+
+
+@pytest.mark.parametrize("action", ["ORDER", "CLOSE"])
+def test_partial_fill_reports_what_actually_filled(monkeypatch, action):
+    """部分成交：FAILED + 真正成交的手数 + 票号，用户才知道该核对什么。"""
+    out = _dispatch(monkeypatch, TradeMt5(_reply(10010, order=777, volume=0.4)), action)
+    assert out["status"] == "FAILED"
+    assert out["volume"] == 0.4
+    assert "0.4" in out["message"] and "核对持仓" in out["message"]
+    assert (out["mt5Ticket"] if action == "ORDER" else out["mt5OrderTicket"]) == 777
+
+
+def test_a_filled_state_with_volume_left_is_not_a_full_fill(monkeypatch, fast_confirm):
+    """订单终态是 FILLED 但还有余量没成交：重发复核时不能把部分成交升级成全部成交。"""
+    order = types.SimpleNamespace(state=FakeMt5.ORDER_STATE_FILLED, volume_current=0.6)
+    monkeypatch.setattr(mt5_worker, "mt5", FakeMt5(history=[order]))
+    assert mt5_worker._confirm_order_filled(777) is False
+
+
+@pytest.mark.parametrize("action", ["ORDER", "PENDING", "MODIFY_PENDING"])
+def test_an_unanswered_filling_mode_retry_is_failed(monkeypatch, action):
+    """换成交模式重发后没读到回应：第二次可能已经成交，不能沿用第一次的「不支持」报成被拒。"""
+    fake = TradeMt5(_reply(FakeMt5.TRADE_RETCODE_INVALID_FILL), None)
+    monkeypatch.setattr(mt5_worker, "_alternate_filling", lambda symbol, current: 1)
+    out = _dispatch(monkeypatch, fake, action)
+    assert len(fake.sent) == 2
+    assert out["status"] == "FAILED"
+
+
+def test_every_retcode_in_the_real_package_is_classified():
+    """真包里的每个返回码都要归好类：成功两个、结果不明六个，其余在明确拒绝表里。
+    MetaQuotes 以后加了新码这条会红，提醒去归类（归类前按 FAILED 处理，是安全的一侧）。"""
+    real = pytest.importorskip("MetaTrader5")
+    codes = {k: getattr(real, k) for k in dir(real) if k.startswith("TRADE_RETCODE_")}
+    for name, value in AMBIGUOUS.items():
+        assert codes[name] == value
+        assert value not in mt5_worker._REJECT_RETCODES
+    expected = set(codes.values()) - set(AMBIGUOUS.values()) \
+        - {codes["TRADE_RETCODE_DONE"], codes["TRADE_RETCODE_PLACED"]}
+    assert expected == mt5_worker._REJECT_RETCODES - {10046}
+
+
+# ---- 手数兜底 / local volume backstop ---------------------------------------
+
+@pytest.mark.parametrize("action", ["ORDER", "PENDING"])
+@pytest.mark.parametrize("volume", [mt5_worker.MAX_ORDER_LOTS + 1, 1e6])
+def test_oversized_orders_are_refused_not_clamped(monkeypatch, action, volume):
+    """手数超限直接拒，一个字节都不发；不能夹到上限再下出去。"""
+    fake = TradeMt5()
+    monkeypatch.setitem(COMMANDS[action], "volume", volume)
+    out = _dispatch(monkeypatch, fake, action)
+    assert out["status"] == "REJECTED"
+    assert fake.sent == []
+
+
+def test_volume_above_the_brokers_maximum_is_refused(monkeypatch):
+    fake = TradeMt5()
+    spec = fake.symbol_info("XAUUSD")
+    spec.volume_max = 5.0
+    fake.symbol_info = lambda s: spec
+    monkeypatch.setattr(mt5_worker, "mt5", fake)
+    assert mt5_worker._volume_refusal("XAUUSD", 5.0) is None
+    assert "5" in mt5_worker._volume_refusal("XAUUSD", 5.01)

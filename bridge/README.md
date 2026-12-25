@@ -60,7 +60,9 @@ python -m pytest tests
 | `mt5_worker.py` | MT5 终端操作 |
 | `release_sign.py` | 发版签名 |
 | `PRISMX-Bridge.spec` | PyInstaller 打包配置 |
-| `requirements.txt` | 依赖（版本全部钉死） |
+| `requirements.txt` | 运行依赖（版本全部钉死） |
+| `requirements-build.txt` | 打包和测试依赖 |
+| `requirements-build.lock` | 锁文件：全部依赖加哈希，打包和 CI 都按它装 |
 | `app.ico`、`app.png` | 图标 |
 
 ### 线程
@@ -84,7 +86,10 @@ MT5 调用共用一把进程级锁。同一进程内逐个附着各终端，串�
 - **只碰本平台开的仓**。下单打魔术号 `778899`，平仓、改单前先核对；持仓上报也按它过滤。
 - **不重复下单**。`clientOrderId` 与结果缓存 24 小时并落盘。执行前先写占位。重发只回报缓存或复核。
 - **发单前核对账号**。终端当前账号与指令不一致，直接 `REJECTED`。
-- **三态结果**。确定没执行是 `REJECTED`；结果未知是 `FAILED`，用户要先核对持仓。
+- **三态结果**。确定没执行是 `REJECTED`；结果未知是 `FAILED`，用户要先核对持仓。只有 `mt5_worker._REJECT_RETCODES` 里的返回码算确定没执行；部分成交、超时、断连和不认识的码都是 `FAILED`。
+- **没读到不等于没有**。持仓或挂单查询失败时，这一拍不上报那张表。多开时某个终端连账号都读不到，60 秒内沿用它上一份持仓，之后才当它退出登录。
+- **品种名不靠前缀猜**。只认账号后缀、带分隔符的后缀，和 5 个字母以上名字后面的后缀。
+- **手数有本机上限**。开仓和挂单超过 `MAX_ORDER_LOTS` 或券商上限就拒绝，不夹小了再下。
 - **挂单成功是 `PLACED`**，不是 `FILLED`。混用会把没成交的挂单算进胜率。
 - **缺哪一项就保留哪一项**。改单和改挂单只改传来的字段，显式传 0 才清除。
 - **Token 只用 DPAPI 密文落盘**。加密失败绝不退回明文。
@@ -106,15 +111,18 @@ MT5 调用共用一把进程级锁。同一进程内逐个附着各终端，串�
 
 ## 打包
 
+用 Python 3.12，最好新建一个 venv：
+
 ```powershell
-pip install -r requirements.txt pyinstaller
+pip install --require-hashes -r requirements-build.lock
 pyinstaller --clean --noconfirm PRISMX-Bridge.spec
 ```
 
 产出 `dist/PRISMX-Bridge-Setup.exe`，单文件。
 
+- 只按锁文件装。它钉死 PyInstaller 和全部间接依赖，并校验哈希。改了 `requirements*.txt` 要重新生成，命令写在 `requirements-build.txt` 开头。
 - 用仓库里的 spec：onefile、`upx=False`。开 UPX 会提高杀软误报率。
-- 不要让 PyInstaller 重新生成 spec。`hiddenimports` 是手工维护的，漏掉时不报错，只会让一键更新静默消失。
+- 不要让 PyInstaller 重新生成 spec。`hiddenimports` 是手工维护的，漏掉时打包不报错，只会让一键更新验不了签。
 - 文件名必须三处一致：Release 资产名、`bridge_app.py` 里的资产名、`frontend/src/api/bridgeDownload.ts` 的 `BRIDGE_FILENAME`。
 - 未做代码签名的程序在开启「智能应用控制」的 Windows 上仍可能被拦。
 
@@ -133,7 +141,7 @@ gh release create v<APP_VERSION> dist\PRISMX-Bridge-Setup.exe dist\SHA256SUMS di
 
 - **tag 必须恰好是 `v<APP_VERSION>`**，不要加后缀。签名后不能再改版本号。
 - 发布说明文件不要带 BOM。PowerShell 5.1 的 `Out-File -Encoding utf8` 会加 BOM。
-- 少传后两个资产，已装的桥接会认为没有签名，只提示手动下载。
+- 少传后两个资产，已装的桥接会当成校验不通过，停止更新并叫用户联系客服。
 - 网页下载按钮走 `releases/latest`，下载页版本号由后端动态读取，都不用改代码。
 - 网页上的桥接入口当前关闭：`bridgeDownload.ts` 的 `BRIDGE_OPEN=false`。重新开放改成 `true`。
 
@@ -147,7 +155,10 @@ gh release create v<APP_VERSION> dist\PRISMX-Bridge-Setup.exe dist\SHA256SUMS di
 2. 检查清单里的版本号：必须存在、等于 tag、且新于当前版本。
 3. 下载 exe，比对 SHA-256。
 
-任何一步失败都不替换自身，退回手动下载。手动下载只打开官方发布页。下载地址必须是 https 且主机在允许名单内。
+任何一步失败都不替换自身。下载地址必须是 https 且主机在允许名单内。
+
+- 验签、版本号或哈希不对：停止更新，提示用户不要手动下载、先联系客服。发布页上挂的就是同一个文件，所以点提示条不打开任何网页。
+- 网络等其他错误：点提示条打开固定的官方发布页。不使用 Release 信息里的下载直链。
 
 | 东西 | 位置 | 作用 |
 |---|---|---|
@@ -186,7 +197,7 @@ version=<x.y.z>
 
 | 现象 | 原因 |
 |---|---|
-| 一键更新消失，只剩手动下载 | `cryptography` 没打进包，检查 spec 的 `hiddenimports` |
+| 点一键更新就提示校验未通过 | 先看日志。常见是 Release 少传了签名资产，或 `cryptography` 没打进包（检查 spec 的 `hiddenimports`） |
 | `SHA256SUMS` 验签失败 | 清单被改过（BOM、CRLF、尾空格），用脚本重出 |
 | `manifest has no signed version line` | 清单里没有版本行，用 `release_sign.py` 重签 |
 | 版本与 tag 不一致 | tag 不对，或签名后改了版本号 |

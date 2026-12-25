@@ -238,7 +238,9 @@ def _alias_candidates(base: str) -> list[str]:
     """
     base = base.upper()
     out = [base]
-    for name in sorted(_ALIAS_BY_NAME.get(base, frozenset())):
+    # CL 排在别名最后：它也是高露洁的股票代码，先试写得更明确的原油名字。
+    # CL goes last: it is also a stock ticker, so try the unambiguous crude names first.
+    for name in sorted(_ALIAS_BY_NAME.get(base, frozenset()), key=lambda n: (n == "CL", n)):
         if name not in out:
             out.append(name)
     if len(base) > 4 and base.endswith("USDT"):
@@ -260,6 +262,25 @@ def _split_suffix(name: str, suffix: str) -> tuple[str, str]:
         if ch in _SUFFIX_SEPARATORS:
             return upper[:i], upper[i:]
     return upper, ""
+
+
+def _looks_like_suffix(base: str, tail: str) -> bool:
+    """品种表里 base 后面多出来的 tail，算后缀还是另一个品种名的后半截。
+
+    只管「从品种表里翻出来的」后缀；账号探测到的后缀和指令自带的后缀不经过这里。
+      · 3 个字母以内的名字（CL、WTI）同时是股票代码，CLF、CL.US 都不是原油，一律不猜；
+      · 其余要以分隔符开头，或者 base 是 5 个字母以上的完整名字（XAUUSDm）。数字结尾的指数
+        必须有分隔符（US30 后面多个 0 是 US300）。
+
+    Whether the extra tail after `base` is a broker suffix or part of another symbol's
+    name. Only for suffixes discovered in the table; the detected and the requested
+    suffix bypass it. Names of up to 3 letters (CL, WTI) double as stock tickers, so
+    never guess for them; otherwise require a separator, or a purely alphabetic base
+    of 5+ letters (XAUUSDm). Indices ending in a digit always need the separator.
+    """
+    if len(base) <= 3:
+        return False
+    return tail[0] in _SUFFIX_SEPARATORS or (len(base) >= 5 and base.isalpha())
 
 
 def broker_symbol_candidates(requested: str, suffix: str, names) -> list[str]:
@@ -307,6 +328,7 @@ def broker_symbol_candidates(requested: str, suffix: str, names) -> list[str]:
                 for name in by_upper
                 if name.startswith(candidate)
                 and 0 < len(name) - len(candidate) <= _MAX_SUFFIX_LEN
+                and _looks_like_suffix(candidate, name[len(candidate):])
             },
             key=lambda s: (len(s), s),
         )
@@ -468,6 +490,26 @@ def _deviation_points(symbol: str, price: float) -> int:
         return 20  # 拿不到精度时退回原来的固定值 / fall back to the previous constant
     pts = int(price * _DEVIATION_FRACTION / point)
     return max(_DEVIATION_MIN_POINTS, min(_DEVIATION_MAX_POINTS, pts))
+
+
+# 本机的单笔手数上限。后端自己有更严的上限（MAX_VOLUME_PER_ORDER，默认 10）；这里只兜底
+# 「后端出错或被攻破、发来离谱手数」，所以放宽到正常单碰不到的值。
+# Local per-order cap. The backend enforces a tighter one (MAX_VOLUME_PER_ORDER, default
+# 10); this only backstops a faulty or compromised backend.
+MAX_ORDER_LOTS = 50.0
+
+
+def _volume_refusal(symbol: str, volume: float) -> str | None:
+    """开仓 / 挂单手数超过本机上限或券商上限时返回拒绝原因，否则 None。
+    超限直接拒，不夹到上限下出去：那样下的仍是一张大得离谱的单。
+    Refusal reason when an open / pending order exceeds the local or broker maximum.
+    Refused rather than clamped: a clamped order would still be absurdly large."""
+    info = mt5.symbol_info(symbol)
+    vmax = float(getattr(info, "volume_max", 0) or 0)
+    limit = min(MAX_ORDER_LOTS, vmax) if vmax > 0 else MAX_ORDER_LOTS
+    if volume <= limit + 1e-9:
+        return None
+    return f"手数 {volume:g} 超过单笔上限 {limit:g}，未执行 / Volume {volume:g} exceeds the {limit:g}-lot limit; not executed"
 
 
 def _normalize_volume(symbol: str, volume: float) -> float:
@@ -809,8 +851,9 @@ def read_live_quotes(path: str) -> list | None:
     return out
 
 
-def _positions_payload() -> list:
-    """读取持仓 / read open positions.
+def _positions_payload() -> list | None:
+    """读取持仓；查询失败返回 None（不是「没有持仓」）。
+    Read open positions; None means the query failed, not "no positions".
 
     只上报本平台开的仓位（魔术号匹配 PRISMX_MAGIC）：网页只管理它自己开出的
     仓，用户在 MT5 客户端手动开的仓不会出现在这里、也就不会被网页误平——
@@ -835,8 +878,8 @@ def _positions_payload() -> list:
     current price and SL/TP so the web app can display and act on positions.
     """
     positions = mt5.positions_get()
-    if not positions:
-        return []
+    if positions is None:
+        return None
     info = mt5.account_info()
     login = str(info.login) if info else None
     out = []
@@ -1403,6 +1446,86 @@ def _closed_trades_payload(deep_backfill: bool = False) -> list:
     return out
 
 
+# 含义明确是「没有执行」的返回码，只有它们才能报 REJECTED（可以安全重下）。
+# 用白名单而不是黑名单：表外的码（含以后新增的）一律按「结果不明」落 FAILED。刻意不在表里的：
+#   10010 DONE_PARTIAL   部分成交，已成交的那部分不能重下
+#   10011 ERROR          处理出错，不知道停在哪一步
+#   10012 TIMEOUT        请求超时，券商那边可能已经执行
+#   10023 ORDER_CHANGED  订单状态刚变过（撤单 / 改单时可能正好触发成交）
+#   10028 LOCKED         请求正锁着处理中
+#   10031 CONNECTION     与交易服务器断连，断在发出前还是发出后分不清
+# 写数字而不写 mt5.TRADE_RETCODE_*：10046 在 Python 包里没有名字。名字与数字的对应有测试核对。
+#
+# Retcodes that definitely mean "not executed" — the only ones reported as REJECTED ("safe
+# to retry"). A whitelist, so anything else, including codes added later, is FAILED
+# (outcome unknown). Deliberately absent: partial fill, processing error, timeout, order
+# state changed, locked, no connection. Literal numbers because 10046 has no name in the
+# Python package; a test checks the numbers against the real constants.
+_REJECT_RETCODES = frozenset({
+    10004,  # REQUOTE
+    10006,  # REJECT
+    10007,  # CANCEL（交易员取消）
+    10013,  # INVALID
+    10014,  # INVALID_VOLUME
+    10015,  # INVALID_PRICE
+    10016,  # INVALID_STOPS
+    10017,  # TRADE_DISABLED
+    10018,  # MARKET_CLOSED
+    10019,  # NO_MONEY
+    10020,  # PRICE_CHANGED
+    10021,  # PRICE_OFF
+    10022,  # INVALID_EXPIRATION
+    10024,  # TOO_MANY_REQUESTS
+    10025,  # NO_CHANGES
+    10026,  # SERVER_DISABLES_AT
+    10027,  # CLIENT_DISABLES_AT
+    10029,  # FROZEN
+    10030,  # INVALID_FILL
+    10032,  # ONLY_REAL
+    10033,  # LIMIT_ORDERS
+    10034,  # LIMIT_VOLUME
+    10035,  # INVALID_ORDER
+    10036,  # POSITION_CLOSED
+    10038,  # INVALID_CLOSE_VOLUME
+    10039,  # CLOSE_ORDER_EXIST
+    10040,  # LIMIT_POSITIONS
+    10041,  # REJECT_CANCEL（挂单激活被拒，单已撤）
+    10042,  # LONG_ONLY
+    10043,  # SHORT_ONLY
+    10044,  # CLOSE_ONLY
+    10045,  # FIFO_CLOSE
+    10046,  # HEDGE_PROHIBITED
+})
+_RETCODE_DONE_PARTIAL = 10010
+
+
+def _failure_status(result) -> str:
+    """没成功的返回码落 REJECTED（确定没执行）还是 FAILED（结果不明）。
+    REJECTED only when the retcode definitely means "not executed", else FAILED."""
+    retcode = getattr(result, "retcode", None)
+    if retcode in _REJECT_RETCODES:
+        return "REJECTED"
+    logger.warning("order_send 返回码 %s：结果不明，记为 FAILED / outcome unknown, recorded as FAILED "
+                   "(order=%s volume=%s comment=%s)", retcode, getattr(result, "order", None),
+                   getattr(result, "volume", None), getattr(result, "comment", None))
+    return "FAILED"
+
+
+def _partial_volume(result) -> float:
+    """部分成交时实际成交的手数；不是部分成交（或没给手数）返回 0。
+    Lots actually filled by a partial fill; 0 otherwise."""
+    if getattr(result, "retcode", None) != _RETCODE_DONE_PARTIAL:
+        return 0.0
+    return float(getattr(result, "volume", 0) or 0)
+
+
+def _no_reply(client_order_id: str) -> dict:
+    """order_send 返回 None 的回执：可能没送出去，也可能送出去了没读到回应 → FAILED。
+    Receipt for a None result: never sent or sent without a readable reply → FAILED."""
+    return {"clientOrderId": client_order_id, "success": False, "status": "FAILED",
+            "message": f"order_send failed: {mt5.last_error()}"}
+
+
 def _reject_reason(retcode: int) -> str:
     """把 MT5 下单返回码翻译成简短的中英文原因。
     Translate an MT5 retcode into a short bilingual reason.
@@ -1424,7 +1547,6 @@ def _reject_reason(retcode: int) -> str:
         mt5.TRADE_RETCODE_PRICE_OFF: "无可用报价 / No quotes",
         mt5.TRADE_RETCODE_TOO_MANY_REQUESTS: "请求过于频繁 / Too many requests",
         mt5.TRADE_RETCODE_INVALID_FILL: "成交模式不支持 / Unsupported fill mode",
-        mt5.TRADE_RETCODE_CONNECTION: "与交易服务器断连 / No connection",
         mt5.TRADE_RETCODE_LIMIT_VOLUME: "超出持仓/挂单量限制 / Volume limit reached",
     }
     return reasons.get(retcode, f"下单被拒绝 / Order rejected (#{retcode})")
@@ -1480,7 +1602,10 @@ def _confirm_order_filled(order_ticket: int) -> bool | None:
         if orders:
             saw_any = True
             state = getattr(orders[0], "state", None)
-            if state == mt5.ORDER_STATE_FILLED:
+            # 还有没成交的余量就不算全部成交，与下面 PARTIAL 同样处理。
+            # A remaining unfilled volume means it isn't a full fill; treat like PARTIAL below.
+            remaining = float(getattr(orders[0], "volume_current", 0) or 0)
+            if state == mt5.ORDER_STATE_FILLED and remaining <= 0:
                 return True
             # 明确的终态且不是成交：券商拒了 / 撤了 / 过期，这才是真的「没成交」。
             #
@@ -1533,7 +1658,9 @@ def _result_from_retcode(result, confirm: bool = True) -> tuple[str, bool]:
         # REJECTED — REJECTED reads as "safe to retry", which is exactly what we
         # cannot promise here.
         return "FAILED", False
-    return "REJECTED", False
+    # 部分成交、超时、断连等结果不明的码在这里落 FAILED。
+    # Partial fills, timeouts, lost connections and the like land as FAILED here.
+    return _failure_status(result), False
 
 
 def _open_comment(cmd: dict) -> str:
@@ -1565,7 +1692,11 @@ def _execute_order(cmd: dict, suffix: str = "") -> dict:
             "message": f"Symbol not available: {requested}",
         }
 
-    volume = _normalize_volume(symbol, float(cmd.get("volume", 0.0) or 0.0))
+    asked = float(cmd.get("volume", 0.0) or 0.0)
+    refusal = _volume_refusal(symbol, asked)
+    if refusal:
+        return {"clientOrderId": client_order_id, "success": False, "message": refusal}
+    volume = _normalize_volume(symbol, asked)
     sl, tp = _compute_stops(
         symbol, side,
         float(cmd.get("entry", 0.0) or 0.0),
@@ -1640,9 +1771,11 @@ def _execute_order(cmd: dict, suffix: str = "") -> dict:
                 request["type_filling"], alt, alt,
             )
             request["type_filling"] = alt
-            retried = mt5.order_send(request)
-            if retried is not None:
-                result = retried
+            # 重发没读到回应 = 结果不明，不能沿用第一次的 INVALID_FILL 报成被拒。
+            # No reply to the resend is unknown; don't fall back to the first rejection.
+            result = mt5.order_send(request)
+            if result is None:
+                return _no_reply(client_order_id)
     status, success = _result_from_retcode(result)
     # 成交价回退：部分经纪商在 IOC 成交时 result.price 为 0，
     # 依次回退到成交单(deal)价、请求价，避免回执价显示为 0。
@@ -1675,19 +1808,24 @@ def _execute_order(cmd: dict, suffix: str = "") -> dict:
         # The volume actually sent. _normalize_volume silently rewrites the request
         # to the broker's step and limits (0.005 becomes 0.01 — a doubled position),
         # so without this the UI would keep showing what the user typed.
-        "volume": volume,
+        # 部分成交报真正成交的那部分 / a partial fill reports what actually filled.
+        "volume": _partial_volume(result) or volume,
         "message": (
             "Order executed" if success
-            else _unconfirmed_reason() if status == "FAILED"
+            else _unconfirmed_reason(result) if status == "FAILED"
             else _reject_reason(result.retcode)
         ),
         "login": _current_login(),
     }
 
 
-def _unconfirmed_reason() -> str:
-    """FAILED（不知道成没成）时给用户看的话。措辞刻意不说「被拒绝」。
-    Wording for FAILED (outcome unknown). Deliberately never says "rejected"."""
+def _unconfirmed_reason(result=None) -> str:
+    """FAILED（不知道成没成，或只成交一部分）时给用户看的话。措辞刻意不说「被拒绝」。
+    Wording for FAILED (outcome unknown or partial). Deliberately never says "rejected"."""
+    partial = _partial_volume(result)
+    if partial > 0:
+        return (f"只成交了一部分（{partial:g} 手），请先在 MT5 核对持仓 / "
+                f"Partially filled ({partial:g} lots) — verify the position in MT5 first")
     return "执行结果未确认，请先在 MT5 核对持仓 / Outcome unconfirmed — verify the position in MT5 first"
 
 
@@ -1825,10 +1963,10 @@ def _close_position(cmd: dict) -> dict:
         # 实际平掉的手数（部分平仓会被步长规整，也可能因为请求量大于持仓量而变成全平）。
         # The volume actually closed: a partial close is step-aligned, and a request
         # larger than the position becomes a full close.
-        "volume": volume,
+        "volume": _partial_volume(result) or volume,
         "message": (
             "Position closed" if success
-            else _unconfirmed_reason() if status == "FAILED"
+            else _unconfirmed_reason(result) if status == "FAILED"
             else _reject_reason(result.retcode)
         ),
         "login": _current_login(),
@@ -1913,7 +2051,7 @@ def _modify_position(cmd: dict) -> dict:
         applied = _confirm_stops_applied(ticket, sl, tp, digits)
         status, success = ("FILLED", True) if applied else ("FAILED", False)
     else:
-        status, success = "REJECTED", False
+        status, success = _failure_status(result), False
     return {
         "clientOrderId": client_order_id,
         "success": success,
@@ -1978,8 +2116,9 @@ def _pending_type_name(raw_type: int) -> str | None:
     return None
 
 
-def _pending_orders_payload() -> list:
-    """读取本平台挂在券商那边的挂单 / read this platform's pending orders.
+def _pending_orders_payload() -> list | None:
+    """读取本平台挂在券商那边的挂单；查询失败返回 None。
+    Read this platform's pending orders; None means the query failed.
 
     与 `_positions_payload` 同一条边界：只上报魔术号匹配的单。用户自己在 MT5
     客户端里挂的单不会出现在网页上，也就不会被网页误撤——撤单是不可逆的，
@@ -1997,8 +2136,8 @@ def _pending_orders_payload() -> list:
     both channels feed one table. `price` is the trigger price, not a fill price.
     """
     orders = mt5.orders_get()
-    if not orders:
-        return []
+    if orders is None:
+        return None
     info = mt5.account_info()
     login = str(info.login) if info else None
     out = []
@@ -2136,7 +2275,11 @@ def _place_pending(cmd: dict, suffix: str = "") -> dict:
         return {"clientOrderId": client_order_id, "success": False,
                 "message": f"Symbol not available: {requested}"}
 
-    volume = _normalize_volume(symbol, float(cmd.get("volume", 0.0) or 0.0))
+    asked = float(cmd.get("volume", 0.0) or 0.0)
+    refusal = _volume_refusal(symbol, asked)
+    if refusal:
+        return {"clientOrderId": client_order_id, "success": False, "message": refusal}
+    volume = _normalize_volume(symbol, asked)
     info = mt5.symbol_info(symbol)
     # 触发价也对齐到 tick_size / the trigger price is snapped to the tick grid too
     price = _snap_price(float(cmd.get("price", 0.0) or 0.0), info)
@@ -2187,9 +2330,9 @@ def _place_pending(cmd: dict, suffix: str = "") -> dict:
         if alt is not None:
             logger.info("挂单成交模式被拒，改用 %s 重试一次 / pending filling rejected, retrying with %s", alt, alt)
             request["type_filling"] = alt
-            retried = mt5.order_send(request)
-            if retried is not None:
-                result = retried
+            result = mt5.order_send(request)
+            if result is None:   # 理由同 _execute_order / same reason as _execute_order
+                return _no_reply(client_order_id)
 
     ticket = int(getattr(result, "order", 0) or 0)
     if result.retcode == mt5.TRADE_RETCODE_DONE:
@@ -2198,7 +2341,7 @@ def _place_pending(cmd: dict, suffix: str = "") -> dict:
         ok = _confirm_pending_placed(ticket)
         status, success = ("PLACED", True) if ok else ("FAILED", False)
     else:
-        status, success = "REJECTED", False
+        status, success = _failure_status(result), False
 
     return {
         "clientOrderId": client_order_id,
@@ -2258,7 +2401,7 @@ def _cancel_pending(cmd: dict) -> dict:
         # whole window as cancelled; an unanswerable check is unknown, i.e. FAILED.
         status, success = ("FILLED", True) if _confirm_pending_removed(ticket) else ("FAILED", False)
     else:
-        status, success = "REJECTED", False
+        status, success = _failure_status(result), False
 
     return {
         "clientOrderId": client_order_id,
@@ -2354,9 +2497,9 @@ def _modify_pending(cmd: dict) -> dict:
         if alt is not None:
             logger.info("改挂单成交模式被拒，改用 %s 重试一次 / pending modify filling rejected, retrying with %s", alt, alt)
             request["type_filling"] = alt
-            retried = mt5.order_send(request)
-            if retried is not None:
-                result = retried
+            result = mt5.order_send(request)
+            if result is None:   # 理由同 _execute_order / same reason as _execute_order
+                return _no_reply(client_order_id)
 
     if result.retcode == mt5.TRADE_RETCODE_DONE:
         status, success = "FILLED", True
@@ -2368,7 +2511,7 @@ def _modify_pending(cmd: dict) -> dict:
         applied = _confirm_pending_modified(ticket, price, sl, tp, digits)
         status, success = ("FILLED", True) if applied else ("FAILED", False)
     else:
-        status, success = "REJECTED", False
+        status, success = _failure_status(result), False
 
     return {
         "clientOrderId": client_order_id,
@@ -2627,8 +2770,8 @@ def poll_terminal(
     返回 / returns:
       {
         "account": {...} | None,   # 含 detectedSuffix / includes detectedSuffix
-        "positions": [...],
-        "pendingOrders": [...],    # 券商那边真实挂着的挂单 / pending orders resting at the broker
+        "positions": [...] | None,      # None = 查询失败，不是没有持仓 / query failed, not flat
+        "pendingOrders": [...] | None,  # 券商那边真实挂着的挂单，None 同上 / pending orders at the broker
         "quotes": [...],           # bid/ask 报价 / bid/ask quotes
         "results": [...],          # 下单回执 / order results
         "closedTrades": [...],     # 新检测到的真实平仓明细（个人胜率用）/ newly detected real closes (personal win-rate)
@@ -2654,6 +2797,9 @@ def poll_terminal(
         suffix = _detect_suffix()
         if read_state:
             out["account"] = _account_payload(suffix)
+            # 先置 None：下面任何一步抛异常，都算「没读到」，不能当成「没有」上报。
+            # None first: an exception below means "not read", never "none open".
+            out["positions"] = out["pendingOrders"] = None
             out["positions"] = _positions_payload()
             out["pendingOrders"] = _pending_orders_payload()
             out["quotes"] = _quotes_payload(QUOTE_SYMBOLS, suffix)

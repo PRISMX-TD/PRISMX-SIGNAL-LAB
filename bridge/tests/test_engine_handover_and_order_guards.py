@@ -358,3 +358,35 @@ def test_deep_scan_raises_when_it_cannot_run(monkeypatch):
     assert mt5_worker._closed_trades_payload(deep_backfill=False) == []
     with pytest.raises(RuntimeError):
         mt5_worker._closed_trades_payload(deep_backfill=True)
+
+
+# ---- 8. 品种名不按前缀瞎猜 / no guessing symbols by prefix ---------------------------
+
+@pytest.mark.parametrize("table", [
+    ["EURUSD", "CLF", "CLX", "CL.US", "CL.NYSE"],      # 股票 / stocks
+    ["EURUSD", "WTI.US", "WTIC"],
+    ["EURUSD", "US300", "US3000.cash"],
+])
+@pytest.mark.parametrize("requested", ["USOIL", "WTI", "US30"])
+def test_prefix_lookalikes_are_not_candidates(table, requested):
+    """CLF / CL.US 是股票，US300 不是 US30：券商没有请求的品种时宁可不下。"""
+    assert mt5_worker.broker_symbol_candidates(requested, "", table) == []
+
+
+def test_cl_is_the_last_crude_alias_tried():
+    """CL 同时是股票代码：券商有别的原油写法时先用那个。"""
+    table = ["CL", "XTIUSD", "USOIL"]
+    assert mt5_worker.broker_symbol_candidates("WTI", "", table) == ["USOIL", "XTIUSD", "CL"]
+
+
+@pytest.mark.parametrize("requested,suffix,table,expected", [
+    ("XAUUSD", "", ["EURUSD", "XAUUSDm"], "XAUUSDm"),       # 无分隔符的后缀 / no separator
+    ("XAUUSD", "m", ["XAUUSDm", "XAUUSD"], "XAUUSDm"),
+    ("USOIL", "", ["USOIL.cash"], "USOIL.cash"),
+    ("US30", "", ["US30.cash"], "US30.cash"),
+    ("US30", "m", ["US30m"], "US30m"),                      # 探测到的后缀照用 / detected suffix
+    ("USOIL", ".s", ["WTI.s"], "WTI.s"),                    # 别名 + 账号后缀 / alias + account suffix
+    ("BTCUSDT", "", ["BTCUSD.p"], "BTCUSD.p"),
+])
+def test_normal_suffix_mappings_still_resolve(requested, suffix, table, expected):
+    assert mt5_worker.broker_symbol_candidates(requested, suffix, table)[0] == expected

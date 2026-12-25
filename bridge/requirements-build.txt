@@ -1,0 +1,7 @@
+# 打包与测试用的依赖 / build and test dependencies (Windows, Python 3.12)
+# 打包机和 CI 实际装的是 requirements-build.lock：含间接依赖和哈希，装包时逐个核对。
+# 改了这个文件或 requirements.txt 后重新生成锁文件，一起提交 / regenerate after any edit:
+#   uv pip compile requirements-build.txt --python-version 3.12 --python-platform x86_64-pc-windows-msvc --generate-hashes --no-annotate --no-header -o requirements-build.lock
+-r requirements.txt
+pyinstaller==6.22.3
+pytest==9.2.0

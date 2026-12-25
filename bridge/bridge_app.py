@@ -163,7 +163,22 @@ except Exception:
 # executed (they used to share the cache key "None"), and an "outcome unknown" placeholder is
 # persisted before execution, so a crash between order_send and recording the result can no
 # longer cause a second order when the backend re-delivers the command.
-APP_VERSION = "1.4.10"
+#
+# 1.4.11（2026-12-25 安全审计）：① 部分成交、超时、断连等结果不明的返回码报 FAILED，不再报
+# REJECTED（会诱导重下）；② 更新校验不通过时停止更新并提示联系客服，不再引导手动下载；其他
+# 失败只打开固定的官方发布页；③ 品种名不再按前缀猜（CL 不会匹配到 CLF、CL.US）；④ 持仓 /
+# 挂单查询失败的那一拍不上报，不再当成「没有」；⑤ 开仓手数超过本机或券商上限直接拒绝；
+# ⑥ 打包依赖全部锁版本并校验哈希，Pillow 升到 13.0.0；⑦ 开着多个 MT5 时，其中一个暂时读不到，
+# 60 秒内沿用它上一份持仓，不再让它的仓位从网页上消失。线上协议没变。
+#
+# 1.4.11 (2026-12-25 security audit): ambiguous retcodes (partial fill, timeout, no
+# connection…) are FAILED, not REJECTED; a failed update verification stops and points to
+# support instead of a manual download, other failures only open the fixed releases page;
+# symbols are no longer guessed by prefix; a failed positions / pending query skips that
+# report; opens above the local or broker maximum are refused; build dependencies are
+# hash-locked (Pillow 13.0.0); with several terminals, one that briefly can't be read keeps its last
+# positions for 60 s instead of vanishing from the web. No wire-protocol change.
+APP_VERSION = "1.4.11"
 
 # ---------- 更新检测 / Update check ----------
 # 通过 GitHub Releases 检查是否有更新的安装包版本。
@@ -290,6 +305,13 @@ HEARTBEAT_SLACK = 0.5
 # 空持仓（或内容没变）时的保活上报间隔（秒）。后端快照 TTL 600 秒，远大于此。
 # Keep-alive interval for an unchanged/empty positions report.
 POSITIONS_KEEPALIVE_SECONDS = 15.0
+
+# 开着好几个 MT5 时，其中一个这一拍连账号都读不到：先沿用它上一份持仓这么久（秒），再当它真的
+# 退出登录了。上报是整表替换，直接漏掉它等于告诉网页「那台没有持仓」。
+# With several terminals open, one that can't even return its account keeps its last positions in the
+# report this long before it counts as logged out. Reports replace the whole table, so leaving it out
+# would tell the web that terminal is flat.
+UNREADABLE_TERMINAL_GRACE = 60.0
 
 # 没人看网页时（后端 wantQuotes=false）的报价间隔（秒）。
 # Quote interval while nobody is watching the web page (backend said wantQuotes=false).
@@ -997,6 +1019,9 @@ class BridgeEngine:
         # table, so an immediate report must merge this terminal's fresh snapshot with
         # the other terminals' latest rather than sending only its own.
         self._pending_by_path: dict[str, list] = {}
+        # 读不到账号的终端：从什么时候开始读不到的（见 UNREADABLE_TERMINAL_GRACE）。
+        # When each unreadable terminal stopped answering.
+        self._unreadable_since: dict[str, float] = {}
         self._state_lock = threading.Lock()
         self._cmd_thread: threading.Thread | None = None
         # 时钟可注入（测试用）/ injectable clock (tests)
@@ -1428,13 +1453,18 @@ class BridgeEngine:
                             self._positions_by_path[path] = fresh
                         if fresh_pending is not None:
                             self._pending_by_path[path] = fresh_pending
-                        merged = [pos for lst in self._positions_by_path.values() for pos in lst]
-                        merged_pending = [o for lst in self._pending_by_path.values() for o in lst]
-                    http.post("/api/bridge/positions",
-                              {"data": merged, "pendingOrders": merged_pending})
-                    # 即时上报后让下一拍的状态循环上报一定放行，不与它的摘要比较。
-                    # Make the next status tick's report unconditional after this one.
-                    self._pos_digest = None
+                        body = {"data": [pos for lst in self._positions_by_path.values() for pos in lst]}
+                        # 这台终端还从没读到过持仓就不发：发出去等于说它没有仓位。挂单同理，不带那个键。
+                        # Never read this terminal's positions yet: don't report it as flat.
+                        # Same for pending orders, by leaving the key out.
+                        known = path in self._positions_by_path
+                        if path in self._pending_by_path:
+                            body["pendingOrders"] = [o for lst in self._pending_by_path.values() for o in lst]
+                    if known:
+                        http.post("/api/bridge/positions", body)
+                        # 即时上报后让下一拍的状态循环上报一定放行，不与它的摘要比较。
+                        # Make the next status tick's report unconditional after this one.
+                        self._pos_digest = None
             except Exception as e:
                 logger.warning("成交后即时上报持仓失败 / immediate positions report failed: %s", e)
 
@@ -1587,9 +1617,29 @@ class BridgeEngine:
             _close_quietly(self._http)
 
     @staticmethod
-    def _positions_digest(positions: list, pending_orders: list) -> str:
+    def _positions_digest(positions: list, pending_orders: list | None) -> str:
         blob = json.dumps([positions, pending_orders], sort_keys=True, default=str, separators=(",", ":"))
         return hashlib.blake2b(blob.encode("utf-8"), digest_size=16).hexdigest()
+
+    def _keep_unreadable(self, path: str) -> tuple[list, list | None] | None:
+        """这台终端这一拍读不到账号：宽限期内返回它上一份 (持仓, 挂单)，继续算进上报；挂单是 None =
+        从没读到过。过了宽限期，或本来就没有快照（一直没登录），返回 None 并丢掉快照。
+        A terminal that returned no account: its last (positions, pending) within the grace period, to
+        stay in the report; None once the grace is over or when it never had a snapshot."""
+        now = self._clock()
+        with self._state_lock:
+            if path not in self._positions_by_path:
+                return None
+            since = self._unreadable_since.setdefault(path, now)
+            if now - since < UNREADABLE_TERMINAL_GRACE:
+                pend = self._pending_by_path.get(path)
+                return list(self._positions_by_path[path]), (None if pend is None else list(pend))
+            self._positions_by_path.pop(path, None)
+            self._pending_by_path.pop(path, None)
+            self._unreadable_since.pop(path, None)
+        logger.warning("终端超过 %.0f 秒读不到账号，按已退出登录处理 / terminal unreadable, "
+                       "treated as logged out: %s", UNREADABLE_TERMINAL_GRACE, path)
+        return None
 
     def _tick(self):
         paths = scan_terminals()
@@ -1608,6 +1658,10 @@ class BridgeEngine:
         pending_orders: list = []
         quotes_by_account: list = []
         closed_trades: list = []
+        # 任一终端没读到（None）就不上报对应那张表：上报是整表替换，少一台等于「那台没有仓位」。
+        # Any terminal that failed to read (None) blocks that table's report: reports
+        # replace the whole table, so omitting one would read as "flat there".
+        positions_ok = pending_ok = True
         login_to_path: dict[str, str] = {}
         worker_errors: list[str] = []
         for path in paths:
@@ -1641,15 +1695,33 @@ class BridgeEngine:
                 # accounts came back, instead of vanishing silently.
                 logger.warning("poll_terminal(%s) 报错 / error: %s", path, res["error"])
             acc = res.get("account")
+            if not acc:
+                kept = self._keep_unreadable(path)
+                if kept is not None:
+                    positions.extend(kept[0])
+                    if kept[1] is None:
+                        pending_ok = False
+                    else:
+                        pending_orders.extend(kept[1])
             if acc:
+                self._unreadable_since.pop(path, None)
                 accounts.append(acc)
                 login_to_path[acc["login"]] = path
                 _path_login[path] = acc["login"]
-                positions.extend(res.get("positions", []))
-                pending_orders.extend(res.get("pendingOrders", []))
+                pos_rows, pend_rows = res.get("positions", []), res.get("pendingOrders", [])
+                if pos_rows is None or pend_rows is None:
+                    logger.warning("持仓或挂单查询失败，这一拍不上报 / positions or pending query failed, "
+                                   "skipping that report: %s", path)
+                positions_ok = positions_ok and pos_rows is not None
+                pending_ok = pending_ok and pend_rows is not None
+                positions.extend(pos_rows or [])
+                pending_orders.extend(pend_rows or [])
                 with self._state_lock:
-                    self._positions_by_path[path] = list(res.get("positions", []))
-                    self._pending_by_path[path] = list(res.get("pendingOrders", []))
+                    # 没读到就保留上一份快照 / a failed read keeps the previous snapshot
+                    if pos_rows is not None:
+                        self._positions_by_path[path] = list(pos_rows)
+                    if pend_rows is not None:
+                        self._pending_by_path[path] = list(pend_rows)
                 # 按账户上报，不跨终端合并——下单确认页要按选中账户取对应
                 # 交易商的报价。/ report per account, no cross-terminal merge —
                 # the order-confirmation page needs the selected account's own
@@ -1700,6 +1772,8 @@ class BridgeEngine:
                 self._positions_by_path.pop(stale, None)
             for stale in [k for k in self._pending_by_path if k not in paths]:
                 self._pending_by_path.pop(stale, None)
+            for stale in [k for k in self._unreadable_since if k not in paths]:
+                self._unreadable_since.pop(stale, None)
 
         # 2) 先上报持仓（触发自动仓位管理评估，命令立即入队），
         #    再拉指令（同一拍即可拿到刚入队的命令），比先 poll 再 positions
@@ -1718,11 +1792,14 @@ class BridgeEngine:
             # 内容与上次成功发出的一样、且距上次不足保活间隔就不发（空持仓最常见）。
             # Skip when identical to the last successful post and inside the keep-alive
             # window (an empty book is the common case).
-            digest = self._positions_digest(positions, pending_orders)
+            body: dict = {"data": positions}
+            if pending_ok:
+                # 不带这个键 = 后端保留现有挂单列表 / omitted = the backend keeps its list
+                body["pendingOrders"] = pending_orders
+            digest = self._positions_digest(positions, body.get("pendingOrders"))
             now = self._clock()
-            if not (digest == self._pos_digest and now - self._pos_sent_at < POSITIONS_KEEPALIVE_SECONDS):
-                self._http.post("/api/bridge/positions",
-                                {"data": positions, "pendingOrders": pending_orders})
+            if positions_ok and not (digest == self._pos_digest and now - self._pos_sent_at < POSITIONS_KEEPALIVE_SECONDS):
+                self._http.post("/api/bridge/positions", body)
                 self._pos_digest = digest
                 self._pos_sent_at = now
         except Exception as e:  # noqa: BLE001
@@ -2069,16 +2146,13 @@ def _parse_version(v: str) -> tuple[int, ...]:
 def check_latest_release(timeout: float = 6.0) -> dict | None:
     """查询 GitHub 最新 Release：版本号 + 安装包资产的直链，失败返回 None。
 
-    直链（browser_download_url）指向 GitHub 对象存储，打开即触发浏览器直接
-    下载该文件，不会展示任何 GitHub 页面——这是比跳转发布页更省心的更新体验。
-    找不到匹配文件名的资产时 download_url 为 None，调用方回退到发布页。
+    直链（browser_download_url）只给一键自更新用（下载后验签）；让用户手动下载时
+    一律打开固定的发布页。找不到匹配文件名的资产时 download_url 为 None。
 
     Query the latest GitHub Release: version tag + the installer asset's direct
-    URL; return None on any failure. The asset's browser_download_url points at
-    GitHub's object storage and triggers an immediate browser download with no
-    GitHub page in between — a smoother update flow than opening the releases
-    page. download_url is None if no asset matches the expected filename; the
-    caller then falls back to the releases page.
+    URL; return None on any failure. The direct URL is only for the one-click
+    update, which verifies what it downloads; manual downloads always open the
+    fixed releases page. download_url is None if no asset matches the filename.
     """
     try:
         req = request.Request(LATEST_RELEASE_API, method="GET")
@@ -2413,6 +2487,10 @@ def download_release(url: str, dest: str, progress, expected_sha256: str, timeou
             f.write(chunk)
             done += len(chunk)
             progress(done, total)
+    # 没收全是网络问题，不要落到下面的哈希校验里、把断线说成「校验未通过」。
+    # A short read is a network error; don't let it surface as a verification failure.
+    if total and done < total:
+        raise OSError(f"下载中断 / download interrupted ({done}/{total} bytes)")
     verify_downloaded_installer(dest, expected_sha256)
 
 
@@ -2778,22 +2856,16 @@ class BridgeGUI:
     def _show_update(self, release: dict):
         """显示更新提示条 / reveal the update banner."""
         latest = release["tag"]
-        # 优先直接下载安装包；找不到匹配资产才退回发布页。
-        # Prefer downloading the installer directly; fall back to the releases
-        # page only if no matching asset was found.
         # 换了一个新版本号就把「上次更新失败」的记忆清掉：上一版下载失败不代表
         # 这一版也会失败，否则一次失败会把之后所有版本都锁在手动下载上。
         # A new tag clears the previous failure: one bad download must not pin
         # every future version to the manual path.
         if (self._update_release or {}).get("tag") != latest:
             self._update_failed = False
-        # 同一版本上次已失败（可能是校验没过）就别再指回那个直链；直链也必须在白名单内。
-        # Same tag already failed (maybe verification) ⇒ keep the releases page; the
-        # direct link must be on a pinned host either way.
-        self._update_url = (
-            RELEASES_PAGE if self._update_failed
-            else safe_update_page_url(release.get("download_url") or RELEASES_PAGE)
-        )
+            # 手动下载只给固定的官方发布页，不用 Release 信息里的直链（那份信息没有签名）。
+            # Manual download always means the fixed releases page, never the direct link
+            # from the (unsigned) release JSON.
+            self._update_url = RELEASES_PAGE
         self._update_release = release
         # 一键自更新的三个前提缺一不可：打包态、有安装包直链、**公钥已配置**。
         # 公钥还是占位符时这里就是 False，界面只会引导手动下载——不校验就换 exe
@@ -2810,8 +2882,8 @@ class BridgeGUI:
             f"发现新版本 {latest}（当前 v{APP_VERSION}），点击一键更新并重启  /  "
             f"Update {latest} available — click to update and restart"
             if can_self_update else
-            f"发现新版本 {latest}（当前 v{APP_VERSION}），点击直接下载安装包  /  "
-            f"Update {latest} available — click to download the installer"
+            f"发现新版本 {latest}（当前 v{APP_VERSION}），点击打开官方发布页下载  /  "
+            f"Update {latest} available — click to open the official releases page"
         )
         # 插在标题行之后、连接卡片之前 / place it right below the header
         self.update_bar.pack(fill="x", padx=22, pady=(0, 6), after=self._title_row)
@@ -2819,9 +2891,10 @@ class BridgeGUI:
 
     def _on_update_click(self):
         """点提示条：打包态且有安装包直链就一键自更新；否则（源码态 / 没找到资产 / 上次自更新
-        失败）退回打开浏览器下载。
+        失败）打开官方发布页。校验没通过的版本什么都不打开（见 _open_update_page）。
         Banner click: self-update when packaged and a direct link exists; otherwise
-        (source checkout / no asset / previous self-update failed) open the browser."""
+        (source checkout / no asset / previous self-update failed) open the releases page.
+        A version that failed verification opens nothing (see _open_update_page)."""
         if self._updating:
             return
         release = self._update_release or {}
@@ -2837,8 +2910,10 @@ class BridgeGUI:
         threading.Thread(target=self._self_update_worker, args=(release,), daemon=True).start()
 
     def _self_update_worker(self, release: dict):
-        """后台下载 → 换文件 → 回 UI 线程重启。任何一步失败都把提示条改成"点击手动下载"。
-        Download → swap → restart on the UI thread; any failure degrades to manual download."""
+        """后台下载 → 换文件 → 回 UI 线程重启。校验没过就停止更新并提示联系客服；
+        其他失败改成"点击打开官方发布页"。
+        Download → swap → restart on the UI thread. A failed verification stops the update
+        and points to support; any other failure degrades to the releases page."""
         latest = release.get("tag", "")
         url = release["download_url"]
         exe = frozen_exe_path()
@@ -2865,9 +2940,10 @@ class BridgeGUI:
         except Exception as e:  # noqa: BLE001
             logger.exception("自更新失败 / self-update failed: %s", e)
             # 校验失败与「网络断了」是两回事，必须让用户看得出区别：前者意味着
-            # 拿到的包**来源不可信**，这时候引导他去官方发布页手动下载才安全。
-            # Distinguish a failed provenance check from a plain network error:
-            # the former means the bytes were not trustworthy.
+            # 拿到的包**来源不可信**，而官方发布页上挂的就是同一个包，不能再叫他去下载。
+            # Distinguish a failed provenance check from a plain network error: the former
+            # means the bytes were not trustworthy, and the releases page serves the very
+            # same file, so never send the user there.
             verification_failed = isinstance(e, UpdateVerificationError)
             try:
                 if os.path.exists(tmp):
@@ -2878,19 +2954,15 @@ class BridgeGUI:
             def failed():
                 self._updating = False
                 self._update_failed = True
-                if verification_failed:
-                    # 校验没过的正是 download_url 指向的那个文件——绝不能再把用户送去下载它；
-                    # 只给官方发布页（提示文字也是这么说的）。
-                    # The file that failed verification is exactly what download_url
-                    # points at: send the user to the official releases page instead.
-                    self._update_url = RELEASES_PAGE
+                # None = 点了也不打开任何下载 / None = clicking opens nothing
+                self._update_url = None if verification_failed else RELEASES_PAGE
                 self.update_var.set(
-                    "更新包来源校验未通过，已阻止自动更新；点击前往官方发布页手动下载  /  "
-                    "Update blocked: signature/checksum check failed — click to download "
-                    "from the official releases page"
+                    "更新包校验未通过，已停止更新。请不要手动下载，先联系客服；当前版本可继续使用  /  "
+                    "Update blocked: verification failed. Do not download it manually — "
+                    "contact support. This version keeps working"
                     if verification_failed else
-                    "自动更新失败，点击改为手动下载安装包  /  "
-                    "Auto-update failed — click to download the installer instead"
+                    "自动更新失败，点击打开官方发布页  /  "
+                    "Auto-update failed — click to open the official releases page"
                 )
             self.root.after(0, failed)
             return
@@ -2982,10 +3054,11 @@ class BridgeGUI:
         os._exit(0)
 
     def _open_update_page(self):
-        """打开安装包直链（触发浏览器直接下载）；无直链则退回发布页。
-        Open the installer's direct link (triggers an immediate browser
-        download); falls back to the releases page if no direct link exists.
-        """
+        """打开官方发布页；这个版本校验没通过时（_update_url 为 None）不打开任何东西。
+        Open the official releases page; nothing at all when this version failed
+        verification (_update_url is None)."""
+        if not self._update_url:
+            return
         # 只打开 https + 白名单域名的地址，其余一律换成官方发布页。
         # Only https URLs on UPDATE_ALLOWED_HOSTS; anything else → releases page.
         try:
