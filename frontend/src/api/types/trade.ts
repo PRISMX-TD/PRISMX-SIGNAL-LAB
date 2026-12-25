@@ -92,12 +92,10 @@ export interface SimulateResult {
 // 配置判；calendar = 网关不可达时的固定周末日历。nextOpenAt 休市时才有。
 // Whether a symbol trades now. source: gateway = MT5's own sessions; calendar = the
 // weekend fallback. nextOpenAt only while closed.
-// stale = 时段是开的，但报价停了 15 分钟以上（节假日）：只停开仓，平仓照常。
-// stale = in session but the price stopped for 15+ minutes (holiday): no new orders, closes still work.
 export interface MarketStatus {
   symbol: string
   open: boolean
-  source: 'gateway' | 'calendar' | 'stale'
+  source: 'gateway' | 'calendar'
   nextOpenAt: string | null
 }
 

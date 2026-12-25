@@ -14,6 +14,7 @@ import { isRtl } from '../../../i18n'
 import type { ChartAlert } from '../../../api/types'
 import { useGlobalQuote } from '../../../store/live'
 import { displaySymbol, localizeApiError } from '../../../api/utils'
+import { useMarketStatus } from '../../order/useMarketStatus'
 import SymbolLogo from './SymbolLogo'
 import { EMPTY } from '../../../utils/format'
 import Switch from '../../lq/LqSwitch'
@@ -284,7 +285,14 @@ const num = (v: number | null | undefined) => (v == null ? null : String(+v.toPr
 function ProSymbolMeta({ symbol, timezone }: { symbol: string; timezone: string }) {
   const { t, i18n } = useTranslation()
   const tt = (k: string, o?: Record<string, unknown>) => String(t(k, o))
-  const { data: sess } = useSymbolSessions(symbol || null)
+  const { data: meta } = useSymbolSessions(symbol || null)
+  // 时段表只拉一次；「现在开没开」跟下单表单用同一份每分钟更新的状态
+  // The timetable is fetched once; open / closed comes from the same per-minute status as the order forms
+  const live = useMarketStatus(symbol).status
+  const sess = useMemo(
+    () => (meta?.known && live?.source === 'gateway' ? { ...meta, openNow: live.open, nextOpenAt: live.nextOpenAt } : meta),
+    [meta, live],
+  )
   const { data: spec } = useChartSpec(symbol || null)
   // 两段的展开 / 收起记在专业版偏好里（跨刷新、跟账户走）。onToggle 在 React 改 open 属性时也会触发，
   // 值相同就不写，偏好晚到时不会回写一遍。

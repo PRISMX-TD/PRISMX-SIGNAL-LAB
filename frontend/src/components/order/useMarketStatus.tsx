@@ -18,9 +18,11 @@ import { orderApi } from '../../api/client'
 import type { MarketStatus } from '../../api/types'
 import { fmtStamp, parseTime } from '../../api/utils'
 
-// 表单打开期间定期复查：休市 → 开盘的那一刻不用关掉重开。
-// Re-check while the form is open so the open moment doesn't need a reopen.
+// 每分钟整点后 1–4 秒复查：券商的时段按分钟划分，休市、开盘都马上显示（错开几秒免得同时涌来）。
+// Re-check 1-4 s past every minute: sessions change on minute boundaries, so a close or an open shows at
+// once; the spread keeps clients from polling together.
 const POLL_MS = 60_000
+const nextMinute = () => POLL_MS - (Date.now() % POLL_MS) + 1000 + Math.random() * 3000
 
 export interface MarketState {
   /** null = 还没查到（不拦）/ null = not known yet (does not block) */
@@ -52,7 +54,7 @@ export function useMarketStatus(symbol: string): MarketState {
         // 休市且知道几点开盘：到点再查一次，比固定 60 秒更准。
         // Closed with a known reopen time: re-check right at that moment.
         const until = s.nextOpenAt ? parseTime(s.nextOpenAt)?.getTime() ?? 0 : 0
-        const wait = !s.open && until > Date.now() ? Math.min(POLL_MS, until - Date.now() + 1000) : POLL_MS
+        const wait = !s.open && until > Date.now() ? Math.min(nextMinute(), until - Date.now() + 1000) : nextMinute()
         timer = window.setTimeout(tick, Math.max(wait, 5000))
       } catch {
         // 查不到就不拦（后端下单时仍会判）/ unknown → don't block; the backend still judges
@@ -61,6 +63,7 @@ export function useMarketStatus(symbol: string): MarketState {
       }
     }
     setStatus(null)
+    if (!symbol) return
     void tick()
     return () => {
       alive = false
@@ -79,7 +82,6 @@ export function useMarketStatus(symbol: string): MarketState {
 export function useMarketClosedText(state: MarketState): string {
   const { t } = useTranslation()
   if (!state.closed) return ''
-  if (state.status?.source === 'stale') return String(t('order.quotesStalled'))
   return state.reopenText
     ? String(t('order.marketClosedUntil', { time: state.reopenText }))
     : String(t('order.marketClosed'))
