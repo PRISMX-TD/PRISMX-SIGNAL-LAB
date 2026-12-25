@@ -168,12 +168,12 @@ def get_status() -> dict:
 
 
 # 今日模型调用次数用 shared_state 的原子计数（Redis INCR，没配 Redis 时落进程内存后端，同其它计数器）。
-# 原来读状态 → 加一 → 整份写回，领导循环、整周任务、手动重写三处并发时会丢增量、超出每日上限。
+# 原来读状态 → 加一 → 整份写回，领导循环和整周任务并发时会丢增量、超出每日上限。
 # 做法：调模型前先 reserve_llm_call 占一个名额（INCR，超过上限就退回并拒绝）；generate 里
 # count_llm_call 只把这次占的名额「兑现」；没走到调用（失败在前）就 release 退回。
 # Today's LLM-call count is an atomic shared_state counter (Redis INCR; the in-process memory backend
 # without Redis, like the other counters). The old read-merge-write of the status blob lost increments
-# when the leader loop, the week job and a manual regenerate ran at once. Callers reserve a slot before
+# when the leader loop and the week job ran at once. Callers reserve a slot before
 # the call (INCR; over the cap → give it back and refuse); count_llm_call consumes the reservation; a
 # reservation never used is released.
 LLM_COUNTER_TTL = 2 * 86400

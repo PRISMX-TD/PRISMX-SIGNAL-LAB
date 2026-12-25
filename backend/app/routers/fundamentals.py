@@ -2,8 +2,7 @@
 
 - GET  /fundamentals         最新结果。2.0 起对所有登录用户开放（用户要求，2026-12-21）；
                               开关 fundamentals.public 还在（1.0 页面在读），但不再挡人。
-- GET  /fundamentals/history 每日分数历史（同样只要求登录）。
-- GET  /admin/fundamentals/settings、PUT 同路径：管理员看 / 改开关（写审计日志）。
+- PUT  /admin/fundamentals/settings：管理员改开关（写审计日志）。2.0 页面不调，但没更新的 1.0 App 还在调，不能删。
 - POST /admin/fundamentals/refresh：管理员手动重新取数并重算。
 
 Economic-data panel API, open to every signed-in user since 2.0 (user request, 2026-12-21). The
@@ -11,7 +10,7 @@ fundamentals.public switch is kept (the 1.0 page reads it) but no longer gates.
 """
 import json
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -37,19 +36,8 @@ def get_fundamentals(user: User = Depends(get_current_user), db: Session = Depen
     return {"ready": data is not None, **(data or {}), "public": service.get_settings(db)["public"]}
 
 
-@router.get("/history")
-def get_history(days: int = Query(60, ge=1, le=400), user: User = Depends(get_current_user),
-                db: Session = Depends(get_db)):
-    return {"days": service.history(db, days)}
-
-
 class FundamentalsSettings(BaseModel):
     public: bool
-
-
-@admin_router.get("/settings")
-def admin_settings(db: Session = Depends(get_db)):
-    return service.get_settings(db)
 
 
 @admin_router.put("/settings")

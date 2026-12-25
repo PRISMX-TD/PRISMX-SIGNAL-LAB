@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.models import Candle, EconRelease
+from app.models import Candle, EconRelease, PlatformSetting
 from app.routers import fundamentals as router
 from app.services import shared_cache
 from app.services.deps import get_current_user
@@ -120,7 +120,7 @@ def test_reading_still_requires_a_login():
     # 2.0 起不再按 public 开关挡人，但必须登录（普通用户能打开见下面 first_open 那条）
     # The public switch no longer gates, but a login is still required
     paths = {r.path: [d.call for d in r.dependant.dependencies] for r in router.router.routes}
-    assert set(paths) == {"/fundamentals", "/fundamentals/history"}
+    assert set(paths) == {"/fundamentals"}
     assert all(get_current_user in calls for calls in paths.values())
 
 
@@ -164,7 +164,8 @@ def test_compute_end_to_end(db_session, monkeypatch, mem_cache):
     assert any(c["key"] == "gdelt" for c in out["credits"])
     service.save_history(db_session, out)
     db_session.commit()
-    assert service.history(db_session)["2026-12-10"]["EURUSD"][1] == eu["bias"]
+    row = db_session.query(PlatformSetting).filter(PlatformSetting.key == service.HISTORY_KEY).one()
+    assert json.loads(row.value)["2026-12-10"]["EURUSD"][1] == eu["bias"]
 
 
 def test_cached_source_keeps_last_good_copy(mem_cache, monkeypatch):

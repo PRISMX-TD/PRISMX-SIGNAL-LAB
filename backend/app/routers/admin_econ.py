@@ -1,9 +1,9 @@
-"""财经日历的管理接口（2026-11-20，第一期只给管理员）：状态、设置、立即同步、日历列表、重写预案。
+"""财经日历的管理接口（2026-11-20，第一期只给管理员）：状态、设置、立即同步、日历列表、生成一周预案、补录公布值。
 main 里 include 时挂 require_admin，这里每个接口也自己要 require_admin。
 普通用户端的接口等管理员看过一段时间预案质量后再开。
 
 Economic-calendar admin endpoints (admin-only for now): status, settings, sync now, the calendar
-list, regenerate a preview. Guarded by require_admin on include and per endpoint.
+list, generate a week of previews, enter an actual. Guarded by require_admin on include and per endpoint.
 """
 import asyncio
 import json
@@ -38,10 +38,6 @@ class ManualActualIn(BaseModel):
     measure: str = Field(min_length=1, max_length=128)
     # 空 / null = 清除手动补录的值 / empty or null clears a manual actual
     actual: str | None = Field(default=None, max_length=20)
-
-
-class RegenerateIn(BaseModel):
-    groupKey: str = Field(min_length=5, max_length=128)
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -206,40 +202,6 @@ async def econ_generate_week(
 
 # 持有任务引用，防止被垃圾回收 / keep task references so they aren't garbage-collected
 _jobs: set = set()
-
-
-@router.post("/previews/regenerate")
-async def econ_regenerate(body: RegenerateIn, admin: User = Depends(require_admin)):
-    """手动重写一组的预案（调一次 DeepSeek，计入每日用量）。/ Rewrite one group's preview (one model call)."""
-    if not deepseek.configured():
-        raise HTTPException(400, "未配置 DEEPSEEK_API_KEY / DEEPSEEK_API_KEY is not set")
-    return await run_in_threadpool(_regenerate, body.groupKey)
-
-
-def _regenerate(key: str) -> dict:
-    from app.core.database import SessionLocal
-
-    db = SessionLocal()
-    try:
-        rows = db.query(EconRelease).filter(EconRelease.group_key == key).all()
-        if not rows or rows[0].at is None:
-            raise HTTPException(404, "没有这组数据 / No such release group")
-        primary, _ = previews._group_primary(rows[0].country, rows)
-        if primary is None:
-            raise HTTPException(400, "这组数据没有预期值，不写预案 / No consensus in this group, no preview")
-        cfg = store.get_settings(db)
-        existing = db.query(EconPreview).filter(EconPreview.group_key == key).first()
-        if existing is not None:
-            existing.consensus_sig = None   # 强制重写 / force a rewrite
-        # 原子占名额再调模型 / atomically reserve a daily slot before the call
-        p = store.generate_reserved(previews.generate, cfg["dailyLlmCap"], db, key, rows, store.utcnow())
-        if p is None:
-            db.rollback()
-            raise HTTPException(429, "今天的模型调用已到上限 / Today's model-call cap is reached")
-        db.commit()
-        return _group_payload(key, rows, p)
-    finally:
-        db.close()
 
 
 @router.post("/actual")

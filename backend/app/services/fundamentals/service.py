@@ -317,17 +317,6 @@ def save_history(db, result: dict) -> None:
     set_setting(db, HISTORY_KEY, hist)
 
 
-def history(db, days: int = 60) -> dict:
-    row = db.query(PlatformSetting).filter(PlatformSetting.key == HISTORY_KEY).first()
-    try:
-        hist = json.loads(row.value) if row else {}
-    except (ValueError, TypeError):
-        hist = {}
-    if not isinstance(hist, dict):
-        return {}
-    return {d: hist[d] for d in sorted(hist)[-days:]}
-
-
 def run_once(force_sources: bool = False) -> dict:
     """阻塞，放线程池。/ Blocking; run in a thread pool."""
     global _last_compute
