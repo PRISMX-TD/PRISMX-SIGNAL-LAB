@@ -1087,6 +1087,7 @@ namespace Prismx.Mt5Gateway
         //| POST /symbol-sessions  品种交易时段与当前是否可下单              |
         //| { symbol, login? } -> { symbol, group, tradeMode, serverTime,    |
         //|   serverUtcOffsetSec, sessionsKnown, holiday, openNow,           |
+        //|   sessionOpen (不看 TradeMode / ignores TradeMode),              |
         //|   nextOpenUtc, sessions:[{day,open,close}] }                     |
         //| 后端据此在下单前拦住休市品种(周末只有加密货币能下),并给前端显示  |
         //| 「预计开盘时间」。login 可省略:省略时按品种表里的最短匹配名读。    |
@@ -1138,6 +1139,7 @@ namespace Prismx.Mt5Gateway
                 .Field("sessionsKnown", info.SessionsKnown)
                 .Field("holiday", info.Holiday)
                 .Field("openNow", info.OpenNow)
+                .Field("sessionOpen", info.SessionOpen)
                 .Field("nextOpenUtc", (double)info.NextOpenUtc)
                 .BeginArray("sessions");
 

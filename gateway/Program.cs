@@ -64,6 +64,8 @@ namespace Prismx.Mt5Gateway
                     return RunSelfTest(cfg, args);
                 case "sym":
                     return RunSymSearch(cfg, args);
+                case "holidays":
+                    return RunHolidays(cfg, args);
                 case "closeall":
                     return RunCloseAll(cfg, args);
                 case "serve":
@@ -369,6 +371,37 @@ namespace Prismx.Mt5Gateway
         }
 
         //+------------------------------------------------------------------+
+        //| 只读:列出券商的假日表,以及给定品种此刻的开市判定                 |
+        //+------------------------------------------------------------------+
+        private static int RunHolidays(Config cfg, string[] args)
+        {
+            using (Mt5Link link = new Mt5Link(cfg))
+            {
+                link.ConnectOnly();
+
+                System.Collections.Generic.List<string> rows = link.DescribeHolidays();
+                Console.WriteLine("holidays: {0}", rows.Count);
+                foreach (string row in rows)
+                    Console.WriteLine("  " + row);
+
+                for (int i = 1; i < args.Length; i++)
+                {
+                    Mt5Link.SymbolSessionInfo info;
+                    MTRetCode res;
+                    if (!link.GetSymbolSessions(args[i], 0, out info, out res))
+                    {
+                        Console.WriteLine("  {0,-10} {1}", args[i], res);
+                        continue;
+                    }
+                    Console.WriteLine("  {0,-10} {1,-12} openNow={2} sessionOpen={3} holiday={4} tradeMode={5} nextOpenUtc={6}",
+                        args[i], info.Symbol, info.OpenNow, info.SessionOpen, info.Holiday, info.TradeMode, info.NextOpenUtc);
+                }
+            }
+
+            return 0;
+        }
+
+        //+------------------------------------------------------------------+
         //| 平掉某账号所有持仓                                                |
         //+------------------------------------------------------------------+
         private static int RunCloseAll(Config cfg, string[] args)
@@ -545,6 +578,7 @@ namespace Prismx.Mt5Gateway
             Console.WriteLine("PRISMX MT5 Gateway");
             Console.WriteLine();
             Console.WriteLine("用法:");
+            Console.WriteLine("  mt5gateway.exe holidays [品种...]                只读:券商假日表与品种开市判定");
             Console.WriteLine("  mt5gateway.exe selftest [客户账号] [品种] [手数]   自检");
             Console.WriteLine("  mt5gateway.exe serve                              常驻服务");
             Console.WriteLine("  mt5gateway.exe sym [关键词]                       搜券商品种表(默认 EURUSD)");

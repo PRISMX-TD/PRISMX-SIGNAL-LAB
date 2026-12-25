@@ -589,6 +589,11 @@ namespace Prismx.Mt5Gateway
             /// <summary>今天(服务器日期)对该品种是不是假日 / whether today is a holiday for it</summary>
             public bool Holiday;
             public bool OpenNow;
+            /// <summary>只看时段与假日、不看 TradeMode:此刻是不是开市。「只平」品种开市时
+            /// OpenNow=false 而它是 true,平仓据此放行;判不了时为 true。
+            /// Sessions and holidays only, ignoring TradeMode. A close-only symbol in session has
+            /// OpenNow=false but this true, which is what lets a close through; true when unknown.</summary>
+            public bool SessionOpen;
             /// <summary>下一次开盘的 UTC unix 秒;0 = 未知 / next open, UTC unix seconds; 0 = unknown</summary>
             public long NextOpenUtc;
             /// <summary>按星期(0=周日)的交易时段,每段 [开始分钟, 结束分钟) / per weekday (0=Sunday)</summary>
@@ -785,7 +790,74 @@ namespace Prismx.Mt5Gateway
             return "该品种休市中,不能下单" + when + " / market closed for this symbol";
         }
 
+        /// <summary>假日表的可读清单,给 holidays 命令核对用(含已停用的)。
+        /// Human-readable holiday table for the "holidays" command (disabled entries included).</summary>
+        public List<string> DescribeHolidays()
+        {
+            List<string> lines = new List<string>();
+            using (EnterGate())
+            {
+                uint total = _manager.HolidayTotal();
+                using (CIMTConHoliday hol = _manager.HolidayCreate())
+                {
+                    for (uint i = 0; i < total; i++)
+                    {
+                        if (_manager.HolidayNext(i, hol) != MTRetCode.MT_RET_OK)
+                            continue;
+
+                        List<string> masks = new List<string>();
+                        for (uint k = 0; k < hol.SymbolTotal(); k++)
+                            masks.Add(hol.SymbolNext(k));
+
+                        lines.Add(string.Format(CultureInfo.InvariantCulture,
+                            "{0:0000}-{1:00}-{2:00} {3} work={4:00}:{5:00}-{6:00}:{7:00} [{8}] {9}",
+                            hol.Year(), hol.Month(), hol.Day(),
+                            hol.Mode() == CIMTConHoliday.EnHolidayMode.HOLIDAY_ENABLED ? "on " : "off",
+                            hol.WorkFrom() / 60, hol.WorkFrom() % 60, hol.WorkTo() / 60, hol.WorkTo() % 60,
+                            string.Join(",", masks.ToArray()), hol.Description()));
+                    }
+                }
+            }
+            return lines;
+        }
+
+        private List<HolidayRule> _holidayCache;
+        private int _holidayCacheAt;
+        private const int HolidayCacheMs = 60000;
+
+        /// <summary>假日表(缓存 60 秒:几百条、每条十几个掩码,不必每次判时段都在锁里重读)。
+        /// 空表不缓存并记一条警告:券商有几百条假日,读到 0 条说明没订阅上或还没同步。
+        /// The holiday table, cached 60s: hundreds of rows with a dozen masks each are not worth
+        /// re-reading under the lock. An empty table is never cached and is logged, since this broker
+        /// has hundreds: zero rows means the pump is not subscribed or not synced yet.</summary>
         private List<HolidayRule> ReadHolidaysLocked()
+        {
+            List<HolidayRule> cachedRules = _holidayCache;
+            if (cachedRules != null && unchecked(Environment.TickCount - _holidayCacheAt) < HolidayCacheMs)
+                return cachedRules;
+
+            List<HolidayRule> rules = LoadHolidaysLocked();
+            if (rules.Count > 0)
+            {
+                if (cachedRules == null || cachedRules.Count != rules.Count)
+                    Log.Info("券商假日表已读到 {0} 条", rules.Count);
+                _holidayCache = rules;
+                _holidayCacheAt = Environment.TickCount;
+                return rules;
+            }
+
+            if (unchecked(Environment.TickCount - _holidayWarnAt) > 600000 || _holidayWarnAt == 0)
+            {
+                _holidayWarnAt = Environment.TickCount;
+                Log.Warn("券商假日表读到 0 条,节假日会被当成开市");
+            }
+            // 刚重连、还没同步时用上一份,别把假日当成开市 / keep the last good table while a reconnect syncs
+            return cachedRules ?? rules;
+        }
+
+        private int _holidayWarnAt;
+
+        private List<HolidayRule> LoadHolidaysLocked()
         {
             List<HolidayRule> rules = new List<HolidayRule>();
             uint total = _manager.HolidayTotal();
@@ -1001,6 +1073,7 @@ namespace Prismx.Mt5Gateway
                 // 读不到就按「可交易」报,但 SessionsKnown=false 让调用方知道这是没判。
                 // Report tradable when unknown; SessionsKnown=false tells callers it wasn't judged.
                 info.OpenNow = tradable;
+                info.SessionOpen = true;
                 return info;
             }
 
@@ -1011,12 +1084,6 @@ namespace Prismx.Mt5Gateway
             int minute = (int)((serverTime - dayIndex * 86400) / 60);
             int[] todayHoliday = HolidayWindowFor(holidays, dayIndex, name, path);
             info.Holiday = todayHoliday != null;
-
-            if (!tradable)
-            {
-                info.OpenNow = false;
-                return info;
-            }
 
             // 从今天起最多向前看 8 天找下一段时段。1970-01-01 是周四,MT5 的星期 0 = 周日。
             // Scan up to 8 days ahead. 1970-01-01 was a Thursday; MT5 weekday 0 = Sunday.
@@ -1034,13 +1101,16 @@ namespace Prismx.Mt5Gateway
 
                     if (d == 0 && minute >= s[0])
                     {
-                        info.OpenNow = true;
+                        info.SessionOpen = true;
+                        info.OpenNow = tradable;
                         info.NextOpenUtc = 0;
                         return info;
                     }
 
                     info.OpenNow = false;
-                    info.NextOpenUtc = day * 86400 + (long)s[0] * 60 - info.ServerUtcOffsetSec;
+                    // 不能开仓的品种不报开盘时间 / no reopen time for a symbol that cannot be opened
+                    if (tradable)
+                        info.NextOpenUtc = day * 86400 + (long)s[0] * 60 - info.ServerUtcOffsetSec;
                     return info;
                 }
             }

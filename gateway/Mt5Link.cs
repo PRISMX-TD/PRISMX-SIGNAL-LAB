@@ -1218,7 +1218,13 @@ namespace Prismx.Mt5Gateway
                     CIMTManagerAPI.EnPumpModes.PUMP_MODE_USERS |
                     CIMTManagerAPI.EnPumpModes.PUMP_MODE_ORDERS |
                     CIMTManagerAPI.EnPumpModes.PUMP_MODE_POSITIONS |
-                    CIMTManagerAPI.EnPumpModes.PUMP_MODE_SYMBOLS,
+                    CIMTManagerAPI.EnPumpModes.PUMP_MODE_SYMBOLS |
+                    // 假日表也要订阅:不订阅时 HolidayTotal() 恒为 0 且不报错,圣诞那天网关一直
+                    // 以为能交易,而 dealer 通道不受 MT5 客户端那道休市检查约束,单子真的成交了
+                    // (2026-12-25)。/ Holidays need their own pump flag: without it HolidayTotal() is
+                    // silently 0, so on Christmas the gateway thought the market was open - and dealer
+                    // requests bypass the client-side session check, so orders really filled.
+                    CIMTManagerAPI.EnPumpModes.PUMP_MODE_HOLIDAYS,
                     ConnectTimeoutMs);
 
                 if (res == MTRetCode.MT_RET_OK)
