@@ -9,7 +9,8 @@ from app.models import LeaderboardSnapshot, MT5Account, PeriodBaseline, User
 from app.services import shared_cache
 from app.services.gamification import equipped_badge_tiers, identity, periods
 from app.services.gamification.boards import (
-    _resolved_in_period, board_gates, leaderboard_cache_key, return_score,
+    _resolved_in_period, as_resolved, board_gates, leaderboard_cache_key, load_carry, period_entries,
+    return_score,
 )
 from app.services.gamification.finite import finite_board
 from app.services.settings_store import get_gamification_settings
@@ -238,14 +239,16 @@ def build_board_rows_payload(db: Session, viewer: User, board: str, period_key: 
             taken_at_by_login = {b.mt5_login: b.taken_at for b in baseline_rows}
             profits_by_login = _resolved_in_period(
                 db, viewer.id, logins, period_key, taken_at_by_login,
-                bounds=(period_start, period_end))
+                bounds=(period_start, period_end), with_pid=True)
+            carry = load_carry(db, period_key, {viewer.id})
             # 收益榜只数本金达标的仓位（与 compute_board_rows 同一个 return_score）。
             # The return board counts only in-range positions (same return_score as the board).
             def _sample(b):
-                resolved = profits_by_login.get(b.mt5_login, [])
-                if board != "return_pct" or not resolved:
-                    return len(resolved)
-                scored = return_score(b, resolved, gates["min_baseline_usd"])
+                entries = period_entries(b, profits_by_login.get(b.mt5_login, []), period_end,
+                                         carry.get((viewer.id, b.mt5_login)))
+                if board != "return_pct" or not entries:
+                    return sum(1 for e in entries if e.win is not None)
+                scored = return_score(b, as_resolved(entries), gates["min_baseline_usd"])
                 return scored[1] if scored else 0
             samples = {b.mt5_login: _sample(b) for b in baseline_rows}
             # 笔数并列（常见：本期都还是 0 笔）时取最近拍基线的号，再按账户号定死，

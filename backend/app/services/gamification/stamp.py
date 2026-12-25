@@ -23,9 +23,10 @@ def is_stampable(status: str | None, action: str | None) -> bool:
 def lookup_trade_mode(db, user_id: str, login: str | None):
     if not login:
         return None
-    row = (db.query(MT5Account.trade_mode)
-             .filter(MT5Account.user_id == user_id, MT5Account.login == login)
-             .first())
+    # 同号有直连行时只认它：桥接行的类型是用户自报的。/ The gateway row wins over a self-reported twin.
+    rows = (db.query(MT5Account.trade_mode, MT5Account.source)
+              .filter(MT5Account.user_id == user_id, MT5Account.login == login).all())
+    row = next((r for r in rows if r[1] == "gateway"), rows[0] if rows else None)
     return row[0] if row else None
 
 

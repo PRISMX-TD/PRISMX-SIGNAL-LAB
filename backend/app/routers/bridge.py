@@ -11,9 +11,9 @@ from threading import Lock
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, PlainValidator, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PlainValidator, ValidationError, field_validator, model_validator
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -23,6 +23,7 @@ from app.core.rate_limit import client_ip_key, hit_limit, limit_exhausted
 from app.core.security import authenticate_api_token, hash_api_token
 from app.models import ClosedTrade, MT5Account, Order, Signal, User
 from app.services.order_payload import (
+    OPENED_POSITION,
     conditional_order_update,
     is_reverse_order,
     is_stale_pending,
@@ -38,7 +39,7 @@ from app.services.closed_trade_store import (
 )
 from app.services.deps import ONLINE_WINDOW, disabled_account_error, get_current_user, is_account_online
 from app.services.gateway_binding import (
-    bind_event_data, is_removed, is_revoked, log_unbind, mark_removed, not_removed, restore_removed,
+    bind_event_data, gateway_logins_ever, is_removed, is_revoked, log_unbind, mark_removed, not_removed, restore_removed,
 )
 from app.services.open_account import agent_open_account_url
 from app.services.plans import max_mt5_accounts, plan_slot_rows, shown_account_limit
@@ -330,7 +331,34 @@ def get_bridge_user(
     # BRIDGE_AUTH_VERSION, so stale cached instances are reloaded within ~1s.
     if user.disabled_at is not None:
         raise disabled_account_error(user)
+    if not _bridge_rate_ok(user.id):
+        raise HTTPException(status_code=429, detail="请求过于频繁 / Too many requests")
     return user
+
+
+# 每个用户每分钟最多多少个桥接请求（每个 worker 各算各的）。正常桥接一秒 3~4 个，一键平仓时一阵
+# 十几个；以前不限，一个免费号就能把数据库连接占满（审计 2026-12-25，H9）。计数放在进程内：桥接
+# 请求太密，不值得每个都多一次 Redis 往返。同时在处理的请求数另在 core/admission 里限。
+# Bridge requests per user per minute, per worker. A real bridge sends 3-4 a second with short bursts
+# on close-all; unlimited, one free account could exhaust the DB pool. In-process on purpose: these
+# requests are too frequent to pay a Redis round trip each. In-flight requests are capped in admission.
+BRIDGE_USER_RATE_PER_MINUTE = 1200
+_bridge_rate: dict[str, list] = {}
+_bridge_rate_lock = Lock()
+
+
+def _bridge_rate_ok(user_id: str) -> bool:
+    minute = int(time.monotonic() // 60)
+    with _bridge_rate_lock:
+        entry = _bridge_rate.get(user_id)
+        if entry is None or entry[0] != minute:
+            if len(_bridge_rate) > 20000:
+                for k in [k for k, v in _bridge_rate.items() if v[0] != minute]:
+                    del _bridge_rate[k]
+            _bridge_rate[user_id] = [minute, 1]
+            return True
+        entry[1] += 1
+        return entry[1] <= BRIDGE_USER_RATE_PER_MINUTE
 
 
 # ---------- Token 鉴权缓存 / API-token auth cache ----------
@@ -950,6 +978,9 @@ def _report_accounts_db_work(
     # 新建 / 复活用的上限：套餐不限时退回绝对上限；行数累计上限另算（见 MAX_BRIDGE_ACCOUNT_ROWS）。
     # Cap for new / revived rows: the absolute cap when the plan is unlimited; total rows apart.
     create_limit = account_limit if account_limit is not None else MAX_BRIDGE_ACCOUNTS
+    # 桥接停开期间不收新用户：从没用过桥接的人登记不了账号，老用户照旧。
+    # While bridge sign-up is closed, users with no bridge history can't register accounts.
+    signup_ok = settings.BRIDGE_SIGNUP_OPEN or any(r.source != "gateway" for r in all_rows)
     bridge_row_count = sum(1 for r in all_rows if r.source != "gateway")
     suffix_by_login: dict[str, str] = {}
     online_logins: set[str] = set()
@@ -972,13 +1003,14 @@ def _report_accounts_db_work(
         if allowed_bound is not None and acc.login in bound_set and acc.login not in allowed_bound:
             rejected_logins.append(acc.login)
             continue
-        # 不带 server 的上报撞上同 login 的 gateway 绑定（含已撤销 / 已删除的）：整条忽略。
-        # 正常桥接总会报 server（MT5 的 account_info().server），不带的只可能是旧版或伪造；
-        # 既不碰 gateway 行，也不另建一条同 login 的桥接行去占配额。
-        # A server-less report for a login that has a gateway binding (live, revoked or
-        # removed) is ignored: a real bridge always reports the server, so this is an old
-        # build or a forgery. Neither touch the gateway row nor add a twin bridge row.
-        if not acc.server and acc.login in gateway_logins:
+        # 绑过直连的号（含已撤销 / 已删除的）不再收桥接上报：指令本来就只走直连、桥接领不到，
+        # 而多出来的桥接行余额和类型都是自报的，能干扰对账与比赛快照（审计 2026-12-25，H3）。
+        # A login ever bound via the gateway takes no bridge reports: its orders never go to the
+        # bridge anyway, and a self-reported twin row could skew reconciliation and end snapshots.
+        if acc.login in gateway_logins:
+            continue
+        if not signup_ok:
+            rejected_logins.append(acc.login)
             continue
         # 复活前先记下这行原来是不是用户删掉的、哪一刻删的：_upsert_account 里的
         # restore_removed 会把这两样清掉，而复活的去重键要用删除时间。纯内存读。
@@ -1454,8 +1486,11 @@ def _backfill_logins_cached(db: Session, user_id: str, logins: list[str]) -> lis
     return out
 
 
+RESULT_MESSAGE_MAX = 500
+
+
 class BridgeResultRequest(BaseModel):
-    clientOrderId: str
+    clientOrderId: str = Field(max_length=128)
     success: bool
     # 执行结果的三态。桥接 1.4.2 起发这个字段；更老的桥接只发 success，那时按
     # 老口径回落（见 _result_status）。
@@ -1510,6 +1545,13 @@ class BridgeResultRequest(BaseModel):
     # bridges omit it, in which case the stored value is left alone.
     volume: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     message: str | None = None
+
+    @field_validator("message")
+    @classmethod
+    def _cap_message(cls, v: str | None) -> str | None:
+        """原文只留前 500 字：它会落库、推给前端，长度由客户端决定。/ Client text, stored and pushed: cap it."""
+        return v[:RESULT_MESSAGE_MAX] if v else v
+
     # 实际执行该指令的 MT5 账号 login。未指定目标账号、靠"唯一在线账号"兜底
     # 路由时，落库的指令本身不知道最终打到了哪个账号；有了这个字段，个人胜率
     # 按 (login, position ticket) 匹配平仓明细时才不会因为 mt5_login 缺失而配不上。
@@ -1611,6 +1653,27 @@ def _result_db_work(db: Session, user_id: str, req: "BridgeResultRequest"):
     reported_login = req.login if req.login not in gateway_owned else None
 
     final_status = _result_status(req)
+    # 开仓单的票号一单一个：本人这个账号下已有别的开仓单用了这个票号，就不记（审计 2026-12-25，
+    # #9：几张单填同一个票号，一笔平仓会被算成好几笔成绩）。
+    # An opening order's ticket is unique: refuse one already held by another of this user's opening
+    # orders on the account, or one close would score several times.
+    ticket_login = order.mt5_login or reported_login
+    if req.mt5Ticket and order.action in ("ORDER", "PENDING") and (
+        db.query(Order.id)
+        .filter(
+            Order.user_id == user_id,
+            Order.id != order.id,
+            or_(Order.mt5_login == ticket_login, Order.mt5_login.is_(None)),
+            OPENED_POSITION,
+            or_(Order.mt5_ticket == req.mt5Ticket, Order.mt5_position == req.mt5Ticket),
+        )
+        .first()
+    ) is not None:
+        logger.warning(
+            "桥接回执的票号已属于另一张单，不记 / duplicate ticket in bridge result dropped: "
+            "user=%s order=%s ticket=%s", user_id, req.clientOrderId, req.mt5Ticket,
+        )
+        req = req.model_copy(update={"mt5Ticket": None})
     values = {
         "status": final_status,
         "mt5_ticket": req.mt5Ticket,
@@ -2138,6 +2201,8 @@ MAX_TRADES_PER_REPORT = 500
 # tickets are client-chosen, so without a cap one user could grow the shared table
 # forever. Past it, new unverified legs are dropped; verified legs and enrichment are not.
 MAX_UNVERIFIED_LEGS_PER_USER = 50000
+# 不分核没核过的总上限。/ Cap on stored legs altogether, verified or not.
+MAX_LEGS_PER_USER = 200000
 
 
 class BridgeClosedTradesRequest(BaseModel):
@@ -2168,35 +2233,14 @@ def _live_bridge_logins(db: Session, user_id: str, logins: set[str]) -> set[str]
     return {r[0] for r in rows}
 
 
-def _live_gateway_logins(db: Session, user_id: str, logins: set[str]) -> set[str]:
-    """本用户名下有仍有效（未软删、未撤销）gateway 行的 login。这些账号的平仓历史由
-    网关自己写，桥接通道一律不收——哪怕用户另用别的服务器名给同一 login 建了桥接行。
-    Logins this user has a live (not removed, not revoked) gateway row for. The
-    gateway owns their history, so bridge legs are refused even when a second
-    bridge row exists for the same login under another server name."""
-    if not logins:
-        return set()
-    rows = (
-        db.query(MT5Account.login)
-        .filter(
-            MT5Account.user_id == user_id,
-            MT5Account.source == "gateway",
-            MT5Account.login.in_(list(logins)),
-            MT5Account.revoked_at.is_(None),
-            not_removed(),
-        )
-        .all()
-    )
-    return {r[0] for r in rows}
-
-
 def _trade_history_db_work(
     db: Session, user_id: str, legs: list["BridgeClosedTrade"]
 ) -> tuple[int, int, int]:
     """核验 + 落库，返回 (新插入条数, 未通过核验条数, 被拒条数)。
 
     被拒：这条腿的账号不是本人仍挂着的桥接账号（只经 gateway 绑定、已删除、或根本不是
-    本人的），或者本人对这个账号还有一条有效的 gateway 行（不管有没有桥接行）。这类腿没有任何正当理由走桥接通道上来——而 known_position_ids 会认 gateway
+    本人的），或者本人绑过这个账号的直连——撤销、解绑之后也一样：以前只看仍有效的绑定，
+    解绑再挂条桥接行就能往直连时期的订单上补假平仓（审计 2026-12-25，H2）。这类腿没有任何正当理由走桥接通道上来——而 known_position_ids 会认 gateway
     订单的仓位号，不挡的话，拿自己的 API Token 就能给直连账户的真实仓位伪造一条
     verified 的高盈利平仓腿进比赛成绩；还会抢先占住 deal_ticket，让网关稍后写入的真腿
     只能补空列、永远继承伪造腿的结论。所以直接丢弃，不入库。
@@ -2209,11 +2253,11 @@ def _trade_history_db_work(
     squat the deal_ticket the gateway later writes.
     """
     leg_logins = {leg.login for leg in legs}
-    # 有效 gateway 行优先：_upsert_account 按 (login, server) 建行，换个服务器名就能给
+    # 有过 gateway 行就不收：_upsert_account 按 (login, server) 建行，换个服务器名就能给
     # 直连账号临时挂一条桥接行，报完伪造腿再删掉、连 nonGateway 标记一起抹掉。
-    # A live gateway row wins: _upsert_account keys rows by (login, server), so a
+    # Any gateway row, past or present, wins: _upsert_account keys rows by (login, server), so a
     # throwaway bridge row under another server name must not open this channel.
-    bridged = _live_bridge_logins(db, user_id, leg_logins) - _live_gateway_logins(
+    bridged = _live_bridge_logins(db, user_id, leg_logins) - gateway_logins_ever(
         db, user_id, leg_logins)
     accepted = [leg for leg in legs if leg.login in bridged]
     rejected = len(legs) - len(accepted)
@@ -2253,21 +2297,26 @@ def _trade_history_db_work(
             )
     # 本人已入库的未核验腿数：到 MAX_UNVERIFIED_LEGS_PER_USER 就不再收新的未核验腿。
     # Stored unverified legs so far; new ones stop at MAX_UNVERIFIED_LEGS_PER_USER.
-    unverified_stored = 0
+    unverified_stored = total_stored = 0
     if accepted:
-        unverified_stored = (
-            db.query(func.count(ClosedTrade.id))
-            .filter(ClosedTrade.user_id == user_id, or_(ClosedTrade.verified.is_(None),
-                                                        ClosedTrade.verified.is_(False)))
-            .scalar()
-            or 0
+        verified_stored, total_stored = (
+            db.query(func.coalesce(func.sum(case((ClosedTrade.verified.is_(True), 1), else_=0)), 0),
+                     func.count(ClosedTrade.id))
+            .filter(ClosedTrade.user_id == user_id)
+            .one()
         )
+        unverified_stored = total_stored - verified_stored
     inserted = 0
     unverified = 0
     implausible = 0
     for leg in accepted:
         is_ours = (leg.login, leg.positionTicket) in known
         is_new = (leg.login, leg.dealTicket) not in stored_deals
+        if is_new:
+            if total_stored >= MAX_LEGS_PER_USER:
+                rejected += 1
+                continue
+            total_stored += 1
         payload = leg.model_dump()
         # 归属对得上、且是新腿：再拿服务端行情核一遍盈亏。超出物理上限的照常入库但标
         # verified=False——所有公开统计只认 True，于是它不计分（2026-10-10 产品决定）。
@@ -2303,9 +2352,12 @@ def _trade_history_db_work(
             # closes" would widen the bound again.
             remaining = None
             order_volume = facts.get("volume")
+            prior_profit, prior_closed_at = 0.0, None
             if order_volume is not None and order_volume > 0:
-                closed_before = (
-                    db.query(func.coalesce(func.sum(ClosedTrade.close_volume), 0.0))
+                closed_before, prior_profit, prior_closed_at = (
+                    db.query(func.coalesce(func.sum(ClosedTrade.close_volume), 0.0),
+                             func.coalesce(func.sum(ClosedTrade.profit), 0.0),
+                             func.max(ClosedTrade.closed_at))
                     .filter(
                         ClosedTrade.user_id == user_id,
                         ClosedTrade.mt5_login == leg.login,
@@ -2313,8 +2365,7 @@ def _trade_history_db_work(
                         ClosedTrade.deal_ticket != leg.dealTicket,
                         ClosedTrade.verified.is_(True),
                     )
-                    .scalar()
-                    or 0.0
+                    .one()
                 )
                 remaining = max(float(order_volume) - float(closed_before), 0.0)
             ok, basis = leg_profit_plausible(
@@ -2323,6 +2374,9 @@ def _trade_history_db_work(
                 symbol_suffix=getattr(acct, "symbol_suffix", None),
                 expected_symbol=facts.get("symbol"),
                 expected_volume=remaining,
+                order_volume=order_volume or None,
+                prior_profit=float(prior_profit or 0.0),
+                prior_closed_at=prior_closed_at,
             )
             if not ok:
                 is_ours = False

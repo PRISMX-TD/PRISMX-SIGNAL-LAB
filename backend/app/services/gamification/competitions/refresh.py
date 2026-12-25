@@ -209,8 +209,8 @@ def snapshot_competitions(db, now: datetime) -> dict:
 
     running：先 `reconcile_deposits(db, comp_key, now=now, bounds=(starts_at,
     ends_at))`（基线拍照在报名/自动入场时完成，快照不补拍），再算行。
-    ended（未 settled）：只重算计分，不再对账（与周期榜「结束周期不对账」的
-    语义一致）。settled/draft/upcoming 绝不触碰。
+    ended（未 settled）：重算计分；对账只在结束后的宽限期内继续（RECONCILE_GRACE，与周期榜
+    一致）。settled/draft/upcoming 绝不触碰。
 
     单场比赛的算行/排名/快照替换逻辑复用 `_snapshot_one_comp`——`settle_competition`
     终审前刷新快照走的是同一份实现，不重复维护两套。
@@ -222,8 +222,9 @@ def snapshot_competitions(db, now: datetime) -> dict:
         key = comp_period_key(comp.id)
         starts_at = _aware(comp.starts_at)
         ends_at = _aware(comp.ends_at)
-        if comp.status == "running":
-            reconcile_deposits(db, key, now=now, bounds=(starts_at, ends_at))
+        # 刚结束的再对一小会儿账，补上最后一分钟的入金（reconcile_deposits 自己有宽限期）。
+        # Keep reconciling briefly past the end for last-minute deposits (it stops itself).
+        reconcile_deposits(db, key, now=now, bounds=(starts_at, ends_at))
         sig, same = _comp_check(db, comp)
         if same is not None:
             total_rows += int(same.get("rows", 0))

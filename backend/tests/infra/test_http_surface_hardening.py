@@ -129,8 +129,27 @@ def test_allowed_origins_still_work(origin):
     assert "access-control-allow-credentials" not in res.headers
 
 
-# 本项目自己的 Vercel 预览（分支部署）放行，别人的 *.vercel.app 不放行。
-# This project's own Vercel previews are allowed; other *.vercel.app origins are not.
+# Vercel 预览地址默认不放行；要用时在 .env 里写 config.py 注释里那一条，只认本团队的后缀。
+# Vercel previews are off by default; the pattern documented in config.py admits this team's only.
+PREVIEW_RX = r"^https://prismx-signal-[a-z0-9-]+-prism-xs-projects-40ae1c34\.vercel\.app$"
+
+
+@pytest.mark.parametrize("origin", [
+    "https://prismx-signal-5ax9univ0-prism-xs-projects-40ae1c34.vercel.app",
+    "https://prismx-signal-evil.vercel.app",
+])
+def test_vercel_previews_are_off_by_default(origin):
+    from app.core.config import Settings
+    from app.main import app
+
+    assert Settings.model_fields["CORS_PREVIEW_ORIGIN_REGEX"].default == ""
+    res = TestClient(app).options(
+        "/api/health",
+        headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
+    )
+    assert "access-control-allow-origin" not in res.headers
+
+
 @pytest.mark.parametrize(
     "origin, allowed",
     [
@@ -142,16 +161,12 @@ def test_allowed_origins_still_work(origin):
         ("http://prismx-signal-x-prism-xs-projects-40ae1c34.vercel.app", False),
     ],
 )
-def test_vercel_preview_origins(origin, allowed):
-    from app.main import app
+def test_documented_preview_pattern(origin, allowed):
+    import re
 
-    client = TestClient(app)
-    res = client.options(
-        "/api/health",
-        headers={"Origin": origin, "Access-Control-Request-Method": "GET"},
-    )
+    from app.main import cors_origin_regex
 
-    assert (res.headers.get("access-control-allow-origin") == origin) is allowed
+    assert bool(re.compile(cors_origin_regex(None, PREVIEW_RX)).fullmatch(origin)) is allowed
 
 
 def test_preview_regex_survives_env_regex():
@@ -159,13 +174,11 @@ def test_preview_regex_survives_env_regex():
     A CORS_ORIGIN_REGEX in the server's .env must not override the preview allowance."""
     import re
 
-    from app.core.config import settings
     from app.main import cors_origin_regex
 
-    merged = cors_origin_regex(r"^https://fixed\.example\.com$", settings.CORS_PREVIEW_ORIGIN_REGEX)
-    rx = re.compile(merged)
+    rx = re.compile(cors_origin_regex(r"^https://fixed\.example\.com$", PREVIEW_RX))
     assert rx.fullmatch("https://fixed.example.com")
     assert rx.fullmatch("https://prismx-signal-abc-prism-xs-projects-40ae1c34.vercel.app")
     assert not rx.fullmatch("https://evil.vercel.app")
     assert cors_origin_regex(None, "") is None
-    assert cors_origin_regex("", settings.CORS_PREVIEW_ORIGIN_REGEX) == f"(?:{settings.CORS_PREVIEW_ORIGIN_REGEX})"
+    assert cors_origin_regex("", PREVIEW_RX) == f"(?:{PREVIEW_RX})"

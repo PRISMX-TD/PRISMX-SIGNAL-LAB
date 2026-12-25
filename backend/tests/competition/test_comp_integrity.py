@@ -8,8 +8,9 @@ from app.models import (
     Competition, CompetitionParticipant, MT5Account, Order, PeriodBaseline, User,
 )
 from app.services.gamification.competitions import (
-    HEDGE_WINDOW_SECONDS, comp_period_key, competition_integrity,
+    comp_period_key, competition_integrity,
 )
+from app.services.gamification.competitions.flags import HEDGE_WINDOW_SIMILAR_SECONDS
 from app.services.gateway_binding import REASON_PASSWORD_CHANGED, REASON_USER_REMOVED
 
 UTC = timezone.utc
@@ -58,8 +59,8 @@ def test_opposite_orders_within_window_form_a_pair(db_session):
     at = T0 + timedelta(hours=1)
     _order(db_session, u1, "A", "BUY", at)
     _order(db_session, u2, "B", "SELL", at + timedelta(seconds=30))
-    # 离 A 超过 60 秒、与 B 同向：都不成对 / >60s from A, same side as B
-    _order(db_session, u3, "C", "SELL", at + timedelta(seconds=HEDGE_WINDOW_SECONDS + 1))
+    # 离 A 超过半小时、与 B 同向：都不成对 / >30min from A, same side as B
+    _order(db_session, u3, "C", "SELL", at + timedelta(seconds=HEDGE_WINDOW_SIMILAR_SECONDS + 1))
 
     report = competition_integrity(db_session, comp)
 

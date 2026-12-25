@@ -263,7 +263,7 @@ def test_catch_up_frames_come_from_one_snapshot_call_in_order(monkeypatch):
 
 def test_known_empty_snapshot_is_pushed_but_unknown_is_not(monkeypatch):
     """Redis 里确有快照、只是空（positions_known / pending_known）：照推 []，前端才会把重连前
-    已平掉的单清掉（2026-10-08 100502）。不知道（没有快照）时仍不推，免得误清空。"""
+    已平掉的单清掉（2026-10-08 100007）。不知道（没有快照）时仍不推，免得误清空。"""
     fake = _authed(monkeypatch)
     fake.snapshot = {"positions": [], "positions_known": True, "pending": [], "pending_known": True}
     ws = _ScriptedWS([])

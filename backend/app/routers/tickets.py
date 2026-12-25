@@ -25,6 +25,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.rate_limit import hit_limit
 from app.core.strategy_limits import user_limiter
 from app.models import LuckyDraw, Ticket, TicketReply, User, UserNotification
 from app.schemas import (
@@ -37,6 +38,8 @@ from app.schemas import (
     TicketReplyCreate,
     TicketReplyOut,
 )
+from app.services import shared_state
+from app.services import support_desk as desk
 from app.services.audit import log_change
 from app.services.deps import STAFF_ROLES, StaffCtx, get_current_user, get_current_user_id_light, require_admin, require_staff
 from app.services.image_upload import (
@@ -531,6 +534,9 @@ def list_all_tickets(
     ctx = _staff(_admin)
     if not ctx.is_admin:
         limit = min(limit, SUPPORT_PAGE_MAX)
+        if offset > STAFF_LIST_MAX_OFFSET:
+            raise HTTPException(status_code=400, detail="翻得太深了，请用筛选 / Too deep; narrow the filters")
+        _staff_limit(ctx, "ticket_list", STAFF_LIST_RATE)
     tickets = (
         _filtered_tickets(db, ctx, status_filter, category, assignee)
         .options(selectinload(Ticket.user))
@@ -615,6 +621,35 @@ def mask_ticket_for(out: TicketOut, ticket: Ticket, ctx: StaffCtx) -> TicketOut:
     return out
 
 
+# 客服读工单的限制（管理员不限）：正常处理远用不到，挡的是用一个客服账号把全部工单和截图扒走。
+# Limits on agents reading tickets (admins exempt): far above normal work, against bulk scraping.
+STAFF_LIST_RATE = "60/minute"
+STAFF_VIEW_RATES = ("60/minute", "400/hour")
+STAFF_REPLY_RATES = ("20/minute", "200/hour")
+STAFF_LIST_MAX_OFFSET = 2000
+
+
+def _staff_limit(ctx: StaffCtx, name: str, *rates: str) -> None:
+    if not ctx.is_admin and not all(hit_limit(r, name, ctx.user.id) for r in rates):
+        raise HTTPException(status_code=429, detail="操作过于频繁，请稍后再试 / Too many requests, try again shortly")
+
+
+def _note_ticket_view(db: Session, ctx: StaffCtx, ticket: Ticket) -> None:
+    """记一条「谁看了哪张工单」，看得太多提醒管理员。同一张一小时只记一次（页面会反复刷新）。
+    Record who opened which ticket and alert admins on bulk viewing; once per ticket per hour."""
+    if ctx.is_admin:
+        return
+    try:
+        if shared_state.incr_with_ttl(f"ticket_view:{ctx.user.id}:{ticket.id}", 3600) != 1:
+            return
+    except Exception:  # noqa: BLE001 —— 去重读不到就照记 / record anyway when dedupe is unavailable
+        logger.warning("ticket view dedupe failed", exc_info=True)
+    desk.record_action(db, ctx.user.id, desk.ACT_TICKET, ticket.user_id, {"ticket": ticket.id})
+    alerted = desk.check_anomaly(db, ctx, desk.ACT_TICKET)
+    db.commit()
+    desk.flush_ws(alerted)
+
+
 def _staff_ticket_out(db: Session, ticket: Ticket, ctx: StaffCtx) -> TicketOut:
     replies = (
         db.query(TicketReply)
@@ -635,7 +670,10 @@ def admin_get_ticket(
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="工单不存在 / Ticket not found")
-    return _staff_ticket_out(db, ticket, _staff(_admin))
+    ctx = _staff(_admin)
+    _staff_limit(ctx, "ticket_view", *STAFF_VIEW_RATES)
+    _note_ticket_view(db, ctx, ticket)
+    return _staff_ticket_out(db, ticket, ctx)
 
 
 @admin_router.post("/{ticket_id}/reply", response_model=TicketOut)
@@ -651,6 +689,7 @@ def admin_reply_to_ticket(
     makes it an internal note: no user notification, no push, never user-visible."""
     ctx = _staff(admin)
     staff = ctx.user
+    _staff_limit(ctx, "ticket_reply", *STAFF_REPLY_RATES)
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="工单不存在 / Ticket not found")

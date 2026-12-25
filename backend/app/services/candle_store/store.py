@@ -11,7 +11,7 @@ from .calendar import INTERVAL_SECONDS, _is_market_closed, logger
 from .rules import (
     REPLAY_BASELINE_MAX_ROWS, REPLAY_LOOKBACK_SECONDS, REPLAY_LOOKBACK_SECONDS_BY_INTERVAL,
     STALLED_CLOSE_BARS, STALLED_CLOSE_BARS_BY_INTERVAL, _grid_seconds, _is_replayed_duplicate,
-    _replay_key, _stalled_run_indices, _stalled_tail_length,
+    REWRITE_MAX_DEVIATION, _replay_key, _stalled_run_indices, _stalled_tail_length, _too_far,
 )
 from .windows import _bump_series_version, _window
 
@@ -651,6 +651,15 @@ def persist_closed_bars(
         b for b in closed
         if b["t"] in existing and b["t"] not in inserted_ts and _replay_key(b) != existing[b["t"]]
     ]
+    # 改写只用来补最后一两跳的小差。差得离谱的不收：行情密钥一旦外泄，不能拿它把历史 K 线和
+    # 策略胜率整段改掉（审计 2026-12-25，L2）。真要重灌历史，先删掉那段再推。
+    # Rewrites exist to fix the last tick or two. Wildly different values are refused, so a leaked
+    # feed secret can't rewrite price history. To reseed a range for real, delete it first.
+    wild = [b for b in changed if _too_far(b, existing[b["t"]])]
+    if wild:
+        changed = [b for b in changed if not _too_far(b, existing[b["t"]])]
+        logger.warning("persist_closed_bars: %s/%s refused to rewrite %d bar(s) by more than %d%%",
+                       symbol, interval, len(wild), REWRITE_MAX_DEVIATION * 100)
     for b in changed:
         db.query(Candle).filter(
             Candle.symbol == symbol, Candle.interval == interval, Candle.t == b["t"],

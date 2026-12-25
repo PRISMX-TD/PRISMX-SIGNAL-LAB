@@ -25,6 +25,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 import app.routers.webhook as wh
+from app.core import rate_limit
 from app.core.database import Base
 from app.models import Signal
 
@@ -44,16 +45,16 @@ def env(monkeypatch):
 
     monkeypatch.setattr(wh, "broadcast_signal_new_realtime", _noop)
     monkeypatch.setattr(wh, "dispatch_push_async", _noop)
-    wh.limiter.reset()
-    monkeypatch.setattr(wh.limiter, "enabled", True)
+    rate_limit.limiter.reset()
+    monkeypatch.setattr(rate_limit.limiter, "enabled", True)
     app = FastAPI()
-    app.state.limiter = wh.limiter
+    app.state.limiter = rate_limit.limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.include_router(wh.router)
     try:
         yield TestClient(app), maker
     finally:
-        wh.limiter.reset()
+        rate_limit.limiter.reset()
         engine.dispose()
         try:
             os.unlink(path)
@@ -79,7 +80,7 @@ def test_wrong_secret_flood_does_not_starve_genuine_alerts(env, path, good):
     assert r.status_code == 200, r.text
     db = maker()
     try:
-        assert [s.external_id for s in db.query(Signal).all()] == ["TV-REAL"]
+        assert [s.external_id.removeprefix("tv:") for s in db.query(Signal).all()] == ["TV-REAL"]
     finally:
         db.close()
 
@@ -104,7 +105,7 @@ def test_genuine_alerts_keep_their_own_limit(env):
 @pytest.fixture()
 def trend_client(env, monkeypatch):
     client, _ = env
-    monkeypatch.setattr(wh.limiter, "enabled", False)
+    monkeypatch.setattr(rate_limit.limiter, "enabled", False)
     return client
 
 

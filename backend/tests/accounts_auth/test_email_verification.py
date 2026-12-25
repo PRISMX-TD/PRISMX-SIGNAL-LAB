@@ -14,6 +14,7 @@ three gated endpoints, and the backfill that grandfathers existing users.
 """
 import inspect as pyinspect
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -248,7 +249,7 @@ def test_password_reset_counts_as_verification(db_session):
     user = _mk_user(db_session)
     raw = issue_reset(db_session, user)
     db_session.commit()
-    _reset(request=None, req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
+    _reset(request=SimpleNamespace(client=SimpleNamespace(host="203.0.113.7"), headers={}), req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
     db_session.refresh(user)
     assert user.email_verified_at is not None
 

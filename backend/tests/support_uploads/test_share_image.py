@@ -1,6 +1,7 @@
 # 分享图中转（App 保存 / 分享通道）：令牌签名与过期、上传、附件下载、保存页。
 # Share-image relay (the App's save/share path): token signing and expiry, upload, attachment, page.
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -17,7 +18,7 @@ def _client(monkeypatch, user_id="u1"):
     app = FastAPI()
     app.state.limiter = user_limiter
     app.include_router(share.router, prefix="/api")
-    app.dependency_overrides[deps.get_current_user_id_light] = lambda: user_id
+    app.dependency_overrides[deps.require_verified_email] = lambda: SimpleNamespace(id=user_id)
     return TestClient(app)
 
 

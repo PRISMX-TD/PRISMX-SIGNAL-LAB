@@ -107,7 +107,7 @@ def people(db):
     internal = _user(db, "in@x.com", role="support", support_tier="internal", nickname="Inn")
     outsourced = _user(db, "out@x.com", role="support", support_tier="outsourced", nickname="Outy")
     customer = _user(
-        db, "rexlee@gmail.com", phone="+8613812345678", nickname="Rex", plan="FREE",
+        db, "someone@example.com", phone="+8613812345678", nickname="Rex", plan="FREE",
         email_verified_at=_now(),
     )
     db.add(MT5Account(user_id=customer.id, login="12345678", server="MakeCapital-Live", source="bridge",
@@ -193,8 +193,8 @@ def test_three_views_of_the_same_customer(client, db, people):
         cards[who] = r.json()["customer"]
 
     a, i, o = cards["admin"], cards["internal"], cards["outsourced"]
-    assert a["email"] == i["email"] == "rexlee@gmail.com"
-    assert o["email"] == "re***@gmail.com" and o["emailMasked"] is True
+    assert a["email"] == i["email"] == "someone@example.com"
+    assert o["email"] == "so***@example.com" and o["emailMasked"] is True
     assert a["phone"] == i["phone"] == "+86 13812345678"
     assert o["phone"] == "+86 138****5678" and o["phoneMasked"] is True
     acc_a, acc_i, acc_o = a["mt5Accounts"][0], i["mt5Accounts"][0], o["mt5Accounts"][0]
@@ -273,7 +273,7 @@ def test_ticket_submitter_is_visible_and_searchable_by_ticket_id(client, db, peo
     db.commit()
     h = _auth(people["outsourced"])
     res = client.get("/api/support/search", params={"q": t.id}, headers=h).json()["results"]
-    assert [x["id"] for x in res] == [c.id] and res[0]["email"] == "re***@gmail.com"
+    assert [x["id"] for x in res] == [c.id] and res[0]["email"] == "so***@example.com"
     assert client.get(f"/api/support/users/{c.id}", headers=h).status_code == 200
     assert db.query(ActivityEvent).filter(ActivityEvent.kind == "support.search").count() == 1
 
@@ -334,7 +334,7 @@ def test_ticket_assign_rules_and_filters(client, db, people):
     r = client.post(f"/api/admin/tickets/{t.id}/assign", json={"assigneeId": people["outsourced"].id}, headers=ha)
     assert r.json()["assigneeId"] == people["outsourced"].id
     # 外包看工单列表时提交人邮箱脱敏 / outsourced see the submitter's email masked
-    assert client.get("/api/admin/tickets", headers=ho).json()[0]["userEmail"] == "re***@gmail.com"
+    assert client.get("/api/admin/tickets", headers=ho).json()[0]["userEmail"] == "so***@example.com"
     # 新回复只通知指派人 + admin / a reply on an assigned ticket notifies assignee + admins only
     db.query(UserNotification).delete()
     db.commit()
@@ -871,7 +871,7 @@ def test_admin_follow_up_list_activity_sort_and_note_fields(client, db, people):
     o = items[old.id]
     assert o["notesCount"] == 2 and o["stale"] is False and o["lastNoteAt"] is not None
     assert o["lastNote"] == {"content": "x" * 160, "channel": "email", "authorName": "Inn"}
-    assert o["email"] == "rexlee@gmail.com" and o["assigneeName"] == "Inn"
+    assert o["email"] == "someone@example.com" and o["assigneeName"] == "Inn"
     n = items[new.id]
     assert n["notesCount"] == 0 and n["lastNote"] is None and n["lastNoteAt"] is None and n["stale"] is False
     # 4 天没有任何记录 → 停滞；已结束的永远不算 / 4 days untouched is stale; closed never is

@@ -83,7 +83,10 @@ SELECT
   (SELECT {_AGG.format(row=_ORDER_ROW)} FROM orders o WHERE o.user_id IN
       (SELECT user_id FROM period_baselines WHERE period_key = :key)),
   (SELECT {_AGG.format(row="t")} FROM closed_trades t WHERE t.user_id IN
-      (SELECT user_id FROM period_baselines WHERE period_key = :key))
+      (SELECT user_id FROM period_baselines WHERE period_key = :key)),
+  -- 以前各期已计入的没平亏损（boards.open_losses）/ losses booked by earlier periods
+  (SELECT {_AGG.format(row="(b.id, b.open_losses)")} FROM period_baselines b
+      WHERE b.open_losses IS NOT NULL AND b.period_key <> :key)
 """
 
 

@@ -110,6 +110,27 @@ def _has_live_paid_plan(db: Session, target_id: str, now: datetime) -> bool:
     return ends is not None and ends > now
 
 
+def _has_live_staff_grant(db: Session, target_id: str, now: datetime) -> bool:
+    """管理员 / 客服最近一次给的到期日还没到。升级现在走客服、没有付款记录，只看付款的话，推荐官能把
+    客服刚开的会员清掉。以 plan_expires_at 审计行为准（推荐官自己改的带 agent: 前缀，不算）。
+    Whether the latest expiry set by staff is still ahead. Upgrades go through support and leave no
+    payment row, so checking payments alone let an ambassador wipe a plan support had just granted.
+    Read from the plan_expires_at audit rows; ambassadors' own carry an agent: prefix."""
+    row = (
+        db.query(AdminAuditLog.new_value)
+        .filter(AdminAuditLog.target_user_id == target_id, AdminAuditLog.field == "plan_expires_at")
+        .order_by(AdminAuditLog.created_at.desc())
+        .first()
+    )
+    try:
+        until = datetime.fromisoformat(row[0]) if row and row[0] else None
+    except ValueError:
+        return False
+    if until is None:
+        return False
+    return (until if until.tzinfo else until.replace(tzinfo=timezone.utc)) > now
+
+
 def _notify_admins_agent_write(
     db: Session, agent: User, target: User, summary: str, kind: str = KIND_AGENT_PLAN_CHANGE
 ) -> list[str]:
@@ -249,6 +270,14 @@ def _apply_agent_plan(
                 detail=(
                     "该用户有仍在有效期内的付费订单，请联系管理员 / "
                     "This user has a paid order still within its term; contact an admin"
+                ),
+            )
+        if _has_live_staff_grant(db, target.id, now):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "该用户的会员是管理员或客服开的，请联系管理员 / "
+                    "This membership was granted by staff; contact an admin"
                 ),
             )
         target.plan = "FREE"

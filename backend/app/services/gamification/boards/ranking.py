@@ -3,16 +3,18 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from ..periods import active_period_keys, period_bounds
+from app.core.config import settings
 from app.models import LeaderboardSnapshot, PeriodBaseline
 from app.services import shared_cache
-from .baselines import REAL, _aware, ensure_baselines, excluded_user_ids
+from .baselines import REAL, _aware, ensure_baselines, excluded_user_ids, ranked_accounts
 from .flows import return_score
-from .deposits import reconcile_deposits
+from .open_losses import as_resolved, load_carry, period_entries
+from .deposits import RECONCILE_GRACE, reconcile_deposits
 
 
 def _resolved_in_period(db, user_id, logins, period_key, taken_at_by_login,
                          bounds: tuple[datetime, datetime] | None = None,
-                         modes: tuple[int, ...] = (REAL,)):
+                         modes: tuple[int, ...] = (REAL,), with_pid: bool = False):
     """整仓判定 + 归期：返回 login -> list[(opened_at, closed_at, profit)]。归期 =
     最后一腿时间落在 [max(期初, 该账户 taken_at), 期末)。订单锚定 lifetime（开仓可
     早于期初）。开/平仓时刻给 return_score 取「当时本金」用；胜率榜只看 profit。
@@ -34,6 +36,8 @@ def _resolved_in_period(db, user_id, logins, period_key, taken_at_by_login,
     """
     from ..stats import _filled_orders, _legs_by_position, _resolve
     from app.services.trade_performance import position_id_of
+    # with_pid：每条多带一个仓位号（周期榜要用它对上以前已计入的亏损，见 open_losses）。
+    # with_pid adds the position id to each tuple (see open_losses).
     start, end = bounds if bounds is not None else period_bounds(period_key)
     # 账户、trade_mode、开仓时刻上界三个筛子全部下推到 SQL。以前是
     # `_filled_orders(db, user_id, cutoff=None)` 把这个用户**全生命周期**的
@@ -62,7 +66,8 @@ def _resolved_in_period(db, user_id, logins, period_key, taken_at_by_login,
         last_close = _aware(max(l.closed_at for l in legs))
         lower = max(start, _aware(taken_at_by_login[o.mt5_login]))
         if lower <= last_close < end:
-            out[o.mt5_login].append((_aware(o.created_at), last_close, p))
+            row = (_aware(o.created_at), last_close, p)
+            out[o.mt5_login].append((*row, position_id_of(o)) if with_pid else row)
     return out
 
 
@@ -132,23 +137,29 @@ def compute_board_rows(db, period_key: str) -> dict:
     opted_out = excluded_user_ids(db)
     baselines = db.query(PeriodBaseline).filter(
         PeriodBaseline.period_key == period_key).all()
+    ranked = ranked_accounts(db, {b.user_id for b in baselines})
     by_user = defaultdict(dict)
     for b in baselines:
-        if b.user_id in opted_out:
+        if b.user_id in opted_out or (ranked is not None and (b.user_id, b.mt5_login) not in ranked):
             continue
         by_user[b.user_id][b.mt5_login] = b
     ret_rows, wr_rows = [], []
+    period_end = period_bounds(period_key)[1]
+    carry = load_carry(db, period_key, by_user)
     for uid, blmap in by_user.items():
         taken = {lg: b.taken_at for lg, b in blmap.items()}
-        profits_by_login = _resolved_in_period(db, uid, set(blmap), period_key, taken)
+        profits_by_login = _resolved_in_period(db, uid, set(blmap), period_key, taken, with_pid=True)
         for lg, b in blmap.items():
-            resolved = profits_by_login.get(lg, [])
-            profits = [p for _o, _c, p in resolved]
-            sample = len(profits)
-            total = sum(profits)
+            # 已平的单 + 到期还没平的亏损单（以前各期已计入的亏损不重复扣，见 open_losses）。
+            # Closed positions plus losers still open at the end; booked losses aren't charged twice.
+            entries = period_entries(b, profits_by_login.get(lg, []), period_end, carry.get((uid, lg)))
+            judged = [e for e in entries if e.win is not None]
+            sample = len(judged)
+            total = sum(e.score for e in entries)
             # 收益榜的笔数门槛只数本金达标的仓位（scored[1]）；胜率榜照旧数全部。
             # The return board's trade gate counts only in-range positions; win rate counts all.
-            scored = return_score(b, resolved, min_baseline)
+            scored = return_score(b, as_resolved(entries), min_baseline,
+                                  scores=[e.score for e in entries])
             if scored is not None and scored[1] >= min_trades_return:
                 ret_rows.append({"userId": uid, "login": lg,
                                  "score": scored[0], "sample": scored[1]})
@@ -163,7 +174,7 @@ def compute_board_rows(db, period_key: str) -> dict:
             # default off — in beta the samples are tiny and this gate keeps most
             # accounts off the board. **Turn it back on before going public** (design §4).
             if sample >= min_trades_winrate and (total > 0 or not wr_require_profit):
-                wins = sum(1 for p in profits if p > 0)
+                wins = sum(1 for e in judged if e.win)
                 wr_rows.append({"userId": uid, "login": lg,
                                 "score": wins / sample, "sample": sample})
     return {"return_pct": ret_rows, "win_rate": wr_rows}
@@ -256,12 +267,14 @@ def snapshot_boards(db, now: datetime) -> dict:
         if end > now:                                # 进行中：拍基线 + 对账
             ensure_baselines(db, key, now)
             reconcile_deposits(db, key, now=now)
+        elif now < end + RECONCILE_GRACE:            # 刚结束：把最后几分钟的入金补记上
+            reconcile_deposits(db, key, now=now)     # just ended: book last-minute deposits
         # 计分输入（含刚才的基线 / 对账改动）与上一轮完全相同 → 名次必然不变，跳过重算，
         # 只照旧刷一下 computed_at（见 input_sig）。
         # Scoring inputs (this pass's baseline / reconcile writes included) identical to
         # the last recompute → the ranking can't have moved; skip it (see input_sig).
         sig = input_sig.input_signature(db, "board", key, {"key": key},
-                                        get_gamification_settings(db))
+                                        [get_gamification_settings(db), settings.BRIDGE_RANKED])
         same = input_sig.unchanged(db, "board", key, sig)
         if same is not None:
             for board in ("return_pct", "win_rate"):

@@ -16,7 +16,7 @@ MT5 服务器对同一张仓位只允许存在一张平仓单。券商那边若�
 只读：不下单、不撤单、不写库。
 
 用法 / Usage（在后端 VPS 上，从 backend/ 目录）：
-    .venv/bin/python -m scripts.diagnose_close_block --login 603689 --ticket 36109204
+    .venv/bin/python -m scripts.diagnose_close_block --login 100001 --ticket 10000001
 
 --ticket 可省略，省略时列出该账号最近的全部 CLOSE 指令。
 """
@@ -28,6 +28,12 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models import ClosedTrade, MT5Account, Order, User
 from app.utils.timeutil import aware as _aware
+
+
+def _plain(s) -> str:
+    """去掉控制字符：备注是用户端上报的，能用转义序列改写终端显示。
+    Control characters removed: the comment is client-reported and could drive the terminal."""
+    return "".join(c if c.isprintable() else "?" for c in (s or ""))
 
 
 def _fmt(dt) -> str:
@@ -169,7 +175,7 @@ def main() -> int:
             for lg in legs:
                 print(f"{_fmt(lg.closed_at)}  {lg.close_volume} 手 @ {lg.close_price}  "
                       f"profit={lg.profit}  reason={lg.reason or '?'}  "
-                      f"deal={lg.deal_ticket}  comment={lg.comment or ''}")
+                      f"deal={lg.deal_ticket}  comment={_plain(lg.comment)}")
             if legs:
                 reasons = {lg.reason for lg in legs if lg.reason}
                 print()

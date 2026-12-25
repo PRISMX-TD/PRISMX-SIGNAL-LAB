@@ -22,7 +22,7 @@ from app.services import gateway_client
 from app.services import gateway_execute as gx
 from app.services.symbol_aliases import is_volume_on_step, lot_step, min_lot
 
-LOGIN = "603689"
+LOGIN = "600009"
 
 
 # ---------- 步长判定本身 / the step predicate ----------
@@ -107,7 +107,7 @@ def _close(db, monkeypatch, volume, symbol="XAUUSD"):
     monkeypatch.setattr(orders, "_try_gateway_execute", lambda _db, _o, **_kw: None)
 
     req = orders.ClosePositionRequest(
-        mt5Login=LOGIN, ticket=36109204, symbol=symbol, side="SELL",
+        mt5Login=LOGIN, ticket=10000001, symbol=symbol, side="SELL",
         volume=volume, clientOrderId=f"co_{symbol}_{volume}",
     )
     return orders.close_position(request=None, req=req, user=db.get(User, "u1"), db=db)
@@ -178,7 +178,7 @@ def test_placed_unconfirmed_lands_failed_not_filled(monkeypatch, db_session):
     _user(db_session)
     o = Order(user_id="u1", mt5_login=LOGIN, action="CLOSE", symbol="XAUUSD",
               side="SELL", volume=0, status="PENDING", client_order_id="co_x",
-              ticket=36109204)
+              ticket=10000001)
     db_session.add(o)
     db_session.commit()
 

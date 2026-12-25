@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from ..boards import BASELINE_EPS, _aware, baseline_in_range, excluded_user_ids
+from app.core.config import settings
 from app.models import Competition, CompetitionParticipant, MT5Account, PeriodBaseline, User
 from .rules import comp_gates, comp_period_key, max_entries_per_user, track_modes
 
@@ -266,9 +267,12 @@ def auto_enroll(db, comp: Competition, now: datetime) -> int:
     from app.services.gateway_binding import not_removed
     from app.services.settings_store import get_gamification_settings
     gates = comp_gates(comp, get_gamification_settings(db))
-    accounts = (db.query(MT5Account.user_id, MT5Account.login, MT5Account.balance, MT5Account.source)
-                  .filter(MT5Account.trade_mode.in_(track_modes(comp.track)),
-                          MT5Account.balance.isnot(None), not_removed()).all())
+    q = (db.query(MT5Account.user_id, MT5Account.login, MT5Account.balance, MT5Account.source)
+           .filter(MT5Account.trade_mode.in_(track_modes(comp.track)),
+                   MT5Account.balance.isnot(None), not_removed()))
+    if not settings.BRIDGE_RANKED:                   # 桥接账号不自动参赛 / no bridge accounts
+        q = q.filter(MT5Account.source == "gateway")
+    accounts = q.all()
     accounts.sort(key=lambda a: (
         not baseline_in_range(a.balance, gates["min_baseline_usd"] or 0.0, gates["max_baseline_usd"]),
         a.source != "gateway", -a.balance, a.login))

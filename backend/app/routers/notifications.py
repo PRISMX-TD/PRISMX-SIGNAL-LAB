@@ -14,7 +14,7 @@ what the user pressed the button on is one "notifications" panel, not two system
 """
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -112,7 +112,7 @@ class NotificationPrefsIn(BaseModel):
     # so that set is its bound.
     selected_categories: list[_PrefItem] = Field(default_factory=list, max_length=64)
     selected_symbols: list[_PrefItem] = Field(default_factory=list, max_length=64)
-    event_types: list[str] = Field(default_factory=list)
+    event_types: list[str] = Field(default_factory=list, max_length=100)
     # 时段三项是可选字段：请求里不带 = 不改动（老版本前端/快捷开关不会把已存
     # 的时段清掉），显式传 null = 清除限制。
     # The window fields are optional: absent from the request = leave stored
@@ -202,7 +202,7 @@ def put_prefs(
         raise HTTPException(status_code=403, detail="免费版不支持通知推送，请升级解锁 / Free tier doesn't include push notifications; upgrade to unlock")
     _validate_push_window(body)
     # 过滤掉未知事件类型，防止前端传了旧值/脏数据 / drop unknown event types (stale/bad client data)
-    events = [e for e in body.event_types if e in EVENT_TYPES]
+    events = [e for e in dict.fromkeys(body.event_types) if e in EVENT_TYPES]
     pref = _get_or_create_pref(db, current_user.id)
     pref.enabled = body.enabled
     pref.selected_categories = json.dumps(body.selected_categories, ensure_ascii=False)
@@ -231,14 +231,32 @@ def put_prefs(
 # ---- 指标类别列表 / indicator category list ----
 
 
+# 多久没发信号就不再列出来（H1ICM 这种两三天一条的也不会被误藏）。
+# A strategy silent for this long is no longer listed.
+INDICATOR_ACTIVE_DAYS = 60
+
+
 @router.get("/indicators")
 def list_indicators(
     db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> list[str]:
-    """从现有信号中提取去重后的指标类别，供前端通知设置页渲染开关。"""
-    rows = db.query(Signal.indicator).filter(Signal.indicator != None, Signal.indicator != "").distinct().all()
-    cats: set[str] = set()
+    """还在发信号的策略名，供前端通知设置页渲染开关。
+
+    只列最近 INDICATOR_ACTIVE_DAYS 天发过信号的：signals 表永久保留，全表去重会把早就停用的
+    内部策略名也列出来。用户自己已经勾着的照样列出，否则勾着却看不见、也取消不掉。
+    Strategies still emitting signals. The signals table is permanent, so a plain distinct also
+    listed retired internal names. Anything the user already has selected stays listed so it
+    can be switched off."""
+    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=INDICATOR_ACTIVE_DAYS)
+    rows = db.query(Signal.indicator).filter(
+        Signal.indicator.isnot(None), Signal.indicator != "", Signal.created_at >= since).distinct().all()
+    pref = db.query(NotificationPref).filter(NotificationPref.user_id == current_user.id).first()
+    try:
+        chosen = json.loads((pref.selected_categories if pref else None) or "[]")
+    except ValueError:
+        chosen = []
+    cats: set[str] = {c for c in chosen if isinstance(c, str) and c} if isinstance(chosen, list) else set()
     for (ind,) in rows:
         c = indicator_category(ind)
         if c:

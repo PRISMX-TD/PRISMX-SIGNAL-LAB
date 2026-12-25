@@ -15,6 +15,7 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 
+from sqlalchemy import or_
 from starlette.concurrency import run_in_threadpool
 
 from app.core.database import SessionLocal
@@ -25,6 +26,7 @@ logger = logging.getLogger("prismx.persona")
 
 LOOP_INTERVAL_SECONDS = 60
 MAX_USERS_PER_PASS = 500
+_cursor = ""   # 上一轮看到谁 / last user checked
 LIMIT_MIN = 1.0
 LIMIT_MAX = 1_000_000.0
 ALERT_LINK = "/persona"
@@ -91,10 +93,17 @@ def run_alert_pass(now: datetime | None = None) -> dict:
     try:
         if not get_gamification_settings(db).get("persona_visible"):
             return {"checked": 0, "fired": 0, "off": True}
-        rows = (db.query(PersonaPref)
-                  .filter(PersonaPref.loss_enabled.is_(True), PersonaPref.loss_limit.isnot(None))
-                  .limit(MAX_USERS_PER_PASS * 4).all())
-        todo = [r for r in rows if r.loss_fired_day != today][:MAX_USERS_PER_PASS]
+        # 接着上一轮停下的地方往后看，看到头再从头来：以前每轮都是同样的前几百人。
+        # Resume after the last user checked and wrap around; each pass used to see the same first few hundred.
+        global _cursor
+        base = (db.query(PersonaPref)
+                  .filter(PersonaPref.loss_enabled.is_(True), PersonaPref.loss_limit.isnot(None),
+                          or_(PersonaPref.loss_fired_day.is_(None), PersonaPref.loss_fired_day != today))
+                  .order_by(PersonaPref.user_id))
+        todo = base.filter(PersonaPref.user_id > _cursor).limit(MAX_USERS_PER_PASS).all()
+        if len(todo) < MAX_USERS_PER_PASS and _cursor:
+            todo += base.filter(PersonaPref.user_id <= _cursor).limit(MAX_USERS_PER_PASS - len(todo)).all()
+        _cursor = todo[-1].user_id if len(todo) == MAX_USERS_PER_PASS else ""
         fired: list[tuple[str, float, float]] = []
         for row in todo:
             try:

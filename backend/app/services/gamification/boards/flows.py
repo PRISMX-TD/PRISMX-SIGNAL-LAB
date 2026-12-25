@@ -163,7 +163,7 @@ def position_capitals(b, resolved, min_baseline: float,
        不含盈亏）：低于门槛、高于上限或 ≤ 0 → 这一笔不计入，不连累其他笔。赚的钱凑不了门槛。
     ② 计入的那笔，分母再加上「平仓时刻之前已平掉的、不计入的单」的累计盈利（累计为亏损时
        按 0）。那笔钱确实在账户里参与了后面的交易；不加的话，门槛下赚了钱、补入金过门槛、
-       再亏光的账户会出现 −137% 这种亏损超过本金的数（603494 的 10 月月榜）。亏损不扣，是
+       再亏光的账户会出现 −137% 这种亏损超过本金的数（10 月月榜上真的出现过）。亏损不扣，是
        防止先在门槛下亏小分母、补一点入金过门槛，再拿很小的分母刷收益率——这一步只会让
        收益率更保守。
     Per-position capital for the return board, aligned with `resolved`; None = not
@@ -239,16 +239,21 @@ def position_capitals(b, resolved, min_baseline: float,
     return out
 
 
-def return_score(b, resolved, min_baseline: float, max_baseline: float | None = None):
+def return_score(b, resolved, min_baseline: float, max_baseline: float | None = None,
+                 scores: list[float] | None = None):
     """收益榜一行的分数：resolved = [(opened_at, closed_at, profit), ...]。
     返回 (score, sample)，sample 只数计入的仓位；每笔用的本金与哪些笔不计入见
     `position_capitals`。一笔计入的都没有 → None。
     2026-10-26 之前是「任一笔不达标整行不入榜」：周一 90 本金做了几笔、周二入金到
-    100 以上，这一整周都上不了榜（603494 的 10 月月榜）。现在只剔除那几笔。
+    100 以上，这一整周都上不了榜（10 月月榜上真的出现过）。现在只剔除那几笔。
     Score for one return_pct row; sample counts only the counted positions (see
     `position_capitals` for which ones and on what capital). None when none count.
     Before 2026-10-26 one sub-floor position dropped the whole row.
     """
+    # scores：计入成绩的盈亏，与 resolved 一一对应（周期榜要扣掉以前已计入的亏损）；本金仍按
+    # resolved 里的真实盈亏算。不传就用 resolved 的。
+    # scores: the P&L to score, aligned with resolved, when it differs from the real P&L that the
+    # capital rules use (standing boards net off losses booked earlier).
     # 先按本金分组再各除一次，而不是逐笔相除再相加：没有出入金时结果与原来的
     # total / denom 逐位相同（逐笔相除会多出浮点尾差，让本该打平的两行分不出胜负）。
     # Sum per distinct denominator, then divide once each: with no flows this is
@@ -256,7 +261,8 @@ def return_score(b, resolved, min_baseline: float, max_baseline: float | None = 
     # float noise and break exact ties).
     by_denom: dict[float, float] = defaultdict(float)
     sample = 0
-    for (_o, _c, profit), denom in zip(resolved, position_capitals(b, resolved, min_baseline, max_baseline)):
+    for profit, denom in zip([p for _o, _c, p in resolved] if scores is None else scores,
+                             position_capitals(b, resolved, min_baseline, max_baseline)):
         if denom is None:
             continue
         by_denom[denom] += profit

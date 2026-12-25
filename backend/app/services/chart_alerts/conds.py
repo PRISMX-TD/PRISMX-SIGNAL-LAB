@@ -64,11 +64,23 @@ def _label(spec: dict) -> str | None:
     return lab
 
 
+# 画线端点的时间范围（UTC 秒）：1900 年到 2200 年。超出 datetime 能表示的范围，求值时会抛异常。
+# Accepted anchor times (UTC seconds), 1900 to 2200; beyond datetime's range evaluation would raise.
+T_MIN, T_MAX = -2_208_988_800, 7_258_118_400
+
+
+def _time(v: Any, name: str) -> float:
+    t = _num(v, name)
+    if not T_MIN <= t <= T_MAX:
+        raise SpecError(f"{name} 超出范围 / {name} out of range")
+    return t
+
+
 def _line(raw: Any) -> dict:
     if not isinstance(raw, dict):
         raise SpecError("画线几何无效 / invalid drawing geometry")
-    t1 = _num(raw.get("t1"), "t1")
-    t2 = _num(raw.get("t2"), "t2")
+    t1 = _time(raw.get("t1"), "t1")
+    t2 = _time(raw.get("t2"), "t2")
     p1 = _num(raw.get("p1"), "p1", positive=True)
     p2 = _num(raw.get("p2"), "p2", positive=True)
     return {"t1": t1, "p1": p1, "t2": t2, "p2": p2, "extL": bool(raw.get("extL")), "extR": bool(raw.get("extR"))}
@@ -183,11 +195,12 @@ _CLOSED_LEN = 2 * 86400
 def _ny_clock(t: float) -> float:
     """UTC 秒 → 纽约钟点秒（夏令时 −4h，冬令时 −5h；按 UTC 日期判，同 candle_store）。
     UTC seconds → New York clock seconds (−4h under US DST, −5h otherwise; by UTC date)."""
-    from datetime import datetime, timezone
+    from datetime import datetime, timedelta, timezone
 
     from app.services.candle_store import _us_dst_on
 
-    day = datetime.fromtimestamp(t, timezone.utc).date()
+    # 用加法而不是 fromtimestamp：Windows 上后者不认负数 / fromtimestamp rejects negatives on Windows
+    day = (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=t)).date()
     return t - (4 if _us_dst_on(day) else 5) * 3600
 
 

@@ -60,6 +60,9 @@ class PeriodBaseline(Base):
     # Cash-flow ledger as JSON; scoring reads capital-at-time per position
     # (boards.capital_at). NULL on pre-rev-15 rows: adjust applies to the whole period.
     flows = Column(Text, nullable=True)
+    # 周 / 月到期时还没平的亏损单（JSON，见 boards/open_losses.py）；NULL = 还没拍 / 没拍到 / 比赛行。
+    # Losers still open at a week / month end (JSON, see boards/open_losses.py); NULL = not captured.
+    open_losses = Column(Text, nullable=True)
     created_at = Column(DateTime, default=_now)
 
 

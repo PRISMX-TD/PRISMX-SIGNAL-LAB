@@ -152,13 +152,25 @@ def _finite(v) -> bool:
     return v is None or math.isfinite(v)
 
 
+def _naive(dt):
+    """排序用：统一去掉时区（库里存的都是 UTC）。/ Sort key: drop tzinfo (stored times are UTC)."""
+    return dt.replace(tzinfo=None) if dt is not None else datetime.min
+
+
 def _resolve(orders, legs_map):
-    """整仓判定：返回 list[(order, profit)]（仅完整平仓的仓位）。"""
+    """整仓判定：返回 list[(order, profit)]（仅完整平仓的仓位）。
+
+    一个仓位只算给一张订单（最早那张）：几张订单填同一个票号时，以前每张都把同一批平仓腿
+    算一遍，一笔盈利能记成 N 笔（审计 2026-12-25）。
+    A position counts for one order only (the earliest): orders sharing a ticket used to each
+    claim the same closing legs, turning one win into N."""
     resolved = []
-    for o in orders:
+    seen: set[tuple] = set()
+    for o in sorted(orders, key=lambda o: (o.created_at is None, _naive(o.created_at))):
         pid = position_id_of(o)
-        if not pid:
+        if not pid or (o.mt5_login, pid) in seen:
             continue
+        seen.add((o.mt5_login, pid))
         legs = legs_map.get((o.mt5_login, pid), [])
         if not legs:
             continue

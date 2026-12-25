@@ -346,6 +346,29 @@ def _record_failure(namespace: str, key: str) -> None:
         _local_incr(full_key, lockout_seconds + 1)
 
 
+def _refund_failure(namespace: str, key: str) -> None:
+    """退回一次预先记的失败；计数已不在（过期 / 被清）就不动。/ Undo one up-front charge, if still there."""
+    full_key = _lock_key(namespace, key)
+    with _local_lock:
+        entry = _local_counts.get(full_key)
+        if entry is not None:
+            if entry[0] <= 1:
+                _local_counts.pop(full_key, None)
+            else:
+                _local_counts[full_key] = (entry[0] - 1, entry[1])
+    try:
+        if int(shared_state.kv_get(full_key) or 0) > 0:
+            shared_state.incr_with_ttl(full_key, _POLICIES[namespace][1] + 1, by=-1)
+    except Exception:  # noqa: BLE001
+        logger.warning("失败锁定计数退回失败，忽略 / lockout refund failed, ignored", exc_info=True)
+
+
+def refund_mt5_verify(pair: str, user_id: str, login: int | str) -> None:
+    _refund_failure("mt5_verify", pair)
+    _refund_failure("mt5_verify_user", str(user_id))
+    _refund_failure("mt5_verify_login", str(login))
+
+
 def _clear_failures(namespace: str, key: str) -> None:
     _local_clear(_lock_key(namespace, key))
     try:

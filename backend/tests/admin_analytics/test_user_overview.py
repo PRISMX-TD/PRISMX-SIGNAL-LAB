@@ -81,7 +81,7 @@ def people(db):
     admin = _user(db, "boss@x.com", role="admin", nickname="Boss")
     internal = _user(db, "in@x.com", role="support", support_tier="internal", nickname="Inn")
     outsourced = _user(db, "out@x.com", role="support", support_tier="outsourced", nickname="Outy")
-    customer = _user(db, "rex@gmail.com", phone="+8613812345678", nickname="Rex",
+    customer = _user(db, "sam@example.com", phone="+8613812345678", nickname="Rex",
                      created_at=_now() - timedelta(days=90))
     db.add(MT5Account(user_id=customer.id, login="100609", server="MC-Demo", source="gateway",
                       balance=1000.0, equity=1000.0))
@@ -171,7 +171,7 @@ def test_admin_overview_endpoint(client, db, people):
     r = client.get(f"/api/admin/users/{c.id}/overview", headers=_auth(people["admin"]))
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["user"]["email"] == "rex@gmail.com" and body["user"]["phone"] == "+8613812345678"
+    assert body["user"]["email"] == "sam@example.com" and body["user"]["phone"] == "+8613812345678"
     assert body["customer"]["mt5Accounts"][0]["login"] == "100609"
     assert body["ips"][0]["ip"] == "1.2.3.4" and body["ips"][0]["place"] == "马来西亚"
     assert body["sameIpUsers"] == 1

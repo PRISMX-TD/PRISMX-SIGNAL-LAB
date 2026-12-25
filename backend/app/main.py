@@ -22,7 +22,7 @@ from app.core.database import init_db
 from app.core.rate_limit import limiter
 from app.services.deps import get_current_user, require_admin, require_staff
 from app.engine.signal_engine import signal_expiry_loop
-from app.routers import account, admin, admin_activity, admin_econ, admin_geo, announcements, auth, automation, bootstrap, bridge, chart, chart_alerts, chart_drawings, chart_layouts, chart_market, competitions, ea, econ, email_automations, emails, fundamentals, gamification, gateway, invite, lucky_wheel, manual_strategies, notifications, orders, payments, persona, public_competitions, public_preview, sentiment, share, signals, site, strategies, support, telemetry, tickets, trends, webhook, ws
+from app.routers import account, admin, admin_activity, admin_econ, admin_geo, announcements, auth, automation, bootstrap, bridge, chart, chart_alerts, chart_drawings, chart_layouts, chart_market, chart_pro, competitions, ea, econ, email_automations, emails, fundamentals, gamification, gateway, invite, lucky_wheel, manual_strategies, notifications, orders, payments, persona, public_competitions, public_preview, sentiment, share, signals, site, strategies, support, telemetry, tickets, trends, webhook, ws
 from app.routers import cs_diag
 from app.routers.cs_diag import require_cs_diag
 from app.routers.bridge import offline_monitor_loop
@@ -361,6 +361,36 @@ def _json_safe(obj):
     return obj
 
 
+# 422 最多回显几条错误、每条原值最多多大（审计 2026-12-25）：几千个坏元素会让回显比请求体大上百倍。
+# Cap the 422 echo (audit 2026-12-25): thousands of bad items used to amplify the body a hundredfold.
+_VALIDATION_ERRORS_MAX = 20
+_VALIDATION_INPUT_MAX = 500
+
+
+def _short_input(v):
+    if isinstance(v, (str, bytes)):
+        return v if len(v) <= _VALIDATION_INPUT_MAX else v[:_VALIDATION_INPUT_MAX]
+    if isinstance(v, (dict, list, tuple)):
+        # 只看大小不遍历整棵树：repr 一个几 MB 的结构本身就很贵。
+        # Bounded walk: repr of a multi-MB structure is itself expensive.
+        budget = _VALIDATION_INPUT_MAX
+        stack = [v]
+        while stack:
+            cur = stack.pop()
+            budget -= len(cur) if isinstance(cur, (str, bytes)) else 1
+            if isinstance(cur, dict):
+                if len(cur) > budget:
+                    return "…"
+                stack.extend(cur.values())
+            elif isinstance(cur, (list, tuple)):
+                if len(cur) > budget:
+                    return "…"
+                stack.extend(cur)
+            if budget <= 0:
+                return "…"
+    return v
+
+
 @app.exception_handler(RequestValidationError)
 async def _request_validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     """与 FastAPI 自带的 422 同一个形状（detail 列表，每项 loc / msg / type / input …），
@@ -378,7 +408,11 @@ async def _request_validation_handler(request: Request, exc: RequestValidationEr
     (allow_nan=False) raises, and a 422 becomes a 500. Only non-finite floats change;
     every other field, key and order is identical, so existing clients and tests see the
     same 422 as before."""
-    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
+    errors = [
+        {**e, "input": _short_input(e["input"])} if isinstance(e, dict) and "input" in e else e
+        for e in exc.errors()[:_VALIDATION_ERRORS_MAX]
+    ]
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(errors))})
 
 
 # 响应压缩：≥1 KB 的 JSON 才压（信号列表、榜单、订单页这些几十 KB 的负载压完只剩
@@ -497,6 +531,8 @@ app.include_router(chart_alerts.router, prefix=settings.API_PREFIX)
 # Chart phase 6: range / batch candles, sessions, spec, day refs; chart layouts (rev 57)
 app.include_router(chart_market.router, prefix=settings.API_PREFIX)
 app.include_router(chart_layouts.router, prefix=settings.API_PREFIX)
+# PRO 专属图表指标，公式只在后端 / PRO-only chart indicators; the formulas live only here
+app.include_router(chart_pro.router, prefix=settings.API_PREFIX)
 app.include_router(webhook.router, prefix=settings.API_PREFIX)
 app.include_router(account.router, prefix=settings.API_PREFIX)
 app.include_router(notifications.router, prefix=settings.API_PREFIX)

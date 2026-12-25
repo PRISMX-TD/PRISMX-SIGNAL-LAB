@@ -16,6 +16,11 @@ logger = logging.getLogger("prismx.database")
 # SQLite 需要 check_same_thread=False 以支持多线程 / SQLite needs this for multithreading
 _is_sqlite = settings.DATABASE_URL.startswith("sqlite")
 connect_args = {"check_same_thread": False} if _is_sqlite else {}
+# 连 Supabase 必须加密：驱动默认是「能加密就加密」，被人从中间挡一下就会退回明文。连接串里写了就听它的。
+# Supabase connections must use TLS: the driver's default falls back to plaintext if TLS is blocked.
+# An explicit sslmode in the URL wins.
+if ".supabase.co" in settings.DATABASE_URL and "sslmode=" not in settings.DATABASE_URL:
+    connect_args["sslmode"] = "require"
 
 # 连接池参数仅对 Postgres 等真实连接池生效；SQLite 不使用 QueuePool，传了会报错。
 # pool_pre_ping：取用前先探活，跨区/Pooler 断连时自动重连，避免拿到坏连接。
@@ -526,7 +531,13 @@ def _hash_legacy_api_tokens() -> None:
 #          纯 ADD COLUMN，不重写表。
 #          rev 63 — lucky-wheel English names: rounds.name_en; prizes.name_en, description_en, claim_hint_en.
 #          Nullable, no backfill (NULL = no English copy, the Chinese one is shown). A plain ADD COLUMN.
-CURRENT_SCHEMA_REV = 63
+#
+# rev 64 — 安全审计（2026-12-25）：① period_baselines 加 open_losses（到期没平的亏损单，见
+#          gamification/boards/open_losses.py），可空、不回填；② Postgres 上给 public 里所有本角色拥有、
+#          还没开行级权限的表打开 RLS（不建策略）——见 _enable_rls。纯改目录，不重写表。
+#          rev 64 — security audit: period_baselines.open_losses (nullable, no backfill), and row-level
+#          security switched on (no policies) for every public table this role owns — see _enable_rls.
+CURRENT_SCHEMA_REV = 64
 
 _SCHEMA_REV_KEY = "schema_rev"
 
@@ -1639,6 +1650,13 @@ def _migrate_columns() -> None:
                     if _name not in _have:
                         conn.execute(text(f"ALTER TABLE {_tbl} ADD COLUMN {_name} {_type}"))
 
+    # rev 64：到期没平的亏损单。可空、不回填（NULL = 没拍过，照旧只看已平仓的）。
+    # rev 64: losers still open at a period's end. Nullable, no backfill.
+    if "period_baselines" in inspector.get_table_names():
+        if "open_losses" not in {c["name"] for c in inspector.get_columns("period_baselines")}:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE period_baselines ADD COLUMN open_losses TEXT"))
+
     # rev 31：工单消息附图。可空、不回填——NULL 就是「这条没有图」，正是存量每一行该有的
     # 状态。纯 ADD COLUMN，不重写表。
     # rev 31: ticket message images. Nullable, no backfill — NULL means "no images",
@@ -2028,11 +2046,48 @@ def _migrate_columns() -> None:
     # mt5_accounts revocation columns and orders.
     _backfill_activity_events()
 
+    if is_postgres:
+        _enable_rls()
+
     # 全部步骤跑完才记版本号：中途抛异常就不写，下次启动会重跑（所有步骤幂等）。
     # Only recorded after every step succeeded: an exception midway leaves the marker
     # untouched so the next boot retries (every step is idempotent).
     _write_schema_rev(CURRENT_SCHEMA_REV)
     logger.info("列迁移完成，schema_rev=%d", CURRENT_SCHEMA_REV)
+
+
+def _enable_rls() -> None:
+    """给 public 里还没开行级权限（RLS）的表都打开，不建任何策略 = 其他角色一行也看不到、改不了。
+
+    Supabase 自带的公开接口（anon / authenticated 两个角色）能不能碰这些表，以前只靠「没有授权」
+    这一道；哪天误把授权加回去，61 张没开 RLS 的表会整张露出去。开了以后要授权和策略都有才读得到。
+    后端用表的所有者连接，所有者和带 BYPASSRLS 的角色（service_role、只读工具账号）不受影响；
+    不用 FORCE。每次升版本都会跑，新加的表自动补上。
+
+    只动自己拥有的表：别人的表开了以后后端自己会读不到数据。单张表失败（等锁超时等）也只告警，不挡启动，下次升版本再补。
+
+    Turn on row-level security, with no policies, for every public table that lacks it. Until now only
+    the absence of grants kept Supabase's public API roles out; one careless GRANT would have exposed
+    whole tables. The backend connects as the owner, which (like BYPASSRLS roles) is unaffected; no
+    FORCE. Runs on every revision bump, so new tables are covered. Only tables this role owns are
+    touched, and a failure on one table is a warning, never a failed boot."""
+    with engine.connect() as conn:
+        names = [r[0] for r in conn.execute(text(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity "
+            "AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) ORDER BY 1"))]
+    done = 0
+    for name in names:
+        quoted = '"' + name.replace('"', '""') + '"'
+        try:
+            with engine.begin() as conn:
+                conn.execute(text("SET LOCAL lock_timeout = '3s'"))
+                conn.execute(text(f"ALTER TABLE public.{quoted} ENABLE ROW LEVEL SECURITY"))
+            done += 1
+        except Exception:  # noqa: BLE001
+            logger.warning("开启行级权限失败，跳过: %s", name, exc_info=True)
+    if names:
+        logger.info("行级权限（RLS）已开启 %d / %d 张表", done, len(names))
 
 
 # 按外键依赖顺序：先删引用别人的表。/ FK order: referencing tables first.

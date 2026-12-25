@@ -9,7 +9,7 @@
 但服务器名兜底本身在 2026-09-03 被证明不安全：`MakeCapital-Live` 并不是
 "整台服务器都是实盘"，而是混跑模拟与实盘，靠登录号段区分。`classify_login`
 是这条更细的判据，`classify_account` 里必须排在服务器名兜底前面——这正是
-账号 100016（模拟、余额刚好 10000.00）被服务器名单误判成实盘的那个 bug，
+账号 100008（模拟、余额刚好 10000.00）被服务器名单误判成实盘的那个 bug，
 本文件用 `test_classify_account_login_prefix_beats_whole_server_claim`
 钉死。
 
@@ -117,7 +117,7 @@ def test_classify_login_shipped_defaults_classify_make_capital_live_by_prefix():
     """
     assert classify_login("MakeCapital-Live", "600345", ACCOUNT_TYPE_DEFAULTS) == REAL
     assert classify_login("makecapital-live", "600345", ACCOUNT_TYPE_DEFAULTS) == REAL
-    assert classify_login("MakeCapital-Live", "100016", ACCOUNT_TYPE_DEFAULTS) == DEMO
+    assert classify_login("MakeCapital-Live", "100008", ACCOUNT_TYPE_DEFAULTS) == DEMO
     assert classify_login("MakeCapital-Live", "991073", ACCOUNT_TYPE_DEFAULTS) == DEMO
 
 
@@ -125,7 +125,7 @@ def test_classify_login_shipped_defaults_classify_make_capital_live_by_prefix():
 
 def test_classify_login_prefix_matches_within_configured_server():
     assert classify_login("MakeCapital-Live", "600345", _SETTINGS) == REAL
-    assert classify_login("MakeCapital-Live", "100016", _SETTINGS) == DEMO
+    assert classify_login("MakeCapital-Live", "100008", _SETTINGS) == DEMO
 
 
 def test_classify_login_unconfigured_prefix_is_unknown_not_guessed():
@@ -205,21 +205,21 @@ def test_classify_account_group_wins_even_when_login_prefix_disagrees():
     """组名来自 gateway 通道、经本平台服务端取得，比任何自报/推断的判据都权威；
     登录号段规则再具体也不能覆盖它。"""
     assert classify_account("demo\\forex", "MakeCapital-Live", "600345", _SETTINGS) == DEMO
-    assert classify_account("real\\forex", "MakeCapital-Live", "100016", _SETTINGS) == REAL
+    assert classify_account("real\\forex", "MakeCapital-Live", "100008", _SETTINGS) == REAL
 
 
 def test_classify_account_login_prefix_beats_whole_server_claim():
     """本次修复要钉死的那个 bug：组名判不出来时，登录号段规则必须赢过"整台
     服务器都是实盘"这条更粗的断言。`_SETTINGS` 里 MakeCapital-Live 同时在
     `real_server_names`（整服务器实盘）和 `server_login_rules`（登录号 1 开头
-    是模拟）——号段规则更具体，必须赢，账号 100016 才不会被误判成实盘。
+    是模拟）——号段规则更具体，必须赢，账号 100008 才不会被误判成实盘。
 
     The exact bug this fix targets: when the group can't classify, a per-login
     rule must outrank a whole-server claim. MakeCapital-Live sits in both
     `real_server_names` and `server_login_rules` here — the finer-grained rule
-    must win, or account 100016 gets misclassified REAL again.
+    must win, or account 100008 gets misclassified REAL again.
     """
-    assert classify_account(None, "MakeCapital-Live", "100016", _SETTINGS) == DEMO
+    assert classify_account(None, "MakeCapital-Live", "100008", _SETTINGS) == DEMO
     assert classify_account(None, "MakeCapital-Live", "600345", _SETTINGS) == REAL
 
 
@@ -262,7 +262,7 @@ def test_backfill_classifies_make_capital_live_by_login_prefix(db_session):
     db_session.add_all([
         MT5Account(user_id=u.id, login="600345", server="MakeCapital-Live",
                    source="bridge", mt5_group=None, trade_mode=None),
-        MT5Account(user_id=u.id, login="100016", server="MakeCapital-Live",
+        MT5Account(user_id=u.id, login="100008", server="MakeCapital-Live",
                    source="bridge", mt5_group=None, trade_mode=None),
         MT5Account(user_id=u.id, login="991073", server="MakeCapital-Live",
                    source="bridge", mt5_group=None, trade_mode=None),
@@ -276,7 +276,7 @@ def test_backfill_classifies_make_capital_live_by_login_prefix(db_session):
 
     by_login = {a.login: a.trade_mode for a in db_session.query(MT5Account).all()}
     assert by_login["600345"] == REAL
-    assert by_login["100016"] == DEMO
+    assert by_login["100008"] == DEMO
     assert by_login["991073"] == DEMO
 
 
@@ -337,12 +337,12 @@ def test_upsert_without_trademode_falls_back_to_login_prefix_rule(db_session):
 
 
 def test_upsert_without_trademode_classifies_demo_login_prefix(db_session):
-    """同一台服务器上，模拟号段不能被判成实盘——这正是 100016 那个 bug。"""
+    """同一台服务器上，模拟号段不能被判成实盘——这正是 100008 那个 bug。"""
     u = User(email="brg1b@t.co", api_token="tok_brg1b")
     db_session.add(u)
     db_session.commit()
 
-    row = _poll(db_session, u.id, login="100016")
+    row = _poll(db_session, u.id, login="100008")
 
     assert row.trade_mode == DEMO
 
@@ -395,7 +395,7 @@ def test_default_catches_every_other_login_range():
     cfg = _rule()
     assert classify_login("MixedServer", "600345", cfg) == REAL
     # 号段未列出 → 落到 default=demo，而不是 None
-    for lg in ("100016", "991073", "700001", "0"):
+    for lg in ("100008", "991073", "700001", "0"):
         assert classify_login("MixedServer", lg, cfg) == DEMO, lg
 
 
@@ -403,7 +403,7 @@ def test_default_never_promotes_to_real():
     """兜底判实盘是被禁止的——那等于凭空猜一批账号是真金白银。"""
     cfg = _rule(real_login_prefixes=[], default="real")
     assert classify_login("MixedServer", "600345", cfg) is None
-    assert classify_login("MixedServer", "100016", cfg) is None
+    assert classify_login("MixedServer", "100008", cfg) is None
 
 
 def test_default_absent_or_garbage_stays_unknown():
@@ -414,20 +414,20 @@ def test_default_absent_or_garbage_stays_unknown():
             cfg["server_login_rules"][0].pop("default")
         else:
             cfg["server_login_rules"][0]["default"] = bad
-        assert classify_login("MixedServer", "100016", cfg) is None, bad
+        assert classify_login("MixedServer", "100008", cfg) is None, bad
 
 
 def test_default_does_not_leak_to_other_servers():
     """兜底只作用于该条规则匹配的服务器，别的服务器仍判未知。"""
     cfg = _rule()
-    assert classify_login("OtherServer", "100016", cfg) is None
+    assert classify_login("OtherServer", "100008", cfg) is None
 
 
 def test_shipped_defaults_make_capital_six_is_live_rest_is_demo():
     """出厂配置直接体现券商给的规则。"""
     assert classify_login("MakeCapital-Live", "600345", ACCOUNT_TYPE_DEFAULTS) == REAL
     assert classify_login("MakeCapital-Live", "669586", ACCOUNT_TYPE_DEFAULTS) == REAL
-    assert classify_login("MakeCapital-Live", "100016", ACCOUNT_TYPE_DEFAULTS) == DEMO
+    assert classify_login("MakeCapital-Live", "100008", ACCOUNT_TYPE_DEFAULTS) == DEMO
     assert classify_login("MakeCapital-Live", "991073", ACCOUNT_TYPE_DEFAULTS) == DEMO
 
 
@@ -436,4 +436,4 @@ def test_group_still_outranks_default():
     cfg = _rule()
     cfg.update(ACCOUNT_TYPE_DEFAULTS)
     cfg["server_login_rules"] = _rule()["server_login_rules"]
-    assert classify_account(r"MCSA\I-STD-SLAB-USD", "MixedServer", "100016", cfg) == REAL
+    assert classify_account(r"MCSA\I-STD-SLAB-USD", "MixedServer", "100008", cfg) == REAL

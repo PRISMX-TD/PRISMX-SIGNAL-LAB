@@ -244,9 +244,9 @@ def test_temporary_bridge_row_cannot_forge_legs_for_a_gateway_login(db_session, 
     assert db_session.query(ClosedTrade).filter_by(mt5_login="600333").count() == 0
 
 
-def test_removed_or_revoked_gateway_row_does_not_block_bridge_legs(db_session, user):
-    """只有仍有效（未软删、未撤销）的 gateway 行才接管该账号；
-    已删除 / 已撤销的 gateway 行不挡这个账号的桥接腿。"""
+def test_removed_or_revoked_gateway_row_still_blocks_bridge_legs(db_session, user):
+    """绑过直连的号，解绑 / 撤销之后也不再收桥接的平仓记录：否则解绑再挂条桥接行，就能往直连
+    时期的订单上补假平仓（审计 2026-12-25，H2）。"""
     db_session.add(MT5Account(user_id=user.id, login=LOGIN, server="g1", source="gateway",
                               revoked_reason=REASON_USER_REMOVED,
                               revoked_at=datetime.now(timezone.utc)))
@@ -258,4 +258,4 @@ def test_removed_or_revoked_gateway_row_does_not_block_bridge_legs(db_session, u
 
     res = _post(db_session, user, [_leg(position_ticket=77780, deal=9202)])
 
-    assert res == {"inserted": 1, "unverified": 0, "rejected": 0}
+    assert res == {"inserted": 0, "unverified": 0, "rejected": 1}

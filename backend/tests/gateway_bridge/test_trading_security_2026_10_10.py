@@ -111,14 +111,14 @@ def test_upsert_account_never_matches_gateway_row(db_session):
     assert is_removed(gw) and gw.revoked_at is not None
 
 
-def test_bridge_report_with_server_still_creates_own_row(db_session):
-    """正常桥接（带 server）不受影响：建自己的行。"""
+def test_bridge_report_for_a_gateway_login_is_ignored(db_session):
+    """绑过直连的号，桥接带不带 server 都不再另建一行（审计 2026-12-25，H3）。"""
     u = _user(db_session, email="sec4@t.co")
     _gw_row(db_session, u)
     online, *_ = _report(db_session, u, bridge_mod.BridgeAccount(login="601144", server="Broker-Live"))
-    assert online == {"601144"}
+    assert online == set()
     rows = db_session.query(MT5Account).filter_by(user_id=u.id, login="601144").all()
-    assert sorted(r.source for r in rows) == ["bridge", "gateway"]
+    assert [r.source for r in rows] == ["gateway"]
 
 
 # ---- 2. 撤销的 gateway 账号不读挂单 / revoked accounts' pending orders aren't read ----
@@ -217,7 +217,8 @@ def _bridge_setup(db, email, balance=1000.0, currency="USD"):
     db.add(MT5Account(user_id=u.id, login="700001", server="MakeCapital-Live", source="bridge",
                       trade_mode=2, balance=balance, equity=balance, account_currency=currency))
     db.add(Order(user_id=u.id, client_order_id="po1", action="ORDER", status="FILLED", symbol="XAUUSD",
-                 side="BUY", volume=0.1, mt5_login="700001", mt5_ticket=5001, trade_mode=2))
+                 side="BUY", volume=0.1, mt5_login="700001", mt5_ticket=5001, trade_mode=2,
+                 created_at=T_OPEN))
     db.commit()
     return u
 

@@ -222,7 +222,7 @@ def test_concurrent_pushes_do_not_duplicate():
 
 def test_unchanged_snapshot_is_repushed_after_interval(monkeypatch):
     """内容不变也要隔 SNAPSHOT_REPUSH_SECONDS 重推一次：去重摘要只在推送方 worker 上，客户端重连到
-    另一个 worker 时清不掉它，不重推的话空仓那帧 [] 会被一直挡住（2026-10-08 100502）。"""
+    另一个 worker 时清不掉它，不重推的话空仓那帧 [] 会被一直挡住（2026-10-08 100007）。"""
     import app.services.connection_manager as cm
     clock = [1000.0]
     monkeypatch.setattr(cm.time, "monotonic", lambda: clock[0])

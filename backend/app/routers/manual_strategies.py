@@ -25,9 +25,11 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import hit_limit
 from app.models import ManualStrategy, ManualStrategyTag, Order, User
 from app.schemas import LOGIN_PATTERN
 from app.services.deps import get_current_user
+from app.services.user_lock import lock_user
 
 router = APIRouter(prefix="/manual-strategies", tags=["manual-strategies"])
 
@@ -39,6 +41,9 @@ LIMIT_PRO = 20
 NAME_MAX = 16
 RULES_MAX = 300
 AUTO_DAYS = 120
+# 策略总数（含归档）与标签总数的上限 / totals, archived strategies included
+STRATEGIES_MAX = 100
+TAGS_MAX = 20000
 # 单子落定却没有单号（被拒 / 失败 / 撤了）：这张单不会有仓位，挂着的标签删掉
 # Orders that settled without a ticket will never become a position: drop their pending tag.
 _DEAD = {"REJECTED", "FAILED", "CANCELLED"}
@@ -124,6 +129,16 @@ def _active_count(db: Session, user_id: str) -> int:
     return db.query(ManualStrategy).filter(ManualStrategy.user_id == user_id, ManualStrategy.archived_at.is_(None)).count()
 
 
+def _throttle(user: User) -> None:
+    if not hit_limit("120/minute", "manual_strategies", user.id):
+        raise HTTPException(status_code=429, detail="操作过于频繁，请稍后再试 / Too many requests, try again shortly")
+
+
+def _check_tag_room(db: Session, user_id: str) -> None:
+    if db.query(ManualStrategyTag.id).filter(ManualStrategyTag.user_id == user_id).count() >= TAGS_MAX:
+        raise HTTPException(status_code=400, detail="标签太多了 / too many tags")
+
+
 def _own(db: Session, user: User, sid: str) -> ManualStrategy:
     s = db.query(ManualStrategy).filter(ManualStrategy.id == sid, ManualStrategy.user_id == user.id).first()
     if s is None:
@@ -204,8 +219,12 @@ def create_manual_strategy(body: StrategyIn, user: User = Depends(get_current_us
     name = _clean_name(body.name)
     color = _check_color(body.color)
     rules = _clean_rules(body.rules)
+    _throttle(user)
+    lock_user(db, user.id, "manual_strategies")
     if _active_count(db, user.id) >= _limit(user):
         raise HTTPException(status_code=403, detail="limit_reached")
+    if db.query(ManualStrategy.id).filter(ManualStrategy.user_id == user.id).count() >= STRATEGIES_MAX:
+        raise HTTPException(status_code=400, detail="归档的策略太多了，先删掉一些 / too many archived strategies, delete some first")
     _assert_unique(db, user.id, name)
     s = ManualStrategy(user_id=user.id, name=name, color=color, rules=rules)
     db.add(s)
@@ -250,6 +269,7 @@ def delete_manual_strategy(strategy_id: str, user: User = Depends(get_current_us
 def set_position_tag(body: TagIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """给一笔仓位贴 / 换 / 取消（strategyId 为空）手动策略。持仓、平仓的都用这个。
     Tag, retag or untag (empty strategyId) one position, open or closed."""
+    _throttle(user)
     if body.strategyId:
         _own(db, user, body.strategyId)
     t = db.query(ManualStrategyTag).filter(
@@ -263,6 +283,7 @@ def set_position_tag(body: TagIn, user: User = Depends(get_current_user), db: Se
             db.commit()
         return {"ok": True, "strategyId": None}
     if t is None:
+        _check_tag_room(db, user.id)
         t = ManualStrategyTag(user_id=user.id, mt5_login=body.mt5Login, ticket=body.ticket, strategy_id=body.strategyId)
         db.add(t)
     else:
@@ -275,11 +296,13 @@ def set_position_tag(body: TagIn, user: User = Depends(get_current_user), db: Se
 def set_order_tag(body: OrderTagIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """刚下的单还没单号：先按 clientOrderId 记下，读标签时补上单号（见 _resolve_pending）。
     A just-placed order has no ticket yet: store by clientOrderId and resolve on read."""
+    _throttle(user)
     s = _own(db, user, body.strategyId)
     if s.archived_at is not None:
         raise HTTPException(status_code=400, detail="策略已归档 / strategy is archived")
     t = db.query(ManualStrategyTag).filter(ManualStrategyTag.user_id == user.id, ManualStrategyTag.client_order_id == body.clientOrderId).first()
     if t is None:
+        _check_tag_room(db, user.id)
         db.add(ManualStrategyTag(user_id=user.id, client_order_id=body.clientOrderId, strategy_id=s.id))
     else:
         t.strategy_id = s.id

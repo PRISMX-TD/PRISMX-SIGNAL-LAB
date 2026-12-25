@@ -1,6 +1,7 @@
 """完整性检查 / flags checks"""
 from collections import defaultdict
 from datetime import timedelta
+from itertools import islice
 
 from ..boards import _aware
 from app.models import Competition, CompetitionParticipant, MT5Account, PeriodBaseline, User
@@ -16,6 +17,11 @@ from .ends import _load_end_positions
 # Hedge suspicion: two different entries in one competition placing opposite-side
 # platform orders on the same symbol within 60s, after their scoring starts.
 HEDGE_WINDOW_SECONDS = 60
+# 手数差不多（差在 HEDGE_VOLUME_RATIO 以内）的反向单放宽到半小时：只看 60 秒的话，隔一分钟再下就查不出来。
+# Opposite orders of similar size are paired up to 30 minutes apart; with only the 60s window,
+# waiting a minute was enough to go unnoticed.
+HEDGE_WINDOW_SIMILAR_SECONDS = 1800
+HEDGE_VOLUME_RATIO = 0.8
 # 终审闸门只看前 N 名：奖金与勋章都在头部，尾部的标记不挡终审。
 # The settle gate only looks at the top N, where prizes and badges are.
 SETTLE_FLAG_TOP_N = 10
@@ -70,6 +76,13 @@ def _offplatform_flagged(b, exposure: float) -> bool:
     return base > 0 and exposure >= CASHFLOW_FLAG_FRAC * base
 
 
+def _end_snapshot_missing(comp: Competition, p) -> bool:
+    """比赛结束了，却没记到这个条目结束时的持仓：没平的亏损单可能没算进成绩，终审前要人看一眼。
+    The competition ended without this entry's closing positions on record, so open losses may be
+    missing from the score; someone should look before it is settled."""
+    return comp.status == "ended" and p.end_positions is None
+
+
 def _direction(side) -> int:
     """BUY / BUY_LIMIT / BUY_STOP… → +1；SELL… → -1；其它 0（不参与配对）。"""
     s = (side or "").upper()
@@ -118,6 +131,8 @@ def entry_flags(db, comp: Competition, participants: list) -> dict[str, dict]:
             kinds.append("accountRevoked")
         if gw is None or any(a.source != "gateway" for a in rows):
             kinds.append("nonGateway")
+        if _end_snapshot_missing(comp, p):
+            kinds.append("noEndSnapshot")
         out[p.id] = {"kinds": kinds, "detail": {
             "balanceAtSignup": float(b.baseline) if b is not None else None,
             "netCashflow": float(b.adjust or 0.0) if b is not None else None,
@@ -143,7 +158,7 @@ def hedge_pairs(db, comp: Competition, participants: list) -> list[dict]:
     lower = {k: (max(starts_at, _aware(p.scoring_from)) if p.scoring_from is not None
                  else starts_at)
              for k, p in by_key.items()}
-    q = (db.query(Order.user_id, Order.mt5_login, Order.symbol, Order.side, Order.created_at)
+    q = (db.query(Order.user_id, Order.mt5_login, Order.symbol, Order.side, Order.created_at, Order.volume)
            .filter(OPENED_POSITION,
                    Order.user_id.in_(list({k[0] for k in by_key})),
                    Order.mt5_login.in_(list({k[1] for k in by_key})),
@@ -152,22 +167,25 @@ def hedge_pairs(db, comp: Competition, participants: list) -> list[dict]:
     if ends_at is not None:
         q = q.filter(Order.created_at <= ends_at)
     events = []
-    for uid, login, symbol, side, created_at in q:
+    for uid, login, symbol, side, created_at, volume in q:
         key = (uid, login)
         p = by_key.get(key)
         at = _aware(created_at)
         d = _direction(side)
         if p is None or d == 0 or at < lower[key] or (ends_at is not None and at > ends_at):
             continue
-        events.append((at, p, (symbol or "").upper(), d, (side or "").upper()))
+        events.append((at, p, (symbol or "").upper(), d, (side or "").upper(), float(volume or 0.0)))
     events.sort(key=lambda e: e[0])
     window = timedelta(seconds=HEDGE_WINDOW_SECONDS)
+    similar_window = timedelta(seconds=HEDGE_WINDOW_SIMILAR_SECONDS)
     found: dict[tuple, dict] = {}
-    for i, (t1, p1, s1, d1, side1) in enumerate(events):
-        for t2, p2, s2, d2, side2 in events[i + 1:]:
-            if t2 - t1 > window:
+    for i, (t1, p1, s1, d1, side1, v1) in enumerate(events):
+        for t2, p2, s2, d2, side2, v2 in islice(events, i + 1, None):
+            if t2 - t1 > similar_window:
                 break
             if p2.id == p1.id or s2 != s1 or d2 != -d1:
+                continue
+            if t2 - t1 > window and min(v1, v2) < HEDGE_VOLUME_RATIO * max(v1, v2):
                 continue
             key = (min(p1.id, p2.id), max(p1.id, p2.id), s1)
             hit = found.get(key)

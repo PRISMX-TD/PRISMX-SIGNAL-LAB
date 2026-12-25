@@ -16,10 +16,11 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.core.database import get_db, release_connection
-from app.core.rate_limit import limiter
+from app.core.rate_limit import hit_limit, limiter
 from app.models import AdminAuditLog, Payment, User
+from app.services import shared_state
 from app.services.deps import get_current_user, require_verified_email
-from app.services.email_domains import alias_trial_used
+from app.services.email_domains import alias_trial_used, canonical_email
 from app.services.nowpayments import (
     create_payment as np_create,
     get_currencies as np_currencies,
@@ -31,6 +32,7 @@ from app.services.notification_feed import create_notification, notify_ws
 from app.services.paid_entitlement import paid_entitlement_end
 from app.services.plans import PLAN_DAYS, refund_revocation, trial_grant_days
 from app.services.settings_store import get_pricing_settings, get_trial_settings
+from app.services.user_lock import lock_user
 
 logger = logging.getLogger("prismx.payments")
 
@@ -290,6 +292,9 @@ def claim_trial(
     # One trial per mailbox, not per account: if any alias of this address
     # (canonical email) used a trial or paid, refuse. The conditional UPDATE below
     # remains this account's own atomic guard.
+    # 同一个收件箱的几个写法同时点，会各自看到「没领过」，所以按收件箱排队。
+    # Aliases of one mailbox claiming together would each see "not used", so serialise per mailbox.
+    lock_user(db, canonical_email(user.email), "trial")
     if alias_trial_used(db, user.email, exclude_user_id=user.id):
         raise HTTPException(status_code=409, detail="试用已被使用 / Trial already used")
 
@@ -369,6 +374,20 @@ async def create_payment_order(
             ),
         )
 
+    # 一个人同时只处理一个下单：中间要等支付商，并发的几个都会看到「还没到 3 笔」。
+    # One order at a time per user: with the provider call in between, concurrent requests would all
+    # see the open-order count below the cap.
+    slot, owner = f"pay_create:{_user.id}", uuid.uuid4().hex
+    if not await run_in_threadpool(shared_state.try_lock, slot, 60, owner):
+        raise HTTPException(status_code=429, detail="上一笔订单还在创建 / your previous order is still being created")
+    try:
+        return await _create_order(body, _user, db)
+    finally:
+        await run_in_threadpool(shared_state.release_lock, slot, owner)
+
+
+async def _create_order(body: CreatePaymentRequest, _user: User, db: Session) -> dict:
+    """create_payment_order 的正文，在每人一把的锁里跑。/ The body, run under the per-user lock."""
     days = PLAN_DAYS[body.plan]
     # 这个端点必须是 async（中间要 await NOWPayments），所以前后两段同步查库都
     # 放进线程池，而不是直接在事件循环上跑（与 get_payment_status_local 同一做法）。
@@ -563,7 +582,10 @@ async def get_payment_status_local(
         raise HTTPException(status_code=404, detail="Payment not found")
 
     # 若本地不是终态，从 NOWPayments 拉最新状态同步 / sync from NP if not terminal
-    if record.status in ("PENDING", "NEW", "PROCESSING"):
+    # 同一笔 10 秒内最多问支付商 3 次（前端 5 秒一次），多出来的直接回本地状态。
+    # At most 3 provider calls per 10s per order (the page polls every 5s); the rest get the stored state.
+    if record.status in ("PENDING", "NEW", "PROCESSING") and await run_in_threadpool(
+            hit_limit, "3 per 10 second", "pay_status", payment_id):
         try:
             # 等支付商期间不占连接。用普通 commit 让 record 过期：等完再读一定是库里最新的
             # 支付状态，不拿等待前的旧值去判。

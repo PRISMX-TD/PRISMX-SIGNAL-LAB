@@ -221,9 +221,9 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
     logins = {p.mt5_login for p in participants}
     baselines = {(b.user_id, b.mt5_login): b for b in
                  db.query(PeriodBaseline).filter(PeriodBaseline.period_key == period_key)}
-    accounts = {(a.user_id, a.login): a for a in
-                db.query(MT5Account).filter(MT5Account.user_id.in_(uids),
-                                            MT5Account.login.in_(logins))}
+    from app.services.gateway_binding import prefer_gateway
+    accounts = prefer_gateway(db.query(MT5Account).filter(MT5Account.user_id.in_(uids),
+                                                          MT5Account.login.in_(logins)))
     board = {r.mt5_login: r for r in
              db.query(LeaderboardSnapshot).filter(LeaderboardSnapshot.period_key == period_key)}
     modes = track_modes(comp.track)

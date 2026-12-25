@@ -58,6 +58,7 @@ from app.schemas import (
     StrategyUpdate,
 )
 from app.services.deps import get_current_user
+from app.services.user_lock import lock_user
 from app.services.settings_store import get_strategy_settings
 from app.services.strategy import costs as ct
 from app.services.strategy.backtest import MIN_PERF_SAMPLE, ExitSpec, run_backtest
@@ -302,7 +303,9 @@ def list_templates(_user: User = Depends(get_current_user)):
 
 
 @router.get("/coverage", response_model=dict)
+@user_limiter.limit("30/minute")
 def get_coverage(
+    request: Request,
     symbols: str = "",
     intervals: str = "",
     db: Session = Depends(get_db),
@@ -319,9 +322,11 @@ def get_coverage(
     requested, 47 days available" up front and to grey out unfed symbols.
     """
     _check_access(db, user)
-    asked = [s.strip().upper() for s in symbols.split(",") if s.strip()]
+    # 去重：每个 (品种, 周期) 都是一次全序列扫描，重复的写一千遍就是一千次。
+    # Deduplicated: every (symbol, interval) is a full-series scan, repeats included.
+    asked = list(dict.fromkeys(s.strip().upper() for s in symbols.split(",") if s.strip()))
     sym_list = asked or active_symbols()
-    itv_list = [i.strip() for i in intervals.split(",") if i.strip()] or sorted(ALLOWED_INTERVALS)
+    itv_list = list(dict.fromkeys(i.strip() for i in intervals.split(",") if i.strip())) or sorted(ALLOWED_INTERVALS)
     # 上限只约束显式传入的清单，不约束 active_symbols() 默认值：覆盖度的用途
     # 正是把未接入品种置灰，天然要看全部品种，拿单条策略的盯盘上限卡这个只读
     # 聚合查询会让默认分支永远 400，整个策略页加载即失败。
@@ -453,6 +458,7 @@ def create_strategy(
     _assert_symbol_fed(body.symbol)
     rules = _resolve_rules(body.template, body.rules, body.symbol, body.interval)
     cfg = get_strategy_settings(db)
+    lock_user(db, user.id, "strategies")
     count = db.query(UserStrategy).filter(UserStrategy.user_id == user.id).count()
     if count >= int(cfg["max_strategies_per_user"]):
         raise HTTPException(
@@ -793,7 +799,9 @@ def backtest_strategy(
 
 
 @router.get("/backtest/bars", response_model=dict)
+@user_limiter.limit("12/minute")
 def get_backtest_bars(
+    request: Request,
     symbol: str,
     interval: str,
     days: int = 90,
@@ -823,7 +831,12 @@ def get_backtest_bars(
     sym = symbol.strip().upper()
     if not 7 <= days <= 730:
         raise HTTPException(status_code=400, detail="days 需在 7-730 之间 / days must be 7-730")
-    bars = _load_backtest_bars(db, sym, interval, days)
+    # 一次最多六万根，同一个人同时只读一份。/ Up to 60k bars: one read at a time per user.
+    try:
+        with backtest_gate(f"bars:{user.id}"):
+            bars = _load_backtest_bars(db, sym, interval, days)
+    except BacktestBusy as e:
+        raise HTTPException(status_code=429, detail="上一份 K 线还在读取 / still loading the previous bars") from e
     return {"symbol": sym, "interval": interval, "days": days, "bars": bars}
 
 

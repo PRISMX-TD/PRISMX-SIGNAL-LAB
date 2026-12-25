@@ -13,17 +13,18 @@ import secrets
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import feed_token, settings, signal_webhook_token
 from app.core.database import SessionLocal
-from app.core.rate_limit import client_ip_key, hit_limit, limiter
+from app.core.rate_limit import client_ip_key, hit_limit
 from app.models import Signal, Trend
 from app.schemas import SYMBOL_PATTERN
 from app.services.connection_manager import manager
@@ -52,20 +53,22 @@ logger = logging.getLogger("prismx.webhook")
 # a separate one, so a failure flood can only rate-limit failures.
 SIGNAL_RATE = "60/minute"
 SIGNAL_FAIL_RATE = "60/minute"
+TREND_RATE = "120/minute"
 
 
-def _signal_gate(request: Request, endpoint: str, ok: bool, detail: str) -> None:
+def _charge(request: Request, endpoint: str, ok: bool, rate: str = SIGNAL_RATE) -> None:
+    bucket = "ok" if ok else "fail"
+    if not hit_limit(rate if ok else SIGNAL_FAIL_RATE, f"webhook:{endpoint}:{bucket}", client_ip_key(request)):
+        raise HTTPException(status_code=429, detail="请求过于频繁 / Too many requests")
+
+
+def _signal_gate(request: Request, endpoint: str, ok: bool, detail: str, rate: str = SIGNAL_RATE) -> None:
     """密钥校验之后再扣额度；失败的计入失败桶，超了 429，否则 401。同步读写 Redis，放线程池调。
     Charge the budget after the secret check; failures go to their own bucket. Blocking (Redis):
     call it on the thread pool."""
-    ip = client_ip_key(request)
-    if ok:
-        if not hit_limit(SIGNAL_RATE, f"webhook:{endpoint}:ok", ip):
-            raise HTTPException(status_code=429, detail="请求过于频繁 / Too many requests")
-        return
-    if not hit_limit(SIGNAL_FAIL_RATE, f"webhook:{endpoint}:fail", ip):
-        raise HTTPException(status_code=429, detail="请求过于频繁 / Too many requests")
-    raise HTTPException(status_code=401, detail=detail)
+    _charge(request, endpoint, ok, rate)
+    if not ok:
+        raise HTTPException(status_code=401, detail=detail)
 
 
 class TradingViewSignal(BaseModel):
@@ -90,6 +93,16 @@ class TradingViewSignal(BaseModel):
     strategy: str | None = Field(default=None, max_length=128)
     # 外部唯一编号，用于去重；省略则不去重 / external unique id for dedup; optional
     id: str | None = Field(default=None, max_length=128)
+
+    @model_validator(mode="after")
+    def _stops_on_the_right_side(self):
+        """买单止损要低于止盈、卖单反过来；反了的信号没法跟单，也会把胜率判错。0 / 空 = 没给。
+        A BUY's stop must sit below its target (SELL: above); the reverse can't be traded and would
+        be graded wrongly. 0 / null means not given."""
+        sl, tp = self.stopLoss, self.takeProfit
+        if sl and tp and (sl >= tp if self.side.upper() == "BUY" else sl <= tp):
+            raise ValueError("stopLoss / takeProfit are on the wrong side")
+        return self
 
 
 # 每个品种一把锁，/trend 用。
@@ -155,11 +168,20 @@ def _persist_signal_sync(payload: TradingViewSignal, source: str = "tradingview"
     function and still after the dedup query, matching the original line order —
     hoisting it would shift created_at/expire_at before the dedup lookup.
     """
+    # TradingView 入口的编号加上来源前缀：两个入口共用一张唯一表，EA 的编号按「品种-周期-时间」拼、
+    # 猜得到，拿到 TradingView 密钥的人能先占住编号，让 EA 的真信号被当成重复丢掉。
+    # TradingView ids get a source prefix. Both entries share one unique column and the EA's ids are
+    # predictable, so a TradingView-secret holder could claim them and have real EA signals dropped.
+    ext_id = f"tv:{payload.id}" if payload.id and source == "tradingview" else payload.id
     db: Session = SessionLocal()
     try:
         # 2) 去重：带 external_id 且已存在则直接返回，不重复入库 / dedup by external_id
-        if payload.id:
-            existing = db.query(Signal).filter(Signal.external_id == payload.id).first()
+        if ext_id:
+            # 加前缀之前入库的旧编号也认，免得上线那一刻 TradingView 重发的信号存两份。
+            # Ids stored before the prefix still count, so a resend across the deploy isn't stored twice.
+            existing = db.query(Signal).filter(or_(
+                Signal.external_id == ext_id,
+                and_(Signal.external_id == payload.id, Signal.source == source))).first()
             if existing is not None:
                 return existing.id, None, None
 
@@ -172,7 +194,7 @@ def _persist_signal_sync(payload: TradingViewSignal, source: str = "tradingview"
             take_profit=payload.takeProfit,
             indicator=payload.strategy or default_indicator,
             source=source,
-            external_id=payload.id,
+            external_id=ext_id,
             status="ACTIVE",
             created_at=now,
             expire_at=now + timedelta(minutes=settings.SIGNAL_EXPIRE_MINUTES),
@@ -184,7 +206,7 @@ def _persist_signal_sync(payload: TradingViewSignal, source: str = "tradingview"
             # external_id 唯一约束并发冲突：视为重复，回滚后返回已存在记录。
             # Unique-constraint race on external_id: treat as duplicate.
             db.rollback()
-            existing = db.query(Signal).filter(Signal.external_id == payload.id).first()
+            existing = db.query(Signal).filter(Signal.external_id == ext_id).first()
             if existing is not None:
                 return existing.id, None, None
             raise
@@ -292,6 +314,8 @@ async def mt5_signal_webhook(request: Request, payload: TradingViewSignal, backg
 
 # 允许的趋势方向 / allowed trend directions
 TrendDir = Literal["UP", "DOWN", "FLAT"]
+# 周期名（M5、H1、240…）/ timeframe name
+Timeframe = Annotated[str, Field(min_length=1, max_length=16)]
 # 单个品种最多带多少个周期 / most timeframes one symbol may carry
 TRENDS_MAX = 32
 # /trend 请求体上限：批量 64 个品种也只有十几 KB（审计 2026-10-26；main 的
@@ -352,14 +376,14 @@ class TrendSignal(BaseModel):
     # 各周期趋势，键为周期名(M5/M15/H1/H4)，值为方向 / per-timeframe map
     # 条数上限：真实周期不过十来个，防畸形载荷撑大每条的处理（审计 2026-10-26）
     # Capped: real timeframes number about ten; refuses bloated maps (audit 2026-10-26)
-    trends: dict[str, TrendDir] = Field(max_length=TRENDS_MAX)
+    trends: dict[Timeframe, TrendDir] = Field(max_length=TRENDS_MAX)
     # 该指标所在图表周期（如 5 分钟）当前 K 线的最高/最低价，用于顺带判定该品种
     # 下所有未分胜负信号是否命中止盈/止损。两者都缺省则跳过胜负判定，仅更新趋势。
     # High/low of the current bar on this indicator's chart timeframe (e.g. 5m),
     # used to opportunistically resolve any pending signals on this symbol
     # against TP/SL. Skips resolution (trend-only update) if either is missing.
-    high: float | None = Field(default=None, ge=0)
-    low: float | None = Field(default=None, ge=0)
+    high: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    low: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     # 外部编号，仅用于日志/幂等参考，可空 / external id, optional
     id: str | None = Field(default=None, max_length=128)
 
@@ -371,9 +395,9 @@ class TrendItem(BaseModel):
     the batch envelope carries once for the whole request."""
 
     symbol: str = Field(pattern=SYMBOL_PATTERN)
-    trends: dict[str, TrendDir] = Field(max_length=TRENDS_MAX)
-    high: float | None = Field(default=None, ge=0)
-    low: float | None = Field(default=None, ge=0)
+    trends: dict[Timeframe, TrendDir] = Field(max_length=TRENDS_MAX)
+    high: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    low: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     id: str | None = Field(default=None, max_length=128)
 
 
@@ -510,7 +534,6 @@ def _trend_db_work(
 
 
 @router.post("/trend", response_model=dict)
-@limiter.limit("120/minute")
 async def tradingview_trend(request: Request):
     """接收多周期趋势：校验密钥 -> upsert 覆盖 -> 广播 TREND_UPDATE。
     Receive a multi-timeframe trend: verify secret -> upsert -> broadcast.
@@ -542,7 +565,7 @@ async def tradingview_trend(request: Request):
             continue
         try:
             parsed = json.loads(candidate)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             continue
         # 按 items 键区分批量与单条。批量是 EA 用的（一次带上全部品种），单条是
         # TradingView 指标的历史契约，两者必须并存：后端先于 EA 上线，那段时间
@@ -560,11 +583,14 @@ async def tradingview_trend(request: Request):
         except (ValueError, TypeError):
             continue
     if payload is None and batch is None:
+        await run_in_threadpool(_charge, request, "trend", False)
         raise HTTPException(status_code=422, detail="请求体未包含合法趋势 JSON / no valid trend JSON in body")
 
     secret = batch.secret if batch is not None else payload.secret
-    if not _valid_trend_secret(secret):
-        raise HTTPException(status_code=401, detail="Webhook 密钥无效 / invalid webhook secret")
+    # 先验密钥再按结果分桶扣额度（同信号入口）：以前没验就扣，别人拿错密钥就能把真推送的额度用光。
+    # Check the secret, then charge by outcome, as the signal endpoints do; it used to be charged first.
+    await run_in_threadpool(_signal_gate, request, "trend", _valid_trend_secret(secret),
+                            "Webhook 密钥无效 / invalid webhook secret", TREND_RATE)
 
     # 统一成条目列表处理，两条路径共用下面的循环——避免单条/批量各写一遍判定逻辑
     # 而慢慢长歪（信号判定就挂在这条路径上，两份实现迟早会不一致）。

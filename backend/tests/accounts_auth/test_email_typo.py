@@ -20,7 +20,7 @@ from app.services.email_domains import ALLOW_DOMAINS, suggest_domain_fix
 from app.services.settings_store import invalidate_email_gate_cache, save_email_gate_settings
 
 TYPOS = [
-    ("joeyluv2004@gamil.com", "joeyluv2004@gmail.com"),  # 2026-10-17 后台那个真实案例
+    ("someone01@gamil.com", "someone01@gmail.com"),
     ("u@gmial.com", "u@gmail.com"),
     ("u@gmai.com", "u@gmail.com"),
     ("u@gmaill.com", "u@gmail.com"),
@@ -95,11 +95,11 @@ def _reset_caches():
 
 def test_register_refuses_a_typo_domain_and_names_the_fix(db_session):
     with pytest.raises(HTTPException) as exc:
-        _register(request=None, req=_req("joeyluv2004@gamil.com"), db=db_session)
+        _register(request=None, req=_req("someone01@gamil.com"), db=db_session)
     assert exc.value.status_code == 400
     zh, _, en = exc.value.detail.partition(" / ")
-    assert "joeyluv2004@gmail.com" in zh and "joeyluv2004@gmail.com" in en
-    assert db_session.query(User).filter(User.email == "joeyluv2004@gamil.com").first() is None
+    assert "someone01@gmail.com" in zh and "someone01@gmail.com" in en
+    assert db_session.query(User).filter(User.email == "someone01@gamil.com").first() is None
 
 
 def test_typo_check_runs_before_the_disposable_check(db_session):

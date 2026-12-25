@@ -11,7 +11,7 @@
 #   不带参数（手动）：部署 origin/main 最新，与以前一样。
 #
 # 流程：fetch → 只允许 fast-forward 合并（本地有改动会直接失败，不会悄悄覆盖）
-#       → requirements.txt 变了才 pip install → systemctl restart prismx
+#       → 依赖清单 / 锁文件变了才 pip install → systemctl restart prismx
 #       → 轮询健康检查；超时则回滚到上一次健康上线的 commit（last-good-commit）并再重启。
 #
 # 依赖 VPS 上两处一次性配置（见运维手册 2.2）：
@@ -315,11 +315,36 @@ else
   fi
 fi
 
-requirements_changed() { ! git diff --quiet "$1" "$2" -- backend/requirements.txt; }
+requirements_changed() {
+  ! git diff --quiet "$1" "$2" -- backend/requirements.txt backend/requirements.lock
+}
 
+# 第一次换成按锁文件装时，间接依赖会一起变版本。先把 venv 现在的版本记下来：requirements.txt
+# 不管间接依赖，光靠它回滚换不回原来那套。只记这一次。
+# The first locked install also moves transitive versions, which requirements.txt can't
+# restore on rollback, so record the current venv once.
+PRELOCK_FILE="$STATE_DIR/pip-freeze-before-lock.txt"
+save_prelock_versions() {
+  [ -f backend/requirements.lock ] && [ ! -s "$PRELOCK_FILE" ] || return 0
+  if git cat-file -e "$reset_to:backend/requirements.lock" 2>/dev/null; then return 0; fi
+  "$PIP" freeze > "$PRELOCK_FILE" || { rm -f "$PRELOCK_FILE"; log "⚠ 没能记下当前依赖版本，继续"; }
+}
+
+# 有锁文件就按它装：间接依赖也钉死，逐个核对哈希，对不上直接失败。
+# 回滚到还没有锁文件的旧 commit 时，按上面记下的版本装；没有记录才退回 requirements.txt。
+# Install from the hash-locked file; for older commits without one, use the versions
+# recorded above, or requirements.txt if there is no record.
 install_deps() {
-  log "requirements.txt 有变化，安装依赖"
-  "$PIP" install -q -r backend/requirements.txt
+  if [ -f backend/requirements.lock ]; then
+    log "依赖有变化，按 requirements.lock 安装（校验哈希）"
+    "$PIP" install -q --require-hashes -r backend/requirements.lock
+  elif [ -s "$PRELOCK_FILE" ]; then
+    log "依赖有变化，这个 commit 没有锁文件，按换锁文件之前记下的版本安装"
+    "$PIP" install -q -r "$PRELOCK_FILE"
+  else
+    log "依赖有变化，按 requirements.txt 安装（这个 commit 没有锁文件）"
+    "$PIP" install -q -r backend/requirements.txt
+  fi
 }
 
 wait_healthy() {
@@ -358,6 +383,7 @@ deps_need_install() {
 }
 reset_to="${rollback_to:-$old}"
 if deps_need_install; then
+  save_prelock_versions
   if ! install_deps; then
     log "装依赖失败，把工作区退回 ${reset_to:0:7}，保持与正在运行的服务一致"
     git reset -q --hard "$reset_to" || log "⚠ 回退工作区也失败了，请手工检查 git status"
@@ -424,7 +450,14 @@ if [ -n "$schema_before" ] && [ -n "$schema_after" ] && [ "$schema_before" != "$
     fi
     log ""
     log "   确认旧代码能在新 schema 上跑（或已经恢复了库）之后，手工回滚到上次健康的 ${rollback_to:0:7}："
-    log "     cd $REPO && git reset --hard $rollback_to && $PIP install -q -r backend/requirements.txt && sudo systemctl restart $SERVICE"
+    if git cat-file -e "$rollback_to:backend/requirements.lock" 2>/dev/null; then
+      deps_args="--require-hashes -r backend/requirements.lock"
+    elif [ -s "$PRELOCK_FILE" ]; then
+      deps_args="-r $PRELOCK_FILE"
+    else
+      deps_args="-r backend/requirements.txt"
+    fi
+    log "     cd $REPO && git reset --hard $rollback_to && $PIP install -q $deps_args && sudo systemctl restart $SERVICE"
     log "   （不要直接重跑 deploy.sh：${new:0:7} 已记入失败名单，重跑会被拒绝；PRISMX_FORCE=1 则会再部署一次坏版本。"
     log "    PRISMX_ALLOW_SCHEMA_ROLLBACK=1 只对部署当次生效，表示 schema 变了也照样自动回滚。）"
     log "   要先把服务弄起来看日志：sudo systemctl restart $SERVICE；journalctl -u $SERVICE -f"

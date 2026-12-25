@@ -366,7 +366,16 @@ def test_postgres_deployment_refuses_the_default_secret_even_without_env_product
                           JWT_SECRET="prismx-dev-secret-change-in-production")
     assert done.returncode != 0 and "JWT_SECRET" in done.stderr
     assert _import_config(ENV="development", DATABASE_URL=pg, JWT_SECRET="short").returncode != 0
-    assert _import_config(ENV="development", DATABASE_URL=pg, JWT_SECRET="J" * 48).returncode == 0
+    assert _import_config(ENV="development", DATABASE_URL=pg, JWT_SECRET="J" * 48,
+                          WEBHOOK_SECRET="", NOWPAYMENTS_SANDBOX="true").returncode == 0   # CI 的迁移检查 / CI
+    done = _import_config(ENV="development", DATABASE_URL=pg, JWT_SECRET="J" * 48, MAIL_DEBUG_LOG_LINKS="true")
+    assert done.returncode != 0 and "MAIL_DEBUG_LOG_LINKS" in done.stderr
+    # 正式环境几项都要对 / production needs all of them right
+    for bad in ({"WEBHOOK_SECRET": ""}, {"NOWPAYMENTS_SANDBOX": "true"}, {"MAIL_DEBUG_LOG_LINKS": "true"}):
+        env = {"ENV": "production", "REDIS_URL": "redis://127.0.0.1:6379/0", "DATABASE_URL": pg, "JWT_SECRET": "J" * 48, "WEBHOOK_SECRET": "W" * 48,
+               "NOWPAYMENTS_SANDBOX": "false", **bad}
+        done = _import_config(**env)
+        assert done.returncode != 0 and next(iter(bad)) in done.stderr
 
 
 # ── 7. 退出所有设备 / log out everywhere ───────────────────────────────────────
@@ -566,6 +575,6 @@ def test_admin_upload_reads_at_most_cap_plus_one(monkeypatch):
         headers = {}
 
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(admin_mod.upload_admin_image(_Req(), _File(), _admin=None))
+        asyncio.run(admin_mod.upload_admin_image(_Req(), _File(), admin=None))
     assert exc.value.status_code == 413
     assert reads == [settings.UPLOAD_MAX_BYTES + 1]

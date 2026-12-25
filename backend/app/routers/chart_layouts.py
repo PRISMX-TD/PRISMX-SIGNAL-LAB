@@ -29,6 +29,7 @@ from app.models import ChartLayout
 from app.routers.chart_drawings import _iso, _now_ms
 from app.services.connection_manager import manager
 from app.services.deps import get_current_user_id_light
+from app.services.user_lock import lock_user
 
 router = APIRouter(prefix="/chart/layouts", tags=["chart"])
 
@@ -122,6 +123,7 @@ def list_layouts_sync(db: Session, user_id: str) -> list[dict]:
 
 
 def create_layout_sync(db: Session, user_id: str, name: str, encoded: str) -> dict:
+    lock_user(db, user_id, "chart_layouts")
     n = db.query(func.count(ChartLayout.id)).filter(ChartLayout.user_id == user_id).scalar() or 0
     if n >= LAYOUTS_MAX:
         raise HTTPException(

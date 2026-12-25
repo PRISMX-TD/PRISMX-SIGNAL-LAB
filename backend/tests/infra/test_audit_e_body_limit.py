@@ -29,13 +29,50 @@ def test_feed_body_over_budget_is_413_before_model_validation(client, monkeypatc
     from app.routers import chart
 
     monkeypatch.setattr(settings, "REQUEST_BODY_BULK_MAX_BYTES", 4096)
+    monkeypatch.setattr(admission, "feed_token", lambda: "test-feed-token")
     checked = []
     monkeypatch.setattr(chart, "_valid_ea_token", lambda tok: checked.append(tok) or False)
     body = '{"mode":"tick","series":[' + ",".join(['{"symbol":"XAUUSD","interval":"M1","bars":[]}'] * 200) + "]}"
     assert len(body) > 4096
-    r = client.post(f"{P}/feed/candles", content=body, headers={"content-type": "application/json"})
+    r = client.post(f"{P}/feed/candles", content=body,
+                    headers={"content-type": "application/json", "X-EA-Token": "test-feed-token"})
     assert r.status_code == 413
     assert checked == []
+
+
+@pytest.mark.parametrize("path", ["candles", "quotes", "econ"])
+@pytest.mark.parametrize("headers", [{}, {"X-EA-Token": "wrong"}])
+def test_feed_without_the_secret_is_refused_before_the_body_is_read(client, monkeypatch, path, headers):
+    # 审计 2026-12-25（S1）：0.3MB 的匿名坏包以前会先被整段解析、逐根校验，占住事件循环十几秒。
+    # An anonymous malformed body used to be fully parsed and validated before the 401.
+    from app import main
+
+    monkeypatch.setattr(admission, "feed_token", lambda: "test-feed-token")
+    monkeypatch.setattr(main, "_json_safe", lambda _o: pytest.fail("the body must not be validated"))
+    body = '{"mode":"tick","series":[{"symbol":"X","interval":"1","bars":[' + ",".join(["{}"] * 5000) + "]}]}"
+    r = client.post(f"{P}/feed/{path}", content=body, headers={"content-type": "application/json", **headers})
+    assert r.status_code == 401
+    assert len(r.content) < 200
+
+
+def test_feed_wrong_token_is_rate_limited_per_ip(client, monkeypatch):
+    monkeypatch.setattr(admission, "feed_token", lambda: "test-feed-token")
+    monkeypatch.setattr(admission, "FEED_FAIL_RATE", "3/minute")
+    headers = {"X-EA-Token": "wrong", "X-Forwarded-For": "203.0.113.77"}
+    codes = [client.post(f"{P}/feed/quotes", json={"data": []}, headers=headers).status_code for _ in range(5)]
+    assert codes[:3] == [401] * 3
+    assert codes[-1] == 429
+
+
+def test_422_echo_is_capped(client, monkeypatch):
+    # 带对密钥也一样：几千个坏元素的 422 只回前 20 条，原值截短。
+    # Even with the right secret, a 422 for thousands of bad items echoes 20 short entries.
+    monkeypatch.setattr(admission, "feed_token", lambda: "test-feed-token")
+    r = client.post(f"{P}/feed/quotes", json={"data": [{"symbol": "A" * 5000}] * 150},
+                    headers={"X-EA-Token": "test-feed-token"})
+    assert r.status_code == 422
+    assert len(r.json()["detail"]) <= 20
+    assert len(r.content) < 40_000
 
 
 def test_ipn_webhook_over_64k_is_413_before_signature_parse(client, monkeypatch):

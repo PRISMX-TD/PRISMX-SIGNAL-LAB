@@ -400,7 +400,10 @@ def _clean_nickname(nick: str) -> str:
 
 
 def variables_for(db: Session, user: User, cand: Cand | None, now: datetime) -> dict[str, str]:
-    nickname = _clean_nickname(user.nickname) or (user.email or "").partition("@")[0]
+    # 邮箱没验证的不带昵称：昵称是注册的人自己填的，等于让他往别人的收件箱里写字。
+    # No nickname for unverified addresses: whoever registered chose it, and the mailbox may be someone else's.
+    nickname = (_clean_nickname(user.nickname) if user.email_verified_at is not None else "") \
+        or (user.email or "").partition("@")[0]
     expires = (cand.expires_at if cand else None) or user.plan_expires_at
     expiry_date = days_left = ""
     if expires is not None:

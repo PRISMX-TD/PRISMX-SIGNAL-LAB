@@ -63,7 +63,7 @@ ACCOUNT_TYPE_DEFAULTS: dict = {
     # 这张表只做精确匹配，且**只能列"确认整台服务器都是实盘"的服务器名**。
     # `MakeCapital-Live` 原来在这张表里，2026-09-03 被移除——券商确认那台
     # MT5 服务器同时跑模拟和实盘，靠登录号段区分（见下面 server_login_rules），
-    # 整台服务器判实盘的前提不成立。生产上账号 100016（模拟、余额刚好
+    # 整台服务器判实盘的前提不成立。生产上有个账号（模拟、余额刚好
     # 10000.00）就是这条错规则的受害者：单纯因为服务器名命中白名单被判成
     # REAL，这正是本模块 docstring 开头点名要避免的方向。已知的另一个反例：
     # `HolaPrime-Server1` 同样实盘与模拟混跑（2026-09-03 与券商确认）。
@@ -78,7 +78,7 @@ ACCOUNT_TYPE_DEFAULTS: dict = {
     # live. `MakeCapital-Live` used to be here and was removed 2026-09-03: the
     # broker confirmed that MT5 server hosts both demo and live accounts, told
     # apart by login prefix (see server_login_rules below), so the whole-server
-    # premise was false. In production, account 100016 (demo, balance exactly
+    # premise was false. In production, account 100008 (demo, balance exactly
     # 10000.00) was misclassified REAL purely by this whitelist match — exactly
     # the failure direction this module's docstring warns against. Known
     # counter-example: HolaPrime-Server1 also mixes live and demo accounts

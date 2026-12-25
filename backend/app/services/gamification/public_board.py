@@ -200,6 +200,15 @@ def build_public_payload(db, comp: Competition) -> dict:
     })
 
 
+def funnel_code(db, ref: str | None) -> str:
+    """ref 对应的真实邀请码；不存在或停用的一律 ''。/ The real active code behind a ref, else ''."""
+    norm = (ref or "").strip().lower()
+    if norm and db.query(InviteLink.id).filter(InviteLink.code == norm,
+                                               InviteLink.is_active.is_(True)).first():
+        return norm
+    return ""
+
+
 def record_funnel_event(db, comp_id: str, step: str, ref: str | None,
                         day: str | None = None) -> bool:
     """公开页漏斗打点（view / cta / open_account）。只给可公开的比赛计数；ref 只认真实
@@ -219,11 +228,7 @@ def record_funnel_event(db, comp_id: str, step: str, ref: str | None,
     comp = db.get(Competition, comp_id)
     if not is_publicly_viewable(db, comp):
         return False
-    code = ""
-    norm = (ref or "").strip().lower()
-    if norm and db.query(InviteLink.id).filter(InviteLink.code == norm,
-                                               InviteLink.is_active.is_(True)).first():
-        code = norm
+    code = funnel_code(db, ref)
     day = day or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     match = (PromoFunnelDaily.day == day, PromoFunnelDaily.competition_id == comp.id,
              PromoFunnelDaily.code == code, PromoFunnelDaily.step == step)

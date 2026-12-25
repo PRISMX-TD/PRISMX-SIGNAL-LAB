@@ -137,9 +137,41 @@ def _clear_reconcile_marks():
     same period keys recur across tests; clear them so one test's clock can't leak."""
     from app.services import shared_state
     mem = shared_state._memory
-    keys = mem.keys(shared_state.PREFIX + "gami:reconciled_at:")
+    keys = [*mem.keys(shared_state.PREFIX + "gami:reconciled_at:"),
+            *mem.keys(shared_state.PREFIX + "gami:balance_ops")]
     if keys:
         mem.delete(*keys)
+    from app.services.gamification.boards import broker_ops
+    broker_ops._seen.clear()
+    from app.core import session_revocation
+    session_revocation.reset_for_tests()
+    keys = [k for p in ("auth:revoked_sessions", "mail_budget:", "chart_alerts:mail:", "chart_alerts:fired:")
+            for k in mem.keys(shared_state.PREFIX + p)]
+    if keys:
+        mem.delete(*keys)
+
+
+@pytest.fixture(autouse=True)
+def _bridge_open_in_tests(monkeypatch):
+    """线上默认：桥接账号不进榜、不收新桥接用户（settings.BRIDGE_RANKED / BRIDGE_SIGNUP_OPEN）。
+    大量老用例拿没写来源的账号（默认就是桥接）测计分和上报本身，这里先打开；这两个开关关着时的
+    行为由 test_audit_2026_12_25_*.py 专门测。
+    Production keeps bridge accounts off the boards and closed to new users. Many older tests use
+    source-less (= bridge) accounts to exercise scoring and reporting, so both are on here; the
+    test_audit_2026_12_25_* files cover the production defaults."""
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "BRIDGE_RANKED", True)
+    monkeypatch.setattr(settings, "BRIDGE_SIGNUP_OPEN", True)
+
+
+@pytest.fixture(autouse=True)
+def _end_snapshot_flag_off(monkeypatch):
+    """「没记到结束持仓」的标记默认关掉：终审的老用例直接造一场已结束的比赛，从不拍结束快照。
+    这个标记本身由 test_audit_2026_12_25_backend.py 测。
+    The "no end snapshot" flag is off by default: older settle tests build an already ended competition
+    and never capture one. test_audit_2026_12_25_backend.py covers the flag itself."""
+    from app.services.gamification.competitions import flags
+    monkeypatch.setattr(flags, "_end_snapshot_missing", lambda comp, p: False)
 
 
 @pytest.fixture(autouse=True)

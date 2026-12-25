@@ -70,6 +70,10 @@ def put_settings(
     field prefix disambiguates).
     """
     patterns = [p.strip() for p in body.brokerPatterns if p.strip()]
+    referral = body.brokerReferralUrl.strip()
+    # 这个网址会变成用户点的按钮，只收 https / it becomes a button users click, so https only
+    if referral and not referral.lower().startswith("https://"):
+        raise HTTPException(status_code=400, detail="开户网址必须以 https:// 开头 / The URL must start with https://")
     if body.brokerLockEnabled and not patterns:
         raise HTTPException(
             status_code=400,
@@ -81,7 +85,7 @@ def put_settings(
         "broker_lock_enabled": body.brokerLockEnabled,
         "broker_patterns": patterns,
         "broker_display_name": body.brokerDisplayName.strip(),
-        "broker_referral_url": body.brokerReferralUrl.strip(),
+        "broker_referral_url": referral,
     }
     for key, new_value in updates.items():
         old_value = current.get(key)

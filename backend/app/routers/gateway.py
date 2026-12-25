@@ -24,17 +24,20 @@ from app.core.rate_limit import (
     limiter,
     record_failed_mt5_verify,
     record_failed_mt5_verify_login,
+    refund_mt5_verify,
     record_failed_mt5_verify_user,
 )
 from app.models import MT5Account, Order, User
 from app.services.account_type import SOURCE_GROUP, classify_group
 from app.services.closed_trade_store import logins_needing_backfill, upsert_leg
+from app.services.gamification.boards.broker_ops import BALANCE_ACTIONS, record_balance_ops
 from app.services.deps import get_current_user, require_verified_email
 from app.services import activity_log
 from app.services.gateway_binding import (
     REASON_ACCOUNT_NOT_FOUND, REASON_PASSWORD_CHANGED, REASON_USER_REMOVED, bind_event_data,
     enforce, gateway_accounts_version, invalidate_gateway_accounts, is_removed, log_unbind,
-    mark_removed, not_removed, restore_found, revoke,
+    mark_removed, not_removed, note_password_checked, notify_revoked as _notify_revoked,
+    restore_found, revoke,
 )
 from app.services.gateway_client import (
     batch_available as gw_batch_available,
@@ -52,6 +55,7 @@ from app.services.order_payload import OPENED_POSITION
 from app.services.pending_orders import push_gateway_pending_orders
 from app.services.plans import max_mt5_accounts, plan_slot_rows
 from app.services.settings_store import get_account_type_settings
+from app.services.user_lock import lock_user
 from app.services import gateway_missing, shared_state
 from app.services.gateway_snapshot import (
     position_rows,
@@ -104,35 +108,6 @@ class GatewayVerifyResponse(BaseModel):
     leverage: int = 0
     balance: float = 0.0
     equity: float = 0.0
-
-
-def _notify_revoked(user_id: str, login: str, reason: str = REASON_PASSWORD_CHANGED) -> None:
-    """绑定被撤销时给用户推一条通知。同步、阻塞网络 IO，只能在线程里调。
-
-    失败只记日志、不往上抛：撤销本身已经落库生效了，通知发不出去不该反过来
-    影响它。推送这条路本来就可能因为用户没订阅、等级不够、浏览器拒绝而到不了
-    ——界面上的「需重新验证」才是主要告知渠道，这里是尽力而为的补充。
-
-    Notify the user that a binding was revoked. Synchronous blocking IO, so
-    callers must already be off the event loop. Failures are logged and
-    swallowed: the revocation is already committed and must not be undone by a
-    push failure, and push is best-effort anyway (no subscription, plan gate,
-    denied permission) — the in-app "needs re-verification" state is the primary
-    channel.
-    """
-    from app.services.push_dispatch import EVENT_ACCOUNT_REVOKED, dispatch_event_push
-
-    try:
-        dispatch_event_push(
-            user_id,
-            EVENT_ACCOUNT_REVOKED,
-            "MT5 连接已断开",
-            f"账号 {login} 已失效，券商那边找不到它了，自动交易已停止。请到「连接 MT5」重新绑定。"
-            if reason == REASON_ACCOUNT_NOT_FOUND else
-            f"账号 {login} 的密码已变更，自动交易已停止。请到「连接 MT5」重新验证。",
-        )
-    except Exception:
-        logger.exception("撤销通知推送失败: user=%s login=%s", user_id, login)
 
 
 def _verify_failure(rsp) -> HTTPException:
@@ -258,6 +233,11 @@ def _record_verify_failure(user_id: str, login: int | str) -> None:
     record_failed_mt5_verify_login(login)
 
 
+def _refund_verify_failure(user_id: str, login: int | str) -> None:
+    """退回预先记的那一次（见 gateway_verify）。/ Give back the up-front charge."""
+    refund_mt5_verify(_verify_pair_key(user_id, login), user_id, login)
+
+
 # ---------- 端点 ----------
 
 
@@ -306,8 +286,16 @@ def gateway_verify(
             ),
         )
 
-    # 1) 调 gateway 验证
-    rsp = run_on_main_loop(gw_verify(req.login, req.password), timeout=65.0)
+    # 1) 调 gateway 验证。先把这次记成一次失败、结果不是「密码错」再退回：以前验完才记，同时发一批
+    #    请求全都在计数之前通过，能多猜很多次（审计 2026-12-25）。
+    #    Charged as a failure up front and refunded unless it really was one. It used to be charged
+    #    after the broker answered, so a burst of parallel guesses all passed the check first.
+    _record_verify_failure(user.id, req.login)
+    try:
+        rsp = run_on_main_loop(gw_verify(req.login, req.password), timeout=65.0)
+    except BaseException:
+        _refund_verify_failure(user.id, req.login)
+        raise
 
     if not rsp.ok:
         logger.warning(
@@ -329,8 +317,10 @@ def gateway_verify(
         # 404 from newer ones): it only followed a correct password, so a distinct 403
         # confirmed the guess. Counts toward the lockout.
         if rsp.status == 404 or rsp.error == "group_not_allowed":
-            _record_verify_failure(user.id, req.login)
-            return GatewayVerifyResponse(ok=True, valid=False, login=req.login)
+            # 字段要和下面「密码错」那一支逐个相同，少一个空串都能分辨账号存不存在（L4）。
+            # Field for field the same as the wrong-password reply below.
+            return GatewayVerifyResponse(ok=True, valid=False, retcode="", login=req.login)
+        _refund_verify_failure(user.id, req.login)
         raise _verify_failure(rsp)
 
     login_str = str(req.login)
@@ -377,6 +367,7 @@ def gateway_verify(
     # FREE's extra direct-connect demo slot: the candidate row is counted with the
     # same classify_group verdict step 3 will store.
     if (existing is None or is_removed(existing)) and rsp.valid and account_limit is not None:
+        lock_user(db, user.id, "mt5_accounts")   # 同时绑两个号会各自数到旧数量 / serialise the count
         live_rows = (
             db.query(MT5Account)
             .filter(MT5Account.user_id == user.id, not_removed())
@@ -399,6 +390,7 @@ def gateway_verify(
         # 不该顺手把同伙们攒下的计数抹掉。/ Only the pair is cleared; the per-user total is
         # not, or binding one's own demo account would reset a sweep of other logins. The
         # global per-login count isn't either: one success shouldn't wipe a group's tally.
+        _refund_verify_failure(user.id, req.login)
         clear_failed_mt5_verify(_verify_pair_key(user.id, req.login))
         # 操作日志要分清新建 / 复活 / 重新验证，见 _log_verify_event。
         # The activity log tells new / revived / re-verified apart; see _log_verify_event.
@@ -453,6 +445,14 @@ def gateway_verify(
             # the unique-constraint IntegrityError, hence the same try and the same 409.
             if is_new:
                 db.flush()
+                # 桥接时期的挂单回执是用户自报的，票号能填成任何手动单的仓位号；改走直连后不能再
+                # 凭它把那些仓位认成平台单（审计 2026-12-25，#85）。
+                # Pending-order tickets from the bridge era were self-reported and could name any
+                # manual position; once on the gateway they no longer prove a platform trade.
+                db.query(Order).filter(
+                    Order.user_id == user.id, Order.mt5_login == login_str,
+                    Order.mt5_position.isnot(None),
+                ).update({"mt5_position": None}, synchronize_session=False)
             _log_verify_event(db, user.id, existing, is_new=is_new, prev_reason=prev_reason)
             # 开户 / 转化识别（客服台 §6）：直连行都是合作券商，实盘即记，幂等。放在同一个 try
             # 里：它开头那次 flush 撞唯一约束同样走 409。
@@ -498,7 +498,6 @@ def gateway_verify(
                 login_str, rsp.group,
             )
     else:
-        _record_verify_failure(user.id, req.login)
         logger.info("Gateway 验证失败: user=%s login=%s retcode=%s", user.id, req.login, rsp.retcode)
 
     # retcode 只记日志、不回给客户端：MT5 的返回码能区分「密码错」与「账号被禁用 / 只读」
@@ -818,7 +817,7 @@ GATEWAY_PENDING_INTERVAL = 5.0
 
 # 持仓连续读不到多久，就告诉页面「暂时读不到」（POSITIONS_STATUS unavailable）。
 # 读不到时后端不推 POSITIONS（推残缺快照会让前端丢行），页面原先只能等 3 秒后当作「没有持仓」
-# ——2026-12-04 网关查询通道断线 44 分钟，605715 打开 App 看到「暂无持仓」以为单子没了。
+# ——2026-12-04 网关查询通道断线 44 分钟，600005 打开 App 看到「暂无持仓」以为单子没了。
 # 偶发的 read_busy 一两拍就恢复，所以留几秒余量，不让横幅一闪一闪。
 # How long position reads must keep failing before the page is told "unavailable".
 # Without it the page assumed "no positions" 3s after connecting (2026-12-04: 44 minutes of
@@ -1554,12 +1553,16 @@ async def gateway_positions_loop() -> None:
                 row.mt5_group = rsp.group
                 row.trade_mode = classify_group(rsp.group, get_account_type_settings(db))
                 row.trade_mode_source = SOURCE_GROUP if row.trade_mode is not None else None
+            row_id = row.id
             # 提交前取值：提交后会话会让 row 过期，再读 row.balance 就是又一次整行 SELECT
             # （每个账号每拍一次）。值就是上面刚写进去的那个。
             # Read before committing: after commit the row is expired and touching
             # row.balance re-SELECTs the whole row (once per account per tick).
             balance = float(row.balance or 0.0)
             db.commit()
+            # 这一拍已对过改密时间：短时间内下单不必再问一次网关（见 recheck_before_trade）。
+            # Password time just compared; orders in the next seconds needn't ask again.
+            note_password_checked(row_id)
             return balance
         finally:
             db.close()
@@ -1648,6 +1651,16 @@ async def gateway_positions_loop() -> None:
                     offset = 0.0
         finally:
             db.close()
+
+        # 券商记的出入金顺手留一份，榜单 / 比赛对账用（boards/broker_ops）。
+        # Keep the broker's balance operations for the board / competition reconcile.
+        try:
+            ops = [(d.ticket, datetime.fromtimestamp(d.time - offset, tz=timezone.utc), d.profit)
+                   for d in deals if d.action in BALANCE_ACTIONS and d.profit]
+            if ops:
+                record_balance_ops(user_id, login, ops)
+        except Exception:  # noqa: BLE001 —— 附带的记录，不能拖累平仓入库 / must not block the legs
+            logger.warning("balance ops skipped (login=%s)", login, exc_info=True)
 
         _warn_if_comment_prefix_empty()
         legs = build_closed_trade_legs(deals, settings.GATEWAY_COMMENT_PREFIX, known, offset)

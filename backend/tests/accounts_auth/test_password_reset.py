@@ -288,7 +288,7 @@ def test_forgot_password_never_puts_the_plaintext_token_in_the_response(db_sessi
 def test_reset_password_changes_the_password(db_session):
     user = _mk_user(db_session, password="original-password")
     raw = _issue(db_session, user)
-    _reset(request=None, req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
+    _reset(request=_Req(), req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
     db_session.refresh(user)
     assert verify_password("a-brand-new-password", user.password_hash)
     assert not verify_password("original-password", user.password_hash)
@@ -299,7 +299,7 @@ def test_reset_password_bumps_token_version(db_session):
     user = _mk_user(db_session)
     before = user.token_version or 0
     raw = _issue(db_session, user)
-    _reset(request=None, req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
+    _reset(request=_Req(), req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
     db_session.refresh(user)
     assert user.token_version == before + 1
 
@@ -308,7 +308,7 @@ def test_reset_password_does_not_sign_the_user_in(db_session):
     """响应里不能有 token：邮件链接会被转发、留在历史里、被邮件网关预抓取。"""
     user = _mk_user(db_session)
     raw = _issue(db_session, user)
-    out = _reset(request=None, req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
+    out = _reset(request=_Req(), req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
     assert not hasattr(out, "token")
 
 
@@ -323,7 +323,7 @@ def test_reset_password_rejects_a_bad_token_without_saying_why(db_session):
     messages = set()
     for bad in ("never-seen-this-token-at-all", used):
         with pytest.raises(HTTPException) as exc:
-            _reset(request=None, req=ResetPasswordRequest(token=bad, password="a-brand-new-password"), db=db_session)
+            _reset(request=_Req(), req=ResetPasswordRequest(token=bad, password="a-brand-new-password"), db=db_session)
         assert exc.value.status_code == 400
         messages.add(exc.value.detail)
     assert len(messages) == 1
@@ -335,7 +335,7 @@ def test_google_only_user_can_set_a_password_through_reset(db_session):
     user = _mk_user(db_session, email="g@example.com", password=None)
     assert user.password_hash is None
     raw = _issue(db_session, user)
-    _reset(request=None, req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
+    _reset(request=_Req(), req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
     db_session.refresh(user)
     assert verify_password("a-brand-new-password", user.password_hash)
 
@@ -346,17 +346,15 @@ def test_reset_clears_the_login_lockout(db_session):
 
     from app.core.rate_limit import login_source
 
-    # 锁定按「账号 + 来源」算，所以这里要用重置请求自己那个来源去记失败：本用例
-    # 传的 request 是 None，login_source 取不到 IP 会落到 "unknown" 那个桶。
+    # 锁定按「账号 + 来源」算，所以这里要用重置请求自己那个来源去记失败。
     # The lockout is keyed by (account, source), so the failures are recorded on
-    # the same source the reset will clear — request is None here, which
-    # login_source maps to the "unknown" bucket.
-    source = login_source(None)
+    # the same source the reset will clear.
+    source = login_source(_Req())
     user = _mk_user(db_session, email="locked@example.com")
     for _ in range(10):
         record_failed_login("locked@example.com", source)
     assert is_login_locked("locked@example.com", source)
 
     raw = _issue(db_session, user)
-    _reset(request=None, req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
+    _reset(request=_Req(), req=ResetPasswordRequest(token=raw, password="a-brand-new-password"), db=db_session)
     assert not is_login_locked("locked@example.com", source)

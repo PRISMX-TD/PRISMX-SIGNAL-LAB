@@ -31,11 +31,14 @@ import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, Response
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database import get_db, release_connection
 from app.core.rate_limit import limiter
 from app.core.strategy_limits import user_limiter
-from app.services.deps import get_current_user_id_light
+from app.models import User
+from app.services.deps import require_verified_email
 from app.services.image_upload import (
     UploadError,
     enforce_private_quota,
@@ -89,15 +92,17 @@ def read_token(token: str, now: float | None = None) -> str:
 @router.post("/image")
 @user_limiter.limit(settings.RATE_LIMIT_TICKET_UPLOAD)
 async def upload_share_image(request: Request, file: UploadFile = File(...),
-                             user_id: str = Depends(get_current_user_id_light)):
+                             user: User = Depends(require_verified_email), db: Session = Depends(get_db)):
     """上传一张分享卡 PNG，返回保存页的相对路径（前端拼 API_BASE）。
     Upload one share-card PNG; returns the save page's path (the frontend prefixes API_BASE)."""
     if not is_private_configured():
         raise HTTPException(status_code=503, detail="后台未配置图片存储 / Image storage isn't configured")
     # 先看声明大小、再有界读取：超大请求体永远不会整段读进内存（见 read_upload_capped）
     # Declared-size check then a bounded read: a huge body is never loaded whole
+    folder = f"share/{user.id}"
+    # 上传慢的能有几十秒，别占着数据库连接 / uploads can take tens of seconds; don't hold a connection
+    await run_in_threadpool(release_connection, db)
     data = await read_upload_capped(file, request)
-    folder = f"share/{user_id}"
 
     def _store() -> str:
         # 先清掉本人过期的分享图、再看累计配额，然后才传（审计 2026-10-26）
@@ -191,11 +196,11 @@ async def share_image_png(request: Request, token: str, dl: int = 0):
 
 
 _TEXT = {
-    "zh": ("保存图片", "分享", "图片已开始下载，可在相册或「下载」里找到", "链接 24 小时内有效"),
-    "en": ("Save image", "Share", "Downloading. Find it in your gallery or Downloads.", "This link works for 24 hours"),
-    "ja": ("画像を保存", "シェア", "ダウンロードを開始しました。ギャラリーまたは「ダウンロード」で確認できます", "リンクは24時間有効です"),
-    "th": ("บันทึกรูปภาพ", "แชร์", "กำลังดาวน์โหลด ดูได้ในแกลเลอรีหรือโฟลเดอร์ดาวน์โหลด", "ลิงก์ใช้ได้ 24 ชั่วโมง"),
-    "vi": ("Lưu ảnh", "Chia sẻ", "Đang tải xuống. Xem trong thư viện ảnh hoặc mục Tải xuống.", "Liên kết có hiệu lực trong 24 giờ"),
+    "zh": ("保存图片", "分享", "图片已开始下载，可在相册或「下载」里找到", "图片由用户生成，不代表 Signal Lab 官方。链接 24 小时内有效"),
+    "en": ("Save image", "Share", "Downloading. Find it in your gallery or Downloads.", "Image created by a user, not an official Signal Lab statement. This link works for 24 hours"),
+    "ja": ("画像を保存", "シェア", "ダウンロードを開始しました。ギャラリーまたは「ダウンロード」で確認できます", "画像はユーザーが作成したもので、Signal Lab の公式発表ではありません。リンクは24時間有効です"),
+    "th": ("บันทึกรูปภาพ", "แชร์", "กำลังดาวน์โหลด ดูได้ในแกลเลอรีหรือโฟลเดอร์ดาวน์โหลด", "ภาพนี้สร้างโดยผู้ใช้ ไม่ใช่ประกาศทางการของ Signal Lab ลิงก์ใช้ได้ 24 ชั่วโมง"),
+    "vi": ("Lưu ảnh", "Chia sẻ", "Đang tải xuống. Xem trong thư viện ảnh hoặc mục Tải xuống.", "Ảnh do người dùng tạo, không phải thông báo chính thức của Signal Lab. Liên kết có hiệu lực trong 24 giờ"),
 }
 
 

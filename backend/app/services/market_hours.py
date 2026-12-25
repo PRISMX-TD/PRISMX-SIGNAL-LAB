@@ -69,7 +69,10 @@ class MarketStatus:
     trade_mode: int | None = None
 
 
-_cache: dict[str, MarketStatus] = {}
+# 键：品种 -> 最近一次结果（任何账号问到的）；(品种, login) -> 这个账号自己问到的。
+# Keys: symbol -> the latest result, whoever asked; (symbol, login) -> that account's own.
+_cache: dict[str | tuple[str, int], MarketStatus] = {}
+_CACHE_MAX = 2000
 _lock = threading.Lock()
 
 
@@ -126,14 +129,45 @@ async def _gateway_status(symbol: str, login: int | None) -> MarketStatus | None
     )
 
 
+def _cached(key: str, login: int | None) -> MarketStatus | None:
+    """能直接用的缓存。「开市」谁问到的都能用；网关判的「不能交易」取决于那个账号所在的组，只给问的
+    那个账号用——以前一个特殊组的账号问一次，全站 30 秒都下不了这个品种（审计 2026-12-25，M6）。
+    A usable cached status. "Open" is shared; a gateway "not tradable" depends on the asking account's
+    group and only serves that account. One odd group's reply used to block the symbol site-wide."""
+    now = time.monotonic()
+    with _lock:
+        own = _cache.get((key, login)) if login is not None else None
+        shared = _cache.get(key)
+    if own is not None and now - own.checked_at < CACHE_TTL_SECONDS:
+        return own
+    if shared is None or now - shared.checked_at >= CACHE_TTL_SECONDS:
+        return None
+    if shared.open or shared.source != "gateway" or login is None:
+        return shared
+    return None
+
+
+def _remember(key: str, login: int | None, status: MarketStatus) -> None:
+    with _lock:
+        if len(_cache) >= _CACHE_MAX:
+            now = time.monotonic()
+            for k in [k for k, v in _cache.items() if now - v.checked_at >= CACHE_TTL_SECONDS]:
+                del _cache[k]
+            while len(_cache) >= _CACHE_MAX:
+                del _cache[next(iter(_cache))]
+        if login is not None:
+            _cache[(key, login)] = status
+        # 带账号问到的「不能交易」不写进公用的那份 / an account-specific "closed" stays private
+        if login is None or status.open or status.source != "gateway":
+            _cache[key] = status
+
+
 async def market_status_async(symbol: str, login: int | None = None) -> MarketStatus:
     """某品种现在能不能下单（带 30 秒缓存）。网关优先，退回固定周末日历。
     Whether the symbol can be traded now (30s cache): gateway first, calendar fallback."""
     key = broker_symbol(symbol.strip().upper())
-    now = time.monotonic()
-    with _lock:
-        hit = _cache.get(key)
-    if hit is not None and now - hit.checked_at < CACHE_TTL_SECONDS:
+    hit = _cached(key, login)
+    if hit is not None:
         return hit
 
     status: MarketStatus | None = None
@@ -143,19 +177,16 @@ async def market_status_async(symbol: str, login: int | None = None) -> MarketSt
         logger.warning("读取 %s 交易时段失败，退回周末日历: %s", key, e)
     if status is None:
         status = _calendar_status(symbol)
-    with _lock:
-        _cache[key] = status
+    _remember(key, login, status)
     return status
 
 
-def needs_gateway(symbol: str) -> bool:
+def needs_gateway(symbol: str, login: int | None = None) -> bool:
     """接下来判时段会不会去等网关（闸门开着、且 30 秒缓存没有这个品种）。
     Whether the next check will wait on the gateway (gate on, symbol not in the 30s cache)."""
     if not settings.MARKET_HOURS_GATE:
         return False
-    with _lock:
-        hit = _cache.get(broker_symbol(symbol.strip().upper()))
-    return hit is None or time.monotonic() - hit.checked_at >= CACHE_TTL_SECONDS
+    return _cached(broker_symbol(symbol.strip().upper()), login) is None
 
 
 def market_status(symbol: str, login: int | None = None) -> MarketStatus:

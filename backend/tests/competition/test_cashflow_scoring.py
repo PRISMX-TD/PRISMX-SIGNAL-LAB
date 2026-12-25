@@ -163,7 +163,7 @@ def _monday_below_floor_then_topped_up(db, email):
 
 
 def test_trades_below_floor_skipped_rest_still_rank(db_session):
-    """周一本金不够做的 5 笔不计、也不连累整周；周二入金后的 5 笔照常上榜（603494，2026-10-26）。
+    """周一本金不够做的 5 笔不计、也不连累整周；周二入金后的 5 笔照常上榜（600004，2026-10-26）。
     Monday's sub-floor trades are skipped without sinking the week; the 5 after Tuesday's top-up rank."""
     u = _monday_below_floor_then_topped_up(db_session, "cf9@t.co")
     wed = T0 + timedelta(days=2)

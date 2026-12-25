@@ -18,7 +18,8 @@ from app.services.gamification import (
     BADGES, LEVEL_TITLES, compute_comprehensive_stats, equipped_list, identity, level_of, periods,
 )
 from app.services.gamification.boards import (
-    _resolved_in_period, board_gates, position_capitals, return_score,
+    _resolved_in_period, as_resolved, board_gates, load_carry, period_entries, position_capitals,
+    return_score,
 )
 from app.services.gamification.finite import finite_or_none, score_ok
 from app.services.settings_store import get_gamification_settings
@@ -55,10 +56,16 @@ def gamification_share_month(request: Request, login: str, month: str,
     b = _share_baseline(db, user, login, month)
     if b is None:
         return {"returnPct": None, "total": None, "trades": None, "wins": None}
-    resolved = _resolved_in_period(db, user.id, {login}, month, {login: b.taken_at}).get(login, [])
+    resolved = _resolved_in_period(db, user.id, {login}, month, {login: b.taken_at},
+                                   with_pid=True).get(login, [])
     gates = board_gates(get_gamification_settings(db))
-    scored = return_score(b, resolved, gates["min_baseline_usd"]) if resolved else None
-    profits = [p for _o, _c, p in resolved]
+    # 收益率与月榜同一个数，含到期没平的亏损单；下面的盈亏、笔数、胜数只列已平仓的。
+    # The return matches the month board, open losers included; the totals below are closed trades.
+    entries = period_entries(b, resolved, periods.period_bounds(month)[1],
+                             load_carry(db, month, {user.id}).get((user.id, login)))
+    scored = return_score(b, as_resolved(entries), gates["min_baseline_usd"],
+                          scores=[e.score for e in entries]) if entries else None
+    profits = [p for _o, _c, p, _pid in resolved]
     return {
         "returnPct": scored[0] * 100 if scored else None,
         "total": sum(profits),

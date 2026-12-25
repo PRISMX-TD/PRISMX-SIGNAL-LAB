@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import settings
 from app.models import MT5Account, PeriodBaseline, User
 
 
@@ -39,6 +40,20 @@ def excluded_user_ids(db) -> set:
         (User.leaderboard_opt_out.is_(True)) | (User.disabled_at.isnot(None)))}
 
 
+def ranked_accounts(db, user_ids) -> set[tuple[str, str]] | None:
+    """这些用户里可以进周期榜的 (user_id, login)：绑过直连的（余额与平仓由服务端从券商读到）。
+    None = 不限（BRIDGE_RANKED 打开）。/ (user, login) pairs allowed on the standing boards: ever
+    bound via the gateway. None = no restriction."""
+    if settings.BRIDGE_RANKED:
+        return None
+    user_ids = list(user_ids)
+    out: set[tuple[str, str]] = set()
+    for i in range(0, len(user_ids), 1000):
+        out.update((u, lg) for u, lg in db.query(MT5Account.user_id, MT5Account.login).filter(
+            MT5Account.source == "gateway", MT5Account.user_id.in_(user_ids[i:i + 1000])))
+    return out
+
+
 def ensure_baselines(db, period_key: str, now: datetime) -> int:
     """对每个实盘、balance 非 NULL、属主未退榜且未被封禁的账户，若该 (user, login, period) 无
     基线则插入（baseline=balance, taken_at=now）。只对当前进行中的周期调用。
@@ -48,9 +63,13 @@ def ensure_baselines(db, period_key: str, now: datetime) -> int:
                 db.query(PeriodBaseline).filter(PeriodBaseline.period_key == period_key)}
     created = 0
     from app.services.gateway_binding import not_removed
-    accounts = (db.query(MT5Account)
-                  .filter(MT5Account.trade_mode == REAL,
-                          MT5Account.balance.isnot(None), not_removed()).all())
+    q = db.query(MT5Account).filter(MT5Account.trade_mode == REAL,
+                                    MT5Account.balance.isnot(None), not_removed())
+    if not settings.BRIDGE_RANKED:
+        q = q.filter(MT5Account.source == "gateway")
+    # 直连行排前面：同一个号两行都在时，本金取券商那边读到的。
+    # Gateway rows first: with both rows present, capital is the broker's figure.
+    accounts = sorted(q.all(), key=lambda a: a.source != "gateway")
     # 循环内**逐账户 commit**：账户上千时这是上千次事务往返，看起来该改成批量。
     # 保持现状是有意的——幂等手段就是下面那个 IntegrityError：并发的另一趟循环
     # 先插了同一行，本行静默跳过，其余账户照拍。改成攒一批再 commit 的话，一整

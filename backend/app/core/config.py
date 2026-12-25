@@ -143,6 +143,8 @@ class Settings(BaseSettings):
     # see the "tv" claim in security.create_access_token, which invalidates
     # every token issued before it.
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 30
+    # 一次登录最多自动续多久（天），之后要重新登录 / how long one sign-in keeps renewing, in days
+    SESSION_MAX_DAYS: int = 180
 
     # CS AI 只读诊断接口（/api/cs-diag/*，2026-12-07）的钥匙，只存 sha256 十六进制。
     # 留空 = 整组接口关闭（一律 404）。明文只在 CS AI 那台机器的配置里。
@@ -577,17 +579,14 @@ class Settings(BaseSettings):
     # configure in .env as needed. We no longer allow all *.vercel.app via regex,
     # which would let anyone deploy a frontend and make credentialed cross-origin calls.
     CORS_ORIGIN_REGEX: str | None = None
-    # 本项目自己的 Vercel 预览地址（分支部署，形如 prismx-signal-xxxx-prism-xs-projects-40ae1c34.vercel.app），
-    # 2026-11-25 起放行，好让分支上的改动直接用真实账号登录测试。与上面的 CORS_ORIGIN_REGEX 是两项、
-    # main.py 里合并：服务器 .env 里配了 CORS_ORIGIN_REGEX 也不会把它盖掉。只认本团队后缀，不是整片
-    # *.vercel.app；allow_credentials=False、鉴权只走 Bearer 头，被放行的页面也拿不到用户的 token；
-    # 预览页本身还有 Vercel 登录保护。设成空串即关闭。
-    # This project's own Vercel preview URLs (branch deploys), allowed since 2026-11-25 so a branch can
-    # be tested with a real account. Separate from CORS_ORIGIN_REGEX and merged with it in main.py, so a
-    # CORS_ORIGIN_REGEX in the server's .env can't override it. Only this team's suffix, not all
-    # *.vercel.app; with allow_credentials=False and Bearer-only auth an allowed page never gets a
-    # user's token, and previews sit behind Vercel Authentication. Set to "" to turn it off.
-    CORS_PREVIEW_ORIGIN_REGEX: str = r"^https://prismx-signal-[a-z0-9-]+-prism-xs-projects-40ae1c34\.vercel\.app$"
+    # 本项目自己的 Vercel 预览地址（分支部署）。默认关：现在只推 main、不用预览地址，而任何能在本团队
+    # 开预览的人都能让那个页面直连正式后端。要在分支上用真实账号测试时，在服务器 .env 里临时写上
+    #   CORS_PREVIEW_ORIGIN_REGEX=^https://prismx-signal-[a-z0-9-]+-prism-xs-projects-40ae1c34\.vercel\.app$
+    # 测完去掉。与上面的 CORS_ORIGIN_REGEX 是两项、main.py 里合并，互不覆盖。
+    # This project's own Vercel previews (branch deploys). Off by default: only main is pushed, and a
+    # preview page would talk to the production backend. To test a branch with a real account, set the
+    # line above in the server's .env and remove it afterwards. Merged with CORS_ORIGIN_REGEX in main.py.
+    CORS_PREVIEW_ORIGIN_REGEX: str = ""
 
     # 信号引擎 / Signal engine
     # 信号有效期（分钟）：webhook 信号超过此时长自动置为 EXPIRED。
@@ -820,6 +819,17 @@ class Settings(BaseSettings):
     # supported config path. vapid_private_key above is the single exit, and it
     # already normalises the DER / base64 / PEM spellings into one.
 
+    # 桥接账号进不进周期榜与自动参赛（审计 2026-12-25，H1）。桥接的余额、账户类型、平仓记录全由
+    # 用户电脑自报，服务端只能粗核，所以默认不进；要放开改成 true。
+    # Whether bridge accounts enter the standing boards and auto-enrolled competitions. Their
+    # balance, type and closes are all self-reported, so the default is no.
+    BRIDGE_RANKED: bool = False
+    # 桥接是否接受新用户（与网页的 BRIDGE_OPEN 对应）。关着时，从没用过桥接的人拿不到令牌、
+    # 也登记不了桥接账号；已在用的人不受影响。
+    # Whether bridge takes new users (the backend side of the web BRIDGE_OPEN flag). When off,
+    # users with no bridge history get no token and no bridge account; existing ones are unaffected.
+    BRIDGE_SIGNUP_OPEN: bool = False
+
     # 订单回执超时（秒）：已下发但超时未回执的订单，允许重新下发。
     # Order ack timeout (seconds): delivered-but-unacked orders may be re-delivered.
     ORDER_ACK_TIMEOUT_SECONDS: int = 60
@@ -999,6 +1009,26 @@ if settings.ENV.lower() == "production" and not settings.WEBHOOK_SECRET:
         " / WEBHOOK_SECRET is empty; set a strong random secret in .env when ENV=production."
     )
 
+# 连着 Postgres 却没写 ENV=production：上面两项只提醒，因为沙盒默认就是开的，拒绝启动会连
+# CI 的迁移检查和测试库一起挡住（空密钥时信号接口本来就全部拒绝）。
+# Postgres without ENV=production only warns about these two: the sandbox defaults to on, so
+# refusing would also stop the CI migration check (an empty secret already rejects every signal).
+if _JWT_ENFORCED and settings.ENV.lower() != "production":
+    if settings.NOWPAYMENTS_SANDBOX or not settings.WEBHOOK_SECRET:
+        logging.getLogger("prismx.config").warning(
+            "数据库是 Postgres 但没有设 ENV=production：支付沙盒或空的 WEBHOOK_SECRET 不会被拦下"
+            " / Postgres without ENV=production: a payment sandbox or empty WEBHOOK_SECRET is not blocked")
+
+# 短密钥能被一个个试出来。只提醒、不拒绝启动：现有的密钥换掉之前，服务不能停。
+# Short secrets can be guessed. Warn rather than refuse, so the running service isn't taken down
+# before they are rotated.
+if _JWT_ENFORCED:
+    for _name in ("WEBHOOK_SECRET", "FEED_TOKEN", "EA_TOKEN", "SIGNAL_WEBHOOK_TOKEN"):
+        if 0 < len(getattr(settings, _name, "") or "") < _MIN_JWT_SECRET_LENGTH:
+            logging.getLogger("prismx.config").warning(
+                "%s 太短，建议换成 %d 位以上的随机串 / %s is short; use %d+ random characters",
+                _name, _MIN_JWT_SECRET_LENGTH, _name, _MIN_JWT_SECRET_LENGTH)
+
 # 支付沙盒：沙盒模式打到 NOWPayments 测试域名，且创建支付时自动带 case=success
 # 模拟"支付成功"（见 services/nowpayments.py）。生产环境若忘了关，真实付款无法
 # 到账、测试流程还可能把人误升成 PRO。生产强制要求关闭。
@@ -1023,7 +1053,7 @@ if settings.ENV.lower() == "production" and settings.NOWPAYMENTS_SANDBOX:
 # shipper, whoever pastes it into a ticket) can take over any account. It belongs
 # to the same class as the four above — one missing .env line and it's live — but
 # was guarded only by a comment on the field. Production refuses to start too.
-if settings.ENV.lower() == "production" and settings.MAIL_DEBUG_LOG_LINKS:
+if _JWT_ENFORCED and settings.MAIL_DEBUG_LOG_LINKS:
     raise RuntimeError(
         "MAIL_DEBUG_LOG_LINKS 仍为开启，生产环境（ENV=production）必须在 .env 中设为 false，"
         "否则找回密码链接会被写进日志，拿到日志即可接管任意账号。"

@@ -37,7 +37,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
@@ -70,6 +70,8 @@ CLOSE_ALL_RECHECK_AFTER_S = 15.0
 # rest can be closed with another press. Stops one stuffed snapshot from fanning a
 # single request out into thousands of commands and gateway calls.
 CLOSE_ALL_MAX_POSITIONS = 200
+# 每人同时待执行的平仓指令上限（见 queue）/ pending closes per user, see queue
+MAX_PENDING_CLOSES = 600
 
 # 子指令 clientOrderId 的前缀与分隔符。前缀让回执侧一眼认出"这是一键平仓的
 # 子指令"（与自动仓管的 AUTO_PREFIX 同一个套路）；分隔符选 `#` 而不是 `_`，
@@ -348,6 +350,16 @@ def queue(
     # The busy check and the insert below run under one per-user transaction lock
     # (audit L1), released on commit.
     lock_user_closes(db, user_id)
+    # 每人待执行的平仓指令总数封顶：桥接的持仓是客户端自报的，伪造一批票号反复按「全部平仓」就能
+    # 一直往订单表里灌行（审计 2026-12-25，H9）。
+    # Cap on a user's pending closes: bridge positions are self-reported, so forged tickets plus a
+    # repeated "close all" could otherwise pour rows into the orders table.
+    pending = (
+        db.query(func.count(Order.id))
+        .filter(Order.user_id == user_id, Order.status == "PENDING", Order.action == "CLOSE")
+        .scalar() or 0
+    )
+    wanted = wanted[:max(0, MAX_PENDING_CLOSES - pending)] or wanted[:1]
     # 「忙」按 (账号, 票号) 认，而且只认**全平**指令（volume 为 0，一键平仓的子指令
     # 也是全平）。
     #   · 账号：票号只在单个账号内唯一，另一个账号上同号仓位的平仓不该挡住这一个。

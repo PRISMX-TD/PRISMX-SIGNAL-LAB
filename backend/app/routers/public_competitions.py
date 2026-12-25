@@ -26,7 +26,7 @@ from app.schemas import PublicCompEventIn
 from app.services import shared_cache, shared_state
 from app.services.deps import get_db
 from app.services.gamification.public_board import (
-    UUID_RE, build_public_payload, comp_public_eligible, featured_competition_id,
+    UUID_RE, build_public_payload, comp_public_eligible, featured_competition_id, funnel_code,
     normalize_comp_id, public_cache_key, public_switches_on, record_funnel_event)
 from app.services.open_account import is_http_url, resolve_open_account
 from app.services.settings_store import get_gamification_settings
@@ -143,6 +143,8 @@ def open_account_redirect(
 @router.post("/event", status_code=204)
 @limiter.limit(settings.RATE_LIMIT_INVITE_CLICK)
 def post_event(request: Request, body: PublicCompEventIn, db: Session = Depends(get_db)):
-    if _first_hit(request, "comp", str(body.compId), str(body.step), str(body.ref or "")):
+    # 去重用整理过的编号和真实邀请码：以前用原样的 ref，每次换个随机的就能一直 +1。
+    # Dedupe on the normalised id and the real code; with the raw ref a random one each time always counted.
+    if _first_hit(request, "comp", normalize_comp_id(str(body.compId)), str(body.step), funnel_code(db, body.ref)):
         record_funnel_event(db, body.compId, body.step, body.ref)
     return Response(status_code=204)

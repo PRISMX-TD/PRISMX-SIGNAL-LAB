@@ -31,7 +31,7 @@ def _user(db, email):
 
 
 def _acct(db, u, login, group):
-    a = MT5Account(user_id=u.id, login=login, server="MakeCapital-Demo", mt5_group=group)
+    a = MT5Account(user_id=u.id, login=login, server="MakeCapital-Demo", mt5_group=group, source="gateway")
     db.add(a)
     db.commit()
     return a

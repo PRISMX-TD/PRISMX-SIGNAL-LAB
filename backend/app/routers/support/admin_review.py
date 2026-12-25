@@ -50,7 +50,9 @@ def admin_support_requests(
 
 
 def _pending_request(db: Session, req_id: str) -> SupportRequest:
-    req = db.get(SupportRequest, req_id)
+    # 锁行再看状态：两个管理员同时点，后到的看到「已处理」/ lock, so the second of two clicks sees it reviewed
+    req = (db.query(SupportRequest).filter(SupportRequest.id == req_id)
+           .with_for_update().populate_existing().first())
     if req is None:
         raise HTTPException(status_code=404, detail="申请不存在 / Request not found")
     if req.status != "pending":

@@ -10,13 +10,14 @@ same for everyone, so it is cached per parameter set for 15s in-process. Preview
 finished text, never the model name, token counts or failure reasons.
 """
 import logging
+import math
 import secrets
 import time
 from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -107,6 +108,13 @@ class EaCalendarValue(BaseModel):
     prev: float | None = None
     revised: float | None = None
     mult: int = Field(default=0, ge=0, le=12)  # 10 的幂：K=3 M=6 B=9 T=12 / power of ten
+
+    @field_validator("actual", "forecast", "prev", "revised")
+    @classmethod
+    def _finite(cls, v: float | None) -> float | None:
+        """NaN / 无穷大当成没给：以前会存进去，之后整份日历都读不出来。
+        NaN / infinity count as absent; stored, they made the whole calendar unreadable."""
+        return v if v is None or math.isfinite(v) else None
 
 
 class EaCalendarPush(BaseModel):

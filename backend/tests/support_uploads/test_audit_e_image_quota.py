@@ -18,6 +18,7 @@ background sweep across all users), and a cumulative per-user byte quota rejects
 once a folder is full. A failed listing fails open.
 """
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -165,7 +166,7 @@ def test_share_route_enforces_quota_before_storing(monkeypatch):
     monkeypatch.setattr(user_limiter, "enabled", False)
     app = FastAPI()
     app.include_router(share.router, prefix="/api")
-    app.dependency_overrides[deps.get_current_user_id_light] = lambda: "u1"
+    app.dependency_overrides[deps.require_verified_email] = lambda: SimpleNamespace(id="u1")
     r = TestClient(app).post("/api/share/image", files={"file": ("c.png", PNG, "image/png")})
     assert r.status_code == 400
     assert order == [("quota", "share/u1")]

@@ -38,6 +38,7 @@ the password-change sink is Server-API only), so it is recorded at bind time and
 compared on every funds refresh. Missing signals never revoke: see above.
 """
 import logging
+import threading
 from datetime import datetime, timezone
 
 from sqlalchemy import or_
@@ -97,6 +98,33 @@ def not_removed():
     Filter clause excluding soft-removed rows; every "current accounts" query takes it."""
     return or_(MT5Account.revoked_reason.is_(None),
                MT5Account.revoked_reason != REASON_USER_REMOVED)
+
+
+def prefer_gateway(rows) -> dict[tuple[str, str], object]:
+    """账号行 -> {(user_id, login): 代表这个账号的那一行}。同一个人的同一个号可能既有直连行又有
+    桥接行（服务器名不同就能并存），桥接那行全是用户自报。只要有过直连行（含已撤销 / 已解绑）就认
+    直连行，桥接行不参与；没有直连行才用没删除的桥接行。
+    Rows -> the one row that speaks for each (user, login). A login can carry both a gateway row and
+    a self-reported bridge row; any gateway row (revoked / removed included) wins, else a live
+    bridge row."""
+    out: dict[tuple[str, str], object] = {}
+    for r in rows:
+        key = (r.user_id, r.login)
+        if r.source == "gateway":
+            out[key] = r
+        elif not is_removed(r) and key not in out:
+            out[key] = r
+    return out
+
+
+def gateway_logins_ever(db, user_id: str, logins) -> set[str]:
+    """这些 login 里，本人绑过直连的（含已撤销 / 已解绑）。/ Logins this user ever bound via the gateway."""
+    logins = [x for x in logins if x]
+    if not logins:
+        return set()
+    return {r[0] for r in db.query(MT5Account.login).filter(
+        MT5Account.user_id == user_id, MT5Account.source == "gateway",
+        MT5Account.login.in_(logins))}
 
 
 def mark_removed(db, row) -> None:
@@ -320,3 +348,95 @@ def record_baseline(db, row, observed: int) -> bool:
         row.user_id, row.login, observed,
     )
     return True
+
+
+def notify_revoked(user_id: str, login: str, reason: str = REASON_PASSWORD_CHANGED) -> None:
+    """绑定被撤销时给用户推一条通知。同步、阻塞网络 IO，只能在线程里调。
+
+    失败只记日志、不往上抛：撤销本身已经落库生效了，通知发不出去不该反过来
+    影响它。推送这条路本来就可能因为用户没订阅、等级不够、浏览器拒绝而到不了
+    ——界面上的「需重新验证」才是主要告知渠道，这里是尽力而为的补充。
+
+    Notify the user that a binding was revoked. Synchronous blocking IO, so
+    callers must already be off the event loop. Failures are logged and
+    swallowed: the revocation is already committed and must not be undone by a
+    push failure, and push is best-effort anyway (no subscription, plan gate,
+    denied permission) — the in-app "needs re-verification" state is the primary
+    channel.
+    """
+    from app.services.push_dispatch import EVENT_ACCOUNT_REVOKED, dispatch_event_push
+
+    try:
+        dispatch_event_push(
+            user_id,
+            EVENT_ACCOUNT_REVOKED,
+            "MT5 连接已断开",
+            f"账号 {login} 已失效，券商那边找不到它了，自动交易已停止。请到「连接 MT5」重新绑定。"
+            if reason == REASON_ACCOUNT_NOT_FOUND else
+            f"账号 {login} 的密码已变更，自动交易已停止。请到「连接 MT5」重新验证。",
+        )
+    except Exception:
+        logger.exception("撤销通知推送失败: user=%s login=%s", user_id, login)
+
+
+# 下单前复查改密时间（2026-12-25 安全审计）：MT5 密码一改，旧绑定就不该再能下单。以前只在刷新资金时
+# 比对——在线 15 秒一次、离线 5 分钟一次，这段空档里旧绑定照样下得了单。现在离上次比对超过
+# PASSWORD_CHECK_TTL 秒的，发单前先向网关问一次账号记录再比。网站开着时资金刷新一直在比对，
+# 所以平常下单不多花时间。
+# Re-check the broker's password-change time before an order. It used to be compared only by the funds
+# refresh (every 15s online, 5 min offline), leaving a window in which a stale binding could trade. Now
+# an order first asks the gateway when the last comparison is older than PASSWORD_CHECK_TTL; with the
+# site open the refresh keeps it fresh, so normal orders pay nothing.
+PASSWORD_CHECK_TTL = 20
+# 这次复查最多等多久。读不到（网关忙、断线）就照常下单，不挡交易；改密仍由资金刷新兜底。
+# Budget of that read. Unreadable → the order goes ahead; the funds refresh remains the backstop.
+PASSWORD_CHECK_TIMEOUT = 2.0
+
+
+def _password_check_key(row_id) -> str:
+    return f"gw:pwcheck:{row_id}"
+
+
+def note_password_checked(row_id) -> None:
+    """记下「这条绑定刚比对过改密时间」，所有 worker 共用。绝不抛异常。"""
+    from app.services import shared_state
+    try:
+        shared_state.kv_set(_password_check_key(row_id), "1", ttl=PASSWORD_CHECK_TTL)
+    except Exception:  # noqa: BLE001 — 记不下只是下次多问一次 / costs one extra read later
+        logger.debug("password check mark failed", exc_info=True)
+
+
+def recheck_before_trade(db, row) -> bool:
+    """发单前确认这条绑定还有效；密码已经变了就当场撤销并返回 False。同步，在线程池里调。
+    True when the binding may trade; a changed password revokes it on the spot and returns False."""
+    from app.core.database import release_connection
+    from app.services import gateway_client, shared_state
+    if getattr(row, "source", None) != "gateway" or not row.pass_change_at:
+        return True                                 # 没有基线，比不出来 / no baseline to compare with
+    user_id, login, row_id = row.user_id, row.login, row.id
+    try:
+        if shared_state.kv_get(_password_check_key(row_id)) is not None:
+            return True
+    except Exception:  # noqa: BLE001
+        logger.debug("password check mark unreadable", exc_info=True)
+    release_connection(db)                          # 等网关时不占数据库连接 / no DB connection while waiting
+    try:
+        rsp = gateway_client.run_on_main_loop(
+            gateway_client.get_account(int(login), timeout=PASSWORD_CHECK_TIMEOUT),
+            timeout=PASSWORD_CHECK_TIMEOUT + 1.0)
+    except Exception:  # noqa: BLE001
+        rsp = None
+    # 读失败也记一次：网关慢的时候不能让每一笔单都多等这几秒。
+    # Mark failures too, so a slow gateway doesn't delay every single order.
+    if rsp is None:
+        note_password_checked(row_id)
+        return True
+    revoked: list[int] = []
+    if enforce(db, row, getattr(rsp, "last_pass_change", 0), on_revoke=lambda: revoked.append(1)):
+        note_password_checked(row_id)
+        return True
+    if revoked:
+        # 推送要走外网，别让用户等着看下单结果。/ Web push is slow; don't hold the order reply for it.
+        threading.Thread(target=notify_revoked, args=(user_id, login),
+                         name="notify-revoked", daemon=True).start()
+    return False

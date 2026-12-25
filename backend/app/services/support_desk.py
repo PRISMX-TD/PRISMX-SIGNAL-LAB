@@ -45,6 +45,9 @@ FOLLOW_UP_GOALS = ("open_mt5", "open_signallab", "renew", "activate_trial", "rev
 ACT_VIEW = "view_customer"
 ACT_REVEAL = "reveal_phone"
 ACT_SEARCH = "search"
+ACT_TICKET = "view_ticket"
+# 一小时看过多少张不同的工单就提醒管理员 / distinct tickets opened per hour before admins are told
+TICKET_ALERT_PER_HOUR = 80
 # 搜索的异常告警阈值（每小时）。搜索另有 60 次/小时的硬限流（routers/support/
 # SEARCH_RATE_LIMIT），这里必须比它低，否则永远到不了（2026-11-10）。
 # Hourly alert threshold for searches; must stay below the 60/hour hard limit in
@@ -158,6 +161,8 @@ def check_anomaly(db: Session, ctx: StaffCtx, kind: str) -> list[str]:
         threshold, what = s["support_alert_reveal_per_hour"], "查看完整电话 / phone reveals"
     elif kind == ACT_SEARCH:
         threshold, what = SEARCH_ALERT_PER_HOUR, "搜索 / searches"
+    elif kind == ACT_TICKET:
+        threshold, what = TICKET_ALERT_PER_HOUR, "查看工单 / tickets opened"
     else:
         threshold, what = s["support_alert_views_per_hour"], "查看客户卡片 / card views"
     if threshold <= 0:
@@ -311,6 +316,11 @@ def apply_comp_days(db: Session, actor_id: str, user: User, days: int,
     triggered by the user themself, so it writes dedicated plan:lucky_* fields that the activity
     log skips — it must not read as an admin editing a plan."""
     plan_field, exp_field = audit_fields or ("plan", "plan_expires_at")
+    # 锁住用户并重读：到期日是在旧值上往后加，和同时到账的付款撞上会把那笔天数盖掉。
+    # Lock and re-read: the expiry is extended from its current value, so a payment credited at the
+    # same moment would otherwise be overwritten.
+    db.flush()
+    db.refresh(user, with_for_update=True)
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     if user.plan == "PRO" and user.plan_expires_at is None:
         raise HTTPException(status_code=400, detail="该用户已是永久会员 / User already has permanent PRO")

@@ -9,6 +9,7 @@ polling path — the backend calls the gateway HTTP directly after persisting.
 """
 import asyncio
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -19,7 +20,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db, release_connection
-from app.core.rate_limit import limiter
+from app.core.rate_limit import hit_limit, limiter
+from app.core.strategy_limits import user_limiter
 from app.models import ClosedTrade, MT5Account, Order, Signal, User
 from app.schemas import (
     CancelPendingRequest,
@@ -32,11 +34,13 @@ from app.schemas import (
     OrderOut,
     OrderRequest,
 )
+from app.schemas.common import SYMBOL_PATTERN
 from app.services.connection_manager import manager
 from app.services.deps import (get_current_user, is_account_online,
                                validate_order, validate_sl_tp_direction)
 from app.services.symbol_aliases import is_volume_on_step, lot_step, min_lot, symbol_match_set
 from app.services import bridge_wake, close_all
+from app.services.closed_trade_store import _base_symbol
 from app.services.gateway_binding import not_removed
 # 网关执行与订单载荷都搬到了 services（2026-09-06）：自动仓管与 routers/bridge 现在
 # 直接 import 服务模块，不再反向 import 本路由。这里的下划线别名只供本文件内部用。
@@ -164,7 +168,7 @@ def place_order(
     # 幂等检查、账号重查都在后面，不受影响。
     # A cache miss waits on the gateway, so release first; a hit pays no extra round trip.
     # Nothing has been written yet; idempotency and account rechecks come later, unchanged.
-    if market_hours.needs_gateway(req.symbol):
+    if market_hours.needs_gateway(req.symbol, gw_login):
         release_connection(db)
     market_hours.assert_market_open(req.symbol, gw_login)
 
@@ -877,7 +881,9 @@ def _gateway_login_for_status(db: Session, user_id: str) -> int | None:
 
 
 @router.get("/market-status", response_model=dict)
+@user_limiter.limit("60/minute")
 async def order_market_status(
+    request: Request,
     symbol: str,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -887,7 +893,7 @@ async def order_market_status(
     Whether the symbol can be traded now — the order forms poll this to disable the
     confirm control and show the expected reopen time. Same judgement as place_order."""
     symbol = symbol.strip().upper()
-    if not symbol or len(symbol) > 20:
+    if not re.fullmatch(SYMBOL_PATTERN, symbol):
         raise HTTPException(status_code=400, detail="品种无效 / Invalid symbol")
     # 查库放线程池，查完就还连接，不带着它等网关 / query off the loop, release before the gateway wait
     gw_login = await run_in_threadpool(_gateway_login_for_status, db, user.id)
@@ -1170,6 +1176,15 @@ def _validate_pending_levels(
             )
 
 
+def _position_symbol(before: dict | None, claimed: str) -> str:
+    """平仓 / 改单用的品种。和持仓对不上就以持仓为准：休市检查、记录都看它，前端传错或故意传别的
+    品种会让检查查到另一个市场。同一个品种的不同写法（带不带后缀）照用前端传的。
+    The symbol for a close / modify. When it doesn't match the position, the position wins: the
+    market-hours check and the log both rely on it. Spelling variants of one symbol stay as sent."""
+    held = (before or {}).get("symbol")
+    return held if held and _base_symbol(held) != _base_symbol(claimed) else claimed
+
+
 def _position_before(user_id: str, login: str | None, ticket: int) -> dict | None:
     """发 MODIFY / CLOSE 之前这笔仓位此刻的止损 / 止盈 / 手数，给操作日志记「原值」
     （orders.prev_sl / prev_tp / pos_volume，只在 INSERT 时写这一次）。返回
@@ -1347,18 +1362,19 @@ def close_position(
         )
 
     mt5_login = _require_close_login(db, user.id, req.mt5Login)
-    _assert_manage_market_open(db, user.id, mt5_login, req.symbol, account)
+    before = _position_before(user.id, mt5_login, req.ticket)
+    symbol = _position_symbol(before, req.symbol)
+    _assert_manage_market_open(db, user.id, mt5_login, symbol, account)
     # 平仓前的仓位手数：操作日志判断「全平还是部分平」只能靠它（桥接回执会把 volume
     # 改写成实际成交手数）。放在幂等早返回之后，重放不读快照；读不到留空，不挡单。
     # The position's volume before the close — the only reliable "full or partial"
     # signal for the activity log (a bridge receipt rewrites volume). After the
     # idempotent return so replays skip the lookup; a miss leaves it NULL.
-    before = _position_before(user.id, mt5_login, req.ticket)
     order = Order(
         user_id=user.id,
         client_order_id=req.clientOrderId,
         action="CLOSE",
-        symbol=req.symbol,
+        symbol=symbol,
         side=req.side,
         volume=req.volume or 0.0,
         ticket=req.ticket,
@@ -1614,9 +1630,16 @@ def close_batch_positions(
     return _close_scope(req, background, user, db, set(req.tickets))
 
 
+CLOSE_SCOPE_RATES = ("20/minute", "200/hour")
+
+
 def _close_scope(req, background, user: User, db: Session, only: set[int] | None):
     """一键平仓 / 批量平仓共用的主体；only 为 None 表示范围内全部。
     Shared body of close-all and close-batch; only=None means everything in scope."""
+    # 每次最多写 200 行，单独按人限次（路由上的限流是按 IP 的）。
+    # Each call can write 200 rows, so it is limited per user (the route's limit is per IP).
+    if not all(hit_limit(r, "close_scope", user.id) for r in CLOSE_SCOPE_RATES):
+        raise HTTPException(status_code=429, detail="操作过于频繁，请稍后再试 / Too many requests, try again shortly")
     # 校验目标账号归属，防止越权操控他人/不存在账号 / verify account ownership
     _assert_account_owned(db, user.id, req.mt5Login)
 
@@ -1718,19 +1741,20 @@ def modify_position(
         return _serialize(existing)
 
     mt5_login = _require_close_login(db, user.id, req.mt5Login)
-    _assert_manage_market_open(db, user.id, mt5_login, req.symbol, account)
+    before = _position_before(user.id, mt5_login, req.ticket)
+    symbol = _position_symbol(before, req.symbol)
+    _assert_manage_market_open(db, user.id, mt5_login, symbol, account)
     # 改单前的止损 / 止盈（0 = 原来没有），操作日志据此把「止损改为 X」说成「设置 / 移动 /
     # 移除止损」；顺带记下仓位手数。放在幂等早返回之后，重放不读快照；读不到留空，不挡单。
     # The SL / TP before this modify (0 = none), letting the activity log say "set /
     # moved / removed the stop" rather than "stop changed to X"; the position's volume
     # rides along. After the idempotent return so replays skip the lookup; a miss
     # leaves them NULL.
-    before = _position_before(user.id, mt5_login, req.ticket)
     order = Order(
         user_id=user.id,
         client_order_id=req.clientOrderId,
         action="MODIFY",
-        symbol=req.symbol,
+        symbol=symbol,
         side=req.side,
         volume=0.0,
         ticket=req.ticket,

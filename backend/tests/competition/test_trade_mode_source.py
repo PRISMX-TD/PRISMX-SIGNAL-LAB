@@ -67,7 +67,7 @@ def test_self_reported_real_on_demo_server_is_demo(db_session):
 
 def test_self_reported_real_cannot_override_login_rule_demo(db_session):
     u = _user(db_session, "tm2@t.co")
-    row = _poll(db_session, u.id, "100016", "MakeCapital-Live", trade_mode=REAL)
+    row = _poll(db_session, u.id, "100008", "MakeCapital-Live", trade_mode=REAL)
     assert (row.trade_mode, row.trade_mode_source) == (DEMO, SOURCE_LOGIN_RULE)
 
 

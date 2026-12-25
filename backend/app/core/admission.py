@@ -36,9 +36,10 @@ exhausted and every request passes straight through.
 import asyncio
 import json
 import logging
+import secrets
 import time
 
-from app.core.config import settings
+from app.core.config import feed_token, settings
 
 logger = logging.getLogger("prismx.admission")
 
@@ -180,6 +181,36 @@ def _lane_for(scope) -> _Lane | None:
     return _http_lane
 
 
+# 每个桥接令牌同时最多在处理几个请求（每个 worker）。正常桥接只有状态、指令、持仓、报价几条循环
+# 加上回执；轮询与回执又免排队，不封顶的话一个令牌就能占满线程和连接（审计 2026-12-25，H9）。
+# In-flight requests per bridge token, per worker. A real bridge runs a handful of loops plus results;
+# poll and result also skip the queue, so without a cap one token could hold every thread.
+BRIDGE_MAX_INFLIGHT = 16
+_BRIDGE_PREFIX = f"{_P}/bridge/"
+_bridge_inflight: dict[bytes, int] = {}
+
+
+def _bridge_key(scope) -> bytes | None:
+    if not scope.get("path", "").startswith(_BRIDGE_PREFIX):
+        return None
+    raw = _header(scope, b"x-api-token")
+    return raw[:128] if raw else None
+
+
+async def _reject_bridge(send) -> None:
+    body = json.dumps({"detail": "请求过于频繁 / Too many requests"}, ensure_ascii=False).encode("utf-8")
+    await send({
+        "type": "http.response.start",
+        "status": 429,
+        "headers": [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+            (b"retry-after", b"1"),
+        ],
+    })
+    await send({"type": "http.response.body", "body": body})
+
+
 async def _reject(send, lane: _Lane) -> None:
     body = json.dumps({"detail": lane.busy}, ensure_ascii=False).encode("utf-8")
     await send({
@@ -202,6 +233,24 @@ class AdmissionMiddleware:
         if scope["type"] != "http" or not settings.ADMISSION_ENABLED:
             await self.app(scope, receive, send)
             return
+        key = _bridge_key(scope)
+        if key is None:
+            await self._admit(scope, receive, send)
+            return
+        if _bridge_inflight.get(key, 0) >= BRIDGE_MAX_INFLIGHT:
+            await _reject_bridge(send)
+            return
+        _bridge_inflight[key] = _bridge_inflight.get(key, 0) + 1
+        try:
+            await self._admit(scope, receive, send)
+        finally:
+            left = _bridge_inflight[key] - 1
+            if left:
+                _bridge_inflight[key] = left
+            else:
+                del _bridge_inflight[key]
+
+    async def _admit(self, scope, receive, send):
         lane = _lane_for(scope)
         if lane is None:
             await self.app(scope, receive, send)
@@ -265,6 +314,43 @@ def body_budget(path: str) -> int:
     return settings.REQUEST_BODY_MAX_BYTES
 
 
+# 行情入口的密钥在读请求体之前就核（审计 2026-12-25）：以前 token 在函数体里查，FastAPI 先把整段
+# body 解析、逐根 K 线校验完才轮到它，匿名发一个 0.3MB 的坏包就能占住事件循环十几秒、吃掉近 1GB。
+# 路由里的校验照留（纵深防御）。猜错的按 IP 记一只失败桶。
+# The feed secret is checked before a byte of the body is read (audit 2026-12-25): it used to be
+# checked inside the handler, after FastAPI had parsed and validated every bar, so one anonymous
+# 0.3MB malformed body blocked the event loop for 13s and took ~800MB. The handlers keep their own
+# check. Wrong tokens charge a per-IP failure bucket.
+FEED_FAIL_RATE = "30/minute"
+
+
+def _feed_token_ok(scope) -> bool:
+    raw = _header(scope, b"x-ea-token")
+    expected = feed_token()
+    return bool(raw and expected) and secrets.compare_digest(raw, expected.encode("utf-8"))
+
+
+async def _reject_feed(scope, send) -> None:
+    from starlette.concurrency import run_in_threadpool
+    from starlette.requests import Request
+
+    from app.core.rate_limit import client_ip_key, hit_limit
+
+    within = await run_in_threadpool(hit_limit, FEED_FAIL_RATE, "feed:fail", client_ip_key(Request(scope)))
+    status, detail = (401, "invalid feed token") if within else (429, "请求过于频繁 / Too many requests")
+    body = json.dumps({"detail": detail}, ensure_ascii=False).encode("utf-8")
+    await send({
+        "type": "http.response.start",
+        "status": status,
+        "headers": [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+            (b"connection", b"close"),
+        ],
+    })
+    await send({"type": "http.response.body", "body": body})
+
+
 async def _reject_too_large(send) -> None:
     body = json.dumps({"detail": _TOO_LARGE}, ensure_ascii=False).encode("utf-8")
     await send({
@@ -290,7 +376,11 @@ class BodyLimitMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        budget = body_budget(scope.get("path", ""))
+        path = scope.get("path", "")
+        if path.startswith(_FEED_PREFIX) and scope.get("method") != "OPTIONS" and not _feed_token_ok(scope):
+            await _reject_feed(scope, send)
+            return
+        budget = body_budget(path)
         declared = _header(scope, b"content-length")
         if declared is not None:
             try:

@@ -73,7 +73,7 @@ def _user(db, email, role="user", **kw) -> User:
 def people(db):
     admin = _user(db, "boss@x.com", role="admin")
     staff = _user(db, "cs@x.com", role="support", support_tier="internal")
-    cust = _user(db, "rexlee@gmail.com", phone="+60123456789", nickname="Rex", plan="PRO",
+    cust = _user(db, "someone@example.com", phone="+60123456789", nickname="Rex", plan="PRO",
                  email_verified_at=_now(), bridge_version="2.3.1")
     db.add(MT5Account(user_id=cust.id, login="12345678", server="", source="gateway",
                       mt5_group="real\\MC-A", trade_mode=2, balance=1000.0, equity=990.0,
@@ -97,13 +97,13 @@ def test_every_route_is_get_only():
 
 def test_disabled_when_no_key_configured(client, people, monkeypatch):
     monkeypatch.setattr(settings, "CS_DIAG_KEY_SHA256", "")
-    assert client.get("/api/cs-diag/lookup", params={"q": "rexlee@gmail.com"}, headers=HDR).status_code == 404
+    assert client.get("/api/cs-diag/lookup", params={"q": "someone@example.com"}, headers=HDR).status_code == 404
 
 
 def test_wrong_or_missing_key_is_404(client, people):
     assert client.get("/api/cs-diag/system").status_code == 404
     bad = {"X-CS-Diag-Key": "nope"}
-    assert client.get("/api/cs-diag/lookup", params={"q": "rexlee@gmail.com"}, headers=bad).status_code == 404
+    assert client.get("/api/cs-diag/lookup", params={"q": "someone@example.com"}, headers=bad).status_code == 404
 
 
 def test_admin_jwt_alone_is_not_enough(client, people):
@@ -126,12 +126,12 @@ def test_write_methods_rejected(client, people):
 # ─────────────────────────────────────────────────────────────────────────────
 def test_lookup_by_email_login_and_id(client, people):
     cust = people["cust"]
-    for q in ("REXLEE@gmail.com", "12345678", cust.id):
+    for q in ("SOMEONE@example.com", "12345678", cust.id):
         r = client.get("/api/cs-diag/lookup", params={"q": q}, headers=HDR)
         assert r.status_code == 200
         res = r.json()["results"]
         assert [x["userId"] for x in res] == [cust.id], q
-        assert res[0]["email"] == "re***@gmail.com"
+        assert res[0]["email"] == "so***@example.com"
 
 
 def test_staff_accounts_are_invisible(client, people):
@@ -148,7 +148,7 @@ def test_user_detail_never_leaks_secrets(client, people, monkeypatch):
     assert r.status_code == 200
     body = r.json()
     text = json.dumps(body)
-    for secret in ("rexlee@gmail.com", "+60123456789", "123456789", "hash_", "tok_"):
+    for secret in ("someone@example.com", "+60123456789", "123456789", "hash_", "tok_"):
         assert secret not in text, secret
     acc = body["accounts"][0]
     assert acc["login"] == "12345678"
@@ -259,10 +259,10 @@ def test_every_call_is_audited(client, people, caplog):
     import logging
 
     with caplog.at_level(logging.INFO, logger="prismx.cs_diag"):
-        client.get("/api/cs-diag/lookup", params={"q": "rexlee@gmail.com"}, headers=HDR)
+        client.get("/api/cs-diag/lookup", params={"q": "someone@example.com"}, headers=HDR)
     lines = [r.getMessage() for r in caplog.records if r.name == "prismx.cs_diag"]
     assert any('"asker": "ou_tester"' in m and '"endpoint": "lookup"' in m for m in lines)
-    assert not any("rexlee@gmail.com" in m for m in lines)  # 查询词（邮箱）不进日志
+    assert not any("someone@example.com" in m for m in lines)  # 查询词（邮箱）不进日志
 
 
 # ─────────────────────────────────────────────────────────────────────────────

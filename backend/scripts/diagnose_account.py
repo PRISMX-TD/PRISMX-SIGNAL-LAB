@@ -11,7 +11,7 @@ scoring lower bound and baseline; for each closed trade of the account the close
 instant, flagged with which competition windows it falls into.
 
 用法 / Usage（从 backend/ 目录）：
-    python -m scripts.diagnose_account --login 100039
+    python -m scripts.diagnose_account --login 100001
 """
 import argparse
 from datetime import datetime, timezone

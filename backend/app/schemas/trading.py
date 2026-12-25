@@ -1,8 +1,8 @@
 """自定义策略、MT5 账户、信号、下单 / user strategies, MT5 accounts, signals, orders"""
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 from app.services.strategy.presets import TEMPLATE_KEYS as STRATEGY_TEMPLATES
 from .common import LOGIN_PATTERN, SUFFIX_PATTERN, SYMBOL_PATTERN, _normalize_symbol
@@ -237,12 +237,24 @@ class SignalOut(BaseModel):
 
 
 # ---------- 下单 / Order ----------
+def _not_reserved(v: str) -> str:
+    """auto_ / ca_ 开头留给系统自己（自动仓管、一键平仓的子指令），用户自带的会让记录和通知说错来源。
+    auto_ and ca_ belong to the server (auto-management, close-all children); a client using them
+    would have its order recorded and announced as the system's."""
+    if v.startswith(("auto_", "ca_")):
+        raise ValueError("clientOrderId 不能以 auto_ 或 ca_ 开头 / clientOrderId must not start with auto_ or ca_")
+    return v
+
+
+ClientOrderId = Annotated[str, AfterValidator(_not_reserved)]
+
+
 class OrderRequest(BaseModel):
     signalId: str | None = Field(default=None, max_length=64)
     symbol: str = Field(pattern=SYMBOL_PATTERN)
     side: Literal["BUY", "SELL"]
     volume: float = Field(gt=0, le=10000, allow_inf_nan=False)
-    clientOrderId: str = Field(min_length=1, max_length=64)
+    clientOrderId: ClientOrderId = Field(min_length=1, max_length=64)
     # 目标 MT5 账号 login（多账号时指定）/ target MT5 login (multi-account)
     mt5Login: str | None = Field(default=None, pattern=LOGIN_PATTERN)
     # 自定义止损止盈（绝对价，省略则用信号默认值）/ custom SL·TP (absolute; falls back to signal)
@@ -308,7 +320,7 @@ class ModifyPendingRequest(BaseModel):
     ModifyPositionRequest, whose SL/TP default to 0 ("clear when unspecified") — a
     drag that only moves the trigger would wipe both stops.
     """
-    clientOrderId: str = Field(min_length=1, max_length=64)
+    clientOrderId: ClientOrderId = Field(min_length=1, max_length=64)
     ticket: int = Field(gt=0)
     symbol: str = Field(pattern=SYMBOL_PATTERN)
     mt5Login: str | None = Field(default=None, pattern=LOGIN_PATTERN)
@@ -339,14 +351,14 @@ class CancelPendingRequest(BaseModel):
     Distinct from POST /orders/{id}/cancel, which voids a platform command row that
     was never dispatched; this removes an order that already sits at the broker.
     """
-    clientOrderId: str = Field(min_length=1, max_length=64)
+    clientOrderId: ClientOrderId = Field(min_length=1, max_length=64)
     ticket: int = Field(gt=0)
     symbol: str = Field(pattern=SYMBOL_PATTERN)
     mt5Login: str | None = Field(default=None, pattern=LOGIN_PATTERN)
 
 
 class ClosePositionRequest(BaseModel):
-    clientOrderId: str = Field(min_length=1, max_length=64)
+    clientOrderId: ClientOrderId = Field(min_length=1, max_length=64)
     ticket: int = Field(gt=0)
     symbol: str = Field(pattern=SYMBOL_PATTERN)
     side: Literal["BUY", "SELL"]
@@ -356,7 +368,7 @@ class ClosePositionRequest(BaseModel):
 
 
 class ModifyPositionRequest(BaseModel):
-    clientOrderId: str = Field(min_length=1, max_length=64)
+    clientOrderId: ClientOrderId = Field(min_length=1, max_length=64)
     ticket: int = Field(gt=0)
     symbol: str = Field(pattern=SYMBOL_PATTERN)
     side: Literal["BUY", "SELL"]
@@ -405,7 +417,7 @@ class CloseAllRequest(BaseModel):
     the 40-char cap leaves room for the prefix, separator and ticket inside the
     64-char client_order_id column.
     """
-    clientOrderId: str = Field(min_length=1, max_length=40)
+    clientOrderId: ClientOrderId = Field(min_length=1, max_length=40)
     # 只平这个账号的仓；不传表示当前用户名下全部账号
     # Scope to one account; omitted means every account of this user
     mt5Login: str | None = Field(default=None, pattern=LOGIN_PATTERN)

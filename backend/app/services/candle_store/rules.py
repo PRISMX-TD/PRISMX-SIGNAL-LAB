@@ -162,6 +162,16 @@ def _grid_seconds(interval_seconds: int) -> int:
     return gcd(interval_seconds, _TIMEZONE_QUANTUM_SECONDS)
 
 
+# 重推同一根 K 线时，新旧价格最多差多少（比例）/ how far a re-pushed bar may differ from the stored one
+REWRITE_MAX_DEVIATION = 0.1
+
+
+def _too_far(bar: dict, stored: tuple) -> bool:
+    """开高低收有一项和已存的差超过 REWRITE_MAX_DEVIATION。stored 是 _replay_key 的结果。
+    Any OHLC value further than REWRITE_MAX_DEVIATION from the stored fingerprint."""
+    return any(abs(bar[k] - old) > REWRITE_MAX_DEVIATION * abs(old) for k, old in zip("ohlc", stored))
+
+
 def _replay_key(bar: dict) -> tuple:
     """把一根 bar 的 OHLCV 压成可哈希的指纹,用于 O(1) 判重。
 

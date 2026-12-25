@@ -130,13 +130,13 @@ LOCAL_PRUNE_EVERY = 60.0
 # worker（gateway 慢拍只在 leader 上跑）；客户端重连落到另一个 worker 时，register_client 清的是
 # 那边的摘要，leader 上的旧摘要会把「内容没变」的快照一直挡住。最典型的是空仓：最后一张单平掉时
 # 推出去的 [] 发给了已经死掉的旧连接，新连接的建连补推又不发空快照，App 就一直挂着那张早已平掉
-# 的单（2026-10-08 100502「止损高开没打掉」）。定期重推给它一个最长等待时间；空仓用户一帧几十字节。
+# 的单（2026-10-08 100007「止损高开没打掉」）。定期重推给它一个最长等待时间；空仓用户一帧几十字节。
 # Re-push an unchanged positions / pending snapshot at least this often (seconds). The dedup
 # digest lives only on the pushing worker (the gateway slow tick runs on the leader), so a client
 # reconnecting to another worker clears the wrong digest and the leader keeps suppressing the
 # "unchanged" snapshot — classically the empty one: the [] pushed when the last position closed
 # went to a dead socket, the new socket's catch-up skips empty snapshots, and the app kept showing
-# a long-closed position (2026-10-08, login 100502). This bounds the wait; a flat user's frame is
+# a long-closed position (2026-10-08). This bounds the wait; a flat user's frame is
 # a few dozen bytes.
 SNAPSHOT_REPUSH_SECONDS = 15.0
 # 每个用户在**本 worker** 上同时保持的前端连接上限（2026-10-10 审计）。每条连接各占一个写协程、
@@ -247,6 +247,7 @@ def _pick_position(rows: list, login, ticket: int) -> dict | None:
         "sl": _num(p.get("stopLoss") or 0.0) if "stopLoss" in p else None,
         "tp": _num(p.get("takeProfit") or 0.0) if "takeProfit" in p else None,
         "volume": _num(p.get("volume")),
+        "symbol": str(p.get("symbol") or "") or None,
     }
 
 
@@ -987,7 +988,7 @@ class ConnectionManager:
             if not isinstance(profit, (int, float)) or isinstance(profit, bool):
                 continue
             # login 在 bridge/gateway 两侧都以字符串下发，这里统一成字符串，
-            # 避免前端因 100039 与 "100039" 不匹配而找不到账号。
+            # 避免前端因 100009 与 "100009" 不匹配而找不到账号。
             by_login[str(login)] = by_login.get(str(login), 0.0) + float(profit)
 
         # 浮点累加会带出 -17.499999999999996 这类尾数，前端要直接显示，

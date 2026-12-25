@@ -254,8 +254,15 @@ def get_current_user(
     exp = payload.get("exp")
     if isinstance(exp, (int, float)):
         remaining = exp - datetime.now(timezone.utc).timestamp()
-        if remaining < settings.JWT_EXPIRE_MINUTES * 60 / 2:
-            response.headers[REFRESHED_TOKEN_HEADER] = create_access_token(user.id, user.token_version or 0)
+        # 自动续期有尽头：登录满 SESSION_MAX_DAYS 天就不再续，到期重新登录一次。以前能无限续，偷到
+        # 一次令牌就能一直用下去。没有 lat 的旧令牌从这次续期起算。
+        # Renewal ends SESSION_MAX_DAYS after sign-in; it used to go on forever, so one stolen token
+        # never died. Tokens without lat start counting from this renewal.
+        lat = payload.get("lat")
+        age = datetime.now(timezone.utc).timestamp() - lat if isinstance(lat, (int, float)) else 0
+        if remaining < settings.JWT_EXPIRE_MINUTES * 60 / 2 and age < settings.SESSION_MAX_DAYS * 86400:
+            response.headers[REFRESHED_TOKEN_HEADER] = create_access_token(
+                user.id, user.token_version or 0, renew_from=payload)
 
     _touch_last_active(db, user, request)
     return user

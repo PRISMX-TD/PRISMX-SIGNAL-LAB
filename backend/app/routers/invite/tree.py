@@ -350,7 +350,16 @@ def agent_demote(db: Session, actor: User, email: str) -> AgentTeamOut:
     node = node_of(db, target.id) if target is not None else None
     if node is None or node.user_id not in {n.user_id for n in descendants(db, actor.id)}:
         raise HTTPException(status_code=404, detail="推荐官不存在 / Ambassador not found")
+    parent_id = node.parent_user_id
     _revoke(db, actor, node)
+    # 被撤的人和他的客户转到了上级名下，上级如果能看直属客户的交易报告，就等于自己动手多看了一批人。
+    # 所以把上级的这项权限关掉，由管理员决定要不要再开。
+    # The removed agent and their customers now sit directly under the parent, whose report-viewing
+    # right would cover them at once. Turn it off; an admin decides whether to grant it again.
+    parent_node = node_of(db, parent_id) if parent_id else None
+    if parent_node is not None and parent_node.can_view_reports:
+        parent_node.can_view_reports = False
+        _log_change(db, actor.id, parent_id, "agent_report_right", "on", "off")
     admin_ids = _notify_admins_agent_write(
         db, actor, target, f"{actor.email} → {target.email}: ambassador revoked", KIND_AGENT_TREE_CHANGE
     )

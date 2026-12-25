@@ -64,7 +64,7 @@ _last_full_pass_day: date | None = None
 # old watermark is void and the first pass is full again. Without Redis, behaviour is
 # unchanged (process variables only); any Redis error falls back to them (a full pass
 # is the safe side).
-PASS_LOGIC_REV = "1"
+PASS_LOGIC_REV = "2"
 WATERMARK_TTL_SECONDS = 2 * 24 * 3600
 
 
@@ -195,7 +195,9 @@ def backfill_order_trade_modes(db) -> tuple[int, int]:
                             and_(Order.action == "PENDING", Order.status == "PLACED")),
                         Order.trade_mode.is_(None),
                         Order.mt5_login.isnot(None)).all())
-    acct = {(a.user_id, a.login): a.trade_mode for a in db.query(MT5Account).all()}
+    # 直连行排后面，同号两行时它盖掉桥接自报的那行。/ Gateway rows last, so they win over a bridge twin.
+    acct = {(a.user_id, a.login): a.trade_mode for a in
+            sorted(db.query(MT5Account).all(), key=lambda a: a.source == "gateway")}
     stamped = sentinel = 0
     for o in orders:
         key = (o.user_id, o.mt5_login)
@@ -404,11 +406,20 @@ async def board_loop(startup_delay: float = 40.0):
     from starlette.concurrency import run_in_threadpool
     # 系统状态页的心跳：每轮开头记一次（内部限频）/ status-page heartbeat
     from app.services import loop_health
+    from .boards import capture_open_losses
 
     while True:
         loop_health.beat("boards")
         try:
             t0 = time.monotonic()
+            # 周 / 月刚到期：先记下没平的亏损单，紧接着的重算就能算进去。失败只记日志，下一轮再试。
+            # A period just ended: store open losers first so the recompute below counts them.
+            try:
+                captured = await capture_open_losses()
+                if captured:
+                    log.info("board end capture: %d row(s)", captured)
+            except Exception:
+                log.exception("board end capture failed")
             result = await run_in_threadpool(run_board_pass)
             dur = time.monotonic() - t0
             log.info("board pass %.1fs %s", dur, result)

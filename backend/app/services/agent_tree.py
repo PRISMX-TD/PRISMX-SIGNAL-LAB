@@ -174,6 +174,10 @@ def move_node(db: Session, node: AgentNode, parent: AgentNode | None) -> None:
 def set_link_owner(db: Session, link: InviteLink, owner_id: str | None, actor_id: str | None) -> None:
     """换链接主人（None = 平台链接）。只改链接本身；要不要连同客户迁移由调用方决定。不提交。
     Set a link's owner (None = platform); moving customers is the caller's call."""
+    if link.owner_user_id is not None and link.owner_user_id != owner_id:
+        # 开户网址是前任自己填的，不清掉的话新主人的客户还会走前任的开户链接。
+        # The account-opening URL was the previous owner's; kept, their successor's customers still use it.
+        link.open_account_url = None
     link.owner_user_id = owner_id
     link.owner_assigned_by = actor_id if owner_id else None
     link.owner_assigned_at = datetime.now(timezone.utc) if owner_id else None

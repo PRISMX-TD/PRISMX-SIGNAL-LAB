@@ -599,11 +599,11 @@ def test_bridge_several_new_accounts_logged_in_login_order(monkeypatch, db, engi
     monkeypatch.setattr(al, "log_events", _spy)
     stmts = _Stmts(engine)
     try:
-        _report(db, u, _acc("300003"), _acc("100016"), _acc("200002"))
+        _report(db, u, _acc("300003"), _acc("100008"), _acc("200002"))
         activity = stmts.activity()
     finally:
         stmts.close()
-    assert seen == ["100016", "200002", "300003"]
+    assert seen == ["100008", "200002", "300003"]
     assert sorted(e["mt5_login"] for e in _events(engine, al.MT5_BIND)) == seen
     # 三个账号一条多行 INSERT / three accounts, one multi-row INSERT
     assert len(activity) == 1 and activity[0].lstrip().upper().startswith("INSERT")

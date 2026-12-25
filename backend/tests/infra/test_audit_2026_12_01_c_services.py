@@ -206,7 +206,7 @@ def _staff(db, is_admin, tier):
 
 @pytest.fixture()
 def customer(db_session):
-    u = _user(db_session, "rexlee@gmail.com", phone="+8613812345678")
+    u = _user(db_session, "someone@example.com", phone="+8613812345678")
     db_session.add(MT5Account(user_id=u.id, login="12345678", server="MC-Live", balance=3000.0,
                               equity=2500.0, trade_mode=2, company="MC Markets"))
     db_session.add(Payment(user_id=u.id, nowpayments_payment_id="np1", plan="pro_monthly", amount_usd=19.0,
@@ -217,7 +217,7 @@ def customer(db_session):
 
 def test_support_view_admin_sees_everything(db_session, customer):
     out = support_view.serialize_customer(db_session, customer, _staff(db_session, True, SUPPORT_TIER_INTERNAL))
-    assert out["email"] == "rexlee@gmail.com" and out["emailMasked"] is False
+    assert out["email"] == "someone@example.com" and out["emailMasked"] is False
     assert out["phone"] == "+86 13812345678" and out["phoneMasked"] is False
     acc = out["mt5Accounts"][0]
     assert acc["login"] == "12345678" and acc["balance"] == 3000.0 and acc["real"] is True
@@ -227,7 +227,7 @@ def test_support_view_admin_sees_everything(db_session, customer):
 
 def test_support_view_internal_gets_ranges_not_amounts(db_session, customer):
     out = support_view.serialize_customer(db_session, customer, _staff(db_session, False, SUPPORT_TIER_INTERNAL))
-    assert out["email"] == "rexlee@gmail.com"
+    assert out["email"] == "someone@example.com"
     acc = out["mt5Accounts"][0]
     assert acc["login"] == "****5678"
     assert acc["balanceRange"] == "1k-5k" and acc["equityRange"] == "1k-5k"
@@ -237,7 +237,7 @@ def test_support_view_internal_gets_ranges_not_amounts(db_session, customer):
 
 def test_support_view_outsourced_is_masked(db_session, customer):
     out = support_view.serialize_customer(db_session, customer, _staff(db_session, False, SUPPORT_TIER_OUTSOURCED))
-    assert out["email"] == "re***@gmail.com" and out["emailMasked"] is True
+    assert out["email"] == "so***@example.com" and out["emailMasked"] is True
     assert out["phone"] == "+86 138****5678" and out["phoneMasked"] is True
     acc = out["mt5Accounts"][0]
     assert set(acc) == {"id", "bound", "real", "broker", "channel", "online"}

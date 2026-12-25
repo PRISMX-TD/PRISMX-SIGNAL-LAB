@@ -30,12 +30,16 @@ from app.services.chart_alerts import conds as C
 from app.services.chart_alerts import engine
 from app.services.connection_manager import manager
 from app.services.deps import get_current_user_id_light
+from app.services.user_lock import lock_user
 
 router = APIRouter(prefix="/chart/alerts", tags=["chart"])
 
 # 每个用户最多多少条警报（含已停止的；TradingView 最高档 400 条且一个月过期，我们不过期）。
 # Max alerts per user, stopped ones included.
 ALERTS_MAX = 300
+# 其中运行中的指标警报最多多少条：这一类每次收盘都要重算指标，最费算力。
+# Of those, how many may be running indicator alerts, the kind recomputed at every close.
+INDICATOR_ALERTS_MAX = 60
 MAX_EXPIRY_DAYS = 400
 WRITE_RATE_LIMIT = "120/minute"
 READ_RATE_LIMIT = "120/minute"
@@ -162,7 +166,21 @@ def list_alerts(request: Request, db: Session = Depends(get_db), user_id: str = 
     return {"alerts": [alert_out(r) for r in rows]}
 
 
+def _check_indicator_cap(db: Session, user_id: str, values: dict, skip_id: str | None = None) -> None:
+    if values.get("kind") != "indicator" or values.get("status") != "active":
+        return
+    q = db.query(func.count(ChartAlert.id)).filter(
+        ChartAlert.user_id == user_id, ChartAlert.kind == "indicator", ChartAlert.status == "active")
+    if skip_id is not None:
+        q = q.filter(ChartAlert.id != skip_id)
+    if (q.scalar() or 0) >= INDICATOR_ALERTS_MAX:
+        raise _bad(f"同时运行的指标警报最多 {INDICATOR_ALERTS_MAX} 条，先停掉一些 / "
+                   f"at most {INDICATOR_ALERTS_MAX} indicator alerts can run at once; stop some first")
+
+
 def create_alert_sync(db: Session, user_id: str, values: dict) -> ChartAlert:
+    lock_user(db, user_id, "chart_alerts")
+    _check_indicator_cap(db, user_id, values)
     n = db.query(func.count(ChartAlert.id)).filter(ChartAlert.user_id == user_id).scalar() or 0
     if n >= ALERTS_MAX:
         raise _bad(f"最多 {ALERTS_MAX} 条警报，先删掉一些已停止的 / at most {ALERTS_MAX} alerts; delete some stopped ones")
@@ -189,6 +207,9 @@ def update_alert_sync(db: Session, user_id: str, alert_id: str, values: dict) ->
     row = db.query(ChartAlert).filter(ChartAlert.id == alert_id, ChartAlert.user_id == user_id).first()
     if row is None:
         raise HTTPException(status_code=404, detail="警报不存在 / alert not found")
+    if row.status != "active" or row.kind != "indicator":     # 本来就在跑的，改参数不受限 / edits to a running one pass
+        lock_user(db, user_id, "chart_alerts")
+        _check_indicator_cap(db, user_id, values, skip_id=row.id)
     for k, v in values.items():
         setattr(row, k, v)
     row.seq = int(row.seq or 0) + 1

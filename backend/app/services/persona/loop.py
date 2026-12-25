@@ -172,6 +172,10 @@ def _notify(db, period: str, same: list[str], changed: list[tuple[str, str, str]
         logger.exception("persona report push failed")
 
 
+# 本进程里这个月跳过的人（重启后再试一次）/ skipped this month, per process; retried after a restart
+_skipped: dict = {"period": None, "ids": set()}
+
+
 def run_archive_pass(now=None) -> dict:
     """存一轮。返回 {period, archived, skipped, done}。/ One archive pass."""
     from app.services.settings_store import get_gamification_settings, set_setting
@@ -192,7 +196,13 @@ def run_archive_pass(now=None) -> dict:
         same: list[str] = []
         changed: list[tuple[str, str, str]] = []
         done_ids = {u for (u,) in db.query(PersonaReport.user_id).filter(PersonaReport.period == period).all()}
-        todo = [u for u in service.candidate_users(db, period) if u not in done_ids]
+        # 这个月已经跳过的人不再占名额：以前每轮都从头取前 200 个，跳过的人一多，后面的永远轮不到。
+        # People already skipped this month stop taking slots; each pass used to restart from the same
+        # first 200, so enough skipped users starved everyone after them.
+        if _skipped["period"] != period:
+            _skipped.update(period=period, ids=set())
+        todo = [u for u in service.candidate_users(db, period)
+                if u not in done_ids and u not in _skipped["ids"]]
         archived = skipped = 0
         for uid in todo[:MAX_USERS_PER_PASS]:
             rows = None
@@ -210,9 +220,11 @@ def run_archive_pass(now=None) -> dict:
                 db.rollback()
                 logger.exception("persona archive failed for a user")
                 skipped += 1
+                _skipped["ids"].add(uid)
                 continue
             if row is None:
                 skipped += 1
+                _skipped["ids"].add(uid)
             else:
                 archived += 1
                 if notify:

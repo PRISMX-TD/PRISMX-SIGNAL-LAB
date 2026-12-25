@@ -44,6 +44,8 @@ import httpx
 
 from app.core.config import settings
 
+from app.services.image_metadata import strip_metadata
+
 logger = logging.getLogger("prismx.upload")
 
 # 文件头 → (扩展名, Content-Type)。WebP 需要额外校验第 8-12 字节，见 _sniff。
@@ -191,6 +193,7 @@ def upload_image(data: bytes) -> str:
         raise UploadError(f"图片超过 {mb:.0f}MB 上限 / the image exceeds the {mb:.0f}MB limit")
 
     ext, content_type = _sniff(data)
+    data = strip_metadata(data, ext)
     key = f"{uuid.uuid4().hex}.{ext}"
     base = settings.SUPABASE_URL.rstrip("/")
     bucket = settings.SUPABASE_STORAGE_BUCKET
@@ -317,6 +320,7 @@ def upload_private_image(data: bytes, folder: str) -> str:
         raise UploadError(f"图片超过 {mb:.0f}MB 上限 / the image exceeds the {mb:.0f}MB limit")
 
     ext, content_type = _sniff(data)
+    data = strip_metadata(data, ext)
     key = f"{folder}/{uuid.uuid4().hex}.{ext}"
     base = settings.SUPABASE_URL.rstrip("/")
     bucket = settings.TICKET_IMAGE_BUCKET

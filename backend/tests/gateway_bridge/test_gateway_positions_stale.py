@@ -31,14 +31,14 @@ def _fake(monkeypatch, reply: dict):
 
 def test_stale_reply_marks_every_position(monkeypatch):
     _fake(monkeypatch, {"ok": True, "stale": True, "positions": [_POS, dict(_POS, ticket=2)]})
-    positions, err = asyncio.run(gateway_client.get_positions(605715))
+    positions, err = asyncio.run(gateway_client.get_positions(600005))
     assert err == ""
     assert [p.stale for p in positions] == [True, True]
 
 
 def test_normal_reply_is_not_stale(monkeypatch):
     _fake(monkeypatch, {"ok": True, "positions": [_POS]})
-    positions, err = asyncio.run(gateway_client.get_positions(605715))
+    positions, err = asyncio.run(gateway_client.get_positions(600005))
     assert err == ""
     assert positions[0].stale is False
 
@@ -46,7 +46,7 @@ def test_normal_reply_is_not_stale(monkeypatch):
 def test_read_busy_still_fails(monkeypatch):
     """读不到仍是读不到：不能被当成空持仓。/ A failed read stays a failure, never an empty list."""
     _fake(monkeypatch, {"ok": False, "error": "read_busy"})
-    positions, err = asyncio.run(gateway_client.get_positions(605715))
+    positions, err = asyncio.run(gateway_client.get_positions(600005))
     assert positions == []
     assert err == "read_busy"
 
@@ -59,11 +59,11 @@ def _rsp(stale: bool) -> PositionRsp:
 
 
 def test_rows_carry_stale_only_when_set():
-    rows, ok = position_rows("605715", [_rsp(False)], "")
+    rows, ok = position_rows("600005", [_rsp(False)], "")
     assert ok and "stale" not in rows[0]
     assert rows_are_stale(rows) is False
 
-    rows, ok = position_rows("605715", [_rsp(True)], "")
+    rows, ok = position_rows("600005", [_rsp(True)], "")
     assert ok and rows[0]["stale"] is True
     assert rows_are_stale(rows) is True
 

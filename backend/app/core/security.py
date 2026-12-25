@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
 
+from app.core import session_revocation
 from app.core.config import settings
 
 logger = logging.getLogger("prismx.security")
@@ -33,7 +34,7 @@ def verify_password(plain: str, hashed: str | None) -> bool:
         return False
 
 
-def create_access_token(user_id: str, token_version: int = 0) -> str:
+def create_access_token(user_id: str, token_version: int = 0, renew_from: dict | None = None) -> str:
     """生成 JWT 访问令牌 / Create a JWT access token.
 
     token_version 写入 "tv" 字段：改密码时用户的会话版本号自增一次，之后
@@ -45,8 +46,16 @@ def create_access_token(user_id: str, token_version: int = 0) -> str:
     issued (and possibly leaked) before the change, since a JWT can't be
     individually revoked before it expires.
     """
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
-    payload = {"sub": user_id, "exp": expire, "tv": token_version}
+    # sid 是这次登录的会话号，lat 是登录时刻；续期（renew_from = 旧令牌的载荷）两样都沿用，
+    # 所以退出能一次作废整个会话、续期也有个尽头（deps 里按 lat 判）。
+    # sid identifies the login and lat is when it happened; renewals carry both over, so signing out
+    # kills the whole session and renewal has an end (deps checks lat).
+    now = datetime.now(timezone.utc)
+    old = renew_from or {}
+    expire = now + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
+    payload = {"sub": user_id, "exp": expire, "tv": token_version,
+               "sid": old.get("sid") or secrets.token_urlsafe(12),
+               "lat": old.get("lat") or int(now.timestamp())}
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
@@ -67,9 +76,12 @@ def decode_token_payload(token: str) -> dict | None:
     # header claims is ignored — the algorithm-confusion class of bug the old
     # python-jose 3.3.0 dependency was known for.
     try:
-        return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
     except jwt.PyJWTError:
         return None
+    if session_revocation.is_revoked(session_revocation.session_key(payload, token)):
+        return None
+    return payload
 
 
 def generate_api_token() -> str:

@@ -90,8 +90,13 @@ def _reload(db: Session) -> None:
     since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=BLOCK_WINDOW_DAYS)
     rows = (
         db.query(MT5Account.mt5_group, Order.symbol)
-        .join(MT5Account, MT5Account.login == Order.mt5_login)
+        # 只认直连账号自己的拒单：桥接单的 message 和账号都是客户端自报的，按 login 连表的话，
+        # 一条伪造的回执就能让整个券商组下不了某个品种（审计 2026-12-25，H8）。
+        # Gateway accounts' own orders only: a bridge order's message and login are client-supplied,
+        # so joining on login alone let one forged result block a symbol for a whole broker group.
+        .join(MT5Account, (MT5Account.login == Order.mt5_login) & (MT5Account.user_id == Order.user_id))
         .filter(
+            MT5Account.source == "gateway",
             Order.status == "REJECTED",
             Order.created_at >= since,
             Order.message.like(f"%{MISSING_MARKER}%"),

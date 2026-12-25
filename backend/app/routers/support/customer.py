@@ -503,6 +503,10 @@ def support_comp_days(
     cap = get_support_settings(db)["support_comp_days_max"]
     needs_approval = False
     if not ctx.is_admin:
+        # 先锁客服自己：每日总额是按客服数的，只锁目标用户的话，同时给不同的人补天数会一起通过。
+        # The agent first: the daily total is per agent, and locking only the target let concurrent
+        # grants to different users all pass.
+        desk.lock_actor(db, ctx.user.id)
         # 锁住目标用户行，同一用户的并发补偿排队，累计额度不会被并发请求一起读穿。
         # Lock the target row so concurrent grants for one user queue up behind the cumulative check.
         db.query(User.id).filter(User.id == user.id).with_for_update().first()

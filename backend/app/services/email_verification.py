@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import EmailVerificationToken, User
-from app.services import activity_log, email_signature
+from app.services import activity_log, email_signature, mail_budget
 from app.services.mailer import send_email
 from app.services.password_reset import _aware, hash_token
 
@@ -239,12 +239,14 @@ def consume_code(db: Session, user: User, code: str) -> str:
     if user.email_verified_at is not None:
         return CODE_OK
     key = _CODE_FAIL_KEY.format(user_id=user.id)
+    # 先占一次再核对，对了就清零：先看后加的话，同时提交的一批都能在计数涨起来之前通过。
+    # Charge first, clear on success: check-then-count let a parallel burst through.
     try:
-        fails = int(shared_state.kv_get(key) or 0)
+        fails = shared_state.incr_with_ttl(key, 3600)
     except Exception:  # noqa: BLE001
-        logger.warning("验证码错误计数读取失败，放行 / code-fail counter read failed", exc_info=True)
-        fails = 0
-    if fails >= CODE_MAX_FAILS_PER_HOUR:
+        logger.warning("验证码错误计数失败，放行 / code-fail counter failed", exc_info=True)
+        fails = 1
+    if fails > CODE_MAX_FAILS_PER_HOUR:
         return CODE_LOCKED
 
     code = (code or "").strip()
@@ -256,11 +258,11 @@ def consume_code(db: Session, user: User, code: str) -> str:
         ).first()
     expires = _aware(row.expires_at) if row is not None else None
     if row is None or expires is None or expires <= _now():
-        try:
-            shared_state.incr_with_ttl(key, 3600)
-        except Exception:  # noqa: BLE001
-            logger.warning("验证码错误计数失败 / code-fail counter failed", exc_info=True)
         return CODE_INVALID
+    try:
+        shared_state.kv_delete(key)
+    except Exception:  # noqa: BLE001
+        logger.warning("验证码错误计数清零失败 / code-fail counter reset failed", exc_info=True)
 
     # 与 consume_token 同理：锁住用户行，并发提交只记一次日志。
     # Same as consume_token: lock the user row so concurrent submits log once.
@@ -330,7 +332,7 @@ def send_verification_email(to_email: str, raw_token: str, code: str | None = No
   {sig_html}
 </div>"""
 
-    ok = send_email(to_email, subject, html, f"{text}\n{sig_text}\n")
+    ok = mail_budget.take(mail_budget.VERIFY) and send_email(to_email, subject, html, f"{text}\n{sig_text}\n")
     if not ok and settings.MAIL_DEBUG_LOG_LINKS:
         # 只在 .env 里显式打开时才走这里，默认关闭。见 config.py 的说明。
         logger.warning("email verify link (MAIL_DEBUG_LOG_LINKS): %s", url)

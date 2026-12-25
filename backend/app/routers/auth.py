@@ -2,9 +2,10 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
+from app.core import session_revocation
 from app.core.config import settings
 from app.core.database import get_db, release_connection
 from app.core.rate_limit import (
@@ -17,6 +18,7 @@ from app.core.rate_limit import (
 )
 from app.core.security import (
     create_access_token,
+    decode_token_payload,
     generate_api_token,
     hash_api_token,
     hash_password,
@@ -40,8 +42,8 @@ from app.schemas import (
     VerifyEmailCodeRequest,
     VerifyEmailRequest,
 )
-from app.services import activity_log, conversions, email_verification
-from app.services.deps import disabled_account_error, get_current_user
+from app.services import activity_log, conversions, email_verification, ip_log, mail_budget
+from app.services.deps import REFRESHED_TOKEN_HEADER, disabled_account_error, get_current_user
 from app.services.email_domains import canonical_email_taken, is_disposable_email, suggest_domain_fix
 from app.services.password_reset import (
     consume_token,
@@ -454,6 +456,24 @@ def login(
     return out
 
 
+@router.post("/logout")
+@limiter.limit(settings.RATE_LIMIT_PASSWORD)
+def logout(
+    request: Request,
+    response: Response,
+    authorization: str | None = Header(default=None),
+    _user: User = Depends(get_current_user),
+):
+    """退出当前这一台：作废本次登录的会话（含它续期出来的令牌），别的设备不受影响。
+    Sign out this device: revokes this login's session, renewed tokens included; others stay."""
+    token = (authorization or "").split(" ", 1)[1]
+    session_revocation.revoke(session_revocation.session_key(decode_token_payload(token) or {}, token))
+    # 鉴权那步可能刚好给过期过半的令牌续了一张，别带回去 / drop a renewal issued during auth
+    if REFRESHED_TOKEN_HEADER in response.headers:
+        del response.headers[REFRESHED_TOKEN_HEADER]
+    return {"ok": True}
+
+
 # ---------- 找回密码 / password reset ----------
 
 # 无论邮箱存不存在都返回这一句。措辞刻意说"如果这个邮箱已注册"——既不确认也不
@@ -618,6 +638,19 @@ def reset_password(request: Request, req: ResetPasswordRequest, db: Session = De
             detail="链接无效或已过期，请重新申请 / This link is invalid or has expired — please request a new one",
         )
 
+    # 邮箱还没验证过的账号，注册的人不一定是邮箱主人：别人能拿他的邮箱抢先注册，把推荐归属和手机号
+    # 都填成自己的（审计 2026-12-25，M4）。注册时用过的 IP 里没有这次的来源，就把这些清掉；同一个
+    # 来源（本人忘了密码）照旧保留。
+    # An account whose address was never verified may have been registered by someone else, who then
+    # chose its referral and phone. Unless this request comes from an IP the account has used, drop
+    # both; the genuine owner resetting from the same place keeps them.
+    if user.email_verified_at is None and not ip_log.seen(
+            db, user.id, request.client.host if request.client else None):
+        user.invite_code = None
+        user.agent_user_id = None
+        user.plan_note = None
+        user.phone = None
+        user.phone_required = True
     user.password_hash = hash_password(req.password)
     user.token_version = (user.token_version or 0) + 1
     # 桥接 API Token 一起换掉（同 /ea/token/reset）：找回密码的前提是「账号可能被人拿着」，
@@ -691,7 +724,7 @@ def resend_verification(
     """
     if user.email_verified_at is not None:
         return MessageOut(message="邮箱已验证 / Email already verified")
-    if email_verification.too_many_recent_sends(user.id):
+    if mail_budget.exhausted(mail_budget.VERIFY) or email_verification.too_many_recent_sends(user.id):
         raise HTTPException(
             status_code=429,
             detail="发送太频繁了，请稍后再试（也看看垃圾邮件箱） / Too many emails sent — try again later (and check your spam folder)",

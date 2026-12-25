@@ -38,8 +38,10 @@ import logging
 import math
 import time
 import uuid
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from html import escape
 from typing import Any
 
@@ -56,7 +58,23 @@ WS_FIRED = "CHART_ALERT_FIRED"
 WS_UPDATE = "CHART_ALERTS_UPDATE"
 LOG_KEEP = 300
 EMAIL_DAILY_CAP = 20
+# 每人每天最多发多少次警报通知（站内 + 推送）；超过只记触发，不再写通知、不再推。
+# Alert notifications per user per day (feed + push); past it a fire is recorded silently.
+NOTIFY_DAILY_CAP = 300
+# 站内通知里图表警报最多留多少条 / chart-alert rows kept in the in-app feed, per user
+FEED_KEEP = 200
 SAFETY_RELOAD_SECONDS = 600.0
+# 整表重读的节流：一分钟内头 RELOAD_BURST 次随到随读，再多就至少隔 RELOAD_MIN_GAP 秒。以前谁改一下
+# 警报所有 worker 就整表重读，反复改就能把数据库流量刷上去。晚读几秒不会误触发：触发时按 (id, seq,
+# status) 条件更新，改过 / 删掉的抢不到。
+# Whole-table reload throttle: the first RELOAD_BURST a minute are immediate, then at least
+# RELOAD_MIN_GAP apart. Any edit used to make every worker reload everything. A late reload can't
+# misfire: firing is a conditional update on (id, seq, status).
+RELOAD_BURST = 10
+RELOAD_MIN_GAP = 5.0
+# 每次收盘判定，单个用户最多占用多少秒计算；超了跳过他剩下的指标警报，别人的不受影响。
+# Compute budget per user per bar close; past it that user's remaining indicator alerts are skipped.
+EVAL_BUDGET_PER_USER = 2.0
 _VER_KEY = "chart_alerts:ver"
 _VER_TTL_LOCAL = 2.0
 BARS_CACHE_MAX = 1600
@@ -103,6 +121,8 @@ _loaded_at = float("-inf")
 _local_ver = 0
 _ver_cache: tuple[str, float] | None = None
 _reload_lock: asyncio.Lock | None = None
+_reloads: deque[float] = deque(maxlen=RELOAD_BURST)
+_eval_pool: ThreadPoolExecutor | None = None
 _prev: dict[tuple[str, int], tuple] = {}
 _inflight: set[str] = set()
 _tasks: set[asyncio.Task] = set()
@@ -118,6 +138,7 @@ def reset_for_tests() -> None:
     _inflight.clear()
     _bars.clear()
     _pvp.clear()
+    _reloads.clear()
     _loaded_ver, _loaded_at, _local_ver, _ver_cache, _reload_lock = None, float("-inf"), 0, None, None
 
 
@@ -202,11 +223,16 @@ async def ensure_loaded(force: bool = False) -> None:
     fresh = ver == _loaded_ver and time.monotonic() - _loaded_at < SAFETY_RELOAD_SECONDS
     if fresh and not force:
         return
+    if not force and _loaded_ver is not None and len(_reloads) == RELOAD_BURST:
+        now = time.monotonic()
+        if now - _reloads[0] < 60 and now - _reloads[-1] < RELOAD_MIN_GAP:
+            return
     if _reload_lock is None:
         _reload_lock = asyncio.Lock()
     async with _reload_lock:
         if not force and ver == _loaded_ver and time.monotonic() - _loaded_at < SAFETY_RELOAD_SECONDS:
             return
+        _reloads.append(time.monotonic())
         data = await run_in_threadpool(_reload_sync)
         _by_symbol = data
         _loaded_ver, _loaded_at = ver, time.monotonic()
@@ -307,7 +333,16 @@ async def on_quotes(changed: list[dict]) -> None:
             for r in list(recs):
                 if r.on_close or r.id in _inflight:
                     continue
-                if eval_tick(r, float(bid), now):
+                try:
+                    hit = eval_tick(r, float(bid), now)
+                except Exception:  # noqa: BLE001
+                    # 一条坏警报以前会让全站警报都停（异常冒到最外层）。摘掉它，下次重读前不再判。
+                    # One bad alert used to stop everyone's (the exception escaped the whole loop).
+                    # Drop it until the next reload.
+                    logger.exception("chart alert %s tick eval failed; dropped until reload", r.id)
+                    recs.remove(r)
+                    continue
+                if hit:
                     hits.append((r, float(bid), now))
         _spawn_fires(hits)
     except Exception:  # noqa: BLE001
@@ -479,7 +514,51 @@ async def _load_pvp(symbol: str, interval: str, bars: list[dict], recs: list[Rec
     return out
 
 
-def eval_close(r: Rec, bars: list[dict], ltf: dict[Any, Any] | None = None) -> bool:
+def _series(memo: dict | None, ind: dict, plot: str, bars: list[dict], ltf_bars) -> list:
+    """同一批里相同类型 + 相同参数 + 同一条线只算一次。/ One computation per (kind, inputs, plot) per batch."""
+    if memo is None:
+        return IND.series(ind["type"], ind["inputs"], plot, bars, ltf_bars)
+    key = (ind["type"], json.dumps(ind["inputs"], sort_keys=True), plot)
+    if key not in memo:
+        memo[key] = IND.series(ind["type"], ind["inputs"], plot, bars, ltf_bars)
+    return memo[key]
+
+
+def _eval_close_many(recs: list[Rec], bars: list[dict], ltf: dict[Any, Any], now: float) -> list[Rec]:
+    """这一批里触发的警报。在专用线程里跑：指标是纯 Python 循环，放在事件循环上会卡住所有人的报价和
+    下单（审计 2026-12-25，H6）。
+    The alerts that fire. Runs on a dedicated thread: indicators are pure-Python loops and used to run
+    on the event loop, stalling everyone's quotes and orders."""
+    memo: dict = {}
+    spent: dict[str, float] = {}
+    hits: list[Rec] = []
+    for r in recs:
+        if r.expires_at is not None and now > r.expires_at:
+            continue
+        used = spent.get(r.user_id, 0.0)
+        if used >= EVAL_BUDGET_PER_USER:
+            continue
+        t0 = time.perf_counter()
+        try:
+            if eval_close(r, bars, ltf, memo):
+                hits.append(r)
+        except Exception:  # noqa: BLE001 —— 一条坏警报不拖累别的 / one bad alert must not stop the rest
+            logger.exception("chart alert %s close eval failed", r.id)
+        used += time.perf_counter() - t0
+        spent[r.user_id] = used
+        if used >= EVAL_BUDGET_PER_USER:
+            logger.warning("chart alerts: user %s hit the compute budget on this close", r.user_id)
+    return hits
+
+
+async def _run_eval(*args) -> list[Rec]:
+    global _eval_pool
+    if _eval_pool is None:
+        _eval_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="chart-alerts")
+    return await asyncio.get_running_loop().run_in_executor(_eval_pool, _eval_close_many, *args)
+
+
+def eval_close(r: Rec, bars: list[dict], ltf: dict[Any, Any] | None = None, memo: dict | None = None) -> bool:
     """最新一根收盘时是否触发。ltf = 小周期代码 → K 线（要的指标才用；缺了按没有小周期算）。
     Whether the latest close fires. ltf = lower-timeframe code -> bars (for indicators that need them;
     missing means no lower-timeframe data)."""
@@ -497,7 +576,7 @@ def eval_close(r: Rec, bars: list[dict], ltf: dict[Any, Any] | None = None) -> b
         if code and ltf is not None and code not in ltf:
             return False
         ltf_bars = (ltf or {}).get(code, []) if code else None
-        a = IND.series(ind["type"], ind["inputs"], ind["plot"], bars, ltf_bars)
+        a = _series(memo, ind, ind["plot"], bars, ltf_bars)
     else:
         a = closes
     a0, a1 = a[-2], a[-1]
@@ -533,7 +612,7 @@ def eval_close(r: Rec, bars: list[dict], ltf: dict[Any, Any] | None = None) -> b
     if tk == "price":
         b = closes
     else:
-        b = IND.series(s["ind"]["type"], s["ind"]["inputs"], target["plot"], bars, ltf_bars)
+        b = _series(memo, s["ind"], target["plot"], bars, ltf_bars)
     if b[-1] is None:
         return False
     return C.check_line(r.cond, a0, b[-2], a1, b[-1])
@@ -572,27 +651,33 @@ async def on_bars_closed(symbol: str, interval: str, new_ts: list[int] | None) -
             return
         ltf: dict[Any, Any] = await _load_ltf(sym, interval, bars, _ltf_needs(recs, interval))
         ltf.update(await _load_pvp(sym, interval, bars, recs))
-        hits: list[tuple[Rec, float, float]] = []
-        for r in recs:
-            if r.expires_at is not None and now > r.expires_at:
-                continue
-            try:
-                hit = eval_close(r, bars, ltf)
-            except Exception:  # noqa: BLE001 —— 一条坏警报不拖累别的 / one bad alert must not stop the rest
-                logger.exception("chart alert %s close eval failed", r.id)
-                continue
-            if hit:
-                hits.append((r, float(bars[-1]["c"]), now))
-        _spawn_fires(hits)
+        # 传一份拷贝：缓存的那份在求值期间可能被下一次收盘追加。
+        # A copy: the cached list may be extended by the next close while this runs.
+        bars = list(bars)
+        hits = await _run_eval(recs, bars, ltf, now)
+        _spawn_fires([(r, float(bars[-1]["c"]), now) for r in hits])
     except Exception:  # noqa: BLE001
         logger.exception("chart alerts on_bars_closed failed")
 
 
 # ───────── 触发 / firing ─────────
 
+def _daily_count(name: str, user_id: str) -> int:
+    """今天第几次（UTC 日）。计数单独放在 shared_state：以前数触发记录的行数，用户清空记录就归零
+    （审计 2026-12-25，H7）。出错按 0 处理。
+    Today's running count (UTC day), kept in shared_state. It used to count log rows, which the user can
+    clear. Errors read as 0."""
+    try:
+        return shared_state.incr_with_ttl(f"chart_alerts:{name}:{user_id}:{int(time.time() // 86400)}", 90000)
+    except Exception:  # noqa: BLE001
+        logger.warning("chart alert daily counter failed", exc_info=True)
+        return 0
+
+
 def _fire_sync(r: Rec, price: float, now: float) -> dict | None:
     from app.core.database import SessionLocal
-    from app.models import ChartAlert, ChartAlertLog, User
+    from app.models import ChartAlert, ChartAlertLog, User, UserNotification
+    from app.services import mail_budget
     from app.services.notification_feed import KIND_CHART_ALERT, create_notification
 
     db = SessionLocal()
@@ -614,18 +699,22 @@ def _fire_sync(r: Rec, price: float, now: float) -> dict | None:
         if r.email:
             row = db.query(User.email, User.email_verified_at, User.disabled_at).filter(User.id == r.user_id).first()
             if row and row[0] and row[1] is not None and row[2] is None:
-                sent = (
-                    db.query(ChartAlertLog.id)
-                    .filter(ChartAlertLog.user_id == r.user_id, ChartAlertLog.emailed.is_(True),
-                            ChartAlertLog.fired_at >= fired - timedelta(days=1))
-                    .count()
-                )
-                if sent < EMAIL_DAILY_CAP:
+                if _daily_count("mail", r.user_id) <= EMAIL_DAILY_CAP and mail_budget.take(mail_budget.ALERT):
                     email_to = row[0]
+        muted = _daily_count("fired", r.user_id) > NOTIFY_DAILY_CAP
         db.add(ChartAlertLog(user_id=r.user_id, alert_id=r.id, symbol=r.symbol, price=price,
                              message=r.message[:200], emailed=email_to is not None, fired_at=fired))
-        create_notification(db, r.user_id, KIND_CHART_ALERT, text=r.message, link=f"/charts?symbol={r.symbol}", ref_id=r.id)
+        if not muted:
+            create_notification(db, r.user_id, KIND_CHART_ALERT, text=r.message, link=f"/charts?symbol={r.symbol}", ref_id=r.id)
         db.commit()
+        stale = (
+            db.query(UserNotification.id)
+            .filter(UserNotification.user_id == r.user_id, UserNotification.kind == KIND_CHART_ALERT)
+            .order_by(UserNotification.created_at.desc()).offset(FEED_KEEP).limit(200).all()
+        )
+        if stale:
+            db.query(UserNotification).filter(UserNotification.id.in_([o[0] for o in stale])).delete(synchronize_session=False)
+            db.commit()
         old = (
             db.query(ChartAlertLog.id).filter(ChartAlertLog.user_id == r.user_id)
             .order_by(ChartAlertLog.fired_at.desc()).offset(LOG_KEEP).limit(200).all()
@@ -633,7 +722,7 @@ def _fire_sync(r: Rec, price: float, now: float) -> dict | None:
         if old:
             db.query(ChartAlertLog).filter(ChartAlertLog.id.in_([o[0] for o in old])).delete(synchronize_session=False)
             db.commit()
-        return {"seq": r.seq + 1, "status": status, "email_to": email_to, "fired": fired}
+        return {"seq": r.seq + 1, "status": status, "email_to": email_to, "fired": fired, "muted": muted}
     except Exception:
         db.rollback()
         logger.exception("chart alert %s fire failed", r.id)
@@ -708,7 +797,7 @@ async def _notify(r: Rec, price: float, res: dict) -> None:
             await manager.push_to_client(r.user_id, msg)
         except Exception:  # noqa: BLE001
             logger.warning("chart alert WS push failed", exc_info=True)
-    if r.push:
+    if r.push and not res.get("muted"):
         title = f"{r.symbol} {p}"
         body = r.message or r.symbol
         url = f"/charts?symbol={r.symbol}"

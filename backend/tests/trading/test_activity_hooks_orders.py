@@ -31,7 +31,7 @@ from tests.fake_redis import FakeRedis
 UID = "u-hooks"
 LOGIN = "5001"
 OTHER_LOGIN = "6002"
-TICKET = 36109204
+TICKET = 10000001
 
 
 class MgetRedis(FakeRedis):

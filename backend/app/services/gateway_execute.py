@@ -21,7 +21,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models import MT5Account, Order
 from app.services import activity_log
-from app.services.gateway_binding import REASON_ACCOUNT_NOT_FOUND, is_revoked
+from app.services.gateway_binding import REASON_ACCOUNT_NOT_FOUND, is_revoked, recheck_before_trade
 from app.services.gateway_client import (
     TradeRsp,
     run_on_main_loop,
@@ -97,7 +97,16 @@ PLACED_UNCONFIRMED = "MT_RET_REQUEST_PLACED_UNCONFIRMED"
 # are opposite, and only a rejection may invite a retry. "Never connected" is not
 # among them: gateway_client reports it separately as connect_failed (see
 # _NOT_SENT_ERRORS), where nothing can have executed.
-_UNKNOWN_OUTCOME_ERRORS = frozenset({"timeout", "request_failed"})
+# internal_error（网关自己抛异常，HTTP 500）也算：异常可能发生在单子已经送出之后。以前它落进
+# 「已拒绝」，用户照着提示重下就是两张单（审计 2026-12-25）。用同一编号再问，网关回 retcode=exception。
+# internal_error (the gateway itself threw, HTTP 500) counts too: it may have thrown after sending.
+# It used to read as "rejected", inviting a duplicate. Re-asking yields retcode "exception".
+_UNKNOWN_OUTCOME_ERRORS = frozenset({"timeout", "request_failed", "internal_error"})
+GATEWAY_EXCEPTION = "exception"
+EXECUTION_ERROR_MESSAGE = (
+    "执行时出了内部错误，这笔指令可能已经执行，请先核对持仓再重下 / "
+    "an internal error occurred; the order may have executed, check your positions before retrying"
+)
 
 # 请求根本没发出去（建连失败 / 建连超时 / 本地连接池排不到连接，见 gateway_client._post）。
 # 网关一个字节都没收到，所以既不需要"用同一 clientOrderId 再问一次"，也不该提示
@@ -281,11 +290,17 @@ def apply_trade_result(order: Order, rsp: TradeRsp) -> None:
             order.mt5_position = rsp.position
         order.filled_price = rsp.price or None
         # 成交了但补设 SL/TP 失败时，网关把原因放在 message 里——必须留下，否则
-        # 仓位裸奔却毫无记录（2026-10-01 100405）。其它成功回执的 message 是券商的
+        # 仓位裸奔却毫无记录（2026-10-01 100006）。其它成功回执的 message 是券商的
         # ResultComment 噪音，照旧清空。
         # Keep the gateway's "filled but SL/TP failed" note; other success comments
         # are broker noise and stay cleared.
         order.message = rsp.message if "SL/TP 设置失败" in (rsp.message or "") else ""
+    elif rsp.retcode == GATEWAY_EXCEPTION or rsp.error == "internal_error":
+        # 网关发单途中抛了异常，成没成不知道；异常原文只进日志。
+        # The gateway threw mid-order: outcome unknown. The raw text is only logged.
+        logger.error("gateway exception on %s %s: %s", order.action, order.client_order_id, rsp.message)
+        order.status = "FAILED"
+        order.message = EXECUTION_ERROR_MESSAGE
     elif rsp.retcode == PLACED_UNCONFIRMED:
         # 网关判定「服务器收下了但没成交」。这既不是成交也不是拒绝：订单确实建立了，
         # 可能还挂在券商队列里，而且会挡住对同一仓位的后续平仓。落 FAILED 而不是
@@ -793,7 +808,9 @@ def _try_gateway_execute(
     # gateway call. Recorded as REJECTED rather than raised: callers already
     # branch on order status, and raising would disrupt sibling commands in the
     # same auto-manage batch.
-    if is_revoked(account):
+    # 刚改过 MT5 密码的也在这里拦下：太久没比对过就先问网关一次（见 recheck_before_trade）。
+    # A just-changed MT5 password is caught here too (see recheck_before_trade).
+    if is_revoked(account) or not recheck_before_trade(db, account):
         _reject_before_send(
             db, order,
             "账号已失效（券商那边找不到这个账号），请重新绑定 / "
@@ -1156,7 +1173,7 @@ def _try_gateway_execute(
         try:
             db.rollback()
             order.status = "FAILED"
-            order.message = f"Gateway 执行异常: {e}"
+            order.message = EXECUTION_ERROR_MESSAGE
             db.commit()
             db.refresh(order)
         except Exception as inner:
@@ -1169,5 +1186,5 @@ def _try_gateway_execute(
             # stale 判定兜底。/ Return FAILED from the in-memory object so the caller
             # still pushes a frame; the row is left to the stale sweep.
             order.status = "FAILED"
-            order.message = f"Gateway 执行异常: {e}"
+            order.message = EXECUTION_ERROR_MESSAGE
         return order_update_payload(order)

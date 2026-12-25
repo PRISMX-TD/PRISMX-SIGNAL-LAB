@@ -282,7 +282,7 @@ def test_market_status_holds_no_connection_and_stays_off_loop(pooled, monkeypatc
 
     monkeypatch.setattr(orders, "_gateway_login_for_status", lookup)
     monkeypatch.setattr(orders.market_hours, "market_status_async", status)
-    assert asyncio.run(orders.order_market_status("xauusd", user=u, db=pooled.db))["open"] is True
+    assert asyncio.run(orders.order_market_status.__wrapped__(None, "xauusd", user=u, db=pooled.db))["open"] is True
     assert threads and threads[0] is not threading.main_thread()
 
 

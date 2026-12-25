@@ -5,7 +5,9 @@ from datetime import datetime, timedelta, timezone
 from ..periods import period_bounds
 from app.models import MT5Account, PeriodBaseline
 from app.services import shared_state
+from app.services.gateway_binding import is_removed, prefer_gateway
 from .baselines import RECONCILE_TOLERANCE, WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC, _aware, log
+from .broker_ops import load_balance_ops
 from .flows import _append_flow, _dump_flow_items, _flow_items, _realized_legs_bulk
 
 
@@ -38,6 +40,15 @@ RECONCILE_MARK_TTL_SECONDS = 45 * 24 * 3600     # 覆盖一个自然月 + 重算
 # Fallback when no mark exists: an hour, far wider than the 5-minute cadence so a
 # restart gap is covered; stamping earlier can only dilute, never inflate.
 DEPOSIT_FALLBACK_LOOKBACK = timedelta(hours=1)
+
+
+# 周期 / 比赛结束后还继续对账多久（审计 2026-12-25，H4）。以前一到结束时刻就停，最后一次对账到
+# 结束之间的入金永远不入账：结束前几分钟入 5 万、下大单、赚 5000，收益率仍按 500 本金算。
+# 结束后这段时间里只补记「发生在结束之前」的入金（按上一次对账时刻记账），结束后的出入金不记。
+# How long reconciling continues past the end. It used to stop at the end, so a deposit made
+# between the last check and the end was never booked. Only flows stamped before the end are
+# recorded in this window; money moved afterwards is ignored.
+RECONCILE_GRACE = timedelta(minutes=30)
 
 
 def _reconcile_mark_key(period_key: str) -> str:
@@ -256,6 +267,33 @@ def _flow_meta(legs, at: datetime, window_start: datetime, amount: float) -> dic
     return {"at": _aware(at).isoformat(), "r": _realized_upto(legs, at), "e": explained}
 
 
+def _masked_deposit(row, ops, booked: float, end: datetime) -> tuple[datetime, float] | None:
+    """券商记录里有、但余额差看不出来的入金：两次对账之间入金又出金，差额是 0。
+    ops 是这一轮新看到的券商出入金 [(时刻, 金额)]；booked 是这一轮刚按余额差记下的入金。
+    返回 (最早一笔入金的时刻, 没被记到的金额)，没有则 None。
+    Deposits the broker recorded but the balance delta can't show: money in and back out between two
+    checks nets to zero. Returns (time of the first such deposit, amount not booked) or None."""
+    lower = _aware(row.taken_at) if row.taken_at is not None else None
+    ins = [(at, a) for at, a in ops if a > 0 and at < end and (lower is None or at >= lower)]
+    if not ins:
+        return None
+    first = min(at for at, _a in ins)
+    # 余额可能比成交记录先到：入金已在前一轮按余额差记过的，不重复记。
+    # The balance can arrive before the deal: don't count a deposit an earlier round booked.
+    earlier = 0.0
+    for _t, a, meta in _flow_items(row):
+        if a <= 0 or not meta or not meta.get("at"):
+            continue
+        try:
+            if _aware(datetime.fromisoformat(meta["at"])) >= first:
+                earlier += a
+        except (TypeError, ValueError):
+            continue
+    missing = sum(a for _at, a in ins) - booked - earlier
+    floor = max(WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC * (row.baseline + (row.adjust or 0.0)))
+    return (first, missing) if missing >= floor else None
+
+
 def reconcile_deposits(db, period_key: str, now: datetime = None,
                         bounds: tuple[datetime, datetime] | None = None) -> int:
     """对每条基线，若账号行仍在且 balance 非 NULL：
@@ -269,10 +307,9 @@ def reconcile_deposits(db, period_key: str, now: datetime = None,
     原地冲掉，而不是再记一笔等额入金——中间不留本金不对的窗口。
     流水带时间，计分时按每笔仓位开/平仓时刻各取本金（见 capital_at）。
 
-    只对当前进行中的周期调用（结束周期不对账）：周期结束后账户仍在正常交易，
-    期后的盈亏会被 _realized_legs_bulk 当成「realized」减掉，从而把期后的正常
-    交易误判成入金、永久污染一个已封存周期的分母——即使在 48h 重算窗内也不
-    对账，重算窗只重算榜单快照，不重开基线/对账。
+    结束后只在 RECONCILE_GRACE 内继续对账，补上最后一次对账到结束之间的入金：已实现盈亏
+    算到「现在」（账户还在正常交易），记账时刻不早于结束的流水一律不记，所以期后的交易和
+    出入金进不了这个周期。过了这段时间就冻结，48h 重算窗只重算榜单快照。
 
     `now` 可注入（默认取系统当前 UTC 时间），供调用方传入统一的时钟基准——
     Task 5 的 `snapshot_boards(db, now)` 会把它接的 now 原样透传到这里，保证
@@ -286,16 +323,21 @@ def reconcile_deposits(db, period_key: str, now: datetime = None,
     """
     _start, end = bounds if bounds is not None else period_bounds(period_key)
     now = now if now is not None else datetime.now(timezone.utc)
-    if now >= end:
-        return 0    # 已结束周期：期后交易会污染对账，冻结不动（重算窗内也不对账）
+    closing = now >= end
+    if now >= end + RECONCILE_GRACE:
+        return 0    # 已结束周期：冻结不动（重算窗内也不对账）
     # 非有限的余额（NaN / Infinity）当作读不到，冻结不动，免得 NaN 写进 adjust / 流水。
     # A non-finite balance counts as unreadable (frozen), keeping NaN out of adjust / flows.
     # 只取三列：整行（含 id / user_id 两个 UUID 文本）在这里一列都用不上，每分钟一趟
     # 全表读整行是白白的 Egress。/ Three columns only — the full rows were pure egress.
-    acct_map = {(a.user_id, a.login): a.balance
-                for a in db.query(MT5Account.user_id, MT5Account.login, MT5Account.balance)
-                .filter(MT5Account.balance.isnot(None))
-                if math.isfinite(a.balance)}
+    # 同号有直连行就只认直连行（prefer_gateway）：桥接行的余额是用户自报的，拿它对账能把
+    # 入金藏起来。已删除的行余额是旧值，不参与。
+    # A login with a gateway row uses only that row: a bridge row's self-reported balance could
+    # hide a deposit. Removed rows hold a stale balance and are left out.
+    acct_map = {k: a.balance for k, a in prefer_gateway(
+                    db.query(MT5Account.user_id, MT5Account.login, MT5Account.balance,
+                             MT5Account.source, MT5Account.revoked_reason)).items()
+                if not is_removed(a) and a.balance is not None and math.isfinite(a.balance)}
     prev_check = _last_reconciled_at(period_key)
     # 比赛的资金进出只靠标黄把关，拖久了才冲回的流水留作证据（见 _reverse_flows）。
     # Competitions rely on the cash-flow flag, so late reversals are kept as evidence.
@@ -305,7 +347,10 @@ def reconcile_deposits(db, period_key: str, now: datetime = None,
     pending = _load_pending_meta(period_key)
     all_rows = db.query(PeriodBaseline).filter(PeriodBaseline.period_key == period_key).all()
     baseline_rows = [r for r in all_rows if acct_map.get((r.user_id, r.mt5_login)) is not None]
-    legs_by_acct = _realized_legs_bulk(db, baseline_rows, end)   # 一次查询，不再每条基线一次
+    # 一次查询，不再每条基线一次。结束后算到现在：余额也是现在的。
+    # One query. Past the end, realized runs up to now, matching the current balance.
+    legs_by_acct = _realized_legs_bulk(db, baseline_rows, None if closing else end)
+    ops_by_acct = load_balance_ops(prev_check or now - DEPOSIT_FALLBACK_LOOKBACK, now)
     for row in baseline_rows:
         folded = _fold_pending_meta(row, pending.pop(_row_tag(row), None)) or folded
         balance = acct_map[(row.user_id, row.mt5_login)]      # 解绑/无余额的基线已滤掉：冻结不动
@@ -321,15 +366,26 @@ def reconcile_deposits(db, period_key: str, now: datetime = None,
                 changed = True
         denom = row.baseline + row.adjust
         window_start = _deposit_at(row, prev_check, now)
-        if delta > RECONCILE_TOLERANCE:
+        booked = 0.0
+        if delta > RECONCILE_TOLERANCE and window_start < end:
+            booked = delta
             row.adjust += delta                          # 入金：记在上一次对账时刻（见上方说明）
             _append_flow(row, window_start, delta)
             pending.setdefault(_row_tag(row), {})[_flow_tag(window_start, delta)] =                 _flow_meta(legs, now, window_start, delta)
             changed = True
-        elif delta < 0 and -delta >= max(WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC * denom):
+        elif not closing and delta < 0 and -delta >= max(WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC * denom):
             row.adjust += delta                          # 出金：此后仓位的本金减少
             _append_flow(row, now, delta)
             pending.setdefault(_row_tag(row), {})[_flow_tag(now, delta)] =                 _flow_meta(legs, now, window_start, delta)
+            changed = True
+        masked = _masked_deposit(row, ops_by_acct.get((row.user_id, row.mt5_login), ()), booked, end)
+        if masked is not None:
+            # 一进一出成对记：期间的单按入金后的本金算，净额不变，比赛据此标黄。
+            # Booked as an in / out pair: positions in between use the larger capital, the net
+            # stays put, and competitions flag it.
+            at, amount = masked
+            _append_flow(row, at, amount)
+            _append_flow(row, now, -amount)
             changed = True
         adjusted += changed
     if adjusted or folded:

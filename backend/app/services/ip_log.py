@@ -70,6 +70,13 @@ def _upsert(db: Session, user_id: str, ip: str, geo: ip_geo.Geo | None, seen_at:
     db.execute(stmt.on_conflict_do_update(index_elements=["user_id", "ip"], set_=update))
 
 
+def seen(db: Session, user_id: str, raw_ip: str | None) -> bool:
+    """这个账号从这个 IP 来过没有。查不到按没来过。/ Whether the account was ever seen from this IP."""
+    ip = ip_geo.normalize_ip(raw_ip)
+    return ip is not None and db.query(UserIp.id).filter(
+        UserIp.user_id == user_id, UserIp.ip == ip).first() is not None
+
+
 def record(db: Session, user: User, raw_ip: str | None, now: datetime) -> None:
     """记录一次 IP；从不抛异常。调用方负责 commit。
     Log one sighting; never raises. The caller commits."""

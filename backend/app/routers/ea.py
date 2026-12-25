@@ -23,9 +23,11 @@ feed for the whole platform — PRISMX_MarketFeed.mq5 pushes candles and quotes 
 /api/webhook/trend. Stop it and charts, strategy evaluation and signal
 resolution all lose their input at once.
 """
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import generate_api_token, hash_api_token
@@ -87,6 +89,15 @@ def reset_token(
     # matching entry from the bridge auth cache, or the old token would still pass
     # auth for up to the cache TTL (~10s). Reset exists to kill a possibly-leaked
     # token, so that window must be zero.
+    # 桥接停开期间只给用过桥接的人发令牌（网页入口早已隐藏，这里挡直接调接口的）。
+    # While bridge sign-up is closed, only users with bridge history get a token.
+    if not settings.BRIDGE_SIGNUP_OPEN and (
+        db.query(MT5Account.id)
+        .filter(MT5Account.user_id == user.id,
+                or_(MT5Account.source.is_(None), MT5Account.source != "gateway"))
+        .first()
+    ) is None:
+        raise HTTPException(status_code=403, detail="桥接暂未开放 / Bridge connections are not open yet")
     old_hash = user.api_token
     raw = generate_api_token()
     user.api_token = hash_api_token(raw)

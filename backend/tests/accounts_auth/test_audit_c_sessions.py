@@ -12,6 +12,7 @@ their session; the first WS frame is length-capped before parsing.
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException, WebSocketDisconnect
@@ -140,7 +141,7 @@ def test_reset_password_invalidates_only_after_the_commit(auth_db, monkeypatch):
     monkeypatch.setattr(auth_router, "login_source", lambda request: "src")
 
     req = auth_router.ResetPasswordRequest(token=raw, password="brand-new-password")
-    auth_router.reset_password.__wrapped__(request=None, req=req, db=auth_db)
+    auth_router.reset_password.__wrapped__(request=SimpleNamespace(client=SimpleNamespace(host="203.0.113.7"), headers={}), req=req, db=auth_db)
 
     event.remove(engine, "commit", _on_commit)
     assert calls, "重置密码没有触发鉴权缓存失效"
@@ -375,17 +376,18 @@ def test_open_socket_is_closed_after_revocation(ws_env, auth_db, case):
 
 def test_open_socket_is_closed_once_the_jwt_expires(ws_env, auth_db):
     user = _mk_user(auth_db)
-    # 1 秒后到期（JWT exp 精度是秒）
+    # 3 秒后到期：exp 精度是秒，给 1 秒的话机器一忙，还没连上就过期了
+    # 3s: exp has one-second precision, and with 1s a busy machine let it expire before connecting
     import jwt
 
     from app.core.config import settings
 
     token = jwt.encode(
-        {"sub": user.id, "tv": 0, "exp": datetime.now(timezone.utc) + timedelta(seconds=1)},
+        {"sub": user.id, "tv": 0, "exp": datetime.now(timezone.utc) + timedelta(seconds=3)},
         settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM,
     )
     ws = _OpenWS(token)
-    closed = asyncio.run(_drive(ws, lambda: None, wait=3.0))
+    closed = asyncio.run(_drive(ws, lambda: None, wait=5.0))
     assert closed, "JWT 到期后连接没有被关闭"
 
 
@@ -454,6 +456,7 @@ def test_oversized_binary_first_frame_is_rejected():
 
 def test_normal_auth_frame_is_well_under_the_cap(auth_db):
     user = _mk_user(auth_db)
-    frame = json.dumps({"type": "AUTH", "token": _tok(user)})
+    token = _tok(user)
+    frame = json.dumps({"type": "AUTH", "token": token})
     assert len(frame) < ws_mod.MAX_AUTH_FRAME_CHARS // 4
-    assert ws_mod._parse_auth_frame({"type": "websocket.receive", "text": frame}) == _tok(user)
+    assert ws_mod._parse_auth_frame({"type": "websocket.receive", "text": frame}) == token

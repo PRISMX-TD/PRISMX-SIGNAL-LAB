@@ -121,10 +121,10 @@ def _lock_user(db: Session, user_id: str) -> None:
 
 
 def _other_rows_bytes(db: Session, user_id: str, symbol: str) -> int:
-    """该用户除这个品种外所有画线的字节数。Postgres 用 pg_column_size（存储大小，不用解 TOAST），
-    SQLite 用 length。/ Bytes of the user's drawings on other symbols: pg_column_size on Postgres
-    (stored size, no detoasting), length on SQLite."""
-    size = func.pg_column_size if db.get_bind().dialect.name == "postgresql" else func.length
+    """该用户除这个品种外所有画线的原始字节数。以前 Postgres 用 pg_column_size，那是压缩后的大小，
+    重复内容能多存好几倍。/ Raw bytes of the user's drawings on other symbols. pg_column_size, used
+    before, is the compressed size, so repetitive data could exceed the cap several times over."""
+    size = func.octet_length if db.get_bind().dialect.name == "postgresql" else func.length
     total = (
         db.query(func.coalesce(func.sum(size(ChartDrawing.data)), 0))
         .filter(ChartDrawing.user_id == user_id, ChartDrawing.symbol != symbol)

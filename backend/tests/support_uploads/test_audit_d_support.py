@@ -24,8 +24,8 @@ from app.services.settings_store import invalidate_settings_cache, invalidate_su
 # Reuse the support-desk fixtures (in-memory db, TestClient, four roles, muted pushes).
 from tests.support_uploads.test_support_desk import _assign, _auth, _now, _quiet, _user, client, db, people  # noqa: F401
 
-MASKED = "re***@gmail.com"
-FULL = "rexlee@gmail.com"
+MASKED = "so***@example.com"
+FULL = "someone@example.com"
 
 
 # ─────────────────────────────────────────────────────────────────────────────

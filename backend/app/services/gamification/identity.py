@@ -5,7 +5,16 @@ import unicodedata
 RESERVED_WORDS = (
     "prismx", "signallab", "makecapital", "官方", "客服", "运营", "管理员", "admin",
     "administrator", "staff", "support", "official", "系统",
+    "運營", "管理員", "系統", "官网", "官網", "客服中心",
 )
+# 长得像的字母归成同一个：西里尔 / 希腊字母、当字母用的数字和符号；i、l、1、| 看起来一样，都归成 l。
+# Look-alikes folded together: Cyrillic / Greek letters, digits and symbols used as letters; i, l, 1
+# and | read the same and all become l.
+_LOOKALIKE = str.maketrans({
+    **dict(zip("авекмнорстухіїѕјԁոӏгпьё", "abekmhopctyxiisjdnlrnbe")),
+    **dict(zip("αβεηικνορτυχμσω", "abenikvoptuxmow")),
+    **dict(zip("013457@$!|ıøđł", "oleastaslliodl")),
+})
 
 # 昵称里不许出现的「引流」形态（§1.17）：网址、@账号、6 位以上连续数字（QQ/手机号/MT5 号）。
 # 都在 nickname_key 归一之后匹配，所以全角、大小写、插空格都绕不过去。
@@ -116,8 +125,24 @@ def nickname_key(nick: str) -> str:
     return "".join(strip_invisible(unicodedata.normalize("NFKC", strip_invisible(nick))).lower().split())
 
 
+def _skeleton(key: str) -> str:
+    """只剩「看起来是什么字」：去重音、形近字归一、去标点。只用来比保留词，不存库。
+    What the text looks like: accents dropped, look-alikes folded, punctuation removed. Only for the
+    reserved-word check, never stored."""
+    s = "".join(c for c in unicodedata.normalize("NFKD", key) if not unicodedata.combining(c))
+    s = "".join(c for c in s.lower().translate(_LOOKALIKE) if c.isalnum())
+    return s.replace("i", "l").replace("rn", "m").replace("vv", "w")
+
+
+_RESERVED_SKELETONS = tuple(_skeleton(w) for w in RESERVED_WORDS)
+
+
 def nickname_reserved(nick: str) -> bool:
-    return any(w in nickname_key(nick) for w in RESERVED_WORDS)
+    key = nickname_key(nick)
+    if any(w in key for w in RESERVED_WORDS):
+        return True
+    look = _skeleton(key)
+    return any(w in look for w in _RESERVED_SKELETONS)
 
 
 def nickname_forbidden(nick: str) -> bool:

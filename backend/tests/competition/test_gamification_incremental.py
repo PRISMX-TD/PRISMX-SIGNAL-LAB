@@ -242,7 +242,7 @@ def test_watermarks_survive_restart_via_shared_state(monkeypatch, loop_db):
     # 判定逻辑版本变了：旧水位作废，首趟全量
     monkeypatch.setattr(loop_module, "_last_pass_started_at", None)
     monkeypatch.setattr(loop_module, "_last_full_pass_day", None)
-    monkeypatch.setattr(loop_module, "PASS_LOGIC_REV", "2")
+    monkeypatch.setattr(loop_module, "PASS_LOGIC_REV", "next")
     assert loop_module.run_gamification_pass()["full"] is True
 
 

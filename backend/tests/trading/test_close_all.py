@@ -167,8 +167,8 @@ def test_replaying_the_same_client_id_queues_nothing(db_session):
 
 def test_batch_id_round_trip():
     batch = close_all.batch_id("co_m9x_ab12")
-    for child in (close_all.child_order_id(batch, 36109204),
-                  close_all.child_order_id(batch, 36109204, BRIDGE_LOGIN)):
+    for child in (close_all.child_order_id(batch, 10000001),
+                  close_all.child_order_id(batch, 10000001, BRIDGE_LOGIN)):
         assert close_all.is_close_all(child)
         assert close_all.batch_of(child) == batch
     # 带账号的子指令 id 仍在网关幂等查询的 128 字符上限内（client_order_id 列本身不限长）

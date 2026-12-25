@@ -1,6 +1,5 @@
 """结算和收盘持仓留底 / settlement and end-position capture"""
 import json
-import math
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
@@ -9,6 +8,7 @@ from ..badge_judges import campaigner_tier, finished_competition_count
 from ..badges import award_badge
 from ..boards import _aware
 from app.models import Competition, CompetitionParticipant, MT5Account
+from ..end_snapshot import read_open_pnl
 from .rules import log
 from .flags import SETTLE_FLAG_TOP_N, top_entry_flags
 from .refresh import _snapshot_one_comp
@@ -209,17 +209,28 @@ def _end_capture_todo() -> list[tuple]:
     from app.core.database import SessionLocal
     db = SessionLocal()
     try:
-        rows = (db.query(CompetitionParticipant, MT5Account.source, MT5Account.revoked_at,
-                         MT5Account.balance, MT5Account.equity)
+        rows = (db.query(CompetitionParticipant)
                   .join(Competition, Competition.id == CompetitionParticipant.competition_id)
-                  .outerjoin(MT5Account, (MT5Account.user_id == CompetitionParticipant.user_id)
-                             & (MT5Account.login == CompetitionParticipant.mt5_login))
                   .filter(Competition.status == "ended",
                           CompetitionParticipant.disqualified.is_(False),
                           CompetitionParticipant.end_positions.is_(None)).all())
-        return [(p.id, p.user_id, p.mt5_login, source,
-                 source is not None and revoked_at is None, balance, equity)
-                for p, source, revoked_at, balance, equity in rows]
+        if not rows:
+            return []
+        # 每个条目只认一行账户：有直连行就用直连行（以前直接连表，同号的桥接行会让一个条目出现
+        # 两次，谁后写谁算数，能把结束时的亏损单盖掉）。
+        # One account row per entry, the gateway row when there is one. The plain join used to
+        # yield the entry twice for a login with a twin bridge row, whichever came last winning.
+        from app.services.gateway_binding import prefer_gateway
+        accts = prefer_gateway(db.query(MT5Account).filter(
+            MT5Account.user_id.in_({p.user_id for p in rows}),
+            MT5Account.login.in_({p.mt5_login for p in rows})))
+        out = []
+        for p in rows:
+            a = accts.get((p.user_id, p.mt5_login))
+            out.append((p.id, p.user_id, p.mt5_login, a.source if a else None,
+                        a is not None and a.revoked_at is None,
+                        a.balance if a else None, a.equity if a else None))
+        return out
     finally:
         db.close()
 
@@ -235,81 +246,6 @@ def _save_end_captures(snaps: dict[str, str]) -> None:
         db.commit()
     finally:
         db.close()
-
-
-def _row_pnl(rows, login, losses_only: bool) -> dict[str, float]:
-    """缓存持仓行 -> {仓位号: 浮动盈亏}，只收本 login、结构正常、盈亏是有限数的行。
-
-    缓存行来自 POST /api/bridge/positions，元素类型、字段类型全由客户端决定：以前这里
-    直接 r.get() / float()，一行 1 或 profit 为 "x" 就抛异常，整轮所有参赛者的快照都
-    存不下；"nan" 则变成 NaN 分数（2026-10-26 审计）。坏行一律跳过。
-    losses_only：不可核验的来源（桥接，用户自己电脑上报）只记浮亏、浮盈按 0——
-    结束时拖着不平的亏损单照样计入，伪造的浮盈加不了分。
-    Cached rows -> {ticket: floating P/L}, keeping only well-formed rows for this login
-    with a finite numeric profit; bad rows are skipped instead of failing the whole
-    capture. losses_only caps unverifiable (bridge-reported) values at 0."""
-    out: dict[str, float] = {}
-    for r in rows or []:
-        if not isinstance(r, dict) or str(r.get("login")) != str(login):
-            continue
-        ticket, profit = r.get("ticket"), r.get("profit")
-        if isinstance(ticket, bool) or not isinstance(ticket, (int, str)) or not str(ticket).strip():
-            continue
-        if profit is None:
-            profit = 0.0
-        if isinstance(profit, bool) or not isinstance(profit, (int, float)):
-            continue
-        profit = float(profit)
-        if not math.isfinite(profit):
-            continue
-        out[str(ticket).strip()] = min(profit, 0.0) if losses_only else profit
-    return out
-
-
-def _gateway_pnl(rows) -> dict[str, float]:
-    """网关 /positions 的行 -> {仓位号: 浮动盈亏}；读不懂或非有限的行跳过。
-    Gateway rows -> {ticket: floating P/L}, skipping unreadable / non-finite ones."""
-    out: dict[str, float] = {}
-    for r in rows or []:
-        try:
-            ticket = int(r.ticket)
-            profit = float(r.profit or 0.0)
-        except (AttributeError, TypeError, ValueError):
-            continue
-        if math.isfinite(profit):
-            out[str(ticket)] = profit
-    return out
-
-
-async def _cached_pnl(uid, login) -> dict[str, float]:
-    """该用户最近推上来的持仓缓存 -> 本 login 的 {仓位号: 浮动盈亏}，按来源区分可信度：
-    网关那一路（服务端直接从券商读到的）照收；桥接那一路是用户自己的程序上报的，可以
-    随便写，只记浮亏（见 _row_pnl）。同一仓位两路都有时以网关为准。
-    以前读的是两路拼在一起、不带来源的合并列表，伪造一行 profit 就能把结束时还开着的
-    平台单估成任意浮盈（2026-10-26 审计）。
-    The user's cached positions for this login, trusted by source: the gateway slice
-    (read server-side from the broker) as-is, the bridge slice (posted by the user's
-    own client) losses-only; the gateway wins on overlap. This used to read the merged,
-    source-less list, so one forged row could value an open platform position at any profit."""
-    from starlette.concurrency import run_in_threadpool
-    from app.services.connection_manager import manager
-    # 合并列表不带来源，整体按不可核验处理（只记浮亏）；再单独取网关那一路，按原值覆盖。
-    # The merged list carries no source, so all of it is losses-only; the gateway slice,
-    # read separately, then overrides with its real values.
-    try:
-        merged = await manager.get_positions_shared_async(uid)
-    except Exception:  # noqa: BLE001 — 缓存读不到就走账户级兜底 / fall through
-        merged = []
-    pnl = _row_pnl(merged if isinstance(merged, list) else [], login, losses_only=True)
-    try:
-        by_source = await run_in_threadpool(manager._shared_by_source, "positions", uid)
-    except Exception:  # noqa: BLE001 — 来源分不清就全按不可核验处理 / unknown provenance
-        log.warning("end capture: per-source position cache unreadable for %s", uid, exc_info=True)
-        by_source = None
-    gw_rows = by_source.get("gateway") if isinstance(by_source, dict) else None
-    if isinstance(gw_rows, list):
-        pnl.update(_row_pnl(gw_rows, login, losses_only=False))
-    return pnl
 
 
 async def capture_end_positions(now: datetime | None = None) -> int:
@@ -336,56 +272,14 @@ async def capture_end_positions(now: datetime | None = None) -> int:
     todo = await run_in_threadpool(_end_capture_todo)
     if not todo:
         return 0
-    from app.services import gateway_client as gw
     at = (now or datetime.now(timezone.utc)).isoformat()
     snaps: dict[str, str] = {}
-    extras: dict[str, dict] = {}
-
-    async def _last_known(uid, login, balance, equity) -> tuple[dict, dict]:
-        """读不到账户时的兜底：最后已知的持仓缓存；再没有就记账户级浮亏（见上）。
-        Fallback for an unreadable account: last known cached positions, else the
-        account-level floating loss."""
-        got = await _cached_pnl(uid, login)
-        extra = {"lastKnown": True}
-        if not got and isinstance(balance, (int, float)) and isinstance(equity, (int, float)):
-            floating = float(equity) - float(balance)
-            if math.isfinite(floating) and floating < 0:
-                extra["acctFloating"] = round(floating, 2)
-        return got, extra
 
     for pid, uid, login, source, readable, balance, equity in todo:
         try:
-            pnl = None
-            if not readable:
-                pnl, extras[pid] = await _last_known(uid, login, balance, equity)
-            elif source == "gateway":
-                try:
-                    rows, err = await gw.get_positions(int(login))
-                except Exception:
-                    rows, err = [], "exception"
-                if not err:
-                    pnl = _gateway_pnl(rows)
-                    if not pnl:
-                        # 空列表不一定是空仓：网关对「组未开放」的账号同样回 ok + 空列表（/account
-                        # 则回 404）。拿 /account 复核——读不到，或净值与余额对不上（还有浮动盈亏）
-                        # 的，按读不到处理，走最后已知数据，免得结束时的亏损单被当成「没有持仓」。
-                        # An empty list isn't proof of flat: the gateway answers ok + [] for a
-                        # login whose group isn't enabled (and 404 on /account). Cross-check
-                        # /account; unreadable or still carrying floating P/L → last known data.
-                        try:
-                            acc = await gw.get_account(int(login))
-                        except Exception:  # noqa: BLE001
-                            acc = None
-                        try:
-                            fl_now = (float(acc.equity) - float(acc.balance)) if acc is not None else None
-                        except (AttributeError, TypeError, ValueError):
-                            fl_now = None
-                        if fl_now is None or not math.isfinite(fl_now) or abs(fl_now) > 0.005:
-                            pnl, extras[pid] = await _last_known(uid, login, balance, equity)
-            else:
-                pnl = await _cached_pnl(uid, login)
+            pnl, extra = await read_open_pnl(uid, login, source, readable, balance, equity)
             if pnl is not None:
-                snaps[pid] = json.dumps({"at": at, "pnl": pnl, **extras.get(pid, {})},
+                snaps[pid] = json.dumps({"at": at, "pnl": pnl, **extra},
                                         allow_nan=False)
         except Exception:  # noqa: BLE001 — 只跳过这一条，下一轮重试 / skip this entry, retry next tick
             log.warning("end capture failed for participant %s (login %s)", pid, login, exc_info=True)

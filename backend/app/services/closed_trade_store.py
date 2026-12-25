@@ -290,8 +290,8 @@ def logins_needing_backfill(db: Session, user_id: str, logins: list[str] | set[s
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 桥接平仓腿的盈亏合理性核对（2026-10-10 产品决定：桥接用户留在公开榜单上，但服务端
-# 要拿自己的行情数据核一遍）。
+# 桥接平仓腿的盈亏合理性核对：服务端拿自己的行情数据核一遍。桥接账号默认不进周期榜和自动
+# 参赛（settings.BRIDGE_RANKED），但个人胜率、等级和勋章仍用这些记录。
 #
 # 桥接是用户自己电脑上的程序，上报的 profit 理论上可以随便填。归属核验（仓位号对得上
 # 本平台订单）只证明"这笔仓位是我们开的"，证明不了"它赚了这么多"。这里用 Candle 表里
@@ -351,6 +351,14 @@ PLAUSIBILITY_FEE_PER_LOT_USD = 50.0     # 每手手续费余量 / commission all
 PLAUSIBILITY_SWAP_PER_DAY = 0.002       # 每持仓日按名义价值 0.2% 给隔夜利息余量 / swap allowance
 # 无从核对时放行的盈利上限（美元，按账户币种倍数换算）/ gain allowed when nothing can be checked
 FALLBACK_ABS_MARGIN_USD = 100.0
+# 平仓手数的下限：MT5 常见最小手数。比它小的腿只在整张单本来就更小时才认（审计 2026-12-25：
+# 1e-9 手的「部分平仓」能无限拆，每条各享一份绝对余量）。
+# Smallest believable closing leg, the usual MT5 minimum. Smaller only when the order itself was.
+MIN_LEG_LOTS = 0.01
+# 平仓时刻允许比服务器「现在」晚 / 比开仓早多少：时钟误差的余量。
+# Clock slack: how far a close may sit past "now" / before the open.
+CLOSE_FUTURE_SLACK = timedelta(minutes=5)
+CLOSE_BEFORE_OPEN_SLACK = timedelta(minutes=10)
 
 # M1 只在短持仓上用（区间最贴近真实）；更长的、或 M1 已过保留期的用 H1 / 日线。
 # M1 only for short holds; longer ones (or M1 past retention) use H1 / daily bars.
@@ -459,6 +467,12 @@ def _epoch(dt: datetime | None) -> int | None:
     return int(dt.timestamp())
 
 
+def _utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
 def max_plausible_profit(
     db: Session,
     leg: dict,
@@ -507,10 +521,18 @@ def leg_profit_plausible(
     symbol_suffix: str | None = None,
     expected_symbol: str | None = None,
     expected_volume: float | None = None,
+    order_volume: float | None = None,
+    prior_profit: float = 0.0,
+    prior_closed_at: datetime | None = None,
 ) -> tuple[bool, str]:
     """桥接平仓腿的盈亏是否可信。返回 (是否可信, 依据)：'range'（行情区间）/ 'symbol'
     （品种和平台订单对不上）/ 'volume'（平仓手数超过平台开仓单手数）/ 'none'（无从核对：
     只放行亏损和很小的盈利）。
+    'time'：平仓时刻在未来或早于开仓——区间和隔夜利息余量都按持仓时长放大，时刻不卡住，上限
+    就由桥接自己定。'position'：整个仓位合计的盈利超过按整张单手数算出的上限；`order_volume` /
+    `prior_profit` / `prior_closed_at` 是整张单的手数、同仓位其他已核验腿的盈亏合计与最晚平仓时刻。
+    'time': closed in the future or before the open. 'position': the position's total verified gain
+    exceeds the bound for the whole order, so splitting a close can't multiply the fixed margins.
     `expected_symbol` / `expected_volume`：平台开仓单记的品种与手数（服务端事实）；给了就
     必须对得上 / 不能超过——行情上限按腿的手数放大，手数不卡住，上限就等于桥接自己定。
     Whether a bridge leg's P&L is plausible: (ok, basis) with basis 'range' (candle
@@ -530,23 +552,45 @@ def leg_profit_plausible(
             close_volume = abs(float(leg.get("closeVolume") or 0.0))
         except (TypeError, ValueError):
             return False, "volume"
+        min_lots = min(MIN_LEG_LOTS, order_volume) if order_volume else MIN_LEG_LOTS
+        if expected_volume < min_lots * (1 - 1e-6) or close_volume < min_lots * (1 - 1e-6):
+            return False, "volume"
         # 浮点手数（0.1 + 0.2）留一点余量。/ Small slack for float lot sums.
         if close_volume > float(expected_volume) * (1 + 1e-6) + 1e-9:
             return False, "volume"
-    try:
-        bound = max_plausible_profit(
-            db, leg, account_currency=account_currency, symbol_suffix=symbol_suffix
-        )
-    except Exception:  # noqa: BLE001 — 核对是附加闸门，查询出错不能把整批上报打成 500
-        logger.exception("平仓腿合理性核对失败，按无数据处理 / plausibility check failed")
-        bound = None
+    closed_at, opened_at = _utc(leg.get("closedAt")), _utc(leg.get("openTime"))
+    if closed_at is None or closed_at > datetime.now(timezone.utc) + CLOSE_FUTURE_SLACK:
+        return False, "time"
+    if opened_at is not None and closed_at < opened_at:
+        if closed_at < opened_at - CLOSE_BEFORE_OPEN_SLACK:
+            return False, "time"
+        leg = {**leg, "openTime": closed_at}
+
+    def _bound(of: dict) -> float | None:
+        try:
+            return max_plausible_profit(
+                db, of, account_currency=account_currency, symbol_suffix=symbol_suffix
+            )
+        except Exception:  # noqa: BLE001 — 核对是附加闸门，查询出错不能把整批上报打成 500
+            logger.exception("平仓腿合理性核对失败，按无数据处理 / plausibility check failed")
+            return None
+
+    bound = _bound(leg)
+    total = profit + (prior_profit if math.isfinite(prior_profit) else 0.0)
     if bound is not None:
-        return abs(profit) <= bound, "range"
+        if abs(profit) > bound:
+            return False, "range"
+        if order_volume and prior_profit:
+            last = max(closed_at, _utc(prior_closed_at) or closed_at)
+            whole = _bound({**leg, "closeVolume": order_volume, "closedAt": last})
+            if whole is not None and total > whole:
+                return False, "position"
+        return True, "range"
     # 无从核对：只拦盈利（伪造的方向），亏损照常放行。不再拿桥接自报的余额 / 净值当上限。
     # Nothing to check against: only gains are capped (the forging direction), and never
     # by the bridge's self-reported balance / equity.
     mult = _ACCOUNT_CCY_MULT.get((account_currency or "").strip().upper(), 1.0)
-    return profit <= FALLBACK_ABS_MARGIN_USD * mult, "none"
+    return max(profit, total) <= FALLBACK_ABS_MARGIN_USD * mult, "none"
 
 
 def reset_plausibility_cache_for_tests() -> None:

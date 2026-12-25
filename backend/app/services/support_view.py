@@ -7,7 +7,7 @@
   昵称/注册时间/地区/来源链接          ✓       ✓            ✓
   套餐/到期/试用/邮箱验证/比赛报名      ✓       ✓            ✓
   最后活跃/桥接网关在线                ✓       ✓            ✓
-  邮箱                               完整     完整          脱敏 re***@gmail.com
+  邮箱                               完整     完整          脱敏 so***@example.com
   电话                               完整     完整          脱敏 +86 138****5678（查看走 reveal 接口）
   MT5 账号                           完整     后 4 位       只给「已绑定 · 真实/模拟 · 券商」
   余额/净值                          ✓       区间          ✗
@@ -81,7 +81,7 @@ def format_phone(phone: str | None) -> str | None:
 
 
 def mask_email(email: str | None) -> str | None:
-    """'rexlee@gmail.com' → 're***@gmail.com'。/ Mask the local part of an email."""
+    """'someone@example.com' → 'so***@example.com'。/ Mask the local part of an email."""
     if not email or "@" not in email:
         return email and "***"
     local, _, domain = email.partition("@")

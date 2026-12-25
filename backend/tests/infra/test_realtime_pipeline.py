@@ -28,6 +28,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from app.core import rate_limit
 from app.core.config import settings
 from app.services import chart_store, connection_manager as cm, quotes_store, shared_state
 from app.services.connection_manager import ConnectionManager
@@ -696,7 +697,7 @@ def test_webhook_responds_before_the_fan_out_finishes(monkeypatch, tmp_path):
     Base.metadata.create_all(engine)
     monkeypatch.setattr(wh, "SessionLocal", sessionmaker(bind=engine, autocommit=False, autoflush=False))
     monkeypatch.setattr(wh.settings, "EA_TOKEN", "ea-token")
-    monkeypatch.setattr(wh.limiter, "enabled", False)
+    monkeypatch.setattr(rate_limit.limiter, "enabled", False)
 
     events = []
 

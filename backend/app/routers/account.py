@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import (
     clear_failed_logins,
+    hit_limit,
     is_login_locked,
     limiter,
     login_source,
@@ -574,16 +575,20 @@ def logout_all(
     """退出所有设备：token_version 自增一次，此前签发的所有 JWT（包括本次请求这个）立即作废。
 
     轻量鉴权缓存（auth:tv:<id>）不用手动清：deps.py 挂在 User 上的 ORM 事件在 commit 之后
-    自动失效它，与改密码同一条路。不回新 token——前端随后在本地登出。桥接 API Token 不动：
-    它是用户自己电脑上那台 Bridge 的凭据，要换去绑定页点「重置 Token」。
+    自动失效它，与改密码同一条路。不回新 token——前端随后在本地登出。桥接 API Token 一起换掉：
+    点这个按钮多半是怀疑账号落到了别人手里，而它是另一把能下单的钥匙。用桥接程序的人要去绑定页
+    点「重置 Token」重新填一次；直连账户不受影响。
     Log out everywhere: bump token_version so every JWT issued so far (this one
     included) dies at once. The auth-state cache is invalidated after the commit
     by the ORM events in deps.py, the same path a password change takes. No new
     token is returned — the frontend then logs out locally. The bridge API token
-    is left alone (it's the credential of the user's own Bridge; reset it from
-    the Bind page)."""
+    is rotated too: whoever taps this suspects a stranger, and that token is a
+    second key that can trade. Bridge users get a new one from the Bind page;
+    gateway accounts are unaffected."""
     current_user.token_version = (current_user.token_version or 0) + 1
+    old_api_hash = rotate_api_token(current_user)
     db.commit()
+    invalidate_bridge_token_cache(old_api_hash)
     return {"ok": True}
 
 
@@ -759,6 +764,10 @@ async def put_prefs(
     pushing only the changed namespace would make them drop whatever other
     namespaces they hold locally that this request never mentioned.
     """
+    # 每次保存都整份写库、整份推给其它设备（最大 1MB），所以按人限次。前端本来就合并着存。
+    # Each save rewrites and broadcasts the whole document (up to 1MB), hence the per-user limit.
+    if not await run_in_threadpool(hit_limit, "60/minute", "prefs", current_user.id):
+        raise HTTPException(status_code=429, detail="保存过于频繁，请稍后再试 / Saving too often, try again shortly")
     merged = await run_in_threadpool(save_prefs, db, current_user.id, body.namespace, body.data)
     await manager.push_to_client(
         current_user.id, {"type": "PREFS_UPDATE", "data": merged}

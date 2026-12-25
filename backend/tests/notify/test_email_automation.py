@@ -78,7 +78,7 @@ def _sends(db, rule=None):
 
 @pytest.fixture
 def admin(db_session):
-    return _user(db_session, "admin@t.co", role="admin", nickname="管理员")
+    return _user(db_session, "admin@t.co", role="admin", nickname="管理员", email_verified_at=_now())
 
 
 @pytest.fixture
@@ -369,10 +369,21 @@ def test_queued_users_still_pass_the_send_time_recheck(db_session, admin):
 
 # ---------- 发送 / sending ----------
 
+def test_unverified_people_get_no_nickname_in_the_mail(db_session, admin, configured):
+    """邮箱没验证的，昵称可能是别人填的，不写进信里。/ An unverified address may be a stranger's."""
+    now = _now()
+    _rule(db_session, admin, activated_at=now - timedelta(hours=1))
+    _user(db_session, "n@t.co", nickname="加群领钱", created_at=now - timedelta(minutes=5))
+    ea.scan_once(db_session, now)
+    job = ea.claim_next(db_session, now)
+    assert isinstance(job, ea.AutoJob) and "加群领钱" not in job.message.subject + job.message.html
+
+
 def test_claim_fills_variables_and_records(db_session, admin, configured):
     now = _now()
     rule = _rule(db_session, admin, activated_at=now - timedelta(hours=1))
-    _user(db_session, "n@t.co", nickname="小明**[x](https://evil.com)**", created_at=now - timedelta(minutes=5))
+    _user(db_session, "n@t.co", nickname="小明**[x](https://evil.com)**", created_at=now - timedelta(minutes=5),
+          email_verified_at=now)
     ea.scan_once(db_session, now)
     job = ea.claim_next(db_session, now)
     assert isinstance(job, ea.AutoJob) and job.email == "n@t.co"

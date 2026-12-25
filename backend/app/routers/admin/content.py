@@ -1,4 +1,6 @@
 """图片上传和平台策略介绍 / image upload and strategy write-ups"""
+import logging
+
 from fastapi import Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -16,6 +18,8 @@ from app.services.settings_store import (
 from .common import router
 from .users import _log_settings_diff
 
+logger = logging.getLogger("prismx.admin")
+
 
 # ---------- 图片上传 / image upload ----------
 
@@ -23,7 +27,7 @@ from .users import _log_settings_diff
 async def upload_admin_image(
     request: Request,
     file: UploadFile = File(...),
-    _admin: User = Depends(require_admin),
+    admin: User = Depends(require_admin),
 ):
     """上传一张策略配图，返回公开 URL。仅管理员。
 
@@ -83,6 +87,8 @@ async def upload_admin_image(
         url = await run_in_threadpool(upload_image, data)
     except UploadError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # 谁传了哪张图，出事时能查到 / who uploaded which image, for later tracing
+    logger.info("admin image upload by %s: %s", admin.id, url)
     return {"url": url}
 
 
@@ -126,10 +132,15 @@ def put_admin_platform_strategies(
     # can run to thousands of characters, and storing both copies would bloat the
     # table without being readable. "Which entries came, went or moved" is what
     # this row needs to answer; prose history isn't the audit table's job.
-    old_ids = [it.get("id") for it in get_platform_strategies(db)["items"]]
+    old_items = {it.get("id"): it for it in get_platform_strategies(db)["items"]}
+    # 内容改了但清单没变的，记下是哪几条：以前改文字、换图片一点痕迹都没有。
+    # Entries edited in place are listed too; text or image changes used to leave no trace.
+    edited = [it["id"] for it in items
+              if it["id"] in old_items and PlatformStrategyOut(**old_items[it["id"]]).model_dump() != it]
     save_platform_strategies(db, items)
     _log_settings_diff(
-        db, admin.id, "platform_strategies", {"ids": old_ids}, {"ids": ids}
+        db, admin.id, "platform_strategies",
+        {"ids": list(old_items), "edited": []}, {"ids": ids, "edited": edited},
     )
     db.commit()
     invalidate_platform_strategies_cache()

@@ -17,6 +17,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 import app.routers.webhook as wh
+from app.core import rate_limit
 from app.core.database import Base
 from app.models import EXTERNAL_SIGNAL_SOURCES, Signal
 
@@ -30,7 +31,7 @@ def env(monkeypatch):
     monkeypatch.setattr(wh, "SessionLocal", maker)
     monkeypatch.setattr(wh.settings, "EA_TOKEN", "ea-token")
     monkeypatch.setattr(wh.settings, "WEBHOOK_SECRET", "tv-secret")
-    monkeypatch.setattr(wh.limiter, "enabled", False)
+    monkeypatch.setattr(rate_limit.limiter, "enabled", False)
     sent = []
 
     async def _broadcast(data):

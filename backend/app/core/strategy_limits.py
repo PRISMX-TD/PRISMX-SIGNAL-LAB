@@ -161,7 +161,12 @@ def cache_key(
 
 
 _cache_lock = threading.Lock()
-_cache: dict[str, tuple[float, dict]] = {}
+_cache: dict[str, tuple[float, dict, int]] = {}
+# 缓存总字节上限（按 JSON 长度估，内存里大约是它的几倍）：只限 64 条的话，几十份带全部成交明细的
+# 结果就能占掉几百 MB。单份超过四分之一上限的不缓存。
+# Byte cap for the cache (by JSON length; in memory it's a few times that). With only an entry cap,
+# a few dozen results with full trade lists took hundreds of MB. Entries over a quarter aren't cached.
+BACKTEST_CACHE_MAX_BYTES = 16 * 1024 * 1024
 
 
 def cache_get(key: str) -> dict | None:
@@ -169,7 +174,7 @@ def cache_get(key: str) -> dict | None:
         entry = _cache.get(key)
         if entry is None:
             return None
-        stored_at, value = entry
+        stored_at, value, _size = entry
         if time.time() - stored_at >= settings.BACKTEST_CACHE_TTL_SECONDS:
             _cache.pop(key, None)
             return None
@@ -177,11 +182,20 @@ def cache_get(key: str) -> dict | None:
 
 
 def cache_put(key: str, value: dict) -> None:
+    size = len(json.dumps(value, default=str))
+    if size > BACKTEST_CACHE_MAX_BYTES // 4:
+        return
+    now = time.time()
     with _cache_lock:
+        _cache.pop(key, None)
+        for k in [k for k, e in _cache.items() if now - e[0] >= settings.BACKTEST_CACHE_TTL_SECONDS]:
+            del _cache[k]
+        while _cache and sum(e[2] for e in _cache.values()) + size > BACKTEST_CACHE_MAX_BYTES:
+            _cache.pop(next(iter(_cache)), None)
         # 满了先淘汰最早写入的一条。dict 保留插入顺序，因此 next(iter(...)) 就是
         # 最旧的 key，不需要额外的 LRU 结构。
         # Evict the oldest entry when full. dict preserves insertion order, so
         # next(iter(...)) is the oldest key — no separate LRU structure needed.
         while len(_cache) >= settings.BACKTEST_CACHE_MAX_ENTRIES:
             _cache.pop(next(iter(_cache)), None)
-        _cache[key] = (time.time(), value)
+        _cache[key] = (now, value, size)

@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import hit_limit
 from app.models import AutoManageSettings, User
 from app.services import activity_log
 from app.services.auto_manage import invalidate_eligibility
@@ -117,6 +118,8 @@ def put_settings(
             status_code=403,
             detail="智能风控为 PRO 专属功能，请升级解锁 / Smart risk is PRO-only; upgrade to unlock",
         )
+    if not hit_limit("30/minute", "automation", user.id):
+        raise HTTPException(status_code=429, detail="保存过于频繁，请稍后再试 / Saving too often, try again shortly")
     row = _get_or_create(db, user.id)
     # 操作日志要的是「改了哪几项、从多少改成多少」：赋值前按出参的样子拍一份快照，赋值后
     # 再拍一份，逐项比较。字段名用 API 的 camelCase（前端设置页认的就是这套名字）。刚建的

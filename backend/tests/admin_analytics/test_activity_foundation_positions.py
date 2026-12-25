@@ -85,8 +85,8 @@ def _store(fake, source, rows):
 def test_memory_backend_reads_the_local_snapshot(memory_backend):
     m = cm.ConnectionManager()
     _put_local(m, "gateway", [_pos(11, sl=2390.5, tp=0.0, volume=0.3), _pos(12)])
-    assert m.find_position_shared(UID, "5001", 11) == {"sl": 2390.5, "tp": 0.0, "volume": 0.3}
-    assert m.find_position_shared(UID, "5001", "12") == {"sl": 0.0, "tp": 0.0, "volume": 0.5}
+    assert m.find_position_shared(UID, "5001", 11) == {"sl": 2390.5, "tp": 0.0, "volume": 0.3, "symbol": "XAUUSD"}
+    assert m.find_position_shared(UID, "5001", "12") == {"sl": 0.0, "tp": 0.0, "volume": 0.5, "symbol": "XAUUSD"}
 
 
 def test_not_found_and_bad_input_return_none(memory_backend):
@@ -116,7 +116,7 @@ def test_login_matching_rules(memory_backend):
 def test_missing_fields_read_as_none_and_empty_stops_as_zero(memory_backend):
     m = cm.ConnectionManager()
     _put_local(m, "gateway", [{"ticket": 21, "login": "5001", "stopLoss": None, "volume": "bad"}])
-    assert m.find_position_shared(UID, "5001", 21) == {"sl": 0.0, "tp": None, "volume": None}
+    assert m.find_position_shared(UID, "5001", 21) == {"sl": 0.0, "tp": None, "volume": None, "symbol": None}
 
 
 # ── 配了 Redis / Redis backend ────────────────────────────────────────────────
@@ -126,8 +126,8 @@ def test_one_mget_covers_both_sources(redis_backend):
     _store(redis_backend, "bridge", [_pos(31, login="7003", sl=1.1, tp=1.3, volume=0.2)])
     _store(redis_backend, "gateway", [_pos(32, login="5001", sl=2.1, tp=0.0, volume=1.0)])
 
-    assert m.find_position_shared(UID, "5001", 32) == {"sl": 2.1, "tp": 0.0, "volume": 1.0}
-    assert m.find_position_shared(UID, "7003", 31) == {"sl": 1.1, "tp": 1.3, "volume": 0.2}
+    assert m.find_position_shared(UID, "5001", 32) == {"sl": 2.1, "tp": 0.0, "volume": 1.0, "symbol": "XAUUSD"}
+    assert m.find_position_shared(UID, "7003", 31) == {"sl": 1.1, "tp": 1.3, "volume": 0.2, "symbol": "XAUUSD"}
     assert redis_backend.mget_calls == [
         [f"prismx:positions:{UID}:bridge", f"prismx:positions:{UID}:gateway"]
     ] * 2

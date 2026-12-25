@@ -37,8 +37,8 @@ copy the range, re-run with --apply) is a human double-check by construction.
 过滤，不只按 login。同一个 login 理论上可以出现在多个用户名下（诊断脚本就是
 按这个口径打印的），只按 login 平移会连带改掉别人的行。
 
-    python -m scripts.shift_closed_at --login 100039 --hours -3
-    python -m scripts.shift_closed_at --login 100039 --hours -3 \
+    python -m scripts.shift_closed_at --login 100001 --hours -3
+    python -m scripts.shift_closed_at --login 100001 --hours -3 \
         --confirm-range "2026-08-30 07:15 2026-09-04 18:40" --apply
 """
 import argparse
