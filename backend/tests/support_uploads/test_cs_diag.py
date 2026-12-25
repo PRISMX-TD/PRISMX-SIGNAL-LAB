@@ -262,3 +262,52 @@ def test_every_call_is_audited(client, people, caplog):
     lines = [r.getMessage() for r in caplog.records if r.name == "prismx.cs_diag"]
     assert any('"asker": "ou_tester"' in m and '"endpoint": "lookup"' in m for m in lines)
     assert not any("rexlee@gmail.com" in m for m in lines)  # 查询词（邮箱）不进日志
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 改密码时间（BigInteger，券商服务器时间 epoch）/ pass_change_at regression
+# 2026-12-25：pass_change_at 是整数，_iso 把它当 datetime 取 .tzinfo → 账号详情与用户详情 500。
+# ─────────────────────────────────────────────────────────────────────────────
+def test_password_changed_epoch_does_not_500(client, db, people):
+    acc = db.query(MT5Account).filter(MT5Account.login == "12345678").one()
+    # 券商服务器时间 2026-12-20 10:00:00（UTC+2）= UTC 08:00:00
+    server_epoch = int(datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc).timestamp())
+    acc.pass_change_at = server_epoch
+    acc.server_utc_offset = 7200
+    db.commit()
+    for url in ("/api/cs-diag/accounts/12345678", f"/api/cs-diag/users/{people['cust'].id}"):
+        r = client.get(url, headers=HDR)
+        assert r.status_code == 200, (url, r.text)
+        body = r.json()
+        a = body["bindings"][0]["account"] if "bindings" in body else body["accounts"][0]
+        assert a["passwordChangedAt"] == "2026-12-20T08:00:00+00:00"
+        assert a["passwordChangedServerTime"] == "2026-12-20T10:00:00"
+
+
+def test_password_changed_unknown_offset_borrows_sibling_or_stays_empty(client, db, people):
+    acc = db.query(MT5Account).filter(MT5Account.login == "12345678").one()
+    acc.pass_change_at = 1_766_224_800
+    acc.server_utc_offset = None
+    db.commit()
+    a = client.get("/api/cs-diag/accounts/12345678", headers=HDR).json()["bindings"][0]["account"]
+    assert a["passwordChangedAt"] is None  # 偏移从未观测：宁可空也不给错时间
+    assert a["passwordChangedServerTime"] is not None
+    # 同网关的另一个账号观测过偏移 → 借用（服务器级偏移）
+    sib = db.query(MT5Account).filter(MT5Account.login == "99990000").one()
+    sib.server_utc_offset = 7200
+    db.commit()
+    a = client.get("/api/cs-diag/accounts/12345678", headers=HDR).json()["bindings"][0]["account"]
+    assert a["passwordChangedAt"] == datetime.fromtimestamp(1_766_224_800 - 7200, tz=timezone.utc).isoformat()
+
+
+def test_password_changed_zero_means_not_provided(client, db, people):
+    acc = db.query(MT5Account).filter(MT5Account.login == "12345678").one()
+    acc.pass_change_at = 0
+    db.commit()
+    a = client.get("/api/cs-diag/accounts/12345678", headers=HDR).json()["bindings"][0]["account"]
+    assert a["passwordChangedAt"] is None and a["passwordChangedServerTime"] is None
+
+
+def test_iso_tolerates_non_datetime():
+    assert cs_diag._iso(0) == "1970-01-01T00:00:00+00:00"
+    assert cs_diag._iso("garbage") is None

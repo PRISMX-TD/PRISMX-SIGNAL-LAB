@@ -85,11 +85,50 @@ def _audit(asker: str, endpoint: str, target: str | None, result: str, **extra) 
 
 
 def _iso(dt: datetime | None) -> str | None:
+    """DateTime 列 → UTC ISO。万一传进来的不是 datetime（比如整数时间戳），按 UTC 秒
+    处理而不是抛错：一个字段格式不对不该让整个诊断接口 500。
+    DateTime column → UTC ISO. A non-datetime (e.g. an int epoch) is read as UTC
+    seconds instead of raising: one odd field must not 500 the whole endpoint."""
     if dt is None:
         return None
+    if not isinstance(dt, datetime):
+        try:
+            dt = datetime.fromtimestamp(float(dt), tz=timezone.utc)
+        except (TypeError, ValueError, OverflowError, OSError):
+            return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc).isoformat()
+
+
+def _mt5_epoch_iso(epoch: int | None, offset_seconds: float | None) -> str | None:
+    """MT5 的时间戳（如 mt5_accounts.pass_change_at = IMTUser::LastPassChange）是**券商
+    服务器时间**的 epoch 秒，不是 UTC。减去服务器时区偏移才是真实 UTC；偏移从未观测到
+    就返回 None（宁可空也不给错的时间）。0 / NULL = 券商没填，也是 None。
+    MT5 epochs are broker-server-time seconds, not UTC: subtract the server offset.
+    Unknown offset → None (rather empty than wrong). 0 / NULL = not provided."""
+    if not epoch or offset_seconds is None:
+        return None
+    try:
+        return datetime.fromtimestamp(int(epoch) - float(offset_seconds), tz=timezone.utc).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _server_offset(db: Session | None, a: MT5Account) -> float | None:
+    """该账号的服务器时区偏移（秒）；本行没有就借同一网关下其他账号的（服务器级偏移）。
+    Server UTC offset (s) for this account, falling back to any gateway sibling."""
+    if a.server_utc_offset is not None:
+        return float(a.server_utc_offset)
+    if db is None or a.source != "gateway":
+        return None
+    from app.routers.gateway import load_server_offset  # 延迟导入，避免循环 / lazy: avoid cycles
+
+    try:
+        return load_server_offset(db, str(a.login))
+    except Exception:  # noqa: BLE001  诊断接口不因偏移读失败而 500
+        logger.warning("cs_diag 读服务器偏移失败 / offset lookup failed: login=%s", a.login, exc_info=True)
+        return None
 
 
 def _since(days: int) -> datetime:
@@ -150,7 +189,7 @@ def _user_view(u: User) -> dict:
     }
 
 
-def _account_view(a: MT5Account) -> dict:
+def _account_view(a: MT5Account, db: Session | None = None) -> dict:
     return {
         "login": str(a.login),
         "server": a.server or None,
@@ -170,7 +209,11 @@ def _account_view(a: MT5Account) -> dict:
         "removedByUser": is_removed(a),
         "revokedAt": _iso(a.revoked_at),
         "revokedReason": a.revoked_reason,
-        "passwordChangedAt": _iso(a.pass_change_at),
+        # pass_change_at 是券商服务器时间的 epoch 秒（BigInteger），不是 DateTime。
+        # passwordChangedAt = 换算后的 UTC（偏移未知则为 null）；
+        # passwordChangedServerTime = 券商服务器时钟上的原值（与 MT5 后台显示一致）。
+        "passwordChangedAt": _mt5_epoch_iso(a.pass_change_at, _server_offset(db, a)) if a.pass_change_at else None,
+        "passwordChangedServerTime": _mt5_epoch_iso(a.pass_change_at, 0)[:19] if a.pass_change_at else None,
     }
 
 
@@ -277,7 +320,7 @@ def user_detail(
     u = _visible_user(db, user_id)
     accounts = db.query(MT5Account).filter(MT5Account.user_id == u.id).order_by(MT5Account.login).all()
     _audit(asker, "user", u.id, "ok")
-    return {"user": _user_view(u), "accounts": [_account_view(a) for a in accounts]}
+    return {"user": _user_view(u), "accounts": [_account_view(a, db) for a in accounts]}
 
 
 @router.get("/accounts/{login}")
@@ -295,7 +338,7 @@ def account_detail(
     _audit(asker, "account", login, "ok", bindings=len(rows))
     return {
         "login": login,
-        "bindings": [{"user": _user_brief(u), "account": _account_view(a)} for a, u in rows],
+        "bindings": [{"user": _user_brief(u), "account": _account_view(a, db)} for a, u in rows],
         "bindLockedByFailures": bool(is_mt5_verify_login_locked(login)),
     }
 
