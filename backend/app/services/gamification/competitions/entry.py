@@ -243,6 +243,12 @@ def auto_enroll(db, comp: Competition, now: datetime) -> int:
     未退榜的账户逐个写参赛行 + 拍基线，`scoring_from = comp.starts_at`（自动参赛的
     比赛没有报名，起点即开赛）。已入场（撞唯一约束）静默跳过——幂等，可反复调用
     （由状态推进到 running 的 admin 端点触发，Task 5）。返回新入场数。
+
+    每人每场的条目上限与报名同一个（_check_entry_cap，被取消资格的照数）：账户比名额多时，
+    先进本金在门槛内的（门槛外的进来也不计分，等于白占名额），再按直连优先、余额从大到小。
+    Same per-user entry cap as registration (disqualified entries count). With more accounts
+    than slots: inside the capital range first (others would never score), then direct-connect,
+    then the larger balance.
     """
     if comp.enrollment != "auto":
         return 0    # 防误用：signup 比赛不该被批量拉入参赛（无声吞掉，不抛错）
@@ -251,13 +257,22 @@ def auto_enroll(db, comp: Competition, now: datetime) -> int:
     key = comp_period_key(comp.id)
     scoring_from = _aware(comp.starts_at)
     opted_out = excluded_user_ids(db)                # 退榜 + 封禁 / opted out or disabled
-    already = {p.mt5_login for p in
-               db.query(CompetitionParticipant).filter(
-                   CompetitionParticipant.competition_id == comp.id)}
+    already: set[str] = set()
+    entries: dict[str, int] = {}                     # user_id → 本场已有条目数 / entries so far
+    for uid, login in (db.query(CompetitionParticipant.user_id, CompetitionParticipant.mt5_login)
+                         .filter(CompetitionParticipant.competition_id == comp.id)):
+        already.add(login)
+        entries[uid] = entries.get(uid, 0) + 1
     from app.services.gateway_binding import not_removed
-    accounts = (db.query(MT5Account)
+    from app.services.settings_store import get_gamification_settings
+    gates = comp_gates(comp, get_gamification_settings(db))
+    accounts = (db.query(MT5Account.user_id, MT5Account.login, MT5Account.balance, MT5Account.source)
                   .filter(MT5Account.trade_mode.in_(track_modes(comp.track)),
                           MT5Account.balance.isnot(None), not_removed()).all())
+    accounts.sort(key=lambda a: (
+        not baseline_in_range(a.balance, gates["min_baseline_usd"] or 0.0, gates["max_baseline_usd"]),
+        a.source != "gateway", -a.balance, a.login))
+    cap = max_entries_per_user(comp.track)
     # 逐账户 commit 与 `boards.ensure_baselines` 同一个取舍：下面的 IntegrityError
     # 就是幂等手段（已入场的静默跳过），批量提交会让一行撞约束毁掉整批，需要
     # 另设幂等设计——理由详见 ensure_baselines 里的那段说明。
@@ -266,7 +281,14 @@ def auto_enroll(db, comp: Competition, now: datetime) -> int:
     # one colliding row take out the whole batch. See the note there.
     enrolled = 0
     for acct in accounts:
-        if acct.user_id in opted_out or acct.login in already:
+        if (acct.user_id in opted_out or acct.login in already
+                or entries.get(acct.user_id, 0) >= cap):
+            continue
+        try:
+            # 锁住用户行再数一次：管理端点「开赛」和后台循环可能同时在跑这个函数。
+            # Locked re-count: the admin "start" and the background loop may both be here.
+            _check_entry_cap(db, comp, acct.user_id, acct.login, lock=True)
+        except HTTPException:
             continue
         db.add(CompetitionParticipant(competition_id=comp.id, user_id=acct.user_id,
                                       mt5_login=acct.login, scoring_from=scoring_from))
@@ -278,5 +300,6 @@ def auto_enroll(db, comp: Competition, now: datetime) -> int:
             db.rollback()
             continue
         already.add(acct.login)
+        entries[acct.user_id] = entries.get(acct.user_id, 0) + 1
         enrolled += 1
     return enrolled

@@ -402,3 +402,56 @@ def test_auto_enroll_is_idempotent(db_session):
         competition_id=comp.id).count() == 1
     assert db_session.query(PeriodBaseline).filter_by(
         period_key=comp_period_key(comp.id)).count() == 1
+
+
+def _auto_logins(db, comp, user):
+    return {p.mt5_login for p in db.query(CompetitionParticipant).filter_by(
+        competition_id=comp.id, user_id=user.id)}
+
+
+@pytest.mark.parametrize("track, tm, cap", [("real", 2, MAX_ENTRIES_REAL),
+                                            ("demo", 0, MAX_ENTRIES_DEMO)])
+def test_auto_enroll_respects_entry_cap(db_session, track, tm, cap):
+    """自动入场和手动报名同一个上限：账户再多，每人也只进 cap 个；别人不受影响。"""
+    comp = _comp(db_session, enrollment="auto", status="running", track=track)
+    many = _user(db_session, "many@t.co")
+    for i in range(cap + 3):
+        _acct(db_session, many, f"M{i}", balance=1000.0 + i, tm=tm)
+    one = _user(db_session, "one@t.co"); _acct(db_session, one, "ONE", balance=500.0, tm=tm)
+
+    assert auto_enroll(db_session, comp, T0) == cap + 1
+    # 进的是资金最多的那几个 / the best-funded ones get the slots
+    assert _auto_logins(db_session, comp, many) == {f"M{i}" for i in range(3, cap + 3)}
+    assert _auto_logins(db_session, comp, one) == {"ONE"}
+    # 没进场的账户不该留下基线 / skipped accounts leave no baseline behind
+    assert db_session.query(PeriodBaseline).filter_by(
+        period_key=comp_period_key(comp.id)).count() == cap + 1
+    # 再跑一次也不会把剩下的补进来 / a second run doesn't top the user up
+    assert auto_enroll(db_session, comp, T0 + timedelta(hours=1)) == 0
+
+
+def test_auto_enroll_cap_counts_disqualified_entries(db_session):
+    """被取消资格的条目照样占名额，不能靠违规腾位置（与报名同一条规则）。"""
+    comp = _comp(db_session, enrollment="auto", status="running", track="demo")
+    u = _user(db_session, "dqcap@t.co"); _acct(db_session, u, "A", tm=0)
+    assert auto_enroll(db_session, comp, T0) == 1
+    db_session.query(CompetitionParticipant).update({"disqualified": True})
+    db_session.commit()
+    _acct(db_session, u, "B", tm=0, balance=9000.0)
+
+    assert auto_enroll(db_session, comp, T0) == 0
+    assert _auto_logins(db_session, comp, u) == {"A"}
+
+
+def test_auto_enroll_gives_slots_to_accounts_inside_the_capital_range(db_session):
+    """名额先给本金在门槛内的账户：否则进来的那个根本不计分，等于白占名额。"""
+    comp = _comp(db_session, enrollment="auto", status="running", track="demo")
+    comp.min_baseline_usd, comp.max_baseline_usd = 500.0, 2000.0
+    db_session.commit()
+    u = _user(db_session, "range@t.co")
+    _acct(db_session, u, "BIG", balance=90000.0, tm=0)
+    _acct(db_session, u, "OK", balance=1000.0, tm=0)
+    _acct(db_session, u, "SMALL", balance=10.0, tm=0)
+
+    assert auto_enroll(db_session, comp, T0) == 1
+    assert _auto_logins(db_session, comp, u) == {"OK"}
