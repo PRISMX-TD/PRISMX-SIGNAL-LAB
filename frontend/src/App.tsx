@@ -11,18 +11,18 @@ import {
 import { browserLangs, isPublicCompPath, pickPublicLang } from './utils/publicLang'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { BRIDGE_OPEN } from './api/bridgeDownload'
-import { NavPendingBar, NavPendingRouter } from './components/NavPendingRouter'
+import { NavPendingBar, NavPendingRouter } from './components/shell/NavPendingRouter'
 import { isOpenWhenLoggedOut, loggedOutRedirect } from './utils/loggedOutRedirect'
 import { adminTargetForDesk } from './components/admin/console/sections'
 import { AuthProvider, useAuth } from './store/auth'
 import { PrefsProvider } from './store/prefs'
 import { FestivalProvider, FESTIVAL_DEMO } from './festival/FestivalProvider'
-import PwaBackGuard from './components/PwaBackGuard'
-import ErrorBoundary from './components/ErrorBoundary'
-import MetaPixel from './components/MetaPixel'
-import RefCapture from './components/RefCapture'
-import CompIntentCapture from './components/CompIntentCapture'
-import AccountDisabledGate from './components/AccountDisabledGate'
+import PwaBackGuard from './components/shell/PwaBackGuard'
+import ErrorBoundary from './components/shell/ErrorBoundary'
+import MetaPixel from './components/tracking/MetaPixel'
+import RefCapture from './components/tracking/RefCapture'
+import CompIntentCapture from './components/tracking/CompIntentCapture'
+import AccountDisabledGate from './components/notices/AccountDisabledGate'
 import PublicShell from './seo/PublicShell'
 // 「成长」外壳不走 lazy：几十行的壳，三条路由共用，拆 chunk 只多一次往返。
 // The Growth shell is not lazy: a few dozen lines shared by three routes —
@@ -502,7 +502,7 @@ export default function App() {
         <FestivalProvider>
         {/* NavPendingRouter = BrowserRouter（v7_startTransition）+ 顶部切页进度条：切到还没
             下载的懒页面时保留旧页面直到新页面就绪，同时 NavPendingBar 告诉用户「在走」，
-            不再像点了没反应。见 components/NavPendingRouter.tsx。
+            不再像点了没反应。见 components/shell/NavPendingRouter.tsx。
             NavPendingRouter = BrowserRouter (v7_startTransition) plus a top progress bar:
             the old page stays until the new one is ready, and NavPendingBar shows the
             navigation is in flight instead of looking like the tap did nothing. */}
@@ -510,14 +510,14 @@ export default function App() {
           <NavPendingBar />
           {/* SPA 路由切换时补发 Meta Pixel 的 PageView。必须在 BrowserRouter 内
               （要用 useLocation）、Routes 外（要覆盖全部路由，含 Layout 之外的
-              落地页/登录页/法务页）。见 components/MetaPixel.tsx 的说明。
+              落地页/登录页/法务页）。见 components/tracking/MetaPixel.tsx 的说明。
               Re-sends Meta Pixel PageView on client-side navigation; inside
               BrowserRouter (needs useLocation), outside Routes (must cover every
               route, including the ones outside Layout). */}
           <MetaPixel />
           <LangRouteSync />
           {/* 邀请链接归因：捕获任意入口 URL 的 ?ref= 并打点。挂载位置与 MetaPixel
-              同理——必须覆盖全部路由。见 components/RefCapture.tsx 的说明。
+              同理——必须覆盖全部路由。见 components/tracking/RefCapture.tsx 的说明。
               Invite-link attribution: captures ?ref= on any entry URL. Same
               placement rationale as MetaPixel — must cover every route. */}
           {/* 必须排在 <Routes> 之前：首次访问时 localStorage 还是空的，
@@ -535,9 +535,9 @@ export default function App() {
               manual second-visit test would miss. */}
           <RefCapture />
           {/* 比赛推广链接 /c/:compId 的报名意图：与 RefCapture 同层、同理（覆盖全部路由、
-              排在 Routes 之前）。见 components/CompIntentCapture.tsx。
+              排在 Routes 之前）。见 components/tracking/CompIntentCapture.tsx。
               Competition intent from /c/:compId: same placement and rationale as
-              RefCapture. See components/CompIntentCapture.tsx. */}
+              RefCapture. See components/tracking/CompIntentCapture.tsx. */}
           <CompIntentCapture />
           {/* 账号被停用时接管整屏。挂在 <Routes> 之外、与 MetaPixel/RefCapture 同层：
               停用是账号级状态，和当前停在哪个路由无关——挂进某条路由就会变成"只有

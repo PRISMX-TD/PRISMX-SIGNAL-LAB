@@ -6,38 +6,38 @@
 // 2.0 layout: tabs for positions, history, log, risk and the trade report; the account is picked with
 // AcctPick and dates with DateRange. This file holds data, filters, paging and tab state only.
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { SkeletonCard } from '../components/Skeleton'
-import { useOverflowHint } from '../utils/useOverflowHint'
+import { SkeletonCard } from '../components/ui/Skeleton'
+import { useOverflowHint } from '../utils/hooks/useOverflowHint'
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
-import Pager from '../components/Pager'
+import Pager from '../components/ui/Pager'
 import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
 import { orderApi } from '../api/client'
-import { useFirstReveal } from '../utils/useFirstReveal'
+import { useFirstReveal } from '../utils/hooks/useFirstReveal'
 import { baseSymbol, displaySymbol, fmtLots, localizeApiError, parseTime } from '../api/utils'
 import { LOCALE_TAG, currentLang } from '../i18n'
 import type { Order, OrderStatus } from '../api/types'
-import Toast from '../components/Toast'
-import { useToastState } from '../utils/useToastState'
-import ConfirmModal from '../components/ConfirmModal'
+import Toast from '../components/ui/Toast'
+import { useToastState } from '../utils/hooks/useToastState'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import Ic from '../components/dash2/Ic'
 import History2 from '../components/tr2/History2'
 import DateRange from '../components/tr2/DateRange'
-import type { PositionRow } from '../components/ClosedTradesList'
+import type { PositionRow } from '../components/tr2/ClosedTradesList'
 import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
 import { loadMonthOfficial, loadTradePath, loadTradeReturn, monthCard, tradeCard } from '../components/share/cardData'
 import Risk2 from '../components/tr2/Risk2'
 import AcctPick from '../components/tr2/AcctPick'
-import OnboardingCard from '../components/OnboardingCard'
+import OnboardingCard from '../components/notices/OnboardingCard'
 import { readStorage, writeStorage } from '../utils/safeStorage'
-import { useClosedTrades } from '../utils/useClosedTrades'
+import { useClosedTrades } from '../utils/hooks/useClosedTrades'
 import { onRovingKeyDown } from '../utils/rovingTabs'
 // 本页专属样式：跟着本页 chunk 按需加载，不进首屏的全站 CSS（见 styles/index.css 文件头）。
 import '../styles/orders.css'
 import { EMPTY } from '../utils/format'
-import { useLastAccount } from '../utils/useLastAccount'
+import { useLastAccount } from '../utils/hooks/useLastAccount'
 import { orderLogBucket, visibleStatusFilters, type StatusFilter } from '../utils/orderLogBucket'
 import { TABS, TAB_STORAGE_KEY, dayKeyOf, parseIso, TZ, DONE_STAMP, priceParts, clockOf, PosCount, OrdersMHead, LiveBook, PersonaPage, type OrdersTab } from '../components/tr2/ordersPageParts'
 
@@ -45,12 +45,12 @@ export default function OrdersPage() {
   const { t, i18n } = useTranslation()
   const { user, refreshUser } = useAuth()
   const { orders, accounts, upsertOrder, closedTradeTick, wsConnected } = useLive()
-  // 停留时长按种类（成功 3 秒 / 信息 4 秒 / 错误 6 秒），见 utils/useToastState。
+  // 停留时长按种类（成功 3 秒 / 信息 4 秒 / 错误 6 秒），见 utils/hooks/useToastState。
   // showToast 是稳定引用（useCallback []）：它作为 onActionDone 传给每张持仓卡，PositionCard
   // 已 memo，每次渲染换一个新函数会让所有卡跟着重渲染。
   // 平仓 / 改单 / 撤单只可能改变订单行：回执由各动作直接 upsertOrder 并入本地列表，
   // 持仓与挂单随 WS 推送，这里不再重拉 /orders。
-  // Durations per kind (success 3s / info 4s / error 6s), see utils/useToastState.
+  // Durations per kind (success 3s / info 4s / error 6s), see utils/hooks/useToastState.
   // showToast is stable (useCallback []): it goes to every position card as onActionDone and
   // PositionCard is memoized, so a fresh function per render would re-render every card.
   // Close / modify / cancel can only change order rows: each action merges its receipt with
@@ -197,13 +197,13 @@ export default function OrdersPage() {
 
   // 已平仓明细一次拉全（接口不分页），按页头选中的账号在前端过滤——与胜率卡、
   // 纪律分用的是同一份数据源，所以数字和明细永远对得上。
-  // 2026-11-24：已平仓明细按页头选中的账号向后端取、可以一直往前翻（utils/useClosedTrades）。
+  // 2026-11-24：已平仓明细按页头选中的账号向后端取、可以一直往前翻（utils/hooks/useClosedTrades）。
   // 以前是一次取「所有账号合计最新 200 条」再在这里按账号筛，一个账号平仓多就把另一个账号
   // 的记录挤掉。
   // 只在「绩效」页签才拉：唯一的消费者是那个页签里的 ClosedTradesList，停在持仓页签却定时
   // 拉已平仓明细纯属浪费。
   // Closed trades are fetched for the header's account and paged with no cap
-  // (utils/useClosedTrades). They used to be the newest 200 legs across every account,
+  // (utils/hooks/useClosedTrades). They used to be the newest 200 legs across every account,
   // filtered here, so a busy account crowded the others out. Only fetched while the
   // Performance tab is showing — its ClosedTradesList is the sole consumer.
   const closed = useClosedTrades(selectedLogin, {

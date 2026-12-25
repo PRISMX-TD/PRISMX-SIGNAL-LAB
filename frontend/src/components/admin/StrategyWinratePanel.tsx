@@ -31,9 +31,9 @@
 // and a person has to make it once, deliberately.
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import Switch from '../Switch'
+import Switch from '../ui/Switch'
 import { adminApi } from '../../api/client'
-import { SkeletonLine } from '../Skeleton'
+import { SkeletonLine } from '../ui/Skeleton'
 import type { AdminWinrateSettings, AdminWinrateStrategy } from '../../api/types'
 import { VERDICT_COLOR, fmtPct, verdictOf } from '../winrate/shared'
 

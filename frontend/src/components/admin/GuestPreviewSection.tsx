@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../api/client'
 import { localizeApiError } from '../../api/utils'
 import type { AdminGuestPreview } from '../../api/types'
-import Switch from '../Switch'
+import Switch from '../ui/Switch'
 import { segBtn } from '../../utils/segBtn'
 
 type Range = 7 | 30

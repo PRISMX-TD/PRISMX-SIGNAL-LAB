@@ -6,8 +6,8 @@
 import { useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useDialogA11y } from '../../utils/useDialogA11y'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { useDialogA11y } from '../../utils/hooks/useDialogA11y'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 import { useScrollLock } from '../../utils/scrollLock'
 
 export default function ChartDialog({ title, onClose, children, footer, wide = false, className = '' }: {

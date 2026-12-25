@@ -19,7 +19,7 @@ import Ic from './Ic'
 import { GrowBody, useGrow, type Grow } from './Grow'
 import { ShellIc } from './Shell'
 import BarTip from './BarTip'
-import StratName from '../StratName'
+import StratName from '../signals/StratName'
 import { useStrategyName } from '../../store/guides'
 
 const TOP = 0.8   // 柱子满格代表 80% / a full bar is 80%

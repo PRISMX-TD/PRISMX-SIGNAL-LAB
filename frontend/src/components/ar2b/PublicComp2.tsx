@@ -16,14 +16,14 @@ import { localePath } from '../../seo/meta'
 import { API_BASE, readRefs } from '../../api/client'
 import type { PublicCompetition } from '../../api/types'
 import { fmtDate, fmtDay, fmtStamp, fmtUsd, parseTime } from '../../api/utils'
-import { storeCompIntent } from '../../utils/compIntent'
+import { storeCompIntent } from '../../utils/competition/compIntent'
 import { competitionOpenAccountUrl, publicOpenAccountHref } from '../../utils/openAccountLink'
 import { isInAppBrowser } from '../../utils/inAppBrowser'
 import { legalLang } from '../../utils/publicLang'
-import { publicCta, publicLadderRows } from '../../utils/publicCompetition'
-import { fundsRule } from '../../utils/compPrep'
+import { publicCta, publicLadderRows } from '../../utils/competition/publicCompetition'
+import { fundsRule } from '../../utils/competition/compPrep'
 import { EMPTY } from '../../utils/format'
-import Logo from '../Logo'
+import Logo from '../ui/Logo'
 import Ic from '../dash2/Ic'
 import { GlobeIcon, usePop } from '../msc2/PubChrome'
 import RankCoin from '../badges/RankCoin'
@@ -273,7 +273,7 @@ function Rules({ c, t }: { c: PublicCompetition; t: TFunction }) {
   )
 }
 
-// 公开页主体。CTA 状态机（utils/publicCompetition.publicCta）照旧：
+// 公开页主体。CTA 状态机（utils/competition/publicCompetition.publicCta）照旧：
 // join / notOpen → 四步说明 + 「注册并参赛」+（有本场开户链接时）「开模拟账户」新窗口；closed → 截止/已结束 +「下一场」或「注册 Signal Lab」。
 // 「开模拟账户」指向后端跳转口（按访客最近的 ref 选代理或本场的开户链接，并记 open_account 漏斗）。
 // The CTA state machine is unchanged: join / notOpen → four steps + sign-up + open-account (when the payload has

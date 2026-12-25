@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { ManualStrategy, MT5Account } from '../../api/types'
 import { localizeApiError } from '../../api/utils'
-import ConfirmModal from '../ConfirmModal'
+import ConfirmModal from '../ui/ConfirmModal'
 import AcctPick from '../tr2/AcctPick'
 import { useCurrentAccount } from '../dash2/data'
 import Ic from '../dash2/Ic'
@@ -17,7 +17,7 @@ import { PLUS, StratDialog, TRASH } from '../msc2/StratParts'
 import {
   MS_COLORS, MS_MIN_SAMPLE, MS_NAME_MAX, MS_RULES_MAX, msActive, msCreate, msPerf, msRemove, msUpdate, useManualStrategies,
 } from '../../utils/manualStrategies'
-import { useMsTrades, type MsRow } from '../../utils/useMsTrades'
+import { useMsTrades, type MsRow } from '../../utils/hooks/useMsTrades'
 import { NONE } from './MsPick'
 
 const DAYS = 90

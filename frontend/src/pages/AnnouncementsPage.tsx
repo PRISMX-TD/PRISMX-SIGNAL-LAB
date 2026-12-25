@@ -3,7 +3,7 @@
 // Announcement list (/announcements). Switched to the 2.0 layout on 2026-12-18: the pinned post with a cover
 // leads, the rest are grouped by month, unread rows carry a violet dot; "mark all read" is still the bell's endpoint.
 import { useTranslation } from 'react-i18next'
-import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { useDocumentTitle } from '../utils/hooks/useDocumentTitle'
 import { appTitle } from '../utils/routeTitle'
 import Notices2 from '../components/inf2/Notices2'
 

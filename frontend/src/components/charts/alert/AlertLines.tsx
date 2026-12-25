@@ -11,7 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from 'react-i18next'
 import { LineStyle, type IChartApi, type IPriceLine } from 'lightweight-charts'
 import type { ChartAlert } from '../../../api/types'
-import { onChartAlertFired } from '../../../utils/chartAlertEvents'
+import { onChartAlertFired } from '../../../utils/chart/chartAlertEvents'
 import type { MainSeriesApi } from '../useChartEngine'
 import { isChartAlive } from '../chartLifecycle'
 import { updateAlert, useChartAlerts } from './alertStore'

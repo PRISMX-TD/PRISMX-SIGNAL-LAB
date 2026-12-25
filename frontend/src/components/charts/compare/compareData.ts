@@ -21,7 +21,7 @@ import { barSpacingSeconds } from '../chartConfig'
 import { derivedSpec, type DerivedSpec } from '../derivedIntervals'
 import { seedOtherBars } from '../ind/otherBars'
 import { buildDerived } from '../replay/replayModel'
-import { startPolling } from '../../../utils/usePollWhileVisible'
+import { startPolling } from '../../../utils/hooks/usePollWhileVisible'
 
 export type CompareStatus = 'loading' | 'ok' | 'empty' | 'error'
 

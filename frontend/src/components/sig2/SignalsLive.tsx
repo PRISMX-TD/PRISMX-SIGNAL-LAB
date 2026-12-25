@@ -35,7 +35,7 @@ import Ic, { DirIc } from '../dash2/Ic'
 import FilterMenu from './FilterMenu'
 import SigKChart, { K_TFS, type KTf } from './SigKChart'
 import { useSignalFilters, type SortKey } from './useSignalFilters'
-import StratName from '../StratName'
+import StratName from '../signals/StratName'
 import { useStrategyName } from '../../store/guides'
 
 const STACK_MQ = '(max-width: 1099px)'

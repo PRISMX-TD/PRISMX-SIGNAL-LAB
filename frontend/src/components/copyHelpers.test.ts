@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitCopyable } from './CopyableText'
+import { splitCopyable } from './ui/CopyableText'
 import { fillTemplate } from './support/ticketTools'
 import { csvCell } from './admin/users/usersCsv'
 

@@ -316,12 +316,12 @@
    at its natural size rather than being stretched. */
 
 /* ── 富文本正文 / rich body ──
-   后台富文本框的产物，按白名单解成 React 节点后落到这里（components/RichText）。
+   后台富文本框的产物，按白名单解成 React 节点后落到这里（components/ui/RichText）。
    同一套样式也给后台的编辑框用（.rte-input 带着 .ann-rich），所见才真的是所得。
    字号 / 对齐 / 颜色只认 fs-* ・ta-* ・c-* 这几个 class，跟后端白名单一一对应；
    库里的 style 属性在入库那一步就已经不存在，这里不必对任意值做防御。
    The body produced by the admin's rich-text box, parsed into React nodes against
-   a whitelist (components/RichText). The same rules dress the admin's editor
+   a whitelist (components/ui/RichText). The same rules dress the admin's editor
    (.rte-input carries .ann-rich), so what is seen really is what is got. Size,
    alignment and colour come only from the fs-* / ta-* / c-* classes, one for one
    with the backend whitelist; a style attribute cannot survive the way in, so

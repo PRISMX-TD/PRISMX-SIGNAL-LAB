@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { LqApi, LqPop, LqPopAnchor } from '../../lib/liquid/liquid.js'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 
 // 引擎在启动时装好（window.LQ）；这里不直接 import：公开页要在 Node 里预渲染，liquid.js 一加载就要 window
 // the engine is installed at boot (window.LQ); not imported here because the public pages are prerendered in

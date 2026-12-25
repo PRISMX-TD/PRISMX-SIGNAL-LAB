@@ -10,11 +10,11 @@ import { useTranslation } from 'react-i18next'
 import { APP_LANGS, currentLang, setLanguage, type AppLang } from '../../i18n'
 import { usePrefs } from '../../store/prefs'
 import { DIAL_CODES } from '../../data/dialCodes'
-import { LOGO_SRC, LOGO_SRCSET } from '../Logo'
+import { LOGO_SRC, LOGO_SRCSET } from '../ui/Logo'
 import Ic from '../dash2/Ic'
 import AuthStage, { type AuthHero, type AuthStageHandle } from './AuthStage'
 import LQ from '../../lib/liquid/liquid.js'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'

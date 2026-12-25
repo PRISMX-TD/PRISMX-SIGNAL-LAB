@@ -4,7 +4,7 @@
 // 在一个框里打字，顺手调字号、加粗、空一行、插张图。分块模型当初是为了让渲染侧
 // 不解析任何标记（见 StrategyBlocksEditor 顶部那段说明）——那条约束没有放弃，只是
 // 挪到了两端：入库前后端按白名单重建 HTML（services/rich_text.py），渲染时前端按
-// 同一份白名单解析成 React 节点（components/RichText.tsx）。编辑框本身写 innerHTML
+// 同一份白名单解析成 React 节点（components/ui/RichText.tsx）。编辑框本身写 innerHTML
 // 之前也先过同一份白名单（见 editorSeedHtml）。
 //
 // 实现上刻意不引编辑器库：整个前端只有 gsap / lightweight-charts 两个体积项，为了
@@ -23,7 +23,7 @@
 // markup (see the note atop StrategyBlocksEditor) — is not abandoned, only moved
 // to both ends: the backend rebuilds the HTML against a whitelist before storing
 // it (services/rich_text.py) and the client parses it into React nodes against the
-// same whitelist (components/RichText.tsx). The editor itself whitelists before
+// same whitelist (components/ui/RichText.tsx). The editor itself whitelists before
 // writing innerHTML (see editorSeedHtml).
 //
 // No editor library on purpose: the whole frontend carries only gsap and

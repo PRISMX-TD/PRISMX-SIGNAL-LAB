@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import type { AdminGeoDistribution, GeoScope } from '../../../api/types'
 import { localizeApiError } from '../../../api/utils'
-import { SkeletonLine } from '../../Skeleton'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { TOP_N, cityLabel, countryLabel, unknownCount } from './geoLogic'
 
 const GeoMap = lazy(() => import('./GeoMap'))

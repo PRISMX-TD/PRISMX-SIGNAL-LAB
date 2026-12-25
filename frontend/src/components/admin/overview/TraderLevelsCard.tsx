@@ -14,9 +14,9 @@ import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import type { AdminTraderLevelUsers, AdminTraderLevels } from '../../../api/types'
 import { fmtTime, localizeApiError } from '../../../api/utils'
-import { SkeletonLine } from '../../Skeleton'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { rangeKey, toQuery, type RangeState } from './rangeUtils'
-import Copyable from '../../Copyable'
+import Copyable from '../../ui/Copyable'
 
 type Scope = 'all' | 'range'
 const SCOPES: Scope[] = ['all', 'range']

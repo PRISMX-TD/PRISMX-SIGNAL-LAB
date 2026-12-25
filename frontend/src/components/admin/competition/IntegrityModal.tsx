@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import AdminSheet from '../AdminSheet'
-import { SkeletonLine } from '../../Skeleton'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { adminApi } from '../../../api/client'
 import { fmtTime, localizeApiError } from '../../../api/utils'
 import type { CompetitionIntegrity } from '../../../api/types'

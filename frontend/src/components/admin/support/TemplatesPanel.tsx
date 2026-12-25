@@ -6,9 +6,9 @@ import { useTranslation } from 'react-i18next'
 import { adminSupportApi } from '../../../api/client'
 import type { SupportTemplate } from '../../../api/supportTypes'
 import { APP_LANGS } from '../../../i18n'
-import ConfirmModal from '../../ConfirmModal'
-import Select from '../../Select'
-import { SkeletonLine } from '../../Skeleton'
+import ConfirmModal from '../../ui/ConfirmModal'
+import Select from '../../ui/Select'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { errText } from '../../support/supportUi'
 
 interface Draft {

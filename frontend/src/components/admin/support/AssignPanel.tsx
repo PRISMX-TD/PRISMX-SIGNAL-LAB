@@ -17,8 +17,8 @@ import {
   type FollowUpPriority,
   type SupportMember,
 } from '../../../api/supportTypes'
-import ConfirmModal from '../../ConfirmModal'
-import Select from '../../Select'
+import ConfirmModal from '../../ui/ConfirmModal'
+import Select from '../../ui/Select'
 import EmailRecipientPicker, { type Picked } from '../EmailRecipientPicker'
 import { errText } from '../../support/supportUi'
 

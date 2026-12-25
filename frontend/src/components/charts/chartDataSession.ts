@@ -21,7 +21,7 @@ import { keepIfEqual } from '../../store/keepIfEqual'
 import { fillGap, joinTail, markGapVerified, newGapVerdicts, nextUnverifiedGap, olderBarsChanged, pageDiffers, tailHasHole, type GapVerdicts } from './tailRepair'
 import { netQuality } from '../../store/netQuality'
 import { isAppHidden, onForeground } from '../../utils/appVisibility'
-import { startPolling } from '../../utils/usePollWhileVisible'
+import { startPolling } from '../../utils/hooks/usePollWhileVisible'
 import type { ReplayController } from './replay/replayController'
 
 // liveBidRef：当前品种的券商实时买价（由 ChartsPage 的叶子组件 LiveBarSync 写入）。

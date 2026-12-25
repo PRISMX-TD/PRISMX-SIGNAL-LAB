@@ -16,7 +16,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { isTopDialog, popDialog, pushDialog } from '../../utils/dialogStack'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 
 export interface Mat {
   blur: number; dim: number; tint: number[]

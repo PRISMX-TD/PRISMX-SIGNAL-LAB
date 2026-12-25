@@ -6,8 +6,8 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { pushApi } from '../../api/client'
 import { fmtStamp } from '../../api/utils'
-import { getPushDiag } from '../../utils/pushDiag'
-import { detectPushEnv, isStandalone } from '../../utils/pushEnv'
+import { getPushDiag } from '../../utils/push/pushDiag'
+import { detectPushEnv, isStandalone } from '../../utils/push/pushEnv'
 import Ic from '../dash2/Ic'
 
 type Probe = { label: string; value: string; ok: boolean | null }

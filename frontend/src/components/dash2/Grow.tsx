@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { createPortal } from 'react-dom'
 import LQ from '../../lib/liquid/liquid.js'
 import type { LqPop, LqPopAnchor, LqPopLook, LqPopOpts } from '../../lib/liquid/liquid.js'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 import { lockScroll } from '../../utils/scrollLock'
 import { GLASS, matOf, type Mat } from '../pops/GlassPop'
 

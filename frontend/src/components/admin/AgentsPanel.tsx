@@ -19,12 +19,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../api/client'
 import { localizeApiError } from '../../api/utils'
-import { SkeletonLine } from '../Skeleton'
-import Switch from '../Switch'
-import ConfirmModal from '../ConfirmModal'
-import Select from '../Select'
+import { SkeletonLine } from '../ui/Skeleton'
+import Switch from '../ui/Switch'
+import ConfirmModal from '../ui/ConfirmModal'
+import Select from '../ui/Select'
 import type { AdminAgentTree, AdminAgentTreeNode, AdminUser } from '../../api/types'
-import Copyable from '../Copyable'
+import Copyable from '../ui/Copyable'
 
 export default function AgentsPanel() {
   const { t } = useTranslation()

@@ -5,7 +5,7 @@
 // number comes from the roster already loaded; nothing is fetched here.
 import { useTranslation } from 'react-i18next'
 import { ALL_FOLLOW_UP_GOALS, FOLLOW_UP_STAFF_STATUSES, type FollowUp, type FollowUpStaffStatus } from '../../api/supportTypes'
-import { SkeletonLine } from '../Skeleton'
+import { SkeletonLine } from '../ui/Skeleton'
 import { IconUsers } from './deskIcons'
 
 // 比例条与格子上的状态色（实色），与标签同一套色相 / solid status colours, same hues as the labels

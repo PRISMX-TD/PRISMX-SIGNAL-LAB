@@ -17,8 +17,8 @@
 import { useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useBackToClose } from '../../utils/useBackToClose'
-import { useDialogA11y } from '../../utils/useDialogA11y'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
+import { useDialogA11y } from '../../utils/hooks/useDialogA11y'
 
 export default function AdminSheet({
   title,

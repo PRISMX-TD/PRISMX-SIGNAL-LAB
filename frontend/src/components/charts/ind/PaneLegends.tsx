@@ -21,8 +21,8 @@ import { EMPTY } from '../../../utils/format'
 import { defOf } from './registry'
 import { instArgs, plotStyle, resolveColor } from './style'
 import type { IndDef, IndInstance, IndLayout, ScalePin } from './types'
-import { useBackToClose } from '../../../utils/useBackToClose'
-import { useMediaQuery } from '../../../utils/useMediaQuery'
+import { useBackToClose } from '../../../utils/hooks/useBackToClose'
+import { useMediaQuery } from '../../../utils/hooks/useMediaQuery'
 
 export interface LegendActions {
   toggleHidden: (uid: string) => void

@@ -8,7 +8,7 @@ import { adminApi } from '../../../api/client'
 import type { AdminIpUser, AdminUserIp } from '../../../api/types'
 import { fmtTime, localizeApiError } from '../../../api/utils'
 import AdminSheet from '../AdminSheet'
-import { SkeletonLine } from '../../Skeleton'
+import { SkeletonLine } from '../../ui/Skeleton'
 
 type Props = { userId: string; userLabel: string; onClose: () => void; onPickUser: (email: string) => void }
 

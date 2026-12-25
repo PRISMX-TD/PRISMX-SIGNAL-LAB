@@ -13,7 +13,7 @@
 // indicators at all, leaving the user with markers and nothing to check them
 // against.
 import { useEffect, useRef } from 'react'
-import { fmtChartTime, toLinePoints } from '../../utils/chartSeries'
+import { fmtChartTime, toLinePoints } from '../../utils/chart/chartSeries'
 import {
   createChart,
   ColorType,
@@ -25,7 +25,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { DOWN_COLOR, UP_COLOR } from '../charts/canvasColors'
-import { bollinger, closes, donchianHigh, donchianLow, ema, macd, rsi, sma } from '../../utils/indicators'
+import { bollinger, closes, donchianHigh, donchianLow, ema, macd, rsi, sma } from '../../utils/chart/indicators'
 import type { DerivedOverlay } from './conditionOverlays'
 import type {
   Candle,
@@ -47,8 +47,8 @@ const PENDING_COLOR = '#fbbf24'
 // use the full set — the cap applies only to what is drawn on the chart.
 const CHART_TRADE_CAP = 500
 
-// fmtChartTime / toLinePoints 与图表页共用一份：utils/chartSeries.ts。
-// fmtChartTime / toLinePoints are shared with the chart page: utils/chartSeries.ts.
+// fmtChartTime / toLinePoints 与图表页共用一份：utils/chart/chartSeries.ts。
+// fmtChartTime / toLinePoints are shared with the chart page: utils/chart/chartSeries.ts.
 
 interface BacktestChartProps {
   bars: Candle[]

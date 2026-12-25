@@ -6,7 +6,7 @@ import { displaySymbol } from '../../../api/utils'
 import { EMPTY } from '../../../utils/format'
 import { useAcctFigures, useClosedSummary, fmtMoney, fmtSignedPct, toneOf } from '../../dash2/data'
 import { readStorage, writeStorage } from '../../../utils/safeStorage'
-import { usePartnerBroker } from '../../PartnerBrokerCard'
+import { usePartnerBroker } from '../../notices/PartnerBrokerCard'
 import { num, atPrice, posKey, cls } from './kit'
 
 /* ───────── 账户卡：净值 · 风险尺 · 保证金 ───────── */

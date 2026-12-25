@@ -24,7 +24,7 @@ import { displaySymbol, fmtTime, localizeApiError, fmtMoney } from '../api/utils
 import Ic from '../components/dash2/Ic'
 import LqSlider from '../components/lq/LqSlider'
 import { NumRow, cls } from '../components/msc2/StratParts'
-import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { useDocumentTitle } from '../utils/hooks/useDocumentTitle'
 import { appTitle } from '../utils/routeTitle'
 import type { SimulateResult } from '../api/types'
 import { EMPTY } from '../utils/format'

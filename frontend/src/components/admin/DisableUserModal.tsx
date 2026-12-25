@@ -23,7 +23,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { DISABLE_REASON_MAX, normalizeDisableReason } from './userStatus'
-import { useDialogA11y } from '../../utils/useDialogA11y'
+import { useDialogA11y } from '../../utils/hooks/useDialogA11y'
 
 interface Props {
   /** 被停用者的邮箱，写进确认文案——按下去之前要能确认"是这个人"。
@@ -39,8 +39,8 @@ interface Props {
 export default function DisableUserModal({ email, busy, onConfirm, onCancel }: Props) {
   const { t } = useTranslation()
   const [raw, setRaw] = useState('')
-  // 与 ConfirmModal 同款的键盘/读屏处理（见 utils/useDialogA11y）。
-  // Same keyboard/screen-reader handling as ConfirmModal (see utils/useDialogA11y).
+  // 与 ConfirmModal 同款的键盘/读屏处理（见 utils/hooks/useDialogA11y）。
+  // Same keyboard/screen-reader handling as ConfirmModal (see utils/hooks/useDialogA11y).
   const sheetRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   useDialogA11y(sheetRef, () => { if (!busy) onCancel() })

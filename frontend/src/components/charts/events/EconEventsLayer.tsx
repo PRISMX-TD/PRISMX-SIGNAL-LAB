@@ -22,7 +22,7 @@ import { Countdown, filled, fmtNum, rowsOf } from '../../admin/econ/econShared'
 import { BLOCK_DAYS, type EconEvent } from './econEvents'
 import { BADGE_R, EconEventsPrimitive, impColor, type DrawnCluster } from './EconEventsPrimitive'
 import { useEconEvents } from './useEconEvents'
-import { useBackToClose } from '../../../utils/useBackToClose'
+import { useBackToClose } from '../../../utils/hooks/useBackToClose'
 import '../../../styles/chart-events.css'
 
 export interface EconEventsLayerProps {

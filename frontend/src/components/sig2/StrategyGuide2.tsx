@@ -22,10 +22,10 @@ import { announcementRichBody, imageDims, parseRichBody } from '../../utils/rich
 import { safeHttpUrl } from '../../utils/safeUrl'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
-import RichText from '../RichText'
+import RichText from '../ui/RichText'
 import { effectiveStatus } from '../signals/SignalView'
 import { resolveWinratePick } from '../winrate/useWinratePick'
-import { pick } from '../strategyGuide'
+import { pick } from './strategyGuide'
 import { useGuides, signalNameOf } from '../../store/guides'
 
 /* ───────── 数据：列表、详情、页签上的条数共用 / shared by list, detail and tab count ───────── */

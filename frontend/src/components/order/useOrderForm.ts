@@ -18,8 +18,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MT5Account, OrderEntryType, PendingType, Quote } from '../../api/types'
 import { accountLacksSymbol, brokerSymbol, limitLotInput, clientOrderId } from '../../api/utils'
-import { pickDefaultAccount, useLastAccount } from '../../utils/useLastAccount'
-import { useLastVolume } from '../../utils/useLastVolume'
+import { pickDefaultAccount, useLastAccount } from '../../utils/hooks/useLastAccount'
+import { useLastVolume } from '../../utils/hooks/useLastVolume'
 import { useAccountQuote } from '../../store/live'
 import {
   canSizeByRisk,

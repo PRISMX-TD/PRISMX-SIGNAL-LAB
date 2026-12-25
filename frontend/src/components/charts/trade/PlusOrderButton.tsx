@@ -11,7 +11,7 @@ import type { IChartApi, MouseEventParams } from 'lightweight-charts'
 import type { MainSeriesApi } from '../useChartEngine'
 import { isChartAlive } from '../chartLifecycle'
 import { autoEntryType, type Side } from './tradeMath'
-import { useBackToClose } from '../../../utils/useBackToClose'
+import { useBackToClose } from '../../../utils/hooks/useBackToClose'
 
 interface Props {
   chart: IChartApi

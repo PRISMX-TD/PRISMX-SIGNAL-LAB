@@ -4,7 +4,7 @@
 // them. Gone on reload or account change and never written to disk (they may hold customer details). The
 // internal-note switch is part of the draft: without it a note could go out to the user as a reply.
 import type { TicketPriority, TicketStatus } from '../../api/types'
-import type { PendingImage } from '../TicketImages'
+import type { PendingImage } from './TicketImages'
 
 export interface TicketDraft {
   text: string

@@ -6,7 +6,7 @@
 // (/competitions?c=<id>) gets shared verbatim; a logged-out opener should land on the
 // public page /c/<id>, not the login page (a non-public competition shows its own
 // not-found notice with a login link). Everything else still goes to /login.
-import { isCompId } from './compIntent'
+import { isCompId } from './competition/compIntent'
 
 // 未登录也能原地打开、不跳登录页的受保护地址。目前只有公告详情（/announcements/<id>）：
 // 公告链接常被转发到群里，打开的人不一定有账号。页面自己换成公开外壳与公开接口

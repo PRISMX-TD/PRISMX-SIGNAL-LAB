@@ -10,10 +10,10 @@ import { baseSymbol, limitLotInput } from '../../../api/utils'
 import { defaultVolume, normalizeVolume, stepVolume } from '../../order/orderMath'
 import SlideToConfirm from '../../order/SlideToConfirm'
 import { useMarketClosedText, useMarketStatus } from '../../order/useMarketStatus'
-import { useLastVolume } from '../../../utils/useLastVolume'
+import { useLastVolume } from '../../../utils/hooks/useLastVolume'
 import { pointSize, type Side } from './tradeMath'
 import type { ChartPlace } from './useTradeActions'
-import { useBackToClose } from '../../../utils/useBackToClose'
+import { useBackToClose } from '../../../utils/hooks/useBackToClose'
 
 interface Props {
   symbol: string

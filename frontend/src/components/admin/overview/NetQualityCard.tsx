@@ -8,8 +8,8 @@ import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import type { AdminNetQuality } from '../../../api/types'
 import { fmtStamp, localizeApiError } from '../../../api/utils'
-import { usePollWhileVisible } from '../../../utils/usePollWhileVisible'
-import { SkeletonLine } from '../../Skeleton'
+import { usePollWhileVisible } from '../../../utils/hooks/usePollWhileVisible'
+import { SkeletonLine } from '../../ui/Skeleton'
 
 const REFRESH_MS = 30_000
 const SEG = [

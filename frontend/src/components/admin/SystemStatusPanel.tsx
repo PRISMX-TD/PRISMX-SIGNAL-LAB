@@ -24,9 +24,9 @@ import type {
   AdminSystemStatus, CapacityInfo, CapacityMetricKey, HealthComponent, HealthLevel, HealthLoopRow, OpsBudget,
   OpsHistoryItem, OpsStatus,
 } from '../../api/types'
-import { useDialogA11y } from '../../utils/useDialogA11y'
-import ConfirmModal from '../ConfirmModal'
-import { SkeletonLine } from '../Skeleton'
+import { useDialogA11y } from '../../utils/hooks/useDialogA11y'
+import ConfirmModal from '../ui/ConfirmModal'
+import { SkeletonLine } from '../ui/Skeleton'
 
 const REFRESH_MS = 15_000
 

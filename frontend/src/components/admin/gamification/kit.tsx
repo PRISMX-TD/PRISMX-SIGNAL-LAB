@@ -1,7 +1,7 @@
 // 等级勋章后台共用的小件 / small pieces shared by the gamification admin
 import type { TFunction } from 'i18next'
 import { fmtStamp, fmtProgressNum } from '../../../api/utils'
-import Switch from '../../Switch'
+import Switch from '../../ui/Switch'
 import type { GamificationMe, LeaderboardBoard, AdminLeaderboardPeriod, GamificationTask } from '../../../api/types'
 
 export type SelectedUser = GamificationMe & { email: string }

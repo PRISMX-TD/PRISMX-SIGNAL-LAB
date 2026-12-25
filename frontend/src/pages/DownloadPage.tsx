@@ -1,8 +1,8 @@
 // 下载页：提供 PRISMX 桥接程序下载、使用教程与注意事项。
 // Download page: PRISMX Bridge download, usage guide and important notes.
 import { useEffect, useState } from 'react'
-import PageHead from '../components/PageHead'
-import SocialLinks, { useHasSocialLinks } from '../components/SocialLinks'
+import PageHead from '../components/shell/PageHead'
+import SocialLinks, { useHasSocialLinks } from '../components/shell/SocialLinks'
 import { useTranslation } from 'react-i18next'
 import { bridgeVersionApi } from '../api/client'
 

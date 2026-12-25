@@ -2,21 +2,21 @@
 // Bridge sub-page: everything that requires the local PRISMX Bridge (API token,
 // connected accounts, symbol suffix, setup steps).
 import { useEffect, useState } from 'react'
-import PageHead from '../components/PageHead'
+import PageHead from '../components/shell/PageHead'
 
 import { useTranslation } from 'react-i18next'
 import { accountApi, eaApi } from '../api/client'
 import { useLive } from '../store/live'
 import { localizeApiError } from '../api/utils'
-import ConfirmModal from '../components/ConfirmModal'
-import TokenRevealModal from '../components/TokenRevealModal'
-import { useBackToClose } from '../utils/useBackToClose'
+import ConfirmModal from '../components/ui/ConfirmModal'
+import TokenRevealModal from '../components/acc2/TokenRevealModal'
+import { useBackToClose } from '../utils/hooks/useBackToClose'
 import type { MT5Account } from '../api/types'
-import Toast from '../components/Toast'
-import { useToastState } from '../utils/useToastState'
-import { EmailVerifyInline } from '../components/EmailVerifyNotice'
+import Toast from '../components/ui/Toast'
+import { useToastState } from '../utils/hooks/useToastState'
+import { EmailVerifyInline } from '../components/notices/EmailVerifyNotice'
 import { useAuth } from '../store/auth'
-import { copyToClipboard } from '../components/Copyable'
+import { copyToClipboard } from '../components/ui/Copyable'
 import { EMPTY } from '../utils/format'
 
 export default function BridgePage() {

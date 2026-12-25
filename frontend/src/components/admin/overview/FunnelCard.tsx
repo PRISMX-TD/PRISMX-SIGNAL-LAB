@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import type { AdminFunnelSteps, AdminFunnelWeek, AdminPotentialCustomers } from '../../../api/types'
 import { fmtTime, localizeApiError } from '../../../api/utils'
-import { SkeletonLine } from '../../Skeleton'
+import { SkeletonLine } from '../../ui/Skeleton'
 
 type Step = keyof AdminFunnelSteps
 const STEPS: Step[] = ['registered', 'potential', 'bound', 'boundReal', 'boundDemo', 'traded']

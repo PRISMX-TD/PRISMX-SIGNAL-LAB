@@ -1,13 +1,13 @@
 // 指标注册表（阶段 4 第一批 43 种 + 第二批 44 种；第三批 12 种在 registry3.ts）：每种指标的输入、默认样式、参考线、填充与计算。
 // 引擎、图例、添加对话框、设置对话框都只认这一份；加指标 = 这里加一项 + 五种语言的名字与说明。
-// 数学在 ./math.ts（TradingView 的公式口径）；四个合作作者的自定义指标沿用 utils/indicators.ts。
+// 数学在 ./math.ts（TradingView 的公式口径）；四个合作作者的自定义指标沿用 utils/chart/indicators.ts。
 // Indicator registry (phase 4: 43 kinds in batch 1 + 44 in batch 2; batch 3 adds 12 in registry3.ts): inputs, default styles, reference lines,
 // fills and compute for each. The engine, legend, add dialog and settings dialog all read
 // only this; adding one = an entry here + its name and description in five languages.
 // Math lives in ./math.ts (TradingView formulas); the four partner indicators keep using
-// utils/indicators.ts.
+// utils/chart/indicators.ts.
 import type { Candle } from '../../../api/types'
-import { kdj as kdjLegacy, parabolicSar, superTrend, xmaBand, maCandle, shenlong, wallZones } from '../../../utils/indicators'
+import { kdj as kdjLegacy, parabolicSar, superTrend, xmaBand, maCandle, shenlong, wallZones } from '../../../utils/chart/indicators'
 import { parseInterval } from '../intervals'
 import { periodKeyOf } from './periods'
 import {

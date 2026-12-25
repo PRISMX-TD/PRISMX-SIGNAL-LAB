@@ -8,7 +8,7 @@
 import { useTranslation } from 'react-i18next'
 import type { FollowUp, FollowUpStaffStatus, SupportRequest } from '../../api/supportTypes'
 import { FOLLOW_UP_STAFF_STATUSES } from '../../api/supportTypes'
-import { SkeletonLine } from '../Skeleton'
+import { SkeletonLine } from '../ui/Skeleton'
 import { IconUsers } from './deskIcons'
 import { Avatar, FU_PRIORITY_TONE, FU_STATUS_TONE, Tag, fmtListTime } from './supportUi'
 

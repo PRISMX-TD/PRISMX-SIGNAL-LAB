@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import type { MT5Account, PersonalWinRate } from '../../api/types'
 import { orderApi } from '../../api/client'
 import { useLive } from '../../store/live'
-import { usePollWhileVisible, winratePollMs } from '../../utils/usePollWhileVisible'
+import { usePollWhileVisible, winratePollMs } from '../../utils/hooks/usePollWhileVisible'
 import { usePrefs } from '../../store/prefs'
 import { useAccountAdj, useAccountFunds } from '../../store/live'
 

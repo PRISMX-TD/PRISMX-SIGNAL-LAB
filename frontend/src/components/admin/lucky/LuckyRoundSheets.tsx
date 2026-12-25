@@ -11,7 +11,7 @@ import { adminApi } from '../../../api/client'
 import type { LuckyRoundAdmin } from '../../../api/luckyTypes'
 import { localizeApiError } from '../../../api/utils'
 import AdminSheet from '../AdminSheet'
-import ConfirmModal from '../../ConfirmModal'
+import ConfirmModal from '../../ui/ConfirmModal'
 import LuckyModeOptions from './LuckyModeOptions'
 import {
   NAME_EN_MAX, NAME_MAX, deleteNameMatches, endsInPast, fromLocalInput, roundFormProblem, roundPatch, shown, toLocalInput, type RoundForm,

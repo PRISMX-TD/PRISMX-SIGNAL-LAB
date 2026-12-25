@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import LQ from '../../../lib/liquid/liquid.js'
-import { useBackToClose } from '../../../utils/useBackToClose'
+import { useBackToClose } from '../../../utils/hooks/useBackToClose'
 import Ic from '../../dash2/Ic'
 
 interface LqPopInst {

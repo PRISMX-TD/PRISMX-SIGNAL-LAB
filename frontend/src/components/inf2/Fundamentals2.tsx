@@ -15,7 +15,7 @@ import { fundamentalsApi } from '../../api/client'
 import type { FundFactor, FundSymbol, FundamentalsData } from '../../api/types'
 import { localizeApiError, parseTime } from '../../api/utils'
 import { LOCALE_TAG, currentLang } from '../../i18n'
-import { useMediaQuery } from '../../utils/useMediaQuery'
+import { useMediaQuery } from '../../utils/hooks/useMediaQuery'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 

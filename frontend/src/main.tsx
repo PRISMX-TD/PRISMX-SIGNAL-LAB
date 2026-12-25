@@ -14,7 +14,7 @@ import App, { bootPreload } from './App'
 import { onIdle } from './utils/idle'
 import { IP_WEB_ORIGINS } from './api/apiBase'
 import { trackKeyboardNav } from './utils/keyboardFocus'
-import { recordDiag } from './utils/pushDiag'
+import { recordDiag } from './utils/push/pushDiag'
 import { FESTIVAL_DEMO } from './festival/FestivalProvider'
 import { installMockBackend, mockActive } from './festival/demo/mockBackend'
 
@@ -32,7 +32,7 @@ import { installMockBackend, mockActive } from './festival/demo/mockBackend'
 // browser tab — the opposite of "no zoom on any platform."
 
 // Service Worker 注册。此前只有「用户开启推送」这一条路径会注册它（见
-// utils/push.ts 的 getSWReg），所以从不开推送的用户身上，这个 SW 根本不存在。
+// utils/push/push.ts 的 getSWReg），所以从不开推送的用户身上，这个 SW 根本不存在。
 // 现在 SW 还负责离线壳（见 public/sw.js），那部分对所有人都该生效，所以在应用
 // 启动时统一注册一次。
 // 失败静默：注册不上只是少一层离线兜底与推送能力，不该影响应用本身启动。
@@ -40,18 +40,18 @@ import { installMockBackend, mockActive } from './festival/demo/mockBackend'
 // 在首屏渲染完之后才有意义（为什么不再用 load 事件见下方）。
 //
 // Service worker registration. Previously the only path that registered it was
-// "user enables push" (see getSWReg in utils/push.ts), so for anyone who never
+// "user enables push" (see getSWReg in utils/push/push.ts), so for anyone who never
 // turned push on, the worker simply didn't exist. It now also provides the offline
 // shell (see public/sw.js), which should apply to everyone — hence one
 // registration at app start. Failures are silent: not registering only costs the
 // offline fallback and push, and must not affect the app booting. Deferred to an
 // idle period (not the load event any more, see below) because registration competes with first paint for network and main
 // thread, while what it buys (an offline fallback) only matters afterwards.
-// 2026-09-19：这里是全站**唯一**的注册点。utils/push.ts 的 getSWReg 曾经自己再注册
+// 2026-09-19：这里是全站**唯一**的注册点。utils/push/push.ts 的 getSWReg 曾经自己再注册
 // 一遍，两条路径抢着写同一个 sw-register 诊断格子（pushDiag 是 Map，后写覆盖先写），
 // 排查推送时看到的可能是这一次的结果而不是推送路径的；它现在改成等
 // navigator.serviceWorker.ready，不再注册。
-// Since 2026-09-19 this is the only registration site. getSWReg in utils/push.ts
+// Since 2026-09-19 this is the only registration site. getSWReg in utils/push/push.ts
 // used to register again, and the two racing paths wrote the same sw-register
 // diagnostics slot (pushDiag is a Map, last write wins), so the entry seen while
 // debugging push could belong to this call rather than the push path. It now

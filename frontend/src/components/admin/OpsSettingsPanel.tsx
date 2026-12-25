@@ -17,12 +17,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../api/client'
 import { localizeApiError } from '../../api/utils'
-import Switch from '../Switch'
-import NumberInput from '../NumberInput'
+import Switch from '../ui/Switch'
+import NumberInput from '../ui/NumberInput'
 import GuestPreviewSection from './GuestPreviewSection'
 import ApiEntriesSection from './ApiEntriesSection'
-import { SkeletonLine } from '../Skeleton'
-import { useToast } from '../../utils/useToast'
+import { SkeletonLine } from '../ui/Skeleton'
+import { useToast } from '../../utils/hooks/useToast'
 import type {
   AdminBrokerSettings,
   AdminEmailGateSettings,

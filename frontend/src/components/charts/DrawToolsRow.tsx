@@ -15,7 +15,7 @@ import { IcMagnet, IcStay, IcLock, IcEye, IcTree, IcTrash } from './draw/railIco
 import ChartPopover from './ChartPopover'
 import { usePrefs } from '../../store/prefs'
 import { CHART_PREFS_NS } from './useChartPrefs'
-import { useOverflowHint } from '../../utils/useOverflowHint'
+import { useOverflowHint } from '../../utils/hooks/useOverflowHint'
 
 // 图标 2026-11-26 起在 draw/DrawToolIcon（28 格细线 + 空心端点）；这里转出，旧的引用不用改
 // Icons live in draw/DrawToolIcon since 2026-11-26 (28 grid, hollow anchors); re-exported for existing imports

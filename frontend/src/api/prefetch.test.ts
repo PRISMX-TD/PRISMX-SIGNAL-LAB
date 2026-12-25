@@ -3,7 +3,7 @@
 // First-screen prefetch rules: allow-listed paths only, consumed once, bound to the token,
 // expiring, waits for an in-flight bootstrap, and a failed bootstrap means no prefetch.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import bellSrc from '../components/NotificationBell.tsx?raw'
+import bellSrc from '../components/shell/NotificationBell.tsx?raw'
 import { PREFETCH_PATHS, beginPrefetch, clearPrefetch, takePrefetched } from './prefetch'
 
 afterEach(() => {

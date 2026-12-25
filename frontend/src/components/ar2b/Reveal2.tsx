@@ -11,7 +11,7 @@
 import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LuckyDraw } from '../../api/luckyTypes'
-import { revealCopy } from '../../utils/luckyView'
+import { revealCopy } from '../../utils/lucky/luckyView'
 import GlassPop, { VIOLET } from '../pops/GlassPop'
 import { ClaimForm, useClaim } from '../lucky/ClaimActions'
 import TicketWallet from '../lucky/TicketWallet'

@@ -3,10 +3,10 @@ import { memo, useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import { localizeApiError, fmtScorePct } from '../../../api/utils'
-import { SkeletonLine } from '../../Skeleton'
-import Select from '../../Select'
+import { SkeletonLine } from '../../ui/Skeleton'
+import Select from '../../ui/Select'
 import type { LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory } from '../../../api/types'
-import Copyable from '../../Copyable'
+import Copyable from '../../ui/Copyable'
 import { PREVIEW_BOARDS, PREVIEW_PERIODS, periodLabel, type PreviewPeriod } from './kit'
 
 // 榜单预览、用户检查器各管各的状态并 memo：调设置、搜人打字时互不重画。

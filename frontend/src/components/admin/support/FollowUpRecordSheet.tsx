@@ -13,11 +13,11 @@ import { adminSupportApi } from '../../../api/client'
 import type { AdminFollowUpRecord, FollowUpEvent, FollowUpNote, SupportMember } from '../../../api/supportTypes'
 import { fmtDayShort, parseTime } from '../../../api/utils'
 import AdminSheet from '../AdminSheet'
-import ConfirmModal from '../../ConfirmModal'
-import Select from '../../Select'
-import { SkeletonLine } from '../../Skeleton'
+import ConfirmModal from '../../ui/ConfirmModal'
+import Select from '../../ui/Select'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { Avatar, FU_PRIORITY_TONE, FU_STATUS_TONE, Tag, errText, fmtClock } from '../../support/supportUi'
-import Copyable from '../../Copyable'
+import Copyable from '../../ui/Copyable'
 
 type Item = { kind: 'note'; at: number; note: FollowUpNote } | { kind: 'event'; at: number; ev: FollowUpEvent }
 

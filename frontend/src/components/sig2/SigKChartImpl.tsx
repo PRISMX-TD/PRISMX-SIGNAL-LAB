@@ -30,7 +30,7 @@ import {
 import { chartApi } from '../../api/client'
 import type { Candle } from '../../api/types'
 import { useGlobalQuote } from '../../store/live'
-import { closes, ema } from '../../utils/indicators'
+import { closes, ema } from '../../utils/chart/indicators'
 import { fmtPrice } from '../dash2/data'
 import { makeTimeFormatters } from '../charts/chartTime'
 import i18n from '../../i18n'

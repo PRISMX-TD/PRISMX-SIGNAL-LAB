@@ -11,7 +11,7 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LuckyPrizePublic } from '../../api/luckyTypes'
-import { indexAtRotation, slotSpan, targetRotation } from '../../utils/luckyWheel'
+import { indexAtRotation, slotSpan, targetRotation } from '../../utils/lucky/luckyWheel'
 import { isCalm } from '../../utils/calm'
 import { playTick } from '../lucky/luckySound'
 import { playSpin } from '../lucky/spinMotion'

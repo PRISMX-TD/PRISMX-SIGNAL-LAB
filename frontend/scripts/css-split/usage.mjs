@@ -23,8 +23,8 @@ export const KNOWN_VALUES = {
   'src/components/sig2/Analysis2.tsx': { 'dsh-': { values: ['good', 'mid', 'bad'], from: 'src/components/sig2/Analysis2.tsx' } },
   'src/components/sig2/SignalsLive.tsx': { 'dsh-': { values: GRADES, from: 'src/components/sig2/SignalsLive.tsx' } },
   'src/components/msc2/GuestBoard.tsx': { 'dsh-': { values: ['good', 'mid', 'bad'], from: 'src/components/dash2/data.ts' } },
-  'src/components/CompetitionMarquee.tsx': { 'is-': { values: ['running', 'regOpen', 'upcoming'], from: 'src/components/CompetitionMarquee.tsx' } },
-  'src/components/CompetitionNavBadge.tsx': { 'is-': { values: ['live', 'join'], from: 'src/components/CompetitionNavBadge.tsx' } },
+  'src/components/competition/CompetitionMarquee.tsx': { 'is-': { values: ['running', 'regOpen', 'upcoming'], from: 'src/components/competition/CompetitionMarquee.tsx' } },
+  'src/components/competition/CompetitionNavBadge.tsx': { 'is-': { values: ['live', 'join'], from: 'src/components/competition/CompetitionNavBadge.tsx' } },
   'src/components/charts/OrderTicket.tsx': { 'is-': { values: ['ok', 'error', 'info'], from: 'src/components/charts/OrderTicket.tsx' } },
 }
 // 外壳类名太短，日文文案（'pt' = 点）、着色器变量里都有同样的词；这几个只认代码里按空白切出来的整个词。

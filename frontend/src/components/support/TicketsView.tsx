@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { useMediaQuery } from '../../utils/useMediaQuery'
+import { useMediaQuery } from '../../utils/hooks/useMediaQuery'
 import CustomerCard from './CustomerCard'
 import TicketQueue from './TicketQueue'
 import TicketThread from './TicketThread'

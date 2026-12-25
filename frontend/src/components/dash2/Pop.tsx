@@ -6,7 +6,7 @@
 // button with transform-origin at the button's corner; closes on outside click or Escape and
 // returns focus to the button.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 
 export function usePop() {
   const [open, setOpen] = useState(false)

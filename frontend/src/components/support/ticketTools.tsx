@@ -15,8 +15,8 @@ import { adminApi, adminSupportApi, supportApi } from '../../api/client'
 import type { SupportTemplate } from '../../api/supportTypes'
 import type { Ticket, TicketCategory } from '../../api/types'
 import { APP_LANGS } from '../../i18n'
-import Select from '../Select'
-import { SkeletonLine } from '../Skeleton'
+import Select from '../ui/Select'
+import { SkeletonLine } from '../ui/Skeleton'
 import { DeskModal, errText } from './supportUi'
 
 export const TICKET_CATEGORIES: TicketCategory[] = ['account', 'payment', 'claim', 'technical', 'feature', 'follow_up']

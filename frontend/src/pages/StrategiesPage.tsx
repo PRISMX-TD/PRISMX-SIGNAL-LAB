@@ -37,8 +37,8 @@ import type {
   TakeProfitMethod,
   UserStrategy,
 } from '../api/types'
-import ChartOrderModal from '../components/ChartOrderModal'
-import ConfirmModal from '../components/ConfirmModal'
+import ChartOrderModal from '../components/order/ChartOrderModal'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import Ic from '../components/dash2/Ic'
 import StratCard, { StratHow, StratSkeleton, StratSlot } from '../components/msc2/StratCard'
 import StratEditor from '../components/msc2/StratEditor'
@@ -51,17 +51,17 @@ import {
   type UsageCatalog,
 } from '../components/strategies/conditionTypes'
 import { useOrderPlacement } from '../components/signals/hooks'
-import { usePollWhileVisible, winratePollMs } from '../utils/usePollWhileVisible'
-import { useBackToClose } from '../utils/useBackToClose'
-import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
-import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { usePollWhileVisible, winratePollMs } from '../utils/hooks/usePollWhileVisible'
+import { useBackToClose } from '../utils/hooks/useBackToClose'
+import { usePresence, SHEET_EXIT_MS } from '../utils/hooks/usePresence'
+import { useDocumentTitle } from '../utils/hooks/useDocumentTitle'
 import { appTitle } from '../utils/routeTitle'
 import { TEMPLATE_LABEL_KEYS } from '../utils/strategyTemplates'
-import Toast from '../components/Toast'
-import { nextExpiryIn } from './strategyExpiry'
+import Toast from '../components/ui/Toast'
+import { nextExpiryIn } from '../components/strategies/strategyExpiry'
 import MsManual from '../components/ms2/MsManual'
 import { msActive, useManualStrategies } from '../utils/manualStrategies'
-import { useToastState } from '../utils/useToastState'
+import { useToastState } from '../utils/hooks/useToastState'
 import { learnStrategyLimit, readStrategyLimit } from '../utils/strategyLimit'
 
 // 每个预设的一句话说明。这些文案 i18n 里一直有（templateXxxDesc），但自从模板

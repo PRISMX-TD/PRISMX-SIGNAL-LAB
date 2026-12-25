@@ -18,7 +18,7 @@ import Ic, { DirIc } from './Ic'
 import { useFocusSwipe } from './useFocusSwipe'
 import { useMarketStatus } from '../order/useMarketStatus'
 import { RANGES, digitsOf, fmtPrice, type HourRate, type RangeKey } from './data'
-import StratName from '../StratName'
+import StratName from '../signals/StratName'
 
 export const cls = (d: number) => (d > 0 ? 'dsh-up' : d < 0 ? 'dsh-down' : 'dsh-flat')
 

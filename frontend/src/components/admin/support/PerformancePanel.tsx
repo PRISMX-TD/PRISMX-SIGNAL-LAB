@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminSupportApi } from '../../../api/client'
 import { CONVERSION_KINDS, type SupportStatsRow } from '../../../api/supportTypes'
-import { SkeletonLine } from '../../Skeleton'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { errText } from '../../support/supportUi'
 
 function bjToday(offsetDays = 0): string {

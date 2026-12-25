@@ -25,11 +25,11 @@ import type {
   EmailPreview,
   EmailStatus,
 } from '../../api/types'
-import { useToast } from '../../utils/useToast'
-import ConfirmModal from '../ConfirmModal'
-import Select from '../Select'
-import { SkeletonLine } from '../Skeleton'
-import Switch from '../Switch'
+import { useToast } from '../../utils/hooks/useToast'
+import ConfirmModal from '../ui/ConfirmModal'
+import Select from '../ui/Select'
+import { SkeletonLine } from '../ui/Skeleton'
+import Switch from '../ui/Switch'
 import { EmailBodyField, useDebounced } from './EmailPanel'
 import { MIN_DELAY, PRESETS, TRIGGER_ORDER } from './emailAutomationTemplates'
 

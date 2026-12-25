@@ -71,7 +71,7 @@
                               index costs more than the debt itself. Index corrected; the file
                               stays put because moving it would change the cascade. */
 /*! css-split old */
-@import './page-head.css';   /* 全站统一页头（components/PageHead.tsx） */
+@import './page-head.css';   /* 全站统一页头（components/shell/PageHead.tsx） */
 @import './dashboard.css';   /* 仪表盘：焦点趋势 / 可执行信号牌 / 其他活跃信号 / 行情 / 时段胜率 / 我的表现 */
 @import './support.css';   /* 客服工单：账本行 / 两栏表单 / 对话流 */
 @import './announcements.css';   /* 公告：铃铛面板 / 公告列表 / 公告详情 */

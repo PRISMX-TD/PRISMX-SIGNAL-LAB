@@ -516,7 +516,7 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void, identity?: 
       // 重连一律由 onclose 驱动，这里再调度一次只会建出多余的连接。它的作用是
       // 让「握手阶段就失败」留下痕迹：那种情况下 onclose 的 code/reason 通常是空的，
       // 开发期没有这一行就只剩浏览器控制台一条红字，读不出是哪条连接。
-      // 刻意不写进 utils/pushDiag：那是推送链路的诊断格子（注册/订阅/上报），
+      // 刻意不写进 utils/push/pushDiag：那是推送链路的诊断格子（注册/订阅/上报），
       // 诊断面板按步骤渲染，混进一条 WebSocket 记录会让面板说不清自己在说什么。
       // onerror deliberately drives nothing: the spec guarantees a close event
       // follows every error, reconnects are driven solely by onclose, and
@@ -524,7 +524,7 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void, identity?: 
       // handshake-stage failure leaves a trace — onclose usually carries an empty
       // code/reason in that case, and without this line there is nothing but one
       // red line in the browser console. Deliberately not written into
-      // utils/pushDiag: that map holds the push pipeline's steps (register /
+      // utils/push/pushDiag: that map holds the push pipeline's steps (register /
       // subscribe / report) and the diagnostics panel renders them by step, so a
       // WebSocket entry would muddle what the panel is reporting.
       socket.onerror = () => {

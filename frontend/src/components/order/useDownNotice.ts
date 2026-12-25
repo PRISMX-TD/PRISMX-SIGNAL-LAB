@@ -6,7 +6,7 @@
 // 2.5 s and leaves at once. If the feed was already down when the popup opened, it shows immediately. Only this space-taking strip
 // waits: the "current / reference price" label changes the moment the feed drops.
 import { useRef } from 'react'
-import { useDelayedFlag } from '../../utils/useDelayedFlag'
+import { useDelayedFlag } from '../../utils/hooks/useDelayedFlag'
 
 const WAIT = { delay: 2500, minVisible: 0 }
 

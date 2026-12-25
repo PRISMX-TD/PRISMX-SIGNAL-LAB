@@ -10,13 +10,13 @@
 // rendered by the backend with the same code that builds the real message.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { usePollWhileVisible } from '../../utils/usePollWhileVisible'
-import { useToast } from '../../utils/useToast'
+import { usePollWhileVisible } from '../../utils/hooks/usePollWhileVisible'
+import { useToast } from '../../utils/hooks/useToast'
 import { adminApi, isAbortError } from '../../api/client'
 import { fmtTime, localizeApiError } from '../../api/utils'
-import ConfirmModal from '../ConfirmModal'
-import Select from '../Select'
-import { SkeletonLine } from '../Skeleton'
+import ConfirmModal from '../ui/ConfirmModal'
+import Select from '../ui/Select'
+import { SkeletonLine } from '../ui/Skeleton'
 import EmailRecipientPicker, { type Picked } from './EmailRecipientPicker'
 import { shrinkImageForEmail } from './shrinkImage'
 import type {

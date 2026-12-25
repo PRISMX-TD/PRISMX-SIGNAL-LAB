@@ -22,12 +22,12 @@ import { checkSlTp } from '../order/orderMath'
 import SymbolLogo from './pro/SymbolLogo'
 import DockHistory from './DockHistory'
 import { createIdempotencyKeys } from '../../utils/idempotencyKeys'
-import ConfirmModal from '../ConfirmModal'
-import { PositionsStaleBanner, hasStalePositions } from '../PositionsLinkNotice'
-import { useBackToClose } from '../../utils/useBackToClose'
+import ConfirmModal from '../ui/ConfirmModal'
+import { PositionsStaleBanner, hasStalePositions } from '../tr2/PositionsLinkNotice'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 import PendingEditor, { type PendingEdit } from './PendingEditor'
 import { onRovingKeyDown } from '../../utils/rovingTabs'
-import { useFirstReveal } from '../../utils/useFirstReveal'
+import { useFirstReveal } from '../../utils/hooks/useFirstReveal'
 import { EMPTY } from '../../utils/format'
 
 interface Props {
@@ -620,8 +620,8 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
               ))}
             </div>
           ) : positions.length === 0 && positionsUnavailable ? (
-            // 读不到 ≠ 没有持仓（见 components/PositionsLinkNotice）。
-            // Can't read is not "no positions" (see components/PositionsLinkNotice).
+            // 读不到 ≠ 没有持仓（见 components/tr2/PositionsLinkNotice）。
+            // Can't read is not "no positions" (see components/tr2/PositionsLinkNotice).
             <div className="term-dk-empty" role="status">
               <b>{t('orders.linkDown')}</b>
               <span>{t('orders.linkDownHint')}</span>

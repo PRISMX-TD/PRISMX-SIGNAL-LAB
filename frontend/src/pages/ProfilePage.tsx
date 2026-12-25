@@ -27,7 +27,7 @@ import MedalTilt from '../components/badges/MedalTilt'
 import RankCoin from '../components/badges/RankCoin'
 import { materialOf } from '../components/badges/medal'
 import Ic from '../components/dash2/Ic'
-import { SkeletonBlock, SkeletonLine } from '../components/Skeleton'
+import { SkeletonBlock, SkeletonLine } from '../components/ui/Skeleton'
 import { isCalm } from '../utils/calm'
 import { EMPTY } from '../utils/format'
 

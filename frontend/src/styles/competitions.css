@@ -69,9 +69,9 @@
   scrollbar-width: none;
 }
 .seg-tabs::-webkit-scrollbar { display: none; }
-/* 右侧还有内容时（utils/useOverflowHint 打上 data-more）右边缘渐隐，提示能往左滑；
+/* 右侧还有内容时（utils/hooks/useOverflowHint 打上 data-more）右边缘渐隐，提示能往左滑；
    放得下时不渐隐。2026-11-15 起。
-   While more content sits to the right (data-more from utils/useOverflowHint) the
+   While more content sits to the right (data-more from utils/hooks/useOverflowHint) the
    right edge fades as a swipe cue; nothing fades when it all fits. Since 2026-11-15. */
 .seg-tabs[data-more] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
@@ -112,7 +112,7 @@
   .seg-tabs button:active { transform: none; }
 }
 
-/* 顶栏比赛徽标（components/CompetitionNavBadge.tsx）：双行，上行大号斜体字用金属渐变 +
+/* 顶栏比赛徽标（components/competition/CompetitionNavBadge.tsx）：双行，上行大号斜体字用金属渐变 +
    一道定时扫光，下行是小字。两种状态各一套色：进行中 is-live 品牌紫 + 绿，报名中
    is-join 香槟金。金色这里用字面值而不是 --gold——那个令牌是终端里的告警/过期色，
    语义不同。高度控制在约 40px，和右侧图标区同一行居中，不把顶栏撑高。

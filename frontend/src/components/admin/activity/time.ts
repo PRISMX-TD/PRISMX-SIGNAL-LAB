@@ -4,7 +4,7 @@
 // 可比较的键，筛选要的是「北京时间某一天的 0 点是 UTC 几点」，两个方向都是纯算术。直接
 // 把 UTC 毫秒数加 8 小时、再用 getUTC* 读出来，结果与浏览器所在时区无关——欧美时区的管理
 // 员看到的分组和中国的一样，单测在任何机器上也是同一个答案。时差常量用全站那一份
-// （utils/indicators 的 DAY_TZ_OFFSET_SEC），解析后端时间用 api/utils 的 parseTime
+// （utils/chart/indicators 的 DAY_TZ_OFFSET_SEC），解析后端时间用 api/utils 的 parseTime
 // （「不带时区就是 UTC」的唯一实现），这里一份都不再抄。
 //
 // The activity log's single notion of time: displayed, grouped by day and converted for
@@ -15,7 +15,7 @@
 // through api/utils' parseTime (the one "no zone means UTC" rule); nothing is re-copied.
 import type { TFunction } from 'i18next'
 import { parseTime } from '../../../api/utils'
-import { DAY_TZ_OFFSET_SEC } from '../../../utils/indicators'
+import { DAY_TZ_OFFSET_SEC } from '../../../utils/chart/indicators'
 
 const OFFSET_MS = DAY_TZ_OFFSET_SEC * 1000
 const DAY_MS = 86_400_000

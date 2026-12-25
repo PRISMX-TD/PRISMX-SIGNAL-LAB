@@ -22,10 +22,10 @@ import {
   type SupportCard,
   type SupportMe,
 } from '../../api/supportTypes'
-import ConfirmModal from '../ConfirmModal'
-import Copyable from '../Copyable'
-import Select from '../Select'
-import { SkeletonLine } from '../Skeleton'
+import ConfirmModal from '../ui/ConfirmModal'
+import Copyable from '../ui/Copyable'
+import Select from '../ui/Select'
+import { SkeletonLine } from '../ui/Skeleton'
 import { copyText } from '../admin/invite/CopyLinkButton'
 import ActionMenu from './ActionMenu'
 import ActivityTimeline from './ActivityTimeline'

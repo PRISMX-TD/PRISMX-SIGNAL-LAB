@@ -12,9 +12,9 @@ import type { AdminStrategyWinRate, Candle, ClosedTrade, MT5Account, Quote } fro
 import { useAccountAdj, useAccountFunds, useLive, usePositions } from '../../store/live'
 import { liveEquity } from '../../store/accountsStatus'
 import { marginLevel } from '../order/orderMath'
-import { pickDefaultAccount, useLastAccount } from '../../utils/useLastAccount'
-import { useClosedTrades } from '../../utils/useClosedTrades'
-import { usePollWhileVisible } from '../../utils/usePollWhileVisible'
+import { pickDefaultAccount, useLastAccount } from '../../utils/hooks/useLastAccount'
+import { useClosedTrades } from '../../utils/hooks/useClosedTrades'
+import { usePollWhileVisible } from '../../utils/hooks/usePollWhileVisible'
 import { bandOf } from '../winrate/shared'
 
 /* ───────── 数字格式 / number formatting ───────── */

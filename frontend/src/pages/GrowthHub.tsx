@@ -36,7 +36,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { userApi } from '../api/client'
 import { useAuth } from '../store/auth'
-import { useOverflowHint } from '../utils/useOverflowHint'
+import { useOverflowHint } from '../utils/hooks/useOverflowHint'
 import { onRovingFocusKeyDown } from '../utils/rovingTabs'
 
 export type GrowthTab = 'achievements' | 'leaderboard' | 'competitions' | 'lucky'

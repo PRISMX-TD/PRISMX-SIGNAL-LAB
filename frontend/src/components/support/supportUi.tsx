@@ -5,7 +5,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, typ
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { fmtDayShort, localizeApiError, parseTime } from '../../api/utils'
-import { useDialogA11y } from '../../utils/useDialogA11y'
+import { useDialogA11y } from '../../utils/hooks/useDialogA11y'
 import type { FollowUpPriority, FollowUpStatus } from '../../api/supportTypes'
 
 export const TICKET_PRIORITY_TONE: Record<string, string> = {

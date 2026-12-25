@@ -20,9 +20,9 @@
 
 import { API_BASE } from '../api/apiBase'
 
-// push：推送链路某一环失败（utils/pushDiag.ts 抽样上报，extra.step 标明哪一环）。
+// push：推送链路某一环失败（utils/push/pushDiag.ts 抽样上报，extra.step 标明哪一环）。
 // 后端 CLIENT_ERROR_KINDS 同步认这个值，否则会被静默丢弃。
-// push: a push-pipeline step failed (sampled by utils/pushDiag.ts; extra.step
+// push: a push-pipeline step failed (sampled by utils/push/pushDiag.ts; extra.step
 // names it). The backend's CLIENT_ERROR_KINDS must list it too or it's dropped.
 export type ClientErrorKind = 'render' | 'chunk' | 'chunk-reload' | 'push'
 

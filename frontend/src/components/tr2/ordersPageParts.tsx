@@ -10,7 +10,7 @@ import { orderApi, ApiHttpError } from '../../api/client'
 import { parseTime, clientOrderId, localizeApiError } from '../../api/utils'
 import type { MT5Account } from '../../api/types'
 import Positions2 from './Positions2'
-import { hasStalePositions, PositionsStaleBanner } from '../PositionsLinkNotice'
+import { hasStalePositions, PositionsStaleBanner } from './PositionsLinkNotice'
 
 // 页面分三个 Tab：实时（持仓与账户）、回顾（绩效分析）、查询（操作记录）。
 // 三者节奏完全不同，摊在一条滚动线上会让页面过长；分开后每屏只回答一个问题。

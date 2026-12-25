@@ -57,13 +57,13 @@
 
          ⚠️ 这段只负责首屏那一次 PageView。本站是 SPA（react-router 前端路由），
          点击导航不会重新加载页面，fbq 不会自动再发 PageView——路由切换的补发在
-         src/components/MetaPixel.tsx 里，两者缺一不可。
+         MetaPixel.tsx 里，两者缺一不可。
 
          Meta Pixel base code, placed as high in <head> as practical per Meta's
          docs: the earlier it runs, the more events land before users navigate
          away. This fires PageView once on initial load only. This site is an SPA,
          so client-side route changes need a manual PageView — see
-         src/components/MetaPixel.tsx. -->
+         MetaPixel.tsx. -->
     <!-- Meta Pixel Code -->
     <script>
       // 2026-09-25 起与 Meta 官方片段有两处不同：
@@ -198,7 +198,7 @@
          Fonts are self-hosted; the old render-blocking Google Fonts link stalled
          first paint from mainland China. See src/styles/fonts.css. -->
     <!-- Google Identity Services（Google 登录 SDK）不再写在这里：改由
-         components/GoogleLoginButton.tsx 在按钮挂载时动态插入（只插一次）。
+         GoogleLoginButton.tsx 在按钮挂载时动态插入（只插一次）。
          绝大多数页面根本没有登录按钮，而 accounts.google.com 在大陆连不通——
          挂在 head 里的这条外链会让每一页的 window load 都等它超时。
          GIS is no longer loaded here; GoogleLoginButton.tsx injects it once on

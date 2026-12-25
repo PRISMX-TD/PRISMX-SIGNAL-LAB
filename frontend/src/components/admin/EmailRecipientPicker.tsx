@@ -13,9 +13,9 @@ import { memo, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminApi, isAbortError } from '../../api/client'
 import { fmtDay, localizeApiError } from '../../api/utils'
-import Pager from '../Pager'
-import Select from '../Select'
-import { SkeletonLine } from '../Skeleton'
+import Pager from '../ui/Pager'
+import Select from '../ui/Select'
+import { SkeletonLine } from '../ui/Skeleton'
 import type { EmailAudiencePlan, EmailKind, EmailPickerAssigned, EmailPickerQuery, EmailPickerUser } from '../../api/types'
 
 // 与后端 EMAIL_LIST_MAX 一致 / matches the backend EMAIL_LIST_MAX

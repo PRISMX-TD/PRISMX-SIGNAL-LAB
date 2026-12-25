@@ -28,13 +28,13 @@ import {
   type SupportProgressRow,
 } from '../../../api/supportTypes'
 import { fmtDayShort, parseTime } from '../../../api/utils'
-import ConfirmModal from '../../ConfirmModal'
-import Select from '../../Select'
-import { SkeletonLine } from '../../Skeleton'
+import ConfirmModal from '../../ui/ConfirmModal'
+import Select from '../../ui/Select'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { Avatar, FU_PRIORITY_TONE, FU_STATUS_TONE, Tag, errText } from '../../support/supportUi'
 import FollowUpRecordSheet from './FollowUpRecordSheet'
-import Copyable from '../../Copyable'
-import { useFirstReveal } from '../../../utils/useFirstReveal'
+import Copyable from '../../ui/Copyable'
+import { useFirstReveal } from '../../../utils/hooks/useFirstReveal'
 
 const PAGE = 50
 const DAY_MS = 86_400_000

@@ -10,8 +10,8 @@
 // rebuilds it. Writes share the invite tab's single busyId gate.
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SkeletonLine } from '../../Skeleton'
-import Switch from '../../Switch'
+import { SkeletonLine } from '../../ui/Skeleton'
+import Switch from '../../ui/Switch'
 import { adminApi } from '../../../api/client'
 import { localizeApiError } from '../../../api/utils'
 import { promoLinkUrl } from '../../../utils/promoLinkUrl'

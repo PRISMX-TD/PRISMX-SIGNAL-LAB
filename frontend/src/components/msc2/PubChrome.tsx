@@ -9,12 +9,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import Logo from '../Logo'
+import Logo from '../ui/Logo'
 import Ic from '../dash2/Ic'
 import { setLanguage } from '../../i18n'
 import { counterpartPath, langFromPath, localePath, type PublicLang } from '../../seo/meta'
-import { usePopoverEscape } from '../../utils/usePopoverEscape'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { usePopoverEscape } from '../../utils/hooks/usePopoverEscape'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 import { GlassMenuBody, useGlassMenu } from './GlassMenu'
 
 // 当前公开页的语言（从 URL 推导）。放这里而不是 seo/meta.ts：要用 react-router 的 hook / current public page language from the URL; here, not in seo/meta.ts, because it needs a router hook

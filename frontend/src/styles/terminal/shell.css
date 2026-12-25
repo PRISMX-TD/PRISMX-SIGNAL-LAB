@@ -325,9 +325,9 @@
 .term-tools-strip .term-color-dot { width: 15px; height: 15px; margin: 0 4px; }
 .term-tools-strip .term-toolbar-divider { margin: 0 4px; }
 .term-tools-strip::after { content: ""; flex: 0 0 12px; }
-/* 右侧还有工具时（utils/useOverflowHint 打上 data-more）右缘渐隐，提示能往左滑；滑到头
+/* 右侧还有工具时（utils/hooks/useOverflowHint 打上 data-more）右缘渐隐，提示能往左滑；滑到头
    不渐隐。与 .seg-tabs（competitions.css）同一做法。
-   While tools sit off to the right (data-more from utils/useOverflowHint) the right edge
+   While tools sit off to the right (data-more from utils/hooks/useOverflowHint) the right edge
    fades as a swipe cue; nothing fades at the end. Same as .seg-tabs (competitions.css). */
 .term-tools-strip[data-more] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);

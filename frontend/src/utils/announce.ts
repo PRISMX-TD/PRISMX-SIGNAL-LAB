@@ -1,12 +1,12 @@
 // 读屏播报 / screen-reader announcements.
 //
-// Layout 里常驻两个空的 live region（components/LiveRegions.tsx）：role="status"（polite）
+// Layout 里常驻两个空的 live region（components/shell/LiveRegions.tsx）：role="status"（polite）
 // 和 role="alert"（assertive）。要播报时往里写字，而不是新挂载一个已经带字的 role="status"。
 // 原因：live region 必须先存在、内容后变化，读屏器才会可靠地读出来；随文字一起挂载的区域在
 // TalkBack / VoiceOver 上经常整句被跳过，以前的 toast 就是这样挂载的。错误用 assertive
 // （打断当前朗读），其余用 polite。
 //
-// Two empty live regions stay mounted in Layout (components/LiveRegions.tsx): role="status"
+// Two empty live regions stay mounted in Layout (components/shell/LiveRegions.tsx): role="status"
 // (polite) and role="alert" (assertive). Announcing writes text into them instead of mounting a
 // role="status" that already holds its text: a live region must exist before its content
 // changes for screen readers to read it reliably, and one mounted together with its text is

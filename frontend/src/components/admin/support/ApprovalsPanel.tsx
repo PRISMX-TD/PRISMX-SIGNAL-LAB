@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { adminSupportApi } from '../../../api/client'
 import { fmtTime } from '../../../api/utils'
 import type { SupportConversion, SupportRequest } from '../../../api/supportTypes'
-import { SkeletonLine } from '../../Skeleton'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { DeskModal, errText } from '../../support/supportUi'
 
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')

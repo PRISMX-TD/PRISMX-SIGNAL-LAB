@@ -13,7 +13,7 @@
 // handle row on mobile. Accounts are a plain online filter here.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import Select from '../Select'
+import Select from '../ui/Select'
 import type { MT5Account, Order, OrderEntryType } from '../../api/types'
 import { useGlobalQuote } from '../../store/live'
 import { displaySymbol, localizeApiError, lotDecimals } from '../../api/utils'

@@ -8,11 +8,11 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { displaySymbol } from '../../api/utils'
-import type { PositionRow } from '../ClosedTradesList'
+import type { PositionRow } from '../tr2/ClosedTradesList'
 import Ic from '../dash2/Ic'
 import { fmtDurationText } from '../winrate/shared'
 import { MS_MIN_SAMPLE, msPerf, useManualStrategies } from '../../utils/manualStrategies'
-import { toMsRow, type MsRow } from '../../utils/useMsTrades'
+import { toMsRow, type MsRow } from '../../utils/hooks/useMsTrades'
 import { MsChip, NONE } from './MsPick'
 import { MsSpark } from './MsManual'
 

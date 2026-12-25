@@ -2,7 +2,7 @@
 // 抽屉里的保存结果必须在抽屉里看得到。
 // Renders the useToast banner. One at the panel top and one inside each drawer: the
 // overlay hides the panel top while a drawer is open.
-import type { Toast } from '../../../utils/useToast'
+import type { Toast } from '../../../utils/hooks/useToast'
 
 export default function ToastBar({ toast, className = '' }: { toast: Toast | null; className?: string }) {
   if (!toast) return null

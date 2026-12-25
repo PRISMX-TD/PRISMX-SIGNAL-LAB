@@ -1,6 +1,6 @@
 @layer components {
   /* ── 浮层提示 / toast ──
-     全站唯一一份，组件见 components/Toast.tsx（那里写了为什么从底部半透明改成
+     全站唯一一份，组件见 components/ui/Toast.tsx（那里写了为什么从底部半透明改成
      正中实色）。几何与配色全在这里，调用方只给 kind 与文案。
 
      三条不要改坏的：
@@ -12,7 +12,7 @@
        · **宽度自适应**。max-width 用 min(92vw, 420px)：手机上左右各留 4vw，桌面上
          不超过 420 让长句折行而不是拉成一条横贯屏幕的细线。
 
-     One toast site-wide; see components/Toast.tsx for why it moved from a translucent
+     One toast site-wide; see components/ui/Toast.tsx for why it moved from a translucent
      bottom strip to an opaque centred card. Opaque surface (the old 15% tint was
      unreadable over a chart), pointer-events:none (centre must never block the hands),
      and a width that adapts instead of stretching across the screen. */
@@ -51,8 +51,8 @@
        Keyframes are fine: each toast re-mounts by id, so an enter is never interrupted. */
     animation: toast-in var(--dur-fast) var(--ease-out) both;
   }
-  /* 0.1s 必须与 utils/useToastState.ts 的 TOAST_EXIT_MS 一致（tokens.css 没有这一档）。
-     0.1s must match TOAST_EXIT_MS in utils/useToastState.ts (no token for this step). */
+  /* 0.1s 必须与 utils/hooks/useToastState.ts 的 TOAST_EXIT_MS 一致（tokens.css 没有这一档）。
+     0.1s must match TOAST_EXIT_MS in utils/hooks/useToastState.ts (no token for this step). */
   .toast.leaving {
     animation: toast-out 0.1s var(--ease-in) both;
   }

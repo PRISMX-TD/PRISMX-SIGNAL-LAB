@@ -23,12 +23,12 @@ import { syncLanguage, type AppLang } from '../i18n'
 import { readRef } from '../api/client'
 import { publicCompetitionApi } from '../api/publicCompetition'
 import type { PublicCompetition } from '../api/types'
-import { useNowTicker } from '../utils/competitionTime'
-import { usePollWhileVisible } from '../utils/usePollWhileVisible'
-import { useDocumentTitle } from '../utils/useDocumentTitle'
-import { storeCompIntent } from '../utils/compIntent'
+import { useNowTicker } from '../utils/competition/competitionTime'
+import { usePollWhileVisible } from '../utils/hooks/usePollWhileVisible'
+import { useDocumentTitle } from '../utils/hooks/useDocumentTitle'
+import { storeCompIntent } from '../utils/competition/compIntent'
 import { browserLangs, pickPublicLang } from '../utils/publicLang'
-import { classifyPublicError, shouldSendView, type PublicLoadError } from '../utils/publicCompetition'
+import { classifyPublicError, shouldSendView, type PublicLoadError } from '../utils/competition/publicCompetition'
 // 2.0（2026-12-18，样稿 比赛公开页.html）：画面换成 components/ar2b/PublicComp2；原来的页头、信息栏、榜单、规则、CTA
 // 的写法见 git 历史。取数、轮询、打点、报名意图仍在这个文件。
 // 2.0: the markup moved to components/ar2b/PublicComp2 (the old header, side, board, rules and CTA are in git

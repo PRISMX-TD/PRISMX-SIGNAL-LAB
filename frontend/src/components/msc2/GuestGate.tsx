@@ -15,7 +15,7 @@ import { displaySymbol } from '../../api/utils'
 import GlassPop from '../pops/GlassPop'
 import { medalSvg } from '../ar2a/art'
 import LockedPx from '../signals/LockedPx'
-import Logo from '../Logo'
+import Logo from '../ui/Logo'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { Ttl } from '../dash2/FocusHero'
 import Ic from '../dash2/Ic'
@@ -25,7 +25,7 @@ import shSig from './shots/sig.webp'
 import shCh from './shots/ch.webp'
 import shTrade from './shots/trade.webp'
 import shStrat from './shots/strat.webp'
-import StratName from '../StratName'
+import StratName from '../signals/StratName'
 
 // 最近一次按下的那颗钮：门从它里面长出来 / the control last pressed; the gate grows out of it
 let lastEl: HTMLElement | null = null

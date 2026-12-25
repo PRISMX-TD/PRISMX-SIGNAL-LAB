@@ -11,12 +11,12 @@ import { StrategyList } from '../components/sig2/StrategyGuide2'
 import { SigMHead, SigTabBar, type SignalsTab } from '../components/sig2/SigTabs'
 import { signalApi } from '../api/client'
 import type { AdminStrategyWinRate } from '../api/types'
-import { SkeletonPage } from '../components/Skeleton'
-import Toast from '../components/Toast'
+import { SkeletonPage } from '../components/ui/Skeleton'
+import Toast from '../components/ui/Toast'
 import { useSignalTrade } from '../components/signals/useSignalTrade'
 import { strategySignalToDisplay } from '../components/signals/SignalView'
-import { useDelayedFlag } from '../utils/useDelayedFlag'
-import { useToastState } from '../utils/useToastState'
+import { useDelayedFlag } from '../utils/hooks/useDelayedFlag'
+import { useToastState } from '../utils/hooks/useToastState'
 import { useSearchTarget } from '../lib/searchBus'
 import { displaySymbol } from '../api/utils'
 
@@ -24,7 +24,7 @@ export default function SignalsPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const { signals, strategySignals, activeSymbols, loaded } = useLive()
-  // 骨架延迟 200ms 出现、出现后至少停 400ms（utils/useDelayedFlag）。/ Flicker-guarded skeleton.
+  // 骨架延迟 200ms 出现、出现后至少停 400ms（utils/hooks/useDelayedFlag）。/ Flicker-guarded skeleton.
   const showSkel = useDelayedFlag(!loaded)
   // 页签放在 URL 的 ?tab= 上，不放 useState：仪表盘的「当前时段胜率」卡要能直接
   // 跳到「策略分析」（/app?tab=analysis），页签只活在组件里就跳不过来。顺带这一

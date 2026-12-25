@@ -18,11 +18,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiHttpError, gamificationApi, userApi } from '../api/client'
 import { localizeApiError } from '../api/utils'
-import { SkeletonBlock, SkeletonLine } from '../components/Skeleton'
+import { SkeletonBlock, SkeletonLine } from '../components/ui/Skeleton'
 import Badges2 from '../components/ar2a/Badges2'
 import type { GamificationMe } from '../api/types'
 import { readJson, writeJson } from '../utils/safeStorage'
-import { useDelayedFlag } from '../utils/useDelayedFlag'
+import { useDelayedFlag } from '../utils/hooks/useDelayedFlag'
 
 // 铸造瞬间只在用户第一次看到这枚新勋章时播——已看过的记进 localStorage（try/
 // catch 包住每次读写：隐私模式/存储已满都不该炸页面，退化成"每次都当作已看
@@ -239,8 +239,8 @@ export default function AchievementsPage() {
     void writeEquipped([badgeId, ...me.equippedBadges.filter((id) => id !== badgeId)], badgeId)
   }
 
-  // 骨架延迟 200ms 出现、出现后至少停 400ms（见 utils/useDelayedFlag）。
-  // The skeleton appears after 200ms and then stays at least 400ms (see utils/useDelayedFlag).
+  // 骨架延迟 200ms 出现、出现后至少停 400ms（见 utils/hooks/useDelayedFlag）。
+  // The skeleton appears after 200ms and then stays at least 400ms (see utils/hooks/useDelayedFlag).
   const showSkel = useDelayedFlag(loading)
   if (loading || showSkel) return showSkel ? <PageSkeleton /> : null
 

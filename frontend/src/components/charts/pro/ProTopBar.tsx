@@ -23,7 +23,7 @@ import { intervalLabel } from '../intervals'
 import type { ChartType } from '../chartPrefs'
 import type { DayStats } from '../SymbolHeader'
 import LQ from '../../../lib/liquid/liquid.js'
-import { LOGO_SRC, LOGO_SRCSET } from '../../Logo'
+import { LOGO_SRC, LOGO_SRCSET } from '../../ui/Logo'
 import type { ProLayout } from './proPrefs'
 import {
   IcBell2, IcCalendar, IcChevron, IcClassic, IcCollapse, IcFull, IcFx, IcHome, IcKeyboard, IcMore, IcOrders,

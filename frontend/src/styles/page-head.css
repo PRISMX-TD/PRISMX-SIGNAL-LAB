@@ -1,8 +1,8 @@
 /* ═════════════ 页头 / page head ═════════════
-   全站登录后页面共用的一套页头（components/PageHead.tsx）。2026-09-08 从信号板的
+   全站登录后页面共用的一套页头（components/shell/PageHead.tsx）。2026-09-08 从信号板的
    .sig-board-head 提升为全站规则：标题 26px 展示字宽、可选紫色等宽计数、13px 副题，
    右侧 actions 槽底边对齐，窄屏折到下一行。紫只落在计数上。
-   The one page head shared by every logged-in page (components/PageHead.tsx),
+   The one page head shared by every logged-in page (components/shell/PageHead.tsx),
    promoted 2026-09-08 from the signal board's .sig-board-head: 26px display-width
    title, optional violet tabular count, 13px subtitle, right-hand actions slot
    aligned to the baseline and wrapping below on narrow screens. */

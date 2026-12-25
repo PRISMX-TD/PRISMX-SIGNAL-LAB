@@ -10,12 +10,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiHttpError, gamificationApi } from '../api/client'
-import { SkeletonBlock } from '../components/Skeleton'
+import { SkeletonBlock } from '../components/ui/Skeleton'
 import type { LeaderboardBoard, LeaderboardPayload } from '../api/types'
 import { fmtStamp, localizeApiError } from '../api/utils'
 import ShareSheet, { type ShareSpec } from '../components/share/ShareSheet'
 import { compCard } from '../components/share/cardData'
-import { fmtCountdown, useNowTicker } from '../utils/competitionTime'
+import { fmtCountdown, useNowTicker } from '../utils/competition/competitionTime'
 import Board2, { BoardControls, type Period } from '../components/ar2a/Board2'
 
 const BOARDS: LeaderboardBoard[] = ['return_pct', 'win_rate']

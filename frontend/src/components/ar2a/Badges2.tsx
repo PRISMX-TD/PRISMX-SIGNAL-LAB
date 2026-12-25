@@ -30,7 +30,7 @@ import { bestBadge, cls, countUp, dotDay, matKey, matWord, nearBadge, nextProg, 
 import ShareSheet, { type ShareSpec } from '../share/ShareSheet'
 import { badgeCard } from '../share/cardData'
 import { isCalm } from '../../utils/calm'
-import { useIsPhone } from '../../utils/useMediaQuery'
+import { useIsPhone } from '../../utils/hooks/useMediaQuery'
 import { swipeCommits, type SwipeRule } from '../../utils/swipe'
 import { startSide } from '../../i18n'
 

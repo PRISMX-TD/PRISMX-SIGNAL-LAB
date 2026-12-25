@@ -7,10 +7,10 @@ import { useTranslation } from 'react-i18next'
 import { adminSupportApi } from '../../../api/client'
 import { fmtTime } from '../../../api/utils'
 import type { SupportMember, SupportTier } from '../../../api/supportTypes'
-import Select from '../../Select'
-import { SkeletonLine } from '../../Skeleton'
+import Select from '../../ui/Select'
+import { SkeletonLine } from '../../ui/Skeleton'
 import { errText } from '../../support/supportUi'
-import Copyable from '../../Copyable'
+import Copyable from '../../ui/Copyable'
 
 export default function StaffPanel({ onToast }: { onToast: (kind: 'ok' | 'err', text: string) => void }) {
   const { t } = useTranslation()

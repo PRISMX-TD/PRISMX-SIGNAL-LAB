@@ -308,8 +308,8 @@ export function keltner(bars: Candle[], s: Src, len: number, mult: number, atrLe
   }
 }
 
-// 含当根（TV 口径，与 utils/indicators 的回测版 donchianHigh 不同）
-// Includes the current bar (TV), unlike the backtest-facing donchianHigh in utils/indicators
+// 含当根（TV 口径，与 utils/chart/indicators 的回测版 donchianHigh 不同）
+// Includes the current bar (TV), unlike the backtest-facing donchianHigh in utils/chart/indicators
 export function donchian(bars: Candle[], len: number): { upper: Out; lower: Out; basis: Out } {
   const upper = highest(src(bars, 'high'), len)
   const lower = lowest(src(bars, 'low'), len)

@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../store/auth'
 import { adminApi, isAbortError } from '../../api/client'
 import type { TicketListItem } from '../../api/types'
-import { SkeletonLine } from '../Skeleton'
+import { SkeletonLine } from '../ui/Skeleton'
 import { IconInbox } from './deskIcons'
 import { Avatar, TicketStatus, errText, fmtListTime } from './supportUi'
 

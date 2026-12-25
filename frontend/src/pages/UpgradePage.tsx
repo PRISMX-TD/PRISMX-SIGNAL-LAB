@@ -1,15 +1,15 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { QRCodeSVG } from "qrcode.react";
-import PartnerBrokerCard from "../components/PartnerBrokerCard";
-import { EmailVerifyInline } from "../components/EmailVerifyNotice";
+import PartnerBrokerCard from "../components/notices/PartnerBrokerCard";
+import { EmailVerifyInline } from "../components/notices/EmailVerifyNotice";
 import { useAuth } from "../store/auth";
 import { paymentApi, userApi } from "../api/client";
-import { useDocumentTitle } from "../utils/useDocumentTitle";
+import { useDocumentTitle } from "../utils/hooks/useDocumentTitle";
 import { appTitle } from "../utils/routeTitle";
 import { localizeApiError, fmtDate, parseTime } from "../api/utils";
 import type { TrialStatus } from "../api/types";
-import { copyToClipboard } from "../components/Copyable";
+import { copyToClipboard } from "../components/ui/Copyable";
 import { EMPTY } from "../utils/format";
 import Ic from "../components/dash2/Ic";
 

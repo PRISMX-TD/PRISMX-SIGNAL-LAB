@@ -1,4 +1,4 @@
-/* 点一下就复制的文字（components/Copyable.tsx）/ click-to-copy text */
+/* 点一下就复制的文字（components/ui/Copyable.tsx）/ click-to-copy text */
 .cpy {
   cursor: copy;
   border-radius: 4px;

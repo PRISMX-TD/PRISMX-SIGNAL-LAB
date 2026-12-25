@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { supportApi } from '../../api/client'
 import { FOLLOW_UP_GOALS, type FollowUpGoal, type SupportCard, type SupportMe } from '../../api/supportTypes'
-import Select from '../Select'
+import Select from '../ui/Select'
 import { DeskModal, errText } from './supportUi'
 
 type Action = 'resend' | 'unbind' | 'resetTrial' | 'compDays' | 'message' | 'requestFollowUp' | 'requestConversion'

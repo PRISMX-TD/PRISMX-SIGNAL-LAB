@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useTranslation } from 'react-i18next'
 import { automationApi } from '../../api/client'
 import type { AutoManageSettings, MT5Account, PendingOrder, Position } from '../../api/types'
-import { useMediaQuery } from '../../utils/useMediaQuery'
+import { useMediaQuery } from '../../utils/hooks/useMediaQuery'
 import { posKey, ordKey, useBorn, useLeaving, noop, type Toast, type Item } from './positions2/kit'
 import { useTradeActions, useRowActs, BulkClose, CloseAllBtn } from './positions2/actions'
 import { Detail } from './positions2/Detail'

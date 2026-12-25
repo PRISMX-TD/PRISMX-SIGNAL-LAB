@@ -5,7 +5,7 @@ import { orderApi } from '../../api/client'
 import { localizeApiError } from '../../api/utils'
 import { useLive } from '../../store/live'
 import type { Order, OrderEntryType, Signal } from '../../api/types'
-import { useToastState } from '../../utils/useToastState'
+import { useToastState } from '../../utils/hooks/useToastState'
 import { OrderRejectedError } from '../order/orderRejected'
 import {
   NEW_HIGHLIGHT_MS,

@@ -31,7 +31,7 @@ import { RANGES, digitsOf, fmtPrice, hourRateOf, type RangeKey } from '../dash2/
 import GuestEcon from './GuestEcon'
 import { demoDayChange, demoSignal, demoFund, demoSenti, demoSeries, demoSpark, demoTech, demoTrend } from './GuestDemo'
 import type { GuestPreviewPayload } from '../../guest/previewData'
-import StratName from '../StratName'
+import StratName from '../signals/StratName'
 
 
 // 「演示数据」小标签：这张卡（或这一行）里有演示的数 / the "Demo data" tag on a tile or row that shows demo numbers

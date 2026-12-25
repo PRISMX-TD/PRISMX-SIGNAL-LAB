@@ -20,8 +20,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../store/auth'
-import { LOGO_SRC, LOGO_SRCSET } from '../Logo'
-import { SkeletonLine } from '../Skeleton'
+import { LOGO_SRC, LOGO_SRCSET } from '../ui/Logo'
+import { SkeletonLine } from '../ui/Skeleton'
 import type { AgentLink, AgentTeam } from '../../api/types'
 import { isCalm } from '../../utils/calm'
 

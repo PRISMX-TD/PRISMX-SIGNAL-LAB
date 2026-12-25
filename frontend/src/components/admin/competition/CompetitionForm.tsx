@@ -14,8 +14,8 @@ import type {
   CompetitionTrack,
   GamificationSettings,
 } from '../../../api/types'
-import Select from '../../Select'
-import Switch from '../../Switch'
+import Select from '../../ui/Select'
+import Switch from '../../ui/Switch'
 import { DESC_MAX, baselineRange, gateValue, localInputToIso, type BaselineRange, type FormDraft } from './formDraft'
 import { formPromoIssues, openAccountUrlValue } from './promoLogic'
 

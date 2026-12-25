@@ -44,16 +44,16 @@ import { useAuth } from '../store/auth'
 import { useLive } from '../store/live'
 import { useOrderPlacement } from '../components/signals/hooks'
 import { useHiddenStatusBar } from '../utils/statusBar'
-import { useBackToClose } from '../utils/useBackToClose'
+import { useBackToClose } from '../utils/hooks/useBackToClose'
 import { onIdle, shouldSkipPrefetch } from '../utils/idle'
-import { usePresence, SHEET_EXIT_MS } from '../utils/usePresence'
+import { usePresence, SHEET_EXIT_MS } from '../utils/hooks/usePresence'
 import { useScrollLock } from '../utils/scrollLock'
-import { useSheetDrag } from '../utils/useSheetDrag'
-import { useDialogA11y } from '../utils/useDialogA11y'
-import { pickDefaultAccount, useLastAccount } from '../utils/useLastAccount'
-import { useMediaQuery } from '../utils/useMediaQuery'
+import { useSheetDrag } from '../utils/hooks/useSheetDrag'
+import { useDialogA11y } from '../utils/hooks/useDialogA11y'
+import { pickDefaultAccount, useLastAccount } from '../utils/hooks/useLastAccount'
+import { useMediaQuery } from '../utils/hooks/useMediaQuery'
 import type { DrawLayerHandle } from '../components/charts/DrawLayer'
-import Toast from '../components/Toast'
+import Toast from '../components/ui/Toast'
 import Switch from '../components/lq/LqSwitch'
 import WatchlistPanel, { PanelIcon } from '../components/charts/WatchlistPanel'
 import AccountSummary from '../components/charts/AccountSummary'
@@ -62,8 +62,8 @@ import { useFillSound } from '../components/charts/trade/useFillSound'
 import { autoEntryType } from '../components/charts/trade/tradeMath'
 import type { ChartPlaceReq } from '../components/charts/trade/useTradeActions'
 import { clampLots, defaultVolume } from '../components/order/orderMath'
-import ConfirmModal from '../components/ConfirmModal'
-import { useLastVolume } from '../utils/useLastVolume'
+import ConfirmModal from '../components/ui/ConfirmModal'
+import { useLastVolume } from '../utils/hooks/useLastVolume'
 import { baseSymbol, clientOrderId, localizeApiError, lotDecimals } from '../api/utils'
 import DrawToolsRow from '../components/charts/DrawToolsRow'
 import IntervalSeg from '../components/charts/IntervalSeg'
@@ -104,7 +104,7 @@ import '../styles/terminal.css'
 import '../styles/chart-alerts.css'
 import type { AlertInit } from '../components/charts/alert/AlertDialog'
 import { useChartAlerts } from '../components/charts/alert/alertStore'
-import { onChartAlertFired } from '../utils/chartAlertEvents'
+import { onChartAlertFired } from '../utils/chart/chartAlertEvents'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { focusInterval, readFocusState, type FocusTrade } from '../components/charts/trade/focusTrade'
 import { EMPTY } from '../utils/format'
@@ -412,9 +412,9 @@ export default function ChartsPage() {
   // 全屏容器（当前格的 .term-chart）：全屏时画线栏和它的玻璃挂在这里面 / the fullscreen container hosts the rail there
   const fsHostRef = useMemo(() => ({ get current() { return containerRef.current?.parentElement ?? null } }) as RefObject<HTMLElement>, [containerRef])
 
-  // 手机抽屉的键盘与读屏：Esc 关、Tab 困住、焦点进出（utils/useDialogA11y）。抽屉在本组件里
+  // 手机抽屉的键盘与读屏：Esc 关、Tab 困住、焦点进出（utils/hooks/useDialogA11y）。抽屉在本组件里
   // 条件渲染，所以传 open。ref 不能叫 sheetRef——下面已有一个存 sheet 状态值的 sheetRef。
-  // Keyboard/screen reader for the mobile sheet (utils/useDialogA11y). The sheet is
+  // Keyboard/screen reader for the mobile sheet (utils/hooks/useDialogA11y). The sheet is
   // rendered conditionally here, hence `open`. Not named sheetRef: that one already
   // exists below and holds the sheet state value.
   const termSheetRef = useRef<HTMLDivElement>(null)

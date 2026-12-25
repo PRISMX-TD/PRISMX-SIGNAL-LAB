@@ -24,7 +24,7 @@ vi.mock('../sig2/SigKChart', () => ({ default: () => null, K_TFS: [] }))
 vi.mock('./Risk2', () => ({ nextOf: () => ({ text: '' }) }))
 vi.mock('../ms2/MsPick', () => ({ MsChip: () => null, MsTagButton: () => null }))
 vi.mock('../../utils/manualStrategies', () => ({ useManualStrategies: () => ({}), msTagOf: () => null }))
-vi.mock('../PartnerBrokerCard', () => ({ usePartnerBroker: () => ({ name: 'B' }) }))
+vi.mock('../notices/PartnerBrokerCard', () => ({ usePartnerBroker: () => ({ name: 'B' }) }))
 vi.mock('react-router-dom', () => ({ Link: ({ children }: { children: unknown }) => children }))
 // 文案换成「语言:键:参数」，参数和语言一变就看得出来 / text becomes lang:key:params so any change shows
 vi.mock('react-i18next', async () => {

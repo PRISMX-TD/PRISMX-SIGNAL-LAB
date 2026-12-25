@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { InviteLink } from '../../../api/types'
 import { agentCompetitionUrl, inviteUrl, promoLinkUrl } from '../../../utils/promoLinkUrl'
-import { copyToClipboard } from '../../Copyable'
+import { copyToClipboard } from '../../ui/Copyable'
 import { linkKind } from './inviteLinkLogic'
 
 // App 的安卓 WebView 会拒绝 navigator.clipboard.writeText，交给带 execCommand 兜底的 copyToClipboard。

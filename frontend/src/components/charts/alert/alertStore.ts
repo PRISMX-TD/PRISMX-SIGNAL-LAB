@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import { chartApi } from '../../../api/client'
 import type { ChartAlert, ChartAlertIn } from '../../../api/types'
-import { onChartAlertsUpdate } from '../../../utils/chartAlertEvents'
+import { onChartAlertsUpdate } from '../../../utils/chart/chartAlertEvents'
 import type { Drawing } from '../draw/model'
 import { drawSpec, drawTargets, sameGeometry, toIn } from './model'
 

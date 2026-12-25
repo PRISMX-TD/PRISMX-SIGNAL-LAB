@@ -6,8 +6,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import LQ from '../../lib/liquid/liquid.js'
-import { useBackToClose } from '../../utils/useBackToClose'
-import { usePopoverEscape } from '../../utils/usePopoverEscape'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
+import { usePopoverEscape } from '../../utils/hooks/usePopoverEscape'
 import { PRO_LAND_MQ } from './pro/proPrefs'
 
 interface Props {

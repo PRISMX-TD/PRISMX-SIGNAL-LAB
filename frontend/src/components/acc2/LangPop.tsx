@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import LQ from '../../lib/liquid/liquid.js'
 import { matOf } from '../pops/GlassPop'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 import { APP_LANGS, type AppLang } from '../../i18n'
 import Ic from '../dash2/Ic'
 

@@ -38,7 +38,7 @@
 
 /* 回复框 / compose */
 
-/* ── 附图（components/TicketImages.tsx）：待发缩略图 / 对话里的图 / 大图。后台工单面板也用。
+/* ── 附图（components/support/TicketImages.tsx）：待发缩略图 / 对话里的图 / 大图。后台工单面板也用。
    Ticket images: pending thumbnails, images in a thread, the full-size view. Also used by
    the admin tickets panel. ── */
 .sup-attach {

@@ -1,6 +1,6 @@
-// 注册邮箱域名拼错识别。用例表和后端 tests/test_email_typo.py 是同一张：两边规则
+// 注册邮箱域名拼错识别。用例表和后端 tests/accounts_auth/test_email_typo.py 是同一张：两边规则
 // 必须一致，否则会出现前端放行、后端拒绝（或反过来）的怪事。
-// Same case table as the backend's tests/test_email_typo.py — the two rule sets
+// Same case table as the backend's tests/accounts_auth/test_email_typo.py — the two rule sets
 // must agree, or the page and the API would disagree on the same address.
 import { describe, expect, it } from 'vitest'
 import { suggestEmailFix } from './emailTypo'

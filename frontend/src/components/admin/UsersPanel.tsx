@@ -13,12 +13,12 @@ import { useSearchParams } from 'react-router-dom'
 import { adminApi, isAbortError } from '../../api/client'
 import { fmtDayShort, fmtTime, localizeApiError } from '../../api/utils'
 import type { AdminAgentTreeNode, AdminUser, InviteLink, UserPlan, UserRole } from '../../api/types'
-import ConfirmModal from '../ConfirmModal'
-import Copyable, { copyToClipboard, flashCopied } from '../Copyable'
-import Pager from '../Pager'
-import Select from '../Select'
-import { SkeletonLine } from '../Skeleton'
-import Switch from '../Switch'
+import ConfirmModal from '../ui/ConfirmModal'
+import Copyable, { copyToClipboard, flashCopied } from '../ui/Copyable'
+import Pager from '../ui/Pager'
+import Select from '../ui/Select'
+import { SkeletonLine } from '../ui/Skeleton'
+import Switch from '../ui/Switch'
 import { Avatar, fmtClock } from '../support/supportUi'
 import type { LogsPreset } from './ActivityLogPanel'
 import DisableUserModal from './DisableUserModal'
@@ -28,7 +28,7 @@ import { OpenUserButton, useUserDrawer } from './users/UserOverview'
 import { downloadUsersCsv } from './users/usersCsv'
 import { attributionOptions } from './invite/inviteLinkLogic'
 import { isUserDisabled } from './userStatus'
-import { useFirstReveal } from '../../utils/useFirstReveal'
+import { useFirstReveal } from '../../utils/hooks/useFirstReveal'
 
 const PLAN_OPTIONS: UserPlan[] = ['FREE', 'PRO']
 // support = 客服（rev 41，设计 2026-10-17 §2）/ support = support-desk agent (rev 41)
@@ -109,8 +109,8 @@ export default function UsersPanel({
   const { t } = useTranslation()
   const [users, setUsers] = useState<AdminUser[]>([])
   const [total, setTotal] = useState(0)
-  // 用户表当前页（从 0 起，与 components/Pager 的约定一致）。
-  // Current user-table page, zero-based to match components/Pager's contract.
+  // 用户表当前页（从 0 起，与 components/ui/Pager 的约定一致）。
+  // Current user-table page, zero-based to match components/ui/Pager's contract.
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   // 用户行只在这次挂载里第一次加载完时进场；翻页、搜索直接出现。

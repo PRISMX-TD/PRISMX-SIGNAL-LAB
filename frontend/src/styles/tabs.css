@@ -18,10 +18,10 @@
    cascade order. */
 
 /* ═════════════ 开关 / toggle switch ═════════════
-   开关（components/Switch.tsx；2.0 用户端页面用 lq/LqSwitch）。几何全部用 px：轨道 44×24、滑块 20、
+   开关（components/ui/Switch.tsx；2.0 用户端页面用 lq/LqSwitch）。几何全部用 px：轨道 44×24、滑块 20、
    四边留 2px、开态平移 20px。之前五处手写开关用 top-0.5 / left-0.5 当 2px，
    而 tailwind.config 把 0.5 档钉成了 4px（4px 网格），滑块被推到贴底贴右。
-   The one switch (components/Switch.tsx). All geometry in px: 44×24 track,
+   The one switch (components/ui/Switch.tsx). All geometry in px: 44×24 track,
    20px knob, 2px inset, 20px travel when on. The old hand-rolled toggles used
    top-0.5 / left-0.5 as "2px", but tailwind.config snaps 0.5 to 4px for the
    grid, which pushed the knob flush to the bottom/right edge.

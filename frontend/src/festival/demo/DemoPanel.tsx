@@ -7,7 +7,7 @@
 // entrance, and hops between the landing page and the app demo.
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import Switch from '../../components/Switch'
+import Switch from '../../components/ui/Switch'
 import { useFestival, type DemoMode } from '../FestivalProvider'
 import { detect, nextWindow, ymd, type FestivalKey } from '../calendar'
 import { icon } from '../art'

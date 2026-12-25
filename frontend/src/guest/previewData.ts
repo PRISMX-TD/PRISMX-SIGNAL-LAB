@@ -12,7 +12,7 @@ import type {
 import { inviteApi, paymentApi, readRef } from '../api/client'
 import type { EconGroup } from '../api/econTypes'
 import { PublicHttpError, publicCompetitionApi, publicGetJson } from '../api/publicCompetition'
-import { usePollWhileVisible } from '../utils/usePollWhileVisible'
+import { usePollWhileVisible } from '../utils/hooks/usePollWhileVisible'
 
 const POLL_MS = 4000
 

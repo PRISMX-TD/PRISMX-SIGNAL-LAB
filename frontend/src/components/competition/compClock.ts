@@ -6,7 +6,7 @@
 // the public page's chunk must not carry the in-app page's dependencies.
 import type { TFunction } from 'i18next'
 import { parseTime } from '../../api/utils'
-import { fmtCountdown, regState } from '../../utils/competitionTime'
+import { fmtCountdown, regState } from '../../utils/competition/competitionTime'
 import type { CompetitionSummary } from '../../api/types'
 
 // 时钟与标签只读这几个字段；公开载荷（PublicCompetition）与站内概览都满足。

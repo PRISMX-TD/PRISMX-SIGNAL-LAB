@@ -2,11 +2,11 @@
 //   左上：这段时间（7 / 30 / 90 天）的净盈亏、累计曲线（最大回撤那一段标红）和六个统计；
 //   右上：各品种盈亏，左亏右赚，点一个只看它；
 //   下面：每一笔，按平仓那天分组，点开看 MT5 的完整字段、分批平仓的每一腿和分享。
-// 数据还是页面原来那份（utils/useClosedTrades，按账号分页），不够覆盖这段时间就自动往前翻。
+// 数据还是页面原来那份（utils/hooks/useClosedTrades，按账号分页），不够覆盖这段时间就自动往前翻。
 //
 // 2.0 trade page "History": net P/L for 7 / 30 / 90 days with a running curve (max drawdown shaded) and six
 // stats, P/L by symbol (click to filter), and every trade grouped by close day with MT5 detail, legs and share.
-// Same data as before (utils/useClosedTrades, paged per account); older pages load until the range is covered.
+// Same data as before (utils/hooks/useClosedTrades, paged per account); older pages load until the range is covered.
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -15,7 +15,7 @@ import type { Candle, ClosedTrade } from '../../api/types'
 import { baseSymbol, displaySymbol, fmtLots, parseTime } from '../../api/utils'
 import { LOCALE_TAG, currentLang } from '../../i18n'
 import { EMPTY } from '../../utils/format'
-import { groupPositions, type PositionRow } from '../ClosedTradesList'
+import { groupPositions, type PositionRow } from './ClosedTradesList'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import { fmtMoney, toneOf } from '../dash2/data'
 import Ic from '../dash2/Ic'

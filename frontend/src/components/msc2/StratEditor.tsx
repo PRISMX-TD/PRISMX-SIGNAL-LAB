@@ -30,7 +30,7 @@ import {
   type ConditionPayload, type StrategyCondition, type UsageCatalog, type UsageParamSpec,
 } from '../strategies/conditionTypes'
 import { BtResults, BtSettings, useBacktest } from './StratBacktest'
-import { useMediaQuery } from '../../utils/useMediaQuery'
+import { useMediaQuery } from '../../utils/hooks/useMediaQuery'
 import {
   ExitLine, NumRow, PLUS, amtOf, RuleText, StratDialog, cls, condColor, findIndicator, findUsage, ivName, mirrorOf, sayCond, sayParams, splitConds,
   type ExitLike,

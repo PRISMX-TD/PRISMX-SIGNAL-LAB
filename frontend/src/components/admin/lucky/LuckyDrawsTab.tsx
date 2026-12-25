@@ -12,7 +12,7 @@ import { adminApi } from '../../../api/client'
 import type { LuckyAdminDraw, LuckyFulfillment } from '../../../api/luckyTypes'
 import { fmtTime, localizeApiError } from '../../../api/utils'
 import { PAGE, clampOffset, csvFileName, csvQuery, drawsQuery, parseNote, type DrawsStatus } from './luckyDraws'
-import Copyable from '../../Copyable'
+import Copyable from '../../ui/Copyable'
 
 const STATUSES: LuckyFulfillment[] = ['auto_done', 'pending', 'submitted', 'delivered', 'cancelled']
 // 要处理的是琥珀色，办完的是绿色，取消是红色，自动到账不着色。

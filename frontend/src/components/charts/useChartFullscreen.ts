@@ -11,7 +11,7 @@
 // Native fullscreen targets the whole page so body-level popups stay visible. The old draggable floating
 // toolbar is gone; the 2.0 vertical draw rail replaces it.
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
-import { useBackToClose } from '../../utils/useBackToClose'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
 import { rotateOff, rotateOn } from '../../lib/rotateView'
 
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void }

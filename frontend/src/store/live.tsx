@@ -11,14 +11,14 @@ import { keepIfEqual, keepRows } from './keepIfEqual'
 import { createSnapshotStore, fillQuotes, pushQuotes, refreshQuotes, type SnapshotStore } from './quoteStore'
 import { usePrefs } from './prefs'
 import { useAuth } from './auth'
-import { showFallbackNotification } from '../utils/fallbackNotify'
-import { emitChartDrawingsUpdate } from '../utils/chartDrawingsEvents'
+import { showFallbackNotification } from '../utils/push/fallbackNotify'
+import { emitChartDrawingsUpdate } from '../utils/chart/chartDrawingsEvents'
 import { emitChartLayoutsUpdate } from '../components/charts/layout/layoutEvents'
-import { emitChartAlertFired, emitChartAlertsUpdate } from '../utils/chartAlertEvents'
+import { emitChartAlertFired, emitChartAlertsUpdate } from '../utils/chart/chartAlertEvents'
 import { notifyEconUpdate } from '../api/econEvents'
 import { createLatestStash } from './latestStash'
 import { isAppHidden, onForeground, APP_BACKGROUND_EVENT, APP_FOREGROUND_EVENT } from '../utils/appVisibility'
-import { usePollWhileVisible } from '../utils/usePollWhileVisible'
+import { usePollWhileVisible } from '../utils/hooks/usePollWhileVisible'
 import { mergeOrderSnapshot, upsertOrderList } from './orderMerge'
 import { pickBootstrapSection } from './bootstrapMerge'
 import { createOverlay, overlayRows, rowFromReceipt, rowKey, OPTIMISTIC_TTL_MS, type SlTp } from './optimisticRows'
@@ -908,7 +908,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       case 'CHART_DRAWINGS_UPDATE': {
         // 某品种的画线刚被保存（可能是本设备）：只转成 window 事件，画线层自己决定要不要重拉。
         // A symbol's drawings were just saved (maybe by this device): re-dispatch as a window
-        // event; the drawing layer decides whether to refetch. See utils/chartDrawingsEvents.
+        // event; the drawing layer decides whether to refetch. See utils/chart/chartDrawingsEvents.
         const d = msg.data as { symbol?: unknown; updatedAt?: unknown } | undefined
         if (!d || typeof d.symbol !== 'string') break
         emitChartDrawingsUpdate({

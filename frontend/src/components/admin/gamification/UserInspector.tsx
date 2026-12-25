@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { adminApi } from '../../../api/client'
 import { localizeApiError } from '../../../api/utils'
 import { fmtPct } from '../../winrate/shared'
-import { SkeletonLine } from '../../Skeleton'
+import { SkeletonLine } from '../../ui/Skeleton'
 import BadgeIcon from '../../badges/BadgeIcon'
 import type { AdminUser } from '../../../api/types'
-import Copyable from '../../Copyable'
+import Copyable from '../../ui/Copyable'
 import { CompactTask, type SelectedUser } from './kit'
 
 export const UserInspector = memo(function UserInspector() {

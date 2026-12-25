@@ -28,9 +28,9 @@
 // once they are translated.
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import Switch from '../Switch'
-import ConfirmModal from '../ConfirmModal'
-import { useToast } from '../../utils/useToast'
+import Switch from '../ui/Switch'
+import ConfirmModal from '../ui/ConfirmModal'
+import { useToast } from '../../utils/hooks/useToast'
 import { adminApi } from '../../api/client'
 import { fmtDay, localizeApiError } from '../../api/utils'
 import { richBlockTexts, richBodyForEdit, richIsEmpty, richWithTexts } from '../../utils/richText'

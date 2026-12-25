@@ -16,9 +16,9 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { agentApi } from '../../api/client'
 import { fmtDate, localizeApiError } from '../../api/utils'
-import { useBackToClose } from '../../utils/useBackToClose'
-import { useDialogA11y } from '../../utils/useDialogA11y'
-import ConfirmModal from '../ConfirmModal'
+import { useBackToClose } from '../../utils/hooks/useBackToClose'
+import { useDialogA11y } from '../../utils/hooks/useDialogA11y'
+import ConfirmModal from '../ui/ConfirmModal'
 import type { AgentLinkUser, AgentPlanChange } from '../../api/types'
 
 const EXTEND_OPTIONS = [7, 30, 60]
@@ -59,7 +59,7 @@ export default function PlanDialog<U extends AgentLinkUser>({
   // entirely; every other full-screen dialog on the site wires up this hook (see
   // Layout.tsx's logout confirmation).
   useBackToClose(true, onClose)
-  // 键盘与读屏（utils/useDialogA11y）。初始焦点给容器：第一个按钮「延长 7 天」一按 Enter
+  // 键盘与读屏（utils/hooks/useDialogA11y）。初始焦点给容器：第一个按钮「延长 7 天」一按 Enter
   // 就提交，不能让焦点一落下就停在它上面。提交中不许 Esc 关（同 ConfirmModal）。
   // Keyboard/screen reader. Initial focus on the container: the first button ("extend
   // 7 days") submits on Enter. Escape is ignored while busy (same as ConfirmModal).

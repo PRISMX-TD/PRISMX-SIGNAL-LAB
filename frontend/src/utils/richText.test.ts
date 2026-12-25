@@ -2,7 +2,7 @@
 //
 // 只覆盖不依赖 DOM 的那一半：这个仓库的 vitest 跑在 node 环境（没装 jsdom），
 // normalizeRichHtml / RichText 的解析走的是浏览器的 DOMParser，测不到。真正要守的
-// 安全边界在后端（backend/tests/test_announcement_rich_text.py 按同一份白名单逐条
+// 安全边界在后端（backend/tests/notify/test_announcement_rich_text.py 按同一份白名单逐条
 // 验过），这里守的是链接与图片地址的判定、旧内容块的转换、以及"空正文"的判断——
 // 后两者直接决定保存时会不会把一条公告存成空白。
 //
@@ -10,7 +10,7 @@
 // covered: vitest runs in the node environment here (no jsdom), so
 // normalizeRichHtml and RichText — which go through the browser's DOMParser —
 // cannot be exercised. The real security boundary lives on the backend
-// (backend/tests/test_announcement_rich_text.py walks the same whitelist); what is
+// (backend/tests/notify/test_announcement_rich_text.py walks the same whitelist); what is
 // guarded here is URL adjudication, the legacy-block conversion, and the
 // "is the body empty" call that decides whether a save stores a blank post.
 import { describe, expect, it } from 'vitest'

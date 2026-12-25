@@ -8,7 +8,7 @@ import type { HandleScrollOptions } from 'lightweight-charts'
 import type { Quote } from '../../api/types'
 import type { DayStats } from './SymbolHeader'
 import { baseSymbol } from '../../api/utils'
-import { DAY_TZ_OFFSET_SEC } from '../../utils/indicators'
+import { DAY_TZ_OFFSET_SEC } from '../../utils/chart/indicators'
 import { DOWN_COLOR, UP_COLOR } from './canvasColors'
 import { intervalLabel, isBrokerAnchored, isValidInterval, nextMinuteBarOpen, parseInterval } from './intervals'
 
@@ -383,8 +383,8 @@ export function fmtCountdown(sec: number): string {
 export type LegendValues = Record<string, Record<string, number | null>>
 export const EMPTY_LEGEND: LegendValues = {}
 
-// toLinePoints / fmtChartTime 与回测面板共用：utils/chartSeries.ts。
-// toLinePoints / fmtChartTime are shared with the backtest panel: utils/chartSeries.ts.
+// toLinePoints / fmtChartTime 与回测面板共用：utils/chart/chartSeries.ts。
+// toLinePoints / fmtChartTime are shared with the backtest panel: utils/chart/chartSeries.ts.
 
 // 从 K 线窗口算行情头的日内高低 + 涨跌幅，按自然日（UTC+8，与图表坐标轴
 // 同一时区）取当日 K 线：high/low 为当日极值，涨跌幅以当日首根开盘价为基准
@@ -402,7 +402,7 @@ export const EMPTY_LEGEND: LegendValues = {}
 export function computeDayStats(bars: { t: number; o: number; h: number; l: number; c: number }[]): DayStats | null {
   if (bars.length === 0) return null
   // UTC+8 无夏令时，当日零点的 epoch 秒。口径与 VWAP 共用同一个常量（见
-  // utils/indicators.ts 的 DAY_TZ_OFFSET_SEC），不再各写一份。
+  // utils/chart/indicators.ts 的 DAY_TZ_OFFSET_SEC），不再各写一份。
   // UTC+8 has no DST; epoch of today's midnight. Shares one constant with VWAP.
   const TZ_OFFSET = DAY_TZ_OFFSET_SEC
   const nowSec = Date.now() / 1000
@@ -423,9 +423,9 @@ export function computeDayStats(bars: { t: number; o: number; h: number; l: numb
 
 // 时间轴刻度（timeScale.tickMarkFormatter）与十字准线悬停（localization.timeFormatter）
 // 必须用同一个格式化函数，否则悬停显示浏览器本地时区、轴上是 UTC+8——那正是当年
-// "图表时间还是不对"的根因。函数本体在 utils/chartSeries.ts。
+// "图表时间还是不对"的根因。函数本体在 utils/chart/chartSeries.ts。
 // Axis ticks and crosshair hover must share one formatter or they disagree on
-// timezone (the original "chart time is still wrong" bug). See utils/chartSeries.ts.
+// timezone (the original "chart time is still wrong" bug). See utils/chart/chartSeries.ts.
 
 // 图上拖止盈 / 止损线时临时关掉图表自身的拖动平移，松手后**原样**恢复拖线前的设置。
 // 2026-10-18：以前松手时硬写 vertTouchDrag: false，把 useChartEngine 为手机价格轴打开的

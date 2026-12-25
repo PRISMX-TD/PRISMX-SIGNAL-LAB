@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Candle } from '../../../api/types'
-import * as legacy from '../../../utils/indicators'
+import * as legacy from '../../../utils/chart/indicators'
 import {
   sma, ema, rma, wma, hma, dema, tema, vwma, alma, lsma, ma, stdev, highest, lowest, change, sum,
   trueRange, atr, bollinger, keltner, donchian, envelope, ichimoku, dmi, aroon, zigzag, fractals,

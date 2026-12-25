@@ -1,14 +1,14 @@
 // 参赛准备清单（设计 §4「站内比赛页详情：报名制且本人未报名」）：
 // 验证邮箱 →（有开户链接时）开户 → 直连绑定 → 资金核对（列出可参赛账户的当前余额）→ 报名。
-// 每步的完成判定在 utils/compPrep.prepState；本组件只负责展示与跳转。
+// 每步的完成判定在 utils/competition/compPrep.prepState；本组件只负责展示与跳转。
 // Entry checklist (spec §4): verify email → (with a link) open account → connect directly →
 // funds check (current balance of each eligible account) → enter. Completion is decided by
-// utils/compPrep.prepState; this component only renders and links.
+// utils/competition/compPrep.prepState; this component only renders and links.
 import { Link } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import { fmtUsd } from '../../api/utils'
-import { EmailVerifyInline } from '../EmailVerifyNotice'
-import { fundsOk, fundsRule, type BindHint, type CompGates, type PrepKey, type PrepState } from '../../utils/compPrep'
+import { EmailVerifyInline } from '../notices/EmailVerifyNotice'
+import { fundsOk, fundsRule, type BindHint, type CompGates, type PrepKey, type PrepState } from '../../utils/competition/compPrep'
 
 const LABEL: Record<PrepKey, string> = {
   email: 'competition.prep.stepEmail',

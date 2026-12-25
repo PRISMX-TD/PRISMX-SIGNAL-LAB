@@ -4,7 +4,7 @@
 // prize name breaks into two lines. Kept in .ts (no DOM test env); ar2b/HorizonWheel.tsx only renders
 // what these return.
 import type { LuckyPrizeKind } from '../../api/luckyTypes'
-import { slotSpan } from '../../utils/luckyWheel'
+import { slotSpan } from '../../utils/lucky/luckyWheel'
 
 // 默认配色跟着站里的「黑 + 紫」走：深浅交替，相邻两格一定拉得开；金色只出现一次，留给最显眼的那格。
 // 以前是一条彩虹（紫青橙红蓝绿粉），和全站只有紫一种彩度的设计语言冲突。管理员自己选的颜色照常优先。

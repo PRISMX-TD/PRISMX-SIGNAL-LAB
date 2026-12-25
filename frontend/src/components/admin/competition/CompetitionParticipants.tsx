@@ -5,8 +5,8 @@ import { memo, useState, type FormEvent, type MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fmtDate, fmtMoney, fmtScorePct } from '../../../api/utils'
 import type { CompetitionMetric, LeaderboardPayload, ParticipantAdminRow, ParticipantStatus } from '../../../api/types'
-import Copyable from '../../Copyable'
-import Select from '../../Select'
+import Copyable from '../../ui/Copyable'
+import Select from '../../ui/Select'
 
 // 名单每页条数 / participants per page
 export const PARTICIPANTS_PAGE = 50

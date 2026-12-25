@@ -3,7 +3,7 @@
 // 2026-10-12 按管理员要求换掉了逐块添加（小标题 / 段落 / 要点 / 图片各点一次「+」）：
 // 实际写法是把整篇说明一次粘贴进来，再选中某几行改成标题、列表、加粗。公告那边
 // 2026-09-21 已经走过同一条路，这里直接复用同一个框（RichTextEditor）与同一份白名单
-// ——入库前后端清洗（services/rich_text.py），渲染时前端按白名单解析（components/RichText）。
+// ——入库前后端清洗（services/rich_text.py），渲染时前端按白名单解析（components/ui/RichText）。
 //
 // 存法：blocks 里只放一块 kind: 'rich'，textZh / textEn 各一段 HTML，与公告一致，
 // 后端不用加列。旧的四种块型照样能读：打开时 richBodyForEdit 把它们现转成富文本放进框里，
@@ -20,7 +20,7 @@
 // headings, lists or bold. Announcements took the same road on 2026-09-21, so this
 // reuses that box (RichTextEditor) and its whitelist — cleaned by the backend before
 // storage (services/rich_text.py) and parsed against the same list when rendered
-// (components/RichText).
+// (components/ui/RichText).
 //
 // Storage: a single kind: 'rich' block holding one HTML string per language, the
 // same as announcements, so no new columns. The four legacy kinds still read:

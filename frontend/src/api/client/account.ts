@@ -507,9 +507,9 @@ export const announcementApi = {
 export const pushApi = {
   getVapidKey: () => request<{ publicKey: string }>('/notifications/push/vapid-public-key'),
   // previouslyReported：这个 endpoint 本设备以前报过。后端发现行已被派发清掉（死订阅）就回
-  // stale: true、不插回去，前端据此换一条新订阅（见 utils/push.ts 的 REPORTED_KEY）。
+  // stale: true、不插回去，前端据此换一条新订阅（见 utils/push/push.ts 的 REPORTED_KEY）。
   // previouslyReported: this device reported the endpoint before; a pruned (dead) row comes
-  // back as stale: true instead of being re-inserted (see REPORTED_KEY in utils/push.ts).
+  // back as stale: true instead of being re-inserted (see REPORTED_KEY in utils/push/push.ts).
   subscribe: (endpoint: string, keys: { p256dh: string; auth: string }, previouslyReported = false) =>
     request<{ ok: boolean; stale?: boolean }>('/notifications/push/subscribe', {
       method: 'POST',

@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AdminPageStats } from '../../api/types'
-import { SkeletonLine } from '../Skeleton'
+import { SkeletonLine } from '../ui/Skeleton'
 import LineChart, { SERIES_COLORS } from './overview/LineChart'
 import { onRovingKeyDown } from '../../utils/rovingTabs'
 
