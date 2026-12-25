@@ -103,7 +103,7 @@ DEFAULTS = {
     # 确认过的管理员记在 OPS_ADMIN_CACHE_FILE，后端挂了时 OPS_ADMIN_CACHE_SEC 秒内仍认。
     "OPS_ADMIN_CHECK_URL": "",
     "OPS_ADMIN_CACHE_FILE": "/var/lib/prismx-watchdog/ops-admins.json",
-    "OPS_ADMIN_CACHE_SEC": "604800",
+    "OPS_ADMIN_CACHE_SEC": "86400",
     "OPS_ADMIN_RECHECK_SEC": "60",
     # 与 VPS 看门狗共用的签名密钥；两边必须一样。留空 = 「重启 gateway」不可用。
     "OPS_SHARED_SECRET": "",

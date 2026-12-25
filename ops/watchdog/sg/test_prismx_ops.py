@@ -167,6 +167,39 @@ class HandleTest(Base):
         # 别的管理员、别的 IP 不受影响（没有全局总闸）
         self.assertEqual(self.call("/ops/restart-backend", {"password": self.pw}, ip="5.6.7.8", sub="u2")[0], 202)
 
+    def test_parallel_guesses_cannot_slip_past_the_lockout(self):
+        # 20 个请求同时到：验口令期间谁都还没失败完，也只能有 3 个走到验口令那一步。
+        tried, gate = [], threading.Barrier(20)
+
+        def slow_verify(password):
+            tried.append(password)
+            time.sleep(0.05)
+            return None
+        self.store.verify = slow_verify
+        codes = []
+
+        def guess(i):
+            gate.wait()
+            codes.append(self.call("/ops/restart-backend", {"password": "x%d" % i})[0])
+        threads = [threading.Thread(target=guess, args=(i,)) for i in range(20)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(tried), 3)
+        self.assertEqual(sorted(codes), [403] * 3 + [423] * 17)
+
+    def test_right_password_clears_the_count(self):
+        # 输错 2 次、输对 1 次，计数清零，不会越攒越多把人锁住。
+        for _ in range(3):
+            for _ in range(2):
+                self.assertEqual(self.call("/ops/restart-gateway", {"password": "x"})[0], 403)
+            self.assertNotIn(self.call("/ops/restart-gateway", {"password": self.pw})[0], (403, 423))
+
+    def test_offline_cache_default_is_one_day(self):
+        cfg = {k: v for k, v in self.cfg.items() if k != "OPS_ADMIN_CACHE_SEC"}
+        self.assertEqual(ops.AdminVerifier(cfg).cache_sec, 86400)
+
     def test_non_admin_is_rejected_everywhere(self):
         self.backend["user9"] = 403
         status, body = self.call("/ops/status", method="GET", sub="user9")

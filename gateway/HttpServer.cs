@@ -273,7 +273,7 @@ namespace Prismx.Mt5Gateway
                     // busy gateway never looks dead to monitoring.
                     if (IsHealth(ctx))
                     {
-                        Serve(ctx);
+                        Serve(ctx, false);
                         continue;
                     }
 
@@ -334,6 +334,24 @@ namespace Prismx.Mt5Gateway
         {
             HttpListenerContext ctx = (HttpListenerContext)state;
 
+            // 先验来源和 token 再排名额:没有密钥的请求不能占住下单平仓的位置。
+            // 这里是线程池线程,异常漏出去会让整个进程退出,所以整段兜住。
+            // Source and token before the slot, so unauthenticated requests never hold one.
+            // An exception escaping a pool thread ends the process, hence the catch.
+            try
+            {
+                if (!Admit(ctx))
+                    return;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("鉴权阶段异常:{0}", ex.Message);
+
+                try { WriteError(ctx, 500, "internal_error", "网关内部错误 / internal error"); }
+                catch { }
+                return;
+            }
+
             if (!_slots.Wait(SlotWaitMs))
             {
                 Log.Warn("并发已满 {0} 秒仍未轮到,回 503", SlotWaitMs / 1000);
@@ -354,7 +372,7 @@ namespace Prismx.Mt5Gateway
                     return;
                 }
 
-                Serve(ctx);
+                Serve(ctx, true);
             }
             finally
             {
@@ -367,11 +385,57 @@ namespace Prismx.Mt5Gateway
             WriteError(ctx, 503, "shutting_down", "网关正在停止,本次请求未执行,请稍后重试");
         }
 
-        private void Serve(HttpListenerContext ctx)
+        /// <summary>
+        /// 来源与 token 检查。返回 false 表示已经回了 403/401/429。
+        /// Source and token checks; false means a 403/401/429 was already written.
+        /// </summary>
+        private bool Admit(HttpListenerContext ctx)
+        {
+            string path = RequestPath(ctx);
+            string method = ctx.Request.HttpMethod.ToUpperInvariant();
+
+            // 优雅停止,只认本机回环 + 同一个 token。排在 IP 白名单之前:白名单里通常
+            // 只有后端地址,没有 127.0.0.1;而回环这一条本身就比白名单更严。
+            // Graceful stop: loopback only, plus the same token. Checked before the IP
+            // allowlist, which usually lists only the backend; loopback is stricter anyway.
+            if (path == "/admin/shutdown")
+            {
+                if (!IsLoopback(ctx))
+                {
+                    Log.Warn("拒绝非本机的停止请求:来自 {0}", RemoteIp(ctx));
+                    WriteError(ctx, 403, "forbidden", "来源地址不被允许");
+                    return false;
+                }
+
+                return CheckAuth(ctx, method, path);
+            }
+
+            // 来源 IP 白名单(配了才生效)。排在 token 校验之前:不在白名单里的来源
+            // 连"试 token"的机会都不该有。/health 不受限,监控探活可能来自别处。
+            // Source-IP allowlist, checked before the token so a disallowed source
+            // never gets to guess it. /health is exempt so probes still work.
+            if (!_cfg.IsIpAllowed(RemoteIp(ctx)))
+            {
+                Log.Warn("来源 IP 不在白名单:{0} {1} 来自 {2}", method, path, RemoteIp(ctx));
+                WriteError(ctx, 403, "forbidden", "来源地址不被允许");
+                return false;
+            }
+
+            return CheckAuth(ctx, method, path);
+        }
+
+        private static string RequestPath(HttpListenerContext ctx)
+        {
+            string path = (ctx.Request.Url.AbsolutePath ?? "").TrimEnd('/').ToLowerInvariant();
+            return path.Length == 0 ? "/" : path;
+        }
+
+        /// <param name="admitted">已过 Admit。false 时只答 /health。/ Passed Admit; otherwise only /health is served.</param>
+        private void Serve(HttpListenerContext ctx, bool admitted)
         {
             try
             {
-                Handle(ctx);
+                Handle(ctx, admitted);
             }
             catch (Exception ex)
             {
@@ -391,17 +455,16 @@ namespace Prismx.Mt5Gateway
             }
         }
 
-        private void Handle(HttpListenerContext ctx)
+        private void Handle(HttpListenerContext ctx, bool admitted)
         {
-            string path = (ctx.Request.Url.AbsolutePath ?? "").TrimEnd('/').ToLowerInvariant();
+            string path = RequestPath(ctx);
             string method = ctx.Request.HttpMethod.ToUpperInvariant();
 
-            if (path.Length == 0)
-                path = "/";
-
-            // /health 不鉴权:供监控探活。只暴露连接状态,不含敏感信息。
+            // /health 不鉴权:供监控探活。只暴露连接状态,不含敏感信息;带对 token 才多给明细。
+            // /health needs no auth and shows state only; a valid token adds the details.
             if (path == "/health")
             {
+                bool detail = WantsHealthDetail(ctx, method, path);
                 JsonWriter j = new JsonWriter();
                 j.BeginObject()
                     .Field("ok", true)
@@ -444,8 +507,10 @@ namespace Prismx.Mt5Gateway
                     // Total read_busy 503s (reads no longer spill onto the trading link).
                     .Field("readBusyCount", (uint)Thread.VolatileRead(ref _readBusyCount))
                     // 接入服务器自动切换:名单、每条连接此刻连在哪台、累计切换次数(见 ServerPool.cs)。
+                    // 地址与最近报错只在 detail 时给。
                     // Access-server failover: list, where each connection is, switch count.
-                    .With(_link.WriteAccessServers)
+                    // Addresses and last errors only with detail.
+                    .With(w => _link.WriteAccessServers(w, detail))
                     // 支持 /positions-batch、/accounts-batch、/deals-batch 与 GET /trade/result。
                     // 后端据此决定是否走批量;旧网关没有这个字段 = 不支持。
                     // Supports the batch read endpoints and GET /trade/result; absent on old builds.
@@ -469,18 +534,26 @@ namespace Prismx.Mt5Gateway
                 // Order path (2026-11-11). Must be written inside the top-level object,
                 // before EndObject: closing first produced invalid JSON, the backend's
                 // liveness probe failed to parse it and every gateway account showed offline.
-                _link.DescribeOrderPath(j);
+                _link.DescribeOrderPath(j, detail);
                 j.EndObject();
-                // 这里刻意不报 server 与 managerLogin。/health 是唯一不鉴权的接口,
-                // 而那两个字段恰好是攻击 manager 账号所需的两个前提(接入地址 + 登录号),
-                // 等于把侦察素材白送给任何能连到端口的人。运维要查这两项,看启动日志
-                // (Program.cs 的 selftest)或 gateway.ini 本身,不必走公开接口。
-                // Deliberately omits server and managerLogin: /health is the one
-                // unauthenticated endpoint, and those two fields are exactly the
+                // 这里刻意不报 managerLogin,接入地址只给带对 token 的请求。/health 是唯一不
+                // 鉴权的接口,而那两项恰好是攻击 manager 账号所需的两个前提(接入地址 +
+                // 登录号),等于把侦察素材白送给任何能连到端口的人。登录号看启动日志
+                // (Program.cs 的 selftest)或 gateway.ini 本身。
+                // Deliberately omits managerLogin, and access addresses need a valid token:
+                // /health is the one unauthenticated endpoint, and those two are exactly the
                 // prerequisites for attacking the manager account (endpoint + login).
-                // Ops can read both from the startup log or gateway.ini instead.
+                // Ops can read the login from the startup log or gateway.ini instead.
 
                 WriteJson(ctx, 200, j.ToString());
+                return;
+            }
+
+            // 走到这里的都该过了 Admit(见 ServeQueued);没过的一律不办。
+            // Everything past this point must have passed Admit (see ServeQueued).
+            if (!admitted)
+            {
+                WriteError(ctx, 403, "forbidden", "来源地址不被允许");
                 return;
             }
 
@@ -492,29 +565,11 @@ namespace Prismx.Mt5Gateway
                 return;
             }
 
-            // 优雅停止,只认本机回环 + 同一个 token。排在 IP 白名单之前:白名单里通常
-            // 只有后端地址,没有 127.0.0.1;而回环这一条本身就比白名单更严。
-            // Graceful stop: loopback only, plus the same token. Checked before the IP
-            // allowlist, which usually lists only the backend; loopback is stricter anyway.
             if (path == "/admin/shutdown")
             {
-                HandleAdminShutdown(ctx, method, path);
+                HandleAdminShutdown(ctx, method);
                 return;
             }
-
-            // 来源 IP 白名单(配了才生效)。排在 token 校验之前:不在白名单里的来源
-            // 连"试 token"的机会都不该有。/health 不受限,监控探活可能来自别处。
-            // Source-IP allowlist, checked before the token so a disallowed source
-            // never gets to guess it. /health is exempt so probes still work.
-            if (!_cfg.IsIpAllowed(RemoteIp(ctx)))
-            {
-                Log.Warn("来源 IP 不在白名单:{0} {1} 来自 {2}", method, path, RemoteIp(ctx));
-                WriteError(ctx, 403, "forbidden", "来源地址不被允许");
-                return;
-            }
-
-            if (!CheckAuth(ctx, method, path))
-                return;
 
             // 请求体上限。HttpListener 自己不限制,而 ReadBody 会把整个 body 读进内存、
             // JsonObject.Parse 再复制一份——一次大 POST 就能把进程 OOM,而这个进程一崩,
@@ -619,7 +674,8 @@ namespace Prismx.Mt5Gateway
         }
 
         /// <summary>
-        /// POST /admin/shutdown:只接受来自 127.0.0.1 / ::1 的请求,且要带正确的 token。
+        /// POST /admin/shutdown:只接受来自 127.0.0.1 / ::1 的请求,且要带正确的 token
+        /// (两项都在 Admit 里查过了)。
         /// 回 202 后:立刻不再接新请求(回 503 shutting_down),Program 随即走 Dispose——
         /// 等在途请求做完(最多 dealer 超时 + 10 秒)再关 listener、释放 Mt5Link、退出。
         /// install-service.ps1 / restart-gateway.ps1 停止时先调它,等进程自己退出,
@@ -630,18 +686,8 @@ namespace Prismx.Mt5Gateway
         /// listener, dispose Mt5Link and exit. The ps1 stop paths call this first and only
         /// fall back to Stop-Process -Force on timeout.
         /// </summary>
-        private void HandleAdminShutdown(HttpListenerContext ctx, string method, string path)
+        private void HandleAdminShutdown(HttpListenerContext ctx, string method)
         {
-            if (!IsLoopback(ctx))
-            {
-                Log.Warn("拒绝非本机的停止请求:来自 {0}", RemoteIp(ctx));
-                WriteError(ctx, 403, "forbidden", "来源地址不被允许");
-                return;
-            }
-
-            if (!CheckAuth(ctx, method, path))
-                return;
-
             if (method != "POST")
             {
                 WriteError(ctx, 405, "method_not_allowed", "只接受 POST");
@@ -726,6 +772,36 @@ namespace Prismx.Mt5Gateway
         /// Auth with back-off; false means a 401/429 was already written.</summary>
         private bool CheckAuth(HttpListenerContext ctx, string method, string path)
         {
+            int status = JudgeAuth(ctx, method, path);
+
+            if (status == 429)
+                WriteError(ctx, 429, "too_many_auth_failures", "鉴权失败次数过多,请稍后再试");
+            else if (status != 200)
+                WriteError(ctx, 401, "unauthorized", "缺少或错误的 X-Gateway-Token");
+
+            return status == 200;
+        }
+
+        /// <summary>
+        /// /health 要不要给明细:带了 token、来源是本机或在白名单、且 token 正确。错的 token 照样
+        /// 计入退避,免得 /health 变成不限次的试 token 口;探活本身不受影响,仍回基本状态。
+        /// Whether /health may show details: a correct token from loopback or an allowed IP.
+        /// Wrong tokens count toward the back-off, so this is no free guessing oracle; the
+        /// probe itself still gets the basic state.
+        /// </summary>
+        private bool WantsHealthDetail(HttpListenerContext ctx, string method, string path)
+        {
+            if (string.IsNullOrEmpty(ctx.Request.Headers["X-Gateway-Token"]))
+                return false;
+
+            return (IsLoopback(ctx) || _cfg.IsIpAllowed(RemoteIp(ctx)))
+                && JudgeAuth(ctx, method, path) == 200;
+        }
+
+        /// <summary>只判定、不回包:200 通过 / 401 token 不对 / 429 封禁中。
+        /// Verdict only, writes nothing: 200, 401 or 429.</summary>
+        private int JudgeAuth(HttpListenerContext ctx, string method, string path)
+        {
             string ip = RemoteIp(ctx);
             int now = Environment.TickCount;
 
@@ -735,10 +811,7 @@ namespace Prismx.Mt5Gateway
                 if (_authFails.TryGetValue(ip, out st) && st.Blocked)
                 {
                     if (unchecked(st.BlockedUntil - now) > 0)
-                    {
-                        WriteError(ctx, 429, "too_many_auth_failures", "鉴权失败次数过多,请稍后再试");
-                        return false;
-                    }
+                        return 429;
 
                     st.Blocked = false;
                     st.Count = 0;
@@ -750,7 +823,7 @@ namespace Prismx.Mt5Gateway
             {
                 lock (_authFails)
                     _authFails.Remove(ip);
-                return true;
+                return 200;
             }
 
             bool nowBlocked = false;
@@ -794,8 +867,7 @@ namespace Prismx.Mt5Gateway
             if (nowBlocked)
                 Log.Warn("来源 {0} 鉴权连续失败,封禁 {1} 秒", ip, blockMs / 1000);
 
-            WriteError(ctx, 401, "unauthorized", "缺少或错误的 X-Gateway-Token");
-            return false;
+            return 401;
         }
 
         private void SweepAuthFailsLocked(int now)

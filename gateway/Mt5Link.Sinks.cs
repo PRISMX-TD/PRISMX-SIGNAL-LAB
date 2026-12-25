@@ -320,7 +320,7 @@ namespace Prismx.Mt5Gateway
                 .Field("volume", volume)
                 .Field("priceOpen", open)
                 .Field("stopLoss", sl)
-                .Field("takeProfit", tp));
+                .Field("takeProfit", tp), action, ticket);
         }
 
         /// <summary>收到过的 UPDATE 事件数。只用于 /health 诊断。</summary>
@@ -447,7 +447,7 @@ namespace Prismx.Mt5Gateway
                 .Field("volume", volume)
                 .Field("price", price)
                 .Field("stopLoss", sl)
-                .Field("takeProfit", tp));
+                .Field("takeProfit", tp), action, ticket);
         }
     }
 

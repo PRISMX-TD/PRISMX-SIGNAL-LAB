@@ -89,9 +89,18 @@ namespace Prismx.Mt5Gateway
         }
 
         // 刚被全平的仓位 → 那一次的结果,10 秒内重复的全平直接回它。
-        // Recently fully closed positions → that close's result, for 10s.
-        private readonly ConcurrentDictionary<ulong, RecentClose> _recentFullCloses =
-            new ConcurrentDictionary<ulong, RecentClose>();
+        // 键带账号:这份缓存在归属检查之前就会命中,只认票号的话,别的账号猜中票号就能
+        // 拿到原主人的成交回执。账号对不上 = 没命中,照常往下走归属检查。
+        // Recently fully closed positions → that close's result, for 10s. Keyed by login too:
+        // a hit answers before the ownership check, so a ticket-only key would hand one
+        // account's fill to another; a different login simply misses.
+        private readonly ConcurrentDictionary<string, RecentClose> _recentFullCloses =
+            new ConcurrentDictionary<string, RecentClose>(StringComparer.Ordinal);
+
+        internal static string RecentCloseKey(ulong login, ulong ticket)
+        {
+            return login + ":" + ticket;
+        }
 
         private const int RecentFullCloseMs = 10000;
 
@@ -149,7 +158,7 @@ namespace Prismx.Mt5Gateway
             // A duplicate full close of a just-closed position gets that close's result.
             if (full)
             {
-                TradeResult recent = RecentFullClose(ticket);
+                TradeResult recent = RecentFullClose(login, ticket);
                 if (recent != null)
                     return recent;
             }
@@ -160,14 +169,14 @@ namespace Prismx.Mt5Gateway
                 // Look again once this ticket's turn comes: the close ahead may have just finished.
                 if (full)
                 {
-                    TradeResult again = RecentFullClose(ticket);
+                    TradeResult again = RecentFullClose(login, ticket);
                     if (again != null)
                         return again;
                 }
 
                 TradeResult r = ClosePositionUnguarded(login, ticket, lots, tag);
                 if (r.Ok && !r.Placed)
-                    RememberFullCloseIfGone(ticket, r);
+                    RememberFullCloseIfGone(login, ticket, r);
                 return r;
             }, "close", null);
         }
@@ -373,15 +382,16 @@ namespace Prismx.Mt5Gateway
             return _connected && _dealerActive;
         }
 
-        private TradeResult RecentFullClose(ulong ticket)
+        private TradeResult RecentFullClose(ulong login, ulong ticket)
         {
+            string key = RecentCloseKey(login, ticket);
             RecentClose rc;
-            if (!_recentFullCloses.TryGetValue(ticket, out rc))
+            if (!_recentFullCloses.TryGetValue(key, out rc))
                 return null;
 
             if (unchecked(Environment.TickCount - rc.At) > RecentFullCloseMs)
             {
-                _recentFullCloses.TryRemove(ticket, out rc);
+                _recentFullCloses.TryRemove(key, out rc);
                 return null;
             }
 
@@ -390,7 +400,7 @@ namespace Prismx.Mt5Gateway
             return rc.Result;
         }
 
-        private void RememberFullCloseIfGone(ulong ticket, TradeResult r)
+        private void RememberFullCloseIfGone(ulong login, ulong ticket, TradeResult r)
         {
             // 只记"仓位确实没了"的:部分平仓后仓位还在,不能挡住下一次平仓。
             // Only when the position is really gone; a partial close must not block the next.
@@ -417,12 +427,12 @@ namespace Prismx.Mt5Gateway
             RecentClose rc;
             rc.Result = r;
             rc.At = Environment.TickCount;
-            _recentFullCloses[ticket] = rc;
+            _recentFullCloses[RecentCloseKey(login, ticket)] = rc;
 
             // 顺手清掉过期的 / prune old entries
             if (_recentFullCloses.Count > 1000)
             {
-                foreach (System.Collections.Generic.KeyValuePair<ulong, RecentClose> kv in _recentFullCloses)
+                foreach (System.Collections.Generic.KeyValuePair<string, RecentClose> kv in _recentFullCloses)
                 {
                     if (unchecked(Environment.TickCount - kv.Value.At) > RecentFullCloseMs)
                     {

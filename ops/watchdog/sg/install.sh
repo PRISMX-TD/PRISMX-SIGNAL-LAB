@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# 安装 / 更新 PRISMX 后端看门狗。在 SG 服务器上、仓库目录里执行：
-#   sudo bash ops/watchdog/sg/install.sh
+# 安装 / 更新 PRISMX 后端看门狗。先把代码推到 main，再在 SG 服务器上执行（一整行）：
+#   sudo sh -c 'd=$(mktemp -d) && git clone -q --depth 1 https://github.com/PRISMX-TD/PRISMX-SIGNAL-LAB.git "$d" && bash "$d/ops/watchdog/sg/install.sh"; rm -rf "$d"'
+# 不要用 sudo 直接跑 ~/PRISMX-SIGNAL-LAB 里的这一份：那个目录 ubuntu 可写，以 root 执行它等于让
+# 能登录 ubuntu 的人拿到 root。上面这行让 root 自己从 GitHub 取一份干净的代码。
+# Don't sudo the copy in ubuntu's repo: ubuntu can edit it, so running it as root is a
+# privilege escalation. The line above makes root fetch its own clean copy from GitHub.
 # 可以反复执行：会覆盖脚本和服务文件，但不会覆盖已有的 /etc/prismx-watchdog.env。
 #
 # 卸载：
@@ -15,10 +19,24 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
+HERE="$(cd "$(dirname "$0")" && pwd -P)"
+
+# 只装「只有 root 能改」的代码：这个目录、里面的文件、每一级上级目录都查。
+# （带粘滞位的 /tmp 可以：别人动不了 root 在里面建的目录。）
+# Install only code that nobody but root can modify: this dir, its files and every parent.
+untrusted="$(find "$HERE" \( ! -user root -o -perm /022 \) -print -quit)"
+dir="$HERE"
+while [ -z "$untrusted" ] && [ "$dir" != / ]; do
+  dir="$(dirname "$dir")"
+  untrusted="$(find "$dir" -maxdepth 0 \( ! -user root -o -perm /022 ! -perm -1000 \) -print)"
+done
+if [ -n "$untrusted" ]; then
+  echo "拒绝安装：$untrusted 不是只有 root 能改。请照本脚本开头那一行，让 root 从 GitHub 取代码来装。" >&2
+  exit 1
+fi
+echo ">> 代码版本：$(git -C "$HERE" log -1 --format='%h %s' 2>/dev/null || echo 未知)"
 
 echo ">> 自检：跑一遍单元测试"
-# 不写 __pycache__：以 root 在 ubuntu 的仓库里留下 root 属主的文件，以后 git 操作会碰到权限问题
 (cd "$HERE" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_prismx_watchdog test_prismx_ops 2>&1 | tail -3)
 
 echo ">> 安装脚本到 /opt/prismx-watchdog（属主 root）"
@@ -47,13 +65,13 @@ fi
 
 echo ">> 安装 nginx 转发片段到 /etc/nginx/snippets/prismx-ops.conf"
 # 仓库是公开的，片段里香港边缘节点的 IP 写成 __HK_IP__，这里填回去：
-# 取环境变量 HK_IP（sudo HK_IP=x.x.x.x bash ...），没给就沿用服务器上已装片段里的值。
+# 取环境变量 HK_IP（sudo HK_IP=x.x.x.x sh -c ...），没给就沿用服务器上已装片段里的值。
 # The repo is public, so the HK edge IP is __HK_IP__ in the snippet: filled from $HK_IP,
 # else from the snippet already installed on this server.
 HK_IP="${HK_IP:-$(sed -n 's/^[[:space:]]*set_real_ip_from[[:space:]]*\([0-9.]*\);.*/\1/p' \
   /etc/nginx/snippets/prismx-ops.conf 2>/dev/null | head -n1)}"
 if ! printf '%s' "$HK_IP" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
-  echo "缺香港边缘节点 IP：sudo HK_IP=x.x.x.x bash $0" >&2
+  echo "缺香港边缘节点 IP：把开头那行命令里的 sudo 换成 sudo HK_IP=x.x.x.x 再跑一次" >&2
   exit 1
 fi
 install -d -m 755 /etc/nginx/snippets

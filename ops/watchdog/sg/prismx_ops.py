@@ -218,17 +218,19 @@ class Lockout:
             if not self._hits[k]:
                 del self._hits[k]
 
-    def locked(self, *keys, now=None):
+    def reserve(self, *keys, now=None):
+        """验口令之前先占一次：已锁定返回 False；否则先按失败记上并返回 True，验对了再 clear()。
+        检查和计数在同一把锁里——分开做的话，并发请求能在第一个失败记上之前全部通过检查。
+        Count the attempt as a failure up front (False = locked); clear() on success. Check
+        and count share one lock, so parallel requests can't all slip past the check."""
         now = now or time.time()
         with self._lock:
             self._trim(now)
-            return any(len(self._hits.get(k, [])) >= self.fails for k in keys)
-
-    def fail(self, *keys, now=None):
-        now = now or time.time()
-        with self._lock:
+            if any(len(self._hits.get(k, [])) >= self.fails for k in keys):
+                return False
             for k in keys:
                 self._hits[k].append(now)
+            return True
 
     def clear(self, *keys):
         with self._lock:
@@ -355,11 +357,15 @@ class AdminVerifier:
     确认过的「用户 id → tv、确认时间」写进本地文件。
     后端不在线（连不上 / 5xx / 其它）：这个账号最近 cache_sec 秒内在这里确认过、且 token 的 tv
     与当时一致，才放行——这正是「后端挂了也能按重启」要的；从没确认过的账号一律拒绝。
+    代价是这段时间里刚被撤掉的管理员也还认，所以 cache_sec 不要调长；撤人时要同时删掉他的
+    运维口令（--remove-operator）。
     同一 (用户, tv) 的结论在内存里记 recheck_sec 秒，状态页轮询不必每次都去问后端。
 
     Backend up: its answer wins and confirmed admins are cached (user id -> tv,
     time) on disk. Backend down: only an account confirmed here within cache_sec
-    whose token carries the same tv gets through. Results are memoised per
+    whose token carries the same tv gets through — which includes an admin removed
+    in the meantime, so keep cache_sec short and also delete the person's operator
+    password when removing an admin. Results are memoised per
     (user, tv) for recheck_sec so status polling doesn't hit the backend each time.
     """
 
@@ -367,7 +373,7 @@ class AdminVerifier:
         base = str(cfg.get("BACKEND_URL") or "http://127.0.0.1:8000/").rstrip("/")
         self.url = cfg.get("OPS_ADMIN_CHECK_URL") or base + "/api/admin/trial"
         self.path = cfg.get("OPS_ADMIN_CACHE_FILE") or ""
-        self.cache_sec = int(cfg.get("OPS_ADMIN_CACHE_SEC") or 7 * 86400)
+        self.cache_sec = int(cfg.get("OPS_ADMIN_CACHE_SEC") or 86400)
         self.recheck_sec = int(cfg.get("OPS_ADMIN_RECHECK_SEC") or 60)
         self.timeout = float(cfg.get("HTTP_TIMEOUT") or 5)
         self._lock = threading.Lock()
@@ -467,11 +473,10 @@ def handle(ctx, method, path, headers, body_bytes, client_ip):
 
     # 按账号 + 来源 IP 各记一份；能走到这里的都已确认是管理员。/ per account + per IP
     keys = ("user:" + str(payload.get("sub")), "ip:" + str(client_ip))
-    if ctx.lockout.locked(*keys):
+    if not ctx.lockout.reserve(*keys):
         raise OpsError(423, "locked", "口令输错太多次，已锁定 %d 分钟" % (ctx.lockout.window // 60))
     operator = ctx.operators.verify(password) if password else None
     if operator is None:
-        ctx.lockout.fail(*keys)
         raise OpsError(403, "bad_password", "运维口令不对")
     ctx.lockout.clear(*keys)
 

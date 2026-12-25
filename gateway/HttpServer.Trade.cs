@@ -83,7 +83,7 @@ namespace Prismx.Mt5Gateway
         }
 
         //+------------------------------------------------------------------+
-        //| POST /trade/close  平仓(volume 省略或 0 = 全平)                 |
+        //| POST /trade/close  平仓(volume 省略或 0 = 全平,写坏或为负回 400)|
         //+------------------------------------------------------------------+
         private void HandleClose(HttpListenerContext ctx, JsonObject body)
         {
@@ -93,6 +93,14 @@ namespace Prismx.Mt5Gateway
             if (login == 0 || ticket == 0)
             {
                 WriteError(ctx, 400, "bad_request", "login 与 ticket 必填");
+                return;
+            }
+
+            double closeVolume;
+            if (!body.TryGetCloseVolume("volume", out closeVolume))
+            {
+                Log.Warn("平仓手数写坏或为负,已拒绝 login={0} ticket={1}", login, ticket);
+                WriteError(ctx, 400, "bad_request", "volume 必须是不小于 0 的数字(省略或 0 = 全平)");
                 return;
             }
 
@@ -109,7 +117,6 @@ namespace Prismx.Mt5Gateway
             if (!EnsureTradableAccount(ctx, login))
                 return;
 
-            double closeVolume = body.GetDouble("volume");
             string closeTag = body.GetString("tag");
 
             // 平仓同样要幂等:部分平仓重复执行等于平两次。

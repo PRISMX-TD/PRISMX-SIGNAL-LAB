@@ -142,8 +142,9 @@ namespace Prismx.Mt5Gateway
             }
         }
 
-        /// <summary>写 /health 的下单路径部分。/ The order-path block of /health.</summary>
-        public void DescribeOrderPath(JsonWriter j)
+        /// <summary>写 /health 的下单路径部分。占锁者是内部方法名,只在 detail 时给。
+        /// The order-path block of /health; gateHolder (an internal name) only with detail.</summary>
+        public void DescribeOrderPath(JsonWriter j, bool detail)
         {
             j.BeginObject("orderPath")
                 .Field("state", HealthState)
@@ -162,7 +163,7 @@ namespace Prismx.Mt5Gateway
                 .FieldLong("queueP95Ms", _queueLatency.Percentile(95))
                 .FieldLong("samples", _tradeLatency.Count)
                 .FieldLong("gateHeldMs", _gateTrace.HeldMs)
-                .Field("gateHolder", _gateTrace.Site ?? "")
+                .Field("gateHolder", detail ? _gateTrace.Site ?? "" : "")
                 .FieldLong("gateSlowHolds", GateSlowHolds)
                 .FieldLong("gateMaxHoldMs", GateMaxHoldMs)
                 .FieldLong("gateFailFasts", GateFailFasts)

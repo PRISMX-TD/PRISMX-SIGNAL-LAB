@@ -24,7 +24,7 @@ namespace Prismx.Mt5Gateway
         /// SDK 里 IMTRequest 确实有 PriceSL/PriceTP,只是找不到 POS_EXECUTE
         /// 携带它们的先例,语义未知。用 SlTpProbe 在 demo\STD-USD 组实测:
         /// 请求 SL=1.05322/TP=1.25322,回执 MT_RET_REQUEST_DONE,回查仓位
-        /// #18649601 的实际值与请求值完全一致。
+        /// #12345678 的实际值与请求值完全一致。
         /// (SlTpProbe 是一次性验证工具,会真实下单,验证完成后已从部署目录移除;
         ///  需要重跑时从 git 历史取回 SlTpProbe.cs 与 build-sltp-probe.ps1。
         ///  SlTpProbe was a one-shot verification tool that places a real order;
@@ -211,7 +211,7 @@ namespace Prismx.Mt5Gateway
             // rejected outright — this retcode does occur in production logs.
             // 但带了**止损**时不降级,整单拒绝:手数是按入场到止损的距离算的,止损
             // 被拒通常就是距离太近,此时手数被放得极大,去掉止损重发等于开一张无保护
-            // 的重仓。2026-10-01 100405 就是这样:SL 距成交价 0.15、9.75 手裸奔,亏 6035。
+            // 的重仓。2026-10-01 有个账号就是这样:SL 距成交价 0.15、9.75 手裸奔,亏 6035。
             // 只带 TP 时仍降级——没有止损就没有按风险放大的手数,裸开风险与旧行为一致。
             //
             // With a stop-loss requested, reject instead: risk-sized lots scale with the

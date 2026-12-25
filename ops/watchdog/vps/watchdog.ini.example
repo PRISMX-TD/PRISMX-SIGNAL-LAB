@@ -34,7 +34,8 @@ DealerDownAlertSec=300
 RepeatAlertSec=1800
 
 # ---- 通知(默认都关着)----
-# 邮件:走 Resend,密钥和后端 .env 里的 RESEND_API_KEY 用同一个
+# 邮件:走 Resend。给看门狗单独建一把密钥(Resend 后台 API Keys,权限选 Sending access,
+# 只限本站发信域名),不要用后端 .env 里的 RESEND_API_KEY:这台机器出事时只作废这一把就行。
 EmailEnabled=false
 EmailTo=you@example.com
 ResendApiKey=

@@ -14,9 +14,9 @@ server = mt5server.example.com:443
 # 就换下一台;别的连接刚在某台连上过,失败的连接直接跟过去。不会自动切回,
 # 重启网关回到名单第一台。
 # emergency_servers:紧急备用,默认不连;emergency_failover = true 才加入轮换。
-# 地址怎么查:MT5 终端 config/servers.dat 解码,或问券商。
-#servers = LD1=192.109.17.69:443, LD2=149.5.84.144:443
-#emergency_servers = HK4=8.212.24.85:443, JP5=8.222.89.146:443
+# 下面是文档专用的占位地址,不要把真实地址写进这个文件(仓库是公开的)。地址怎么查:MT5 终端 config/servers.dat 解码,或问券商。
+#servers = LD1=192.0.2.1:443, LD2=192.0.2.2:443
+#emergency_servers = HK4=192.0.2.3:443, JP5=192.0.2.4:443
 #emergency_failover = false
 #failover_after = 3
 #stable_session_sec = 60

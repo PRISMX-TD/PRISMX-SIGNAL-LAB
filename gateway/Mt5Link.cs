@@ -486,9 +486,12 @@ namespace Prismx.Mt5Gateway
         private readonly ServerPool _servers;
         private readonly ServerCursor _tradeCursor;
 
-        /// <summary>/health 的 accessServers 段。/ The accessServers block of /health.</summary>
-        internal void WriteAccessServers(JsonWriter j)
+        /// <summary>/health 的 accessServers 段。detail=false(没带 token)时不给地址和报错。
+        /// The accessServers block of /health; without detail, no addresses or errors.</summary>
+        internal void WriteAccessServers(JsonWriter j, bool detail)
         {
+            AccessServer[] servers = _servers.Servers;
+
             j.BeginObject("accessServers")
                 .Field("switches", (uint)_servers.Switches)
                 .Field("failoverAfter", (uint)_servers.FailoverAfter)
@@ -496,9 +499,13 @@ namespace Prismx.Mt5Gateway
                 .Field("allDown", _servers.AllDown);
 
             j.BeginArray("servers");
-            foreach (AccessServer s in _servers.Servers)
-                j.BeginObject().Field("name", s.Name ?? "").Field("address", s.Address)
-                    .Field("emergency", s.Emergency).EndObject();
+            foreach (AccessServer s in servers)
+            {
+                j.BeginObject().Field("name", AccessServerLabel(servers, s));
+                if (detail)
+                    j.Field("address", s.Address);
+                j.Field("emergency", s.Emergency).EndObject();
+            }
             j.EndArray();
 
             j.BeginArray("connections");
@@ -507,16 +514,25 @@ namespace Prismx.Mt5Gateway
                 AccessServer cur = c.Current;
                 j.BeginObject()
                     .Field("owner", c.Owner)
-                    .Field("server", cur.Name ?? "")
-                    .Field("address", cur.Address)
-                    .Field("connected", c.Connected)
+                    .Field("server", AccessServerLabel(servers, cur));
+                if (detail)
+                    j.Field("address", cur.Address);
+                j.Field("connected", c.Connected)
                     .Field("consecutiveFails", (uint)c.ConsecutiveFails)
-                    .Field("switches", (uint)c.Switches)
-                    .Field("lastError", c.LastError)
-                    .EndObject();
+                    .Field("switches", (uint)c.Switches);
+                if (detail)
+                    j.Field("lastError", c.LastError);
+                j.EndObject();
             }
             j.EndArray();
             j.EndObject();
+        }
+
+        /// <summary>没起名字的接入服务器用序号代替,免得看不出连的是哪台。
+        /// Unnamed servers are shown by position.</summary>
+        private static string AccessServerLabel(AccessServer[] servers, AccessServer s)
+        {
+            return string.IsNullOrEmpty(s.Name) ? "#" + (Array.IndexOf(servers, s) + 1) : s.Name;
         }
 
         public bool IsConnected

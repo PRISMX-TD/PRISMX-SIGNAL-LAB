@@ -432,6 +432,30 @@ namespace Prismx.Mt5Gateway
             return result;
         }
 
+        /// <summary>
+        /// 平仓手数:没写这个字段 = 0(全平)。写了就必须是不小于 0 的有限数,否则返回 false,
+        /// 调用方回 400——GetDouble 会把写坏的值变成 0,部分平仓就成了全平。
+        /// Close volume: a missing field means 0 (full close). When present it must be a finite
+        /// number >= 0, else false and the caller answers 400; GetDouble would turn a broken
+        /// value into 0 and a partial close into a full one.
+        /// </summary>
+        public bool TryGetCloseVolume(string key, out double volume)
+        {
+            volume = 0;
+
+            string v;
+            if (!_values.TryGetValue(key, out v))
+                return true;
+
+            double result;
+            if (!double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out result)
+                || !IsFinite(result) || result < 0)
+                return false;
+
+            volume = result;
+            return true;
+        }
+
         private static bool IsFinite(double d)
         {
             return !double.IsNaN(d) && !double.IsInfinity(d);

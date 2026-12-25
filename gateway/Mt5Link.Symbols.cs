@@ -112,12 +112,11 @@ namespace Prismx.Mt5Gateway
                     // SymbolGet the few prefix hits. This used to SymbolGet inside the
                     // scan loop while holding _gate, which serializes every MT5 call —
                     // thousands of them per miss, with all trading queued behind it.
-                    string upper = alias.ToUpperInvariant();
                     List<string> candidates = new List<string>();
 
                     foreach (string name in SymbolNamesLocked())
                     {
-                        if (!name.ToUpperInvariant().StartsWith(upper))
+                        if (!IsNameWithSuffix(alias, name))
                             continue;
 
                         // Check group access
@@ -152,6 +151,23 @@ namespace Prismx.Mt5Gateway
                 Log.Warn("品种 {0} 在组 {1} 内找不到可交易的名字(该组可能没开通这个品种)", baseSymbol, group);
                 return baseSymbol;
             }
+        }
+
+        /// <summary>
+        /// name 是不是「基础名」或「基础名 + 券商后缀」(不分大小写)。后缀必须以分隔符开头:本券商
+        /// 六套后缀(.s .p .sc .pc .n .a)都是这样。以前只比前缀,XAU 这种残缺名字也会配上
+        /// XAUUSD.s 并真的成交,订单记录却写着 XAU。
+        /// Whether name is the base name, or the base name plus a broker suffix (case-insensitive).
+        /// The suffix must start with a separator, as all six families here do. A bare prefix
+        /// test let a truncated name like XAU trade XAUUSD.s under the wrong recorded name.
+        /// </summary>
+        internal static bool IsNameWithSuffix(string baseName, string name)
+        {
+            if (string.IsNullOrEmpty(baseName) || string.IsNullOrEmpty(name)
+                || !name.StartsWith(baseName, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            return name.Length == baseName.Length || !char.IsLetterOrDigit(name[baseName.Length]);
         }
 
         /// <summary>

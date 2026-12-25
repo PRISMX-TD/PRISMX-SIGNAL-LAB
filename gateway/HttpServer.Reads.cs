@@ -116,6 +116,49 @@ namespace Prismx.Mt5Gateway
             return true;
         }
 
+        // 一次最多查这么多账号的组:本地 pump 读要拿 _gate,分批让下单能插进来。
+        // Logins per lookup: the pump read holds _gate, so batches let orders in between.
+        private const int EventGroupChunk = 200;
+
+        /// <summary>
+        /// 事件接口的组白名单。成交、持仓事件很密,所以只用已有的组缓存(60 秒)和本地 pump,
+        /// 从不为事件向服务器发请求;两边都没有就是 Unknown,由调用方只给门铃。
+        /// allowed_groups for the event endpoints. Events are frequent, so only the 60s group
+        /// cache and the local pump are used, never a server request; neither knows = Unknown.
+        /// </summary>
+        private Func<ulong, EventVerdict> JudgeEventLogins(IEnumerable<ulong> logins)
+        {
+            if (!_cfg.HasGroupWhitelist)
+                return _ => EventVerdict.Allow;
+
+            Dictionary<ulong, EventVerdict> verdicts = new Dictionary<ulong, EventVerdict>();
+            List<ulong> all = new List<ulong>(new HashSet<ulong>(logins));
+
+            for (int i = 0; i < all.Count; i += EventGroupChunk)
+            {
+                ulong[] chunk = all.GetRange(i, Math.Min(EventGroupChunk, all.Count - i)).ToArray();
+                Dictionary<ulong, string> groups;
+                MTRetCode res;
+                bool readBusy;
+                bool complete = _link.ResolveReadGroups(chunk, false, out groups, out res, out readBusy, true);
+
+                foreach (ulong login in chunk)
+                {
+                    string group;
+                    if (groups.TryGetValue(login, out group))
+                        verdicts[login] = _cfg.IsGroupAllowed(group) ? EventVerdict.Allow : EventVerdict.Deny;
+                    else
+                        verdicts[login] = complete ? EventVerdict.Deny : EventVerdict.Unknown;
+                }
+            }
+
+            return login =>
+            {
+                EventVerdict v;
+                return verdicts.TryGetValue(login, out v) ? v : EventVerdict.Unknown;
+            };
+        }
+
         /// <summary>{ ok:true, name:[] }——与"账号存在但没有数据"的回复逐字相同。
         /// Identical to the reply for an existing login with no data.</summary>
         private void WriteEmptyList(HttpListenerContext ctx, string name)
@@ -415,6 +458,11 @@ namespace Prismx.Mt5Gateway
 
             PositionEvent[] events = _link.DrainPositionEvents();
 
+            // 组不在白名单的丢掉;查不到组的照给(这里本来就只有账号、票号、增删)。
+            // Drop disallowed groups; unknown ones pass, this payload is only a doorbell.
+            Func<ulong, EventVerdict> judge =
+                JudgeEventLogins(Array.ConvertAll(events, e => e.Login));
+
             JsonWriter j = new JsonWriter();
             j.BeginObject()
                 .Field("ok", true)
@@ -423,6 +471,9 @@ namespace Prismx.Mt5Gateway
 
             foreach (PositionEvent e in events)
             {
+                if (judge(e.Login) == EventVerdict.Deny)
+                    continue;
+
                 j.BeginObject()
                     .Field("login", e.Login)
                     .Field("ticket", e.Ticket)
@@ -470,8 +521,32 @@ namespace Prismx.Mt5Gateway
 
             long head;
             bool resync;
-            System.Collections.Generic.List<string> events =
-                _link.Events.Read(cursor, max, wait, out head, out resync);
+            List<string> events;
+            int until = unchecked(Environment.TickCount + wait);
+
+            // 订阅是服务器级的,别的客户的事件也在环里:按组白名单筛掉再给。整批都被筛掉时从
+            // 新游标接着等,不拿空响应把后端叫醒。
+            // The ring holds server-wide events; filter by allowed_groups before answering.
+            // If a whole batch is filtered out, keep waiting from the new cursor.
+            while (true)
+            {
+                int left = Math.Max(0, unchecked(until - Environment.TickCount));
+                List<EventRing.Entry> raw = _link.Events.Read(cursor, max, left, out head, out resync);
+
+                List<ulong> logins = new List<ulong>();
+                foreach (EventRing.Entry e in raw)
+                {
+                    if (e.FromBroker)
+                        logins.Add(e.Login);
+                }
+
+                events = EventRing.Select(raw, JudgeEventLogins(logins));
+
+                if (events.Count > 0 || resync || raw.Count == 0 || left == 0 || _stopping)
+                    break;
+
+                cursor = head;
+            }
 
             JsonWriter j = new JsonWriter();
             j.BeginObject()
@@ -512,6 +587,10 @@ namespace Prismx.Mt5Gateway
 
             DealEvent[] events = _link.DrainDealEvents();
 
+            // 组白名单,同 /position-events / allowed_groups, same as /position-events
+            Func<ulong, EventVerdict> judge =
+                JudgeEventLogins(Array.ConvertAll(events, e => e.Login));
+
             JsonWriter j = new JsonWriter();
             j.BeginObject()
                 .Field("ok", true)
@@ -520,6 +599,9 @@ namespace Prismx.Mt5Gateway
 
             foreach (DealEvent e in events)
             {
+                if (judge(e.Login) == EventVerdict.Deny)
+                    continue;
+
                 j.BeginObject()
                     .Field("login", e.Login)
                     .Field("deal", e.Deal)

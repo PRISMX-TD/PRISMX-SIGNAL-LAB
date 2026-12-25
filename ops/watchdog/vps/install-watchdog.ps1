@@ -98,6 +98,39 @@ if ($Restart) {
 
 if (-not (Test-Path $Script)) { Write-Bad "找不到 $Script"; exit 1 }
 
+# watchdog.ps1 由 SYSTEM 执行:文件夹要是普通用户可写,换掉脚本就等于拿到 SYSTEM。整个文件夹
+# 只留 SYSTEM 与 Administrators,并让自己的文件改回继承它(与 gateway 的 install-service.ps1 同理)。
+# 只重置看门狗自己的文件,万一放错了文件夹也不去动别人的东西。
+# watchdog.ps1 runs as SYSTEM, so a user-writable folder is a path to SYSTEM. Restrict the
+# folder and reset only our own files to inherit from it.
+Write-Step "收紧看门狗文件夹权限"
+if ((Split-Path $here -Parent) -and (Split-Path $here -Leaf)) {
+    & icacls.exe $here /inheritance:r /grant:r "SYSTEM:(OI)(CI)(F)" "Administrators:(OI)(CI)(F)" | Out-Null
+    $aclOk = $LASTEXITCODE -eq 0
+    if ($aclOk) {
+        # /grant:r 只换掉这两个名字的旧条目;别的账号若有直接写在文件夹上的条目,要单独去掉。
+        # /grant:r replaces only these two principals; drop any other explicit entries.
+        $keep = @("S-1-5-18", "S-1-5-32-544")
+        $acl = Get-Acl -LiteralPath $here
+        $extra = @($acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) |
+            Where-Object { $keep -notcontains $_.IdentityReference.Value })
+        foreach ($rule in $extra) {
+            & icacls.exe $here /remove "*$($rule.IdentityReference.Value)" | Out-Null
+            if ($LASTEXITCODE -ne 0) { $aclOk = $false }
+        }
+        foreach ($name in @("watchdog.ps1", "install-watchdog.ps1", "watchdog.ini.example", "watchdog.ini", "logs")) {
+            $item = Join-Path $here $name
+            if (-not (Test-Path $item)) { continue }
+            & icacls.exe $item /reset /T | Out-Null
+            if ($LASTEXITCODE -ne 0) { $aclOk = $false }
+        }
+    }
+    if ($aclOk) { Write-Ok "已收紧 $here(仅 SYSTEM / Administrators)" }
+    else { Write-Bad "收紧权限没有全部成功,请手工核对 $here 的权限" }
+} else {
+    Write-Bad "$here 像是盘根目录,没有收紧权限;请把看门狗放进单独的文件夹"
+}
+
 Write-Step "配置文件"
 if (Test-Path $Ini) {
     Write-Ok "watchdog.ini 已存在,保留不动"

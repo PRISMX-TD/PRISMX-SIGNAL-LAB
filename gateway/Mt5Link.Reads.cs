@@ -487,8 +487,11 @@ namespace Prismx.Mt5Gateway
         /// must treat it as a failed read, never as "no data". allowTradingLink=false (batch
         /// endpoints) fails instead of spilling onto the trading link.
         /// </summary>
+        /// <param name="localOnly">只看缓存与本地 pump,绝不发服务器请求(事件接口用)。
+        /// Cache and local pump only, never a server request (event endpoints).</param>
         public bool ResolveReadGroups(ulong[] logins, bool allowTradingLink,
-            out Dictionary<ulong, string> groups, out MTRetCode res, out bool readBusy)
+            out Dictionary<ulong, string> groups, out MTRetCode res, out bool readBusy,
+            bool localOnly = false)
         {
             groups = new Dictionary<ulong, string>();
             res = MTRetCode.MT_RET_OK;
@@ -561,6 +564,12 @@ namespace Prismx.Mt5Gateway
 
             if (miss.Count == 0)
                 return true;
+
+            if (localOnly)
+            {
+                res = MTRetCode.MT_RET_ERR_NOTFOUND;
+                return false;
+            }
 
             bool saturated = false;
             ReadChannel rc = _reads != null ? _reads.Acquire(out saturated) : null;

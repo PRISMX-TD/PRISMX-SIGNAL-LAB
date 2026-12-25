@@ -26,6 +26,7 @@ server {
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     client_max_body_size 5m;
+    include snippets/prismx-limits.conf;
     # API 安全头（always：错误响应也带）。只加在 API 的 location 里，不放 server 层——
     # location 里一出现 add_header，server 层的就不继承。
     # API security headers, per location (a location's add_header drops inherited ones).
@@ -73,6 +74,7 @@ server {
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     client_max_body_size 5m;
+    include snippets/prismx-limits.conf;
     # API 安全头（always：错误响应也带）。只加在 API 的 location 里，不放 server 层——
     # location 里一出现 add_header，server 层的就不继承。
     # API security headers, per location (a location's add_header drops inherited ones).
@@ -114,6 +116,9 @@ server {
 server {
     listen 443 ssl;
     server_name www2.prismxsignallab.com;
+    # 限流区在 ops/sg-main/conf.d/prismx-limits.conf / zone defined there
+    limit_conn prismx_sg_conn 200;
+    limit_conn_status 429;
     ssl_certificate /etc/letsencrypt/live/prismx-direct/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/prismx-direct/privkey.pem;
     include /etc/letsencrypt/options-ssl-nginx.conf;

@@ -261,13 +261,42 @@ function Get-TaskState {
 # 不加时限的话看门狗会被一个忘了关的日志窗口永久架空。
 # Only processes younger than 15 min count: restart-gateway.ps1 keeps tailing the
 # log in the same process, so an open window would otherwise disarm the watchdog.
+# 只认 SYSTEM 或管理员组成员的进程,csc.exe 还要是 .NET 自带的那个:进程名和命令行谁都能
+# 随便起,否则任何本机账号开个同名进程就能让看门狗一直停手。
+# Only processes owned by SYSTEM or an administrator count (and csc.exe must be the .NET
+# one): names and command lines are free to fake, so any local account could disarm us.
+function Get-AdminSids {
+    $sids = @("S-1-5-18")
+    try {
+        $builtin = New-Object Security.Principal.SecurityIdentifier "S-1-5-32-544"
+        $name = $builtin.Translate([Security.Principal.NTAccount]).Value.Split("\")[-1]
+        $group = [ADSI]"WinNT://$env:COMPUTERNAME/$name,group"
+        foreach ($m in @($group.psbase.Invoke("Members"))) {
+            $raw = $m.GetType().InvokeMember("objectSid", "GetProperty", $null, $m, $null)
+            $sids += (New-Object Security.Principal.SecurityIdentifier($raw, 0)).Value
+        }
+    } catch { Write-WdLog "读管理员组失败,只认 SYSTEM 和内置管理员(read admin group failed):$($_.Exception.Message)" }
+    return ,$sids
+}
+
+function Test-AdminOwned($p, $adminSids) {
+    try { $sid = [string](Invoke-CimMethod -InputObject $p -MethodName GetOwnerSid -ErrorAction Stop).Sid }
+    catch { return $false }   # 进程刚退出 / the process just exited
+    return ($adminSids -contains $sid) -or ($sid -match '^S-1-5-21-.*-500$')
+}
+
 function Test-Maintenance {
     try {
+        $adminSids = $null
         $procs = Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe' OR Name='csc.exe'" -ErrorAction Stop
         foreach ($p in $procs) {
             if ($p.CreationDate -and ((Get-Date) - $p.CreationDate).TotalMinutes -gt 15) { continue }
-            if ($p.Name -eq "csc.exe") { return $true }
-            if ([string]$p.CommandLine -match 'restart-gateway\.ps1|install-service\.ps1|build\.ps1') { return $true }
+            if ($p.Name -eq "csc.exe") {
+                $dotnet = Join-Path $env:windir "Microsoft.NET\"
+                if (-not ([string]$p.ExecutablePath).StartsWith($dotnet, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            } elseif ([string]$p.CommandLine -notmatch 'restart-gateway\.ps1|install-service\.ps1|build\.ps1') { continue }
+            if ($null -eq $adminSids) { $adminSids = Get-AdminSids }
+            if (Test-AdminOwned $p $adminSids) { return $true }
         }
     } catch { Write-WdLog "查维护进程失败,按「没在维护」处理(maintenance check failed):$($_.Exception.Message)" }
     return $false
@@ -526,6 +555,26 @@ function Send-OpsJson($ctx, $status, $obj) {
     try { $resp.OutputStream.Write($bytes, 0, $bytes.Length) } finally { $resp.Close() }
 }
 
+# 读请求体,总共最多等 3 秒。主循环是单线程,健康检查也在里面:对方慢慢发、或者只发头不发体,
+# 都不能把它拖住。没读全返回 $null。
+# Read the body within 3s in total. The main loop is single-threaded and also runs the health
+# checks, so a slow or stalled sender must not hold it. Returns $null when incomplete.
+$OpsBodyTimeoutMs = 3000
+function Read-OpsBody($stream, [int]$length) {
+    $buf = New-Object byte[] $length
+    $got = 0
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($got -lt $length) {
+        $left = $OpsBodyTimeoutMs - [int]$sw.ElapsedMilliseconds
+        if ($left -le 0) { return $null }
+        $t = $stream.ReadAsync($buf, $got, $length - $got)
+        if (-not $t.Wait($left)) { return $null }
+        if ($t.Result -le 0) { return $null }
+        $got += $t.Result
+    }
+    return [Text.Encoding]::UTF8.GetString($buf)
+}
+
 function Invoke-OpsRequest($ctx) {
     $req = $ctx.Request
     $path = $req.Url.AbsolutePath.TrimEnd("/")
@@ -544,10 +593,17 @@ function Invoke-OpsRequest($ctx) {
         return Send-OpsJson $ctx 403 @{ ok = $false; error = "forbidden"; message = "来源地址不被允许" }
     }
     if ($req.ContentLength64 -gt 4096) { return Send-OpsJson $ctx 413 @{ ok = $false; error = "too_large" } }
+    # 分块传输没有长度(-1),上面那条拦不住;SG 端总会带长度,所以没有长度的直接拒。
+    # Chunked requests report -1 and slip past the cap; SG always sends a length, so refuse them.
+    if ($req.HasEntityBody -and $req.ContentLength64 -lt 0) { return Send-OpsJson $ctx 411 @{ ok = $false; error = "length_required" } }
     $body = ""
     if ($req.HasEntityBody) {
-        $sr = New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)
-        try { $body = $sr.ReadToEnd() } finally { $sr.Close() }
+        $body = Read-OpsBody $req.InputStream ([int]$req.ContentLength64)
+        if ($null -eq $body) {
+            Write-WdLog "运维接口:请求体 3 秒内没收全,断开(slow request body)来自 $ip"
+            $ctx.Response.Abort()
+            return
+        }
     }
     $bad = Test-OpsRequest $req $path $body
     if ($bad) {
