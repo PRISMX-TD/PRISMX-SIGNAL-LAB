@@ -2337,7 +2337,6 @@
   "winrate": {
     "hitTp": "Chạm TP",
     "hitSl": "Chạm SL",
-    "viewDetail": "Xem chi tiết",
     "windowHint": "Trong {{days}} ngày gần nhất."
   },
   "orders": {
@@ -2623,7 +2622,13 @@
     "partialPaymentNotice": "Chúng tôi đã nhận {{paid}}, ít hơn số tiền cần thanh toán. Vui lòng chuyển phần còn lại {{remaining}} vào cùng địa chỉ để hoàn tất.",
     "partialPaymentExpiredNotice": "Chúng tôi đã nhận một phần thanh toán {{paid}} {{currency}} trước khi hết hạn. Số tiền này không bị mất. Vui lòng liên hệ hỗ trợ kèm thông tin thanh toán để chúng tôi ghi có vào tài khoản của bạn.",
     "screenshotTip": "Mẹo: chụp màn hình biên nhận \"Chuyển thành công\" trong ví phòng khi cần hỗ trợ.",
-    "expiredRetry": "Phiên thanh toán này đã hết hạn. Hãy tạo thanh toán mới."
+    "expiredRetry": "Phiên thanh toán này đã hết hạn. Hãy tạo thanh toán mới.",
+    "ask": {
+      "upT": "Tôi muốn nâng cấp PRO",
+      "upB": "Xin chào, tôi muốn nâng cấp PRO. Cho tôi biết cách mở nhé.",
+      "renewT": "Tôi muốn gia hạn PRO",
+      "renewB": "Xin chào, tôi muốn gia hạn PRO. Cho tôi biết cách thực hiện nhé."
+    }
   },
   "appDownload": {
     "platform": "Android 8.0 trở lên",
@@ -4417,7 +4422,6 @@
     "fullTitle": "Đã dùng hết {{n}}",
     "fullFree": "FREE tối đa {{n}} chiến lược, PRO tối đa 20. Bạn cũng có thể lưu trữ cái không dùng.",
     "fullPro": "Tối đa {{n}}. Lưu trữ cái không dùng để có chỗ.",
-    "upgrade": "Nâng cấp PRO",
     "slotTitle": "Thêm chiến lược",
     "slotText": "Đặt tên cho một cách giao dịch khác. Tên cụ thể như “Phá vỡ phiên London” sẽ dễ phân biệt kết quả.",
     "untaggedNote": "{{n}} lệnh thủ công chưa gắn chiến lược nên không được tính vào kết quả của chiến lược nào.",

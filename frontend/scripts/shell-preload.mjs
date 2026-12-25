@@ -20,7 +20,6 @@ export const ROUTE_SOURCES = {
   '/bind': 'src/pages/BindPage.tsx',
   '/account': 'src/pages/AccountPage.tsx',
   '/strategies': 'src/pages/StrategiesPage.tsx',
-  '/upgrade': 'src/pages/UpgradePage.tsx',
   '/app-download': 'src/pages/AppDownloadPage.tsx',
   '/support': 'src/pages/SupportPage.tsx',
   '/announcements': 'src/pages/AnnouncementsPage.tsx',

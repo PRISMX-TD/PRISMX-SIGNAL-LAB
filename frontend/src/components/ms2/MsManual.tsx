@@ -19,6 +19,7 @@ import {
 } from '../../utils/manualStrategies'
 import { useMsTrades, type MsRow } from '../../utils/hooks/useMsTrades'
 import { NONE } from './MsPick'
+import { UPGRADE_CONTACT } from '../../utils/upgradeContact'
 
 const DAYS = 90
 const usd = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -215,7 +216,7 @@ export default function MsManual({ accounts, isPro, notify, newReq }: {
               <div>
                 <h2>{t('ms2.fullTitle', { n: ms.limit })}</h2>
                 <p>{isPro ? t('ms2.fullPro', { n: ms.limit }) : t('ms2.fullFree', { n: ms.limit })}</p>
-                {!isPro && <button className="dsh-tbtn dsh-go" type="button" onClick={() => nav('/upgrade')}>{t('ms2.upgrade')}</button>}
+                {!isPro && <button className="dsh-tbtn dsh-go" type="button" onClick={() => nav(UPGRADE_CONTACT)}>{t('nav.upgrade')}</button>}
               </div>
             </article>
           ) : (

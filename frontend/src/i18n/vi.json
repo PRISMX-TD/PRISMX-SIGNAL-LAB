@@ -42,7 +42,7 @@
     "charts": "Biểu đồ",
     "bind": "Kết nối MT5",
     "orders": "Giao dịch",
-    "upgrade": "Nâng cấp",
+    "upgrade": "Liên hệ hỗ trợ để nâng cấp",
     "logout": "Đăng xuất",
     "logoutConfirm": "Đăng xuất khỏi tài khoản?",
     "account": "Tài khoản",
@@ -95,7 +95,7 @@
     "faq6q": "Lệnh tôi tự đặt trong MT5 có được tính vào thứ hạng không?",
     "faq6a": "Không. Chỉ lệnh thực đặt qua nền tảng mới được tính vào thứ hạng, huy hiệu, bảng xếp hạng và cuộc thi. Nhờ vậy mọi thành tích đều có thể kiểm chứng: mỗi lệnh ứng với một lệnh thực trên nền tảng. Lệnh demo chỉ được tính cho duy nhất điều kiện dành cho người mới \"Bước đầu\".",
     "faq7q": "Hiện tại có mất phí gì không?",
-    "faq7a": "FREE miễn phí mãi mãi (tín hiệu trễ + hồ sơ công khai, để bạn kiểm chứng chúng tôi). PRO theo gói đăng ký, giá mới nhất xem ở phần hội viên trên trang chủ, trả theo năm lợi hơn, thanh toán bằng USDT, mọi điều chỉnh giá sẽ được báo trước.",
+    "faq7a": "FREE miễn phí mãi mãi (tín hiệu trễ + hồ sơ công khai, để bạn kiểm chứng chúng tôi). PRO theo gói đăng ký, giá mới nhất xem ở phần hội viên trên trang chủ, trả theo năm lợi hơn, thanh toán bằng USDT, liên hệ hỗ trợ để mở, mọi điều chỉnh giá sẽ được báo trước.",
     "faq8q": "Theo tín hiệu có giúp tôi kiếm tiền không?",
     "faq8a": "Không ai có thể hứa điều đó, và ai hứa là đang nói dối bạn. Giao dịch luôn có rủi ro và tỷ lệ thắng trong quá khứ không bao giờ đảm bảo kết quả tương lai. Điều PRISMX mang lại là kỷ luật và minh bạch: kế hoạch hoàn chỉnh, SL cố định, lịch sử trung thực. Quyết định, và rủi ro, vẫn là của bạn.",
     "faq9q": "FREE và PRO khác nhau thực sự ở đâu? Thứ hạng có tốn tiền không?",
@@ -249,8 +249,7 @@
     "expired": "PRO đã hết hạn",
     "trialExpired": "Thời gian dùng thử miễn phí đã kết thúc",
     "expiredBody": "Tín hiệu thời gian thực và thông báo đẩy đã dừng, các tài khoản MT5 vượt giới hạn miễn phí đã bị ngắt kết nối. Gia hạn để khôi phục ngay.",
-    "renew": "Gia hạn ngay",
-    "upgrade": "Nâng cấp lại",
+    "renew": "Liên hệ hỗ trợ để gia hạn",
     "dismiss": "Bỏ qua"
   },
   "announcements": {
@@ -618,7 +617,6 @@
     "expiredTitle": "Tín hiệu đã hết hạn",
     "freeTitle": "Bạn đang dùng gói FREE",
     "freeSub": "Chỉ xem được tín hiệu đã hết hạn. Nâng cấp PRO để nhận tín hiệu trực tiếp.",
-    "upgrade": "Nâng cấp PRO",
     "fresh": "Mới",
     "fromEntry": "Cách điểm vào {{v}}",
     "justNow": "vừa xong",
@@ -1483,8 +1481,7 @@
         "band": "Đăng ký ngay, dùng PRO miễn phí trước",
         "bandI": "Đăng ký qua liên kết mời này, PRO được mở ngay",
         "cta": "Đăng ký miễn phí, mở PRO",
-        "ctaN": "Đăng ký miễn phí trước, nâng cấp sau",
-        "proNote": "Đổi gói bất cứ lúc nào. Nâng cấp ở trang \"Nâng cấp\" sau khi đăng nhập, thanh toán bằng USDT.",
+        "proNote": "Đổi gói bất cứ lúc nào. Muốn nâng cấp PRO, hãy liên hệ hỗ trợ, chúng tôi sẽ mở cho bạn, thanh toán bằng USDT.",
         "faq": "Câu hỏi thường gặp",
         "faqAll": "Xem tất cả câu hỏi",
         "end1": "Khi tín hiệu tiếp theo đến,",
@@ -1525,7 +1522,7 @@
         "qa7q": "FREE và PRO khác nhau thế nào?",
         "qa7a": "FREE thấy tín hiệu khi đã hết hạn khoảng 10 phút, đặt lệnh thủ công từ biểu đồ, 1 tài khoản. PRO có tín hiệu thời gian thực, đặt lệnh một lần trượt, tự dời cắt lỗ và không giới hạn tài khoản. Hạng, huy hiệu, bảng xếp hạng và cuộc thi như nhau ở cả hai, trả tiền cũng không lên nhanh hơn.",
         "qa8q": "Chi phí thế nào?",
-        "qa8a": "FREE luôn miễn phí. PRO đăng ký theo tháng hoặc năm với giá ở trên, thanh toán bằng USDT. Điều chỉnh giá sẽ được báo trước.",
+        "qa8a": "FREE luôn miễn phí. PRO đăng ký theo tháng hoặc năm với giá ở trên, liên hệ hỗ trợ để mở, thanh toán bằng USDT. Điều chỉnh giá sẽ được báo trước.",
         "qa9q": "Theo tín hiệu có kiếm được tiền không?",
         "qa9a": "Không ai đảm bảo được. Tỷ lệ thắng trong quá khứ không nói chắc điều gì về tương lai, và lệnh nào cũng có thể lỗ. Chúng tôi đưa ra kế hoạch đầy đủ và ghi chép trung thực. Có giao dịch hay không, bao nhiêu, là quyết định và rủi ro của bạn.",
         "riskT": "Cảnh báo rủi ro: giao dịch ngoại hối, kim loại quý và tài sản mã hóa có rủi ro cao, có thể mất vốn. Kết quả tín hiệu trong quá khứ không dự báo kết quả tương lai. Hạng, huy hiệu và bảng xếp hạng chỉ phản ánh lịch sử giao dịch đã đối chiếu trên nền tảng này, không đo năng lực hay hứa hẹn lợi nhuận. PRISMX chỉ cung cấp tín hiệu kỹ thuật và công cụ đặt lệnh, không phải lời khuyên đầu tư. Giao dịch hay không, và giao dịch thế nào, là quyết định của bạn.",
@@ -1570,7 +1567,7 @@
         "trade": {
           "title": "Mở khóa tín hiệu {{symbol}} này",
           "subPro": "Điểm vào, cắt lỗ và chốt lời đã được tính sẵn. Đăng ký để mở khóa quyền PRO ngay, xem liền và đặt lệnh một chạm qua MT5.",
-          "subFree": "Tín hiệu thời gian thực là tính năng PRO. Đăng ký miễn phí để xem đầy đủ giá và kết quả sau khi tín hiệu hết hạn, nâng cấp bất cứ lúc nào.",
+          "subFree": "Tín hiệu thời gian thực là tính năng PRO. Đăng ký miễn phí để xem đầy đủ giá và kết quả sau khi tín hiệu hết hạn. Muốn xem thời gian thực, hãy liên hệ hỗ trợ để nâng cấp.",
           "expires": "nữa là hết hạn",
           "fomo": "Hết hạn rồi thì chỉ còn xem kết quả"
         },
@@ -1689,7 +1686,7 @@
       "soonT_one": "PRO hết hạn sau {{count}} ngày",
       "soonT_other": "PRO hết hạn sau {{count}} ngày",
       "d": "Sau đó sẽ không nhận tín hiệu trực tiếp và thông báo, tài khoản MT5 vượt hạn mức miễn phí sẽ bị ngắt.",
-      "renew": "Gia hạn ngay"
+      "renew": "Liên hệ hỗ trợ để gia hạn"
     },
     "prof": {
       "pageT": "Trang công khai của tôi",

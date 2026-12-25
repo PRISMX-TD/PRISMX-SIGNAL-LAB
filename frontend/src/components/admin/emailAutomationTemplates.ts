@@ -117,10 +117,10 @@ export const PRESETS: Record<EmailAutomationTrigger, AutomationPreset> = {
     name: '试用即将到期',
     subjectZh: '你的 PRO 试用还剩 {剩余天数} 天',
     bodyZh:
-      '{昵称}，你好！\n\n你的 PRO 试用将在 {到期日期} 到期。到期后会自动回到免费版，PRO 功能将暂停。\n\n想继续使用，可以随时开通 PRO：{网站链接}',
+      '{昵称}，你好！\n\n你的 PRO 试用将在 {到期日期} 到期。到期后会自动回到免费版，PRO 功能将暂停。\n\n想继续使用，联系客服就能开通 PRO：{网站链接}',
     subjectEn: 'Your PRO trial ends in {days_left} days',
     bodyEn:
-      'Hi {nickname},\n\nYour PRO trial ends on {expiry_date}. After that your account returns to the free plan and PRO features pause.\n\nYou can upgrade any time: {site_url}',
+      'Hi {nickname},\n\nYour PRO trial ends on {expiry_date}. After that your account returns to the free plan and PRO features pause.\n\nTo keep PRO, contact support: {site_url}',
   },
   trial_expired: {
     delayMinutes: DAY,
@@ -129,10 +129,10 @@ export const PRESETS: Record<EmailAutomationTrigger, AutomationPreset> = {
     name: '试用已到期',
     subjectZh: '你的 PRO 试用已结束',
     bodyZh:
-      '{昵称}，你好！\n\n你的 PRO 试用已经结束，账号已回到免费版。试用期间的设置都还在，开通 PRO 后立即恢复。\n\n开通 PRO：{网站链接}',
+      '{昵称}，你好！\n\n你的 PRO 试用已经结束，账号已回到免费版。试用期间的设置都还在，开通 PRO 后立即恢复。\n\n联系客服开通 PRO：{网站链接}',
     subjectEn: 'Your PRO trial has ended',
     bodyEn:
-      'Hi {nickname},\n\nYour PRO trial has ended and your account is back on the free plan. Your settings are kept and come back the moment you upgrade.\n\nUpgrade to PRO: {site_url}',
+      'Hi {nickname},\n\nYour PRO trial has ended and your account is back on the free plan. Your settings are kept and come back the moment you upgrade.\n\nContact support to upgrade: {site_url}',
   },
   first_payment: {
     delayMinutes: 0,
@@ -153,10 +153,10 @@ export const PRESETS: Record<EmailAutomationTrigger, AutomationPreset> = {
     name: '会员即将到期',
     subjectZh: '你的 PRO 会员还剩 {剩余天数} 天',
     bodyZh:
-      '{昵称}，你好！\n\n你的 PRO 会员将在 {到期日期} 到期。到期后会自动回到免费版，PRO 功能将暂停。\n\n续费：{网站链接}',
+      '{昵称}，你好！\n\n你的 PRO 会员将在 {到期日期} 到期。到期后会自动回到免费版，PRO 功能将暂停。\n\n联系客服续费：{网站链接}',
     subjectEn: 'Your PRO membership ends in {days_left} days',
     bodyEn:
-      'Hi {nickname},\n\nYour PRO membership ends on {expiry_date}. After that your account returns to the free plan and PRO features pause.\n\nRenew: {site_url}',
+      'Hi {nickname},\n\nYour PRO membership ends on {expiry_date}. After that your account returns to the free plan and PRO features pause.\n\nContact support to renew: {site_url}',
   },
   plan_expired: {
     delayMinutes: DAY,
@@ -165,10 +165,10 @@ export const PRESETS: Record<EmailAutomationTrigger, AutomationPreset> = {
     name: '会员已到期',
     subjectZh: '你的 PRO 会员已到期',
     bodyZh:
-      '{昵称}，你好！\n\n你的 PRO 会员已经到期，账号已回到免费版。你的设置都还在，续费后立即恢复。\n\n续费：{网站链接}',
+      '{昵称}，你好！\n\n你的 PRO 会员已经到期，账号已回到免费版。你的设置都还在，续费后立即恢复。\n\n联系客服续费：{网站链接}',
     subjectEn: 'Your PRO membership has ended',
     bodyEn:
-      'Hi {nickname},\n\nYour PRO membership has ended and your account is back on the free plan. Your settings are kept and come back as soon as you renew.\n\nRenew: {site_url}',
+      'Hi {nickname},\n\nYour PRO membership has ended and your account is back on the free plan. Your settings are kept and come back as soon as you renew.\n\nContact support to renew: {site_url}',
   },
   inactive: {
     delayMinutes: 14 * DAY,

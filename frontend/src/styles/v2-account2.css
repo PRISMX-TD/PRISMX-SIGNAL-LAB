@@ -385,6 +385,10 @@ html.kb-nav .dsh-ac-h:focus-visible span { outline: 2px solid var(--violet-hi); 
   .dsh-ac-dv .dsh-ac-t { flex-basis: calc(100% - 40px); margin-right: 0; }
   .dsh-ac-dv .dsh-tbtn { flex: 1; margin-top: 12px; }
   .dsh-ac-dv .dsh-tbtn + .dsh-tbtn { margin-left: 12px; }
+  /* 「联系客服升级」字长，并排会把说明挤成一字一行 / the long upgrade label would squash the text beside it */
+  .dsh-ac-ask { flex-wrap: wrap; }
+  .dsh-ac-ask .dsh-ac-t { flex: 1 0 100%; }
+  .dsh-ac-ask .dsh-tbtn { flex: 1; margin: 12px 0 0; }
   .dsh-ac-tm { flex-wrap: wrap; }
   .dsh-ac-tz { flex-basis: 100%; margin: -2px 0 4px !important; }
   .dsh-ac-cs.dsh-is-sy { display: grid; grid-template-columns: 1fr 1fr; }

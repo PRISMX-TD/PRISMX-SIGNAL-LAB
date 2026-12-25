@@ -37,6 +37,7 @@ import SigKChart, { K_TFS, type KTf } from './SigKChart'
 import { useSignalFilters, type SortKey } from './useSignalFilters'
 import StratName from '../signals/StratName'
 import { useStrategyName } from '../../store/guides'
+import { UPGRADE_CONTACT } from '../../utils/upgradeContact'
 
 const STACK_MQ = '(max-width: 1099px)'
 const pad2 = (n: number) => String(n).padStart(2, '0')
@@ -468,7 +469,7 @@ export default function SignalsLive({ signals, userPlan, activeSymbols, wr, onTr
             <div className="dsh-sg-lock">
               <span className="dsh-lock-ic"><Ic n="lock" /></span>
               <div><b>{t('sig2.freeTitle')}</b><small>{t('sig2.freeSub')}</small></div>
-              <Link className="dsh-btn dsh-primary" to="/upgrade">{t('sig2.upgrade')}</Link>
+              <Link className="dsh-btn dsh-primary" to={UPGRADE_CONTACT}>{t('nav.upgrade')}</Link>
             </div>
           )}
           <header className="dsh-q-h"><h2>{isFree ? t('sig2.expiredTitle') : t('dash2.sig.title')}</h2><span className="dsh-meta"><i className="dsh-lamp" />{t('sig2.watching')}</span></header>

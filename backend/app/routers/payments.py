@@ -1027,7 +1027,7 @@ def _revoke_refunded_entitlement(db: Session, record: Payment) -> None:
                         "订单已退款，该笔购买的会员时长已收回 / "
                         "Your payment was refunded; the membership days it bought were removed"
                     ),
-                    link="/upgrade",
+                    link="/support",
                     ref_id=record.id,
                 )
                 notify_user_id = user.id

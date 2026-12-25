@@ -19,6 +19,7 @@ import LqSlider from '../lq/LqSlider'
 import SymbolLogo from '../charts/pro/SymbolLogo'
 import Ic from '../dash2/Ic'
 import { parseTyped } from './riskInput'
+import { UPGRADE_CONTACT } from '../../utils/upgradeContact'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -328,7 +329,7 @@ export default function Risk2({ isPro, scopeHint }: { isPro: boolean; scopeHint:
               <b>{t('tr2.rk.lockTitle')}</b>
               <small role={cfg?.enabled ? 'status' : undefined}>{cfg?.enabled ? t('account.autoPausedNotPro') : t('tr2.rk.lockBody')}</small>
             </div>
-            <Link to="/upgrade" className="dsh-btn dsh-primary">{t('nav.upgrade')}</Link>
+            <Link to={UPGRADE_CONTACT} className="dsh-btn dsh-primary">{t('nav.upgrade')}</Link>
           </article>
         )}
         {isPro && !cfg && loadFailed ? (

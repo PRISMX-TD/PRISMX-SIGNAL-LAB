@@ -18,6 +18,7 @@ import { BUILTIN_TEMPLATES, applyBuiltin, applyTemplate, removeInstance, templat
 import { instArgs } from './style'
 import { MAX_INSTANCES, type IndLayout } from './types'
 import type { IndLayoutUpdate } from './useIndLayout'
+import { UPGRADE_CONTACT } from '../../../utils/upgradeContact'
 
 type Cat = 'fav' | 'recent' | (typeof IND_GROUPS)[number] | 'tpl'
 
@@ -67,7 +68,7 @@ export default function IndicatorDialog({ layout, update, isPro, onAdd, onClose,
   const add = (id: string, force = false) => {
     const d = defOf(id)
     if (!d) return
-    if (d.pro && !isPro) { onClose(); navigate('/upgrade'); return }
+    if (d.pro && !isPro) { onClose(); navigate(UPGRADE_CONTACT); return }
     if (full) return
     if (!force) {
       const want: Record<string, unknown> = { ...defaultInputs(d), ...(layout.defaults[id]?.inputs ?? {}) }

@@ -42,7 +42,7 @@
     "charts": "Charts",
     "bind": "Connect MT5",
     "orders": "Trade",
-    "upgrade": "Upgrade",
+    "upgrade": "Contact support to upgrade",
     "logout": "Log out",
     "logoutConfirm": "Log out of your account?",
     "account": "Account",
@@ -95,7 +95,7 @@
     "faq6q": "Do trades I place myself inside MT5 count toward rank?",
     "faq6a": "No. Only live trades placed through the platform count toward ranks, badges, boards and contests. That is what makes every honor verifiable: each trade maps to a real platform order. Demo trades count only for the single beginner condition \"First Steps\".",
     "faq7q": "Does it cost anything right now?",
-    "faq7a": "FREE is free forever (delayed signals plus the public record, built for auditing us). PRO is a subscription: see the membership section on the home page for current prices, yearly is better value, USDT accepted. Any price changes are announced in advance.",
+    "faq7a": "FREE is free forever (delayed signals plus the public record, built for auditing us). PRO is a subscription: see the membership section on the home page for current prices, yearly is better value, USDT accepted. Contact support to turn it on. Any price changes are announced in advance.",
     "faq8q": "Will following the signals make me money?",
     "faq8a": "Nobody can promise that, and anyone who does is lying to you. Trading always carries risk and past win rates never guarantee future results. What PRISMX provides is discipline and transparency: complete plans, locked-in stops, honest records. The decisions, and the risk, stay yours.",
     "faq9q": "What's the real difference between FREE and PRO? Does rank cost money?",
@@ -268,9 +268,9 @@
         {
           "h": "Subscription, payment and refunds",
           "p": [
-            "The Service has two tiers, FREE and PRO. FREE costs nothing; PRO is a monthly or yearly subscription at the prices shown on the upgrade page.",
+            "The Service has two tiers, FREE and PRO. FREE costs nothing; PRO is a monthly or yearly subscription at the prices shown in the membership section of the home page; contact support to turn it on.",
             "PRO is paid in cryptocurrency (USDT). Please note that a blockchain transfer is irreversible once confirmed — we cannot reverse a completed transfer for you. Refunds are therefore not offered as a rule; if the Service is unavailable for an extended period through our fault, contact us and we will handle it case by case.",
-            "Subscriptions do not auto-renew and nothing is auto-charged. On expiry your tier automatically returns to FREE, and real-time signals, push notifications and any MT5 connections beyond the FREE limit stop with it. To continue, renew manually before the expiry date.",
+            "Subscriptions do not auto-renew and nothing is auto-charged. On expiry your tier automatically returns to FREE, and real-time signals, push notifications and any MT5 connections beyond the FREE limit stop with it. To continue, contact support to renew before the expiry date.",
             "A free trial, where offered, may be claimed once per account for life. If you convert to a paid subscription during a trial, the paid period starts from the moment of payment and does not stack on top of the remaining trial days."
           ]
         },
@@ -479,8 +479,7 @@
     "expired": "PRO has expired",
     "trialExpired": "Your free trial has ended",
     "expiredBody": "Real-time signals and push notifications have stopped, and MT5 accounts beyond the free limit are disconnected. Renewing restores them immediately.",
-    "renew": "Renew now",
-    "upgrade": "Upgrade again",
+    "renew": "Contact support to renew",
     "dismiss": "Dismiss"
   },
   "announcements": {
@@ -848,7 +847,6 @@
     "expiredTitle": "Expired signals",
     "freeTitle": "You're on the FREE plan",
     "freeSub": "You only see expired signals. Upgrade to PRO for live signals.",
-    "upgrade": "Upgrade to PRO",
     "fresh": "New",
     "fromEntry": "{{v}} from entry",
     "justNow": "just now",
@@ -1713,8 +1711,7 @@
         "band": "Sign up now and use PRO free",
         "bandI": "Sign up through this invite and PRO is on from the start",
         "cta": "Sign up and turn on PRO",
-        "ctaN": "Sign up free, upgrade later",
-        "proNote": "Switch plans any time. Upgrade from the Upgrade page after signing in, paid in USDT.",
+        "proNote": "Switch plans any time. To upgrade to PRO, contact support and we will set it up for you, paid in USDT.",
         "faq": "Questions",
         "faqAll": "See all questions",
         "end1": "When the next signal comes,",
@@ -1755,7 +1752,7 @@
         "qa7q": "How do FREE and PRO differ?",
         "qa7a": "FREE shows signals about 10 minutes after they expire, with manual orders from the chart on 1 account. PRO has live signals, one-slide orders, automatic stop moves and unlimited accounts. Ranks, badges, boards and contests are the same on both, and paying does not speed them up.",
         "qa8q": "What does it cost?",
-        "qa8a": "FREE stays free. PRO is monthly or yearly at the prices above, paid in USDT. Price changes are announced in advance.",
+        "qa8a": "FREE stays free. PRO is monthly or yearly at the prices above: contact support to turn it on, paid in USDT. Price changes are announced in advance.",
         "qa9q": "Will I make money by following signals?",
         "qa9a": "Nobody can promise that. Past win rates say nothing certain about the future and any trade can lose. We give you a complete plan and an honest record. Whether to trade, and how much, is your decision and your risk.",
         "riskT": "Risk warning: trading forex, precious metals and crypto carries high risk and you can lose your capital. Past signal performance does not predict future results. Ranks, badges and boards only reflect trading records verified on this platform; they are not a measure of ability or a promise of returns. PRISMX provides technical signals and execution tools only, not investment advice. Whether and how to trade is your decision.",
@@ -1800,7 +1797,7 @@
         "trade": {
           "title": "Unlock this {{symbol}} signal",
           "subPro": "Entry, stop loss and take profit are ready. Sign up to unlock PRO instantly. See them now and trade in one tap via MT5.",
-          "subFree": "Live signals are a PRO feature. Sign up free to see full prices and outcomes once signals expire, and upgrade any time for live access.",
+          "subFree": "Live signals are a PRO feature. Sign up free to see full prices and outcomes once signals expire. For live access, contact support to upgrade.",
           "expires": "left",
           "fomo": "After it expires, only the result is left"
         },
@@ -1919,7 +1916,7 @@
       "soonT_one": "PRO ends in {{count}} day",
       "soonT_other": "PRO ends in {{count}} days",
       "d": "After that, live signals and push stop, and MT5 accounts beyond the free limit disconnect.",
-      "renew": "Renew now"
+      "renew": "Contact support to renew"
     },
     "prof": {
       "pageT": "My public profile",

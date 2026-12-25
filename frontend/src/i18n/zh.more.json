@@ -2337,7 +2337,6 @@
   "winrate": {
     "hitTp": "命中止盈",
     "hitSl": "命中止损",
-    "viewDetail": "查看详情",
     "windowHint": "统计范围：近 {{days}} 天。"
   },
   "orders": {
@@ -2623,7 +2622,13 @@
     "partialPaymentNotice": "已收到 {{paid}}，但金额不足。请向同一地址再转账 {{remaining}} 以补足差额完成支付。",
     "partialPaymentExpiredNotice": "本次支付时效内已收到 {{paid}} {{currency}}，这笔钱不会丢失。请联系客服并提供支付信息，以便为你的账户补记这笔金额。",
     "screenshotTip": "小提示：建议截图保存钱包「转账完成」的收据，以备需要联系客服时使用。",
-    "expiredRetry": "本次支付时效已过，请重新发起支付。"
+    "expiredRetry": "本次支付时效已过，请重新发起支付。",
+    "ask": {
+      "upT": "我想升级 PRO",
+      "upB": "你好，我想升级 PRO，请告诉我怎么开通。",
+      "renewT": "我想续费 PRO",
+      "renewB": "你好，我想续费 PRO，请告诉我怎么操作。"
+    }
   },
   "appDownload": {
     "platform": "Android 8.0 及以上",
@@ -4520,7 +4525,6 @@
     "fullTitle": "已经 {{n}} 个了",
     "fullFree": "FREE 最多 {{n}} 个手动策略，PRO 最多 20 个。也可以先归档一个不用的。",
     "fullPro": "最多 {{n}} 个。可以先归档一个不用的。",
-    "upgrade": "升级 PRO",
     "slotTitle": "再建一个手动策略",
     "slotText": "给另一种打法起个名字。名字起具体一点，比如「伦敦开盘突破」，以后看成绩才分得清。",
     "untaggedNote": "{{n}} 笔手动下的单还没贴策略，不贴就算不进任何一个策略的成绩。",

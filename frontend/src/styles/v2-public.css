@@ -358,6 +358,7 @@ a.dsh-har-c:hover { background: var(--tile-2); }
 .dsh-hpr > * { display: flex; flex-direction: column; border-radius: 32px; background: var(--tile); }
 .dsh-hpr-f, .dsh-hpr-in { padding: 32px 34px 34px; }
 .dsh-hpr-in { flex: 1; display: flex; flex-direction: column; }
+.dsh-hpr-in .dsh-hm-b + .dsh-hm-b { margin-top: 12px; }
 .dsh-hpr h3 { font-size: 22px; font-weight: 500; }
 .dsh-hpr-d { margin-top: 2px; font-size: 15px; color: var(--ink-2); }
 .dsh-hpr-n { margin-top: 20px; font-size: 64px; font-weight: 500; line-height: 1; letter-spacing: -0.04em; }

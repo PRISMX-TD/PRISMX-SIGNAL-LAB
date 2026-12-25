@@ -26,7 +26,7 @@ import { useAuth } from '../store/auth'
 import { localizeApiError } from '../api/utils'
 import { dialCodeOf } from '../components/ui/PhoneField'
 import { DEFAULT_DIAL_ISO } from '../data/dialCodes'
-import { postAuthDestination, resumeCompIntent } from '../utils/competition/compIntent'
+import { postAuthDestination } from '../utils/competition/compIntent'
 import { AuthPhone, AuthShell, Field, FieldMsg, GoBtn, InBox, shake, type Msg, type PhoneVal } from '../components/msc2/AuthParts'
 import type { AuthStageHandle } from '../components/msc2/AuthStage'
 
@@ -87,7 +87,7 @@ export default function CompleteProfilePage() {
       // redraws asking only for the nickname, with nothing to re-type.
       if (needsPhone) await submitPhone(dialCodeOf(phone.iso), phone.national)
       if (needsNickname) await submitNickname(nick)
-      if (!resumeCompIntent(navigate, user)) navigate('/dashboard', { replace: true })
+      navigate(postAuthDestination(user), { replace: true })
     } catch (err) {
       // 写在最后一格下面（昵称重名最常见）/ under the last field (a taken nickname is the usual cause)
       const k = needsNickname ? 'nk' : 'ph'

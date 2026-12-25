@@ -1538,7 +1538,7 @@
       }
     },
     "invite": {
-      "hint": "Create labeled promo links (?ref=code). Users who register through a link get its label written into the Note column of the user list automatically. Clicks are indicative only — not abuse-proof, and cross-device clicks are invisible; registrations reflect real accounts. Links cannot be deleted; deactivate them when a campaign ends. Turning on \"Trial\" auto-grants a PRO trial the moment a user registers through that link (days come from the global setting in operations settings); it has no effect while the global free trial is off.",
+      "hint": "Create labeled promo links (?ref=code). Users who register through a link get its label written into the Note column of the user list automatically. Clicks are indicative only — not abuse-proof, and cross-device clicks are invisible; registrations reflect real accounts. Deactivate a link when a campaign ends, or delete it if no longer needed (users who signed up keep their attribution and notes). Turning on \"Trial\" auto-grants a PRO trial the moment a user registers through that link (days come from the global setting in operations settings); it has no effect while the global free trial is off.",
       "labelPlaceholder": "Label, e.g. KOL-Jamie",
       "create": "Create link",
       "colLink": "Link",
@@ -1968,7 +1968,7 @@
     "brokerPatternsHint": "An MT5 account passes if its server name contains any keyword (case-insensitive; live and demo alike). E.g. \"MakeCapital\" matches both MakeCapital-Live and MakeCapital-Demo.",
     "brokerDisplayName": "Public display name",
     "brokerReferralUrl": "Referral URL (empty hides the button)",
-    "brokerReferralUrlHint": "Once set, the signup offer (free PRO) appears on Connect MT5, the new-user card and the Upgrade PRO page. Leave empty to hide it entirely. http/https links only.",
+    "brokerReferralUrlHint": "Once set, the signup offer (free PRO) appears on Connect MT5 and the new-user card. Leave empty to hide it entirely. http/https links only.",
     "pricingTitle": "Subscription Pricing",
     "saleEnabled": "Enable sale",
     "proMonthlyPrice": "Monthly price (USD)",
@@ -1978,7 +1978,7 @@
     "salePercent": "Discount %",
     "salePercentHint": "Discount off the base prices",
     "saleBadge": "Sale badge (optional)",
-    "saleBadgeHint": "Big text on the pricing page, e.g. \"SUMMER\" or \"LAUNCH\"",
+    "saleBadgeHint": "Big text on the upgrade page, e.g. \"SUMMER\". Not shown while that page is sealed; the home page just shows the discounted price",
     "salePreview": "Users will see",
     "trialTitle": "Free Trial Settings",
     "trialEnabled": "Enable free trial",

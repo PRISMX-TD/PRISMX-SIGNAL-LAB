@@ -47,6 +47,7 @@ import SymbolLogo from "../components/charts/pro/SymbolLogo"
 import LQ from "../lib/liquid/liquid.js"
 import LangPop from "../components/acc2/LangPop"
 import { SECS, DAY, dayOf, segLens, deviceName, TimeBox, ymdToday, maskMail, PwField, PwMeter, type AccountInfo, type Sec, type Say } from '../components/account/pageKit'
+import { UPGRADE_CONTACT } from '../utils/upgradeContact'
 
 export default function AccountPage() {
   const { t } = useTranslation()
@@ -653,7 +654,7 @@ export default function AccountPage() {
   const note = soon ? (
     <div className={"dsh-tile dsh-ac-note" + (info.planIsTrial ? "" : " dsh-is-warn")} role="status">
       <p><b>{info.planIsTrial ? t("acc2.note.trialT", { count: daysLeft as number }) : t("acc2.note.soonT", { count: daysLeft as number })}</b>{t("acc2.note.d")}</p>
-      <Link className="dsh-tbtn" to="/upgrade">{info.planIsTrial ? t("nav.upgrade") : t("acc2.note.renew")}</Link>
+      <Link className="dsh-tbtn" to={UPGRADE_CONTACT}>{info.planIsTrial ? t("nav.upgrade") : t("acc2.note.renew")}</Link>
     </div>
   ) : null
 
@@ -690,7 +691,7 @@ export default function AccountPage() {
                 <button type="button" aria-pressed={flip} onClick={() => setFlip(true)}>{t("acc2.card.others")}</button>
               </div>
             )}
-            {isFree && <Link className="dsh-btn dsh-primary dsh-ac-up" to="/upgrade">{t("nav.upgrade")}</Link>}
+            {isFree && <Link className="dsh-btn dsh-primary dsh-ac-up" to={UPGRADE_CONTACT}>{t("nav.upgrade")}</Link>}
           </div>
           <nav className="dsh-tile dsh-ac-ix" aria-label={t("acc2.ix.aria")}>
             <Link to="/bind">
@@ -771,7 +772,7 @@ export default function AccountPage() {
             {head("notifications")}
             <div className="dsh-tile dsh-ac-tl">
               {isFree ? (
-                row(t("acc2.n.push"), t("acc2.n.freeD"), <Link className="dsh-tbtn" to="/upgrade">{t("nav.upgrade")}</Link>)
+                row(t("acc2.n.push"), t("acc2.n.freeD"), <Link className="dsh-tbtn" to={UPGRADE_CONTACT}>{t("nav.upgrade")}</Link>, "dsh-ac-ask")
               ) : (
                 swRow("account-notif-enable", t("acc2.n.push"), notifLoading ? t("account.notifProcessing") : notifEnabled ? t("acc2.n.onD") : t("acc2.n.offD"), notifEnabled, (v) => void handleNotifToggle(v), { busy: notifLoading })
               )}

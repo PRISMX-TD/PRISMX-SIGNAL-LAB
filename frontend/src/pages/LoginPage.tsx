@@ -11,7 +11,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { useAuth } from '../store/auth'
 import { localizeApiError } from '../api/utils'
 import { inviteApi, readRef } from '../api/client'
-import { postAuthDestination, readCompIntent, resumeCompIntent } from '../utils/competition/compIntent'
+import { postAuthDestination, readCompIntent } from '../utils/competition/compIntent'
 import { isInAppBrowser, newTabHref } from '../utils/inAppBrowser'
 import { suggestEmailFix } from '../utils/emailTypo'
 import GoogleLoginButton from '../components/msc2/GoogleLoginButton'
@@ -158,7 +158,7 @@ export default function LoginPage() {
       // 有比赛报名意图就回比赛页，否则照旧去仪表盘（与上面的声明式跳转同一判据）。
       // Back to the competition when there is an intent, else the dashboard as before
       // (same rule as the declarative redirect above).
-      if (!resumeCompIntent(navigate, u)) navigate('/dashboard', { replace: true })
+      navigate(postAuthDestination(u), { replace: true })
     } catch (err) {
       // 后端对「邮箱已注册」只回一句防枚举的「无法完成注册」。常见真相是上一次注册其实成功了、
       // 只是手机没收到响应（2026-12-01 一位用户就这样卡住），所以这里明说可能已注册并给「去登录」。
@@ -188,7 +188,7 @@ export default function LoginPage() {
       // Google 新号一定还欠手机号（Google 不给），据此认定这次是注册。
       // A new Google account always still owes a phone number, which marks this as a sign-up.
       if (u.needsPhone) trackSignupFromHome()
-      if (!resumeCompIntent(navigate, u)) navigate('/dashboard', { replace: true })
+      navigate(postAuthDestination(u), { replace: true })
     } catch (err) {
       say('gg', { text: err instanceof Error ? localizeApiError(err.message) : t('auth.googleError') })
     } finally {

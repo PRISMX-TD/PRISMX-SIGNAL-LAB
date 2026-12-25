@@ -5,24 +5,28 @@
 // 手机上一次只看一边：点一张工单整屏推进来，返回键退回列表。
 // 数据流与接口沿用原来那一套：ticketApi.list / get / create / reply；关掉的工单回复即重开（reopen）。
 // ?ticket=<id>：站内通知「工单有新回复」一步落到那条工单上，进页读一次就从地址栏抹掉（replace）。
+// ?upgrade=1：全站的「联系客服升级 / 续费」都到这里（utils/upgradeContact），直接弹出写好的工单，能领试用的顺便给试用。
 //
 // Support tickets (2.0). Tickets on the left, the conversation on the right; "new ticket" is a dialog that
 // flies out of its button and keeps the draft when closed. With no ticket selected the right side starts from
 // the categories. The thread is split by day with runs from the same author grouped; the composer floats over
 // it and takes picked, pasted or dropped images (uploaded on selection). On phones one side at a time: a ticket
 // slides in full screen and Back returns to the list. Data flow and API calls are unchanged; replying to a
-// closed ticket reopens it. ?ticket=<id> opens that thread once and is then stripped from the URL.
+// closed ticket reopens it. ?ticket=<id> opens that thread once and is then stripped from the URL. ?upgrade=1 is
+// where every "contact support to upgrade / renew" lands: the dialog opens pre-filled, with the trial if eligible.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import SocialLinks from '../components/shell/SocialLinks'
 import { ticketApi } from '../api/client'
+import TrialOffer from '../components/support/TrialOffer'
 import { TicketImageGrid, useTicketImages, MAX_TICKET_IMAGES, type TicketImagesState } from '../components/support/TicketImages'
 import { fmtStamp, parseTime } from '../api/utils'
 import type { Ticket, TicketCategory, TicketListItem, TicketPriority, TicketReply, TicketStatus } from '../api/types'
 import { useAuth } from '../store/auth'
 import { useLive, usePositions } from '../store/live'
 import { useBackToClose } from '../utils/hooks/useBackToClose'
+import { clearUpgradeIntent } from '../utils/upgradeContact'
 import Dlg from '../components/acc2/Dlg'
 import Ic from '../components/dash2/Ic'
 
@@ -230,7 +234,23 @@ export default function SupportPage() {
   const [body, setBody] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const draft = !!(title || body || formImages.items.length)
-  const openNew = (el: HTMLElement, c?: TicketCategory) => { if (c) setCategory(c); setNewFrom(el) }
+  // 找客服升级 / 续费来的：弹窗换成对应的标题，顶上多一张试用卡 / came to upgrade or renew: own heading, trial card on top
+  const [ask, setAsk] = useState<'up' | 'renew' | null>(null)
+  const openNew = (el: HTMLElement, c?: TicketCategory) => { if (c) { setCategory(c); setAsk(null) } setNewFrom(el) }
+  const newRef = useRef<HTMLButtonElement>(null)
+  const wantsUpgrade = searchParams.has('upgrade')
+  useEffect(() => {
+    if (!wantsUpgrade) return
+    clearUpgradeIntent()
+    const next = new URLSearchParams(searchParams)
+    next.delete('upgrade')
+    setSearchParams(next, { replace: true })
+    const kind = user?.plan === 'PRO' && !user.planIsTrial ? 'renew' : 'up'
+    setAsk(kind)
+    // 正写着别的工单就不动它的字 / never overwrite a ticket already being written
+    if (!draft) { setCategory('payment'); setTitle(t(`upgrade.ask.${kind}T`)); setBody(t(`upgrade.ask.${kind}B`)) }
+    setNewFrom(newRef.current)
+  }, [wantsUpgrade]) // eslint-disable-line react-hooks/exhaustive-deps
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim() || (!body.trim() && !formImages.keys.length) || formImages.uploading || submitting) return
@@ -241,6 +261,7 @@ export default function SupportPage() {
       setTitle('')
       setBody('')
       setCategory('technical')
+      setAsk(null)
       setNewFrom(null)
       replyImages.clear()
       setReplyText('')
@@ -353,7 +374,7 @@ export default function SupportPage() {
               <h1>{t('tickets.title')}</h1>
               {!loading && tickets.length > 0 && <p className="num">{t('acc2.su.count', { count: tickets.length })}</p>}
             </div>
-            <button type="button" className="dsh-su-new dsh-lq-go" aria-haspopup="dialog" aria-expanded={!!newFrom} onClick={(e) => openNew(e.currentTarget)}>
+            <button ref={newRef} type="button" className="dsh-su-new dsh-lq-go" aria-haspopup="dialog" aria-expanded={!!newFrom} onClick={(e) => openNew(e.currentTarget)}>
               {draft ? t('acc2.su.goOn') : t('tickets.newTicket')}
             </button>
           </header>
@@ -455,10 +476,11 @@ export default function SupportPage() {
       <Dlg open={!!newFrom} from={newFrom} onClose={() => setNewFrom(null)} busy={submitting} width={660} label={t('tickets.newTicket')} className="dsh-su-dlg">
         <div {...formImages.dropProps}>
           <header className="dsh-su-dh">
-            <h2>{t('tickets.newTicket')}</h2>
+            <h2>{ask === 'up' ? t('nav.upgrade') : ask === 'renew' ? t('planExpiry.renew') : t('tickets.newTicket')}</h2>
             <button type="button" className="dsh-a2-x" onClick={() => setNewFrom(null)} aria-label={t('acc2.su.closeKeep')}><Ic n="x" /></button>
           </header>
           <form className="dsh-su-db" onSubmit={handleSubmit} noValidate>
+            {ask === 'up' && <TrialOffer />}
             <div className="dsh-su-k" role="group" aria-label={t('acc2.su.catAria')}>
               {CATEGORY_OPTIONS.map((k) => (
                 <button key={k} type="button" aria-pressed={category === k} onClick={() => setCategory(k)}>{svg(CAT_IC[k])}{t(`tickets.category.${k}`)}</button>

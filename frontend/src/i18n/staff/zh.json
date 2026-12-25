@@ -1530,7 +1530,7 @@
       }
     },
     "invite": {
-      "hint": "生成带标记名的推广链接（?ref=码）。通过链接注册的用户，用户列表的「备注」栏会自动写入该链接的标记名。点击数为参考值——无法防刷、跨设备点击不计；注册数以实际创建的账号为准。链接不可删除，合作结束请停用。打开「送试用」后，经该链接注册的用户会在注册当刻自动开通 PRO 试用（天数取运营设置里的全局天数）；全局免费试用关闭时该开关不生效。",
+      "hint": "生成带标记名的推广链接（?ref=码）。通过链接注册的用户，用户列表的「备注」栏会自动写入该链接的标记名。点击数为参考值——无法防刷、跨设备点击不计；注册数以实际创建的账号为准。合作结束可以停用，用不到的可以删除（已注册用户的归属和备注保留）。打开「送试用」后，经该链接注册的用户会在注册当刻自动开通 PRO 试用（天数取运营设置里的全局天数）；全局免费试用关闭时该开关不生效。",
       "labelPlaceholder": "标记名，如：KOL-小王",
       "create": "生成链接",
       "colLink": "链接",
@@ -1960,7 +1960,7 @@
     "brokerPatternsHint": "MT5 服务器名包含任一关键字即放行（不分大小写、实盘模拟一视同仁）。如「MakeCapital」同时匹配 MakeCapital-Live 与 MakeCapital-Demo。",
     "brokerDisplayName": "对外显示名称",
     "brokerReferralUrl": "开户链接（留空则不显示按钮）",
-    "brokerReferralUrlHint": "填入后，「连接 MT5」、新用户引导卡与「升级 PRO」页会自动出现开户福利入口（送免费 PRO）；留空则完全不显示。仅接受 http/https 链接。",
+    "brokerReferralUrlHint": "填入后，「连接 MT5」与新用户引导卡会自动出现开户福利入口（送免费 PRO）；留空则完全不显示。仅接受 http/https 链接。",
     "pricingTitle": "订阅定价",
     "saleEnabled": "开启促销",
     "proMonthlyPrice": "月付价格（美元）",
@@ -1970,7 +1970,7 @@
     "salePercent": "折扣百分比",
     "salePercentHint": "在基础价格上的打折力度",
     "saleBadge": "促销标语（可选）",
-    "saleBadgeHint": "定价页面的醒目文字，如「SUMMER」「LAUNCH」",
+    "saleBadgeHint": "升级页的醒目文字，如「SUMMER」。升级页封存期间不显示，首页只按折后价显示",
     "salePreview": "用户将看到",
     "trialTitle": "免费试用设置",
     "trialEnabled": "开放免费试用",

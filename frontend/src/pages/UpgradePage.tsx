@@ -1,3 +1,12 @@
+// ⚠ 封存（2026-12-25）：自助付款的升级页不再对用户开放，升级和续费一律找客服（utils/upgradeContact）。
+// 没有任何地方引用这个文件，不会进打包；/upgrade 会转去客服页。留着是为了以后要恢复自助付款时直接用：
+// 在 App.tsx 把 /upgrade 换回这个页面即可，后端的下单、到账接口一直都在。恢复前先看两件事：
+// 权益表里的「优先客服」与实际不符（工单不按会员等级排）；试用卡现在在 components/support/TrialOffer。
+// Sealed on 2026-12-25: the self-serve upgrade page is closed and upgrades / renewals go through support
+// (utils/upgradeContact). Nothing imports this file, so it isn't bundled; /upgrade redirects to support. Kept so
+// self-serve payment can come back by routing /upgrade here again (the payment endpoints are still live). Check
+// first: the "priority support" row isn't true (tickets aren't ranked by plan), and the trial card now lives in
+// components/support/TrialOffer.
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { QRCodeSVG } from "qrcode.react";

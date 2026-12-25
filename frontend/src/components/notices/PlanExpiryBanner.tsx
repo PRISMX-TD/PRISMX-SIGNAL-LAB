@@ -32,6 +32,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../store/auth'
 import { readStorage, writeStorage } from '../../utils/safeStorage'
+import { UPGRADE_CONTACT } from '../../utils/upgradeContact'
 
 // 提前多少天开始提醒。7 天足够让人有时间准备一笔加密货币转账（还要等链上确认），
 // 又不至于早到让人看烦然后习惯性忽略。
@@ -176,8 +177,8 @@ export default function PlanExpiryBanner() {
           <span>{variant === 'expired' ? t('planExpiry.expiredBody') : t('planExpiry.body')}</span>
         </div>
         <div className="v2b-bar-act">
-          <Link to="/upgrade" className="v2b-btn v2b-btn-p">
-            {variant === 'expired' ? t('planExpiry.upgrade') : t('planExpiry.renew')}
+          <Link to={UPGRADE_CONTACT} className="v2b-btn v2b-btn-p">
+            {variant === 'expired' || isTrial ? t('nav.upgrade') : t('planExpiry.renew')}
           </Link>
           <button
             type="button"

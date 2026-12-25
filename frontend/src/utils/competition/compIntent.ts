@@ -20,6 +20,7 @@
 // may need sending back at each step; the competitions page clears it on successful entry.
 import type { User } from '../../api/types'
 import { readJson, removeStorage, writeJson } from '../safeStorage'
+import { hasUpgradeIntent, UPGRADE_CONTACT } from '../upgradeContact'
 
 export const COMP_INTENT_KEY = 'prismx.compIntent'
 export const COMP_INTENT_TTL_MS = 14 * 24 * 60 * 60 * 1000
@@ -87,12 +88,14 @@ export function compIntentTarget(user: CompIntentUser): string | null {
 }
 
 /** 登录类页面的统一目的地：声明式 <Navigate> 与提交后的 navigate() 必须用同一个，
- *  见 LoginPage 里关于 v7_startTransition 的说明。没有意图时恒为 '/dashboard'。
+ *  见 LoginPage 里关于 v7_startTransition 的说明。刚从首页点了「联系客服升级」的先去客服页
+ *  （比赛意图留着 14 天，绑定账户时还会再送一次）。没有意图时恒为 '/dashboard'。
  *  The single post-auth destination: the declarative <Navigate> and the imperative
  *  navigate() after submit must agree (see the v7_startTransition note in LoginPage).
- *  Exactly '/dashboard' when there is no intent. */
+ *  Someone who just pressed "contact support to upgrade" goes there first (a competition
+ *  intent keeps for 14 days). Exactly '/dashboard' when there is no intent. */
 export function postAuthDestination(user: CompIntentUser): string {
-  return compIntentTarget(user) ?? '/dashboard'
+  return hasUpgradeIntent() ? UPGRADE_CONTACT : compIntentTarget(user) ?? '/dashboard'
 }
 
 export type CompIntentNavigate = (to: string, options?: { replace?: boolean }) => void

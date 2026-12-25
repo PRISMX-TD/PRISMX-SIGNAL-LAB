@@ -63,6 +63,7 @@ import MsManual from '../components/ms2/MsManual'
 import { msActive, useManualStrategies } from '../utils/manualStrategies'
 import { useToastState } from '../utils/hooks/useToastState'
 import { learnStrategyLimit, readStrategyLimit } from '../utils/strategyLimit'
+import { UPGRADE_CONTACT } from '../utils/upgradeContact'
 
 // 每个预设的一句话说明。这些文案 i18n 里一直有（templateXxxDesc），但自从模板
 // 参数表单被条件编辑器取代后就没有出口了——预设选择器只显示名字，"MACD 金叉死叉"
@@ -680,7 +681,7 @@ export default function StrategiesPage() {
             <div className="dsh-tile dsh-cs-pro">
               <span className="dsh-tp-eic" aria-hidden="true"><Ic n="lock" /></span>
               <p>{t('strategy.proOnlyHint')}</p>
-              <Link className="dsh-tbtn dsh-go" to="/upgrade">{t('winrate.viewDetail')}</Link>
+              <Link className="dsh-tbtn dsh-go" to={UPGRADE_CONTACT}>{t('nav.upgrade')}</Link>
             </div>
           )}
 

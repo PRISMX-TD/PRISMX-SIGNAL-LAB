@@ -29,6 +29,7 @@ import { MoreGrid, MoreMenu, PpHead, PpPop, ShellIc, StatusPill, usePpMenu, type
 import { warmPops } from './pops/warmPops'
 import { PAGE_OWNED, appTitle, routeTitleKey } from '../utils/routeTitle'
 import SymbolSearch from './dash2/SymbolSearch'
+import { UPGRADE_CONTACT } from '../utils/upgradeContact'
 
 // 桌面主导航项。选中态此前是一条「紫 → 青」的渐变下划线：那条青色是全站唯一
 // 出现青的地方，一个孤立的第二品牌色，而两点渐变在 2px 高、几十像素宽的横条上
@@ -378,7 +379,7 @@ export default function Layout({ onMoreOpen }: { onMoreOpen?: (paths: string[]) 
     { to: '/announcements', icon: 'announcements', label: t('nav.announcements') },
     { to: '/support', icon: 'support', label: t('nav.support') },
     { to: '/app-download', icon: 'download', label: t('nav.appDownload') },
-    ...(user?.plan !== 'PRO' ? [{ to: '/upgrade', icon: 'upgrade', label: t('nav.upgrade') }] : []),
+    ...(user?.plan !== 'PRO' ? [{ to: UPGRADE_CONTACT, icon: 'upgrade', label: t('nav.upgrade') }] : []),
     // 代理页：按 /auth/me 下发的 isAgent 露入口 / agent view, off the isAgent flag
     ...(user?.isAgent ? [{ to: '/agent', icon: 'agent', label: t('nav.agent') }] : []),
     ...(isSupport ? [{ to: '/support-desk', icon: 'desk', label: t('nav.supportDesk') }] : []),

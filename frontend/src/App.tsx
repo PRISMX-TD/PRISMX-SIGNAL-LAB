@@ -13,6 +13,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { BRIDGE_OPEN } from './api/bridgeDownload'
 import { NavPendingBar, NavPendingRouter } from './components/shell/NavPendingRouter'
 import { isOpenWhenLoggedOut, loggedOutRedirect } from './utils/loggedOutRedirect'
+import { UPGRADE_CONTACT } from './utils/upgradeContact'
 import { adminTargetForDesk } from './components/admin/console/sections'
 import { AuthProvider, useAuth } from './store/auth'
 import { PrefsProvider } from './store/prefs'
@@ -125,7 +126,6 @@ const ChartsPage = lazyPage(() => import('./pages/ChartsPage'), 'ChartsPage')
 const BindPage = lazyPage(() => import('./pages/BindPage'), 'BindPage')
 const BridgePage = lazyPage(() => import('./pages/BridgePage'), 'BridgePage')
 const OrdersPage = lazyPage(() => import('./pages/OrdersPage'), 'OrdersPage')
-const UpgradePage = lazyPage(() => import('./pages/UpgradePage'), 'UpgradePage')
 const DownloadPage = lazyPage(() => import('./pages/DownloadPage'), 'DownloadPage')
 const AccountPage = lazyPage(() => import('./pages/AccountPage'), 'AccountPage')
 const AdminPage = lazyPage(() => import('./pages/AdminPage'), 'AdminPage', { staff: true })
@@ -187,7 +187,7 @@ const APP_ROUTE_PAGES: Record<string, HasPreload> = {
   '/bind': BindPage,
   '/account': AccountPage,
   '/strategies': StrategiesPage,
-  '/upgrade': UpgradePage,
+  '/upgrade': SupportPage,
   '/download': DownloadPage,
   '/app-download': AppDownloadPage,
   '/support': SupportPage,
@@ -215,7 +215,6 @@ const MORE_SHEET_PAGES: Record<string, HasPreload> = {
   '/announcements': AnnouncementsPage,
   '/calendar': CalendarPage,
   '/fundamentals': FundamentalsPage,
-  '/upgrade': UpgradePage,
   '/strategies': StrategiesPage,
   '/achievements': AchievementsPage,
   '/leaderboard': LeaderboardPage,
@@ -689,7 +688,8 @@ export default function App() {
               {/* 公开主页（2026-09-07）：从榜面名字点进来；不套外壳，自带返回。
                   Public profile: reached from board names; no shell, carries its own back link. */}
               <Route path="/u/:publicId" element={<ProfilePage />} />
-              <Route path="/upgrade" element={<UpgradePage />} />
+              {/* 升级页已封存：旧链接、书签转去找客服 / the upgrade page is sealed: old links go to support */}
+              <Route path="/upgrade" element={<Navigate to={UPGRADE_CONTACT} replace />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/download" element={BRIDGE_OPEN ? <DownloadPage /> : <Navigate to="/bind" replace />} />
               <Route path="/app-download" element={<AppDownloadPage />} />

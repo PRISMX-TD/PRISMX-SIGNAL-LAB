@@ -35,6 +35,7 @@ import mPro from './shots/m-pro.webp'
 import mTrade from './shots/m-trade.webp'
 import mCal from './shots/m-cal.webp'
 import mStrat from './shots/m-strat.webp'
+import { markUpgradeIntent } from '../../utils/upgradeContact'
 
 const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -338,7 +339,10 @@ function Pro({ regTo }: { regTo: string }) {
                   : month != null ? <>${month}<small>{t('msc2.pub.hm.per')}</small></> : '—'}
               </p>
               {li(pro)}
-              <Link className="dsh-hm-b dsh-lg dsh-full" data-lq="pill" data-lq-tone="violet" data-lq-live="" to={regTo}>{tr ? t('msc2.pub.hm.cta') : t('msc2.pub.hm.ctaN')}</Link>
+              {/* 有试用（或邀请送 PRO）时主按钮仍是注册；升级一律找客服，注册 / 登录后接着到客服页
+                  With a trial on, signing up stays the main action; upgrading goes to support after sign-up / in */}
+              {tr && <Link className="dsh-hm-b dsh-lg dsh-full" data-lq="pill" data-lq-tone="violet" data-lq-live="" to={regTo}>{t('msc2.pub.hm.cta')}</Link>}
+              <Link className="dsh-hm-b dsh-lg dsh-full" data-lq="pill" data-lq-tone={tr ? undefined : 'violet'} data-lq-live="" to={regTo} onClick={markUpgradeIntent}>{t('nav.upgrade')}</Link>
             </div>
           </article>
         </div>

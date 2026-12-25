@@ -141,6 +141,12 @@ html.kb-nav .dsh-su-ms:focus-visible { box-shadow: inset 0 0 0 2px var(--violet-
 .dsh-su-dh h2 { font-size: 20px; font-weight: 500; }
 .dsh-gpop .dsh-su-dh .dsh-a2-x { align-self: flex-start; margin: -10px -6px 0 0; }   /* 离上边 12，和 30 的圆角同心 / concentric with the 30px corner */
 .dsh-su-db { padding: 4px 24px 24px; }
+/* 试用卡：找客服升级时出现 / the trial card, shown when asking to upgrade */
+.dsh-su-try { margin-bottom: 14px; padding: 16px 18px; border-radius: 22px; background: rgba(146, 132, 255, 0.16); font-size: 14px; line-height: 1.6; }
+.dsh-su-try b { font-size: 16px; font-weight: 500; }
+.dsh-su-try p { margin: 4px 0 12px; color: rgba(255, 255, 255, 0.72); }
+.dsh-su-try .dsh-su-try-e { color: #f0b65e; }
+.dsh-su-try.dsh-is-ok { font-weight: 500; }
 .dsh-su-k { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-gap: 8px; gap: 8px; }
 .dsh-su-k button { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 82px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); font-size: 14px; color: rgba(255, 255, 255, 0.8); white-space: nowrap; transition: background 0.16s, box-shadow 0.16s; }
 .dsh-su-k button .dsh-i { width: 22px; height: 22px; margin-bottom: 8px; }
