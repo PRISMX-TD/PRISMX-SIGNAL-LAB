@@ -1736,6 +1736,8 @@
       "l1d": "Kể cả thiết bị này",
       "l2": "Tài khoản MT5 và Quản lý rủi ro thông minh vẫn chạy",
       "l2d": "Lệnh đang mở, cắt lỗ và chốt lời không bị ảnh hưởng",
+      "l3": "Ứng dụng Bridge cần token mới",
+      "l3d": "Sau khi đăng nhập, mở thiết lập Bridge từ trang Kết nối tài khoản, đặt lại token và dán vào ứng dụng. Trước đó các tài khoản này không đặt lệnh được và Quản lý rủi ro thông minh không quản lý được",
       "pwHint": "Nghĩ ai đó biết mật khẩu? Chỉ đăng xuất là chưa đủ, họ vẫn đăng nhập lại được.",
       "pwBtn": "Đổi mật khẩu"
     },

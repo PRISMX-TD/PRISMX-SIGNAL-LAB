@@ -111,6 +111,8 @@ describe('rankFlags / needsAck（§1.14）', () => {
     expect(needsAck(rankFlags([flag('p2'), flag('p4')], parts))).toBe(false)
     expect(needsAck(rankFlags([flag('p1')], parts))).toBe(true)
     expect(needsAck([])).toBe(false)
+    // 只有「没记到结束持仓」这一种也一样要确认 / the end-snapshot flag alone counts too
+    expect(needsAck(rankFlags([flag('p1', ['noEndSnapshot'])], parts))).toBe(true)
   })
   it('名单里找不到的参赛者按未上榜处理', () => {
     expect(rankFlags([flag('ghost')], parts)[0]).toMatchObject({ rank: null, top: false })

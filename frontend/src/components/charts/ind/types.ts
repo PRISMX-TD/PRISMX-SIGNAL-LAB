@@ -4,6 +4,7 @@
 // instances (each one the user adds to the chart). A kind can be added many times; every
 // instance has its own inputs, styles, pane, price scale, timeframe and visibility.
 import type { Candle } from '../../../api/types'
+import type { ProRemote } from './proRemote'
 import type { MaType } from './math'
 import type { Profile, Tpo } from './math3'
 import type { PvpScene } from './pvpView'
@@ -97,6 +98,9 @@ export interface IndCtx {
   // This symbol's lower-timeframe bars from t0 to the newest (code, start, debounce key; null until
   // they arrive, which triggers a recompute)
   intrabar?: (code: string, t0: number, key: string, opt?: IntrabarOpt) => Candle[] | null
+  // PRO 指标的结果（后端算；没到时 null，到了会触发重算），见 ./proRemote
+  // PRO indicator results (computed on the backend; null until they arrive, which triggers a recompute)
+  pro?: ProRemote['get']
 }
 
 // 计算结果：每条 plot 一列数组；另有可选的特殊输出（标记、区域、竖条、背景色）。

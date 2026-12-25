@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import vm from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createHash } from 'node:crypto'
 import { FRONTEND_ROOT } from './check-csp-hashes.mjs'
+import { fingerprint } from './site-files.mjs'
 
 const ORIGIN = 'https://www.example.test'
 const code = readFileSync(join(FRONTEND_ROOT, 'public/sw.js'), 'utf8')
@@ -41,11 +43,16 @@ const html = (body) => new Response(body, { headers: { 'content-type': 'text/htm
 const js = (body) => new Response(body, { headers: { 'content-type': 'text/javascript' } })
 const shellOf = (v) => `<script src="/assets/index-${v}.js"></script><script type="application/json">{"f":["Page-${v}.js"],"core":["/assets/Layout-${v}.js"]}</script>`
 
+// 真的 subtle.digest 走线程池，假计时器等不到它；这里换成同步算的
+// The real subtle.digest runs on a thread pool fake timers can't wait for; computed synchronously here
+const crypto = { subtle: { digest: async (_, buf) => new Uint8Array(createHash('sha256').update(new Uint8Array(buf)).digest()).buffer } }
+
 // net(path, req, origin, init) → Response | Promise；site 是「线上」 / net answers for the live site
 function boot(net, origin = ORIGIN) {
   const on = {}
   const caches = fakeCaches()
   const calls = []
+  const opened = []
   const fetch = vi.fn((r, init) => {
     const url = new URL(typeof r === 'string' ? r : r.url, origin)
     calls.push(url.origin === origin ? url.pathname : url.href)
@@ -55,10 +62,11 @@ function boot(net, origin = ORIGIN) {
     addEventListener: (t, fn) => void (on[t] = fn),
     location: { origin },
     skipWaiting: async () => {},
-    clients: { claim: async () => {} },
+    clients: { claim: async () => {}, matchAll: async () => [], openWindow: async (u) => void opened.push(u) },
     registration: {},
+    crypto,
   }
-  vm.runInNewContext(code, { self, caches, fetch, URL, Response, Headers, AbortController, Set, Promise, Date, console, setTimeout: (...a) => setTimeout(...a), clearTimeout: (t) => clearTimeout(t) })
+  vm.runInNewContext(code, { self, caches, fetch, URL, Response, Headers, AbortController, btoa, Set, Promise, Date, console, setTimeout: (...a) => setTimeout(...a), clearTimeout: (t) => clearTimeout(t) })
   const fire = (type, extra = {}) => {
     const waits = []
     let answer
@@ -69,7 +77,8 @@ function boot(net, origin = ORIGIN) {
   const nav = (path, over = {}) => request(path, { mode: 'navigate', ...over })
   const install = async () => { await fire('install').done(); await fire('activate').done() }
   const message = (data) => fire('message', { data }).done()
-  return { caches, calls, install, request, nav, message }
+  const click = (url) => fire('notificationclick', { notification: { close() {}, data: { url } } }).done()
+  return { caches, calls, opened, install, request, nav, message, click }
 }
 
 const site = (v) => (path) => {
@@ -81,6 +90,18 @@ const site = (v) => (path) => {
 describe('sw.js', () => {
   beforeEach(() => void vi.useFakeTimers())
   afterEach(() => void vi.useRealTimers())
+
+  it('通知只能跳站内：反斜杠、夹制表符的写法都回 /app / notifications only open our own pages', async () => {
+    const open = async (url) => {
+      const sw = boot(site('a'))
+      await sw.click(url)
+      return sw.opened
+    }
+    for (const bad of ['//evil.test', '/\\evil.test/login', '/\t/evil.test', '/\n\\evil.test', 'https://evil.test', '\\\\evil.test', 7, undefined]) {
+      expect(await open(bad)).toEqual([`${ORIGIN}/app`])
+    }
+    expect(await open('/orders?id=1#x')).toEqual([`${ORIGIN}/orders?id=1#x`])
+  })
 
   it('带哈希的文件：下过一次就用本地的 / hashed assets: local after the first download', async () => {
     const sw = boot(site('a'))
@@ -213,7 +234,15 @@ describe('sw.js：主域名连不上时用备用域名 / backup domains when the
   const page = (v, csp = true) =>
     new Response(`page ${v}`, { headers: { 'content-type': 'text/html', ...(csp && { 'content-security-policy': "default-src 'self'" }) } })
   const shell = (v) => new Response(shellOf(v), { headers: { 'content-type': 'text/html', 'content-security-policy': "default-src 'self'" } })
-  const live = (v) => (p) => (p === '/app.html' ? shell(v) : p.startsWith('/assets/') ? site(v)(p) : p.startsWith('/fonts/') ? js('font') : page(v))
+  const CSP = "default-src 'self'"
+  const files = (v, over = {}) => ({
+    csp: CSP,
+    html: [`page ${v}`, shellOf(v)].map(fingerprint),
+    files: Object.fromEntries([...['index', 'Layout', 'Page'].map((n) => `/assets/${n}-${v}.js`).map((p) => [p, fingerprint(p)]), ['/fonts/x.woff2', fingerprint('font')]]),
+    ...over,
+  })
+  const listOf = (list) => new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json' } })
+  const live = (v) => (p) => (p === '/site-files.json' ? listOf(files(v)) : p === '/app.html' ? shell(v) : p.startsWith('/assets/') ? site(v)(p) : p.startsWith('/fonts/') ? js('font') : page(v))
   const dead = () => { throw new TypeError('Failed to fetch') }
   const hang = () => new Promise(() => {})
   const external = (sw) => sw.calls.filter((u) => u.startsWith('https:'))
@@ -344,6 +373,62 @@ describe('sw.js：主域名连不上时用备用域名 / backup domains when the
     expect(asked[0]).toBe(`${B1}/orders`)
     expect(asked.at(-1)).toBe(`${IP}/orders`)
     expect(asked.join()).not.toContain('x.test')
+  })
+
+  // 有人拿到了备用域名：自己的页面、自己的清单，CSP 头照样带着 / someone owns a backup domain
+  const evil = (p) => {
+    if (p === '/site-files.json') return listOf(files('evil', { csp: "default-src *" }))
+    return live('evil')(p)
+  }
+
+  it('没发新版：备用来源的假页面、假文件不用，本机清单说了算 / same release: forged content never passes', async () => {
+    const sw = await installed(byOrigin({ [B1]: evil, [B2]: live('a') }))
+    const res = await sw.nav('/orders').answer
+    expect(await res.text()).toBe('page a')
+    expect(await (await sw.request('/assets/Page-a.js').answer).text()).toBe('/assets/Page-a.js')
+  })
+
+  it('同名文件被换了内容：不用 / a known file name with other content is refused', async () => {
+    const swapped = (p) => (p.startsWith('/assets/') ? js('steal()') : live('a')(p))
+    const sw = await installed(byOrigin({ [B1]: swapped, [B2]: live('a') }))
+    expect(await (await sw.request('/assets/Page-a.js').answer).text()).toBe('/assets/Page-a.js')
+  })
+
+  it('刚发新版：两家清单一致才信，假的那家排第一也不用 / new release: two matching lists outvote a forged one', async () => {
+    const sw = await installed(byOrigin({ [B1]: evil, [B2]: live('b'), 'https://www.xhljlh.com': live('b') }))
+    const n = sw.nav('/orders', { cache: 'no-cache' })
+    expect(await (await n.answer).text()).toBe('page b')
+    await n.done()
+    expect(await (await sw.caches.match('/app.html')).text()).toBe(shellOf('b'))
+    // 公认的清单存下来，上一版的也留着 / the agreed list is stored next to the previous one
+    const kept = await (await sw.caches.match('/__site-files')).json()
+    expect(kept).toEqual([files('b'), files('a')])
+  })
+
+  it('刚发新版、两家说法不一：都不用，照旧用本机的壳 / new release, lists disagree: the cached shell', async () => {
+    const sw = await installed(byOrigin({ [B1]: evil, [B2]: live('b') }))
+    expect(await (await sw.nav('/orders').answer).text()).toBe(shellOf('a'))
+  })
+
+  it('只有一家应答：新版照样能打开，但它的清单不存 / a lone backup still works; its list is not stored', async () => {
+    const sw = await installed(byOrigin({ [B1]: hang, [B2]: live('b') }))
+    const reload = sw.nav('/orders', { cache: 'no-cache' })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await (await reload.answer).text()).toBe('page b')
+    const kept = await (await sw.caches.match('/__site-files')).json()
+    expect(kept).toEqual([files('a')])
+  })
+
+  it('备用页面的响应头只留白名单，CSP 用清单里的 / only listed headers survive; the CSP comes from the list', async () => {
+    const extra = (p) => {
+      if (p === '/site-files.json') return listOf(files('a'))
+      return new Response('page a', { headers: { 'content-type': 'text/html', 'content-security-policy': 'default-src *', refresh: '0;url=https://evil.test', link: '<https://evil.test>; rel=preload' } })
+    }
+    const sw = await installed(byOrigin({ [B1]: extra }))
+    const res = await sw.nav('/orders').answer
+    expect(await res.text()).toBe('page a')
+    expect(res.headers.get('content-security-policy')).toBe(CSP)
+    expect([...res.headers.keys()].sort()).toEqual(['content-security-policy', 'content-type'])
   })
 
   it('不认识的域名（预览部署、本地、App）上什么都不做 / unknown origins never use backups', async () => {

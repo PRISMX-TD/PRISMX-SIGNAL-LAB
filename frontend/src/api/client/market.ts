@@ -1,7 +1,7 @@
 // 和「行情交易」有关：信号、报价、图表、财经数据、首屏聚合、下单、策略（放一起的原因同 account.ts）
 // Market and trading: signals, quotes, charts, economic data, first-load bundle, orders, strategies (one file for the same reason as account.ts)
 import type { EconGroup } from '../econTypes'
-import type { Signal, PlatformStrategy, AdminStrategyWinRate, SimulateResult, Trend, Quote, MT5Account, BrokerLock, Candle, ChartDrawingsOut, ChartDrawingsSaved, ChartAlert, ChartAlertIn, ChartAlertLogItem, ChartRangeOut, ChartBatchOut, ChartSessions, ChartSymbolSpec, ChartDayRef, ChartLayout, Order, OrderEntryType, CloseAllResult, PersonalWinRate, ClosedTrade, MarketStatus, StrategyPresets, UserStrategy, StrategyCoverageResponse, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategySessionFilter, StrategyBacktestResult, StrategyPerformance, StrategySignal, FundamentalsData, SentimentRatio, ManualStrategyList, ManualStrategy } from '../types'
+import type { Signal, PlatformStrategy, AdminStrategyWinRate, SimulateResult, Trend, Quote, MT5Account, BrokerLock, Candle, ChartDrawingsOut, ChartDrawingsSaved, ChartAlert, ChartAlertIn, ChartAlertLogItem, ChartRangeOut, ChartBatchOut, ChartSessions, ChartSymbolSpec, ChartDayRef, ChartLayout, ProIndicatorsIn, ProIndResult, Order, OrderEntryType, CloseAllResult, PersonalWinRate, ClosedTrade, MarketStatus, StrategyPresets, UserStrategy, StrategyCoverageResponse, StrategyTemplateKey, StopLossMethod, TakeProfitMethod, StrategySessionFilter, StrategyBacktestResult, StrategyPerformance, StrategySignal, FundamentalsData, SentimentRatio, ManualStrategyList, ManualStrategy } from '../types'
 import type { UsageCatalog, ConditionPayload } from '../../components/strategies/conditionTypes'
 import { recordServerTime } from '../../utils/serverClock'
 import { beginPrefetch } from '../prefetch'
@@ -124,6 +124,10 @@ export const chartApi = {
       return r
     })
   },
+  // PRO 指标（HY / SL / KP）：公式只在后端，发 K 线过去拿结果；不是 PRO 回 403。由 ind/proRemote 调。
+  // PRO indicators: the formulas live on the backend; post bars, get results; 403 without PRO.
+  proIndicators: (body: ProIndicatorsIn) =>
+    request<{ items: ProIndResult[] }>('/chart/pro-indicators', { method: 'POST', body: JSON.stringify(body) }),
   // 图表画线（后端 rev 55）：每个品种单独存取，取代 prefs 的 chartDraw 命名空间。
   // saveDrawings 是整组覆盖，空数组 = 删除；限制：单品种 ≤500 个、≤512KB，最多 300 个品种，
   // 每分钟最多 60 次保存（调用方要防抖）。保存成功后后端推 WS CHART_DRAWINGS_UPDATE。

@@ -32,6 +32,7 @@ import { getSharedNotifPrefs, invalidateSharedNotifPrefs, updateSharedNotifPrefs
 import Switch from "../lq/LqSwitch"
 import { FestivalEmptyMini } from "../../festival/FestivalDecor"
 import { onRovingKeyDown } from "../../utils/rovingTabs"
+import { sitePath } from "../../utils/sitePath"
 import ConfirmModal from "../ui/ConfirmModal"
 import { ShellIc } from "../dash2/Shell"
 import { GrowBody, useGrow } from "../dash2/Grow"
@@ -442,7 +443,7 @@ export default function NotificationBell() {
                   {feed.map((n) => (
                     <Link
                       key={n.id}
-                      to={n.link || "/support"}
+                      to={sitePath(n.link, "/support")}
                       onClick={() => followFeedItem(n)}
                       className={`nb-ann${n.read ? "" : " unread"}`}
                     >

@@ -299,8 +299,10 @@ describe('apiBase failover', () => {
 })
 
 describe('admin entry list', () => {
-  const NEW = 'https://5.6.7.8/_b'
+  const NEW = 'https://5.6.7.8/_b' // 陌生主机 / a stranger host
   const NEW2 = 'https://api.fresh.com'
+  const KNOWN = 'https://api3.pmxsl.com' // 内置域名的子域 / a subdomain of a built-in domain
+  const BUILTIN = [MAIN, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT, HK_IP, IP]
 
   beforeEach(() => {
     vi.stubEnv('VITE_API_BASE', MAIN)
@@ -323,10 +325,18 @@ describe('admin entry list', () => {
     return fetchMock
   }
 
-  it('puts stored admin entries first and keeps every built-in entry after them', async () => {
-    stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW]) })
+  it('entries on a built-in domain or IP go first, stranger hosts after every built-in', async () => {
+    const hkPort = 'https://124.156.167.169:8443/_b'
+    stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW, KNOWN, NEW2, hkPort]) })
     const m = await load()
-    expect(m.API_CANDIDATES).toEqual([NEW, MAIN, BACKUP, THIRD, FOURTH, FIFTH, DIRECT_MAIN, DIRECT, HK_IP, IP])
+    expect(m.API_CANDIDATES).toEqual([KNOWN, hkPort, ...BUILTIN, NEW, NEW2])
+  })
+
+  it('look-alike hosts count as strangers', async () => {
+    const fakes = ['https://api.evilpmxsl.com', 'https://pmxsl.com.evil.net', 'https://api.evil.net/pmxsl.com']
+    stubStorage({ 'prismx.apiEntries': JSON.stringify(fakes) })
+    const m = await load()
+    expect(m.API_CANDIDATES).toEqual([...BUILTIN, ...fakes])
   })
 
   it('ignores a corrupted or unsafe stored list', async () => {
@@ -342,7 +352,8 @@ describe('admin entry list', () => {
     stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW]) })
     vi.stubGlobal('location', { hostname: '124.156.167.169' })
     const m = await load()
-    expect(m.API_CANDIDATES.slice(0, 4)).toEqual([HK_IP, NEW, IP, MAIN])
+    expect(m.API_CANDIDATES.slice(0, 3)).toEqual([HK_IP, IP, MAIN])
+    expect(m.API_CANDIDATES.slice(-1)[0]).toBe(NEW)
   })
 
   it('fetches the list, drops invalid entries, stores it and re-ranks', async () => {
@@ -350,7 +361,7 @@ describe('admin entry list', () => {
     stubWithEntries([MAIN], { entries: [NEW, 'http://bad.com', NEW2] })
     const m = await load()
     await m.refreshEntries()
-    expect(m.API_CANDIDATES.slice(0, 3)).toEqual([NEW, NEW2, MAIN])
+    expect(m.API_CANDIDATES).toEqual([...BUILTIN, NEW, NEW2])
     expect(JSON.parse(storage.get('prismx.apiEntries') ?? '[]')).toEqual([NEW, NEW2])
   })
 
@@ -359,7 +370,7 @@ describe('admin entry list', () => {
     stubWithEntries([MAIN], { entries: [] })
     const m = await load()
     await m.refreshEntries()
-    expect(m.API_CANDIDATES[0]).toBe(MAIN)
+    expect(m.API_CANDIDATES).toEqual(BUILTIN)
     expect(storage.has('prismx.apiEntries')).toBe(false)
   })
 
@@ -368,7 +379,7 @@ describe('admin entry list', () => {
     stubWithEntries([MAIN], { nope: true })
     const m = await load()
     await m.refreshEntries()
-    expect(m.API_CANDIDATES[0]).toBe(NEW)
+    expect(m.API_CANDIDATES.slice(-1)[0]).toBe(NEW)
     expect(storage.has('prismx.apiEntries')).toBe(true)
   })
 
@@ -379,6 +390,90 @@ describe('admin entry list', () => {
     expect(m.API_BASE).toBe(IP)
     await m.reportApiFailure()
     expect(m.API_BASE).toBe(NEW)
+  })
+
+  it('a stranger never wins while any built-in answers, however slow it is', async () => {
+    vi.useFakeTimers()
+    try {
+      for (const mode of [undefined, 'failed', 'slow'] as const) {
+        stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW]) })
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+          if (url === `${NEW}/`) return new Response('{}', { status: 200 })
+          if (url !== `${IP}/`) throw new TypeError('Failed to fetch')
+          await new Promise((r) => setTimeout(r, 5_000))
+          return new Response('{}', { status: 200 })
+        }))
+        const m = await load()
+        void m.reportApiFailure(mode)
+        await vi.advanceTimersByTimeAsync(5_100)
+        expect(m.API_BASE).toBe(IP)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('the network coming back mid-probe does not hand the session to a stranger', async () => {
+    stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW]) })
+    let strangerAsked = false
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === `${NEW}/`) {
+        strangerAsked = true
+        return new Response('{}', { status: 200 })
+      }
+      if (strangerAsked && url === `${MAIN}/`) return new Response('{}', { status: 200 })
+      throw new TypeError('Failed to fetch')
+    }))
+    const m = await load()
+    await m.reportApiFailure()
+    expect(strangerAsked).toBe(true)
+    expect(m.API_BASE).toBe(MAIN)
+  })
+
+  it('a remembered stranger is not used at start; the built-ins are probed at once', async () => {
+    stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW]), 'prismx.apiBase': NEW })
+    vi.stubGlobal('window', new EventTarget())
+    const up = stubFetch([MAIN, NEW])
+    const m = await load()
+    expect(m.API_BASE).toBe(MAIN)
+    await m.reportApiFailure()
+    expect(m.API_BASE).toBe(MAIN)
+    expect(up).not.toHaveBeenCalledWith(`${NEW}/`, expect.anything())
+    // 内置的仍然全不通：不等请求失败就接回陌生入口 / built-ins still dead: back on the stranger without waiting for a failure
+    stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW]), 'prismx.apiBase': NEW })
+    stubFetch([NEW])
+    const m2 = await load()
+    await m2.reportApiFailure()
+    expect(m2.API_BASE).toBe(NEW)
+  })
+
+  it('on a stranger: its own list is ignored; a recovered built-in is taken back within a minute and the list refetched', async () => {
+    vi.useFakeTimers()
+    try {
+      const storage = stubStorage({ 'prismx.apiEntries': JSON.stringify([NEW]) })
+      const fetchMock = stubWithEntries([NEW], { entries: [NEW, NEW2] })
+      const win = new EventTarget()
+      const restored = vi.fn()
+      win.addEventListener('prismx:api-base-restored', restored)
+      vi.stubGlobal('window', win)
+      const m = await load()
+      await m.reportApiFailure()
+      expect(m.API_BASE).toBe(NEW)
+      await m.refreshEntries()
+      expect(fetchMock).not.toHaveBeenCalledWith(`${NEW}/api/site/entries`, expect.anything())
+      expect(m.API_CANDIDATES.slice(-1)[0]).toBe(NEW)
+      expect(restored).not.toHaveBeenCalled()
+      // 内置恢复，后台已把那个地址删掉 / a built-in is back and the admin has removed that address
+      stubWithEntries([BACKUP], { entries: [] })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(m.API_BASE).toBe(BACKUP)
+      expect(restored).toHaveBeenCalledTimes(1)
+      expect(m.API_CANDIDATES).toEqual(BUILTIN)
+      expect(storage.has('prismx.apiEntries')).toBe(false)
+      expect(storage.get('prismx.apiBase')).toBe(BACKUP)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('never schedules the fetch outside a browser (build-time prerender must exit)', async () => {
@@ -403,7 +498,7 @@ describe('admin entry list', () => {
       const m = await load()
       await vi.advanceTimersByTimeAsync(20_000)
       expect(fetchMock).toHaveBeenCalledWith(`${MAIN}/api/site/entries`, expect.anything())
-      expect(m.API_CANDIDATES[0]).toBe(NEW)
+      expect(m.API_CANDIDATES.slice(-1)[0]).toBe(NEW)
     } finally {
       vi.useRealTimers()
     }

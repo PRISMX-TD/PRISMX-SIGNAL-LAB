@@ -7,7 +7,7 @@
 // Math lives in ./math.ts (TradingView formulas); the four partner indicators keep using
 // utils/chart/indicators.ts.
 import type { Candle } from '../../../api/types'
-import { kdj as kdjLegacy, parabolicSar, superTrend, xmaBand, maCandle, shenlong, wallZones } from '../../../utils/chart/indicators'
+import { kdj as kdjLegacy, maSlope, parabolicSar, superTrend, xmaBand } from '../../../utils/chart/indicators'
 import { parseInterval } from '../intervals'
 import { periodKeyOf } from './periods'
 import {
@@ -22,11 +22,17 @@ import {
 import { DEFS3 } from './registry3'
 import { DEFS4 } from './registry4'
 import { DEFS5 } from './registry5'
-import type { FillDef, HlineDef, IndDef, IndExtras, IndMarker, IndOutput, Inputs, InputDef, PlotDef } from './types'
+import type { CompOut, FillDef, HlineDef, IndDef, IndExtras, IndMarker, IndOutput, Inputs, InputDef, PlotDef } from './types'
 
 const num = (inp: Inputs, k: string) => Number(inp[k])
 const str = (inp: Inputs, k: string) => String(inp[k])
 const nulls = (n: number) => new Array<number | null>(n).fill(null)
+// 后端给的稀疏信号 [下标, 值] 摊成整列 / the backend's sparse [index, value] signals as a full column
+const spread = (sig: [number, number][], off: number, n: number) => {
+  const out = nulls(n)
+  for (const [i, s] of sig) if (off + i < n) out[off + i] = s
+  return out
+}
 
 // 常用输入 / common inputs
 const LEN = (def: number, key = 'len', max = 2000): InputDef => ({ key, kind: 'int', def, min: 1, max })
@@ -485,9 +491,11 @@ const DEFS: IndDef[] = [
     inputs: [LEN(20, 'period', 500), { key: 'delay', kind: 'int', def: 1, min: 0, max: 10 }],
     plots: [{ key: 'ma', kind: 'line', color: '#ff4d67', colors: ['#ff4d67', '#2ee07e'], width: 3, label: 'ma' }],
     digits: 'price',
-    compute: ({ bars }, inp) => {
-      const r = maCandle(bars, num(inp, 'period'), num(inp, 'delay'))
-      return { ma: r.ma, 'ma#c': r.segDir.map((d) => (d != null && d < 0 ? 1 : 0)), __x: { markers: sigMarkers(r.sig) } }
+    compute: ({ bars, pro }, inp) => {
+      const line = ma('sma', bars.map((b) => b.c), num(inp, 'period'))
+      const got = pro?.({ type: 'macandle', period: num(inp, 'period'), delay: num(inp, 'delay') }, bars)
+      const sig = got?.res.type === 'macandle' ? spread(got.res.sig, got.off, bars.length) : []
+      return { ma: line, 'ma#c': maSlope(line).map((d) => (d != null && d < 0 ? 1 : 0)), __x: { markers: sigMarkers(sig) } }
     },
   },
   {
@@ -500,19 +508,27 @@ const DEFS: IndDef[] = [
     ],
     fills: [fill('up', '', '', '#b91c1c', 100, 'upChannel'), fill('down', '', '', '#15803d', 100, 'downChannel'), fill('side', '', '', '#6b7280', 100, 'sideChannel')],
     digits: 'price',
-    compute: ({ bars }, inp) => {
-      const r = shenlong(bars, num(inp, 'period'))
+    compute: ({ bars, pro }, inp): CompOut => {
+      const n = bars.length
+      const got = pro?.({ type: 'shenlong', period: num(inp, 'period') }, bars)
+      if (got?.res.type !== 'shenlong') return { hi: nulls(n), lo: nulls(n), slSellLine: nulls(n), slBuyLine: nulls(n), belt: nulls(n) }
+      const r = got.res
+      const at = got.off + r.start
+      const col = (v: number[]) => { const out = nulls(n); v.forEach((x, i) => { if (at + i < n) out[at + i] = x }); return out }
       const strips: NonNullable<IndExtras['strips']> = []
-      r.beltTop.forEach((top, i) => { const bot = r.beltBot[i]; if (top != null && bot != null) strips.push({ i, top, bottom: bot, color: '#555555' }) })
-      r.chKind.forEach((k, i) => {
-        const top = r.chTop[i]; const bot = r.chBot[i]
-        if (k == null || top == null || bot == null) return
-        strips.push({ i, top, bottom: bot, color: k > 0 ? 'f:up' : k < 0 ? 'f:down' : 'f:side' })
+      r.beltHi.forEach((a, i) => { const b = r.beltLo[i]; strips.push({ i: at + i, top: Math.max(a, b), bottom: Math.min(a, b), color: '#555555' }) })
+      r.kind.forEach((k, i) => {
+        if (k == null) return
+        strips.push({ i: at + i, top: Math.max(r.lo[i], r.hi[i]), bottom: Math.min(r.lo[i], r.hi[i]), color: k > 0 ? 'f:up' : k < 0 ? 'f:down' : 'f:side' })
       })
-      const markers = sigMarkers(r.sig)
-      r.slBuy.forEach((p, i) => { if (p != null) markers.push({ i, shape: 'square', position: 'atPriceMiddle', price: p, color: '#ff4d67', text: 'slBuy' }) })
-      r.slSell.forEach((p, i) => { if (p != null) markers.push({ i, shape: 'square', position: 'atPriceMiddle', price: p, color: '#2ee07e', text: 'slSell' }) })
-      return { hi: r.hi, lo: r.lo, slSellLine: r.slSellLine, slBuyLine: r.slBuyLine, belt: r.belt, __x: { strips, markers } }
+      const markers = sigMarkers(spread(r.sig, got.off, n))
+      // 开仓信号那一根标出止损价 / the stop price on each opening signal's bar
+      const stop = (s: number, line: number[], color: string, text: string) => {
+        for (const [i, v] of r.sig) if (v === s) markers.push({ i: got.off + i, shape: 'square', position: 'atPriceMiddle', price: line[i - r.start], color, text })
+      }
+      stop(1, r.buyLine, '#ff4d67', 'slBuy')
+      stop(-1, r.sellLine, '#2ee07e', 'slSell')
+      return { hi: col(r.hi), lo: col(r.lo), slSellLine: col(r.sellLine), slBuyLine: col(r.buyLine), belt: col(r.beltHi), __x: { strips, markers } }
     },
   },
   {
@@ -521,9 +537,10 @@ const DEFS: IndDef[] = [
     plots: [line('ma1', '#f5c451', 'ma1'), line('ma2', '#a78bfa', 'ma2'), line('ma3', '#22d3ee', 'ma3')],
     fills: [fill('res', '', '', '#2ee07e', 100, 'resZone'), fill('sup', '', '', '#ff4d67', 100, 'supZone')],
     digits: 'price',
-    compute: ({ bars }, inp) => {
+    compute: ({ bars, pro }, inp) => {
       const cl = bars.map((b) => b.c)
-      const zones = wallZones(bars).map((w) => ({ i: w.start, top: w.top, bottom: w.bottom, color: w.kind === 'res' ? 'f:res' : 'f:sup' }))
+      const got = pro?.({ type: 'kpsq' }, bars)
+      const zones = got?.res.type === 'kpsq' ? got.res.zones.map(([i, top, bottom, k]) => ({ i: got.off + i, top, bottom, color: k > 0 ? 'f:res' : 'f:sup' })) : []
       return { ma1: ma('sma', cl, num(inp, 'ma1')), ma2: ma('sma', cl, num(inp, 'ma2')), ma3: ma('sma', cl, num(inp, 'ma3')), __x: { zones } }
     },
   },

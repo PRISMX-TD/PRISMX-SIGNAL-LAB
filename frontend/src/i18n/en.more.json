@@ -3700,6 +3700,7 @@
     "noteSealedBoard": "Once a period ends its results are sealed; no later deposit, withdrawal or trade can change a finished ranking.",
     "noteSealedComp": "Once a competition ends, the settled result is final; later deposits, withdrawals and trades no longer move it.",
     "flowsTitle": "Deposits and withdrawals",
+    "noteOpenAtEnd": "Losing trades still open when a period ends count toward that period at their floating loss, so holding one open doesn't keep it off your score. The period you close it in only counts the difference; nothing is charged twice. Open winning trades count when you close them.",
     "noteNewPeriod": "Each period starts by taking capital from the balance at that moment, so last period's profit counts as capital from this period on."
   },
   "festival": {

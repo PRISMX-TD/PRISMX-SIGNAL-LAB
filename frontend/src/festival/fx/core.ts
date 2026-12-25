@@ -12,6 +12,7 @@
 // and small ornaments on the shell and on panel edges that never cover numbers or change hit areas.
 // One file per festival, default-exporting an FxDef, each its own chunk. Under LQ.calm: no intro, a still
 // ambient frame, no ornament motion.
+import { takeIntroSeen } from '../../utils/leaveLogin'
 import LQ from '../../lib/liquid/liquid.js'
 import type { FestivalKey } from '../calendar'
 import type { Scene, Size } from './amb/env'
@@ -135,7 +136,7 @@ function anchors() {
 let cur: FestivalKey | null = null
 let def: FxDef | null = null
 let gen = 0
-let introPlayed = false // 本次打开网页 / App 里播过没有 / played during this page load?
+let introPlayed = takeIntroSeen() // 本次打开网页 / App 里播过没有 / played during this visit?
 let introStop: (() => void) | null = null
 let introC: HTMLCanvasElement | null = null
 let introTimer = 0
@@ -462,6 +463,7 @@ export async function startFx(key: FestivalKey, o: StartOpts): Promise<void> {
   startAmb()
   if (o.intro && !introPlayed) {
     introPlayed = true
+    root.setAttribute('data-fx-intro', '')
     playIntro()
   }
 }

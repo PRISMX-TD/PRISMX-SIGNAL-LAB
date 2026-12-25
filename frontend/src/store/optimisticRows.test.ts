@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Order, Position } from '../api/types'
 import { createOverlay, overlayRows, rowFromReceipt, rowKey, OPTIMISTIC_TTL_MS } from './optimisticRows'
 
-const pos = (ticket: number, login = '100959', extra: Partial<Position> = {}): Position => ({
+const pos = (ticket: number, login = '123452', extra: Partial<Position> = {}): Position => ({
   ticket, symbol: 'XAUUSD', side: 'BUY', volume: 0.01, profit: 1, login, ...extra,
 })
 
@@ -14,7 +14,7 @@ const order = (extra: Partial<Order> = {}): Order => ({
   symbol: 'XAUUSD',
   side: 'BUY',
   volume: 0.01,
-  mt5Login: '100959',
+  mt5Login: '123452',
   status: 'FILLED',
   mt5Ticket: 555,
   filledPrice: 2650.5,
@@ -32,13 +32,13 @@ describe('overlayRows', () => {
 
   it('shows an added row until a frame contains it, then drops the overlay', () => {
     const ov = createOverlay<Position>()
-    const mine = pos(9, '100959', { profit: 0 })
+    const mine = pos(9, '123452', { profit: 0 })
     ov.added.set(rowKey(mine)!, { item: mine, at: 1000 })
     // 早于成交的一帧还没有它：叠加层补上 / a frame from before the fill: overlay fills it in
     const before = overlayRows([pos(1)], ov, 1500)
     expect(before.map((p) => p.ticket)).toEqual([1, 9])
     // 服务器帧带上了它：以服务器的为准，叠加项撤掉 / the server has it now: server wins
-    const real = pos(9, '100959', { profit: -0.2 })
+    const real = pos(9, '123452', { profit: -0.2 })
     const after = overlayRows([pos(1), real], ov, 2500)
     expect(after[1]).toBe(real)
     expect(ov.added.size).toBe(0)
@@ -77,7 +77,7 @@ describe('rowFromReceipt', () => {
       kind: 'position',
       row: {
         ticket: 555, symbol: 'XAUUSD', side: 'BUY', volume: 0.01, profit: 0,
-        entryPrice: 2650.5, currentPrice: 2650.5, stopLoss: 2600, takeProfit: undefined, login: '100959',
+        entryPrice: 2650.5, currentPrice: 2650.5, stopLoss: 2600, takeProfit: undefined, login: '123452',
       },
     })
   })

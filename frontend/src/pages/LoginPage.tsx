@@ -14,6 +14,7 @@ import { inviteApi, readRef } from '../api/client'
 import { postAuthDestination, readCompIntent } from '../utils/competition/compIntent'
 import { isInAppBrowser, newTabHref } from '../utils/inAppBrowser'
 import { suggestEmailFix } from '../utils/emailTypo'
+import { mustReloadAfterLogin, reloadInto } from '../utils/leaveLogin'
 import GoogleLoginButton from '../components/msc2/GoogleLoginButton'
 import Ic from '../components/dash2/Ic'
 import { dialCodeOf } from '../components/ui/PhoneField'
@@ -89,6 +90,11 @@ export default function LoginPage() {
     return () => window.clearTimeout(id)
   }, [])
 
+  // 统计脚本在跑：整页跳转，跳走之前表单照旧留在屏幕上（见 leaveLogin.ts）
+  // Meta's script is running: leave by a full load, keeping the form on screen until then (see leaveLogin.ts)
+  const reloadTo = isAuthed && mustReloadAfterLogin() ? postAuthDestination(user) : null
+  useEffect(() => { if (reloadTo) reloadInto(reloadTo) }, [reloadTo])
+
   // 已登录直接重定向；渲染期间调用 navigate 是反模式 / declarative redirect
   // 目的地必须与下面提交成功后的 navigate() 完全一致（postAuthDestination）：登录成功时
   // persist() → setUser 触发的重渲染会走到这里，而 BrowserRouter 开了 v7_startTransition，
@@ -99,7 +105,7 @@ export default function LoginPage() {
   // declarative redirect and the imperative one in onSubmit run inside startTransition — the
   // last to commit wins. Different targets would land users on a random page. With no intent
   // this is exactly /dashboard.
-  if (isAuthed) return <Navigate to={postAuthDestination(user)} replace />
+  if (isAuthed && !reloadTo) return <Navigate to={postAuthDestination(user)} replace />
 
   const say = (k: Key, m: Msg) => setMsgs((x) => ({ ...x, [k]: m }))
   // 出错：写在那一格下面、那一格抖一下、背景跟着顿一下、光标回到那一格
@@ -158,7 +164,7 @@ export default function LoginPage() {
       // 有比赛报名意图就回比赛页，否则照旧去仪表盘（与上面的声明式跳转同一判据）。
       // Back to the competition when there is an intent, else the dashboard as before
       // (same rule as the declarative redirect above).
-      navigate(postAuthDestination(u), { replace: true })
+      if (!mustReloadAfterLogin()) navigate(postAuthDestination(u), { replace: true })
     } catch (err) {
       // 后端对「邮箱已注册」只回一句防枚举的「无法完成注册」。常见真相是上一次注册其实成功了、
       // 只是手机没收到响应（2026-12-01 一位用户就这样卡住），所以这里明说可能已注册并给「去登录」。
@@ -188,7 +194,7 @@ export default function LoginPage() {
       // Google 新号一定还欠手机号（Google 不给），据此认定这次是注册。
       // A new Google account always still owes a phone number, which marks this as a sign-up.
       if (u.needsPhone) trackSignupFromHome()
-      navigate(postAuthDestination(u), { replace: true })
+      if (!mustReloadAfterLogin()) navigate(postAuthDestination(u), { replace: true })
     } catch (err) {
       say('gg', { text: err instanceof Error ? localizeApiError(err.message) : t('auth.googleError') })
     } finally {

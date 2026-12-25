@@ -4,7 +4,7 @@ import { impliedK, livePosition, reuseLive, tableK } from './livePositions'
 
 const gold = (over: Partial<Position> = {}): Position => ({
   ticket: 1, symbol: 'XAUUSD.s', side: 'BUY', volume: 0.01,
-  entryPrice: 4021.06, currentPrice: 4023.57, profit: 2.51, login: '100279', ...over,
+  entryPrice: 4021.06, currentPrice: 4023.57, profit: 2.51, login: '123451', ...over,
 })
 
 describe('impliedK', () => {

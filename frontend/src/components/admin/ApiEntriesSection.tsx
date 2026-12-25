@@ -1,13 +1,14 @@
 // 运营设置里的「备用入口」（2026-11-11）：管理员追加的后端入口，一行一个。
 //
-// App / 网页在还能连上的时候每 6 小时拉一次这份列表、记在本地，排在内置入口前面
-// （src/api/apiBase.ts）。某个地区把现有的域名或 IP 封了时，事先加在这里的新入口就能直接
+// App / 网页在还能连上的时候每 6 小时拉一次这份列表、记在本地（src/api/apiBase.ts）。
+// 我们自己域名（含子域）上的排在内置入口前面；全新的域名或 IP 排在最后，内置的全都连不上才会用。某个地区把现有的域名或 IP 封了时，事先加在这里的新入口就能直接
 // 接上，不用发版本、不用热更新。新入口必须先在服务器上搭好（证书、nginx，见《运维手册》
 // §11.5「按域名拦截与 IP 入口」），再填进来——填一个打不通的地址只会被跳过，不会坏事。
 //
 // "Extra API entries" in Ops settings (2026-11-11): admin-added backend bases, one per line.
-// Clients fetch this every 6 hours while they can connect, keep it locally and try it ahead of
-// their built-in entries (src/api/apiBase.ts), so when a region blocks the existing domains or
+// Clients fetch this every 6 hours while they can connect and keep it locally (src/api/apiBase.ts).
+// Entries on our own domains (subdomains included) go ahead of the built-in ones; brand-new domains or
+// IPs go last, used only when no built-in entry answers. So when a region blocks the existing domains or
 // IPs a new entry added here takes over with no release or hot update. Set the server up first
 // (cert, nginx); an unreachable address is simply skipped.
 import { useEffect, useState } from 'react'

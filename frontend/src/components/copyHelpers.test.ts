@@ -5,13 +5,13 @@ import { csvCell } from './admin/users/usersCsv'
 
 describe('splitCopyable', () => {
   it('picks out wallet addresses, emails and account numbers', () => {
-    const parts = splitCopyable('地址 TGSo9XgPeX9ZLPzGrja5am3mRJFb4pob1A，账号100609，邮箱 a.b@qq.com 谢谢')
+    const parts = splitCopyable('地址 TTestTestTestTestTestTestTestTest1，账号123456，邮箱 a.b@example.com 谢谢')
     expect(parts.filter((p) => p.copy).map((p) => p.text)).toEqual([
-      'TGSo9XgPeX9ZLPzGrja5am3mRJFb4pob1A',
-      '100609',
-      'a.b@qq.com',
+      'TTestTestTestTestTestTestTestTest1',
+      '123456',
+      'a.b@example.com',
     ])
-    expect(parts.map((p) => p.text).join('')).toBe('地址 TGSo9XgPeX9ZLPzGrja5am3mRJFb4pob1A，账号100609，邮箱 a.b@qq.com 谢谢')
+    expect(parts.map((p) => p.text).join('')).toBe('地址 TTestTestTestTestTestTestTestTest1，账号123456，邮箱 a.b@example.com 谢谢')
   })
 
   it('leaves short numbers and plain words alone', () => {
@@ -27,7 +27,7 @@ describe('fillTemplate', () => {
   })
 
   it('falls back to the email name when there is no nickname', () => {
-    expect(fillTemplate('Hi {nickname}', { userNickname: null, userEmail: 'cedric@gmail.com', title: 't' })).toBe('Hi cedric')
+    expect(fillTemplate('Hi {nickname}', { userNickname: null, userEmail: 'demo@example.com', title: 't' })).toBe('Hi demo')
   })
 })
 

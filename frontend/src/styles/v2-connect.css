@@ -188,6 +188,8 @@
 
 /* ── 桥接（默认收起）/ the bridge, collapsed ── */
 .dsh-bd-br { margin-top: 16px; padding: 0; }
+.dsh-bd-brl { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 26px; }
+.dsh-bd-brl > b { font-size: 17px; font-weight: 500; }
 .dsh-bd-br summary { display: flex; align-items: center; justify-content: space-between; padding: 20px 26px; border-radius: 28px; cursor: pointer; list-style: none; }
 .dsh-bd-br summary::-webkit-details-marker { display: none; }
 .dsh-bd-br summary > span { margin-right: 16px; }

@@ -5,9 +5,11 @@ import { useEffect, useState } from 'react'
 import PageHead from '../components/shell/PageHead'
 
 import { useTranslation } from 'react-i18next'
+import { Navigate } from 'react-router-dom'
 import { accountApi, eaApi } from '../api/client'
 import { useLive } from '../store/live'
 import { localizeApiError } from '../api/utils'
+import { BRIDGE_OPEN } from '../api/bridgeDownload'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import TokenRevealModal from '../components/acc2/TokenRevealModal'
 import { useBackToClose } from '../utils/hooks/useBackToClose'
@@ -21,7 +23,7 @@ import { EMPTY } from '../utils/format'
 
 export default function BridgePage() {
   const { t } = useTranslation()
-  const { accounts, accountLimit, refreshAll } = useLive()
+  const { accounts, accountLimit, refreshAll, loaded } = useLive()
   const atAccountLimit = accountLimit != null && accounts.length >= accountLimit
   // 从未连接过任何账号：还没有 Bridge 在用这个 token，"重置"框架的危险确认
   // 没有意义——对这种用户，第一次拿 token 应该叫"生成"。
@@ -153,6 +155,10 @@ export default function BridgePage() {
       {t('common.delete')}
     </button>
   )
+
+  // 桥接停开时只留给已经在用的人（他们要在这里重置 Token），别人跳回连接页
+  // While bridge is closed only existing bridge users may stay (they reset their token here)
+  if (!BRIDGE_OPEN && loaded && bridgeAccounts.length === 0) return <Navigate to="/bind" replace />
 
   return (
     <div>

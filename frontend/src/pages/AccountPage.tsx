@@ -23,6 +23,7 @@ import Switch from "../components/lq/LqSwitch"
 import Logo from "../components/ui/Logo"
 import { EmailVerifyInline } from "../components/notices/EmailVerifyNotice"
 import { useAuth } from "../store/auth"
+import { useLive } from "../store/live"
 import { usePrefs } from "../store/prefs"
 import { MOTION_CALM, setMotionCalm } from "../lib/motionPref"
 import { APP_LANGS, currentLang, setLanguage, type AppLang } from "../i18n"
@@ -266,6 +267,9 @@ export default function AccountPage() {
 
   // 退出所有设备：后端让所有已签发的 token 失效（含本机），随后本地登出回首页。
   // Log out everywhere: the backend kills every issued token, then we log out locally and go home.
+  // 退出所有设备会连桥接的 Token 一起换掉，只提醒用桥接的人 / signing out everywhere also rotates the bridge token; only bridge users need telling
+  const usesBridge = useLive().accounts.some((a) => a.source !== "gateway")
+
   async function handleLogoutAll() {
     setLogoutAllBusy(true)
     setLogoutAllErr(null)
@@ -935,6 +939,7 @@ export default function AccountPage() {
           <ul>
             <li><b>{t("acc2.all.l1")}</b>{t("acc2.all.l1d")}</li>
             <li><b>{t("acc2.all.l2")}</b>{t("acc2.all.l2d")}</li>
+            {usesBridge && <li><b>{t("acc2.all.l3")}</b>{t("acc2.all.l3d")}</li>}
           </ul>
           {info.hasPassword && <p>{t("acc2.all.pwHint")}<button type="button" className="dsh-ac-a" onClick={(e) => { setLogoutAllErr(null); setDlg({ k: "pw", from: e.currentTarget }) }}>{t("acc2.all.pwBtn")}</button></p>}
           {logoutAllErr && <p className="dsh-is-warn" role="alert">{logoutAllErr}</p>}

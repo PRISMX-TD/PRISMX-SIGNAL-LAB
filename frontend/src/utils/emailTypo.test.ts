@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { suggestEmailFix } from './emailTypo'
 
 const TYPOS: [string, string][] = [
-  ['joeyluv2004@gamil.com', 'joeyluv2004@gmail.com'], // 2026-10-17 后台那个真实案例
+  ['someone01@gamil.com', 'someone01@gmail.com'],
   ['u@gmial.com', 'u@gmail.com'],
   ['u@gmai.com', 'u@gmail.com'],
   ['u@gmaill.com', 'u@gmail.com'],

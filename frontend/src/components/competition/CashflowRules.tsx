@@ -173,6 +173,7 @@ export default function CashflowRules({
 
         <ul className="cf-notes">
           <li>{t('cashflowRules.noteNewPeriod')}</li>
+          <li>{t('cashflowRules.noteOpenAtEnd')}</li>
           <li>{t('cashflowRules.noteSmall')}</li>
           <li>{t('cashflowRules.noteWinRate')}</li>
           <li>{t('cashflowRules.noteSealedBoard')}</li>

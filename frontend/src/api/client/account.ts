@@ -19,6 +19,10 @@ export const authApi = {
       clearRef()
       return res
     }),
+  // 退出登录：让后端作废这个 token。只在后台发，成不成都不影响本机退出。
+  // Sign out: the backend revokes this token. Sent in the background; its outcome never affects the local sign-out.
+  logout: (token: string) =>
+    request<{ ok: boolean }>('/auth/logout', { method: 'POST', authToken: token, idempotent: true, requestTimeoutMs: 10_000 }),
   // 补录手机号（Google 注册的用户首次登录后走这条）/ fill in a missing phone
   setPhone: (phoneCountry: string, phone: string) =>
     request<User>('/auth/phone', {
@@ -252,6 +256,7 @@ export const userApi = {
   // 退出所有设备：后端把会话版本号加一，所有已签发的 token（含本机这个）当场失效；
   // 调用方随后在本地登出。/ Log out everywhere: the backend bumps the session version
   // so every issued token (this one included) dies; the caller then logs out locally.
+  // 桥接程序的 Token 也一起换掉 / the bridge token is rotated too
   logoutAll: () => request<{ ok: boolean }>('/auth/logout-all', { method: 'POST' }),
   // 跨设备同步的界面偏好 / cross-device UI prefs
   getPrefs: () => request<{ data: Record<string, unknown> }>('/auth/prefs'),

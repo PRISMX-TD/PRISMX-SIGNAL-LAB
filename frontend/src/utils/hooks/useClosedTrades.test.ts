@@ -4,7 +4,7 @@ import { mergeClosedLegs } from './useClosedTrades'
 
 const leg = (id: string, closedAt: string, extra: Partial<ClosedTrade> = {}): ClosedTrade => ({
   id,
-  mt5Login: '600306',
+  mt5Login: '654323',
   symbol: 'XAUUSD',
   side: 'BUY',
   closeVolume: 0.01,

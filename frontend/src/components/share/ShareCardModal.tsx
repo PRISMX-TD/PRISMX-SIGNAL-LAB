@@ -14,6 +14,7 @@ import { API_BASE } from '../../api/apiBase'
 import { CARD_STYLES, DEFAULT_STYLE, buildEnvData, type CardInput, type CardStyle, type CardType } from './cardEnv'
 import { BASE_CSS, CARD_H, CARD_W, exportCardPng, renderCardHtml } from './exportCard'
 import { fitHero } from './fitHero'
+import { shareErrorOf, type ShareError } from './shareError'
 
 export interface ShareVariant { key: string; label: string; input: CardInput }
 
@@ -91,7 +92,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
   const [nickname, setNickname] = useState('')
   const [enhanced, setEnhanced] = useState<Record<string, CardInput>>({})
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<ShareError | null>(null)
   const [result, setResult] = useState<{ url: string; blob: Blob } | null>(null)
   // 生成好的图是否替换预览显示（点了保存之后才显示，便于长按保存）/ show the PNG in place of the preview after Save
   const [showImage, setShowImage] = useState(false)
@@ -127,7 +128,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
   // Any change invalidates the PNG, then a fresh one is pre-generated in the background: iOS share/download
   // need a fresh user gesture, and spending a second exporting after the tap expired it (the "nothing happens" bug).
   useEffect(() => {
-    setResult(null); setError(false); setShowImage(false)
+    setResult(null); setError(null); setShowImage(false)
     let live = true
     const id = setTimeout(() => {
       exportCardPng(card.css, card.html)
@@ -145,7 +146,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
   const fileName = `signal-lab-${custom ? custom.fileStem : type.toLowerCase()}-${Date.now()}.png`
   const generate = async () => {
     if (result) return result
-    setBusy(true); setError(false)
+    setBusy(true); setError(null)
     try {
       const blob = await exportCardPng(card.css, card.html)
       const r = { url: URL.createObjectURL(blob), blob }
@@ -153,7 +154,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
       return r
     } catch (e) {
       console.error('share card export failed', e)
-      setError(true)
+      setError('failed')
       return null
     } finally { setBusy(false) }
   }
@@ -179,7 +180,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
   // Chrome Custom Tab), which can download to the phone and open the system share sheet. One upload per image.
   const relayRef = useRef<{ blob: Blob; url: string } | null>(null)
   const openInBrowser = async (r: { blob: Blob }, mode: 'save' | 'share') => {
-    setBusy(true); setError(false)
+    setBusy(true); setError(null)
     try {
       if (relayRef.current?.blob !== r.blob) {
         const { path } = await shareApi.uploadImage(r.blob)
@@ -200,7 +201,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
       } else window.open(url, '_blank')
     } catch (e) {
       console.error('share relay failed', e)
-      setError(true)
+      setError(shareErrorOf(e))
     } finally { setBusy(false) }
   }
   // 新安装包自带原生 SignalImage 插件（APP Pack native/imageShare.ts）：直接存进相册 / 调起系统分享，
@@ -216,7 +217,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
   })
   const nativeDo = async (r: { blob: Blob }, op: 'save' | 'share'): Promise<boolean> => {
     if (!nativeImage) return false
-    setBusy(true); setError(false)
+    setBusy(true); setError(null)
     try {
       const base64 = await toBase64(r.blob)
       await nativeImage[op]({ base64, fileName: fileName.replace(/.png$/, '') })
@@ -303,7 +304,7 @@ export default function ShareCardModal({ type, variants, enhance, custom, onClos
           </label>
         )}
 
-        {error && <p className="mt-3 text-sm text-down" role="alert">{t('share.failed')}</p>}
+        {error && <p className="mt-3 text-sm text-down" role="alert">{t(error === 'verifyEmail' ? 'emailVerify.bannerTitle' : 'share.failed')}</p>}
         {notice && <p className="mt-3 text-center text-sm text-up" role="status">{notice}</p>}
 
         {/* 操作区：两个等高胶囊按钮。能系统分享时「分享」是主按钮（品牌紫实底），「保存」是描边次按钮；

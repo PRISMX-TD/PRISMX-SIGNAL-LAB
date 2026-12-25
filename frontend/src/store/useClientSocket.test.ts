@@ -15,7 +15,7 @@ vi.mock('react', () => ({
   useState: (v: unknown) => [v, () => {}],
 }))
 const reportApiFailure = vi.fn(() => Promise.resolve())
-vi.mock('../api/apiBase', () => ({ reportApiFailure: () => reportApiFailure() }))
+vi.mock('../api/apiBase', () => ({ API_BASE_RESTORED_EVENT: 'restored', reportApiFailure: () => reportApiFailure() }))
 vi.mock('../api/client', () => ({ getToken: () => 'tok', API_BASE: 'https://api.example.com' }))
 
 class FakeDoc extends EventTarget {
@@ -95,6 +95,19 @@ describe('useClientSocket', () => {
     vi.restoreAllMocks()
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('接口换回内置入口：长连接立刻关掉重连，卸载后不再响应', async () => {
+    const { stop } = await start()
+    const first = FakeWS.instances[0]
+    first.open()
+    first.msg({ type: 'AUTH_OK' })
+    window.dispatchEvent(new Event('restored'))
+    expect(first.readyState).toBe(3)
+    expect(FakeWS.instances).toHaveLength(2)
+    stop()
+    window.dispatchEvent(new Event('restored'))
+    expect(FakeWS.instances).toHaveLength(2)
   })
 
   it('onopen 永不触发：10 秒后摘掉连接、reportApiFailure，再按退避重连', async () => {

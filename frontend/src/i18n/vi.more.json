@@ -3597,6 +3597,7 @@
     "noteSealedBoard": "Khi kỳ kết thúc, kết quả được chốt; mọi khoản nạp, rút hay lệnh sau đó không thể thay đổi thứ hạng đã chốt.",
     "noteSealedComp": "Khi cuộc thi kết thúc, kết quả tổng kết là cuối cùng; nạp, rút và lệnh sau đó không còn ảnh hưởng.",
     "flowsTitle": "Nạp và rút",
+    "noteOpenAtEnd": "Lệnh lỗ còn mở khi kỳ kết thúc được tính vào kỳ đó theo mức lỗ thả nổi lúc ấy, nên giữ lệnh không đóng cũng không tránh được việc tính điểm. Kỳ bạn đóng lệnh chỉ tính phần chênh lệch, không trừ hai lần. Lệnh lãi còn mở được tính vào kỳ đóng lệnh.",
     "noteNewPeriod": "Mỗi kỳ bắt đầu tính lại vốn theo số dư lúc đó, nên tiền lãi kỳ trước được tính là vốn từ kỳ này."
   },
   "festival": {

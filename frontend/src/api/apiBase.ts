@@ -46,15 +46,27 @@
 //     下一次读取就是新值（REST、WebSocket 重连、遥测都不用改调用方式）。
 //
 // 管理员追加的入口（2026-11-11）：后台「运营设置 → 备用入口」填的地址，从 GET /api/site/entries
-// 拉（启动 20 秒后、之后每 6 小时，能连上的时候），存 localStorage 的 prismx.apiEntries，排在
-// 内置入口前面（页面自己的入口仍在最前）。现有名字和 IP 都被封时，事先加好的新入口不用发版本
-// 就能接上；但只对拉到过列表的客户端有效，新入口也得先在服务器上搭好。注意网页 / PWA 受
-// vercel.json 的 CSP 限制：新主机还要加进 connect-src 才能连（App 没有 CSP，不受影响）。
+// 拉（启动 20 秒后、之后每 6 小时，能连上的时候），存 localStorage 的 prismx.apiEntries。现有名字和
+// IP 都被封时，事先加好的新入口不用发版本就能接上；但只对拉到过列表的客户端有效，新入口也得先在
+// 服务器上搭好。注意网页 / PWA 受 vercel.json 的 CSP 限制：新主机还要加进 connect-src 才能连
+// （App 的 CSP 放行任意 https，不受影响）。
+//
+// 名单没有签名，盗到管理员账号的人也能填，所以按主机分两种（2026-12-25 安全审计 #19 / #34）：
+//   · 内置域名（含子域）和内置 IP 上的：排在内置入口前面，页面自己的入口仍在最前；
+//   · 其他主机（下面叫「陌生入口」）：排在全部内置入口之后，只有内置的一个都连不上、复查一遍仍不通
+//     才用。用着它时每分钟回头探内置入口，通了就换回；冷启动也从内置入口开始，不直接用上次记住的；
+//     名单只从内置入口拉，陌生入口下发的不认，后台删掉的地址回到内置入口后就会消失。
 //
 // Admin-added entries (2026-11-11): fetched from GET /api/site/entries (20 s after start, then
-// every 6 h while reachable), stored in localStorage prismx.apiEntries and tried ahead of the
-// built-ins (the page's own entry still first). Only clients that fetched the list benefit; the
-// web/PWA additionally needs the new host in vercel.json's CSP connect-src (the App has no CSP).
+// every 6 h while reachable), stored in localStorage prismx.apiEntries. Only clients that fetched
+// the list benefit; the web/PWA additionally needs the new host in vercel.json's CSP connect-src
+// (the App's CSP allows any https).
+// The list is unsigned, so a stolen admin account can fill it in. Hence two kinds (2026-12-25 audit
+// #19 / #34): entries on a built-in domain (or subdomain) or IP go ahead of the built-ins, the page's
+// own entry still first; any other host ("stranger" below) goes after every built-in and is used only
+// when none of them answers, twice in a row. While on a stranger the built-ins are re-probed every
+// minute, a cold start begins from the built-ins rather than the remembered stranger, and the list is
+// only ever taken from a built-in entry.
 //
 // 单独成一个无依赖的小模块：clientErrorReport 在出错路径上也要用，不能拖进整个 client。
 //
@@ -163,6 +175,10 @@ export const BACKUP_GRACE_MS = 800
 export const CURRENT_HEAD_START_MS = 500
 const RECHECK_FIRST_MS = 15_000
 const RECHECK_EVERY_MS = 5 * 60_000
+// 用着陌生入口时回头探内置入口的间隔 / how often the built-ins are re-probed while on a stranger
+const RECHECK_STRANGER_MS = 60_000
+// 从陌生入口换回内置入口时发这个事件，长连接据此立刻重连 / fired on leaving a stranger; the WebSocket reconnects
+export const API_BASE_RESTORED_EVENT = 'prismx:api-base-restored'
 
 function pageHost(): string {
   return typeof location === 'undefined' ? '' : location.hostname
@@ -245,16 +261,35 @@ function candidateOrder(): string[] {
   return [...hk, ...direct, ...ips]
 }
 
-// 合并顺序：页面不是从主域名打开时，页面自己那个入口仍排第一（同源最稳）；然后是管理员追加的
-// 入口（管理员排的顺序，新 IP 可以排在被封的旧入口前面）；最后接上全部内置入口——列表写坏了
-// 或被清空，也丢不了内置的。
+function hostOf(base: string): string {
+  try {
+    return new URL(base).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+// 不在内置域名（含子域）、内置 IP 上的入口。App 专用入口也算内置：它随签过名的包下发。
+// An entry outside the built-in domains (subdomains included) and IPs. App-only entries count as
+// built-in: they ship inside the signed bundle.
+function isStranger(base: string): boolean {
+  if (!configured) return false
+  const host = hostOf(base)
+  if (host === HK_IP || host === SG_IP || candidateOrder().some((b) => hostOf(b) === host)) return false
+  return ![MAIN_DOMAIN, ...HK_DOMAINS].some((d) => host === d || host.endsWith(`.${d}`))
+}
+
+// 合并顺序：页面不是从主域名打开时，页面自己那个入口仍排第一（同源最稳）；然后是管理员追加的、
+// 在内置域名上的入口（按管理员排的顺序）；接上全部内置入口——列表写坏了或被清空，也丢不了内置的；
+// 陌生入口垫底。
 // Merge order: when the page isn't on the main domain its own entry stays first (same origin is
-// the safest); then the admin-added entries in admin order (a new IP can go ahead of a blocked
-// one); then every built-in entry, so a bad or empty list never loses them.
+// the safest); then admin-added entries on built-in domains, in admin order; then every built-in
+// entry, so a bad or empty list never loses them; strangers last.
 function mergeCandidates(extra: readonly string[]): string[] {
   const builtin = candidateOrder()
   const own = builtin[0] !== configured ? [builtin[0]] : []
-  return [...new Set([...own, ...extra, ...builtin])]
+  const known = extra.filter((b) => !isStranger(b))
+  return [...new Set([...own, ...known, ...builtin, ...extra])]
 }
 
 // 按优先级排好的全部入口；开发期（configured 为空）只有空串，不切换。`let`：拉到新列表后
@@ -265,7 +300,7 @@ export let API_CANDIDATES: readonly string[] = !configured ? [''] : mergeCandida
 
 function initialBase(): string {
   const stored = readStored()
-  if (stored && API_CANDIDATES.includes(stored)) return stored
+  if (stored && API_CANDIDATES.includes(stored) && !isStranger(stored)) return stored
   return API_CANDIDATES[0]
 }
 
@@ -368,9 +403,39 @@ function raceByPriority(bases: readonly string[], first?: string): { best: Promi
 
 function switchTo(base: string) {
   if (base !== API_BASE && import.meta.env.DEV) console.info('[api] switching to', base)
+  const restored = isStranger(API_BASE) && !isStranger(base)
   API_BASE = base
   writeStored(base)
   scheduleRecheck(RECHECK_EVERY_MS)
+  if (!restored) return
+  // 回到内置入口：马上拉一次名单（后台可能已经删掉那个地址），长连接也换回来
+  // Back on a built-in: refetch the list (that address may be gone) and move the WebSocket back too
+  void refreshEntries()
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event(API_BASE_RESTORED_EVENT))
+  }
+}
+
+// 选入口：先问内置的，全都不通才问陌生的。陌生的应答了还要把内置的再问一遍——刚从断网恢复时，
+// 内置的那轮探测正好全失败、陌生的却探通了，不能就这么换过去。
+// Pick an entry: the built-ins first, strangers only if none of them answers. A stranger that answers
+// still waits for a second round of the built-ins: a network coming back mid-probe would otherwise
+// fail every built-in and hand the session to the stranger.
+function pickBase(mode: 'failed' | 'slow' | undefined, from: string): Promise<string> {
+  const run = (bases: readonly string[], first?: string) => {
+    const race = raceByPriority(bases, first)
+    hurryProbe = race.hurry
+    if (mode) race.hurry()
+    return race.best
+  }
+  const known = API_CANDIDATES.filter((b) => !isStranger(b))
+  const strangers = API_CANDIDATES.filter(isStranger)
+  const best = run(known, mode === 'slow' ? from : undefined)
+  if (!strangers.length) return best
+  return best.catch(async () => {
+    const stranger = await run(strangers)
+    return run(known).catch(() => stranger)
+  })
 }
 
 // 不在首选入口上时，定时回头探排在前面的入口，通了就换回去；已在首选上就什么都不排。
@@ -380,13 +445,13 @@ function scheduleRecheck(delay: number) {
   if (recheckTimer !== undefined) clearTimeout(recheckTimer)
   recheckTimer = undefined
   if (API_CANDIDATES.length < 2 || API_BASE === API_CANDIDATES[0]) return
-  recheckTimer = setTimeout(recheck, delay)
+  recheckTimer = setTimeout(recheck, isStranger(API_BASE) ? Math.min(delay, RECHECK_STRANGER_MS) : delay)
 }
 
 async function recheck() {
   recheckTimer = undefined
   const idx = API_CANDIDATES.indexOf(API_BASE)
-  const better = API_CANDIDATES.slice(0, idx < 0 ? API_CANDIDATES.length : idx)
+  const better = API_CANDIDATES.slice(0, idx < 0 ? API_CANDIDATES.length : idx).filter((b) => !isStranger(b))
   // 正在为一次失败探测：它结束时会自己决定入口，这里下一轮再来。
   // A failure probe is running and will pick the base itself; try again next round.
   if (probing || better.length === 0) return scheduleRecheck(RECHECK_EVERY_MS)
@@ -404,8 +469,10 @@ scheduleRecheck(RECHECK_FIRST_MS)
 // Fetch the admin entry list from the current base; if it changed, persist and re-rank the
 // candidates. Any failure (offline, an old backend without the endpoint, a malformed body) is
 // silent and retried next round.
+// 正用着陌生入口就不拉：名单只认内置入口下发的。
+// Skipped while on a stranger: the list is only taken from a built-in entry.
 export async function refreshEntries(): Promise<void> {
-  if (!configured) return
+  if (!configured || isStranger(API_BASE)) return
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
   try {
@@ -418,6 +485,8 @@ export async function refreshEntries(): Promise<void> {
     if (JSON.stringify(entries) === JSON.stringify(readEntries())) return
     writeEntries(entries)
     API_CANDIDATES = mergeCandidates(entries)
+    // 拉的这会儿恰好换到了一个刚被删掉的陌生入口 / meanwhile we moved to a stranger that was just removed
+    if (isStranger(API_BASE) && !API_CANDIDATES.includes(API_BASE)) switchTo(API_CANDIDATES[0])
     scheduleRecheck(RECHECK_EVERY_MS)
   } catch {
     // 下一轮再拉。/ Retry next round.
@@ -461,10 +530,7 @@ export function reportApiFailure(mode?: 'failed' | 'slow'): Promise<void> {
   } else lastProbeAt = now
   const from = API_BASE
   const alive = aliveCount
-  const race = raceByPriority(API_CANDIDATES, mode === 'slow' ? from : undefined)
-  hurryProbe = race.hurry
-  if (mode) race.hurry()
-  probing = race.best
+  probing = pickBase(mode, from)
     .then((best) => {
       // 慢线路保护：探测期间当前入口应答过，就不往后面的入口换。
       // Slow-line guard: never move to a later entry if the current one answered while probing.
@@ -481,4 +547,12 @@ export function reportApiFailure(mode?: 'failed' | 'slow'): Promise<void> {
       hurryProbe = null
     })
   return probing
+}
+
+// 上次用的是陌生入口：说明内置的多半还不通。从内置入口起步，但马上探一轮，不等第一个请求失败。
+// Last run ended on a stranger, so the built-ins are probably still unreachable: start from them, but
+// probe right away instead of waiting for the first request to fail.
+if (typeof window !== 'undefined' && configured) {
+  const last = readStored()
+  if (last && isStranger(last) && API_CANDIDATES.includes(last)) void reportApiFailure()
 }

@@ -1,11 +1,12 @@
 // 认证状态 / Auth context
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '../api/types'
 import { authApi, clearToken, getToken, pushApi, setAccountDisabledHandler, setToken, setUnauthorizedHandler, userApi } from '../api/client'
 import { readJson, writeJson } from '../utils/safeStorage'
 import { getSWReg, pushSupported } from '../utils/push/push'
 import { persistLanguageIfUnset } from '../i18n'
 import { meFields } from './meFields'
+import { watchSession } from './sessionWatch'
 
 interface AuthContextValue {
   user: User | null
@@ -150,6 +151,17 @@ async function detachPushSubscription(token: string | null, local: boolean): Pro
   }
 }
 
+// 退出后在后台通知后端作废 token。删推送订阅也要用这个 token，所以排在它后面，但最多等 2 秒。
+// After a sign-out, tell the backend in the background to revoke the token. Removing the push subscription needs
+// the same token, so this goes after it, waiting 2 s at most.
+const REVOKE_WAIT_MS = 2_000
+async function endSession(token: string | null): Promise<void> {
+  const detached = detachPushSubscription(token, true)
+  if (!token) return
+  await Promise.race([detached, new Promise((r) => window.setTimeout(r, REVOKE_WAIT_MS))])
+  await authApi.logout(token).catch(() => {})
+}
+
 // 缓存用户的读写收口在这两个帮手上，全文件不再出现裸 JSON.parse / setItem。
 // 读走 readJson：解析失败会把那份脏缓存删掉并返回 null，于是按"未登录"处理。
 // 这一点是关键——AuthProvider 位于 ErrorBoundary **外层**（App.tsx 的
@@ -184,6 +196,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // than in the effect below removes that frame entirely.
   const [user, setUser] = useState<User | null>(() => (getToken() ? readCachedUser() : null))
   const [disabledNotice, setDisabledNotice] = useState<string | null>(null)
+  const shownId = useRef(user?.id)
+  shownId.current = user?.id
+  const hadToken = useRef(!!getToken())
+
+  useEffect(
+    () =>
+      watchSession({
+        token: getToken,
+        storedId: () => readCachedUser()?.id,
+        shownId: () => shownId.current,
+        hadToken: () => hadToken.current,
+        onSignedOut: () => {
+          clearUserScopedStorage()
+          setUser(null)
+          setDisabledNotice(null)
+        },
+        onSwitched: () => window.location.reload(),
+      }),
+    [],
+  )
 
   useEffect(() => {
     // token 缺失则清空用户 / clear user if token missing
@@ -238,6 +270,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const prev = getToken()
     if (prev && prev !== token) void detachPushSubscription(prev, false)
     setToken(token)
+    hadToken.current = !!getToken()
     writeCachedUser(u)
     setUser(u)
   }, [])
@@ -293,9 +326,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [persist])
 
   const logout = useCallback(() => {
-    // 先取 token 再清：后端删订阅要用登出前的这个 token（异步进行，不等它）。
-    // Grab the token before clearing it: the backend unsubscribe needs it (async, not awaited).
-    void detachPushSubscription(getToken(), true)
+    // 先取 token 再清：后端删订阅、作废 token 都要用登出前的这个 token（异步进行，不等它）。
+    // Grab the token before clearing it: the backend unsubscribe and revocation need it (async, not awaited).
+    void endSession(getToken())
     clearToken()
     clearUserScopedStorage()
     setUser(null)

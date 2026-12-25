@@ -53,6 +53,16 @@ describe('showFallbackNotification', () => {
     expect(showNotification).toHaveBeenCalledTimes(1)
   })
 
+  it('only keeps links to our own site', async () => {
+    const { mod, doc, showNotification } = await load()
+    vi.stubGlobal('self', { location: { origin: 'https://www.example.test' } })
+    doc.hidden = true
+    for (const [url, want] of [['/orders', '/orders'], ['/\\evil.test', '/app'], ['//evil.test', '/app'], ['/\t/evil.test', '/app']]) {
+      await mod.showFallbackNotification({ title: '信号', url })
+      expect(showNotification).toHaveBeenLastCalledWith('信号', expect.objectContaining({ data: expect.objectContaining({ url: want }) }))
+    }
+  })
+
   it('does not double up when this device has a real push subscription', async () => {
     const { mod, doc, showNotification } = await load({ subscribed: true })
     doc.hidden = true

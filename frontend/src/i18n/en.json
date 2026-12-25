@@ -1966,6 +1966,8 @@
       "l1d": "Including this one",
       "l2": "MT5 accounts and Smart risk keep running",
       "l2d": "Positions, stop loss and take profit are untouched",
+      "l3": "Bridge app users need a new token",
+      "l3d": "After signing in, open Bridge setup from Connect account, reset the token and paste it into the app. Until then those accounts can't trade and Smart risk can't manage them",
       "pwHint": "Think someone knows your password? Signing out isn't enough; they can sign in again.",
       "pwBtn": "Change password"
     },

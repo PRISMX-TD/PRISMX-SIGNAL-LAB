@@ -519,6 +519,15 @@ export default function BindPage() {
         </details>
       )}
 
+      {/* 桥接停开后，已经在用桥接的人仍要有地方重置 Token、管理账户
+          With bridge closed, existing bridge users still need a way to reset their token */}
+      {!BRIDGE_OPEN && accounts.some((a) => a.source !== 'gateway') && (
+        <section className="dsh-tile dsh-bd-br dsh-bd-brl">
+          <b>{t('bind.bridgeTitle')}</b>
+          <Link to="/bind/bridge" className="dsh-tbtn dsh-bd-line">{t('bind.bridgeEntry.openCta')}</Link>
+        </section>
+      )}
+
       {/* 解绑之前先说清楚会怎样 / say what unbinding does before doing it */}
       <Dlg open={!!unb} from={unb?.from} onClose={() => setUnb(null)} busy={unbBusy} label={unb ? t('acc2.bd.unAria', { login: unb.a.login }) : ''}>
         {unb && (

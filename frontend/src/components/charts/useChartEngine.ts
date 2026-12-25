@@ -60,6 +60,7 @@ import { IndFillPrimitive, type FillBetween, type FillBand } from './ind/fillPri
 import { EMPTY_SCENE, IndShapePrimitive, type ShapeScene } from './ind/shapePrimitive'
 import { otherBars, subscribeOtherBars } from './ind/otherBars'
 import { RecomputeGate } from './ind/recomputeGate'
+import { createProRemote } from './ind/proRemote'
 import { PVP_COLORS, type PvpColorKey, type PvpScene } from './ind/pvpView'
 import { intrabarBars, subscribeIntrabar } from './draw/intrabar'
 import type { IndDef, IndExtras, IndInstance, IndPane, IntrabarOpt, PlotKind } from './ind/types'
@@ -247,6 +248,8 @@ export function useChartEngine(
 
   const instRef = useRef<Map<string, InstHandle>>(new Map())
   const [gate] = useState(() => new RecomputeGate())
+  // PRO 指标的结果到了：K 线没变也要重算一次 / PRO results landed: recompute even though no candle changed
+  const [pro] = useState(() => createProRemote(() => { gate.reset(); recomputeRef.current?.() }))
   // 已经按「没有 K 线」清空过的那批序列 / the set of series already emptied for "no candles"
   const clearedRef = useRef<Map<string, InstHandle> | null>(null)
   const resultsRef = useRef<Map<string, InstResult>>(new Map())
@@ -562,7 +565,8 @@ export function useChartEngine(
     // 小周期 K 线（周期成交量分布用）：与画线的成交量分布共用一份缓存 / lower-timeframe bars (periodic volume profile), shared with the drawing tools' cache
     const intrabar = (code: string, t0: number, key: string, opt?: IntrabarOpt) => { external = true; return intrabarBars(iv.symbol, iv.interval, t0, Infinity, key, code, opt)?.bars ?? null }
     const other = (s: string, i: string) => { external = true; return otherBars(s, i) }
-    const results = computeAll({ list, bars, interval: iv.interval, digits: iv.digits, priceBased: onBricks, symbol: iv.symbol, other, intrabar })
+    pro.begin(`${iv.symbol}|${iv.interval}|${onBricks}`)
+    const results = computeAll({ list, bars, interval: iv.interval, digits: iv.digits, priceBased: onBricks, symbol: iv.symbol, other, intrabar, pro: pro.get })
     gate.done(bars, inputs, external)
     resultsRef.current = results
     const n = bars.length
@@ -677,12 +681,13 @@ export function useChartEngine(
     latestLegendRef.current = next
     if (!hoveringRef.current) legendStore.set(next)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- refs only
-  }, [legendStore, gate])
+  }, [legendStore, gate, pro])
   recomputeRef.current = recomputeIndicators
 
   // 别的品种 / 日线到了就重算 / recompute when another symbol's or the daily bars arrive
   useEffect(() => subscribeOtherBars(() => recomputeRef.current?.()), [])
   useEffect(() => subscribeIntrabar(() => recomputeRef.current?.()), [])
+  useEffect(() => () => pro.reset(), [pro])
 
   // 窗格高度：主图与各副图按权重分；折叠的固定 28px；最大化时其余全部折叠。
   // Pane heights: main and sub-panes split by weight; collapsed ones are 28px; a maximised pane

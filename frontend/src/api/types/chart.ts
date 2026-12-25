@@ -144,3 +144,20 @@ export interface ChartDrawingsUpdate {
   symbol: string
   updatedAt: string | null
 }
+
+// ── PRO 图表指标（POST /chart/pro-indicators，后端 routers/chart_pro.py）/ PRO chart indicators ──
+export type ProIndItem =
+  | { type: 'macandle'; period: number; delay: number }
+  // seed = 接着上次的结果算 / continue from earlier results
+  | { type: 'shenlong'; period: number; seed?: [number, number] }
+  | { type: 'kpsq' }
+export interface ProIndicatorsIn { o: number[]; h: number[]; l: number[]; c: number[]; items: ProIndItem[] }
+// sig = [K 线下标, 信号]；zones = [起点, 上沿, 下沿, 1 压力 / -1 支撑]；shenlong 各列从第 start 根开始
+// sig = [bar index, signal]; zones = [start, top, bottom, 1 resistance / -1 support]; shenlong columns start at `start`
+export type ProIndResult =
+  | { type: 'macandle'; sig: [number, number][] }
+  | { type: 'kpsq'; zones: [number, number, number, number][] }
+  | {
+    type: 'shenlong'; start: number; lo: number[]; hi: number[]; sellLine: number[]; buyLine: number[]
+    beltHi: number[]; beltLo: number[]; kind: (number | null)[]; sig: [number, number][]
+  }

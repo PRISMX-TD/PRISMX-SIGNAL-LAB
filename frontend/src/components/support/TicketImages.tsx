@@ -21,6 +21,7 @@ import { LIGHTBOX_ZOOM, DOUBLE_TAP_MS, TAP_SLOP, clampPan, isDoubleTap, panLimit
 import { releaseVelocity, rubberBand, shouldDismissSheet, type DragSample } from '../../utils/hooks/useSheetDrag'
 import { useDialogA11y } from '../../utils/hooks/useDialogA11y'
 import { shrinkImage } from '../admin/shrinkImage'
+import { stripPhotoInfo } from './stripPhotoInfo'
 
 // 与后端 schemas._TicketMessage 的 images max_length 一致 / matches the backend's per-message cap
 export const MAX_TICKET_IMAGES = 6
@@ -50,7 +51,7 @@ export interface TicketImagesState {
 // gallery) is transcoded to JPEG when the browser can decode it, otherwise sent as is so the
 // backend answers with a clear "unsupported format".
 async function prepare(file: File): Promise<File> {
-  if (/^image\/(png|jpeg|webp)$/.test(file.type)) return shrinkImage(file, TICKET_MAX_EDGE)
+  if (/^image\/(png|jpeg|webp)$/.test(file.type)) return stripPhotoInfo(await shrinkImage(file, TICKET_MAX_EDGE))
   if (file.type === 'image/gif') return file
   try {
     const bitmap = await createImageBitmap(file)

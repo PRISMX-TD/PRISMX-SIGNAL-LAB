@@ -30,10 +30,12 @@ import { isAppHidden } from "../appVisibility"
 // Kept byte-identical to the same function in public/sw.js — that file ships as
 // plain JS and cannot import from here, so the rule exists twice on purpose.
 function safeNotificationUrl(raw: unknown): string {
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (typeof raw !== "string" || !raw.startsWith("/")) return "/app"
+  try {
+    return new URL(raw, self.location.origin).origin === self.location.origin ? raw : "/app"
+  } catch (e) {
     return "/app"
   }
-  return raw
 }
 
 export interface FallbackNotification {

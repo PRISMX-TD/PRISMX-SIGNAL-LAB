@@ -117,6 +117,24 @@ const SHELL = [OFFLINE_URL, "/icons/icon-192.png"]
 //   · A backup page must come with its CSP (readable via Access-Control-Expose-Headers in vercel.json), else unused.
 //   · Public domains only; do not add newly bought ones (see the header of apiBase.ts). The page tells us the IP
 //     entries by message (BACKUP_ORIGINS). fetch() here obeys sw.js's own CSP: new hosts need connect-src too.
+//
+// 2026-12-25 改（安全审计 #54）：备用来源给的页面和文件，先按构建时生成的指纹清单 /site-files.json 核对，
+// 对不上的不用；否则谁拿到一个备用域名，谁就能替换主站页面、拿走登录状态。
+//   · 清单平时从主域名拿，跟着壳一起刷新，留最近两版。内容在本机这份里的直接用。
+//   · 本机清单里没有（主域名不通又刚发了新版）：同时问所有备用来源要清单，两家给的一模一样才信。
+//   · 其他来源全都没应答时只能信唯一应答的那家（不然只剩一个 IP 通的地区发版后就打不开新页面）。
+//     这是剩下的风险；这种清单只放内存，不存。
+//   · 页面的 CSP 用清单里的，其余响应头只留下面 KEEP_HEADERS 这几个。
+// Changed 2026-12-25 (security audit #54): whatever a backup gives us is checked against /site-files.json, the
+// fingerprint list written at build time; otherwise whoever gets hold of one backup domain could replace the main
+// site's pages and take the login.
+//   · The list normally comes from the main domain, refreshed with the shell, last two versions kept. Content found
+//     in this local copy is used straight away.
+//   · Not in it (main down right after a release): every backup is asked for its list, and it counts only if two of
+//     them give the very same one.
+//   · If every other backup is silent, the only one that answers has to do (regions where a single IP gets through
+//     would lose new releases otherwise). That is the remaining risk; such a list stays in memory, never stored.
+//   · A page gets its CSP from the list; of the other headers only KEEP_HEADERS survive.
 const ASSET_CACHE = "prismx-assets-v1"
 const ASSET_MAX = 400
 const NAV_TIMEOUT_MS = 5000
@@ -138,6 +156,13 @@ const NAV_FAILED_GRACE_MS = 2000
 const RELOAD_FAILED_GRACE_MS = 8000
 // 主域名刚失败过：这段时间里文件先问备用域名 / main just failed: files ask the backups first for this long
 const MAIN_DOWN_MS = 2 * 60 * 1000
+const FILES_URL = "/site-files.json"
+const FILES_KEY = "/__site-files"
+// 问备用来源要清单最多等多久 / 没核对上时隔多久可以再问一次
+// How long the backups get to send their lists / how soon they may be asked again after a mismatch
+const FILES_WAIT_MS = 3000
+const FILES_RETRY_MS = 10 * 1000
+const KEEP_HEADERS = ["content-type", "cache-control", "referrer-policy", "permissions-policy", "x-content-type-options", "x-frame-options"]
 const STATIC_PATH = /^\/(?:fonts|icons|persona-art)\/|^\/logo[\w-]*\.png$/
 let _mainDownUntil = 0
 let _goodBackup = ""
@@ -206,21 +231,133 @@ function inTurn(tries, gapMs, outer) {
   })
 }
 
-// 从备用域名拿一份，accept 不认的（被劫持的页面、防抓取的空白页）换下一家。
-// Fetch from the backups; whatever accept refuses (hijacked or anti-crawler pages) moves on to the next.
+function parseFiles(text) {
+  const v = JSON.parse(text)
+  if (!v || typeof v.csp !== "string" || !Array.isArray(v.html) || !v.files || typeof v.files !== "object") {
+    throw new TypeError("bad file list")
+  }
+  return v
+}
+
+let _known
+// 本机存的清单，新的在前，最多两版 / the stored lists, newest first, two at most
+function knownFiles() {
+  if (!_known) {
+    _known = caches
+      .match(FILES_KEY, { cacheName: CACHE })
+      .then((r) => (r ? r.json() : []))
+      .catch(() => [])
+  }
+  return _known
+}
+
+function rememberFiles(list) {
+  return knownFiles()
+    .then((old) => {
+      if (old.length && JSON.stringify(old[0]) === JSON.stringify(list)) return
+      const next = [list].concat(old.slice(0, 1))
+      _known = Promise.resolve(next)
+      return caches.open(CACHE).then((c) => c.put(FILES_KEY, new Response(JSON.stringify(next))))
+    })
+    .catch(() => {})
+}
+
+// 从主域名刷新清单 / refresh the list from the main domain
+function refreshFiles() {
+  if (Date.now() < _mainDownUntil) return Promise.resolve()
+  return fetch(FILES_URL, { cache: "no-cache" })
+    .then((res) => (res.ok && !res.redirected ? res.text() : ""))
+    .then((text) => rememberFiles(parseFiles(text)))
+    .catch(() => {})
+}
+
+let _agreed
+let _agreedAt = 0
+let _agreedOk = false
+// 备用来源公认的清单；maxAge 内问过就用上次的结果 / the list the backups agree on; reused within maxAge
+function agreedFiles(maxAge) {
+  if (_agreed && Date.now() - _agreedAt < (_agreedOk ? maxAge : FILES_RETRY_MS)) return _agreed
+  _agreedAt = Date.now()
+  _agreedOk = true
+  _agreed = backupOrigins().then((origins) => new Promise((resolve, reject) => {
+    const seen = new Map()
+    const controller = new AbortController()
+    let left = origins.length
+    let timer
+    const finish = () => {
+      clearTimeout(timer)
+      controller.abort()
+      if (seen.size === 1) resolve(seen.values().next().value)
+      else reject(new TypeError("no agreed file list"))
+    }
+    timer = setTimeout(finish, FILES_WAIT_MS)
+    if (!left) return finish()
+    origins.forEach((origin) => {
+      fetch(origin + FILES_URL, { mode: "cors", credentials: "omit", cache: "no-cache", signal: controller.signal })
+        .then((res) => {
+          if (!res.ok || res.redirected) throw new TypeError("no file list")
+          return res.text()
+        })
+        .then((text) => {
+          const list = parseFiles(text)
+          if (!seen.has(text)) return void seen.set(text, list)
+          clearTimeout(timer)
+          controller.abort()
+          rememberFiles(list)
+          resolve(list)
+        })
+        .catch(() => {})
+        .then(() => { if (!--left) finish() })
+    })
+  }))
+  _agreed.catch(() => { _agreedOk = false })
+  return _agreed
+}
+
+// 与 scripts/site-files.mjs 的算法一致：SHA-256 前 128 位的 base64 / same as scripts/site-files.mjs
+function fingerprint(buf) {
+  return self.crypto.subtle
+    .digest("SHA-256", buf)
+    .then((d) => btoa(String.fromCharCode.apply(null, new Uint8Array(d, 0, 16))).slice(0, 22))
+}
+
+// 内容在哪份清单里，都没有就 reject。页面不分路径，是本站的任何一页都行。
+// The list the content is in; rejects if none. Pages are matched by content alone: any page of ours will do.
+function listed(path, buf, isPage) {
+  return fingerprint(buf).then((hash) => {
+    const find = (lists) => lists.find((l) => (isPage ? l.html.includes(hash) : l.files[path] === hash))
+    const need = (l) => {
+      if (l) return l
+      throw new TypeError("not our file")
+    }
+    return knownFiles().then(
+      (known) =>
+        find(known) ||
+        agreedFiles(MAIN_DOWN_MS)
+          .then((l) => find([l]) || agreedFiles(FILES_RETRY_MS).then((l2) => find([l2])))
+          .then(need)
+    )
+  })
+}
+
+// 从备用域名拿一份，accept 不认的（被劫持的页面、防抓取的空白页）、和清单对不上的换下一家。
+// Fetch from the backups; what accept refuses (hijacked or anti-crawler pages) or the list doesn't know moves on.
 function fromBackup(path, accept, cache, outer) {
   return backupOrigins().then((origins) =>
     inTurn(
       origins.map((origin) => (signal) =>
         fetch(origin + path, { mode: "cors", credentials: "omit", cache, signal }).then((res) => {
           if (!accept(res)) throw new TypeError("backup refused " + res.status)
-          return res.blob().then((body) => {
-            const headers = new Headers(res.headers)
-            headers.delete("content-encoding")
-            headers.delete("content-length")
-            _goodBackup = origin
-            return new Response(body, { status: 200, headers })
-          })
+          const isPage = accept === isBackupPage
+          return res.arrayBuffer().then((body) =>
+            listed(path, body, isPage).then((list) => {
+              const headers = new Headers()
+              KEEP_HEADERS.forEach((h) => { if (res.headers.has(h)) headers.set(h, res.headers.get(h)) })
+              if (isPage) headers.set("content-security-policy", list.csp)
+              _goodBackup = origin
+              return new Response(body, { status: 200, headers })
+            })
+          )
         })
       ),
       BACKUP_GAP_MS,
@@ -334,6 +471,10 @@ function cacheShellAssets(html) {
 // 拉一份最新的 SPA 壳进缓存。失败不影响任何流程（离线时最多少一个兜底）。
 // Fetch a fresh SPA shell into the cache. Failure changes nothing else.
 function cacheAppShell() {
+  return Promise.all([refreshShell(), refreshFiles()])
+}
+
+function refreshShell() {
   const main = () => fetch(APP_SHELL_URL, { cache: "no-cache" })
   const backup = () => pageFromBackup(APP_SHELL_URL)
   return inTurn(Date.now() < _mainDownUntil ? [backup, main] : [main, backup], ASSET_BACKUP_MS)
@@ -649,20 +790,25 @@ self.addEventListener("pushsubscriptionchange", (event) => {
 // 钓鱼登录页，而且它是"从通知点进来的"，比一条陌生链接更容易取信）。正常业务永远
 // 只跳站内页面，所以限制成相对路径不损失任何功能。
 //
-// 同时要挡住协议相对写法 `//evil.example`：它以 "/" 开头却是跨站绝对地址。
+// 以 "/" 开头不等于站内：`//evil.example`、`/\evil.example`、中间夹制表符的写法都会被解析成外站，
+// 所以按 URL 标准解析后比来源，不数字符。跳转也只用解析后的完整地址。
 //
 // Only same-origin relative paths from the push payload are honoured. data.url
 // arrives in the push message, whose trustworthiness rests on the backend and the
 // VAPID key; if either is compromised, a pushed notification becomes a one-click
 // trip to any external site — typically a lookalike login page, made more
 // convincing by arriving through a notification. Real notifications only ever
-// link to in-app pages, so this costs nothing. The `//evil.example` form is
-// rejected too: it starts with "/" yet is a cross-origin absolute URL.
+// link to in-app pages, so this costs nothing. A leading "/" proves nothing:
+// `//evil.example`, `/\evil.example` and variants with a tab inside all resolve to
+// another site, so the URL is parsed and its origin compared, and only the parsed
+// absolute address is ever opened.
 function safeNotificationUrl(raw) {
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (typeof raw !== "string" || !raw.startsWith("/")) return "/app"
+  try {
+    return new URL(raw, self.location.origin).origin === self.location.origin ? raw : "/app"
+  } catch (e) {
     return "/app"
   }
-  return raw
 }
 
 self.addEventListener("notificationclick", (event) => {
@@ -700,12 +846,12 @@ self.addEventListener("notificationclick", (event) => {
             if ("navigate" in client && client.url !== target) {
               return Promise.resolve(focused)
                 .then(() => client.navigate(target))
-                .catch(() => self.clients.openWindow(url))
+                .catch(() => self.clients.openWindow(target))
             }
             return focused
           }
         }
-        return self.clients.openWindow(url)
+        return self.clients.openWindow(target)
       })
   )
 })

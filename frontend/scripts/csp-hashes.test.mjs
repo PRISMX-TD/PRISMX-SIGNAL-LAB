@@ -27,8 +27,11 @@ describe('CSP script-src', () => {
     expect(hashes).toEqual(expectedHashes())
     // 外部脚本主机仍在 / external script hosts still allowed
     expect(tokens).toContain("'self'")
-    expect(tokens).toContain('https://connect.facebook.net')
-    expect(tokens).toContain('https://accounts.google.com')
+    expect(tokens).toContain('https://connect.facebook.net/en_US/fbevents.js')
+    expect(tokens).toContain('https://connect.facebook.net/signals/')
+    expect(tokens).toContain('https://accounts.google.com/gsi/client')
+    // 不放行整个域名 / never a whole third-party host
+    expect(tokens.filter((x) => /^https:\/\/[^/]+$/.test(x))).toEqual([])
   })
 
   it('index.html 的执行型内联脚本都被统计到 / every executing inline script in index.html is counted', () => {

@@ -56,6 +56,44 @@ describe('request(): network layer', () => {
     vi.unstubAllEnvs()
   })
 
+  it('退出登录：带旧 token 发出，后端报错或回 401 都不影响此刻的登录状态', async () => {
+    const { api } = await load()
+    Object.assign(window, { localStorage })
+    api.setToken('new-session')
+    const onUnauthorized = vi.fn()
+    api.setUnauthorizedHandler(onUnauthorized)
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => json({ detail: 'x' }, 401))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(api.authApi.logout('old-session')).rejects.toThrow()
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe(`${MAIN}/api/auth/logout`)
+    expect(init?.method).toBe('POST')
+    expect(init?.body).toBeUndefined()
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer old-session')
+    expect(api.getToken()).toBe('new-session')
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('后端限流（429）：把说明原样给出来，不清登录状态、不重发', async () => {
+    const { api } = await load()
+    Object.assign(window, { localStorage })
+    api.setToken('t')
+    const detail = '操作过于频繁，请稍后再试 / Too many requests, try again shortly'
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => json({ detail }, 429))
+    vi.stubGlobal('fetch', fetchMock)
+    for (const call of [
+      () => api.orderApi.closeAll({ clientOrderId: 'co_9' }),
+      () => api.orderApi.marketStatus('XAUUSD'),
+      () => api.adminApi.getTicket('t1'),
+      () => api.paymentApi.create('PRO', 'usdttrc20'),
+    ]) {
+      fetchMock.mockClear()
+      await expect(call()).rejects.toMatchObject({ status: 429, message: detail })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    }
+    expect(api.getToken()).toBe('t')
+  })
+
   it('GET 响应头 3 秒没到：探测到备用入口后 abort 挂着的请求并用新入口重发', async () => {
     const { api, base } = await load()
     const calls: string[] = []
@@ -724,7 +762,7 @@ describe('competitionApi.list: shared within a few seconds', () => {
       return json(isList(url) ? LIST : { ok: true })
     }))
     await api.competitionApi.list()
-    await api.competitionApi.register('c1', '100959')
+    await api.competitionApi.register('c1', '123452')
     await api.competitionApi.list()
     expect(calls.filter(isList)).toHaveLength(2)
   })

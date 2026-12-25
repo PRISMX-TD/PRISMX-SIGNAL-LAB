@@ -2,7 +2,7 @@
 // Client WebSocket hook: receive signal/order/EA-status pushes.
 import { useEffect, useRef, useState } from 'react'
 import { getToken, API_BASE } from '../api/client'
-import { reportApiFailure } from '../api/apiBase'
+import { API_BASE_RESTORED_EVENT, reportApiFailure } from '../api/apiBase'
 import type { WSMessage } from '../api/types'
 import { netQuality, pingPayload } from './netQuality'
 import { reconnectDelay } from './reconnectBackoff'
@@ -561,6 +561,12 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void, identity?: 
       if (!superseded) reconnectNow()
     }
     window.addEventListener('online', handleOnline)
+    // 接口从后台加的陌生入口换回了内置入口：长连接也马上换回来，别留在那边。
+    // The API moved back from an admin-added stranger entry to a built-in one: don't leave the socket there.
+    const handleRestored = () => {
+      if (ws && !superseded) dropDeadConnection()
+    }
+    window.addEventListener(API_BASE_RESTORED_EVENT, handleRestored)
     // 回前台：visibilitychange 与 App 壳的 apppack:foreground 合并、按 2 秒去重（不含 focus，
     // 与原来一致）。被顶掉而挂起的页面也只在这里解除挂起。
     // Back to foreground: visibilitychange + the shell's apppack:foreground, de-duplicated over
@@ -597,6 +603,7 @@ export function useClientSocket(onMessage: (msg: WSMessage) => void, identity?: 
       identityCheckRef.current = null
       setConnected(false)
       window.removeEventListener('online', handleOnline)
+      window.removeEventListener(API_BASE_RESTORED_EVENT, handleRestored)
       offForeground()
       if (reconnectTimer) window.clearTimeout(reconnectTimer)
       clearHandshake()

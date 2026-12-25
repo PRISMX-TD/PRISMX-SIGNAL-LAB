@@ -624,7 +624,7 @@ export default function App() {
               <Route path="/app/strategy/:id" element={<StrategyGuidePage />} />
               <Route path="/charts" element={<ChartsPage />} />
               <Route path="/bind" element={<BindPage />} />
-              <Route path="/bind/bridge" element={BRIDGE_OPEN ? <BridgePage /> : <Navigate to="/bind" replace />} />
+              <Route path="/bind/bridge" element={<BridgePage />} />
               <Route path="/orders" element={<OrdersPage />} />
               {/* 自定义策略：已对全体登录用户开放（2026-07 起）。登录即可进入
                   页面，PRO 专属开关与每用户策略数上限在后端按端点校验（见

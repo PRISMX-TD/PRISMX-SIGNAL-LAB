@@ -485,10 +485,10 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
 
   // 尾部重拉：App 在后台被冻住（安卓 WebView 停 JS）几十分钟后回来，轮询只拿最新两根，
   // 而 applyBar 只能往后追加，中间缺的 bar 永远补不上，图上就是一段「跳空」（2026-10-08
-  // 100502 截图）。发现缺口就重拉最近一页历史、整段 setData，再补拉最新价接上形成中那根。
+  // 用户截图）。发现缺口就重拉最近一页历史、整段 setData，再补拉最新价接上形成中那根。
   // Tail refill: after the app sat frozen in the background (Android WebView pauses JS) for tens
   // of minutes, the poll only fetches the newest two bars and applyBar can only append, so the
-  // bars in between never arrive and the chart shows a fake gap (2026-10-08, login 100502). On a
+  // bars in between never arrive and the chart shows a fake gap (2026-10-08, user report). On a
   // hole, refetch the newest history page, setData the whole series, then fetch latest again to
   // join the forming bar.
   let refilling = false

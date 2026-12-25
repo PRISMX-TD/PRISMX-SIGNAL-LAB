@@ -3,6 +3,7 @@
 // Indicator compute pipeline: runs each instance, resolving sources (price or another
 // indicator), multi-timeframe (aggregate the chart's bars to the higher timeframe, compute,
 // map back per bucket), shifts and visibility rules. Pure; never touches the chart library.
+import type { ProRemote } from './proRemote'
 import type { Candle } from '../../../api/types'
 import { parseInterval } from '../intervals'
 import { tfKeyFn } from './periods'
@@ -91,9 +92,10 @@ export interface CalcInput {
   symbol?: string
   other?: (symbol: string, interval: string) => Candle[] | null
   intrabar?: (code: string, t0: number, key: string, opt?: IntrabarOpt) => Candle[] | null
+  pro?: ProRemote['get']
 }
 
-export function computeAll({ list, bars, interval, digits, priceBased, symbol, other, intrabar }: CalcInput): Map<string, InstResult> {
+export function computeAll({ list, bars, interval, digits, priceBased, symbol, other, intrabar, pro }: CalcInput): Map<string, InstResult> {
   const byUid = new Map(list.map((i) => [i.uid, i]))
   const results = new Map<string, InstResult>()
   const busy = new Set<string>()
@@ -129,7 +131,7 @@ export function computeAll({ list, bars, interval, digits, priceBased, symbol, o
     let extras: IndExtras = {}
     try {
       if (!tf) {
-        const raw = def.compute({ bars, interval, digits, symbol, other, intrabar }, inst.inputs, chartSrc)
+        const raw = def.compute({ bars, interval, digits, symbol, other, intrabar, pro }, inst.inputs, chartSrc)
         extras = (raw.__x as IndExtras | undefined) ?? {}
         delete raw.__x
         out = raw as IndOutput
