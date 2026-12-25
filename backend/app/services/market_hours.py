@@ -11,7 +11,11 @@
 2. 网关不可达 / 品种读不到时退回 candle_store 的固定周末日历（周五 → 周日纽约 17:00，即夏令时 21:00 / 冬令时 22:00
    UTC，BTCUSD / ETHUSD 豁免）。粗一点，但周末这个最主要的场景不会漏。
 
-结果按品种缓存 30 秒：下单与前端的状态查询都走这里，不会每次都打一次网关。
+3. 以上都说开市、但行情已经停了 15 分钟（QUOTE_STALL_SEC）：按休市处理，**只拦开仓和新挂单，
+   平仓 / 改单 / 撤单照常**。券商没把圣诞、元旦填进 MT5 假日表，网关仍答「能交易」，单子会按停住
+   的旧价成交（2026-12-25）。
+
+时段结果按品种缓存 30 秒（第 3 条每次现查，行情一动就放开）：下单与前端的状态查询都走这里，不会每次都打一次网关。
 
 Why this exists (2026-10-25): an order placed on a weekend still reaches MT5, where
 the dealer parks it as a "request adding" request — neither filled nor rejected, and
@@ -21,18 +25,22 @@ cannot trade, the platform refuses the order; on weekends only 7x24 crypto trade
 Two sources: the gateway's /symbol-sessions (MT5's own trade sessions, holiday table
 and TradeMode, judged in server time — the exact truth), falling back to the fixed
 weekend calendar in candle_store when the gateway or the symbol is unavailable.
-Results are cached per symbol for 30 seconds.
+Third: both say open but the price has not moved for 15 minutes (QUOTE_STALL_SEC) - closed for new
+positions and pending orders only; closes, modifies and cancels still pass. The broker leaves holidays
+out of MT5's table, so orders used to fill at the frozen price (2026-12-25).
+Session results are cached per symbol for 30 seconds; the stall check is live, so trading resumes with
+the first tick.
 """
 import logging
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
 from app.core.config import settings
-from app.services import gateway_client
+from app.services import gateway_client, quotes_store
 from app.services.candle_store import is_weekend_closed, weekend_boundary_hour_utc
 from app.services.symbol_aliases import broker_symbol
 
@@ -57,7 +65,9 @@ class MarketStatus:
     symbol: str
     open: bool
     # "gateway" = MT5 品种配置判定；"calendar" = 固定周末日历兜底
-    # "gateway" = judged from MT5's symbol config; "calendar" = fixed weekend fallback
+    # "stale" = 时段说开市、但报价停太久（节假日），只拦开仓
+    # "gateway" = judged from MT5's symbol config; "calendar" = fixed weekend fallback;
+    # "stale" = in session but the price stopped moving (holiday), blocks new positions only
     source: str
     next_open_at: datetime | None
     checked_at: float
@@ -162,9 +172,21 @@ def _remember(key: str, login: int | None, status: MarketStatus) -> None:
             _cache[key] = status
 
 
+SOURCE_STALE = "stale"
+
+
 async def market_status_async(symbol: str, login: int | None = None) -> MarketStatus:
-    """某品种现在能不能下单（带 30 秒缓存）。网关优先，退回固定周末日历。
-    Whether the symbol can be traded now (30s cache): gateway first, calendar fallback."""
+    """某品种现在能不能下单：交易时段（网关优先，退回周末日历）+ 报价有没有停住。
+    Whether the symbol can be traded now: sessions (gateway, else calendar) plus the stall check."""
+    status = await _session_status_async(symbol, login)
+    if status.open and await quotes_store.is_stalled_async(status.symbol):
+        return replace(status, open=False, source=SOURCE_STALE, next_open_at=None)
+    return status
+
+
+async def _session_status_async(symbol: str, login: int | None = None) -> MarketStatus:
+    """只看交易时段（带 30 秒缓存）。网关优先，退回固定周末日历。
+    Sessions only (30s cache): gateway first, calendar fallback."""
     key = broker_symbol(symbol.strip().upper())
     hit = _cached(key, login)
     if hit is not None:
@@ -206,6 +228,12 @@ def market_status(symbol: str, login: int | None = None) -> MarketStatus:
 def closed_message(status: MarketStatus) -> str:
     """给用户看的休市提示（中 / 英，前端按语言取一半）。
     The user-facing closed message (zh / en; the frontend keeps one half)."""
+    if status.source == SOURCE_STALE:
+        return (
+            "该品种报价已停住（休市或节假日），暂不能开新仓，已有持仓可以平仓"
+            " / Prices for this symbol have stopped (market closed or holiday); "
+            "new orders are paused, open positions can still be closed"
+        )
     if status.next_open_at is not None:
         when = status.next_open_at.astimezone(_DISPLAY_TZ).strftime("%m-%d %H:%M")
         return (
@@ -241,8 +269,12 @@ def manage_allowed(status: MarketStatus) -> bool:
     verdict as an open except under close-only, where the gateway's openNow is False
     regardless of the session: that means "no new positions", not "closed", so closes
     must still pass; the gateway's own manage gate judges the session in that case.
+
+    报价停住（SOURCE_STALE）也放行：交易时段是开着的，券商收平仓单，不能把人困在仓位里。
+    A stalled price (SOURCE_STALE) passes too: the session is open and the broker takes the close,
+    so nobody gets locked into a position.
     """
-    return status.open or status.trade_mode == TRADE_MODE_CLOSEONLY
+    return status.open or status.source == SOURCE_STALE or status.trade_mode == TRADE_MODE_CLOSEONLY
 
 
 def closed_for_manage(symbol: str | None, login: int | None = None) -> MarketStatus | None:
