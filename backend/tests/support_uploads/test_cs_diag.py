@@ -268,12 +268,15 @@ def test_every_call_is_audited(client, people, caplog):
 # 改密码时间（BigInteger，券商服务器时间 epoch）/ pass_change_at regression
 # 2026-12-25：pass_change_at 是整数，_iso 把它当 datetime 取 .tzinfo → 账号详情与用户详情 500。
 # ─────────────────────────────────────────────────────────────────────────────
+def _server_epoch(*args):
+    """券商服务器时钟读数 → pass_change_at 里存的整数 / broker wall clock → stored epoch."""
+    return int(datetime(*args, tzinfo=timezone.utc).timestamp())
+
+
 def test_password_changed_epoch_does_not_500(client, db, people):
     acc = db.query(MT5Account).filter(MT5Account.login == "12345678").one()
-    # 券商服务器时间 2026-12-20 10:00:00（UTC+2）= UTC 08:00:00
-    server_epoch = int(datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc).timestamp())
-    acc.pass_change_at = server_epoch
-    acc.server_utc_offset = 7200
+    acc.pass_change_at = _server_epoch(2026, 12, 20, 10, 0)  # 冬令时 GMT+2 → UTC 08:00
+    acc.server_utc_offset = 10800  # 夏天学到的陈旧快照，不应被采用 / stale summer snapshot, ignored
     db.commit()
     for url in ("/api/cs-diag/accounts/12345678", f"/api/cs-diag/users/{people['cust'].id}"):
         r = client.get(url, headers=HDR)
@@ -284,20 +287,14 @@ def test_password_changed_epoch_does_not_500(client, db, people):
         assert a["passwordChangedServerTime"] == "2026-12-20T10:00:00"
 
 
-def test_password_changed_unknown_offset_borrows_sibling_or_stays_empty(client, db, people):
-    acc = db.query(MT5Account).filter(MT5Account.login == "12345678").one()
-    acc.pass_change_at = 1_766_224_800
-    acc.server_utc_offset = None
-    db.commit()
-    a = client.get("/api/cs-diag/accounts/12345678", headers=HDR).json()["bindings"][0]["account"]
-    assert a["passwordChangedAt"] is None  # 偏移从未观测：宁可空也不给错时间
-    assert a["passwordChangedServerTime"] is not None
-    # 同网关的另一个账号观测过偏移 → 借用（服务器级偏移）
-    sib = db.query(MT5Account).filter(MT5Account.login == "99990000").one()
-    sib.server_utc_offset = 7200
-    db.commit()
-    a = client.get("/api/cs-diag/accounts/12345678", headers=HDR).json()["bindings"][0]["account"]
-    assert a["passwordChangedAt"] == datetime.fromtimestamp(1_766_224_800 - 7200, tz=timezone.utc).isoformat()
+@pytest.mark.parametrize("wall, utc", [
+    ((2026, 7, 1, 12, 0), "2026-07-01T09:00:00+00:00"),   # 夏令时 GMT+3
+    ((2026, 1, 15, 12, 0), "2026-01-15T10:00:00+00:00"),  # 冬令时 GMT+2
+    ((2026, 3, 9, 12, 0), "2026-03-09T09:00:00+00:00"),   # 美国 3/8 已切夏令时（欧洲还没切）
+    ((2026, 11, 2, 12, 0), "2026-11-02T10:00:00+00:00"),  # 美国 11/1 已切回冬令时
+])
+def test_broker_epoch_follows_us_dst(wall, utc):
+    assert cs_diag._broker_epoch_to_utc(_server_epoch(*wall)).isoformat() == utc
 
 
 def test_password_changed_zero_means_not_provided(client, db, people):
