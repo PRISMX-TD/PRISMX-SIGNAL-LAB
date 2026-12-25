@@ -54,7 +54,7 @@ EVENT_KINDS = (
     "mt5.unbind",
     "mt5.revoked",
     # 重新验证主密码、直连授权恢复。缺了它，时间线只看得到「授权失效」，客服会以为客户一直断线
-    # （2026-12-25，608088）。/ Re-verified after a revocation; without it the timeline shows
+    # （2026-12-25）。/ Re-verified after a revocation; without it the timeline shows
     # only the revocation and support assumes the customer is still disconnected.
     "mt5.reverify",
 )

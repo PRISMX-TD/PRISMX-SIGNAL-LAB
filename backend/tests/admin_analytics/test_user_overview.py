@@ -228,16 +228,16 @@ def test_recent_activity_shows_reverify_masked_per_tier(db, people):
     c = people["customer"]
     t0 = _now() - timedelta(days=1)
     db.add_all([
-        ActivityEvent(kind="mt5.revoked", actor_type="system", user_id=c.id, mt5_login="608088", created_at=t0),
-        ActivityEvent(kind="mt5.reverify", actor_type="user", user_id=c.id, mt5_login="608088",
+        ActivityEvent(kind="mt5.revoked", actor_type="system", user_id=c.id, mt5_login="12345678", created_at=t0),
+        ActivityEvent(kind="mt5.reverify", actor_type="user", user_id=c.id, mt5_login="12345678",
                       created_at=t0 + timedelta(hours=1)),
     ])
     db.commit()
     admin = [i for i in recent_activity(db, c, staff_ctx_for(people["admin"])) if i["kind"] == "event"]
     assert [e["event"] for e in admin][:2] == ["mt5.reverify", "mt5.revoked"]  # 新的在前
-    assert admin[0]["login"] == "608088"
+    assert admin[0]["login"] == "12345678"
     internal = [i for i in recent_activity(db, c, staff_ctx_for(people["internal"])) if i["kind"] == "event"]
-    assert internal[0]["event"] == "mt5.reverify" and internal[0]["login"] == "****8088"
+    assert internal[0]["event"] == "mt5.reverify" and internal[0]["login"] == "****5678"
     outsourced = [i for i in recent_activity(db, c, staff_ctx_for(people["outsourced"])) if i["kind"] == "event"]
     assert outsourced[0]["event"] == "mt5.reverify" and outsourced[0]["login"] is None
 
