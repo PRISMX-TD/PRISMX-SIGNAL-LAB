@@ -829,6 +829,11 @@ class Settings(BaseSettings):
     # Whether bridge takes new users (the backend side of the web BRIDGE_OPEN flag). When off,
     # users with no bridge history get no token and no bridge account; existing ones are unaffected.
     BRIDGE_SIGNUP_OPEN: bool = False
+    # 桥接总开关。关着时桥接程序的五个接口（poll / result / positions / quotes / trade-history）一律 503，
+    # 谁都领不到桥接令牌；网页共用的账户列表、删除账户、品种后缀不受影响。重新开放改成 true。
+    # Master switch for the bridge program. When off its five endpoints answer 503 and nobody can get a
+    # bridge token; the web's shared account list / delete / suffix endpoints are unaffected.
+    BRIDGE_ENABLED: bool = False
 
     # 订单回执超时（秒）：已下发但超时未回执的订单，允许重新下发。
     # Order ack timeout (seconds): delivered-but-unacked orders may be re-delivered.

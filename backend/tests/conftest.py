@@ -153,15 +153,16 @@ def _clear_reconcile_marks():
 
 @pytest.fixture(autouse=True)
 def _bridge_open_in_tests(monkeypatch):
-    """线上默认：桥接账号不进榜、不收新桥接用户（settings.BRIDGE_RANKED / BRIDGE_SIGNUP_OPEN）。
-    大量老用例拿没写来源的账号（默认就是桥接）测计分和上报本身，这里先打开；这两个开关关着时的
-    行为由 test_audit_2026_12_25_*.py 专门测。
-    Production keeps bridge accounts off the boards and closed to new users. Many older tests use
-    source-less (= bridge) accounts to exercise scoring and reporting, so both are on here; the
-    test_audit_2026_12_25_* files cover the production defaults."""
+    """线上默认：桥接整个停用、桥接账号不进榜、不收新桥接用户（settings.BRIDGE_ENABLED /
+    BRIDGE_RANKED / BRIDGE_SIGNUP_OPEN）。大量老用例拿没写来源的账号（默认就是桥接）测计分和上报本身，
+    这里先打开；关着时的行为由 test_audit_2026_12_25_*.py 和 test_bridge_disabled_switch.py 专门测。
+    Production has the bridge off, unranked and closed to new users. Many older tests use source-less
+    (= bridge) accounts to exercise scoring and reporting, so all three are on here; the
+    test_audit_2026_12_25_* files and test_bridge_disabled_switch.py cover the production defaults."""
     from app.core.config import settings
     monkeypatch.setattr(settings, "BRIDGE_RANKED", True)
     monkeypatch.setattr(settings, "BRIDGE_SIGNUP_OPEN", True)
+    monkeypatch.setattr(settings, "BRIDGE_ENABLED", True)
 
 
 @pytest.fixture(autouse=True)

@@ -311,6 +311,16 @@ def get_bridge_user(
     miss, a source that has used up its failure budget is refused *before* the DB lookup,
     or rotating fake tokens would still cost one SELECT each. `request` may be None only
     for older tests that call this function directly."""
+    # 桥接停用：桥接程序的接口全靠本函数鉴权，在这里挡就全挡住，且不查库。用 503 不用 403——桥接程序
+    # 见到 403 会叫用户检查 Token，而且不退避；见到 503 会说明与 Token 无关并放慢重试。
+    # Bridge switched off: every bridge-program endpoint authenticates here, so this closes them all
+    # without touching the DB. 503, not 403: the program answers 403 with "check your token" and no backoff.
+    if not settings.BRIDGE_ENABLED:
+        raise HTTPException(
+            status_code=503,
+            detail="桥接暂停使用 / Bridge connections are paused",
+            headers={"Retry-After": "300"},
+        )
     ip = client_ip_key(request) if request is not None else None
     user = _cached_bridge_user(x_api_token)
     if user is None:

@@ -89,6 +89,9 @@ def reset_token(
     # matching entry from the bridge auth cache, or the old token would still pass
     # auth for up to the cache TTL (~10s). Reset exists to kill a possibly-leaked
     # token, so that window must be zero.
+    # 桥接整个停用时，谁都不发令牌 / nobody gets a token while the bridge is switched off
+    if not settings.BRIDGE_ENABLED:
+        raise HTTPException(status_code=403, detail="桥接暂未开放 / Bridge connections are not open yet")
     # 桥接停开期间只给用过桥接的人发令牌（网页入口早已隐藏，这里挡直接调接口的）。
     # While bridge sign-up is closed, only users with bridge history get a token.
     if not settings.BRIDGE_SIGNUP_OPEN and (
