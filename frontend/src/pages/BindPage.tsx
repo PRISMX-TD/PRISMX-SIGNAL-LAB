@@ -1,4 +1,5 @@
-// 连接 MT5 页：合作券商 MT5 直连（无需本地 Bridge）。需要桥接程序的部分见 /bind/bridge。
+// 连接 MT5 页：合作券商 MT5 直连（无需本地 Bridge）。桥接程序的部分在 /bind/bridge，桥接停用时整页隐藏，
+// 旧的桥接账户在本页底部删除。
 //
 // 2.0（样稿 03 页面样稿/连接MT5.html，样式在 styles/v2-connect.css）：左边是一张空白的账户卡，账号和密码
 // 直接写在卡面上，填一位数字卡上就长出一圈线纹；右边每个已连的账户也是一张卡（线纹由账号算出来，
@@ -14,7 +15,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
-import { bridgeVersionApi, gatewayApi } from '../api/client'
+import { accountApi, bridgeVersionApi, gatewayApi } from '../api/client'
 import { BRIDGE_DOWNLOAD_URL, BRIDGE_FILENAME, BRIDGE_OPEN } from '../api/bridgeDownload'
 import type { MT5Account } from '../api/types'
 import { useAccountAdj, useAccountFunds, useLive, usePositions } from '../store/live'
@@ -207,6 +208,26 @@ export default function BindPage() {
       setUnbErr(e instanceof Error ? localizeApiError(e.message) : t('bind.gw.unbindFailed'))
     } finally {
       setUnbBusy(false)
+    }
+  }
+
+  // 旧的桥接账户：桥接停用后只剩删除这一件事，不然它们会一直占着账户名额
+  // Leftover bridge accounts: with the bridge off, deleting is all that's left (they'd hold account slots otherwise).
+  const oldBridge = BRIDGE_OPEN ? [] : accounts.filter((a) => a.source !== 'gateway')
+  const [old, setOld] = useState<{ a: MT5Account; from: HTMLElement } | null>(null)
+  const [oldBusy, setOldBusy] = useState(false)
+  const [oldErr, setOldErr] = useState('')
+  const handleOldRemove = async (a: MT5Account) => {
+    setOldErr('')
+    setOldBusy(true)
+    try {
+      await accountApi.remove(a.login, a.server)
+      refreshAll()
+      setOld(null)
+    } catch (e) {
+      setOldErr(e instanceof Error ? localizeApiError(e.message) : t('common.error'))
+    } finally {
+      setOldBusy(false)
     }
   }
 
@@ -519,14 +540,43 @@ export default function BindPage() {
         </details>
       )}
 
-      {/* 桥接停开后，已经在用桥接的人仍要有地方重置 Token、管理账户
-          With bridge closed, existing bridge users still need a way to reset their token */}
-      {!BRIDGE_OPEN && accounts.some((a) => a.source !== 'gateway') && (
-        <section className="dsh-tile dsh-bd-br dsh-bd-brl">
-          <b>{t('bind.bridgeTitle')}</b>
-          <Link to="/bind/bridge" className="dsh-tbtn dsh-bd-line">{t('bind.bridgeEntry.openCta')}</Link>
+      {/* 旧的桥接账户，只有名下还有的人看得到 / leftover bridge accounts, only for users who still have any */}
+      {oldBridge.length > 0 && (
+        <section className="dsh-tile dsh-bd-old">
+          <h2>{t('acc2.bd.brT')}</h2>
+          <p>{t('acc2.bd.brD')}</p>
+          <ul>
+            {oldBridge.map((a) => (
+              <li key={a.login + '|' + (a.server ?? '')}>
+                <span><b className="num">{a.login}</b><small>{[a.accountName, a.company].filter(Boolean).join(' · ') || EMPTY}</small></span>
+                <button type="button" className="dsh-tbtn dsh-bd-line" aria-haspopup="dialog" aria-label={t('acc2.bd.brAria', { login: a.login })}
+                  onClick={(e) => { setOldErr(''); setOld({ a, from: e.currentTarget }) }}>{t('common.delete')}</button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
+
+      {/* 删旧桥接账户之前先问一句 / confirm before deleting a leftover bridge account */}
+      <Dlg open={!!old} from={old?.from} onClose={() => setOld(null)} busy={oldBusy} label={old ? t('acc2.bd.brAria', { login: old.a.login }) : ''}>
+        {old && (
+          <div className="dsh-bd-ask">
+            <h2><Trans i18nKey="acc2.bd.brAskT" values={{ login: old.a.login }} components={{ n: <span className="num" /> }} /></h2>
+            <ul>
+              <li><b>{t('acc2.bd.br1')}</b>{t('acc2.bd.br1d')}</li>
+              <li><b>{t('acc2.bd.u1')}</b>{t('acc2.bd.u1d')}</li>
+              <li><b>{t('acc2.bd.u4')}</b></li>
+            </ul>
+            {oldErr && <p className="dsh-is-warn" role="alert">{oldErr}</p>}
+            <div>
+              <button type="button" className="dsh-tbtn" onClick={() => setOld(null)} disabled={oldBusy}>{t('common.cancel')}</button>
+              <button type="button" className="dsh-tbtn dsh-bd-danger" onClick={() => void handleOldRemove(old.a)} disabled={oldBusy}>
+                {oldBusy && <i className="dsh-a2-spin" aria-hidden="true" />}{oldErr ? t('acc2.bd.again') : t('common.delete')}
+              </button>
+            </div>
+          </div>
+        )}
+      </Dlg>
 
       {/* 解绑之前先说清楚会怎样 / say what unbinding does before doing it */}
       <Dlg open={!!unb} from={unb?.from} onClose={() => setUnb(null)} busy={unbBusy} label={unb ? t('acc2.bd.unAria', { login: unb.a.login }) : ''}>

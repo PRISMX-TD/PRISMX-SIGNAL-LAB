@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { Trans, useTranslation } from "react-i18next"
 import { userApi, notificationApi, gamificationApi, setToken } from "../api/client"
+import { BRIDGE_OPEN } from "../api/bridgeDownload"
 import type { ProfilePatch, PublicProfile } from "../api/types"
 import { localizeApiError, parseTime } from "../api/utils"
 import { getSWReg } from "../utils/push/push"
@@ -268,7 +269,9 @@ export default function AccountPage() {
   // 退出所有设备：后端让所有已签发的 token 失效（含本机），随后本地登出回首页。
   // Log out everywhere: the backend kills every issued token, then we log out locally and go home.
   // 退出所有设备会连桥接的 Token 一起换掉，只提醒用桥接的人 / signing out everywhere also rotates the bridge token; only bridge users need telling
-  const usesBridge = useLive().accounts.some((a) => a.source !== "gateway")
+  const hasBridgeAccount = useLive().accounts.some((a) => a.source !== "gateway")
+  // 桥接停用时不提「重置 Token」：没有地方可以重置 / no token advice while the bridge is off: nowhere to reset it
+  const usesBridge = BRIDGE_OPEN && hasBridgeAccount
 
   async function handleLogoutAll() {
     setLogoutAllBusy(true)

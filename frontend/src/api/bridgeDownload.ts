@@ -10,9 +10,9 @@ export const BRIDGE_FILENAME = 'PRISMX-Bridge-Setup.exe'
 export const BRIDGE_DOWNLOAD_URL = `${GITHUB_REPO}/releases/latest/download/${BRIDGE_FILENAME}`
 
 // 桥接暂不开放（2026-12-04 负责人决定）：为 false 时隐藏「连接 MT5」页的桥接折叠区、
-// 新手卡片里的桥接一行，/download 跳回 /bind；/bind/bridge 只有已经在用桥接的人进得去
-// （重置 Token、管理账户）。重新开放改成 true 即可。
+// 新手卡片里的桥接一行，/download 和 /bind/bridge 都跳回 /bind。还有旧桥接账户的人在 /bind 底部删除。
+// 重新开放：这里改成 true，后端 BRIDGE_ENABLED 也要打开。
 // Bridge temporarily closed: hides the Bind page's bridge section and the onboarding
-// line, and redirects /download to /bind; /bind/bridge stays for users who already have bridge
-// accounts (token reset, account management). Flip to true to reopen.
+// line, and redirects /download and /bind/bridge to /bind, where leftover bridge accounts can be
+// deleted. To reopen, flip this to true and turn on the backend's BRIDGE_ENABLED as well.
 export const BRIDGE_OPEN = false
