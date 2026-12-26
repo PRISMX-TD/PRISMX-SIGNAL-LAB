@@ -451,7 +451,7 @@ def test_gateway_batch_passes_the_gateway_logins_to_every_leg(file_db, gateway, 
     seen: list[tuple] = []
     real = gateway_execute._try_gateway_execute
 
-    def _spy(db, order, account, admitted, logins=None):
+    def _spy(db, order, account, admitted, logins=None, reply_within=None):
         seen.append((account.login if account is not None else None, logins))
         return real(db, order, account, admitted, logins)
 

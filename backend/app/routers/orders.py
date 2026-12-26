@@ -12,7 +12,7 @@ import logging
 import re
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
@@ -48,6 +48,7 @@ from app.services.gateway_binding import not_removed
 # and routers/bridge import them directly instead of this router. The
 # underscored aliases below are for this file's own call sites only.
 from app.services.gateway_execute import (
+    ORDER_REPLY_WITHIN,
     apply_trade_result,
     commit_keep_loaded,
     gateway_account,
@@ -87,6 +88,23 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 # Note: these endpoints are plain `def` so FastAPI runs them in a thread pool;
 # the blocking SQLAlchemy calls no longer stall the event loop shared by the
 # WebSocket pushes and bridge polling.
+
+# 预热：网页与接口不同域名，浏览器在每个地址的第一次 POST 之前要先发一次
+# 「问路」请求（CORS 预检），平仓里约六成、下单里约四成因此多跑一趟网络。页面在用户打开下单
+# 弹窗 / 看着持仓时先对这几个地址发一个空的 OPTIONS，把问路结果和连接都备好（前端
+# api/tradeWarm.ts）。不鉴权、不碰数据库、什么都不做；预检本身由 CORS 中间件答，走不到这里。
+# Warm-up: the site and API are on different origins, so a browser's first POST to each URL is
+# preceded by a CORS preflight — an extra network round trip on ~60% of closes and ~40% of opens.
+# Pages send an empty OPTIONS to these URLs while the order sheet is open or positions are shown,
+# so the preflight answer and the connection are ready (frontend api/tradeWarm.ts). No auth, no
+# database, no effect; the preflight itself is answered by the CORS middleware.
+@router.options("", status_code=204, include_in_schema=False)
+@router.options("/close", status_code=204, include_in_schema=False)
+@router.options("/modify", status_code=204, include_in_schema=False)
+async def warm_trade_route() -> Response:
+    return Response(status_code=204)
+
+
 @router.post("", response_model=OrderOut)
 @limiter.limit(settings.RATE_LIMIT_ORDER)
 def place_order(
@@ -355,7 +373,8 @@ def place_order(
     # Gateway 账号实时执行，不走 bridge 轮询
     # 已经查到的目标账号行直接交给网关执行（它会自己复核 source == "gateway"）。
     # Hand the already-loaded target row to the gateway executor (it re-checks the source).
-    gw_payload = _try_gateway_execute(db, order, account=target_acc, logins=gw_logins)
+    gw_payload = _try_gateway_execute(
+        db, order, account=target_acc, logins=gw_logins, reply_within=ORDER_REPLY_WITHIN)
     if gw_payload is not None:
         # 不再阻塞等主循环推完 WS、也不再多做一次 SELECT 刷新：try_gateway_execute
         # 收尾时订单字段已是最终值。ORDER_UPDATE 可能晚于本次 HTTP 响应到达——前端
@@ -363,7 +382,7 @@ def place_order(
         # Don't block on the WS push or re-SELECT the order: try_gateway_execute leaves
         # it final. ORDER_UPDATE may land after this HTTP response; the frontend
         # replaces by order id, so ordering doesn't matter.
-        submit_to_main_loop(manager.push_to_client(user.id, gw_payload), "ORDER_UPDATE")
+        _push_gateway_payload(order, gw_payload)
         if order.action == "PENDING":
             _refresh_pending_after(db, order, gw_logins)
         return _serialize(order)
@@ -1100,6 +1119,17 @@ def list_closed_trades(
     return out
 
 
+def _push_gateway_payload(order: Order, payload: dict) -> None:
+    """把网关执行结果推给用户的所有页面。仍是 PENDING 的不推：那是券商 8 秒内没回话、转到后台
+    继续等的单（见 gateway_execute.ORDER_REPLY_WITHIN），结果由后台推；这里再推一帧 PENDING，
+    可能反而排在后台那帧成交的后面。
+    Push the outcome to all of the user's pages. A still-PENDING order is skipped: the broker
+    has not answered yet and the background will push the outcome; a PENDING frame from here
+    could land after that fill."""
+    if order.status != "PENDING":
+        submit_to_main_loop(manager.push_to_client(order.user_id, payload), "ORDER_UPDATE")
+
+
 def _refresh_pending_after(
     db: Session, order: Order, logins: list[str] | None = None,
 ) -> None:
@@ -1117,6 +1147,8 @@ def _refresh_pending_after(
     logged and swallowed: this is a courtesy refresh, and it must never turn a
     successful placement into an error.
     """
+    if order.status == "PENDING":
+        return   # 还没结果，后台收尾时会刷 / no outcome yet; the background finish refreshes
     try:
         # 调用方已经有账号列表（挂单下单时那次账号查询）就不再查一遍。
         # Skip the query when the caller already has the list (placing a pending order).
@@ -1392,7 +1424,7 @@ def close_position(
     # 没带 mt5Login 时为 None，照旧按 order.mt5_login 查）。
     # Hand over the row the ownership check loaded (re-verified inside; None when
     # no mt5Login was sent, which falls back to the lookup by order.mt5_login).
-    gw_payload = _try_gateway_execute(db, order, account=account)
+    gw_payload = _try_gateway_execute(db, order, account=account, reply_within=ORDER_REPLY_WITHIN)
     if gw_payload is not None:
         # 不再阻塞等主循环推完 WS、也不再多做一次 SELECT 刷新：try_gateway_execute
         # 收尾时订单字段已是最终值。ORDER_UPDATE 可能晚于本次 HTTP 响应到达——前端
@@ -1400,7 +1432,7 @@ def close_position(
         # Don't block on the WS push or re-SELECT the order: try_gateway_execute leaves
         # it final. ORDER_UPDATE may land after this HTTP response; the frontend
         # replaces by order id, so ordering doesn't matter.
-        submit_to_main_loop(manager.push_to_client(user.id, gw_payload), "ORDER_UPDATE")
+        _push_gateway_payload(order, gw_payload)
         return _serialize(order)
 
     return result
@@ -1496,7 +1528,7 @@ def modify_pending_order(
     # 没带 mt5Login 时为 None，照旧按 order.mt5_login 查）。
     # Hand over the row the ownership check loaded (re-verified inside; None when
     # no mt5Login was sent, which falls back to the lookup by order.mt5_login).
-    gw_payload = _try_gateway_execute(db, order, account=account)
+    gw_payload = _try_gateway_execute(db, order, account=account, reply_within=ORDER_REPLY_WITHIN)
     if gw_payload is not None:
         # 不再阻塞等主循环推完 WS、也不再多做一次 SELECT 刷新：try_gateway_execute
         # 收尾时订单字段已是最终值。ORDER_UPDATE 可能晚于本次 HTTP 响应到达——前端
@@ -1504,7 +1536,7 @@ def modify_pending_order(
         # Don't block on the WS push or re-SELECT the order: try_gateway_execute leaves
         # it final. ORDER_UPDATE may land after this HTTP response; the frontend
         # replaces by order id, so ordering doesn't matter.
-        submit_to_main_loop(manager.push_to_client(user.id, gw_payload), "ORDER_UPDATE")
+        _push_gateway_payload(order, gw_payload)
         _refresh_pending_after(db, order)
         return _serialize(order)
 
@@ -1568,7 +1600,7 @@ def cancel_pending_order(
     # 没带 mt5Login 时为 None，照旧按 order.mt5_login 查）。
     # Hand over the row the ownership check loaded (re-verified inside; None when
     # no mt5Login was sent, which falls back to the lookup by order.mt5_login).
-    gw_payload = _try_gateway_execute(db, order, account=account)
+    gw_payload = _try_gateway_execute(db, order, account=account, reply_within=ORDER_REPLY_WITHIN)
     if gw_payload is not None:
         # 不再阻塞等主循环推完 WS、也不再多做一次 SELECT 刷新：try_gateway_execute
         # 收尾时订单字段已是最终值。ORDER_UPDATE 可能晚于本次 HTTP 响应到达——前端
@@ -1576,7 +1608,7 @@ def cancel_pending_order(
         # Don't block on the WS push or re-SELECT the order: try_gateway_execute leaves
         # it final. ORDER_UPDATE may land after this HTTP response; the frontend
         # replaces by order id, so ordering doesn't matter.
-        submit_to_main_loop(manager.push_to_client(user.id, gw_payload), "ORDER_UPDATE")
+        _push_gateway_payload(order, gw_payload)
         _refresh_pending_after(db, order)
         return _serialize(order)
 
@@ -1776,7 +1808,7 @@ def modify_position(
     # 没带 mt5Login 时为 None，照旧按 order.mt5_login 查）。
     # Hand over the row the ownership check loaded (re-verified inside; None when
     # no mt5Login was sent, which falls back to the lookup by order.mt5_login).
-    gw_payload = _try_gateway_execute(db, order, account=account)
+    gw_payload = _try_gateway_execute(db, order, account=account, reply_within=ORDER_REPLY_WITHIN)
     if gw_payload is not None:
         # 不再阻塞等主循环推完 WS、也不再多做一次 SELECT 刷新：try_gateway_execute
         # 收尾时订单字段已是最终值。ORDER_UPDATE 可能晚于本次 HTTP 响应到达——前端
@@ -1784,7 +1816,7 @@ def modify_position(
         # Don't block on the WS push or re-SELECT the order: try_gateway_execute leaves
         # it final. ORDER_UPDATE may land after this HTTP response; the frontend
         # replaces by order id, so ordering doesn't matter.
-        submit_to_main_loop(manager.push_to_client(user.id, gw_payload), "ORDER_UPDATE")
+        _push_gateway_payload(order, gw_payload)
         return _serialize(order)
 
     return result

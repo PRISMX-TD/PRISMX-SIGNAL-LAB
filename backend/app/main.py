@@ -207,12 +207,12 @@ async def lifespan(app: FastAPI):
     init_client()
 
     # 同步端点（下单/平仓/改单都是 def）跑在 anyio 的线程池里，默认只有 40 条。
-    # 一笔网关交易会占住一条线程直到 dealer 回执（最长 65 秒），于是 40 笔同时在途
-    # 就把**所有**同步接口一起排队——包括跟交易无关的页面。线程大部分时间在睡，
-    # 放到 256 条只多一点内存。
+    # 一笔网关交易会占住一条线程直到 dealer 回执（用户下的单最长 8 秒，后台批次最长 65 秒），
+    # 于是 40 笔同时在途就把**所有**同步接口一起排队——包括跟交易无关的页面。线程大部分时间
+    # 在睡，放到 256 条只多一点内存。
     # Sync endpoints (every order route is a def) run on anyio's pool of 40. A gateway
-    # trade holds one thread until the dealer answers (up to 65s), so 40 in flight
-    # queued every sync route in the app. The threads mostly sleep; 256 costs little.
+    # trade holds one thread until the dealer answers (up to 8s for a user's own order, 65s
+    # for a background batch), so 40 in flight queued every sync route in the app. The threads mostly sleep; 256 costs little.
     import anyio.to_thread
     anyio.to_thread.current_default_thread_limiter().total_tokens = SYNC_THREAD_LIMIT
     from app.services import bridge_wake

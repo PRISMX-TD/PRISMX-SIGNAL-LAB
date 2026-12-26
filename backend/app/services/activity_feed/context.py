@@ -16,10 +16,10 @@ from app.services import activity_log as al
 from app.services.close_all import batch_of
 from app.services.gateway_binding import is_removed
 from .kinds import (
-    AUTO_PARTIAL_TP, DEAL_CLOSE, PENDING_CANCEL, TRADE_CLOSE, USER_REGISTER, _EPOCH, _GONE_MARK,
+    AUTO_PARTIAL_TP, DEAL_CLOSE, FEATURED_COMPETITION_FIELD, PENDING_CANCEL, TRADE_CLOSE, USER_REGISTER, _EPOCH, _GONE_MARK,
     _LEG_SLACK, _VOL_EPS,
 )
-from .values import _as_dict, _like_escape, _naive_utc, _num, _same
+from .values import _as_dict, _like_escape, _naive_utc, _num, _parse_value, _same
 from .sources import _Proto, _is_platform_leg, _walk
 from .protos import _order_proto
 
@@ -121,6 +121,12 @@ class _Ctx:
                         camp_ids.add(str(cid))
                 elif fam.startswith("ticket:"):
                     ticket_ids.add(parts[1])
+                # 主推比赛存的是比赛 id，日志里要写名字 / the featured setting stores an id; the log shows names
+                if a.field == FEATURED_COMPETITION_FIELD:
+                    for raw in (a.old_value, a.new_value):
+                        cid = _parse_value(raw, json_always=True)
+                        if isinstance(cid, str) and cid:
+                            comp_ids.add(cid)
         if pids:
             for row in self.db.query(
                 CompetitionParticipant.id, CompetitionParticipant.competition_id,

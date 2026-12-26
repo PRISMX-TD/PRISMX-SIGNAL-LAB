@@ -389,13 +389,13 @@ class Settings(BaseSettings):
     # 交易指令单独一条道：同时最多这么多笔在处理（一笔约 0.2 秒，其中大半在等券商，所以
     # 48 笔的吞吐远高于 CPU 能处理的量），排不上的最多等 ORDER_QUEUE_TIMEOUT 秒，到点回
     # 503「指令未发出」——此时什么都没执行，用户可以放心重下。时限取得短：前端整笔交易只等
-    # 160 秒（client.ts 的 TRADE_TIMEOUT_MS，按网关最坏 140 秒定的），排队不能把它吃掉；
+    # 160 秒（client.ts 的 TRADE_TIMEOUT_MS），排队不能把它吃掉；
     # 而且行情快的时候，早点告诉用户「没发出去」比让他干等更有用。
     # Trading commands get their own lane: at most this many in flight (each ~0.2s, mostly
     # waiting on the broker, so 48 far exceeds what the CPU can feed). A command that cannot
     # get a slot within ORDER_QUEUE_TIMEOUT gets a 503 "not sent" — nothing ran, safe to retry.
-    # Kept short: the frontend waits 160s for a whole trade (TRADE_TIMEOUT_MS, sized for the
-    # gateway's 140s worst case), and in a fast market "not sent" early beats a long wait.
+    # Kept short: the frontend waits 160s for a whole trade (TRADE_TIMEOUT_MS), and in a fast
+    # market "not sent" early beats a long wait.
     ORDER_MAX_INFLIGHT: int = 48
     ORDER_QUEUE_TIMEOUT: float = 6.0
     # 请求体上限（core/admission.BodyLimitMiddleware）：鉴权之前就按路径挡掉超大请求体，

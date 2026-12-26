@@ -8,9 +8,12 @@
 Executes one order command over the gateway HTTP API. Moved out of
 routers/orders.py so services (auto-manage) stop importing a router module.
 """
+import asyncio
+import concurrent.futures
 import logging
 import threading
 import time
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from sqlalchemy import inspect as sa_inspect
@@ -20,10 +23,11 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models import MT5Account, Order
-from app.services import activity_log
+from app.services import activity_log, gateway_client
 from app.services.gateway_binding import REASON_ACCOUNT_NOT_FOUND, is_revoked, recheck_before_trade
 from app.services.gateway_client import (
     TradeRsp,
+    get_trade_result as gw_trade_result,
     run_on_main_loop,
     trade_cancel as gw_cancel,
     trade_close as gw_close,
@@ -389,8 +393,48 @@ GATEWAY_TRADE_TIMEOUT = 65.0
 # Budget for the follow-up ask: the gateway may hold the call for dealer timeout + 5s.
 GATEWAY_RECONCILE_TIMEOUT = 75.0
 
+# 用户按下按钮后，这个请求最多陪他等这么久（秒）。正常一笔不到 1 秒；过了 8 秒还没回话，
+# 就先把订单按 PENDING（等回执）答复给页面，等待与「再问一次」改在后台继续做，结果出来经
+# ORDER_UPDATE 推过去——页面对 PENDING 的处理与桥接账号完全相同。上面两个时限不变：真有
+# 过 9 秒、37 秒才成交的单，提前放弃会把成交记成失败。
+# How long the user's request itself waits. A healthy trade answers in under a second; past 8s
+# the order is returned as PENDING and the wait (and the re-ask) carries on in the background,
+# with the outcome pushed as ORDER_UPDATE — exactly how pages already treat bridge accounts.
+# The two budgets above are unchanged: real fills have taken 9s and 37s.
+ORDER_REPLY_WITHIN = 8.0
 
-def call_gateway_idempotent(order: Order, make_call) -> TradeRsp:
+# 结果未知的开仓 / 平仓，之后按这些间隔去问网关有没有核对出结论（合计约 4 分钟）。网关在
+# dealer 超时后会自己到券商的成交记录里找这笔单（Mt5Link.Reconcile.cs），成交的几秒内、没成交
+# 的约一分钟后出结论。
+# After an unknown open / close, ask the gateway for its verdict at these gaps (about 4 minutes).
+# After a dealer timeout it looks the order up in the broker's deals by itself: seconds when it
+# filled, about a minute when it did not.
+VERDICT_DELAYS = (3, 4, 5, 8, 10, 15, 15, 20, 20, 30, 30, 40, 40)
+_VERDICT_KINDS = {"ORDER": "open", "CLOSE": "close"}
+NOT_FILLED_MESSAGE = (
+    "已向券商核对：这笔指令没有成交，可以重新操作 / "
+    "checked with the broker: this order did not execute, you can place it again"
+)
+
+
+class _StillExecuting(Exception):
+    """第一问还没回话，future 仍在主循环上跑。/ The first ask is unanswered and still running."""
+
+    def __init__(self, future):
+        super().__init__("gateway call still running")
+        self.future = future
+
+
+def _no_answer() -> TradeRsp:
+    return TradeRsp(ok=False, retcode="", message="Gateway 响应超时",
+                    deal=0, order=0, price=0.0, error="timeout")
+
+
+def _needs_reask(rsp: TradeRsp) -> bool:
+    return rsp.error in _UNKNOWN_OUTCOME_ERRORS or rsp.retcode == "IN_PROGRESS"
+
+
+def call_gateway_idempotent(order: Order, make_call, reply_within: float | None = None) -> TradeRsp:
     """带"超时再问一次"的网关交易调用。
 
     **为什么**：网关等 dealer 回执最长 60 秒，一旦这边超时，那笔单可能已经成交。
@@ -406,22 +450,45 @@ def call_gateway_idempotent(order: Order, make_call) -> TradeRsp:
     follow-up returns the cached result (or waits for the in-flight one) instead
     of executing again. Still unknown after that → FAILED with a "check your
     positions first" message.
+
+    reply_within：第一问在这么多秒内没回话就抛 _StillExecuting，由调用方转到后台接着等
+    （见 _finish_later）。没有主循环（单测 / 脚本）时不起作用。
+    reply_within: raise _StillExecuting when the first ask is unanswered after this many
+    seconds, so the caller can keep waiting in the background. No effect without a main loop.
     """
     def _once(timeout: float) -> TradeRsp:
         try:
             return run_on_main_loop(make_call(timeout), timeout=timeout + 5.0)
         except TimeoutError:
-            return TradeRsp(ok=False, retcode="", message="Gateway 响应超时",
-                            deal=0, order=0, price=0.0, error="timeout")
+            return _no_answer()
 
-    rsp = _once(GATEWAY_TRADE_TIMEOUT)
-    if rsp.error not in _UNKNOWN_OUTCOME_ERRORS and rsp.retcode != "IN_PROGRESS":
+    loop = gateway_client._main_loop if reply_within is not None else None
+    if loop is not None and loop.is_running():
+        future = asyncio.run_coroutine_threadsafe(make_call(GATEWAY_TRADE_TIMEOUT), loop)
+        done, _ = concurrent.futures.wait([future], timeout=reply_within)
+        if not done:
+            raise _StillExecuting(future)
+        try:
+            rsp = future.result()
+        except TimeoutError:
+            rsp = _no_answer()
+    else:
+        rsp = _once(GATEWAY_TRADE_TIMEOUT)
+    if not _needs_reask(rsp):
         return rsp
+    _log_reask(order.action, order.client_order_id, rsp)
+    return _after_reask(order.action, order.client_order_id, _once(GATEWAY_RECONCILE_TIMEOUT))
+
+
+def _log_reask(action: str, client_order_id: str, rsp: TradeRsp) -> None:
     logger.warning(
         "Gateway %s %s 结果未知（error=%s retcode=%s），用同一 clientOrderId 再问一次",
-        order.action, order.client_order_id, rsp.error, rsp.retcode,
+        action, client_order_id, rsp.error, rsp.retcode,
     )
-    again = _once(GATEWAY_RECONCILE_TIMEOUT)
+
+
+def _after_reask(action: str, client_order_id: str, again: TradeRsp) -> TradeRsp:
+    """第二问的答复怎么算。/ What the second answer amounts to."""
     # 第二问连不上（connect_failed）也仍是「结果未知」：没发出去的只是这次追问，
     # 第一次请求已经发出、可能已执行——绝不能因为追问没连上就落成"未发出、可重试"。
     # A reconcile that fails to connect is still "outcome unknown": only the
@@ -442,7 +509,7 @@ def call_gateway_idempotent(order: Order, make_call) -> TradeRsp:
         )
     if again.replayed:
         logger.info("Gateway %s %s 第二问拿到缓存结果 -> ok=%s %s",
-                    order.action, order.client_order_id, again.ok, again.retcode)
+                    action, client_order_id, again.ok, again.retcode)
     return again
 
 
@@ -452,7 +519,7 @@ def call_gateway_idempotent(order: Order, make_call) -> TradeRsp:
 # 连接池排不上（每次最多 DB_POOL_TIMEOUT 8 秒），以及连接在半路被数据库端掐断（SQLAlchemy
 # 已作废连接池，下一次就是新连接）。重写同一组值是幂等的。次数不多：入口排队
 # （core/admission.py）已经把同时在途的下单数压住，而且前端整笔交易的等待上限是 160 秒
-# （client.ts 的 TRADE_TIMEOUT_MS，按网关最坏 140 秒定的），这里不能把总时长拖过它。
+# （client.ts 的 TRADE_TIMEOUT_MS），这里不能把总时长拖过它。
 # The broker answered but the write-back failed: retry rather than fall into the except
 # branch below, which records FAILED. The outcome is known at that point; dropping it shows
 # "failed" with no ticket and invites a duplicate re-order (2026-10-10 load test: 46 filled
@@ -460,7 +527,7 @@ def call_gateway_idempotent(order: Order, make_call) -> TradeRsp:
 # connection (up to DB_POOL_TIMEOUT, 8s, each) and a connection killed server-side mid-way
 # (SQLAlchemy has dropped the pool; the next try gets a fresh one). Rewriting the same values
 # is idempotent. Few attempts: admission (core/admission.py) bounds in-flight orders, and the
-# frontend gives a whole trade 160s (TRADE_TIMEOUT_MS, sized for the gateway's 140s worst).
+# frontend gives a whole trade 160s (TRADE_TIMEOUT_MS).
 RESULT_WRITE_ATTEMPTS = 2
 
 
@@ -750,7 +817,7 @@ def user_open_inflight(user_id: str) -> int:
 
 def try_gateway_execute(
     db: Session, order: Order, account: MT5Account | None = None,
-    logins: list[str] | None = None,
+    logins: list[str] | None = None, reply_within: float | None = None,
 ) -> dict | None:
     """如果是 gateway 来源账号，立即通过 gateway HTTP 执行订单。
 
@@ -761,18 +828,133 @@ def try_gateway_execute(
     logins：调用方已经有的该用户 gateway 账号列表，成交后推持仓用（见 _after_gateway_result）。
     account: the target row when the caller already loaded it. logins: the user's
     gateway logins when the caller has them, for the post-fill positions push.
+    reply_within：用户在等的请求传 ORDER_REPLY_WITHIN。到点还没回话就先返回（订单仍是
+    PENDING），后台接着等，在途名额也随之转给后台。后台批次（一键平仓、自动仓管）不传。
+    reply_within: user-facing requests pass ORDER_REPLY_WITHIN; past it the call returns with
+    the order still PENDING and the background takes over, in-flight slot included.
     """
     admitted: list[str] = []
     try:
-        return _try_gateway_execute(db, order, account, admitted, logins)
+        return _try_gateway_execute(db, order, account, admitted, logins, reply_within)
     finally:
         for uid in admitted:
             _release_user_open(uid)
 
 
+@dataclass
+class _TradeCtx:
+    """一笔网关指令在调网关前（字段都在内存里）记下的东西，写回与后台收尾用。
+
+    写回失败回滚之后订单字段会过期，账号行甚至可能在等券商的这段时间被删掉；转到后台后
+    原来的会话也没了。所以日志标识、订单列值、账号的 trade_mode 都在这里留一份。
+    What a gateway command keeps from before the call, for the write-back and the background
+    finish: a rollback expires the order, the account row may be deleted while we wait, and the
+    request's session is gone once the wait moves to the background.
+    """
+    order_id: str
+    user_id: str
+    action: str
+    client_order_id: str
+    mt5_login: str
+    snapshot: dict = field(repr=False)
+    account_trade_mode: str | None = None
+    logins: list[str] | None = None
+    sent_at: float | None = None
+
+    @property
+    def ident(self) -> tuple:
+        return (self.action, self.client_order_id, self.mt5_login)
+
+
+def _gateway_call(order: Order):
+    """这条指令对应的网关调用：返回 make_call(timeout) -> 协程；不认识的动作返回 None。
+
+    要用的字段在这里一次取好，不留着 order 本身：转到后台之后，原来的请求与它的会话都已
+    结束，那时再读 ORM 属性会去碰一个关掉的会话。
+    The gateway call for this command as make_call(timeout) -> coroutine; None for an unknown
+    action. Every field is read here once rather than holding on to the ORM object: once the
+    wait moves to the background, the request and its session are gone.
+    """
+    action, login, cid = order.action, int(order.mt5_login), order.client_order_id
+    symbol, tag = broker_symbol(order.symbol), order_source_tag(order)
+    side, volume, sl, tp, price = order.side, order.volume, order.sl, order.tp, order.price
+    ticket, pending_type = order.ticket, order.pending_type
+
+    if action == "ORDER":
+        # 发给 gateway 的是券商基础名：order.symbol 存的是信号侧写法
+        # （比特币是 BTCUSDT），而 gateway 的 ResolveSymbol 只会按前缀去补
+        # 账号组后缀，BTCUSDT 在券商品种表里没有任何前缀匹配，于是原样发
+        # 出去、必然被拒。后缀仍由 gateway 按账号组解析，这里只收敛名字。
+        # Send the broker base name: order.symbol holds the signal-side
+        # spelling (Bitcoin is BTCUSDT), and the gateway's ResolveSymbol
+        # only appends a group suffix to a prefix match — BTCUSDT matches
+        # nothing in the broker's table, so it went out as-is and was
+        # always rejected. The suffix still comes from the gateway's own
+        # per-group resolution; only the name is collapsed here.
+        return (lambda timeout: gw_open(
+            login, symbol,
+            side or "BUY", volume or 0.01,
+            sl or 0, tp or 0,
+            tag,
+            client_order_id=cid or "",
+            timeout=timeout,
+        ))
+    if action == "PENDING":
+        # 品种名同开仓：发券商基础名，后缀由网关按账号组解析。
+        # Same symbol handling as an open: broker base name, gateway adds the suffix.
+        return (lambda timeout: gw_pending(
+            login, symbol,
+            pending_type or "", volume or 0.01, price or 0,
+            sl or 0, tp or 0,
+            tag,
+            client_order_id=cid or "",
+            timeout=timeout,
+        ))
+    if action == "MODIFY_PENDING":
+        # price / sl / tp 原样透传：None = 这一项没说，网关保留现值。
+        # 与 MODIFY 分支同理，绝不能写 `or 0`——那会把「没说」变成「清除」。
+        # Passed through as-is: None means unspecified and the gateway keeps the
+        # current value. As in the MODIFY branch, never `or 0`.
+        return (lambda timeout: gw_modify_pending(
+            login, ticket or 0, price, sl, tp,
+            client_order_id=cid or "",
+            timeout=timeout,
+        ))
+    if action == "CANCEL_PENDING":
+        return (lambda timeout: gw_cancel(
+            login, ticket or 0,
+            client_order_id=cid or "",
+            timeout=timeout,
+        ))
+    if action == "CLOSE":
+        return (lambda timeout: gw_close(
+            login, ticket or 0, volume or 0,
+            cid or "",
+            client_order_id=cid or "",
+            timeout=timeout,
+        ))
+    if action == "MODIFY":
+        # sl / tp 原样透传：None 表示「这一侧没说」，gateway_client 会发成 null、
+        # 网关保留现值；0 才是清除。写成 `or 0` 会把两者混为一谈（见 trade_modify 注释）。
+        # Pass sl/tp through as-is: None means "unspecified" (sent as null, gateway
+        # keeps the current value); 0 is an explicit clear. `or 0` conflates the two.
+        #
+        # 同样走「超时再问一次」：改单没有 clientOrderId 缓存，第二问就是再改一次，
+        # 而设成同一组 SL/TP 天然幂等，重发无害。这样超时落 FAILED（请核对）
+        # 而不是 REJECTED——止损可能已经改上了。
+        # Also via the timeout re-ask: with no clientOrderId cache the second ask
+        # re-sends the modify, harmless since setting the same SL/TP is idempotent.
+        # A timeout now lands as FAILED ("check"), not REJECTED.
+        return (lambda timeout: gw_modify(
+            login, ticket or 0, sl, tp,
+            timeout=timeout,
+        ))
+    return None
+
+
 def _try_gateway_execute(
     db: Session, order: Order, account: MT5Account | None, admitted: list[str],
-    logins: list[str] | None = None,
+    logins: list[str] | None = None, reply_within: float | None = None,
 ) -> dict | None:
     """如果是 gateway 来源账号，立即通过 gateway HTTP 执行订单。
     返回 ORDER_UPDATE 推送载荷，或 None（非 gateway 账号）。
@@ -944,107 +1126,60 @@ def _try_gateway_execute(
     # Before the gateway call (fields still in memory), keep what the write-back fallback
     # needs: the log identity, the order's columns, the account's trade_mode. A rollback
     # expires them all, and the account row may even be deleted while we wait.
-    ident = (order.action, order.client_order_id, order.mt5_login)
-    snapshot = _column_snapshot(order)
-    account_trade_mode = account.trade_mode
-    rsp: TradeRsp | None = None
-
-    def _stamp_trade_mode() -> None:
-        # 打 trade_mode 章：用上面记下的账号值，不再单独查一次 mt5_accounts
-        # （规则同 gamification.stamp.stamp_order_trade_mode）。
-        # Stamp trade_mode from the value kept above instead of another mt5_accounts query
-        # (same rule as gamification.stamp.stamp_order_trade_mode).
-        from app.services.gamification.stamp import is_stampable
-        if (
-            is_stampable(order.status, order.action)
-            and order.trade_mode is None
-            and account_trade_mode is not None
-        ):
-            order.trade_mode = account_trade_mode
-
+    ctx = _TradeCtx(
+        order_id=order.id, user_id=order.user_id,
+        action=order.action, client_order_id=order.client_order_id, mt5_login=order.mt5_login,
+        snapshot=_column_snapshot(order), account_trade_mode=account.trade_mode, logins=logins,
+    )
     # 发单时刻（墙钟）：回执里带的持仓不会比它更早，成交后推持仓时据此判断有没有被别的帧
     # 超过（见 gateway_snapshot.push_positions_now 的 known_since）。
     # When the command went out (wall clock): the positions attached to the reply are no
     # older than this; the post-fill push uses it to tell whether another frame overtook
     # them (see known_since in gateway_snapshot.push_positions_now).
-    sent_at = time.time()
+    ctx.sent_at = time.time()
+    rsp: TradeRsp | None = None
     try:
-        if order.action == "ORDER":
-            # 发给 gateway 的是券商基础名：order.symbol 存的是信号侧写法
-            # （比特币是 BTCUSDT），而 gateway 的 ResolveSymbol 只会按前缀去补
-            # 账号组后缀，BTCUSDT 在券商品种表里没有任何前缀匹配，于是原样发
-            # 出去、必然被拒。后缀仍由 gateway 按账号组解析，这里只收敛名字。
-            # Send the broker base name: order.symbol holds the signal-side
-            # spelling (Bitcoin is BTCUSDT), and the gateway's ResolveSymbol
-            # only appends a group suffix to a prefix match — BTCUSDT matches
-            # nothing in the broker's table, so it went out as-is and was
-            # always rejected. The suffix still comes from the gateway's own
-            # per-group resolution; only the name is collapsed here.
-            rsp = call_gateway_idempotent(order, lambda timeout: gw_open(
-                login, broker_symbol(order.symbol),
-                order.side or "BUY", order.volume or 0.01,
-                order.sl or 0, order.tp or 0,
-                order_source_tag(order),
-                client_order_id=order.client_order_id or "",
-                timeout=timeout,
-            ))
-        elif order.action == "PENDING":
-            # 品种名同开仓：发券商基础名，后缀由网关按账号组解析。
-            # Same symbol handling as an open: broker base name, gateway adds the suffix.
-            rsp = call_gateway_idempotent(order, lambda timeout: gw_pending(
-                login, broker_symbol(order.symbol),
-                order.pending_type or "", order.volume or 0.01, order.price or 0,
-                order.sl or 0, order.tp or 0,
-                order_source_tag(order),
-                client_order_id=order.client_order_id or "",
-                timeout=timeout,
-            ))
-        elif order.action == "MODIFY_PENDING":
-            # price / sl / tp 原样透传：None = 这一项没说，网关保留现值。
-            # 与 MODIFY 分支同理，绝不能写 `or 0`——那会把「没说」变成「清除」。
-            # Passed through as-is: None means unspecified and the gateway keeps the
-            # current value. As in the MODIFY branch, never `or 0`.
-            rsp = call_gateway_idempotent(order, lambda timeout: gw_modify_pending(
-                login, order.ticket or 0, order.price, order.sl, order.tp,
-                client_order_id=order.client_order_id or "",
-                timeout=timeout,
-            ))
-        elif order.action == "CANCEL_PENDING":
-            rsp = call_gateway_idempotent(order, lambda timeout: gw_cancel(
-                login, order.ticket or 0,
-                client_order_id=order.client_order_id or "",
-                timeout=timeout,
-            ))
-        elif order.action == "CLOSE":
-            rsp = call_gateway_idempotent(order, lambda timeout: gw_close(
-                login, order.ticket or 0, order.volume or 0,
-                order.client_order_id or "",
-                client_order_id=order.client_order_id or "",
-                timeout=timeout,
-            ))
-        elif order.action == "MODIFY":
-            # sl / tp 原样透传：None 表示「这一侧没说」，gateway_client 会发成 null、
-            # 网关保留现值；0 才是清除。写成 `or 0` 会把两者混为一谈（见 trade_modify 注释）。
-            # Pass sl/tp through as-is: None means "unspecified" (sent as null, gateway
-            # keeps the current value); 0 is an explicit clear. `or 0` conflates the two.
-            #
-            # 同样走「超时再问一次」：改单没有 clientOrderId 缓存，第二问就是再改一次，
-            # 而设成同一组 SL/TP 天然幂等，重发无害。这样超时落 FAILED（请核对）
-            # 而不是 REJECTED——止损可能已经改上了。
-            # Also via the timeout re-ask: with no clientOrderId cache the second ask
-            # re-sends the modify, harmless since setting the same SL/TP is idempotent.
-            # A timeout now lands as FAILED ("check"), not REJECTED.
-            rsp = call_gateway_idempotent(order, lambda timeout: gw_modify(
-                login, order.ticket or 0, order.sl, order.tp,
-                timeout=timeout,
-            ))
-        else:
+        make_call = _gateway_call(order)
+        if make_call is None:
             order.status = "FAILED"
             order.message = f"未知指令类型: {order.action}"
             db.commit()
             db.refresh(order)
             return order_update_payload(order)
+        rsp = call_gateway_idempotent(order, make_call, reply_within)
+    except _StillExecuting as waiting:
+        # 在途名额转给后台：等到结果落库才归还，否则慢的时候反而能无限连下。
+        # The in-flight slot moves to the background and is returned once the outcome is stored.
+        slots = list(admitted)
+        admitted.clear()
+        logger.warning(
+            "Gateway %s %s 超过 %.0f 秒没回话，先按等回执答复，后台继续等 mt5=%s",
+            ctx.action, ctx.client_order_id, reply_within, ctx.mt5_login,
+        )
+        _submit(_finish_later(ctx, waiting.future, make_call, slots), "慢单后台收尾")
+        return order_update_payload(order)
+    except Exception as e:  # noqa: BLE001
+        return _record_failure(db, order, rsp, e, ctx)
+    return _record_result(db, order, rsp, ctx)
 
+
+def _stamp_trade_mode(order: Order, ctx: _TradeCtx) -> None:
+    """打 trade_mode 章：用调网关前记下的账号值，不再单独查一次 mt5_accounts
+    （规则同 gamification.stamp.stamp_order_trade_mode）。
+    Stamp trade_mode from the value kept before the call instead of another mt5_accounts query
+    (same rule as gamification.stamp.stamp_order_trade_mode)."""
+    from app.services.gamification.stamp import is_stampable
+    if (
+        is_stampable(order.status, order.action)
+        and order.trade_mode is None
+        and ctx.account_trade_mode is not None
+    ):
+        order.trade_mode = ctx.account_trade_mode
+
+
+def _record_result(db: Session, order: Order, rsp: TradeRsp, ctx: _TradeCtx) -> dict:
+    """把网关的答复写进订单，返回 ORDER_UPDATE 载荷。/ Store the gateway's answer; returns the payload."""
+    try:
         # 撤单已被上面的 delivered 标记拦住；万一库里的状态还是在等待期间被别处改掉了
         # （超时作废、人工改库），仍然写入真实结果——券商那边确实执行了，账面必须跟着
         # 成交走——但留一条告警，不让「已撤销→已成交」悄无声息地发生。
@@ -1080,7 +1215,7 @@ def _try_gateway_execute(
                     db_status, order.action, order.client_order_id, order.mt5_login,
                 )
             apply_trade_result(order, rsp)
-            _stamp_trade_mode()
+            _stamp_trade_mode(order, ctx)
             _commit_keep_loaded(db, order)
             # 等待期间被作废 / 撤回、结果却是成交：记一条「结果更正」。db_status 是上面那次读到的
             # 原状态；字段都还在内存里（_commit_keep_loaded 不作废），会话的连接已在提交时归还，
@@ -1097,7 +1232,7 @@ def _try_gateway_execute(
                     was=db_status, now=order.status, bind=db,
                 )
 
-        _write_with_retry(db, ident, _write_back)
+        _write_with_retry(db, ctx.ident, _write_back)
 
         # 网关耗时并排打出来（gateway_ms 是网关侧总耗时，dealer_ms 是其中等券商回执
         # 的部分）：用户说"下单慢"时，这一行就能分出是网关内部慢还是券商 dealer 慢。
@@ -1109,82 +1244,231 @@ def _try_gateway_execute(
             order.action, order.client_order_id, order.mt5_login,
             order.status, rsp.deal, rsp.order, rsp.elapsed_ms, rsp.dealer_ms,
         )
-        _after_gateway_result(db, order, rsp, logins, sent_at=sent_at)
+        _after_gateway_result(db, order, rsp, ctx.logins, sent_at=ctx.sent_at)
+        _follow_unknown(order, rsp, ctx)
         return order_update_payload(order)
+    except Exception as e:  # noqa: BLE001
+        return _record_failure(db, order, rsp, e, ctx)
 
-    except Exception as e:
-        logger.error("Gateway 执行异常: %s %s", ident[1], e)
-        if rsp is not None and _retryable_write_error(e):
-            # 重试用尽仍写不进去，但券商的回话就在手里：最后再试一次写真实结果，绝不写 FAILED。
-            # 回滚让订单字段过期了，先把调网关前记下的列值原样放回（不查库），再套上券商结果。
-            # 还写不进去：成交号打进 CRITICAL 日志供人工对账，内存里按快照回一帧 FAILED
-            # （界面语义「先核对持仓」）并带成交号——调用方随后 _serialize(order) 读的都是内存，
-            # 不会再去碰数据库、变成一个让人重下单的「服务繁忙」。
-            # Out of retries, but the broker's answer is in hand: one last attempt to record the
-            # real outcome, never FAILED. The rollback expired the order, so the columns kept
-            # before the gateway call are put back (no query) and the broker result applied. If
-            # that fails too, log the tickets at CRITICAL for manual reconciliation and answer
-            # FAILED ("check your positions") with the deal number, all from memory — callers
-            # then _serialize(order) without touching the database, instead of a "busy" error
-            # that invites a re-order.
-            try:
-                db.rollback()
-                _restore_columns(order, snapshot)
-                apply_trade_result(order, rsp)
-                _stamp_trade_mode()
-                _commit_keep_loaded(db, order)
-                return order_update_payload(order)
-            except Exception as inner:
-                db.rollback()
-                logger.critical(
-                    "Gateway 已执行但结果写不进数据库，请人工对账: %s %s mt5=%s ok=%s deal=%s order=%s "
-                    "position=%s: %s",
-                    *ident, rsp.ok, rsp.deal, rsp.order, rsp.position, inner,
-                )
-                deal = rsp.deal or rsp.order or "-"
-                _restore_columns(order, {
-                    **snapshot,
-                    "status": "FAILED",
-                    "message": (
-                        f"券商已回执（成交号 {deal}），但平台记录暂时写入失败，请先核对持仓，不要重复下单 / "
-                        f"the broker answered (deal {deal}) but the platform could not record it yet; "
-                        "check your positions before placing again"
-                    ),
-                })
-                return order_update_payload(order)
-        # 先回滚再写。异常很可能就是上面那次 commit 抛的（约束冲突、连接断、
-        # 数值越界……），此时事务已经作废，不回滚就直接 commit 会抛
-        # PendingRollbackError，把一个"落 FAILED"的补救动作变成 500——订单留在
-        # PENDING，5 分钟后被 stale 判定作废，而券商那边可能真成交了。
-        #
-        # 这段本身也可能失败（数据库彻底连不上），所以再包一层：宁可日志里留下
-        # "连状态都写不回去"，也不要让异常盖掉上面那条更有信息量的 logger.error。
-        #
-        # Roll back before writing. The exception is quite likely the commit above
-        # (constraint, dropped connection, numeric overflow); the transaction is
-        # then already void and committing again raises PendingRollbackError,
-        # turning this FAILED-recording fallback into a 500. The order would stay
-        # PENDING, get voided by the stale sweep five minutes later — while the
-        # broker may actually have filled it.
-        #
-        # This recovery can itself fail (database unreachable), so it is wrapped:
-        # better a log line saying we could not even record the status than an
-        # exception masking the more informative error above.
+
+def _record_failure(
+    db: Session, order: Order, rsp: TradeRsp | None, e: Exception, ctx: _TradeCtx,
+) -> dict:
+    """执行或写库途中抛了异常时的收尾。rsp 不为 None = 券商已经答复。
+    Clean-up when the call or the write-back raised; rsp set means the broker did answer."""
+    logger.error("Gateway 执行异常: %s %s", ctx.client_order_id, e)
+    if rsp is not None and _retryable_write_error(e):
+        # 重试用尽仍写不进去，但券商的回话就在手里：最后再试一次写真实结果，绝不写 FAILED。
+        # 回滚让订单字段过期了，先把调网关前记下的列值原样放回（不查库），再套上券商结果。
+        # 还写不进去：成交号打进 CRITICAL 日志供人工对账，内存里按快照回一帧 FAILED
+        # （界面语义「先核对持仓」）并带成交号——调用方随后 _serialize(order) 读的都是内存，
+        # 不会再去碰数据库、变成一个让人重下单的「服务繁忙」。
+        # Out of retries, but the broker's answer is in hand: one last attempt to record the
+        # real outcome, never FAILED. The rollback expired the order, so the columns kept
+        # before the gateway call are put back (no query) and the broker result applied. If
+        # that fails too, log the tickets at CRITICAL for manual reconciliation and answer
+        # FAILED ("check your positions") with the deal number, all from memory — callers
+        # then _serialize(order) without touching the database, instead of a "busy" error
+        # that invites a re-order.
         try:
             db.rollback()
-            order.status = "FAILED"
-            order.message = EXECUTION_ERROR_MESSAGE
-            db.commit()
-            db.refresh(order)
+            _restore_columns(order, ctx.snapshot)
+            apply_trade_result(order, rsp)
+            _stamp_trade_mode(order, ctx)
+            _commit_keep_loaded(db, order)
+            return order_update_payload(order)
         except Exception as inner:
-            logger.error(
-                "Gateway 执行异常后连状态都没能写回: %s %s",
-                order.client_order_id, inner,
-            )
             db.rollback()
-            # 内存里的对象仍按 FAILED 返回，让调用方推一帧给前端；库里那条会由
-            # stale 判定兜底。/ Return FAILED from the in-memory object so the caller
-            # still pushes a frame; the row is left to the stale sweep.
-            order.status = "FAILED"
-            order.message = EXECUTION_ERROR_MESSAGE
-        return order_update_payload(order)
+            logger.critical(
+                "Gateway 已执行但结果写不进数据库，请人工对账: %s %s mt5=%s ok=%s deal=%s order=%s "
+                "position=%s: %s",
+                *ctx.ident, rsp.ok, rsp.deal, rsp.order, rsp.position, inner,
+            )
+            deal = rsp.deal or rsp.order or "-"
+            _restore_columns(order, {
+                **ctx.snapshot,
+                "status": "FAILED",
+                "message": (
+                    f"券商已回执（成交号 {deal}），但平台记录暂时写入失败，请先核对持仓，不要重复下单 / "
+                    f"the broker answered (deal {deal}) but the platform could not record it yet; "
+                    "check your positions before placing again"
+                ),
+            })
+            return order_update_payload(order)
+    # 先回滚再写。异常很可能就是上面那次 commit 抛的（约束冲突、连接断、
+    # 数值越界……），此时事务已经作废，不回滚就直接 commit 会抛
+    # PendingRollbackError，把一个"落 FAILED"的补救动作变成 500——订单留在
+    # PENDING，5 分钟后被 stale 判定作废，而券商那边可能真成交了。
+    #
+    # 这段本身也可能失败（数据库彻底连不上），所以再包一层：宁可日志里留下
+    # "连状态都写不回去"，也不要让异常盖掉上面那条更有信息量的 logger.error。
+    #
+    # Roll back before writing. The exception is quite likely the commit above
+    # (constraint, dropped connection, numeric overflow); the transaction is
+    # then already void and committing again raises PendingRollbackError,
+    # turning this FAILED-recording fallback into a 500. The order would stay
+    # PENDING, get voided by the stale sweep five minutes later — while the
+    # broker may actually have filled it.
+    #
+    # This recovery can itself fail (database unreachable), so it is wrapped:
+    # better a log line saying we could not even record the status than an
+    # exception masking the more informative error above.
+    try:
+        db.rollback()
+        order.status = "FAILED"
+        order.message = EXECUTION_ERROR_MESSAGE
+        db.commit()
+        db.refresh(order)
+    except Exception as inner:
+        logger.error(
+            "Gateway 执行异常后连状态都没能写回: %s %s",
+            order.client_order_id, inner,
+        )
+        db.rollback()
+        # 内存里的对象仍按 FAILED 返回，让调用方推一帧给前端；库里那条会由
+        # stale 判定兜底。/ Return FAILED from the in-memory object so the caller
+        # still pushes a frame; the row is left to the stale sweep.
+        order.status = "FAILED"
+        order.message = EXECUTION_ERROR_MESSAGE
+    return order_update_payload(order)
+
+
+# ---------- 后台收尾 / finishing in the background ----------
+
+
+def _submit(coro, what: str) -> None:
+    from app.services.pending_orders import submit_to_main_loop
+
+    submit_to_main_loop(coro, what)
+
+
+async def _push_order(user_id: str, payload: dict | None) -> None:
+    if payload is not None:
+        from app.services.connection_manager import manager
+
+        await manager.push_to_client(user_id, payload)
+
+
+def _store_later(ctx: _TradeCtx, rsp: TradeRsp | None, error: Exception | None) -> dict | None:
+    """在线程里用自己的会话把结果落库（原请求的会话早已关闭）。
+    Store the outcome in a thread with its own session; the request's is long closed."""
+    from app.core.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        order = db.get(Order, ctx.order_id)
+        if order is None:
+            logger.critical("慢单有结果但订单行不见了，请人工对账: %s %s mt5=%s rsp=%s", *ctx.ident, rsp)
+            return None
+        if error is not None:
+            return _record_failure(db, order, rsp, error, ctx)
+        return _record_result(db, order, rsp, ctx)
+    finally:
+        db.close()
+
+
+async def _finish_later(ctx: _TradeCtx, future, make_call, slots: list[str]) -> None:
+    """接着等第一问；仍不明就再问一次，然后落库、推送。跑在主循环上，不占线程、不占连接。
+    服务若在这期间重启，订单停在 PENDING，由 stale 清扫去问网关补上结果。
+    Keep waiting on the first ask, re-ask once if still unknown, then store and push. Runs on
+    the main loop, holding no thread or connection. If the service restarts meanwhile the order
+    stays PENDING and the stale sweep asks the gateway for the outcome."""
+    try:
+        rsp: TradeRsp | None = None
+        error: Exception | None = None
+        try:
+            try:
+                rsp = await asyncio.wait_for(asyncio.wrap_future(future), GATEWAY_TRADE_TIMEOUT + 5.0)
+            except TimeoutError:
+                rsp = _no_answer()
+            if _needs_reask(rsp):
+                _log_reask(ctx.action, ctx.client_order_id, rsp)
+                try:
+                    again = await asyncio.wait_for(
+                        make_call(GATEWAY_RECONCILE_TIMEOUT), GATEWAY_RECONCILE_TIMEOUT + 5.0)
+                except TimeoutError:
+                    again = _no_answer()
+                rsp = _after_reask(ctx.action, ctx.client_order_id, again)
+        except Exception as e:  # noqa: BLE001
+            rsp, error = None, e
+        payload = await asyncio.to_thread(_store_later, ctx, rsp, error)
+        await _push_order(ctx.user_id, payload)
+        if "PENDING" in ctx.action:
+            from app.services.pending_orders import push_gateway_pending_orders
+
+            logins = ctx.logins or await asyncio.to_thread(_live_gateway_logins, ctx.user_id)
+            if logins:
+                await push_gateway_pending_orders(ctx.user_id, logins)
+    finally:
+        for uid in slots:
+            _release_user_open(uid)
+
+
+def _follow_unknown(order: Order, rsp: TradeRsp, ctx: _TradeCtx) -> None:
+    """开仓 / 平仓记成了「结果未知」：后台接着等网关的核对结论。绝不抛异常。
+    An open / close recorded as unknown: keep watching for the gateway's verdict. Never raises."""
+    if order.status != "FAILED" or ctx.action not in _VERDICT_KINDS:
+        return
+    if rsp.retcode != PLACED_UNCONFIRMED and rsp.error not in _UNKNOWN_OUTCOME_ERRORS:
+        return
+    loop = gateway_client._main_loop
+    if loop is None or not loop.is_running():
+        return
+    try:
+        _submit(_watch_verdict(ctx), "核对结论跟进")
+    except Exception:  # noqa: BLE001
+        logger.exception("核对结论跟进没能启动: %s %s", ctx.action, ctx.client_order_id)
+
+
+async def _watch_verdict(ctx: _TradeCtx) -> None:
+    """按 VERDICT_DELAYS 去问网关，有结论就更正订单并推送。/ Poll for the verdict, then correct and push."""
+    for delay in VERDICT_DELAYS:
+        await asyncio.sleep(delay)
+        data = await gw_trade_result(
+            int(ctx.mt5_login), ctx.client_order_id, _VERDICT_KINDS[ctx.action], timeout=6.0)
+        if not data or data.get("status") != "done":
+            continue
+        retcode = str(data.get("retcode") or "")
+        filled = bool(data.get("tradeOk"))
+        # 没有结论时网关仍回那条「已发出、结果未知」；内部异常（exception）也不算结论。
+        # Without a verdict it still says "unconfirmed"; an internal exception isn't one either.
+        if not filled and (
+            not retcode.startswith("MT_RET_") or retcode in (PLACED_UNCONFIRMED, "MT_RET_REQUEST_TIMEOUT")
+        ):
+            continue
+        payload = await asyncio.to_thread(_store_verdict, ctx, data if filled else None)
+        await _push_order(ctx.user_id, payload)
+        return
+    logger.warning("Gateway 一直没有核对结论，需人工核对: %s %s mt5=%s", *ctx.ident)
+
+
+def _store_verdict(ctx: _TradeCtx, fill: dict | None) -> dict | None:
+    """把核对结论写进仍是 FAILED 的订单：fill = 成交明细，None = 确认没成交。
+    Write the verdict while the order is still FAILED: fill carries the deal, None = not executed."""
+    from app.core.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        order = db.get(Order, ctx.order_id)
+        if order is None or order.status != "FAILED":
+            return None
+        if fill is None:
+            changed = db.query(Order).filter(Order.id == order.id, Order.status == "FAILED").update(
+                {Order.status: "REJECTED", Order.message: NOT_FILLED_MESSAGE,
+                 Order.updated_at: datetime.now(timezone.utc)}, synchronize_session=False)
+            db.commit()
+            if not changed:
+                return None
+            db.refresh(order)
+            logger.info("核对结论：没有成交 %s %s mt5=%s", *ctx.ident)
+            return order_update_payload(order)
+        rsp = TradeRsp(
+            ok=True, retcode=str(fill.get("retcode") or ""), message="",
+            deal=int(fill.get("deal") or 0), order=int(fill.get("order") or 0),
+            price=float(fill.get("price") or 0.0), position=int(fill.get("position") or 0),
+            replayed=True,
+        )
+        logger.info("核对结论：已经成交 %s %s mt5=%s", *ctx.ident)
+        return _record_result(db, order, rsp, ctx)
+    finally:
+        db.close()

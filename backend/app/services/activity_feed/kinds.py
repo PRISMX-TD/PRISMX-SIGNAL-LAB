@@ -60,6 +60,7 @@ ADMIN_EMAIL_AUTO = "admin.email_auto"
 ADMIN_LUCKY = "admin.lucky"
 ADMIN_OPS = "admin.ops"
 ADMIN_GAMIFICATION = "admin.gamification"
+FEATURED_COMPETITION_FIELD = "gamification:featured_competition_id"   # 审计行的 field / the audit row's field
 ADMIN_TICKET = "admin.ticket"
 ADMIN_OTHER = "admin.other"
 

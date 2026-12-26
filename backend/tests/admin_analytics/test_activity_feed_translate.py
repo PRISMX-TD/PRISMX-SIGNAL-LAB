@@ -956,6 +956,8 @@ def test_admin_account_settings_ops_and_links(db):
     agent = _user(db, "agent@t.co", nickname="Agent")
     t = _user(db, "t@t.co")
     db.add(InviteLink(code="link0001", label="渠道 A"))
+    comp = Competition(name="十月实盘赛", starts_at=T0, ends_at=T0 + timedelta(days=30))
+    db.add(comp)
     db.commit()
     rows = {
         "disable": _audit(db, admin, t, "account:disable", '{"disabledAt": null, "reason": null}',
@@ -970,6 +972,8 @@ def test_admin_account_settings_ops_and_links(db):
         ],
         "gami": _audit(db, admin, admin, "gamification:competitions_public_enabled", "false", "true", op="o6",
                        at=T0 + timedelta(minutes=5)),
+        "featured": _audit(db, admin, admin, "gamification:featured_competition_id", f'"{comp.id}"', '"gone"', op="o6b",
+                           at=T0 + timedelta(minutes=5, seconds=30)),
         "ops": _audit(db, admin, admin, "ops:restart-loop:candles", "", "scheduled", op="o7", at=T0 + timedelta(minutes=6)),
         "create": _audit(db, admin, admin, "invite:link0001", "",
                          '{"label": "渠道 A", "isActive": true, "grantsTrial": true, "competitionId": null, '
@@ -1004,6 +1008,9 @@ def test_admin_account_settings_ops_and_links(db):
     g = items[f"a:{rows['gami'].id}"]
     assert g["kind"] == "admin.gamification" and g["params"]["key"] == "competitions_public_enabled"
     assert (g["params"]["old"], g["params"]["new"]) == (False, True)
+    # 主推比赛带上比赛名；比赛已删就没有名字 / the featured competition carries its name; a deleted one has none
+    f = items[f"a:{rows['featured'].id}"]["params"]["changes"][0]
+    assert (f["old"], f["old_name"], f["new"], "new_name" in f) == (comp.id, "十月实盘赛", "gone", False)
     assert items[f"a:{rows['ops'].id}"]["params"] == {"action": "restart-loop", "target": "candles", "result": "scheduled"}
     c = items[f"a:{rows['create'].id}"]
     assert c["kind"] == "admin.invite_link" and c["params"]["action"] == "create" and c["params"]["label"] == "渠道 A"

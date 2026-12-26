@@ -14,7 +14,7 @@ from .kinds import (
     ADMIN_EMAIL, ADMIN_EMAIL_AUTO, ADMIN_GAMIFICATION, ADMIN_INVITE_LINK, ADMIN_LUCKY, ADMIN_OPS,
     ADMIN_SETTING, ADMIN_TICKET, ADMIN_USER_ATTRIBUTION, ADMIN_USER_DISABLE, ADMIN_USER_EDIT,
     ADMIN_USER_ENABLE, ADMIN_USER_PLAN, ADMIN_USER_ROLE, ADMIN_VERIFY_EMAIL, AGENT_PLAN,
-    AUTO_PARTIAL_TP, AUTO_SL, PENDING_CANCEL, PENDING_MODIFY, PENDING_PLACE, PLAN_AUTO_EXPIRE,
+    AUTO_PARTIAL_TP, AUTO_SL, FEATURED_COMPETITION_FIELD, PENDING_CANCEL, PENDING_MODIFY, PENDING_PLACE, PLAN_AUTO_EXPIRE,
     PLAN_INVITE_TRIAL, PLAN_PAYMENT, PLAN_PAYMENT_ISSUE, PLAN_REFUND, PLAN_TRIAL_CLAIM,
     SLTP_MODIFY, STATUSES, TRADE_CLOSE, TRADE_OPEN, _AUTO_SL_MODES, _DEAL_REASONS, _GONE_MARK,
     _GOOGLE_SIGNUP_WINDOW, _TRIAL_FOLD_EMAIL, _TRIAL_FOLD_GOOGLE, _VOL_EPS,
@@ -375,6 +375,12 @@ def _audit_params(p: _Proto, ctx: _Ctx) -> dict:
             entry = {"key": key, "old": _parse_value(old, json_always=True), "new": _parse_value(new, json_always=True)}
             if kind == ADMIN_SETTING:
                 entry = {"group": group, **entry}
+            if f == FEATURED_COMPETITION_FIELD:
+                # 比赛已删就没有名字，页面退回只说「设置了 / 更换了」。/ A deleted one has no name.
+                for side in ("old", "new"):
+                    name = ctx.comp_names.get(entry[side]) if isinstance(entry[side], str) else None
+                    if name:
+                        entry[f"{side}_name"] = name
             changes.append(entry)
         single = changes[0] if len(changes) == 1 else None
         out = {
