@@ -217,9 +217,7 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
   // ──── primitive 与场景 / primitive & scene ────
   const fmtPrice = useCallback((p: number) => p.toFixed(digits), [digits])
   const labels = useMemo<DrawLabels>(() => ({
-    bars: String(t('charts.draw.lbl.bars')), rr: String(t('charts.draw.lbl.rr')), target: String(t('charts.draw.lbl.target')),
-    stop: String(t('charts.draw.lbl.stop')), qty: String(t('charts.draw.lbl.qty')), risk: String(t('charts.draw.lbl.risk')),
-    pips: String(t('charts.draw.lbl.pips')),
+    bars: String(t('charts.draw.lbl.bars')), pips: String(t('charts.draw.lbl.pips')), lots: (n: string) => String(t('charts.v2.lots', { n })),
     ls: String(t('charts.draw.lbl.ls')), hd: String(t('charts.draw.lbl.hd')), rs: String(t('charts.draw.lbl.rs')),
     dur: (sec: number) => {
       const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.round((sec % 3600) / 60)
@@ -1065,19 +1063,20 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
   // 卸载时收起放大镜 / the loupe closes on unmount
   useEffect(() => () => hideLoupe(), [])
 
-  // ──── 触屏：点一下选中 / touch: tap to select ────
+  // ──── 图表收到的点击：点空白取消选中，触屏点线选中 ────
+  // 鼠标移开画线后交互层就让开了，点空白只会落到图表上，所以取消选中要在这里做。
+  // Clicks the chart gets: empty space deselects, a tap on a drawing selects. Once the mouse leaves a
+  // drawing the layer steps aside, so a click on empty space only reaches the chart and must deselect here.
   useEffect(() => {
     const onClick = (p: MouseEventParams) => {
       if (!isPointer(toolRef.current)) return
-      if (!p.hoveredObjectId && !p.point) { select([]); return }
-      if (!lastTouchRef.current || p.paneIndex !== 0) return
       const el = overlayRef.current
       const src = p.sourceEvent
       if (!el || !src) return
       const r = el.getBoundingClientRect()
-      const hit = primRef.current?.hitAt(src.clientX - r.left, src.clientY - r.top)
-      if (!hit) return
-      touchSelRef.current = true
+      const hit = p.paneIndex === 0 ? primRef.current?.hitAt(src.clientX - r.left, src.clientY - r.top) : null
+      if (!hit) { if (selRef.current.length) select([]); return }
+      touchSelRef.current = lastTouchRef.current
       el.style.pointerEvents = 'auto'
       select([hit.d.id])
     }

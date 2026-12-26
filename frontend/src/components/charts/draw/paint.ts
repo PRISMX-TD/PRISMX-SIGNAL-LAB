@@ -5,7 +5,9 @@ import { type Drawing, fontSizeOf } from './model'
 
 export interface Px { x: number; y: number }
 export interface DrawLabels {
-  bars: string; rr: string; target: string; stop: string; qty: string; risk: string; pips: string
+  bars: string; pips: string
+  // 带单位的手数（0.50 手）/ lots with their unit (0.50 lots)
+  lots: (n: string) => string
   dur: (sec: number) => string
   // 头肩形态的「左肩 / 头 / 右肩」/ head & shoulders labels
   ls?: string; hd?: string; rs?: string

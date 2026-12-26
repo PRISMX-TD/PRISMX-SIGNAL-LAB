@@ -11,6 +11,7 @@ import {
   arrowHead, lineText, pct, signed, textWidth, pointInPoly,
 } from './paint'
 import { EXT } from './ext'
+import { paintReadout } from './positionReadout'
 
 export type { Px, DrawLabels, DrawEnv } from './paint'
 
@@ -197,8 +198,8 @@ export function renderDrawing(ctx: CanvasRenderingContext2D, d: Drawing, px: Px[
       ctx.strokeStyle = UPC; ctx.beginPath(); ctx.moveTo(xL, yT); ctx.lineTo(xR, yT); ctx.stroke()
       ctx.strokeStyle = DNC; ctx.beginPath(); ctx.moveTo(xL, yS); ctx.lineTo(xR, yS); ctx.stroke()
       ctx.strokeStyle = env.theme.text; ctx.beginPath(); ctx.moveTo(xL, yE); ctx.lineTo(xR, yE); ctx.stroke()
-      // 目标 / 盈亏比手数 / 止损三块标签会挡住 K 线：点中这一笔才显示，平时只留色块和线
-      // The target / R:R / stop labels cover the candles: shown only while this one is selected
+      // 三块读数会挡住 K 线：点中这一笔才显示，平时只留色块和线（内容和位置见 positionReadout.ts）
+      // The readouts cover the candles: shown only while this one is selected (see positionReadout.ts)
       if (picked && showLabelOf(d)) {
         const slDist = Math.abs(e - st), tpDist = Math.abs(tg - e)
         const rr = slDist > 0 ? tpDist / slDist : 0
@@ -214,12 +215,10 @@ export function renderDrawing(ctx: CanvasRenderingContext2D, d: Drawing, px: Px[
           const s = env.size(slDist, e)
           riskAmt = s.risk; q = s.q
         }
-        const money = (v: number | null, sign: string) => (v != null && Number.isFinite(v) ? `  ${sign}${v.toFixed(2)}` : '')
-        const pipsT = env.pips(tpDist), pipsS = env.pips(slDist)
-        const cx = (xL + xR) / 2
-        labelBox(ctx, [`${env.L.target}: ${env.fmtPrice(tg)} (${Math.abs(pct(e, tg)).toFixed(2)}%)${pipsT != null ? ` ${pipsT.toFixed(1)} ${env.L.pips}` : ''}${money(riskAmt != null ? riskAmt * rr : null, '+')}`], cx, yT, withAlpha(UPC, 0.9), '#04130a', yT < yE ? 'above' : 'below')
-        labelBox(ctx, [`${env.L.stop}: ${env.fmtPrice(st)} (${Math.abs(pct(e, st)).toFixed(2)}%)${pipsS != null ? ` ${pipsS.toFixed(1)} ${env.L.pips}` : ''}${money(riskAmt, '−')}`], cx, yS, withAlpha(DNC, 0.9), '#1a0508', yS < yE ? 'above' : 'below')
-        labelBox(ctx, [`${env.L.rr}: ${rr.toFixed(2)}${q != null ? `  ${env.L.qty}: ${q.toFixed(2)}` : ''}`], cx, yE, lbg, lfg)
+        paintReadout(ctx, env, { xL, xR, yE, yT, yS }, {
+          rr, qty: q, win: riskAmt != null ? riskAmt * rr : null, loss: riskAmt,
+          pipsT: env.pips(tpDist), pipsS: env.pips(slDist), pctT: Math.abs(pct(e, tg)), pctS: Math.abs(pct(e, st)),
+        })
       }
       break
     }

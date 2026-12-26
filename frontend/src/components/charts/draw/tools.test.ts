@@ -11,7 +11,7 @@ const env: DrawEnv = {
   t2x: (t) => t / 60, p2y: (p) => 400 - p, y2p: (y) => 400 - y,
   fmtPrice: (p) => p.toFixed(2), bars: (a, b) => Math.abs(b - a) / 60,
   pips: () => null, qty: () => null,
-  L: { bars: 'bars', rr: 'rr', target: 't', stop: 's', qty: 'q', risk: 'r', pips: 'p', dur: () => '' },
+  L: { bars: 'bars', pips: 'p', lots: (n: string) => `${n} lots`, dur: () => '' },
   theme: { bg: '#000', text: '#fff' }, touch: false,
 }
 const px = (d: Drawing) => d.pts.map((p) => ({ x: env.t2x(p.t)!, y: env.p2y(p.p)! }))
@@ -143,7 +143,8 @@ describe('draw tools, batch 2', () => {
       const d = mk(type, [[100, 100], [200, type === 'long' ? 110 : 90], [200, type === 'long' ? 90 : 110]])
       expect(texts(d, false, false), type).toEqual([])
       expect(texts(d, true, false), type).toEqual([])
-      expect(texts(d, true, true), type).toHaveLength(3)
+      // 目标 / 止损没金额时写点数或百分比，入场线写盈亏比 / target and stop, plus R:R on the entry line
+      expect(texts(d, true, true).some((s) => s.startsWith('1:')), type).toBe(true)
       expect(texts({ ...d, showLabel: false }, true, true), type).toEqual([])
     }
   })
