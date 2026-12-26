@@ -109,6 +109,8 @@ server {
     include snippets/prismx-ops.conf;
 
     location / {
+        # 网页文件多，用单独的宽松一档，不占接口的名额 / web files: own looser zone
+        limit_req zone=prismx_sg_web burst=1000 nodelay;
         proxy_pass https://76.76.21.21;
         proxy_http_version 1.1;
         proxy_set_header Host www.prismxsignallab.com;
