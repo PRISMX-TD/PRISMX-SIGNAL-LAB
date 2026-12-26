@@ -106,6 +106,8 @@ export const SETTLE_MAX_MS = 8000
 // left on the left it merges at once, so no blank space shows.
 export const PAN_STILL_MS = 200
 export const PAN_EDGE_BARS = 20
+// 翻页失败后，拖动触发的翻页歇这么久（拖动时每动一下都会来要）/ after a failed page, panning rests this long (it asks on every move)
+export const PAGE_FAIL_REST_MS = 3000
 
 // 起一个会话，返回停止函数。/ Start a session; returns its stop function.
 export function startChartDataSession(d: ChartDataSessionDeps): () => void {
@@ -364,8 +366,10 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
   })
   // hold：拖动触发的翻页才等手势停下；跳转日期这类主动翻页拿到就并。
   // hold: only pages triggered by panning wait for the gesture; go-to-date merges on arrival.
+  let pageFailedAt = 0
   const loadOlder = (hold = false): Promise<boolean> => {
     if (!alive || !historyApplied || loadingOlderRef.current || !hasMoreHistoryRef.current) return Promise.resolve(false)
+    if (hold && Date.now() - pageFailedAt < PAGE_FAIL_REST_MS) return Promise.resolve(false)
     const arr = candlesRef.current
     if (arr.length === 0) return Promise.resolve(false)
     loadingOlderRef.current = true
@@ -416,6 +420,7 @@ export function startChartDataSession(d: ChartDataSessionDeps): () => void {
       // 失败不置 hasMore=false：网络抖动不代表没有更早数据，下次拖动会再试。
       // Don't clear hasMore on failure: a network blip doesn't mean there's no
       // older data, and the next scroll will retry.
+      pageFailedAt = Date.now()
       return false
     }).finally(() => {
       if (!alive) return

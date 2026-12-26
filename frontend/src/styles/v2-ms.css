@@ -116,6 +116,10 @@
 /* ───── 交易页 · 历史：持仓卡 / 每一笔的标签、详情里的「手动策略」/ trade page chips ───── */
 .dsh-tp-ms { margin-left: 8px; max-width: 132px; height: 20px; font-size: 11.5px; font-weight: 400; }
 .dsh-pd-ms { margin: 6px 0 0 -4px; }
+/* 手机版持仓、挂单卡里的「手动策略」一行：和下面智能风控那行同一个样子，按钮靠右
+   Phone cards: the manual-strategy row, styled like the Smart risk row below it, button at the end */
+.dsh-pd-auto.dsh-pd-msr { align-items: center; flex-wrap: nowrap; }
+.dsh-pd-msr .dsh-ms-btn { flex: none; height: 40px; margin-inline-end: -6px; }
 .dsh-hx-ms { margin: -6px 0 -6px -4px; }
 .dsh-hx-r .dsh-ms-chip { max-width: 140px; height: 22px; }
 

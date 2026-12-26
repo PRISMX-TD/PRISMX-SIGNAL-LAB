@@ -5,6 +5,7 @@ import type { Signal, PlatformStrategy, AdminStrategyWinRate, SimulateResult, Tr
 import type { UsageCatalog, ConditionPayload } from '../../components/strategies/conditionTypes'
 import { recordServerTime } from '../../utils/serverClock'
 import { beginPrefetch } from '../prefetch'
+import { countHistory, pacedHistory } from '../historyPace'
 import { request, getToken, TRADE_TIMEOUT_MS } from './http'
 
 // 信号 / Signals
@@ -107,11 +108,18 @@ export const chartApi = {
   // `before` is the cursor for paging backwards: pass the earliest bar's `t` to
   // get the page before it. hasMore=false means the database holds nothing
   // earlier, so the client can stop asking.
-  history: (symbol: string, interval: string, limit = 1000, before?: number) =>
-    request<{ symbol: string; interval: string; bars: Candle[]; hasMore: boolean }>(
+  // 翻页（带 before）要排队，免得超出后端每分钟的上限（见 historyPace.ts）；background = 指标、画线在后台补数据。
+  // Paging (with `before`) is queued to stay under the backend's per-minute limit (see historyPace.ts);
+  // background = an indicator or drawing filling data on its own.
+  history: (symbol: string, interval: string, limit = 1000, before?: number, background = false) => {
+    const send = () => request<{ symbol: string; interval: string; bars: Candle[]; hasMore: boolean }>(
       `/chart/history?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=${limit}` +
         (before !== undefined ? `&before=${before}` : '')
-    ),
+    )
+    if (before !== undefined) return pacedHistory(send, background)
+    countHistory()
+    return send()
+  },
   // 顺手用响应里的 now 校准本机时钟（K 线收线倒计时用，见 utils/serverClock）。
   // Also calibrates the device clock from the response's `now` (see utils/serverClock).
   latest: (symbol: string, interval: string, n?: number) => {

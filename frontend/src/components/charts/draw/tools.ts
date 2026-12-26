@@ -70,7 +70,9 @@ function channelLines(d: Drawing, px: Px[], env: DrawEnv): { base: [Px, Px]; par
 
 // ───────────────────────── 绘制 / render ─────────────────────────
 // hot = 选中或悬停（注释 / 图钉这类只在这时展开文字）/ hot = selected or hovered (notes / pins expand then)
-export function renderDrawing(ctx: CanvasRenderingContext2D, d: Drawing, px: Px[], env: DrawEnv, hot = false) {
+// hot = 选中、悬停或正在画；picked = 只有选中或正在画（悬停不算）
+// hot = selected, hovered or being drawn; picked = selected or being drawn only (hover excluded)
+export function renderDrawing(ctx: CanvasRenderingContext2D, d: Drawing, px: Px[], env: DrawEnv, hot = false, picked = false) {
   const lw = d.lineWidth ?? 1
   const lbg = env.theme.bg === '#ffffff' ? 'rgba(19,23,34,0.85)' : 'rgba(30,34,45,0.92)'
   const lfg = '#e2e8f0'
@@ -195,7 +197,9 @@ export function renderDrawing(ctx: CanvasRenderingContext2D, d: Drawing, px: Px[
       ctx.strokeStyle = UPC; ctx.beginPath(); ctx.moveTo(xL, yT); ctx.lineTo(xR, yT); ctx.stroke()
       ctx.strokeStyle = DNC; ctx.beginPath(); ctx.moveTo(xL, yS); ctx.lineTo(xR, yS); ctx.stroke()
       ctx.strokeStyle = env.theme.text; ctx.beginPath(); ctx.moveTo(xL, yE); ctx.lineTo(xR, yE); ctx.stroke()
-      if (showLabelOf(d)) {
+      // 目标 / 盈亏比手数 / 止损三块标签会挡住 K 线：点中这一笔才显示，平时只留色块和线
+      // The target / R:R / stop labels cover the candles: shown only while this one is selected
+      if (picked && showLabelOf(d)) {
         const slDist = Math.abs(e - st), tpDist = Math.abs(tg - e)
         const rr = slDist > 0 ? tpDist / slDist : 0
         // 手数与金额：画线设置里填过账户规模 / 风险 % 就按它；否则跟下单票的仓位（手数或风险 %）走，

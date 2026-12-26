@@ -29,7 +29,7 @@ describe('intrabar bars for volume profiles', () => {
     expect(intrabarBars('EURUSD', '60', t0, t0 + 1200, 'd1')).toBeNull() // same range: still one timer
     await flush()
     expect(history).toHaveBeenCalledTimes(1)
-    expect(history.mock.calls[0]).toEqual(['EURUSD', '1', 1000, t0 + 1200])
+    expect(history.mock.calls[0]).toEqual(['EURUSD', '1', 1000, t0 + 1200, true])
     expect(hit).toHaveBeenCalled()
     const r = intrabarBars('EURUSD', '60', t0, t0 + 1200, 'd1')!
     expect(r.code).toBe('1')
@@ -106,6 +106,21 @@ describe('intrabar bars for volume profiles', () => {
     expect(history).toHaveBeenCalledTimes(3)
     expect(history.mock.calls[1][3]).toBe(last - 999 * 60) // 接着已有的最早一根往前 / continues before the earliest bar already here
     expect(intrabarBars('EURUSD', '60', last - 2900 * 60, Infinity, 'h2', '1', opt)!.bars).toHaveLength(2901)
+  })
+
+  it('rests after a failed load instead of refetching on every repaint', async () => {
+    const t0 = Date.UTC(2026, 10, 25, 0) / 1000
+    history.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ bars: m1(t0 - 600, 30), hasMore: true })
+    const ask = () => intrabarBars('EURUSD', '60', t0, t0 + 1200, 'r1')
+    ask()
+    await flush()
+    for (let i = 0; i < 10; i++) { ask(); await flush() }
+    expect(history).toHaveBeenCalledTimes(1)
+    vi.setSystemTime(Date.now() + 10_000)
+    ask()
+    await flush()
+    expect(history).toHaveBeenCalledTimes(2)
+    expect(ask()!.bars).toHaveLength(20)
   })
 
   it('fills the gap after the page slept in the background', async () => {

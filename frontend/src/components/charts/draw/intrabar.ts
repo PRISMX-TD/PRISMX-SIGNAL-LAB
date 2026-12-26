@@ -29,9 +29,11 @@ const PAGE = 1000
 const LIVE_MS = 30_000
 const DEBOUNCE_MS = 350
 const MAX_SERIES = 10
+// 拉失败后歇这么久再试：图每次重画都会来要，断网、后端重启时不能每次都发 / rest after a failed load: every repaint asks again, and each must not hit a dead network
+const FAIL_REST_MS = 10_000
 
 interface Span { a: number; b: number; ok: boolean }
-interface Series { bars: Map<number, Candle>; sorted: Candle[] | null; spans: Span[]; liveAt: number; loading: boolean; lastUse: number }
+interface Series { bars: Map<number, Candle>; sorted: Candle[] | null; spans: Span[]; liveAt: number; loading: boolean; lastUse: number; failedAt: number }
 
 const store = new Map<string, Series>()
 const timers = new Map<string, { sig: string; id: ReturnType<typeof setTimeout> }>()
@@ -63,7 +65,7 @@ function seriesOf(k: string): Series {
       for (const [kk, v] of store) if (!v.loading && v.lastUse < at) { at = v.lastUse; old = kk }
       if (old) store.delete(old)
     }
-    s = { bars: new Map(), sorted: null, spans: [], liveAt: 0, loading: false, lastUse: Date.now() }
+    s = { bars: new Map(), sorted: null, spans: [], liveAt: 0, loading: false, lastUse: Date.now(), failedAt: 0 }
     store.set(k, s)
   }
   s.lastUse = Date.now()
@@ -101,7 +103,7 @@ async function load(symbol: string, code: string, sec: number, s: Series, t0: nu
       if (first) { earliest = first.t; before = first.t }
     }
     for (let page = 0; page < Math.ceil(max / PAGE) && more && earliest > t0; page++) {
-      const r = await chartApi.history(symbol, code, PAGE, before)
+      const r = await chartApi.history(symbol, code, PAGE, before, true)
       absorb(s, r.bars)
       more = r.hasMore
       if (!r.bars.length) break
@@ -116,7 +118,8 @@ async function load(symbol: string, code: string, sec: number, s: Series, t0: nu
     if (live) s.liveAt = Date.now()
     onArrive()
   } catch {
-    // 失败不记跨度，下次再要时重试 / no span on failure, so the next ask retries
+    // 失败不记跨度，歇一会儿后再要时重试 / no span on failure; an ask after the rest retries
+    s.failedAt = Date.now()
   } finally {
     s.loading = false
   }
@@ -166,7 +169,7 @@ export function intrabarBars(symbol: string, chartInterval: string, t0: number, 
     // 同一条画线只留最后一次的计时：拖动中不断重排，停稳才真的去拉
     // One pending timer per drawing: dragging keeps resetting it, so the fetch waits until it settles
     // 区间没变的重画（十字光标移动等）不重排计时 / repaints with the same range (crosshair moves) keep the timer
-    if (!s.loading) {
+    if (!s.loading && Date.now() - s.failedAt > FAIL_REST_MS) {
       const sig = `${symbol}|${code}|${t0}|${live ? 'live' : end}`
       const prev = timers.get(key)
       if (prev?.sig !== sig) {

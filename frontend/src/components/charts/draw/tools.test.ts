@@ -132,6 +132,21 @@ describe('draw tools, batch 2', () => {
       if (hs.length) expect(dragHandle(d, 0, { t: 5000, p: 120 }, d.pts).length, type).toBe(d.pts.length)
     }
   })
+  it('long / short show their readouts only while selected, not on hover', () => {
+    const texts = (d: Drawing, hot: boolean, picked: boolean) => {
+      const out: string[] = []
+      const spy = new Proxy(ctx, { get: (o, k) => (k === 'fillText' ? (s: string) => { out.push(s) } : Reflect.get(o, k)) })
+      renderDrawing(spy, d, anchorsOf(d, envC), envC, hot, picked)
+      return out
+    }
+    for (const type of ['long', 'short'] as const) {
+      const d = mk(type, [[100, 100], [200, type === 'long' ? 110 : 90], [200, type === 'long' ? 90 : 110]])
+      expect(texts(d, false, false), type).toEqual([])
+      expect(texts(d, true, false), type).toEqual([])
+      expect(texts(d, true, true), type).toHaveLength(3)
+      expect(texts({ ...d, showLabel: false }, true, true), type).toEqual([])
+    }
+  })
   it('points needed per creation mode', () => {
     expect(pointsNeeded('xabcd')).toBe(5)
     expect(pointsNeeded('headShoulders')).toBe(7)

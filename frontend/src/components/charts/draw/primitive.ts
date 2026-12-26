@@ -91,6 +91,11 @@ export class DrawingsPrimitive {
     this._unsubIntrabar = subscribeIntrabar(() => this.requestUpdate())
   }
   detached() { this._unsubIntrabar?.(); this._unsubIntrabar = null; this._chart = null; this._series = null; this._ru = null }
+  // 图表先被销毁时不会再走 detached()，图层拆掉时自己调：不退订的话，之后到的数据会去重画已销毁的图表
+  // （Object is disposed）。重复调没关系。
+  // A chart destroyed first never calls detached(), so the layer calls this when it unmounts: a live
+  // subscription would repaint the destroyed chart when data lands ("Object is disposed"). Safe to repeat.
+  dispose() { this.detached() }
   private _unsubIntrabar: (() => void) | null = null
   requestUpdate() { this._ru?.() }
 
@@ -250,7 +255,8 @@ export class DrawingsPrimitive {
       const px = anchorsOf(d, env)
       if (!anchorsValid(d, px)) return
       ctx.save()
-      renderDrawing(ctx, d, px, env, d === this.temp || this.selected.has(d.id) || this.hover === d.id)
+      const picked = d === this.temp || this.selected.has(d.id)
+      renderDrawing(ctx, d, px, env, picked || this.hover === d.id, picked)
       ctx.restore()
       if (showHandles && !this.noHandles) paintHandles(ctx, handlesOf(d, px, env), d, r, env.theme.bg, d.id === this.hover ? this.hoverHandle : -1)
     }

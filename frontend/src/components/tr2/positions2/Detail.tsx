@@ -7,6 +7,7 @@ import { lotStep, minLot, isLotOnStep, roundLots, snapLot, displaySymbol, fmtLot
 import { useGlobalQuote } from '../../../store/live'
 import { EMPTY } from '../../../utils/format'
 import { MsTagButton } from '../../ms2/MsPick'
+import { useManualStrategies } from '../../../utils/manualStrategies'
 import SymbolLogo from '../../charts/pro/SymbolLogo'
 import { fmtMoney, fmtPrice, toneOf } from '../../dash2/data'
 import Ic from '../../dash2/Ic'
@@ -44,6 +45,8 @@ export function Detail({ item, actions, externalClosing, auto, onRisk, compact, 
   const [part, setPart] = useState<string>('')
   const [armed, setArmed] = useState(false)
   const [ask, setAsk] = useArm()
+  const msOff = useManualStrategies().off
+  const login = pos ? p!.login : o!.login, ticket = pos ? p!.ticket : o!.ticket
   // 换了一笔：草稿、部分平仓手数、确认态都清掉 / a different trade: reset the draft, partial lots and armed state
   useEffect(() => { setDraft({}); setPart(''); setArmed(false); setAsk(false) }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -159,7 +162,7 @@ export function Detail({ item, actions, externalClosing, auto, onRisk, compact, 
             </h2>
             <p className="num">{pos ? t('tr2.openAt', { p: fmtPrice(p!.entryPrice, d) }) : t('tr2.restsAt', { lots: fmtLots(o!.volume), p: fmtPrice(o!.price, d) })}
               {(pos ? p!.ticket : o!.ticket) ? <> · {t('tr2.ticket', { tk: pos ? p!.ticket : o!.ticket })}</> : null}</p>
-            {(() => { const lg = pos ? p!.login : o!.login, tk = pos ? p!.ticket : o!.ticket; return lg && tk ? <MsTagButton login={lg} ticket={tk} symbol={sym} onToast={onToast} className="dsh-pd-ms" /> : null })()}
+            {!compact && login && ticket ? <MsTagButton login={login} ticket={ticket} symbol={sym} onToast={onToast} className="dsh-pd-ms" /> : null}
           </div>
         </div>
         {pos ? (
@@ -258,6 +261,15 @@ export function Detail({ item, actions, externalClosing, auto, onRisk, compact, 
         </div>
       )}
 
+      {/* 窄屏把上面的头部整个藏掉了（品种、盈亏、平仓卡片上都有），贴策略单独放一行
+          Narrow: the header above is hidden (the card already shows it), so the strategy tag gets its own row */}
+      {compact && !msOff && login && ticket ? (
+        <div className="dsh-pd-auto dsh-pd-msr">
+          <span className="dsh-au-ic" aria-hidden="true"><Ic n="layers" /></span>
+          <span><b>{t('ms2.tkLabel')}</b></span>
+          <MsTagButton login={login} ticket={ticket} symbol={sym} onToast={onToast} />
+        </div>
+      ) : null}
       {pos && auto && (
         <p className="dsh-pd-auto">
           <span className="dsh-au-ic" aria-hidden="true"><Ic n="target" /></span>

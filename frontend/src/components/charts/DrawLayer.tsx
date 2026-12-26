@@ -279,8 +279,10 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
     series.attachPrimitive(p as never)
     return () => {
       primRef.current = null
-      if (!isChartAlive(chart)) return
-      try { series.detachPrimitive(p as never) } catch { /* 已 detach / already detached */ }
+      if (isChartAlive(chart)) {
+        try { series.detachPrimitive(p as never) } catch { /* 已 detach / already detached */ }
+      }
+      p.dispose()
     }
   }, [chart, series])
 
