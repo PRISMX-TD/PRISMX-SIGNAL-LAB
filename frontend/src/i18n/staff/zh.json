@@ -1360,6 +1360,36 @@
         "signal_engine": "模拟信号引擎",
         "email_automation": "自动邮件扫描"
       },
+      "orders": {
+        "title": "各品种下单情况（最近 7 天）",
+        "hint": "开仓、挂单、平仓、改单、撤单都算一次。失败多的排在前面；某个品种失败率变红，多半是这个品种出了问题。每分钟刷新一次。",
+        "failedToLoad": "下单情况读取失败",
+        "empty": "最近 7 天没有下单。",
+        "symbol": "品种",
+        "ok": "成功",
+        "failed": "失败",
+        "rate": "失败率",
+        "reasons": "主要原因",
+        "reason": {
+          "NO_MONEY": "可用资金不够",
+          "INVALID_STOPS": "止损止盈离现价太近",
+          "NOTFOUND": "仓位或挂单已经不在了",
+          "POSITION_CLOSED": "仓位已经平掉了",
+          "MARKET_CLOSED": "休市",
+          "NO_PRICE": "取不到报价",
+          "SYMBOL_UNAVAILABLE": "账户没有开通这个品种",
+          "GATEWAY_DOWN": "gateway 连不上",
+          "ACCOUNT_UNREADABLE": "读不到这个账户",
+          "PLACED_UNCONFIRMED": "没等到回执（可能已成交）",
+          "INVALID_VOLUME": "手数不对",
+          "TRADE_DISABLED": "券商不允许交易",
+          "PRICE_CHANGED": "价格变了",
+          "REQUOTE": "重新报价",
+          "REJECT": "券商拒绝",
+          "TIMEOUT": "超时",
+          "OTHER": "其他"
+        }
+      },
       "runbook": {
         "title": "遇到问题怎么办",
         "intro": "先看上面的灯，再对照下面的情况。标着「找 Rex」的不要自己动手。",

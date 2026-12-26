@@ -27,6 +27,7 @@ import type {
 import { useDialogA11y } from '../../utils/hooks/useDialogA11y'
 import ConfirmModal from '../ui/ConfirmModal'
 import { SkeletonLine } from '../ui/Skeleton'
+import OrderResultsCard from './OrderResultsCard'
 
 const REFRESH_MS = 15_000
 
@@ -824,6 +825,7 @@ export default function SystemStatusPanel() {
           <ComponentCard k="watchdog" c={watchdog} />
         </div>
       )}
+      <OrderResultsCard />
       <OpsHistoryList ops={ops} />
 
       <Runbook />

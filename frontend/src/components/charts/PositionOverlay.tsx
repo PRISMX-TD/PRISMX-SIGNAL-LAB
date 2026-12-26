@@ -51,6 +51,7 @@ import ClosePopover from './trade/ClosePopover'
 import { useBackToClose } from '../../utils/hooks/useBackToClose'
 import { hideLoupe, showLoupe } from './ChartLoupe'
 import { createDragPainter } from './trade/dragPainter'
+import { passTouchToChart } from './passTouch'
 import { OVERRIDE_TTL_MS, keyOf, parseKey, measureLegendBox, PENDING_COLOR, DASH_PENDING, PENDING_DOWN_COLOR, PENDING_UP_COLOR, DRAFT_COLOR, DASH_DRAFT, ENTRY_COLOR, DASH_ENTRY, DASH_LEVEL, TOL, BTN_PAD, isTouchLike, LABEL_H, DRAG_SLOP_TOUCH, DRAG_SLOP_MOUSE, isTouchDevice, type LineScope, type LineKind, type PendingMarker, type Marker, type LabelBox, type LineHit } from './positionLines/labels'
 import { moneyV2, V2_TEXT, V2_LINE, V2_DASH_PENDING, V2_DASH_LEVEL, PosPrimitive, type LineSpec, type BtnSpec, type Readout, type RenderModel, type BtnHit } from './positionLines/primitive'
 
@@ -132,6 +133,8 @@ export default function PositionOverlay({
   const [hoveredBtn, setHoveredBtn] = useState<{ id: string; tip: string; x: number; y: number } | null>(null)
   const pressedBtnRef = useRef<string | null>(null)
   const touchSelRef = useRef<string | null>(null)
+  // 这一下按空了，紧跟着的 touchstart 要还给图表 / this press missed; its touchstart goes back to the chart
+  const passTouchRef = useRef(false)
   const lastTouchRef = useRef(false)
   // 已提交待回执的乐观值 / optimistic values for submitted modifies
   const [pending, setPending] = useState<Record<string, { price: number; at: number }>>({})
@@ -558,14 +561,22 @@ export default function PositionOverlay({
     // 冒泡期，在 React 的 onPointerUp 之后：触摸抬起后不在拖、也没有选中的线，就把覆盖层还给图表。
     // Bubble phase, after React's onPointerUp: hand the pointer back when nothing is held.
     const onRelease = (e: PointerEvent) => {
+      passTouchRef.current = false
       if (!isTouchLike(e.pointerType) || dragRef.current || touchSelRef.current) return
       el.style.pointerEvents = 'none'
     }
+    const onTouch = (e: TouchEvent) => {
+      if (!passTouchRef.current) return
+      passTouchRef.current = false
+      passTouchToChart(el, e)
+    }
+    el.addEventListener('touchstart', onTouch, { passive: true })
     window.addEventListener('pointermove', onHover, true)
     window.addEventListener('pointerdown', onPress, true)
     window.addEventListener('pointerup', onRelease)
     window.addEventListener('pointercancel', onRelease)
     return () => {
+      el.removeEventListener('touchstart', onTouch)
       window.removeEventListener('pointermove', onHover, true)
       window.removeEventListener('pointerdown', onPress, true)
       window.removeEventListener('pointerup', onRelease)
@@ -913,8 +924,9 @@ export default function PositionOverlay({
     }
     const h = hitLine(y)
     if (!h) {
-      // 点选过一条线、这一下按空了 = 取消选中；覆盖层由 window 上的 pointerup 监听撤掉。
-      // A missed press after a tap selection deselects.
+      // 点选过一条线、这一下按空了 = 取消选中，这根手指接着归图表（见 passTouch.ts）。
+      // A missed press after a tap selection deselects, and the finger goes on to pan the chart.
+      passTouchRef.current = e.pointerType === 'touch'
       const sel = touchSelRef.current
       if (sel) {
         touchSelRef.current = null

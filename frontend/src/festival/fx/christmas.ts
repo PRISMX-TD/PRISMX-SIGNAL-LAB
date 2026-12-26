@@ -1,6 +1,7 @@
 // @ts-nocheck
 // 节日特效：christmas。从样稿 02 仪表盘样稿/assets/fx/fx-christmas.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: christmas, ported from the design sample; the sample registers through SLFX.register, caught here.
+import { isAppHidden } from '../../utils/appVisibility'
 import type { FxDef } from './core'
 import { ambient } from './amb/christmas'
 import { liftLoops } from './lift'
@@ -1141,7 +1142,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
       if (!b) { if (glD.parentNode) glD.remove(); return; }
       if (glD.parentNode !== b) { relPos(b); b.appendChild(glD); }
     });
-    var dT = setInterval(function () { if (!doc.hidden) schedule(); }, 2000); offs.push(function () { clearInterval(dT); });
+    var dT = setInterval(function () { if (!isAppHidden()) schedule(); }, 2000); offs.push(function () { clearInterval(dT); });
     } else if (mL) {
       /* —— 其他页面：轻一点 —— 选中的页签戴一点雪、前两三块主面板上沿积雪 + 边光、标题旁一小枝冬青、
          左上的一块面板角上一枝冷杉、主按钮扫光。全用通用的找法，页面上没有就跳过；大图表的面板不碰。 */
@@ -1299,7 +1300,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
          drop every answer and re-probe each 1.6 s (dozens of elementsFromPoint calls) on a still page too. */
       var moved = false, probedAt = Date.now();
       var reT = setInterval(function () {
-        if (doc.hidden) return;
+        if (isAppHidden()) return;
         if (moved || Date.now() - probedAt > 10000) { moved = false; probedAt = Date.now(); capMemo = {}; }
         schedule();
       }, 1600); offs.push(function () { clearInterval(reT); });

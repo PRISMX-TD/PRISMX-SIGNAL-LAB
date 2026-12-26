@@ -229,6 +229,14 @@ export interface AdminNetQuality {
   hourly: { hour: string; connects: number; disconnects: number; good: number; fair: number; poor: number; avgRtt: number | null }[]
 }
 
+/** 最近几天各品种的指令成败（系统状态页）/ command outcomes per symbol, for the status page */
+export interface AdminOrderResults {
+  days: number
+  ok: number
+  failed: number
+  symbols: { symbol: string; ok: number; failed: number; reasons: { key: string; count: number }[] }[]
+}
+
 // 用户分布（rev 48）。台湾 / 香港 / 澳门在 countries 里各自单列，只写名字。
 export type GeoScope = 'all' | '7d' | '30d'
 export interface AdminGeoCountry { code: string | null; numeric: string | null; name: string; nameEn: string; count: number }

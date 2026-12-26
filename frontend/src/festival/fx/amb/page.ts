@@ -1,5 +1,6 @@
 // 在页面里跑常驻场景：减少动态效果时、浏览器不支持时、Worker 出问题时 / runs a scene on the page: calm mode, unsupported browsers, worker trouble
 import LQ from '../../../lib/liquid/liquid.js'
+import { APP_BACKGROUND_EVENT, APP_FOREGROUND_EVENT, isAppHidden } from '../../../utils/appVisibility'
 import { pacer } from '../pace'
 import { spotOk, type AmbientCtx, type Scene, type Size } from './env'
 
@@ -34,7 +35,8 @@ export function runOnPage(scene: Scene, canvas: HTMLCanvasElement, m: Size, calm
     },
     pacer,
     busy: () => LQ.busy(),
-    hidden: () => document.hidden,
+    // App 切后台时 document.hidden 往往不变，要问 isAppHidden / document.hidden often stays false in a backgrounded App
+    hidden: isAppHidden,
     covered: introCovers,
     scroll: () => window.pageYOffset || 0,
     onScroll: (fn) => {
@@ -43,7 +45,13 @@ export function runOnPage(scene: Scene, canvas: HTMLCanvasElement, m: Size, calm
     },
     onVisible: (fn) => {
       document.addEventListener('visibilitychange', fn)
-      offs.push(() => document.removeEventListener('visibilitychange', fn))
+      window.addEventListener(APP_BACKGROUND_EVENT, fn)
+      window.addEventListener(APP_FOREGROUND_EVENT, fn)
+      offs.push(() => {
+        document.removeEventListener('visibilitychange', fn)
+        window.removeEventListener(APP_BACKGROUND_EVENT, fn)
+        window.removeEventListener(APP_FOREGROUND_EVENT, fn)
+      })
     },
     idle: (fn) => {
       if (ric) {

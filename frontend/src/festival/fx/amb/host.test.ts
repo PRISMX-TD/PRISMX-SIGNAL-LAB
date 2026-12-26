@@ -130,6 +130,21 @@ describe('runAmbient', () => {
     expect(drawn).toHaveLength(1)
   })
 
+  it('pauses when the App shell reports background even though document.hidden stays false', async () => {
+    const { APP_BACKGROUND_EVENT, APP_FOREGROUND_EVENT } = await import('../../../utils/appVisibility')
+    const listen = (window.addEventListener as unknown as ReturnType<typeof vi.fn>).mock.calls as [string, () => void][]
+    const tell = (name: string) => listen.filter(([n]) => n === name).forEach(([, fn]) => fn())
+    host.runAmbient(opts())
+    workers[0].say(ready)
+    workers[0].say({ t: 'alive', id: 1 })
+    tell(APP_BACKGROUND_EVENT)
+    vi.advanceTimersByTime(100)
+    expect(workers[0].sent.slice(-1)[0]).toMatchObject({ t: 'state', state: { hidden: true } })
+    tell(APP_FOREGROUND_EVENT)
+    vi.advanceTimersByTime(100)
+    expect(workers[0].sent.slice(-1)[0]).toMatchObject({ t: 'state', state: { hidden: false } })
+  })
+
   it('forwards popup pauses, resizes and page-only answers', () => {
     const a = host.runAmbient(opts({ asset: (cb: (d: unknown, c: boolean) => void) => cb('moon', true), spot: (x: number) => x > 5 }))
     workers[0].say(ready)

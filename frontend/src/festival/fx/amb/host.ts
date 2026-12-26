@@ -5,6 +5,7 @@
 // A canvas can be transferred only once, so every start uses a fresh one. If the worker fails at any point (script
 // blocked, error, GPU reset) a new canvas takes its place on the page, and the worker isn't tried again this load.
 import LQ from '../../../lib/liquid/liquid.js'
+import { isAppHidden } from '../../../utils/appVisibility'
 import { spotOk, type Scene, type SceneKey, type Size } from './env'
 import { introCovers, runOnPage, type PageHooks } from './page'
 
@@ -123,7 +124,7 @@ export function runAmbient(o: AmbientOpts): { resize: (m: Size) => void; stop: (
   const inWorker = () => {
     const w = worker as Worker
     const id = ++ids
-    const read = (): PageState => ({ hidden: document.hidden, busy: LQ.busy(), covered: introCovers(), scroll: o.scrolls ? window.pageYOffset || 0 : 0 })
+    const read = (): PageState => ({ hidden: isAppHidden(), busy: LQ.busy(), covered: introCovers(), scroll: o.scrolls ? window.pageYOffset || 0 : 0 })
     let state = read()
     let alive = false
     const post = (m: ToWorker) => w.postMessage(m)
@@ -144,7 +145,7 @@ export function runAmbient(o: AmbientOpts): { resize: (m: Size) => void; stop: (
     const watch = () => {
       aliveTimer = window.setTimeout(() => {
         // 页面自己卡过的话，消息可能排在后面，让它先进来 / if the page itself stalled the message may be queued behind this timer
-        aliveTimer = window.setTimeout(() => { if (!alive) { if (document.hidden) watch(); else fail() } }, 300)
+        aliveTimer = window.setTimeout(() => { if (!alive) { if (isAppHidden()) watch(); else fail() } }, 300)
       }, ALIVE_MS)
     }
     watch()

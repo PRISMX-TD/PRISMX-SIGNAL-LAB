@@ -1,6 +1,7 @@
 // @ts-nocheck
 // 节日特效：midautumn。从样稿 02 仪表盘样稿/assets/fx/fx-midautumn.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: midautumn, ported from the design sample; the sample registers through SLFX.register, caught here.
+import { isAppHidden } from '../../utils/appVisibility'
 import type { FxDef } from './core'
 import { ambient, moonSprite } from './amb/midautumn'
 import { veil, warmUp } from './warm'
@@ -956,7 +957,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
         warmed = true; last = now; paint(0); unveil(); if (ctx.ready) ctx.ready(); return;
       }
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (doc.hidden) return;
+      if (isAppHidden()) return;
       t += dt;
       paint(dt);
     }

@@ -1,6 +1,7 @@
 // @ts-nocheck
 // 节日特效：halloween。从样稿 02 仪表盘样稿/assets/fx/fx-halloween.js 移植，样稿用 SLFX.register 注册，这里接住它、作为默认导出。
 // Festival effect: halloween, ported from the design sample; the sample registers through SLFX.register, caught here.
+import { isAppHidden } from '../../utils/appVisibility'
 import type { FxDef } from './core'
 import { ambient, batPath } from './amb/halloween'
 import { linker, veil, warmUp } from './warm'
@@ -786,7 +787,7 @@ w.SLFX = { register: (_k: string, d: FxDef) => { DEF = d } };
     function frame(now) {
       if (stopped) return;
       raf = g.requestAnimationFrame(frame);
-      if (doc.hidden) { last = now; return; }
+      if (isAppHidden()) { last = now; return; }
       if (!warmed) {
         if (!linked) {
           if (!LK.ready()) { rehearse(); return; }

@@ -75,6 +75,12 @@ export function rotateOff() {
   for (const t of EVENTS) window.removeEventListener(t, onEvent, { capture: true })
 }
 
+/** 这个坐标上是哪个元素；旋转期间传进来的是换算过的坐标，要先换回屏幕坐标再问浏览器。
+ *  The element at a point; while rotated the point is in the rotated frame, so it is mapped back first. */
+export function elementAt(x: number, y: number): Element | null {
+  return root ? document.elementFromPoint(W - y, x) : document.elementFromPoint(x, y)
+}
+
 /** 视口大小（旋转时是横过来的那一个）：给弹出层夹边用 / the viewport size, the rotated one while rotated */
 export function viewSize(): { w: number; h: number } {
   return root ? { w: H, h: W } : { w: window.innerWidth, h: window.innerHeight }

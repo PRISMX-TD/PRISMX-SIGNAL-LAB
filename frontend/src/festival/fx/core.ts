@@ -14,6 +14,7 @@
 // ambient frame, no ornament motion.
 import { takeIntroSeen } from '../../utils/leaveLogin'
 import LQ from '../../lib/liquid/liquid.js'
+import { isAppHidden } from '../../utils/appVisibility'
 import type { FestivalKey } from '../calendar'
 import type { Scene, Size } from './amb/env'
 import { prepareAmbient, releaseAmbient, runAmbient } from './amb/host'
@@ -390,7 +391,7 @@ function stillStart() {
   stillStop()
   stillAt = 0
   window.addEventListener('scroll', stillQueue, { passive: true })
-  stillTimer = window.setInterval(() => { if (!doc.hidden) stillQueue() }, 1000)
+  stillTimer = window.setInterval(() => { if (!isAppHidden()) stillQueue() }, 1000)
   window.setTimeout(stillQueue, 120)   // 挂饰刚摆好 / right after the ornaments are placed
 }
 function stillStop() {

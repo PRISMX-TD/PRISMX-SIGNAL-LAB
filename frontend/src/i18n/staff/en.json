@@ -1368,6 +1368,36 @@
         "signal_engine": "Mock signal engine",
         "email_automation": "Automated email scan"
       },
+      "orders": {
+        "title": "Orders by symbol (last 7 days)",
+        "hint": "Opens, pending orders, closes, changes and cancellations each count once. Most failures first; a red rate usually means something is wrong with that symbol. Refreshes every minute.",
+        "failedToLoad": "Failed to load order results",
+        "empty": "No orders in the last 7 days.",
+        "symbol": "Symbol",
+        "ok": "OK",
+        "failed": "Failed",
+        "rate": "Failure rate",
+        "reasons": "Main reasons",
+        "reason": {
+          "NO_MONEY": "Not enough free margin",
+          "INVALID_STOPS": "SL / TP too close to the price",
+          "NOTFOUND": "Position or order no longer exists",
+          "POSITION_CLOSED": "Position already closed",
+          "MARKET_CLOSED": "Market closed",
+          "NO_PRICE": "No quote available",
+          "SYMBOL_UNAVAILABLE": "Symbol not enabled for the account",
+          "GATEWAY_DOWN": "Gateway unreachable",
+          "ACCOUNT_UNREADABLE": "Account could not be read",
+          "PLACED_UNCONFIRMED": "No confirmation (may have filled)",
+          "INVALID_VOLUME": "Invalid lot size",
+          "TRADE_DISABLED": "Trading disabled by the broker",
+          "PRICE_CHANGED": "Price changed",
+          "REQUOTE": "Requote",
+          "REJECT": "Rejected by the broker",
+          "TIMEOUT": "Timed out",
+          "OTHER": "Other"
+        }
+      },
       "runbook": {
         "title": "What to do when something breaks",
         "intro": "Check the lights above first, then find the matching case below. Don't act on anything marked \"Contact Rex\".",

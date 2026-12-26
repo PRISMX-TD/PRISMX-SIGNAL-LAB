@@ -38,6 +38,7 @@ import DrawFavoritesBar from './draw/DrawFavoritesBar'
 import { syncDrawingAlerts } from './alert/alertStore'
 import { drawingAlertable } from './alert/model'
 import { hideLoupe, showLoupe } from './ChartLoupe'
+import { passTouchToChart } from './passTouch'
 import { useMediaQuery } from '../../utils/hooks/useMediaQuery'
 import { PRO_LAND_MQ } from './pro/proPrefs'
 
@@ -208,6 +209,8 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
   const lastClickRef = useRef<{ id: string; time: number } | null>(null)
   const polyClickRef = useRef<{ x: number; y: number; time: number } | null>(null)
   const touchSelRef = useRef(false)
+  // 这一下按空了，紧跟着的 touchstart 要还给图表 / this press missed; its touchstart goes back to the chart
+  const passTouchRef = useRef(false)
   const lastTouchRef = useRef(false)
   const overlayRef = useRef<HTMLDivElement>(null)
 
@@ -830,6 +833,7 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
         return
       }
       select([])
+      passTouchRef.current = e.pointerType === 'touch'
       return
     }
     touchSelRef.current = touch
@@ -1278,10 +1282,17 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
     }
     const onPress = (e: PointerEvent) => { lastTouchRef.current = isTouchLike(e.pointerType) }
     const onRelease = (e: PointerEvent) => {
+      passTouchRef.current = false
       if (!isTouchLike(e.pointerType) || gestureRef.current || touchSelRef.current) return
       if (!isPointer(toolRef.current)) return
       el.style.pointerEvents = 'none'
     }
+    const onTouch = (e: TouchEvent) => {
+      if (!passTouchRef.current) return
+      passTouchRef.current = false
+      passTouchToChart(el, e)
+    }
+    el.addEventListener('touchstart', onTouch, { passive: true })
     window.addEventListener('pointermove', onHover, true)
     window.addEventListener('pointerdown', onPress, true)
     window.addEventListener('pointerup', onRelease)
@@ -1291,6 +1302,7 @@ function DrawLayer({ chart, series, host, symbol, barTimes, digits = 2, interval
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('pointerleave', onLeave)
     return () => {
+      el.removeEventListener('touchstart', onTouch)
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('pointerleave', onLeave)
       window.removeEventListener('pointermove', onHover, true)
