@@ -43,7 +43,8 @@ namespace Prismx.Mt5Gateway
             // Native callbacks: wrapped whole, nothing may escape into native code.
             public override void OnConnect()
             {
-                try { _owner._connected = true; }
+                // 已被换下的通道不再算连上 / a retired channel never counts as connected again
+                try { if (!_owner.Abandoned) _owner._connected = true; }
                 catch { }
             }
 
@@ -51,13 +52,15 @@ namespace Prismx.Mt5Gateway
             {
                 try
                 {
-                    if (_owner._connected)
+                    // 先放倒标志,后面记日志、记账出什么错都不影响 / lower the flag first; nothing below may prevent it
+                    bool was = _owner._connected;
+                    _owner._connected = false;
+                    if (was)
                     {
                         Log.Warn("查询通道 #{0} 连接断开({1}),查询暂回交易连接,稍后重连",
                             _owner._id, _owner._cursor.Current);
                         _owner.NoteDrop("SDK 报断线");
                     }
-                    _owner._connected = false;
                 }
                 catch { }
             }
@@ -327,8 +330,13 @@ namespace Prismx.Mt5Gateway
                     return cres == MTRetCode.MT_RET_OK ? MTRetCode.MT_RET_ERR_MEM : cres;
                 }
 
+                // 先登记再订阅,理由见 Mt5Link.RenewSink / register before subscribing, see Mt5Link.RenewSink
                 _sink = new Sink(this);
-                _manager.Subscribe(_sink);
+                MTRetCode sres = _sink.RegisterSink();
+                if (sres == MTRetCode.MT_RET_OK)
+                    sres = _manager.Subscribe(_sink);
+                if (sres != MTRetCode.MT_RET_OK)
+                    Log.Warn("查询通道 #{0} 连接状态订阅失败:{1},断线要靠探测才能发现", _id, sres);
             }
             else
             {

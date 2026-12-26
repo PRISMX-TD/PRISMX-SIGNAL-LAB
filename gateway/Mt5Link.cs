@@ -178,6 +178,20 @@ namespace Prismx.Mt5Gateway
             }
         }
 
+        /// <summary>
+        /// 一次取出当前占用者的调用处和已占时长(毫秒)。分两次读的话,中间换了占用者,就会拿
+        /// 甲的调用处配乙的时长。没人占(或正在交接)返回 false。
+        /// Current holder's call site and hold time read together; two separate reads could mix
+        /// two holders. False when nobody holds it (or it is changing hands).
+        /// </summary>
+        public bool TryGetHolder(out string site, out int heldMs)
+        {
+            Holder h = _holder;
+            site = h == null ? null : h.Site;
+            heldMs = h == null ? 0 : Math.Max(0, unchecked(Environment.TickCount - h.Since));
+            return h != null;
+        }
+
         /// <summary>累计慢占用次数(≥ GateSlowHoldMs)。/ Slow holds so far.</summary>
         public int SlowHolds
         {
@@ -675,9 +689,6 @@ namespace Prismx.Mt5Gateway
                 throw new Exception("创建 manager 接口失败:" + res);
 
             Log.Info("Manager API 已加载(版本 {0})", version);
-
-            _sink = new ManagerSink(this);
-            _manager.Subscribe(_sink);
 
             // 首次连接:名单里每台试一次,全都连不上才让进程启动失败。
             // First connect: try each listed server once; fail startup only if all fail.
@@ -1194,9 +1205,6 @@ namespace Prismx.Mt5Gateway
 
             Log.Info("Manager API 已加载(版本 {0})", version);
 
-            _sink = new ManagerSink(this);
-            _manager.Subscribe(_sink);
-
             res = ConnectFirstAvailable();
             if (res != MTRetCode.MT_RET_OK)
                 throw new Exception("连接失败:" + res + " " + DescribeConnectError(res));
@@ -1204,10 +1212,51 @@ namespace Prismx.Mt5Gateway
             Log.Info("已连接(未启动 dealer 通道)");
         }
 
+        /// <summary>
+        /// 每次连接前换一个新的连接状态回调,旧的作废。调用方持有 _gate。
+        ///
+        /// 托管 sink 要先 RegisterSink 再 Subscribe。这里以前漏了登记,Subscribe 一直返回
+        /// MT_RET_ERR_PARAMS、返回码又没人看,于是断线回调从来没有生效过,断线只能靠探测
+        /// 约 20 秒后才发现(2026-12-26 实测)。
+        ///
+        /// 每次换新的,是为了认得出上一次连接迟到的 OnDisconnect:到旧 sink 上的直接忽略,到新 sink
+        /// 上、但这次还没连上的也忽略(ManagerSink._up),不会把刚连好的新连接标成断开、再多重连一次。
+        /// Fresh connection-state sink per connect; the old one is retired. Caller holds _gate.
+        /// A managed sink must be registered before subscribing; that step was missing, so
+        /// Subscribe returned MT_RET_ERR_PARAMS unnoticed and drops were only seen by the probe
+        /// ~20s later. A new sink per connect also lets a late OnDisconnect from the previous
+        /// session be told apart (retired sink, or one that isn't up yet) instead of tearing down the new link.
+        /// </summary>
+        private void RenewSink()
+        {
+            ManagerSink sink = new ManagerSink(this);
+            MTRetCode res = sink.RegisterSink();
+            if (res == MTRetCode.MT_RET_OK)
+                res = _manager.Subscribe(sink);
+
+            if (res != MTRetCode.MT_RET_OK)
+            {
+                Log.Error("连接状态订阅失败:{0},断线要靠定时探测才能发现", res);
+                return;
+            }
+
+            ManagerSink old = _sink;
+            _sink = sink;
+
+            if (old != null)
+            {
+                old.Retire();
+                try { _manager.Unsubscribe(old); }
+                catch (Exception ex) { Log.Warn("退订旧连接状态 sink 失败:{0}", ex.Message); }
+            }
+        }
+
         private MTRetCode ConnectOnce()
         {
             using (EnterGate())
             {
+                RenewSink();
+
                 // 只订阅需要的数据,不用 PUMP_MODE_FULL:
                 // 全量推送会带来大量无用流量和内存占用。
                 MTRetCode res = _manager.Connect(
@@ -1229,6 +1278,8 @@ namespace Prismx.Mt5Gateway
 
                 if (res == MTRetCode.MT_RET_OK)
                 {
+                    if (_sink != null)
+                        _sink.NoteUp();
                     _tradeCursor.NoteConnected();
                     _connected = true;
                     Log.Info("交易连接已连上 {0}", _tradeCursor.Current);
@@ -1547,9 +1598,9 @@ namespace Prismx.Mt5Gateway
         // "outcome unknown" after the restart — never executed twice.
 
         /// <summary>重连、重开 dealer 这类本来就可能慢的占用者:全局锁连续这么久拿不到才判定为卡死。
-        /// 其余占用者用 gate_stuck_exit_sec(默认 20 秒),见 CheckSelfHeal。
+        /// 其余占用者用 gate_stuck_exit_sec(默认 20 秒),见 IsGateStuck。
         /// For slow holders (reconnect, dealer restart) only: the lock unobtainable this long = wedged.
-        /// Everything else uses gate_stuck_exit_sec (20s by default); see CheckSelfHeal.</summary>
+        /// Everything else uses gate_stuck_exit_sec (20s by default); see IsGateStuck.</summary>
         private const int GateStuckExitSec = 180;
 
         /// <summary>连续这么久"没连上或 dealer 不可用",重启进程试试。券商真挂了时每 15 分钟
@@ -1615,13 +1666,11 @@ namespace Prismx.Mt5Gateway
 
             string why = null;
 
-            // 2026-11-11:下单专线上只剩毫秒级的操作,锁连续 gate_stuck_exit_sec(默认 20 秒)
-            // 拿不到就是挂住了。重连、重开 dealer 这类本来就可能慢的占用者仍按 180 秒。
-            // Only millisecond work remains on the trading link, so gate_stuck_exit_sec
-            // (20s by default) means hung; reconnect-type holders keep the old 180s.
-            int stuckLimit = IsSlowSiteAllowed(_gateTrace.Site) ? GateStuckExitSec : _cfg.GateStuckExitSec;
+            string site;
+            int heldMs;
+            _gateTrace.TryGetHolder(out site, out heldMs);
 
-            if (GateBlockedSec >= stuckLimit)
+            if (IsGateStuck(GateBlockedSec, site, heldMs / 1000, _cfg.GateStuckExitSec))
                 why = string.Format("全局锁已 {0} 秒拿不到(某个 MT5 调用挂住了;{1})",
                     GateBlockedSec, _gateTrace.Describe());
             else if (DegradedSec >= DegradedExitSec)
@@ -1638,6 +1687,27 @@ namespace Prismx.Mt5Gateway
             RequestTaskRestartAfterExit();
 
             Environment.Exit(3);
+        }
+
+        /// <summary>
+        /// 全局锁是不是真的挂住了。
+        ///
+        /// 只看"我连续多久拿不到锁"会把很忙当成卡死:查询通道全断时,查询都压回下单专线,一个接
+        /// 一个地占锁,谁都没挂住,自愈线程却可能一直抢不到。所以要看**同一个**占用者占了多久:
+        /// 换过人就说明调用在正常返回。重连、重开 dealer 这类本来就慢的不按 20 秒算。
+        /// 无论占用者是谁,连续 GateStuckExitSec(180 秒)都拿不到,下单也一样进不来,照旧重启。
+        /// Is the lock really hung? "I couldn't get it for N seconds" alone mistakes busy for
+        /// stuck: with the query channels down, queries pile onto the trading link and hand the
+        /// lock to each other. Only one holder keeping it that long means hung; slow sites
+        /// (reconnect, dealer restart) are exempt from the short limit. Unobtainable for
+        /// GateStuckExitSec (180s) restarts whoever holds it, since orders can't get in either.
+        /// </summary>
+        internal static bool IsGateStuck(int blockedSec, string holderSite, int heldSec, int limitSec)
+        {
+            if (blockedSec >= GateStuckExitSec)
+                return true;
+
+            return blockedSec >= limitSec && heldSec >= limitSec && !IsSlowSiteAllowed(holderSite);
         }
 
         /// <summary>计划任务名,与 install-service.ps1 的 $TaskName 一致。/ Must match install-service.ps1.</summary>

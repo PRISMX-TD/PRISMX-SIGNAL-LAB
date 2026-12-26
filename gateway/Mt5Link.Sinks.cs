@@ -191,14 +191,44 @@ namespace Prismx.Mt5Gateway
         }
     }
 
-    /// <summary>连接状态回调:用于把断线记进日志并触发重连。</summary>
+    /// <summary>连接状态回调:用于把断线记进日志并触发重连。每次连接用一个新的(见 Mt5Link.RenewSink)。
+    /// Connection-state callbacks; a fresh one per connect (see Mt5Link.RenewSink).</summary>
     internal sealed class ManagerSink : CIMTManagerSink
     {
         private readonly Mt5Link _link;
+        private readonly object _lock = new object();
+        private bool _retired;
+        // 这一次连接连上过没有。SDK 按订阅发通知,不分是哪次会话,旧会话迟到的断开也可能送到这里;
+        // 没连上过就不可能断。/ Whether this session ever came up. The SDK notifies by subscription,
+        // not by session, so a late drop of the old one may land here; what never came up can't drop.
+        private bool _up;
 
         public ManagerSink(Mt5Link link)
         {
             _link = link;
+        }
+
+        /// <summary>Connect 返回成功。/ Connect returned OK.</summary>
+        public void NoteUp()
+        {
+            lock (_lock)
+            {
+                _up = true;
+            }
+        }
+
+        /// <summary>
+        /// 作废:之后到达的回调一律忽略。会等正在执行的那次回调做完再返回,所以返回之后旧连接
+        /// 再也改不了连接状态。回调里只碰事件流、游标和等回执的请求,不拿 _gate,不会互相等死。
+        /// Retire: later callbacks are ignored, and a running one is waited for, so the old
+        /// session can't change the link state afterwards. Callbacks never take _gate, hence no deadlock.
+        /// </summary>
+        public void Retire()
+        {
+            lock (_lock)
+            {
+                _retired = true;
+            }
         }
 
         // 这几个回调都是原生层调进来的:异常若从这里漏回原生代码,整个进程直接退出,
@@ -209,8 +239,13 @@ namespace Prismx.Mt5Gateway
         {
             try
             {
-                Log.Info("MT5 连接已建立");
-                _link.MarkConnected(true);
+                lock (_lock)
+                {
+                    if (_retired) return;
+                    _up = true;
+                    Log.Info("MT5 连接已建立");
+                    _link.MarkConnected(true);
+                }
             }
             catch { }
         }
@@ -219,8 +254,13 @@ namespace Prismx.Mt5Gateway
         {
             try
             {
-                Log.Warn("MT5 连接断开,将自动重连");
-                _link.MarkConnected(false);
+                lock (_lock)
+                {
+                    if (_retired || !_up) return;
+                    _up = false;
+                    Log.Warn("MT5 连接断开,将自动重连");
+                    _link.MarkConnected(false);
+                }
             }
             catch { }
         }
