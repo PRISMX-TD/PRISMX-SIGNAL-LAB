@@ -3,7 +3,8 @@
 //   ② 每位客服一张卡：进行中几位、标签分布条、近 7 天写了几条记录、最近一条在什么时候、有几条停滞；点卡只看这个人。
 //   ③ 跟进列表：按最近动态排，每行带最近一条记录的摘要；点一行打开完整记录（FollowUpRecordSheet）。
 //      勾选进行中的跟进可批量转派 / 延期 / 收回（原来在「分配跟进」底部，搬到这里，分配页只管分配）。
-// 深链 /admin/progress?followUp=<id> 打开那条记录（管理员误进客服后台时由 adminTargetForDesk 换过来）。
+// 深链 /admin/progress?followUp=<id> 打开那条记录，?user=<客户 id> 打开这位客户进行中（没有就最近一条）的
+// 跟进（管理员误进客服后台时由 adminTargetForDesk 换过来）。
 // Follow-up progress (2026-10-17): admins don't use the support console, so this is where they see
 // how the agents are doing.
 //   ① KPIs: active, not contacted, stale (no note for N days), notes in 7 days; the middle two filter
@@ -13,7 +14,8 @@
 //   ③ The list, ordered by latest activity, each row carrying its latest note; a row opens the full
 //      record. Active rows can be bulk reassigned / extended / revoked (moved here from the bottom
 //      of the assign section, which now only assigns).
-// /admin/progress?followUp=<id> opens that record (adminTargetForDesk sends stray admins here).
+// /admin/progress?followUp=<id> opens that record; ?user=<customer id> opens that customer's active
+// follow-up, or the latest one (adminTargetForDesk sends stray admins here).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -103,10 +105,22 @@ export default function ProgressPanel({ onToast }: { onToast: (kind: 'ok' | 'err
   // the drawer doesn't reopen it.
   useEffect(() => {
     const id = params.get('followUp')
-    if (!id) return
-    setOpenId(id)
+    const userId = params.get('user')
+    if (!id && !userId) return
+    if (id) setOpenId(id)
+    else if (userId) {
+      adminSupportApi
+        .followUps({ userId, sort: 'created', limit: 50 })
+        .then(({ items }) => {
+          const hit = items.find((f) => !CLOSED_STATUSES.includes(f.status)) ?? items[0]
+          if (hit) setOpenId(hit.id)
+          else onToast('err', t('admin.support.progress.noFollowUp'))
+        })
+        .catch((err) => onToast('err', errText(err, t('admin.loadError'))))
+    }
     setParams((p) => {
       p.delete('followUp')
+      p.delete('user')
       return p
     }, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps

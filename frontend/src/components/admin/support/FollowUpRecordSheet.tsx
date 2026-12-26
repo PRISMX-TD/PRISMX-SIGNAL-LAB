@@ -13,6 +13,7 @@ import { adminSupportApi } from '../../../api/client'
 import type { AdminFollowUpRecord, FollowUpEvent, FollowUpNote, SupportMember } from '../../../api/supportTypes'
 import { fmtDayShort, parseTime } from '../../../api/utils'
 import AdminSheet from '../AdminSheet'
+import ClearDoNotContact from './ClearDoNotContact'
 import ConfirmModal from '../../ui/ConfirmModal'
 import Select from '../../ui/Select'
 import { SkeletonLine } from '../../ui/Skeleton'
@@ -160,7 +161,16 @@ export default function FollowUpRecordSheet({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="min-w-0 truncate font-mono text-xs text-neutral-400">{user?.email || fu?.email ? <Copyable text={user?.email || fu?.email} label={t('supportDesk.copy.email')} /> : '—'}</span>
             {user?.plan && <span className={`adm-pill ${user.plan === 'PRO' ? 'is-brand' : ''}`}>{user.plan}</span>}
-            {user?.doNotContact && <span className="adm-pill is-down">{t('admin.support.progress.dnc')}</span>}
+            {user?.doNotContact && (
+              <ClearDoNotContact
+                userId={user.id}
+                onCleared={() => {
+                  onToast('ok', t('admin.support.progress.dncCleared'))
+                  onChanged()
+                  void load()
+                }}
+              />
+            )}
             {(user?.email || fu?.email) && (
               <button
                 type="button"

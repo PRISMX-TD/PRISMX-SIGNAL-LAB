@@ -15,6 +15,7 @@ import { Fragment, memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Order, PendingOrder, Position } from '../../api/types'
 import { orderApi } from '../../api/client'
+import { useTradeWarm } from '../../api/tradeWarm'
 import { useLive } from '../../store/live'
 import { clientOrderId, displaySymbol, isLotOnStep, localizeApiError,
          limitLotInput, lotStep, minLot, snapLot } from '../../api/utils'
@@ -87,10 +88,10 @@ type Pending =
 // or shrinks it (partial), or the timeout releases it.
 type Closing = { at: number; volume: number; partial: boolean }
 // 兜底：桥接离线、回执丢失等情况下不能让一行永远"平仓中"。这段时间从**请求返回**
-// 起算——请求本身在直连账号上最长要等约 160 秒（TRADE_TIMEOUT_MS），在路上的那段
+// 起算——请求本身在网络差时最长要等约 160 秒（TRADE_TIMEOUT_MS），在路上的那段
 // 时间行一直保持「平仓中」，见 inFlightTickets。
 // Safety net so a lost receipt never leaves a row closing forever. Counted from the
-// request's *return*: the request itself can take ~160s on a gateway account
+// request's *return*: the request itself can take ~160s on a bad network
 // (TRADE_TIMEOUT_MS), and the row stays closing for all of that (see inFlightTickets).
 const CLOSING_TIMEOUT_MS = 12000
 // 新出现的仓位行高亮多久（与 term-flash 动画时长一致）/ how long a new row flashes
@@ -110,6 +111,7 @@ function PositionsDock({ positions, orders, pendingOrders, digitsFor, onToast, c
   // 平仓 / 改单 / 撤挂单的幂等号：只在「没拿到任何响应」时复用，见 idempotencyKeys.ts。
   // Idempotency ids for close / modify / cancel-pending: reused only when no response arrived.
   const [idemKeys] = useState(createIdempotencyKeys)
+  useTradeWarm(['/orders/close', '/orders/modify'], positions.length > 0)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)

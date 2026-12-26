@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { orderApi } from '../../../api/client'
+import { useTradeWarm } from '../../../api/tradeWarm'
 import type { Position, PendingOrder } from '../../../api/types'
 import { minLot, isLotOnStep, localizeApiError, lotStep, snapLot, fmtLots, roundLots, displaySymbol } from '../../../api/utils'
 import { useLive } from '../../../store/live'
@@ -17,9 +18,10 @@ import { posKey, cls, num, dirOf, type Toast, type Item } from './kit'
 
 const CLOSING_RELEASE_MS = 12000
 
-export function useTradeActions(onToast: Toast) {
+export function useTradeActions(onToast: Toast, hasPositions: boolean) {
   const { t } = useTranslation()
   const { upsertOrder, dropRow } = useLive()
+  useTradeWarm(['/orders/close', '/orders/modify'], hasPositions)
   const [idem] = useState(createIdempotencyKeys)
   const [busy, setBusy] = useState(false)
   const [closing, setClosing] = useState<string | null>(null)

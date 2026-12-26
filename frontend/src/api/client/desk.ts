@@ -124,6 +124,9 @@ export const adminSupportApi = {
   },
   followUpRecord: (id: string) => request<AdminFollowUpRecord>(`/admin/support/follow-ups/${sid(id)}`),
   progress: () => request<SupportProgress>('/admin/support/progress'),
+  // 撤销「不再联系」；被它关掉的跟进不恢复 / clears do-not-contact; closed follow-ups stay closed
+  clearDoNotContact: (userId: string) =>
+    request<{ ok: boolean }>(`/admin/support/users/${sid(userId)}/do-not-contact`, { method: 'DELETE' }),
   revoke: (ids: string[]) => post<{ updated: number }>('/admin/support/follow-ups/revoke', { ids }),
   reassign: (ids: string[], assigneeId: string) =>
     post<{ updated: number }>('/admin/support/follow-ups/reassign', { ids, assigneeId }),

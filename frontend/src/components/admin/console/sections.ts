@@ -111,6 +111,14 @@ export function readLogsDeepLink(pathname: string, search: string): { userId: st
   return userId || login ? { userId, login } : null
 }
 
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
 // 管理员不用客服后台（2026-10-17）：入口只给客服，管理员误进 /support-desk（旧书签、旧通知）时换到控制台里
 // 对应的地方——工单深链进工单分区并打开那张工单，跟进深链进跟进进度并打开那条记录，其余落到工单。
 // Admins don't use the support console (2026-10-17): its entry is for agents only, and an admin who
@@ -120,17 +128,13 @@ export function readLogsDeepLink(pathname: string, search: string): { userId: st
 export function adminTargetForDesk(pathname: string, search: string): string {
   const params = new URLSearchParams(search)
   const inPath = pathname.match(/^\/support-desk\/tickets\/([^/]+)/)?.[1]
-  let ticket = params.get('ticket')
-  if (!ticket && inPath) {
-    try {
-      ticket = decodeURIComponent(inPath)
-    } catch {
-      ticket = inPath
-    }
-  }
+  const ticket = params.get('ticket') || (inPath ? safeDecode(inPath) : null)
   if (ticket) return `/admin/tickets?ticket=${encodeURIComponent(ticket)}`
   const followUp = params.get('followUp')
   if (followUp) return `/admin/progress?followUp=${encodeURIComponent(followUp)}`
+  // 客服链接里写的是客户 id，不是跟进 id / agents' links carry the customer's id, not the follow-up's
+  const customer = pathname.match(/^\/support-desk\/follow-ups\/([^/]+)/)?.[1]
+  if (customer) return `/admin/progress?user=${encodeURIComponent(safeDecode(customer))}`
   if (/^\/support-desk\/follow-ups(\/|$)/.test(pathname)) return '/admin/progress'
   return '/admin/tickets'
 }

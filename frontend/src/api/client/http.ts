@@ -521,17 +521,14 @@ export async function requestBlob(path: string, requestTimeoutMs = DEFAULT_TIMEO
 // 下单 / Orders
 // 直接执行型交易请求（下单 / 平仓 / 改单 / 挂单增改撤）的超时。
 //
-// 网关账号的这几个请求是同步执行的：后端等 dealer 回执最长 65 秒，拿不到结果还会用
-// 同一个 clientOrderId 再问一次（最长 75 秒），合计约 150 秒（见后端
-// services/gateway_execute.call_gateway_idempotent）。原来走全局 30 秒默认值，于是
-// 券商一慢，页面先报"请求失败"，而那笔单子在后端仍在执行、很可能已经成交——用户看到
-// 失败去重下，就是重复开仓。这里给到比后端上限还长一点，让页面拿到的是真实结果。
-// 正常情况下这些请求仍是几百毫秒返回，只影响出问题时要等多久。
+// 正常几百毫秒返回；券商迟迟不回话时，后端 8 秒就先答复「等回执」（PENDING），后台接着等，
+// 结果经 ORDER_UPDATE 推过来（见后端 gateway_execute.ORDER_REPLY_WITHIN）。这里仍给得很长，
+// 是最后的兜底：页面若先放弃报「请求失败」，而那笔单子其实已经发出去了，用户去重下就是
+// 重复开仓。
 //
-// Timeout for directly-executed trade requests. Gateway accounts execute these
-// synchronously: the backend waits up to 65s for the dealer and then re-asks with
-// the same clientOrderId for up to 75s, ~150s in total. The global 30s default made
-// the page report failure while the order was still executing (and likely filled),
-// inviting a duplicate re-submit. Set just above the backend ceiling; healthy calls
-// still return in a few hundred milliseconds.
+// Timeout for directly-executed trade requests. They normally answer in a few hundred
+// milliseconds; with a silent broker the backend answers "awaiting receipt" (PENDING) after 8s,
+// keeps waiting in the background and pushes the outcome as ORDER_UPDATE (see ORDER_REPLY_WITHIN
+// in the backend's gateway_execute). This stays long as the last resort: a page that gave up
+// first would report failure for an order already sent, inviting a duplicate.
 export const TRADE_TIMEOUT_MS = 160_000

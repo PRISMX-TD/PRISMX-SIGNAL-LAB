@@ -15,6 +15,7 @@ import { SkeletonLine } from '../../ui/Skeleton'
 import ActivityTimeline from '../../support/ActivityTimeline'
 import { Avatar } from '../../support/supportUi'
 import AdminSheet from '../AdminSheet'
+import ClearDoNotContact from '../support/ClearDoNotContact'
 
 // 控制台外壳提供：打开档案、以及从档案跳去别的分区 / provided by the console shell
 export interface UserDrawerActions {
@@ -177,6 +178,12 @@ export function UserOverviewBody({ userId, compact = false }: { userId: string; 
               {u.emailVerifiedAt ? t('admin.userDrawer.verified') : t('admin.userDrawer.unverified')}
             </span>
             {disabled && <span className="adm-pill is-down">{t('admin.userDrawer.disabled')}</span>}
+            {c.doNotContact && (
+              <ClearDoNotContact
+                userId={u.id}
+                onCleared={() => setData((d) => d && { ...d, customer: { ...d.customer, doNotContact: false } })}
+              />
+            )}
           </div>
         </div>
       </div>

@@ -15,6 +15,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next'
 import Select from '../ui/Select'
 import type { MT5Account, Order, OrderEntryType } from '../../api/types'
+import { useTradeWarm } from '../../api/tradeWarm'
 import { useGlobalQuote } from '../../store/live'
 import { displaySymbol, localizeApiError, lotDecimals } from '../../api/utils'
 import MsPick, { MsChip } from '../ms2/MsPick'
@@ -106,6 +107,7 @@ function OrderTicket({
   // symbol's quote is subscribed (useGlobalQuote), so other symbols' ticks don't touch the ticket.
   const globalQuote = useGlobalQuote(symbol)
   const downNotice = useDownNotice(quotesDown)
+  useTradeWarm(['/orders'])
   const onlineAccounts = useMemo(() => accounts.filter((a) => a.online), [accounts])
   const [side, setSide] = useState<Side>(initialSide)
   const form = useOrderForm({

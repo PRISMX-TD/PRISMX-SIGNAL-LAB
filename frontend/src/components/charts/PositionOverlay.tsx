@@ -45,6 +45,7 @@ import type { TradingPrefs } from './chartPrefs'
 import { EMPTY } from '../../utils/format'
 import { useLastVolume } from '../../utils/hooks/useLastVolume'
 import { autoEntryType, canBreakeven, fmtSigned, moveReadout, pointSize, stagedLegPrice } from './trade/tradeMath'
+import { useTradeWarm } from '../../api/tradeWarm'
 import { useTradeActions, type ChartPlace } from './trade/useTradeActions'
 import DraftTicket, { type Draft } from './trade/DraftTicket'
 import ClosePopover from './trade/ClosePopover'
@@ -114,6 +115,7 @@ export default function PositionOverlay({
   const { t } = useTranslation()
   const tt = useCallback((k: string, o?: Record<string, unknown>) => String(t(k, o)), [t])
   const actions = useTradeActions(onToast, onPlace)
+  useTradeWarm(['/orders/close', '/orders/modify'], positions.length > 0)
   const { lastVolume, rememberVolume } = useLastVolume()
 
   // 拖拽中的线：grab = 线相对按下点的像素差（线不会跳到手指下）；startY / slop / active =

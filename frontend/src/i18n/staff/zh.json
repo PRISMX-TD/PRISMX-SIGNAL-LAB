@@ -2576,6 +2576,10 @@
         "timelineEmpty": "还没有任何记录",
         "conversions": "转化",
         "dnc": "要求不再联系",
+        "dncClear": "撤销「不再联系」",
+        "dncClearBody": "撤销后客服可以重新联系这位用户。之前关闭的跟进不会恢复，需要跟进请重新分配。",
+        "dncCleared": "已撤销，可以重新分配跟进了",
+        "noFollowUp": "这位用户还没有跟进记录",
         "system": "系统",
         "someone": "有人",
         "ev": {

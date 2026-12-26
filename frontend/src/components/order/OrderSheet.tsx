@@ -17,6 +17,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { displaySymbol, localizeApiError } from '../../api/utils'
+import { useTradeWarm } from '../../api/tradeWarm'
 import { useLive } from '../../store/live'
 import { useBackToClose } from '../../utils/hooks/useBackToClose'
 import LQ from '../../lib/liquid/liquid.js'
@@ -32,22 +33,21 @@ import { useVisualViewportVars } from './useVisualViewportVars'
 import { EMPTY } from '../../utils/format'
 import '../../styles/v2-order.css'
 
-// 提交后多久还没回执就提示「券商响应较慢，请勿重复下单」。直连账号的下单请求最长
-// 要等约 160 秒（api/client.ts 的 TRADE_TIMEOUT_MS），而人盯着转圈超过几秒就会开始
-// 怀疑「是不是没点上」——那正是重复下单的时刻。
-// How long a submit may wait before "the broker is slow, don't place again" shows.
-// A gateway order can take ~160s (TRADE_TIMEOUT_MS in api/client.ts), and a few
+// 提交后多久还没回执就提示「券商响应较慢，请勿重复下单」。券商没回话时后端 8 秒答复
+// 「等回执」，网络不好还会更久，而人盯着转圈超过几秒就会开始怀疑「是不是没点上」——
+// 那正是重复下单的时刻。
+// How long a submit may wait before "the broker is slow, don't place again" shows. With a silent
+// broker the backend answers "awaiting receipt" after 8s, longer on a bad network, and a few
 // seconds of spinner is when people start doubting the tap — the double-order moment.
 const SLOW_SUBMIT_MS = 5000
 
-// 提交等了这么久还没回执，就放开关闭（遮罩 / ✕ / Esc / 返回）。原来整个在途期间一律不许关，
-// 直连账号最长 160 秒、连接级失败重发时还能更久——全屏弹窗挡住整个 App，用户能做的只有
-// 干等，看上去就是「点了之后卡死」。15 秒后「请勿重复下单」的提示已经看了 10 秒，此时让人
+// 提交等了这么久还没回执，就放开关闭（遮罩 / ✕ / Esc / 返回）。整个在途期间一律不许关的话，
+// 连接级失败重发时能拖到 160 秒——全屏弹窗挡住整个 App，用户能做的只有干等，看上去就是
+// 「点了之后卡死」。15 秒后「请勿重复下单」的提示已经看了 10 秒，此时让人
 // 关掉去看订单页，比把人困住更安全；请求本身不取消，照常在后台完成。
 // After this long without a receipt, closing (scrim / ✕ / Esc / back) is allowed again.
-// It used to be blocked for the whole flight — up to 160s for a gateway account, longer
-// on a connection-level resend — with a full-screen sheet over the whole app, which reads
-// as "tapped and it froze". By 15s the don't-place-again note has been up for 10s; letting
+// Blocking it for the whole flight — up to 160s on a connection-level resend — with a
+// full-screen sheet over the whole app reads as "tapped and it froze". By 15s the don't-place-again note has been up for 10s; letting
 // people close and check the orders page beats trapping them. The request isn't
 // cancelled and still completes in the background.
 const LEAVE_ALLOWED_MS = 15_000
@@ -208,6 +208,7 @@ export default function OrderSheet({ form, symbol, totalAccounts, priceText, sub
   const downNotice = useDownNotice(wsDisconnected)
   const rootRef = useRef<HTMLDivElement>(null)
   useVisualViewportVars(rootRef)
+  useTradeWarm(['/orders'])
 
   // 账户切换菜单套在这个弹窗内部：划返回应该先收起菜单，再收起外层弹窗。
   // 弹窗本身的返回手势由渲染它的页面用 useBackToClose 处理——这里绝不能再挂一个裸的

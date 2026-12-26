@@ -38,7 +38,7 @@ export default function Positions2({ account, equity, positions, pending, bulkCl
 }) {
   const { t } = useTranslation()
   const stack = useMediaQuery('(max-width: 1099px)')
-  const actions = useTradeActions(onToast)
+  const actions = useTradeActions(onToast, positions.length > 0)
   // 智能风控的规则：只读一次，详情底下写这一笔下一步会被哪条规则动到（样稿 pd-auto）
   // Smart-risk rules, read once, so the detail can say which rule moves this trade next (sample pd-auto)
   const [auto, setAuto] = useState<AutoManageSettings | null>(null)

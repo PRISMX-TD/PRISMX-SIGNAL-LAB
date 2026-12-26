@@ -2586,6 +2586,10 @@
         "timelineEmpty": "Nothing recorded yet",
         "conversions": "Conversions",
         "dnc": "Do not contact",
+        "dncClear": "Clear do-not-contact",
+        "dncClearBody": "Agents will be able to contact this user again. Follow-ups that were closed stay closed; assign a new one if needed.",
+        "dncCleared": "Cleared; you can assign a follow-up again",
+        "noFollowUp": "This user has no follow-up record",
         "system": "System",
         "someone": "Someone",
         "ev": {
