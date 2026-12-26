@@ -179,7 +179,7 @@ def check_anomaly(db: Session, ctx: StaffCtx, kind: str) -> list[str]:
     return notify(
         db, admin_ids(db), KIND_SUPPORT_ALERT,
         text=f"{user_label(ctx.user)} · {what} > {threshold}/h",
-        link="/admin?tab=support", ref_id=ctx.user.id,
+        link="/admin?tab=staff", ref_id=ctx.user.id,
     )
 
 
@@ -275,7 +275,7 @@ def sweep_follow_ups(now: datetime | None = None, db: Session | None = None) -> 
         if expired_by_admin:
             touched += notify(
                 db, admin_ids(db), KIND_SUPPORT_ALERT,
-                f"{expired_by_admin} 条跟进已过期 / follow-ups expired", "/admin?tab=support",
+                f"{expired_by_admin} 条跟进已过期 / follow-ups expired", "/admin?tab=progress",
             )
         db.commit()
     except Exception:

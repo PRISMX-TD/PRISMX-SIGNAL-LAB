@@ -14,7 +14,8 @@ from app.schemas import (
     AdminTraderLevelUsersOut, AdminTraderLevelsOut, PageDayPointOut, PageStatOut,
 )
 from app.services import (
-    gateway_client, net_quality, shared_state, system_status as system_status_service,
+    gateway_client, net_quality, order_results as order_results_service, shared_state,
+    system_status as system_status_service,
 )
 from app.services.admin_overview import (
     build_overview, potential_customers as build_potential_customers,
@@ -147,6 +148,16 @@ async def system_status(
     每一项都有超时、不抛异常——部件坏了这一页也要能打开。口径在 services/system_status.py。
     System-status page: one light per component; every probe bounded and non-raising."""
     return await system_status_service.collect(request.app)
+
+
+@router.get("/order-results", response_model=dict)
+def order_results(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    """最近 7 天各品种的指令成败与主要失败原因。口径在 services/order_results.py。
+    Command outcomes per symbol over the last 7 days; see services/order_results."""
+    return order_results_service.collect(db)
 
 
 # ---- 系统状态页上的修复按钮 / fix buttons on the status page ----

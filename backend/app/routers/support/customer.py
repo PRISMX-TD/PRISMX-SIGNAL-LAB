@@ -529,7 +529,7 @@ def support_comp_days(
         desk.log(db, ctx, activity_log.SUPPORT_ACTION, user_id=user.id, ref_id=req.id,
                  data={"action": "comp_days_requested", "days": body.days, "reason": body.reason})
         alerted = desk.notify(db, desk.admin_ids(db), KIND_SUPPORT_ALERT,
-                              f"待审批：补偿 {body.days} 天 / approval needed", "/admin?tab=support", req.id)
+                              f"待审批：补偿 {body.days} 天 / approval needed", "/admin?tab=approvals", req.id)
         db.commit()
         desk.flush_ws(alerted)
         return {"applied": False, "request": _request_view(req), "planExpiresAt": user.plan_expires_at}
@@ -659,7 +659,10 @@ def support_follow_up_request(
     db.flush()
     desk.log(db, ctx, activity_log.SUPPORT_FOLLOW_UP, user_id=user.id, ref_id=req.id,
              data={"action": "request", "goal": body.goal})
+    alerted = desk.notify(db, desk.admin_ids(db), KIND_SUPPORT_ALERT,
+                          "待审批：申请跟进用户 / follow-up request", "/admin?tab=approvals", req.id)
     db.commit()
+    desk.flush_ws(alerted)
     return {"request": _request_view(req)}
 
 
@@ -686,5 +689,8 @@ def support_conversion_request(
     db.flush()
     desk.log(db, ctx, activity_log.SUPPORT_ACTION, user_id=user.id, ref_id=req.id,
              data={"action": "conversion_manual_requested"})
+    alerted = desk.notify(db, desk.admin_ids(db), KIND_SUPPORT_ALERT,
+                          "待审批：开户标记 / open-account claim", "/admin?tab=approvals", req.id)
     db.commit()
+    desk.flush_ws(alerted)
     return {"request": _request_view(req)}

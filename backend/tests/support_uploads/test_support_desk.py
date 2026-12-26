@@ -728,6 +728,28 @@ def test_settings_roundtrip(client, db, people):
     assert db.query(AdminAuditLog).filter(AdminAuditLog.field == "setting:support:support_comp_days_max").count() == 1
 
 
+def _alert_links(db, admin, req_id):
+    return [n.link for n in db.query(UserNotification).filter(
+        UserNotification.user_id == admin.id, UserNotification.kind == "support_alert",
+        UserNotification.ref_id == req_id)]
+
+
+def test_every_approval_request_alerts_admins_without_customer_data(client, db, people):
+    """补偿、申请跟进、开户标记三种审批单都要通知管理员、点开落在审批页，文案不带账号和邮箱。
+    All three request kinds alert admins, open the approvals page and carry no login or email."""
+    c, staff = people["customer"], people["internal"]
+    _assign(db, people["admin"], staff, c)
+    base, h = f"/api/support/users/{c.id}", _auth(staff)
+    bodies = {"comp-days": {"days": 30, "reason": "x"}, "follow-up-request": {"goal": "open_mt5"},
+              "conversion-request": {"server": "Demo-Server", "login": "10002000"}}
+    for path, body in bodies.items():
+        r = client.post(f"{base}/{path}", json=body, headers=h)
+        assert r.status_code == 200, r.text
+        assert _alert_links(db, people["admin"], r.json()["request"]["id"]) == ["/admin?tab=approvals"], path
+    texts = [n.text or "" for n in db.query(UserNotification).filter(UserNotification.kind == "support_alert")]
+    assert len(texts) == 3 and not any("10002000" in t or c.email in t for t in texts)
+
+
 def test_follow_up_request_approval_creates_follow_up(client, db, people):
     c = people["customer"]
     db.add(Ticket(user_id=c.id, title="想开户", category="account"))
@@ -737,6 +759,7 @@ def test_follow_up_request_approval_creates_follow_up(client, db, people):
     req_id = r.json()["request"]["id"]
     pending = client.get("/api/admin/support/requests", headers=_auth(people["admin"])).json()["items"]
     assert [p["id"] for p in pending] == [req_id]
+    assert _alert_links(db, people["admin"], req_id) == ["/admin?tab=approvals"]
     r = client.post(f"/api/admin/support/requests/{req_id}/approve", json={}, headers=_auth(people["admin"]))
     fu = db.get(FollowUp, r.json()["result"]["followUpId"])
     assert fu.assignee_id == people["outsourced"].id and fu.goal == "open_mt5"
