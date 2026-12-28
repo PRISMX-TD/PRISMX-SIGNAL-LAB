@@ -25,6 +25,7 @@ from app.engine.signal_engine import signal_expiry_loop
 from app.routers import account, admin, admin_activity, admin_econ, admin_geo, announcements, auth, automation, bootstrap, bridge, chart, chart_alerts, chart_drawings, chart_layouts, chart_market, chart_pro, competitions, ea, econ, email_automations, emails, fundamentals, gamification, gateway, invite, lucky_wheel, manual_strategies, notifications, orders, payments, persona, public_competitions, public_preview, sentiment, share, signals, site, strategies, support, telemetry, tickets, trends, webhook, ws
 from app.routers import cs_diag
 from app.routers.cs_diag import require_cs_diag
+from app.routers import monitor
 from app.routers.bridge import offline_monitor_loop
 from app.routers.gateway import gateway_positions_loop
 from app.routers.orders import stale_order_monitor_loop
@@ -575,6 +576,9 @@ app.include_router(support.admin_router, prefix=settings.API_PREFIX, dependencie
 # CS AI 只读诊断（/cs-diag，2026-12-07）：只认 X-CS-Diag-Key，见 routers/cs_diag.py。
 # CS AI read-only diagnostics: key-only auth (X-CS-Diag-Key), see routers/cs_diag.py.
 app.include_router(cs_diag.router, prefix=settings.API_PREFIX, dependencies=[Depends(require_cs_diag)])
+# 监控专用只读接口（/monitor/system，2026-12-28）：只认 X-Monitor-Key，见 routers/monitor.py。
+# Monitoring-only read endpoint: key-only auth (X-Monitor-Key), see routers/monitor.py.
+app.include_router(monitor.router, prefix=settings.API_PREFIX)
 app.include_router(invite.router, prefix=settings.API_PREFIX)
 app.include_router(invite.admin_router, prefix=settings.API_PREFIX, dependencies=[Depends(require_admin)])
 app.include_router(invite.admin_agents_router, prefix=settings.API_PREFIX, dependencies=[Depends(require_admin)])

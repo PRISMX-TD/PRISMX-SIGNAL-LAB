@@ -152,6 +152,12 @@ class Settings(BaseSettings):
     # only. Empty disables the whole router (404). The plaintext lives only on the CS AI host.
     CS_DIAG_KEY_SHA256: str = ""
 
+    # 监控专用只读接口（/api/monitor/system，2026-12-28）的钥匙指纹：sha256 十六进制，逗号分隔，
+    # 每个监控方一把。留空 = 接口关闭（404）。明文只在各监控方自己的机器上。
+    # Monitoring endpoint (/api/monitor/system) key digests: comma-separated sha256 hex,
+    # one per monitor. Empty disables it (404). Plaintext keys live only on the monitors.
+    MONITOR_KEY_SHA256S: str = ""
+
     # Google 登录 / Google Sign-In：在 Google Cloud Console 创建的 OAuth Web Client ID。
     # 留空则关闭 Google 登录端点。 / OAuth Web Client ID from Google Cloud Console;
     # empty disables the Google login endpoint.
