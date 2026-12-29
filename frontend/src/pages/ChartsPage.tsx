@@ -261,6 +261,10 @@ export default function ChartsPage() {
   // （见 useBackToClose 的说明）。/ All overlays: swiping back on mobile should
   // close them first rather than leaving the page (see useBackToClose).
   useBackToClose(settingsOpen, () => setSettingsOpen(false))
+  // 不是 PRO 的人点了 PRO 指标：说清楚仅限会员、找谁开通（指标面板留在下面）
+  // A non-PRO user picked a PRO indicator: say it's members-only and who to ask (the picker stays underneath)
+  const [proAsk, setProAsk] = useState<string | null>(null)
+  useBackToClose(proAsk != null, () => setProAsk(null))
   // 抽屉的返回手势在下面 chMid 之后挂（中等宽度的下单弹窗由 GlassPop 自己接）/ the sheets' back hook is below, after chMid (GlassPop owns it for the mid-width popup)
   // 2.0：画线工具条默认收起，由工具条上的「画线」开合（样稿 .ch-rail），记在本机。
   // 2.0: the draw rail starts hidden and is toggled by the strip's Draw button (the sample's
@@ -1088,7 +1092,7 @@ export default function ChartsPage() {
   const pickSymbolPro = useCallback((s: string) => { setActiveSymbol(s); focusChart() }, [focusChart, setActiveSymbol])
   const pickIntervalPro = useCallback((c: string) => { setActiveInterval(c); focusChart() }, [focusChart, setActiveInterval])
   const addIndicatorPro = useCallback((id: string) => {
-    if (defOf(id)?.pro && !isPro) { setSettingsOpen(true); return }
+    if (defOf(id)?.pro && !isPro) { setProAsk(id); return }
     addIndicator(id)
   }, [addIndicator, isPro])
   const closeCmd = useCallback(() => { setCmd(null); focusChart() }, [focusChart])
@@ -1098,7 +1102,7 @@ export default function ChartsPage() {
   const [techTf, setTechTf] = useState<string | null>(null)
   const closeTech = useCallback(() => setTechTf(null), [])
   const addTechIndicator = useCallback((type: string, inputs: Record<string, number>) => {
-    if (defOf(type)?.pro && !isPro) { setTechTf(null); setSettingsOpen(true); return false }
+    if (defOf(type)?.pro && !isPro) { setTechTf(null); setProAsk(type); return false }
     if (!defOf(type) || activeInd.list.length >= MAX_INSTANCES) return false
     updateActiveInd((l) => addInstance(l, type, { inputs })?.layout ?? l)
     return true
@@ -1884,6 +1888,7 @@ export default function ChartsPage() {
             update={updateActiveInd}
             isPro={isPro}
             onAdd={addIndicator}
+            onLocked={setProAsk}
             onClose={() => setSettingsOpen(false)}
           />
         </Suspense>
@@ -1921,6 +1926,16 @@ export default function ChartsPage() {
         <Suspense fallback={null}>
           <PK.ProTechPanel symbol={activeSymbol} digits={decimals} initialTf={techTf} onClose={closeTech} onAdd={addTechIndicator} />
         </Suspense>
+      )}
+      {proAsk && (
+        <ConfirmModal
+          title={String(t('charts.ind.ui.proTitle'))}
+          message={String(t('charts.ind.ui.proBody', { name: t(`charts.ind.name.${proAsk}`) }))}
+          confirmLabel={String(t('acc2.ok'))}
+          noCancel
+          onConfirm={() => setProAsk(null)}
+          onCancel={() => setProAsk(null)}
+        />
       )}
       {proFail && (
         <ConfirmModal

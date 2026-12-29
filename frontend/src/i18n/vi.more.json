@@ -1755,6 +1755,8 @@
         "dupAsk": "Biểu đồ đã có {{name}}. Thêm một cái giống hệt nữa?",
         "dupAdd": "Vẫn thêm",
         "dupCancel": "Thôi",
+        "proTitle": "Chỉ dành cho thành viên PRO",
+        "proBody": "{{name}} chỉ dành cho thành viên PRO. Hãy liên hệ Đại sứ của bạn để kích hoạt.",
         "presets": "Mẫu",
         "presetEmpty": "Chưa có mẫu nào. Đặt tên cho tham số và kiểu hiện tại để lưu, sau đó áp dụng chỉ với một lần nhấp."
       },

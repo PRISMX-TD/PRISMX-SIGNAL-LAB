@@ -12,6 +12,8 @@ interface Props {
   message: string
   confirmLabel?: string
   cancelLabel?: string
+  /** 只是告知一声：不放取消，剩一颗「知道了」/ a plain notice: no cancel, one acknowledging button */
+  noCancel?: boolean
   danger?: boolean
   busy?: boolean
   onConfirm: () => void
@@ -25,6 +27,7 @@ export default function ConfirmModal({
   message,
   confirmLabel,
   cancelLabel,
+  noCancel,
   danger,
   busy,
   onConfirm,
@@ -54,9 +57,11 @@ export default function ConfirmModal({
       <p id={msgId}>{message}</p>
       {children}
       <div className="dsh-cfm-acts">
-        <button type="button" onClick={onCancel} disabled={busy} className="dsh-tbtn">
-          {cancelLabel ?? t('common.cancel')}
-        </button>
+        {!noCancel && (
+          <button type="button" onClick={onCancel} disabled={busy} className="dsh-tbtn">
+            {cancelLabel ?? t('common.cancel')}
+          </button>
+        )}
         <button type="button" onClick={onConfirm} disabled={busy} className={danger ? 'dsh-tbtn dsh-cfm-danger' : 'dsh-tbtn dsh-cfm-go'}>
           {confirmLabel ?? t('common.confirm')}
         </button>

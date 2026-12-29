@@ -1755,6 +1755,8 @@
         "dupAsk": "图上已经有一条 {{name}}，还要再加一条一样的吗？",
         "dupAdd": "再加一条",
         "dupCancel": "不用了",
+        "proTitle": "PRO 会员专属",
+        "proBody": "「{{name}}」仅限 PRO 会员使用，请联系你的推荐官开通。",
         "presets": "模板",
         "presetEmpty": "还没有模板。给现在的参数和样式起个名字存下来，之后一键套用。"
       },

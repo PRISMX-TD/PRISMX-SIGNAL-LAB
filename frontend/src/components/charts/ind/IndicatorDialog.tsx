@@ -10,7 +10,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import { useScrollLock } from '../../../utils/scrollLock'
 import { useDialogA11y } from '../../../utils/hooks/useDialogA11y'
 import { IND_GROUPS, IND_IDS, defOf, defaultInputs } from './registry'
@@ -18,20 +17,20 @@ import { BUILTIN_TEMPLATES, applyBuiltin, applyTemplate, removeInstance, templat
 import { instArgs } from './style'
 import { MAX_INSTANCES, type IndLayout } from './types'
 import type { IndLayoutUpdate } from './useIndLayout'
-import { UPGRADE_CONTACT } from '../../../utils/upgradeContact'
 
 type Cat = 'fav' | 'recent' | (typeof IND_GROUPS)[number] | 'tpl'
 
-export default function IndicatorDialog({ layout, update, isPro, onAdd, onClose, closing = false }: {
+export default function IndicatorDialog({ layout, update, isPro, onAdd, onLocked, onClose, closing = false }: {
   layout: IndLayout
   update: (u: IndLayoutUpdate) => void
   isPro: boolean
   onAdd: (type: string) => void
+  /** 不是 PRO 的人点了 PRO 指标：页面弹出「仅限 PRO 会员」/ a non-PRO user picked a PRO indicator: the page explains it */
+  onLocked: (type: string) => void
   onClose: () => void
   closing?: boolean
 }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<Cat>(() => (layout.favs.length ? 'fav' : 'ma'))
   const [tplName, setTplName] = useState('')
@@ -68,7 +67,7 @@ export default function IndicatorDialog({ layout, update, isPro, onAdd, onClose,
   const add = (id: string, force = false) => {
     const d = defOf(id)
     if (!d) return
-    if (d.pro && !isPro) { onClose(); navigate(UPGRADE_CONTACT); return }
+    if (d.pro && !isPro) { setDup(null); onLocked(id); return }
     if (full) return
     if (!force) {
       const want: Record<string, unknown> = { ...defaultInputs(d), ...(layout.defaults[id]?.inputs ?? {}) }

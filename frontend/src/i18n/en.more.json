@@ -1755,6 +1755,8 @@
         "dupAsk": "There is already a {{name}} on the chart. Add an identical one?",
         "dupAdd": "Add anyway",
         "dupCancel": "Cancel",
+        "proTitle": "PRO members only",
+        "proBody": "{{name}} is available to PRO members only. Contact your ambassador to get PRO.",
         "presets": "Templates",
         "presetEmpty": "No templates yet. Name the current inputs and styles to save them, then apply them in one click."
       },
