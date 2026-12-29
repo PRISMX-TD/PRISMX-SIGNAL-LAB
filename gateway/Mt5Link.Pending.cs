@@ -445,6 +445,13 @@ namespace Prismx.Mt5Gateway
                 req.TypeFill(mode);
                 req.TypeTime(CIMTOrder.EnOrderTime.ORDER_TIME_GTC);
 
+                // 备注也要原样带上:留空的话服务器会把它清掉,挂单触发后的仓位就没有
+                // PRISMX 前缀,后端会把平台单认成 MT5 手动单。
+                // Echo the comment too: left empty, the server clears it, and the
+                // position the order opens no longer carries our prefix.
+                if (!string.IsNullOrEmpty(ord.Comment))
+                    req.Comment(ord.Comment);
+
                 CIMTRequest.EnTradeActionFlags flags = 0;
 
                 if (price.HasValue)
