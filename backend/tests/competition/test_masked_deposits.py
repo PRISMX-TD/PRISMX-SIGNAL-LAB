@@ -404,3 +404,58 @@ def test_random_histories_never_double_book(acct, seed):
         if all(abs((at - when).total_seconds()) > 660 for _i, at, _a, _s in ops):
             gap = capital_at(b, when) - true(when)
             assert gap > -slack and (switched or gap < slack), when
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_histories_with_unlinked_gaps(acct, seed):
+    """随机出入金中间随机断开几段：回来补完后净额对得上，不多记，断开期间「入金又出金」的本金也找得回来。"""
+    import random
+    rnd = random.Random(seed)
+    db, u = acct
+    ops, bal, t = [], 1000.0, 7
+    for i in range(1, 26):
+        t += rnd.choice([1, 3, 9, 25, 70])
+        amount = float(rnd.choice([150, 400, 2500, 9000]))
+        if rnd.random() < 0.5:
+            amount = -min(amount, bal - 100.0)
+        if abs(amount) < 100:
+            continue
+        bal += amount
+        ops.append((i, _at(minutes=t, seconds=rnd.randint(0, 50)), amount))
+    end = t + 60
+    gaps = []
+    for _ in range(3):
+        a = rnd.randint(6, t); gaps.append((a, a + rnd.choice([3, 20, 90, 300])))
+    away = lambda m: any(a <= m < b for a, b in gaps)
+    end = max(end, *(b + 15 for _a, b in gaps))
+    true = lambda when: 1000.0 + sum(a for _i, at, a in ops if at <= when)
+    top = max(true(at) for _i, at, _a in ops)
+    slack = 0.02 + 2 * max(WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC * top)
+    row, was = db.query(MT5Account).one(), False
+    for minute in range(5, end + 10, 5):
+        now, gone = _at(minutes=minute), away(minute)
+        if gone:
+            row.revoked_at = row.revoked_at or now
+        elif was:                                                       # 刚绑回来：成交还没补完的一轮
+            row.revoked_at, row.catchup_from = None, now
+            row.balance = true(now)
+        else:
+            row.catchup_from, row.balance = None, true(now)
+            record_balance_ops(u.id, LOGIN, [x for x in ops if x[1] <= now], now=now)
+        was = gone
+        db.commit()
+        before = _row(db).flows
+        reconcile_deposits(db, PK, now=now)
+        b = _row(db)
+        if row.revoked_at or row.catchup_from:
+            assert b.flows == before                                    # 没连着：一笔都不动
+            continue
+        flows = json.loads(b.flows or "[]")
+        assert abs(b.adjust - (true(now) - 1000.0)) < slack
+        assert abs(sum(f[1] for f in flows) - b.adjust) < 0.02
+    assert sum(f[1] for f in flows if f[1] > 0) <= sum(a for _i, _t, a in ops if a > 0) + 0.02
+    for _i, at, amount in ops:                                          # 每笔入金之后的本金都不能被少算
+        if amount > 0:
+            later = [x[1] for x in ops if x[1] > at]
+            upto = min(later + [at + timedelta(minutes=5)])
+            assert max(capital_at(b, at), capital_at(b, upto)) >= true(at) - slack

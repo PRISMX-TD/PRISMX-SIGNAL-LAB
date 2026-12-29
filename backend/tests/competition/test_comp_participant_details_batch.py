@@ -23,6 +23,7 @@ from app.services.gamification.competitions import (
     _cashflow_flagged, _end_valuation, _offplatform_end_exposure, _offplatform_flagged,
     _opened_since, comp_gates, comp_period_key, comp_return_score, participant_details,
     track_modes)
+from app.services.gamification.competitions.flags import _beyond_share, unscored_moves
 
 UTC = timezone.utc
 NOW = datetime.now(UTC).replace(microsecond=0)
@@ -86,7 +87,8 @@ def _reference_details(db, comp: Competition, participants: list) -> dict[str, d
             # 资金进出（含平台外交易）超过报名本金的 CASHFLOW_FLAG_FRAC：标黄人工复核。
             # Cash flow (incl. off-platform trading) beyond the flag share: review.
             "cashflowFlagged": (_cashflow_flagged(b)
-                                or _offplatform_flagged(b, _offplatform_end_exposure(db, comp, p))),
+                                or _offplatform_flagged(b, _offplatform_end_exposure(db, comp, p))
+                                or _beyond_share(b, unscored_moves(db, comp, [p], baselines).get(key, 0.0))),
             "endCaptured": p.end_positions is not None,
             "sample": None,
             "minTrades": min_trades,
@@ -240,7 +242,7 @@ def test_query_count_does_not_grow_with_entries(db_session):
     many = _count_queries(db_session, lambda: participant_details(db_session, big, bp))
     old = _count_queries(db_session, lambda: _reference_details(db_session, big, bp))
     print(f"queries: 9 entries {few}, 60 entries {many}, 60 entries before {old}")
-    assert many <= few + 1 and many <= 8 and old > 100
+    assert many <= few + 1 and many <= 10 and old > 100
 
 
 def test_paging_covers_the_full_list_in_a_stable_order(db_session):

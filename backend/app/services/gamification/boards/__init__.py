@@ -6,7 +6,7 @@ from .baselines import (  # noqa: F401
 )
 from .flows import (  # noqa: F401
     _append_flow, _realized_legs_bulk, BASELINE_EPS, baseline_in_range, capital_at,
-    late_reversed_total, peak_flow_deviation, position_capitals, return_score,
+    late_reversed_total, peak_flow_deviation, position_capitals, return_score, ticketed_deposits,
 )
 from .deposits import _reconcile_mark_key, reconcile_deposits  # noqa: F401
 from .open_losses import (  # noqa: F401

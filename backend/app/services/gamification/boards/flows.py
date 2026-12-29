@@ -92,6 +92,11 @@ def peak_flow_deviation(b) -> float:
     return peak
 
 
+def ticketed_deposits(b) -> float:
+    """按券商成交号补记的入金合计（余额差里看不出来的那些）。/ Deposits booked by broker ticket."""
+    return sum(a for _t, a, m in _flow_items(b) if a > 0 and m and m.get("op") is not None)
+
+
 def late_reversed_total(b) -> float:
     """比赛基线行上「拖得太久才被冲回」的流水合计（见 _reverse_flows 的 late）。"""
     return sum(float(m.get("late") or 0.0) for _t, _a, m in _flow_items(b) if m)
@@ -135,7 +140,11 @@ def _profit_first_capital(b, resolved):
     (positions closed by then, not already consumed); only the excess reduces principal."""
     flows = _flows(b)
     base = float(b.baseline) + float(b.adjust or 0.0) - sum(a for _, a in flows)
-    events = sorted((_aware(c), p) for _o, c, p in resolved if math.isfinite(p))
+    # 拍起始余额之前平掉的，盈亏已经在 baseline 里，不再拿来抵出金。
+    # P/L closed before the snapshot is already inside the baseline.
+    taken = _aware(getattr(b, "taken_at", None))
+    events = sorted((_aware(c), p) for _o, c, p in resolved
+                    if math.isfinite(p) and (taken is None or _aware(c) >= taken))
     eff: list[tuple[datetime, float]] = []
     cum = consumed = 0.0
     k = 0
@@ -155,8 +164,8 @@ def _profit_first_capital(b, resolved):
     return lambda t: base + prefix[bisect_right(times, _aware(t))]
 
 
-def position_capitals(b, resolved, min_baseline: float,
-                      max_baseline: float | None = None) -> list[float | None]:
+def position_capitals(b, resolved, min_baseline: float, max_baseline: float | None = None,
+                      floors: list[float] | None = None) -> list[float | None]:
     """收益榜给每笔仓位用的本金，与 resolved 一一对应；None = 这笔不计入。
 
     两步（2026-10-26 产品定的口径）：
@@ -203,9 +212,15 @@ def position_capitals(b, resolved, min_baseline: float,
     all to principal let "earn 1000 on 10000, withdraw 9900" leave principal at 100 while
     1100 stayed in the account, so a later +110 read as +110%. Only the part beyond the
     realized profit (closed by the withdrawal) reduces principal now. Principal only grows
-    versus before (more conservative) and never exceeds net deposits."""
+    versus before (more conservative) and never exceeds net deposits.
+
+    ⑤ floors（2026-12-29）：每笔的本金下限，给跨期的仓位用——开仓时的本金在上一期就提走了，本期的
+       流水里看不出来（见 carried.py）。门槛和分母都按它算。
+    (5) floors: a per-position minimum for carried positions whose capital was withdrawn before this
+    period began; applies to both the gate and the denominator (see carried.py)."""
     cap_at = _profit_first_capital(b, resolved)
-    gates = [max(cap_at(o), cap_at(c)) for o, c, _p in resolved]
+    gates = [max(cap_at(o), cap_at(c), f) for (o, c, _p), f in
+             zip(resolved, floors if floors is not None else [0.0] * len(resolved))]
     # 非有限的本金（库里残留的 NaN 余额）与 ≤0 同样不计：NaN 过得了区间判断。
     # A non-finite capital (a stale NaN balance) is skipped like <= 0; NaN would pass the range check.
     ok = [math.isfinite(g) and g > 0 and baseline_in_range(g, min_baseline, max_baseline) for g in gates]
@@ -241,7 +256,7 @@ def position_capitals(b, resolved, min_baseline: float,
 
 
 def return_score(b, resolved, min_baseline: float, max_baseline: float | None = None,
-                 scores: list[float] | None = None):
+                 scores: list[float] | None = None, floors: list[float] | None = None):
     """收益榜一行的分数：resolved = [(opened_at, closed_at, profit), ...]。
     返回 (score, sample)，sample 只数计入的仓位；每笔用的本金与哪些笔不计入见
     `position_capitals`。一笔计入的都没有 → None。
@@ -263,7 +278,7 @@ def return_score(b, resolved, min_baseline: float, max_baseline: float | None = 
     by_denom: dict[float, float] = defaultdict(float)
     sample = 0
     for profit, denom in zip([p for _o, _c, p in resolved] if scores is None else scores,
-                             position_capitals(b, resolved, min_baseline, max_baseline)):
+                             position_capitals(b, resolved, min_baseline, max_baseline, floors)):
         if denom is None:
             continue
         by_denom[denom] += profit

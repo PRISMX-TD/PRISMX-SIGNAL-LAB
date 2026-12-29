@@ -70,21 +70,16 @@ def record_balance_ops(user_id: str, login: str, ops, now: datetime | None = Non
 
 
 class BalanceOp(NamedTuple):
-    """券商记的一笔出入金；fresh = 这一轮对账才第一次看到。
-    One broker balance operation; fresh = first seen in this reconcile round."""
+    """券商记的一笔出入金 / one broker balance operation"""
     ticket: str
     at: datetime
     amount: float
-    fresh: bool
 
 
-def load_balance_ops(seen_after: datetime, seen_upto: datetime) -> dict[tuple[str, str], list[BalanceOp]]:
-    """seen_upto 之前看到的全部出入金，按发生时刻升序：{(user_id, login): [BalanceOp]}。
-    (seen_after, seen_upto] 之间才看到的标 fresh：按「看到的时刻」判断，成交记录晚到的也不会漏。
-    旧的也一起给，对账要拿它判断哪些入金已经记过。
-    Every operation seen by then, oldest first. Those first seen inside the window are fresh — keyed
-    on when they were seen, so late deals aren't missed. Older ones are included because the
-    reconcile needs them to tell what is already booked."""
+def load_balance_ops(seen_upto: datetime) -> dict[tuple[str, str], list[BalanceOp]]:
+    """seen_upto 之前看到的全部出入金，按发生时刻升序：{(user_id, login): [BalanceOp]}。哪些已经记过
+    由对账拿流水里的成交号判断，不看是什么时候看到的。
+    Every operation seen by then, oldest first; the reconcile tells from the flows what is booked."""
     try:
         data = shared_state.kv_get_json(_KEY)
     except Exception:  # noqa: BLE001
@@ -98,7 +93,7 @@ def load_balance_ops(seen_after: datetime, seen_upto: datetime) -> dict[tuple[st
                 seen_at = datetime.fromisoformat(seen)
                 if seen_at <= seen_upto:
                     out.setdefault((uid, login), []).append(BalanceOp(
-                        str(ticket), datetime.fromisoformat(at), float(amount), seen_at > seen_after))
+                        str(ticket), datetime.fromisoformat(at), float(amount)))
             except (TypeError, ValueError):
                 continue
     for ops in out.values():

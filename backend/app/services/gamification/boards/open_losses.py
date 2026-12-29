@@ -9,13 +9,19 @@
 规则：
 - 只在到期时算，期内榜单照旧只看已平仓的；只计亏、不计盈（和比赛的「拖着不平躲不过计分」一个意思，
   浮盈则等真正平仓那期再算）。
+- 平台单合起来净亏才计：同时开着的盈利单先抵掉亏损单，剩下的净亏从亏得最多的单开始记。以前只记
+  亏的一边，一多一空对冲着跨期，这期亏、下期白赚（2026-12-29）。
+- 到期时账号没连着（解绑、授权失效）就先等它回来；CAPTURE_WINDOW 快过还没回来，记 {"void": true}：
+  这一期不排名，以前各期已计入的 b 照旧往后传。
 - 不重复扣：同一笔仓位以前各期已计入 b，之后平仓那期只算「整笔盈亏 − b」；下期到期还开着，也只补
   计又多亏的那部分。
 - 胜率：没平的亏损单第一次计入时算输一笔；以后平成亏损不再算第二笔，平成盈利照常算赢一笔。
 
 Losing positions still open when a week / month ends count towards that board. A snapshot is taken
-within minutes of the end and stored in PeriodBaseline.open_losses. Losses only, at the end only. A
-loss already booked (b) is never charged twice: the period that closes the position scores its total
+within minutes of the end and stored in PeriodBaseline.open_losses. Losses only, at the end only, and
+net of open winners (a hedge held across the end used to lose in one period and win for free in the
+next). An account not linked at the end is waited for; if it isn't back in time the row is marked
+void and that period isn't ranked. A loss already booked (b) is never charged twice: the period that closes the position scores its total
 minus b, and a later end books only the further drop. For the win rate an open loser is one loss the
 first time it is booked; closing at a loss later adds nothing, closing in profit adds a win.
 """
@@ -29,7 +35,7 @@ from typing import NamedTuple
 from app.models import MT5Account, PeriodBaseline
 from ..end_snapshot import _aware, read_open_pnl, value_open_positions
 from ..periods import active_period_keys, period_bounds, previous_period_key
-from .baselines import REAL, excluded_user_ids, ranked_accounts
+from .baselines import REAL, excluded_user_ids, ranked_accounts, unlinked_accounts
 
 log = logging.getLogger("gamification")
 
@@ -39,6 +45,8 @@ CAPTURE_DELAY = timedelta(minutes=2)
 # 只在到期后这么久以内拍：再晚，持仓早已不是到期时的样子。没拍到就不计（记日志）。
 # Capture only this soon after the end; later positions no longer reflect it. Missed → not counted.
 CAPTURE_WINDOW = timedelta(hours=6)
+# 窗口关上前这么久还没连回来的，记 void / unlinked accounts are voided this long before the window closes
+VOID_LEAD = timedelta(minutes=30)
 # 往回找多少期「已计入」的记录（中间某一期没拍到也接得上）。
 # How many earlier periods to look through for booked losses, bridging a missed capture.
 CARRY_LOOKBACK = 12
@@ -55,6 +63,25 @@ class Entry(NamedTuple):
     win: bool | None
 
 
+def capture_state(b) -> str | None:
+    """这一行的期末持仓：None = 还没记；"void" = 到期时账号没连着、记不到；"done" = 记过了。
+    The end capture of a row: not done yet, void (account not linked), or done."""
+    raw = getattr(b, "open_losses", None)
+    if not raw:
+        return None
+    try:
+        return "void" if json.loads(raw).get("void") else "done"
+    except (ValueError, AttributeError):
+        return "done"
+
+
+def captured_at(b) -> datetime | None:
+    try:
+        return _aware(datetime.fromisoformat(json.loads(b.open_losses)["at"])) if b.open_losses else None
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
 def load_open_losses(b) -> dict[str, dict] | None:
     """这一期记下的没平亏损：{仓位号: {...}}；还没拍 / 坏数据 → None。"""
     raw = getattr(b, "open_losses", None)
@@ -62,7 +89,10 @@ def load_open_losses(b) -> dict[str, dict] | None:
         return None
     try:
         out = {}
-        for pid, v in (json.loads(raw).get("pos") or {}).items():
+        data = json.loads(raw)
+        if data.get("void"):
+            return None
+        for pid, v in (data.get("pos") or {}).items():
             c, booked = float(v["c"]), float(v["b"])
             if math.isfinite(c) and math.isfinite(booked):
                 out[str(pid)] = {"c": min(c, 0.0), "b": min(booked, 0.0), "n": bool(v.get("n")),
@@ -172,10 +202,11 @@ def _todo(now: datetime) -> tuple[dict[tuple, list[str]], dict[tuple, tuple]]:
             return {}, {}
         users = {r.user_id for r in rows}
         out_users, ranked = excluded_user_ids(db), ranked_accounts(db, users)
+        away = unlinked_accounts(db, users)
         todo: dict[tuple, list[str]] = defaultdict(list)
         for r in rows:
             acct = (r.user_id, r.mt5_login)
-            if r.user_id not in out_users and (ranked is None or acct in ranked):
+            if r.user_id not in out_users and (ranked is None or acct in ranked) and acct not in away:
                 todo[acct].append(r.period_key)
         accts = prefer_gateway(db.query(MT5Account).filter(
             MT5Account.user_id.in_(users), MT5Account.login.in_({r.mt5_login for r in rows})))
@@ -189,6 +220,48 @@ def _todo(now: datetime) -> tuple[dict[tuple, list[str]], dict[tuple, tuple]]:
         return dict(todo), read
     finally:
         db.close()
+
+
+def _void_missing(now: datetime) -> int:
+    """到期后一直没连回来的账号：记 void，返回写了几行。/ Void rows of accounts that never came back."""
+    from app.core.database import SessionLocal
+    keys = [k for k in active_period_keys(now) if now >= period_bounds(k)[1] + CAPTURE_WINDOW - VOID_LEAD]
+    if not keys:
+        return 0
+    db = SessionLocal()
+    try:
+        rows = db.query(PeriodBaseline).filter(
+            PeriodBaseline.period_key.in_(keys), PeriodBaseline.open_losses.is_(None)).all()
+        away = unlinked_accounts(db, {r.user_id for r in rows})
+        gone = [r for r in rows if (r.user_id, r.mt5_login) in away]
+        for r in gone:
+            r.open_losses = json.dumps({"at": now.isoformat(), "void": True})
+        db.commit()
+        return len(gone)
+    finally:
+        db.close()
+
+
+def _charges(valued: list[tuple], carry: dict[str, float]) -> dict[str, dict]:
+    """还开着的平台单 [(仓位号, 开仓时刻, 整笔盈亏)] → 要记的亏损。只记这一期新增的净亏，从新亏得
+    最多的单开始记，没轮到的单不记（以后平仓时照常算）。以前记过的单都留着，b 往后传。
+    The losses to book for the open platform positions: this period's net new loss, charged to the
+    biggest losers first. Previously booked positions stay so b carries forward."""
+    moves = {str(pid): value - carry.get(str(pid), 0.0) for pid, _o, value in valued if math.isfinite(value)}
+    left = min(0.0, sum(moves.values()))
+    pos = {}
+    opened = {str(pid): o for pid, o, _v in valued}
+    for pid in sorted(moves, key=lambda p: (moves[p], p)):
+        booked = carry.get(pid, 0.0)
+        c = max(left, min(0.0, moves[pid]))
+        if c > -_EPS:
+            c = 0.0
+        if not c and not booked:
+            continue
+        left -= c
+        pos[pid] = {"c": round(c, 2), "b": round(booked + c, 2), "o": opened[pid].isoformat(),
+                    "n": 0 if booked < 0 else 1}
+    return pos
 
 
 def _store(captured: dict[tuple, tuple], todo: dict[tuple, list[str]]) -> int:
@@ -207,15 +280,9 @@ def _store(captured: dict[tuple, tuple], todo: dict[tuple, list[str]]) -> int:
                 pos = {}
                 if floating or acct_floating is not None:
                     orders, legs = _orders_and_legs(db, uid, lg, end)
-                    for pid, o, value in value_open_positions(orders, legs, lg, floating, acct_floating,
-                                                              end, at):
-                        booked = carry.get(str(pid), 0.0)
-                        if not math.isfinite(value) or (value > -_EPS and not booked):
-                            continue
-                        c = min(0.0, value - booked)
-                        pos[str(pid)] = {"c": round(c, 2), "b": round(min(booked, value), 2),
-                                         "o": _aware(o.created_at or end).isoformat(),
-                                         "n": 0 if booked < 0 else 1}
+                    pos = _charges([(pid, _aware(o.created_at or end), value) for pid, o, value in
+                                    value_open_positions(orders, legs, lg, floating, acct_floating, end, at)],
+                                   carry)
                 n += db.query(PeriodBaseline).filter(
                     PeriodBaseline.user_id == uid, PeriodBaseline.mt5_login == lg,
                     PeriodBaseline.period_key == key, PeriodBaseline.open_losses.is_(None),
@@ -235,6 +302,9 @@ async def capture_open_losses(now: datetime | None = None) -> int:
     from starlette.concurrency import run_in_threadpool
     fixed = now
     now = now or datetime.now(timezone.utc)
+    voided = await run_in_threadpool(_void_missing, now)
+    if voided:
+        log.info("board end capture: %d unlinked account(s) not ranked", voided)
     todo, read = await run_in_threadpool(_todo, now)
     if not todo:
         return 0

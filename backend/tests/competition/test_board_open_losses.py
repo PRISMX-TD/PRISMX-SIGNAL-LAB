@@ -191,14 +191,49 @@ def test_window_retry_and_no_needless_reads(db, gateway):
     assert _capture(T2 + timedelta(hours=7)) == 0                      # 太晚：不拍
 
 
-def test_unbound_at_the_end_uses_last_known_floating_loss(db, gateway):
+def test_unlinked_at_the_end_is_waited_for_then_voided(db, gateway):
+    """到期时没连着：先不记也不排名，回来了照常补记；一直没回来记 void，这一期不排名，之前已计入的
+    亏损照旧往后传。"""
     u = _user(db)
-    _open(db, u, 1)
+    _open(db, u, 1); _open(db, u, 2)
+    _close(db, u, 2, 100.0, T1 + timedelta(hours=5))
     a = db.query(MT5Account).one()
-    a.revoked_at, a.equity = T2, 800.0
-    db.commit()
+    a.revoked_at = T2 - timedelta(hours=1); db.commit()
+    gateway["900001"] = {1: -300.0}
+    assert _capture(T2 + SOON) == 0 and gateway["calls"] == [] and _ret(db, W1) is None
+    a.revoked_at = None; db.commit()                                   # 两小时后回来
+    assert _capture(T2 + timedelta(hours=2)) == 1 and _ret(db, W1) == (-0.2, 2)
+    # 下一期到期时又没连着，一直没回来 / unlinked again at the next end, never back
+    a.revoked_at = T3 - timedelta(hours=1); db.commit()
+    assert _capture(T3 + timedelta(hours=5)) == 0
+    _capture(T3 + timedelta(hours=5, minutes=40))
+    a.revoked_at = None; db.commit()
+    assert _ret(db, W2) is None and _capture(T3 + timedelta(hours=5, minutes=45)) == 0
+    # 第三期平仓：只扣 W1 之后又多亏的 / the third period is charged only the drop since W1
+    _close(db, u, 1, -350.0, T3 + timedelta(hours=9))
+    assert _ret(db, W3) == (round(-50 / 1100, 6), 1)                  # 本金含 W1 赚的 100
+
+
+def test_hedge_held_over_the_end_nets_out(db, gateway):
+    """一多一空跨期：合起来没亏就不扣；净亏多少扣多少，从亏得最多的单开始。"""
+    u = _user(db)
+    for t in (1, 2, 3):
+        _open(db, u, t)
+    gateway["900001"] = {1: 400.0, 2: -300.0, 3: -200.0}
     _capture(T2 + SOON)
-    assert gateway["calls"] == [] and _ret(db, W1) == (-0.2, 1)
+    assert _ret(db, W1) == (-0.1, 1)                                   # 净亏 100，记在 2 号单
+    for t, p in ((1, 400.0), (2, -300.0), (3, -200.0)):
+        _close(db, u, t, p, T2 + timedelta(hours=2))
+    assert _ret(db, W2) == (0.0, 3)                                    # 两期合计 -100，与实际一致
+
+
+def test_flat_hedge_gains_nothing_in_either_period(db, gateway):
+    u = _user(db)
+    _open(db, u, 1); _open(db, u, 2)
+    gateway["900001"] = {1: 1000.0, 2: -1000.0}
+    _capture(T2 + SOON)
+    _close(db, u, 1, 1000.0, T2 + timedelta(hours=2)); _close(db, u, 2, -1000.0, T2 + timedelta(hours=2))
+    assert _ret(db, W1) is None and _ret(db, W2) == (0.0, 2)
 
 
 def test_opted_out_and_bridge_accounts_are_left_alone(db, gateway, monkeypatch):

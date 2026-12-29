@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -37,7 +38,7 @@ from app.services.gateway_binding import (
     REASON_ACCOUNT_NOT_FOUND, REASON_PASSWORD_CHANGED, REASON_USER_REMOVED, bind_event_data,
     enforce, gateway_accounts_version, invalidate_gateway_accounts, is_removed, log_unbind,
     mark_removed, not_removed, note_password_checked, notify_revoked as _notify_revoked,
-    restore_found, revoke,
+    reopen, restore_found, revoke,
 )
 from app.services.gateway_client import (
     batch_available as gw_batch_available,
@@ -434,8 +435,7 @@ def gateway_verify(
         # first-time bind.
         was_revoked = existing.revoked_at is not None
         prev_reason = existing.revoked_reason
-        existing.revoked_at = None
-        existing.revoked_reason = None
+        reopen(existing)
 
         try:
             # 新建行的 id 要到 flush 才有，日志的 ref_id 要用它。这次 flush 就是 commit 本来
@@ -1212,6 +1212,18 @@ def _warn_if_comment_prefix_empty() -> None:
         )
 
 
+def _utc_ts(dt: datetime) -> float:
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def positions_without_opening(deals: list) -> set[int]:
+    """这批成交里有平仓、却没有开仓那一笔的仓位号。/ Positions closed here whose opening deal is absent."""
+    trades = [d for d in deals if d.position_id and d.action in (_DEAL_ACTION_BUY, _DEAL_ACTION_SELL)]
+    opened = {int(d.position_id) for d in trades if d.entry in (_DEAL_ENTRY_IN, _DEAL_ENTRY_INOUT)}
+    return {int(d.position_id) for d in trades
+            if d.entry in (_DEAL_ENTRY_OUT, _DEAL_ENTRY_OUT_BY)} - opened
+
+
 def build_closed_trade_legs(
     deals: list,
     comment_prefix: str,
@@ -1445,6 +1457,9 @@ async def gateway_positions_loop() -> None:
     # version forces a reload here, so a revocation lands within ~1s rather than
     # after the TTL. Without Redis this degrades to the plain TTL.
     accounts_cache: dict = {"at": float("-inf"), "ver": None, "rows": None}
+    # 重新绑定后还没补完的账号：(user_id, login) -> 从哪一刻起补（mt5_accounts.catchup_from），随上面
+    # 的映射一起刷新。/ Re-bound accounts still catching up, refreshed with the mapping above.
+    catchup: dict[tuple[str, str], datetime] = {}
 
     def _gateway_accounts() -> list[tuple[str, str]]:
         """(user_id, login) 列表（带短缓存，见 accounts_cache）。只取有 WS 连接的用户，避免空转。
@@ -1476,7 +1491,8 @@ async def gateway_positions_loop() -> None:
         db = SessionLocal()
         try:
             rows = (
-                db.query(MT5Account.user_id, MT5Account.login, MT5Account.server_utc_offset)
+                db.query(MT5Account.user_id, MT5Account.login, MT5Account.server_utc_offset,
+                         MT5Account.catchup_from)
                 .filter(
                     MT5Account.source == "gateway",
                     MT5Account.revoked_at.is_(None),
@@ -1487,7 +1503,11 @@ async def gateway_positions_loop() -> None:
             # 不必等 _save_closed_trades 先跑一次。只补缺，不覆盖本轮已观测到的。
             # Pre-warm the offset cache so the first post-restart scan window uses
             # the persisted value; fills gaps only, never overrides a fresh observation.
-            for _uid, login, offset in rows:
+            pending = {(uid, login): since for uid, login, _o, since in rows if since is not None}
+            catchup.update(pending)
+            for key in [k for k in catchup if k not in pending]:
+                del catchup[key]
+            for _uid, login, offset, _since in rows:
                 if offset is not None and login not in _gateway_utc_offset:
                     _gateway_utc_offset[login] = float(offset)
             return [(r[0], r[1]) for r in rows]
@@ -1789,6 +1809,11 @@ async def gateway_positions_loop() -> None:
     # 按 (user_id, login) 记：同一 login 绑给多个用户时，各自的扫描互不挡。
     # Keyed by (user_id, login) so users sharing a login never block each other.
     deals_in_flight: set[tuple[str, str]] = set()
+    # 已往回读过开仓成交的仓位 (user_id, login, 仓位号)，见 _fetch_openings。
+    # Positions whose opening deal was already looked up.
+    opening_read: set[tuple[str, str, int]] = set()
+    # (user_id, login) -> 上次发起补扫的 monotonic 时刻 / last catch-up attempt
+    last_catchup: dict[tuple[str, str], float] = {}
 
     # 慢拍开头批量预取的结果：kind -> {login: (取回时刻, 值)}。见 GATEWAY_BATCH_ENABLED。
     # 取用即删；超过 GATEWAY_PREFETCH_MAX_AGE 的当作没有。
@@ -2052,6 +2077,77 @@ async def gateway_positions_loop() -> None:
         gap = int(now_wall - last_ok) + GATEWAY_DEALS_GAP_MARGIN
         return min(GATEWAY_DEALS_CATCHUP_SECONDS, max(GATEWAY_DEALS_LOOKBACK_SECONDS, gap))
 
+    def _oldest_opening(user_id: str, login: str, positions: set[int]) -> datetime | None:
+        """这些仓位里最早的平台下单时刻；都不是平台单 → None。/ Earliest platform order among them."""
+        db = SessionLocal()
+        try:
+            return db.query(func.min(Order.created_at)).filter(
+                Order.user_id == user_id, Order.mt5_login == login, OPENED_POSITION,
+                Order.mt5_position.in_(sorted(positions)[:_PLATFORM_POSITIONS_IN_MAX])).scalar()
+        finally:
+            db.close()
+
+    async def _fetch_openings(user_id: str, login: str, deals: list, to_unix: int) -> None:
+        """平仓在窗口里、开仓早于窗口的平台单：往回读到开仓那一笔，把开仓手续费补进平仓记录。
+        不补的话记下的盈亏比余额的变化多出一笔手续费，日积月累会被对账当成出金、把老实交易的人
+        标黄。每个仓位只补一次，在平仓记录入库、推送之后做，不耽误显示。
+        Platform closes whose opening deal predates the window: read back to it once, so the opening
+        commission reaches the stored leg. Without it the recorded P/L exceeds the balance change and
+        the difference eventually looks like a withdrawal. Runs after the close is stored and pushed."""
+        missing = {p for p in positions_without_opening(deals) if (user_id, login, p) not in opening_read}
+        if not missing:
+            return
+        oldest = await run_in_threadpool(_oldest_opening, user_id, login, missing)
+        if oldest is not None:
+            start = max(_utc_ts(oldest) - GATEWAY_DEALS_GAP_MARGIN - max(0.0, -cached_server_offset(login)),
+                        time.time() - GATEWAY_DEALS_DEEP_BACKFILL_SECONDS)
+            wider, err = await gw_get_deals(int(login), int(start), to_unix)
+            if err:
+                return                                  # 下一次扫描再试 / retried by the next scan
+            if wider and await run_in_threadpool(_save_closed_trades, user_id, login, wider):
+                await manager.push_to_client(user_id, {"type": "CLOSED_TRADE_NEW"})
+        if len(opening_read) > 50_000:
+            opening_read.clear()
+        opening_read.update((user_id, login, p) for p in missing)
+
+    def _clear_catchup(user_id: str, login: str, since: datetime) -> None:
+        db = SessionLocal()
+        try:
+            db.query(MT5Account).filter(
+                MT5Account.user_id == user_id, MT5Account.login == login, MT5Account.source == "gateway",
+                MT5Account.revoked_at.is_(None), MT5Account.catchup_from == since,
+            ).update({MT5Account.catchup_from: None}, synchronize_session=False)
+            db.commit()
+        finally:
+            db.close()
+
+    async def _finish_catchup(user_id: str, login: str, since: datetime) -> None:
+        """断开期间的成交已补完：把余额刷成最新，再撤掉「待补」标记。先后不能反，否则对账会拿旧余额
+        去对新成交。读不到余额就留着标记，下一轮再来。
+        The gap has been scanned: refresh the balance, then clear the marker. In that order, or the
+        reconcile would weigh a stale balance against the new deals."""
+        acc = await gw_get_account(int(login))
+        if acc is None:
+            return
+        bal = await run_in_threadpool(_save_account_funds, user_id, login, acc)
+        if bal is None:
+            return
+        known_balances[login] = bal
+        await run_in_threadpool(_clear_catchup, user_id, login, since)
+        catchup.pop((user_id, login), None)
+        logger.info("Gateway 断开期间的成交已补完 login=%s 起点=%s", login, since)
+
+    def _maybe_catch_up() -> None:
+        """刚重新绑定的账号：不等用户在线或有成交，后台马上补扫；失败的每分钟再试。
+        Start the catch-up for re-bound accounts right away; failures retry every minute."""
+        now = time.monotonic()
+        for key in list(catchup):
+            if (key not in deals_in_flight
+                    and now - last_catchup.get(key, float("-inf")) >= GATEWAY_WIDE_SCAN_MIN_INTERVAL):
+                last_catchup[key] = now
+                last_wide_scan.pop(key, None)
+                _spawn(_scan_deals(*key))
+
     async def _scan_deals(user_id: str, login: str, use_prefetch: bool = False) -> None:
         """拉取并入库一个账号的平仓明细。
 
@@ -2075,6 +2171,7 @@ async def gateway_positions_loop() -> None:
         if key in deals_in_flight:
             return
         deals_in_flight.add(key)
+        since = catchup.get(key)
         try:
             last_deals_scan[key] = time.monotonic()
             first_scan = key not in scanned_once
@@ -2083,6 +2180,10 @@ async def gateway_positions_loop() -> None:
             # Wall-clock end of this window; recorded in last_deals_ok only on success.
             started = time.time()
             lookback = _deals_lookback(key, first_scan, started)
+            if since is not None:
+                # 断开期间的成交整段补，可能超过 7 天 / the whole unlinked gap, possibly over 7 days
+                gap = int(started - _utc_ts(since)) + GATEWAY_DEALS_GAP_MARGIN
+                lookback = max(lookback, min(gap, GATEWAY_DEALS_DEEP_BACKFILL_SECONDS))
             if not first_scan and lookback > GATEWAY_DEALS_LOOKBACK_SECONDS:
                 now_mono = time.monotonic()
                 prev_wide = last_wide_scan.get(key)
@@ -2169,6 +2270,10 @@ async def gateway_positions_loop() -> None:
             # Read succeeded and the save didn't raise: the window is covered.
             if not derr:
                 last_deals_ok[key] = max(last_deals_ok.get(key, 0.0), started)
+                if deals:
+                    await _fetch_openings(user_id, login, deals, to_unix)
+                if since is not None:
+                    await _finish_catchup(user_id, login, since)
         except Exception:
             logger.exception("gateway closed-trade scan failed (login=%s)", login)
         finally:
@@ -2945,6 +3050,7 @@ async def gateway_positions_loop() -> None:
                     except Exception:
                         logger.exception("gateway: offline funds sweep failed to start")
                 _maybe_recheck_missing()
+                _maybe_catch_up()
                 if not watched:
                     await asyncio.sleep(GATEWAY_POSITIONS_INTERVAL)
                     continue

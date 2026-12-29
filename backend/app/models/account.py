@@ -366,6 +366,13 @@ class MT5Account(Base):
     # keyed by (user, login) and dropping it would orphan the user's history.
     revoked_at = Column(DateTime, nullable=True)
     revoked_reason = Column(String, nullable=True)
+    # 重新绑定后还没补完的成交从哪一刻起（rev 65），只有 gateway 通道写。断开期间的平仓和出入金
+    # 要从这里往后补扫；补完并刷新余额后清空。非 NULL 期间不对账、不进周期榜（见
+    # gateway_binding.reopen、boards.baselines.unlinked_accounts）。
+    # Deals still to be fetched after a re-bind start here (rev 65, gateway only). Cleared once the
+    # gap has been scanned and the balance refreshed; until then the account is neither reconciled
+    # nor ranked.
+    catchup_from = Column(DateTime, nullable=True)
     # 券商 MT5 服务器墙钟相对 UTC 的偏移（秒，半小时的整数倍），只有 gateway 通道写。
     #
     # Manager API 给的成交时间是服务器本地时间，不是 UTC；平仓腿落库前必须减掉这个

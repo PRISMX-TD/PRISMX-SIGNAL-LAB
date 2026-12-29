@@ -23,6 +23,15 @@ def _load_end_positions(p) -> tuple[datetime, dict[str, float]] | None:
     return at, {k: v for k, v in pnl.items() if math.isfinite(v)}
 
 
+def _end_is_last_known(p) -> bool:
+    """结束快照不是当场读到的，是账户读不到时用最后已知数据代替的。
+    The end snapshot is last-known data, taken while the account was unreadable."""
+    try:
+        return bool(json.loads(p.end_positions or "{}").get("lastKnown"))
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
 def _load_end_account_floating(p) -> float | None:
     """结束快照里的账户级浮动盈亏兜底（只在账户读不到、也没有最近持仓缓存时记，且只记
     浮亏）；没有 -> None。/ The account-level floating-loss fallback stored with an end

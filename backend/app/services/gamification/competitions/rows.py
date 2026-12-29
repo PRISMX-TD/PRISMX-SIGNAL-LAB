@@ -8,7 +8,10 @@ from app.models import (
 )
 from .rules import comp_gates, comp_period_key, comp_return_score, track_modes
 from .ends import _chunks, _end_valuation, _opened_before
-from .flags import _cashflow_flagged, _offplatform_end_exposure, _offplatform_flagged
+from .flags import (
+    _beyond_share, _cashflow_flagged, _offplatform_end_exposure, _offplatform_flagged, scoring_start,
+    unscored_moves,
+)
 
 
 def _opened_since(resolved: list[tuple], lower: datetime) -> list[tuple]:
@@ -86,8 +89,7 @@ def compute_comp_rows(db, comp: Competition) -> list[dict]:
             b = baselines.get((uid, p.mt5_login))
             if b is None:
                 continue                            # 未拍基线：不出行
-            lower = max(starts_at, _aware(b.taken_at),
-                        *([_aware(p.scoring_from)] if p.scoring_from is not None else []))
+            lower = scoring_start(comp, p, b)
             taken[p.mt5_login] = lower
             baseline_by_login[p.mt5_login] = b
             part_by_login[p.mt5_login] = p
@@ -233,9 +235,7 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
     for p in participants:
         b = baselines.get((p.user_id, p.mt5_login))
         if b is not None and not p.disqualified:
-            lowers[(p.user_id, p.mt5_login)] = max(
-                starts_at, _aware(b.taken_at),
-                *([_aware(p.scoring_from)] if p.scoring_from is not None else []))
+            lowers[(p.user_id, p.mt5_login)] = scoring_start(comp, p, b)
 
     # 起点余额只看「报名 ~ 起点」之间的平仓，按全体的时间窗读
     # The balance at the start only needs closes between signup and it: read that window
@@ -259,6 +259,7 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
         orders, legs = _load_entry_trades(db, set(scoring) | with_snapshot, modes, scoring)
 
     from ..boards import capital_at
+    unscored = unscored_moves(db, comp, participants, baselines)
     out: dict[str, dict] = {}
     for p in participants:
         key = (p.user_id, p.mt5_login)
@@ -275,7 +276,8 @@ def participant_details(db, comp: Competition, participants: list) -> dict[str, 
             # Cash flow (incl. off-platform trading) beyond the flag share: review.
             "cashflowFlagged": (_cashflow_flagged(b)
                                 or _offplatform_flagged(b, _offplatform_end_exposure(
-                                    db, comp, p, orders.get(key, [])))),
+                                    db, comp, p, orders.get(key, [])))
+                                or _beyond_share(b, unscored.get(key, 0.0))),
             "endCaptured": p.end_positions is not None,
             "sample": None,
             "minTrades": min_trades,

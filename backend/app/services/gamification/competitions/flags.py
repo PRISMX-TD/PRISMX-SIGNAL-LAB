@@ -1,12 +1,12 @@
 """完整性检查 / flags checks"""
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 from itertools import islice
 
 from ..boards import _aware
-from app.models import Competition, CompetitionParticipant, MT5Account, PeriodBaseline, User
+from app.models import ActivityEvent, Competition, CompetitionParticipant, MT5Account, PeriodBaseline, User
 from .rules import CASHFLOW_FLAG_FRAC, comp_period_key, track_modes
-from .ends import _load_end_positions
+from .ends import _chunks, _end_is_last_known, _load_end_positions
 
 
 # ---- 完整性检查（设计 2026-10-08 §1.14）/ integrity checks ----------------------
@@ -39,8 +39,11 @@ def _cashflow_flagged(b) -> bool:
     # 偏离峰值，再加上拖久了才被原地冲回的金额（boards._reverse_flows 留下的证据）。
     # Not just the closing net: deposit-then-withdraw or an off-platform loss topped back
     # up both net to 0. Use the peak deviation at any instant plus amounts reversed late.
-    from ..boards import late_reversed_total, peak_flow_deviation
-    moved = max(abs(float(b.adjust or 0.0)), peak_flow_deviation(b), late_reversed_total(b))
+    from ..boards import late_reversed_total, peak_flow_deviation, ticketed_deposits
+    # 一笔一笔不到比例、反复补进来的钱按合计算（ticketed_deposits）。
+    # Small deposits topped up again and again count by their total.
+    moved = max(abs(float(b.adjust or 0.0)), peak_flow_deviation(b), late_reversed_total(b),
+                ticketed_deposits(b))
     return moved >= CASHFLOW_FLAG_FRAC * base
 
 
@@ -70,17 +73,103 @@ def _offplatform_end_exposure(db, comp: Competition, p, orders=None) -> float:
 
 def _offplatform_flagged(b, exposure: float) -> bool:
     """平台外持仓的浮动盈亏超过报名本金的 CASHFLOW_FLAG_FRAC → 标黄（与资金进出同一个比例）。"""
-    if b is None:
-        return False
-    base = float(b.baseline or 0.0)
-    return base > 0 and exposure >= CASHFLOW_FLAG_FRAC * base
+    return _beyond_share(b, exposure)
+
+
+def _beyond_share(b, amount: float) -> bool:
+    return b is not None and float(b.baseline or 0.0) > 0 and abs(amount) >= CASHFLOW_FLAG_FRAC * float(b.baseline)
+
+
+def scoring_start(comp: Competition, p, b) -> datetime:
+    """这个条目从哪一刻起下的单才计分（与 rows 同一口径）。/ Orders from this instant on are scored."""
+    return max(_aware(comp.starts_at), _aware(b.taken_at),
+               *([_aware(p.scoring_from)] if p.scoring_from is not None else []))
+
+
+def unscored_moves(db, comp: Competition, participants: list, baselines: dict) -> dict[tuple, float]:
+    """(用户, 账号) → 报名之后、不计分的平台单让余额偏离报名本金最多多少。
+
+    不计分的平台单 = 计分起点之前下的单。它们不进成绩，却照样改变账户里的钱：报名时扛着浮盈、报名到
+    开赛之间先把本金做大，再用大本金交易、按小本金算收益；或赛前赛后各开一边对冲，只有赚的那边计分
+    （2026-12-29）。成绩算法不动，超过比例的标黄请人看。结束时还开着的按结束快照计入。
+    How far platform positions that aren't scored (ordered before the scoring start) moved the balance
+    away from the signup capital: floating profit carried into signup, capital grown before the start,
+    or a hedge with one leg on each side of it. Scores don't change; large moves are flagged."""
+    from app.models import ClosedTrade, Order
+    from app.services.order_payload import OPENED_POSITION
+    from app.services.trade_performance import position_id_of
+    entries = {(p.user_id, p.mt5_login): p for p in participants if baselines.get((p.user_id, p.mt5_login))}
+    before: dict[tuple, set] = defaultdict(set)     # 计分起点之前下的单 / ordered before the start
+    for part in _chunks(sorted(entries)):
+        for o in (db.query(Order.user_id, Order.mt5_login, Order.created_at, Order.mt5_ticket, Order.mt5_position)
+                    .filter(OPENED_POSITION, Order.user_id.in_({k[0] for k in part}),
+                            Order.mt5_login.in_({k[1] for k in part}), Order.created_at.isnot(None),
+                            Order.trade_mode.in_(list(track_modes(comp.track))))):
+            key = (o.user_id, o.mt5_login)
+            p, pid = entries.get(key), position_id_of(o)
+            if p is not None and pid and _aware(o.created_at) < scoring_start(comp, p, baselines[key]):
+                before[key].add(pid)
+    out: dict[tuple, float] = {}
+    if not before:
+        return out
+    closes: dict[tuple, list] = defaultdict(list)
+    since = min(_aware(baselines[k].taken_at) for k in before)
+    for part in _chunks(sorted(before)):
+        for uid, lg, pid, at, profit in (
+                db.query(ClosedTrade.user_id, ClosedTrade.mt5_login, ClosedTrade.position_ticket,
+                         ClosedTrade.closed_at, ClosedTrade.profit)
+                  .filter(ClosedTrade.verified.is_(True), ClosedTrade.closed_at >= since,
+                          ClosedTrade.closed_at < comp.ends_at,
+                          ClosedTrade.user_id.in_({k[0] for k in part}),
+                          ClosedTrade.mt5_login.in_({k[1] for k in part}))):
+            key = (uid, lg)
+            if pid in before.get(key, ()) and _aware(at) >= _aware(baselines[key].taken_at):
+                closes[key].append((_aware(at), float(profit or 0.0)))
+    for key, pids in before.items():
+        run = peak = 0.0
+        for _at, profit in sorted(closes[key]):
+            run += profit
+            peak = max(peak, abs(run))
+        snap = _load_end_positions(entries[key])
+        if snap is not None:
+            run += sum(v for t, v in snap[1].items() if t in {str(x) for x in pids})
+        out[key] = max(peak, abs(run))
+    return out
+
+
+def unlinked_during(db, participants: list, baselines: dict) -> dict[str, datetime]:
+    """报名之后、记下结束持仓之前断开过的条目：participant.id -> 第一次断开的时刻。断开期间看不到出入金
+    和浮亏，重新绑回来也一样标出来，请人看一眼。
+    Entries whose account was unbound or revoked between signup and the end snapshot, even if it came
+    back: cash moves and floating losses weren't visible meanwhile."""
+    from app.services.activity_log import MT5_REVOKED, MT5_UNBIND
+    entries = {(p.user_id, p.mt5_login): p for p in participants if baselines.get((p.user_id, p.mt5_login))}
+    out: dict[str, datetime] = {}
+    if not entries:
+        return out
+    since = min(_aware(baselines[k].taken_at) for k in entries)
+    for part in _chunks(sorted(entries)):
+        for uid, lg, at in (db.query(ActivityEvent.user_id, ActivityEvent.mt5_login, ActivityEvent.created_at)
+                              .filter(ActivityEvent.kind.in_((MT5_UNBIND, MT5_REVOKED)),
+                                      ActivityEvent.created_at >= since,
+                                      ActivityEvent.user_id.in_({k[0] for k in part}),
+                                      ActivityEvent.mt5_login.in_({k[1] for k in part}))):
+            p = entries.get((uid, lg))
+            if p is None or _aware(at) < _aware(baselines[(uid, lg)].taken_at):
+                continue
+            snap = _load_end_positions(p)
+            if snap is not None and _aware(at) > snap[0]:
+                continue
+            out[p.id] = min(out.get(p.id, _aware(at)), _aware(at))
+    return out
 
 
 def _end_snapshot_missing(comp: Competition, p) -> bool:
     """比赛结束了，却没记到这个条目结束时的持仓：没平的亏损单可能没算进成绩，终审前要人看一眼。
     The competition ended without this entry's closing positions on record, so open losses may be
-    missing from the score; someone should look before it is settled."""
-    return comp.status == "ended" and p.end_positions is None
+    missing from the score; someone should look before it is settled. A snapshot taken while the
+    account was unreadable (last known values) counts as missing too."""
+    return comp.status == "ended" and (p.end_positions is None or _end_is_last_known(p))
 
 
 def _direction(side) -> int:
@@ -97,7 +186,8 @@ def entry_flags(db, comp: Competition, participants: list) -> dict[str, dict]:
     """逐条目标记：participant.id -> {"kinds": [...], "detail": {...}}（每个条目都有，kinds 可空）。
 
     cashflowFlagged：同 participant_details。
-    accountRevoked：没有未软删的账户行，或主账户行（有 gateway 行取它）已撤销。
+    accountRevoked：没有未软删的账户行，或主账户行（有 gateway 行取它）已撤销，或比赛期间断开过
+                （unlinked_during）。
     nonGateway：没有未软删的 gateway 行，或同 login 还挂着未软删的非 gateway 行
                 （报名闸 §1.11 之前报上的老条目、或报名后又接了桥接）。
     Per-entry flags; every participant gets an entry, kinds may be empty."""
@@ -114,6 +204,8 @@ def entry_flags(db, comp: Competition, participants: list) -> dict[str, dict]:
     baselines = {(b.user_id, b.mt5_login): b for b in
                  db.query(PeriodBaseline).filter(
                      PeriodBaseline.period_key == comp_period_key(comp.id))}
+    unscored = unscored_moves(db, comp, participants, baselines)
+    unlinked_at = unlinked_during(db, participants, baselines)
     out: dict[str, dict] = {}
     for p in participants:
         key = (p.user_id, p.mt5_login)
@@ -125,9 +217,10 @@ def entry_flags(db, comp: Competition, participants: list) -> dict[str, dict]:
         off = _offplatform_end_exposure(db, comp, p)
         # 结束时还开着的平台外持仓与资金进出同属「平台外交易」，共用同一个标记。
         # Off-platform positions open at the end are off-platform trading too: same flag.
-        if _cashflow_flagged(b) or _offplatform_flagged(b, off):
+        if (_cashflow_flagged(b) or _offplatform_flagged(b, off)
+                or _beyond_share(b, unscored.get(key, 0.0))):
             kinds.append("cashflowFlagged")
-        if primary is None or primary.revoked_at is not None:
+        if primary is None or primary.revoked_at is not None or p.id in unlinked_at:
             kinds.append("accountRevoked")
         if gw is None or any(a.source != "gateway" for a in rows):
             kinds.append("nonGateway")
@@ -137,6 +230,8 @@ def entry_flags(db, comp: Competition, participants: list) -> dict[str, dict]:
             "balanceAtSignup": float(b.baseline) if b is not None else None,
             "netCashflow": float(b.adjust or 0.0) if b is not None else None,
             "offPlatformFloating": round(off, 2),
+            "unscoredPnl": round(unscored.get(key, 0.0), 2) or None,
+            "unlinkedAt": unlinked_at[p.id].isoformat() if p.id in unlinked_at else None,
             "sources": sorted({a.source or "" for a in rows}),
             "revokedReason": primary.revoked_reason if primary is not None else None,
             "hedgePairs": 0,

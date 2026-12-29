@@ -136,13 +136,24 @@ def mark_removed(db, row) -> None:
     invalidate_gateway_accounts()
 
 
+def reopen(row) -> None:
+    """恢复一条绑定：清掉撤销标记。直连账号同时记下从哪一刻起的成交要补扫（断开期间不读成交和
+    余额，出入金、平仓都没进库）。连着断开几次、上一段还没补完时取最早的。不提交。
+    Restore a binding. For a gateway account also note where the deal catch-up must start: nothing
+    was read while it was unlinked. Keeps the earliest start when a previous gap is still pending."""
+    if row.source == "gateway" and row.revoked_at is not None:
+        row.catchup_from = min((t for t in (row.catchup_from, row.revoked_at) if t is not None),
+                               key=lambda t: t if t.tzinfo else t.replace(tzinfo=timezone.utc))
+    row.revoked_at = None
+    row.revoked_reason = None
+
+
 def restore_removed(row) -> bool:
     """账号重新出现（桥接再次上报 / gateway 重新验证）：清掉软删标记。
     返回是否真的复活了一行。不提交，由调用方与其它字段一起提交。"""
     if not is_removed(row):
         return False
-    row.revoked_at = None
-    row.revoked_reason = None
+    reopen(row)
     return True
 
 
@@ -294,8 +305,7 @@ def restore_found(db, row, observed: int | None) -> bool:
         return False
     if not row.pass_change_at or not observed or int(observed) != int(row.pass_change_at):
         return False
-    row.revoked_at = None
-    row.revoked_reason = None
+    reopen(row)
     db.commit()
     invalidate_gateway_accounts()
     logger.info("Gateway 账号在券商重新出现，绑定已恢复: user=%s login=%s", row.user_id, row.login)

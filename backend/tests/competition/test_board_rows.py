@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from app.models import User, MT5Account, Order, ClosedTrade
+from app.services.gamification.periods import week_key
 from app.services.gamification.boards import ensure_baselines, compute_board_rows
 from app.services.settings_store import save_gamification_settings, invalidate_gamification_cache
 
@@ -109,6 +110,7 @@ def test_cross_boundary_leg_counts_full_profit(db_session):
     最后一腿，命中即整仓（两腿）盈亏都进分子，不能只算期内那一腿。"""
     u = _user(db_session, "cb1@t.co"); _acct(db_session, u, "A", balance=2000.0)
     ensure_baselines(db_session, PK, T0)
+    ensure_baselines(db_session, week_key(T0 - timedelta(days=3)), T0 - timedelta(days=4))   # 开仓那一期的记录
     db_session.add(Order(user_id=u.id, client_order_id="cA100", symbol="X",
                          side="BUY", volume=0.2, status="FILLED", mt5_login="A",
                          mt5_ticket=100, trade_mode=2,
@@ -139,12 +141,14 @@ def test_long_held_position_opened_long_before_period_still_counts(db_session):
     """
     u = _user(db_session, "lh1@t.co"); _acct(db_session, u, "A", balance=2000.0)
     ensure_baselines(db_session, PK, T0)
+    opened = T0 - timedelta(days=400)
+    ensure_baselines(db_session, week_key(opened), opened - timedelta(hours=1))              # 开仓那一期的记录
     for i in range(5):
         t = 300 + i
         db_session.add(Order(user_id=u.id, client_order_id=f"cA{t}", symbol="X",
                              side="BUY", volume=0.1, status="FILLED", mt5_login="A",
                              mt5_ticket=t, trade_mode=2,
-                             created_at=T0 - timedelta(days=400)))   # 一年多以前开的
+                             created_at=opened))   # 一年多以前开的
         db_session.add(ClosedTrade(user_id=u.id, mt5_login="A", symbol="X", side="BUY",
                                    close_volume=0.1, close_price=1, profit=10.0,
                                    position_ticket=t, deal_ticket=t * 10,

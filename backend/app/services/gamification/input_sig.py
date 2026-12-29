@@ -84,9 +84,14 @@ SELECT
       (SELECT user_id FROM period_baselines WHERE period_key = :key)),
   (SELECT {_AGG.format(row="t")} FROM closed_trades t WHERE t.user_id IN
       (SELECT user_id FROM period_baselines WHERE period_key = :key)),
-  -- 以前各期已计入的没平亏损（boards.open_losses）/ losses booked by earlier periods
-  (SELECT {_AGG.format(row="(b.id, b.open_losses)")} FROM period_baselines b
-      WHERE b.open_losses IS NOT NULL AND b.period_key <> :key)
+  -- 其他各期的本金、出入金与已计入的没平亏损（boards.carried、boards.open_losses）
+  -- capital, flows and booked losses of the other periods
+  (SELECT {_AGG.format(row="(b.id, b.baseline, b.adjust, b.flows, b.open_losses)")} FROM period_baselines b
+      WHERE b.period_key <> :key AND left(b.period_key, 5) <> 'comp:'),
+  -- 账号是否连着 / whether each account is linked
+  (SELECT {_AGG.format(row="(a.id, a.source, a.revoked_at, a.revoked_reason, a.catchup_from)")}
+      FROM mt5_accounts a WHERE a.user_id IN
+      (SELECT user_id FROM period_baselines WHERE period_key = :key))
 """
 
 

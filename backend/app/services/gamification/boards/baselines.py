@@ -2,6 +2,7 @@
 import logging
 from datetime import datetime, timezone
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
@@ -54,6 +55,29 @@ def ranked_accounts(db, user_ids) -> set[tuple[str, str]] | None:
     return out
 
 
+def unlinked(acct) -> bool:
+    """直连账号此刻没连着券商：已解绑、授权失效，或重新绑定后断开期间的成交还没补完。这时余额和
+    成交都是旧的。/ A gateway account not currently linked: unbound, revoked, or still catching up
+    after a re-bind. Its balance and trades are stale."""
+    return acct.source == "gateway" and (
+        acct.revoked_at is not None or acct.revoked_reason is not None or acct.catchup_from is not None)
+
+
+def unlinked_accounts(db, user_ids) -> set[tuple[str, str]]:
+    """这些用户里此刻没连着券商的 (user_id, login)，见 unlinked。断开期间看不到出入金和浮亏，照旧排名
+    等于让人藏起来（2026-12-29）；重新绑定、补完成交后自动回榜。
+    Accounts not currently linked. Deposits and open losses can't be seen meanwhile, so they are left
+    off the boards and return once re-bound and caught up."""
+    user_ids = list(user_ids)
+    out: set[tuple[str, str]] = set()
+    for i in range(0, len(user_ids), 1000):
+        out.update((u, lg) for u, lg in db.query(MT5Account.user_id, MT5Account.login).filter(
+            MT5Account.source == "gateway", MT5Account.user_id.in_(user_ids[i:i + 1000]),
+            or_(MT5Account.revoked_at.isnot(None), MT5Account.revoked_reason.isnot(None),
+                MT5Account.catchup_from.isnot(None))))
+    return out
+
+
 def ensure_baselines(db, period_key: str, now: datetime) -> int:
     """对每个实盘、balance 非 NULL、属主未退榜且未被封禁的账户，若该 (user, login, period) 无
     基线则插入（baseline=balance, taken_at=now）。只对当前进行中的周期调用。
@@ -87,7 +111,8 @@ def ensure_baselines(db, period_key: str, now: datetime) -> int:
     # cost. The pass runs every 5 minutes, but only new accounts reach the commit
     # (existing baselines continue above), and the count is nowhere near the limit.
     for a in accounts:
-        if a.user_id in opted_out or (a.user_id, a.login) in existing:
+        # 没连着的账号余额是旧的，等它回来再拍 / a stale balance; wait until it is linked again
+        if a.user_id in opted_out or (a.user_id, a.login) in existing or unlinked(a):
             continue
         db.add(PeriodBaseline(user_id=a.user_id, mt5_login=a.login,
                               period_key=period_key, baseline=a.balance, taken_at=now))

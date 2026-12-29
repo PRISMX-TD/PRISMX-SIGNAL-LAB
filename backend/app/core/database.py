@@ -537,7 +537,12 @@ def _hash_legacy_api_tokens() -> None:
 #          还没开行级权限的表打开 RLS（不建策略）——见 _enable_rls。纯改目录，不重写表。
 #          rev 64 — security audit: period_baselines.open_losses (nullable, no backfill), and row-level
 #          security switched on (no policies) for every public table this role owns — see _enable_rls.
-CURRENT_SCHEMA_REV = 64
+#
+# rev 65 — 解绑期间的成交补扫（2026-12-29）：mt5_accounts 加 catchup_from，可空、不回填（NULL = 没有
+#          要补的）。纯 ADD COLUMN，不重写表。
+#          rev 65 — catching up on deals made while unbound: mt5_accounts.catchup_from, nullable, no
+#          backfill (NULL = nothing to catch up). A plain ADD COLUMN.
+CURRENT_SCHEMA_REV = 65
 
 _SCHEMA_REV_KEY = "schema_rev"
 
@@ -955,6 +960,9 @@ def _migrate_columns() -> None:
                 conn.execute(text("ALTER TABLE mt5_accounts ADD COLUMN mt5_group VARCHAR"))
             if "trade_mode" not in acc_cols:
                 conn.execute(text("ALTER TABLE mt5_accounts ADD COLUMN trade_mode INTEGER"))
+            # rev 65：可空不回填 / nullable, no backfill
+            if "catchup_from" not in acc_cols:
+                conn.execute(text(f"ALTER TABLE mt5_accounts ADD COLUMN catchup_from {datetime_type}"))
             # gateway 绑定的撤销依据（见 models.MT5Account 的说明）。
             #
             # 三列全部可空、**一律不回填**。pass_change_at 尤其不能猜：回填一个
