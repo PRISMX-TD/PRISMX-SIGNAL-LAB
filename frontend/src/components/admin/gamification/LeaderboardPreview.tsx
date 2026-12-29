@@ -7,6 +7,7 @@ import { SkeletonLine } from '../../ui/Skeleton'
 import Select from '../../ui/Select'
 import type { LeaderboardBoard, LeaderboardPayload, AdminLeaderboardPeriod, AdminBoardHistory } from '../../../api/types'
 import Copyable from '../../ui/Copyable'
+import OffBookPanel, { useOffBook } from './OffBookPanel'
 import { PREVIEW_BOARDS, PREVIEW_PERIODS, periodLabel, type PreviewPeriod } from './kit'
 
 // 榜单预览、用户检查器各管各的状态并 memo：调设置、搜人打字时互不重画。
@@ -69,6 +70,10 @@ export const LeaderboardPreview = memo(function LeaderboardPreview() {
       cancelled = true
     }
   }, [previewBoard, previewPeriod, previewKey])
+
+  const offBook = useOffBook(previewKey || previewPeriod)
+  const flagged = (userId?: string, login?: string) =>
+    offBook.report?.flags.some((f) => f.userId === userId && f.login === login)
 
   // ---- 某人的周 / 月榜历史 / one user's board history ----
   const [history, setHistory] = useState<AdminBoardHistory | null>(null)
@@ -175,10 +180,18 @@ export const LeaderboardPreview = memo(function LeaderboardPreview() {
                         bridge (not verified by broker group / admin rule) get a tag. */}
                     {row.tradeModeSource === 'self' && (
                       <span
-                        className="ml-1.5 rounded border border-warn/40 px-1 py-px text-xs font-medium text-warn"
+                        className="ml-1.5 mt-0.5 inline-block rounded border border-warn/40 px-1 py-px text-xs font-medium text-warn"
                         title={t('leaderboard.admin.selfReportedHint')}
                       >
                         {t('leaderboard.admin.selfReported')}
+                      </span>
+                    )}
+                    {flagged(row.userId, row.login) && (
+                      <span
+                        className="ml-1.5 mt-0.5 inline-block rounded border border-warn/40 px-1 py-px text-xs font-medium text-warn"
+                        title={t('admin.offBook.hint')}
+                      >
+                        {t('admin.offBook.tag')}
                       </span>
                     )}
                   </td>
@@ -203,6 +216,8 @@ export const LeaderboardPreview = memo(function LeaderboardPreview() {
       ) : (
         !previewError && <p className="mt-4 text-sm text-neutral-400">{t('leaderboard.empty')}</p>
       )}
+
+      <OffBookPanel report={offBook.report} error={offBook.error} />
 
       {(history || historyLoading || historyError) && (
         <div className="mt-5 rounded-lg border border-white/5 p-4">

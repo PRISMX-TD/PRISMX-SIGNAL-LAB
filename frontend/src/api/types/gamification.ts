@@ -307,6 +307,40 @@ export interface AdminBoardHistory {
   entries: AdminBoardHistoryEntry[]
 }
 
+// GET /admin/gamification/leaderboard/off-book：手动反向单提示（只提示，不改成绩）。
+// Hint: ranked accounts with losing opposite positions opened by hand in MT5.
+export interface AdminOffBookSample {
+  symbol: string
+  side: 'BUY' | 'SELL'
+  volume: number
+  profit: number
+  openedAt: string | null
+  closedAt: string | null
+  manualVolume: number
+  manualProfit: number
+  manualOpenedAt: string | null
+  manualClosedAt: string | null
+}
+
+export interface AdminOffBookFlag {
+  userId: string
+  login: string
+  ranks: Partial<Record<LeaderboardBoard, number>>
+  capital: number
+  pairs: number
+  gain: number
+  scored: number
+  samples: AdminOffBookSample[]
+}
+
+export interface AdminOffBookReport {
+  periodKey: string
+  checkedAt: string
+  checked: number
+  unreadable: number
+  flags: AdminOffBookFlag[]
+}
+
 export interface LeaderboardPayload {
   board: string
   periodKey: string

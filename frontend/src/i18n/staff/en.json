@@ -1,5 +1,21 @@
 {
   "admin": {
+    "offBook": {
+      "title": "Manual opposite positions",
+      "tag": "Opposite",
+      "hint": "While platform trades were winning, this account had losing opposite positions opened by hand in MT5. Manual trades don't count on the boards, so the score may be too high. This is a hint only; scores are not changed.",
+      "loading": "Reading broker trade history…",
+      "found": "Accounts to review: {{n}}.",
+      "none": "No suspicious accounts found.",
+      "nothing": "No accounts to check for this period.",
+      "scope": "Checked: {{n}}. Couldn't read: {{m}}.",
+      "gain": "Overlaps: {{n}}. Score may include {{usd}} USD too much ({{pct}} of capital)",
+      "platform": "Platform",
+      "manual": "Manual",
+      "buy": "Buy",
+      "sell": "Sell",
+      "stillOpen": "still open"
+    },
     "console": {
       "title": "Admin console",
       "selectedPre": "",

@@ -11,6 +11,7 @@ from app.schemas import GamificationSettingsPatchIn
 from app.services.audit import log_change
 from app.services.deps import get_current_user, get_db, require_admin
 from app.services.gamification import identity, periods
+from app.services.gamification.boards.off_book import off_book_report
 from app.services.gamification.finite import score_ok
 from app.services.settings_store import (
     get_gamification_settings, invalidate_gamification_cache, save_gamification_settings,
@@ -194,6 +195,15 @@ def admin_leaderboard(board: str, period: str, db: Session = Depends(get_db),
     know who is on the board and which account it maps to. The user-facing path
     never passes this flag."""
     return build_leaderboard_payload(db, admin, board, period, reveal=True)
+
+
+@admin_router.get("/leaderboard/off-book")
+async def admin_leaderboard_off_book(period: str):
+    """这一期上榜账户里，手动反向单可能垫高了成绩的（只提示，不改成绩）。要向券商读成交，几秒到
+    十几秒，结果缓存 10 分钟。口径见 boards/off_book.py。
+    Ranked accounts whose score may be propped up by opposite positions opened by hand in MT5. A hint
+    only. Reads broker deals, so it takes seconds; cached for 10 minutes."""
+    return await off_book_report(periods.resolve_period_key(period))
 
 
 # 历史期数下拉最多列多少期：周榜两年、月榜三年，够运营回查，也挡住一次拉全表。
