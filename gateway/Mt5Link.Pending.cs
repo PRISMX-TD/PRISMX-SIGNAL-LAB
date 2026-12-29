@@ -379,8 +379,22 @@ namespace Prismx.Mt5Gateway
             // 原样带上,不能留空让服务器去猜。
             // Same prologue as the cancel path: read the order back, both to verify
             // ownership and to echo the fields this request is not changing.
-            bool ordGateBusy;
-            if (!ReadPendingOrder(ticket, out ord, out ordLogin, out ores, out ordGateBusy))
+            // 有任何一项要「保持现值」,就先向服务器读最新的:现值会原样写回这张单,本地 pump
+            // 若还没收到上一次修改,就会把用户刚改好的价格改回去。服务器读不通才用本地的。
+            // When any field is kept, read it from the server first: the value is written
+            // back, and a local pump lagging behind the previous edit would undo it. Fall
+            // back to the usual read only if the server read itself failed.
+            bool keepsAny = !(price.HasValue && stopLoss.HasValue && takeProfit.HasValue);
+            bool ordGateBusy = false;
+            ord = null;
+            ordLogin = 0;
+            ores = MTRetCode.MT_RET_ERR_NETWORK;
+            bool ordFound = keepsAny && ReadPendingOrderFromServer(ticket, out ord, out ordLogin, out ores);
+
+            if (!ordFound && ores != MTRetCode.MT_RET_ERR_NOTFOUND)
+                ordFound = ReadPendingOrder(ticket, out ord, out ordLogin, out ores, out ordGateBusy);
+
+            if (!ordFound)
             {
                 if (ordGateBusy)
                     return GateBusyResult(_gateTrace.HeldMs);
@@ -457,19 +471,23 @@ namespace Prismx.Mt5Gateway
                 if (price.HasValue)
                     flags |= CIMTRequest.EnTradeActionFlags.TA_FLAG_CHANGED_PRICE;
 
-                // 没传的那一侧不置 CHANGED 标志,服务器就不碰它——与 ModifyPosition
-                // 同一套。传 0 仍然是清除:标志置上、价格给 0。
-                // An unspecified side gets no CHANGED flag and the server leaves it
-                // alone, exactly as in ModifyPosition. An explicit 0 still clears.
-                if (stopLoss.HasValue)
+                // 没传的那一侧要把现值原样带上。ORD_MODIFY 不看 CHANGED 标志:留空就是清除
+                // (2026-12-29 证实,设了止损止盈就没了,反过来也一样)。传 0 仍然是清除。
+                // An unspecified side must echo its current value: ORD_MODIFY ignores a
+                // missing CHANGED flag and treats an empty price as "clear". An explicit 0
+                // still clears.
+                double newSl = stopLoss.HasValue ? stopLoss.Value : ord.StopLoss;
+                double newTp = takeProfit.HasValue ? takeProfit.Value : ord.TakeProfit;
+
+                if (stopLoss.HasValue || newSl > 0)
                 {
-                    req.PriceSL(stopLoss.Value);
+                    req.PriceSL(newSl);
                     flags |= CIMTRequest.EnTradeActionFlags.TA_FLAG_CHANGED_SL;
                 }
 
-                if (takeProfit.HasValue)
+                if (takeProfit.HasValue || newTp > 0)
                 {
-                    req.PriceTP(takeProfit.Value);
+                    req.PriceTP(newTp);
                     flags |= CIMTRequest.EnTradeActionFlags.TA_FLAG_CHANGED_TP;
                 }
 
@@ -481,8 +499,8 @@ namespace Prismx.Mt5Gateway
                 Log.Info("改挂单成功:login={0} ticket={1} price={2} SL={3} TP={4}",
                     login, ticket,
                     price.HasValue ? newPrice.ToString(CultureInfo.InvariantCulture) : "keep",
-                    stopLoss.HasValue ? stopLoss.Value.ToString(CultureInfo.InvariantCulture) : "keep",
-                    takeProfit.HasValue ? takeProfit.Value.ToString(CultureInfo.InvariantCulture) : "keep");
+                    stopLoss.HasValue ? stopLoss.Value.ToString(CultureInfo.InvariantCulture) : "keep " + ord.StopLoss.ToString(CultureInfo.InvariantCulture),
+                    takeProfit.HasValue ? takeProfit.Value.ToString(CultureInfo.InvariantCulture) : "keep " + ord.TakeProfit.ToString(CultureInfo.InvariantCulture));
             }
 
             return r;
@@ -594,8 +612,18 @@ namespace Prismx.Mt5Gateway
                 }
             }
 
-            // 本地没有:服务器往返,走辅助通道(2026-11-11)。
-            // Not in the pump: a server round trip on the helper channel (2026-11-11).
+            return ReadPendingOrderFromServer(ticket, out info, out login, out res);
+        }
+
+        /// <summary>
+        /// 直接向服务器读一张挂单,走辅助通道(2026-11-11)。单子不在了回 MT_RET_ERR_NOTFOUND。
+        /// Reads one pending order straight from the server on the helper channel; a
+        /// missing order yields MT_RET_ERR_NOTFOUND.
+        /// </summary>
+        private bool ReadPendingOrderFromServer(ulong ticket, out OrderInfo info, out ulong login, out MTRetCode res)
+        {
+            info = null;
+            login = 0;
             OrderInfo found = null;
             ulong foundLogin = 0;
 
