@@ -163,10 +163,12 @@ def position_rows(login: str, positions, err: str) -> tuple[list[dict], bool]:
             logger.warning("Gateway 持仓读取失败 login=%s: %s", login, err)
         return [], False
 
-    # 是否本平台开的仓（开仓备注带平台前缀）。只用于界面标注「MT5 下单 · 不计入成绩」；
-    # 计分本身按订单表认仓位号，不看这里。前缀没配时一律当平台单。
-    # Whether the platform opened this position (comment carries the prefix). Display
-    # only, for the "placed in MT5 · not scored" tag; scoring matches the orders table.
+    # 是否本平台开的仓：这里先按备注前缀判一遍，备注丢了的由 mark_platform_rows 在推送前
+    # 查订单表补正。只用于界面标注「MT5 下单 · 不计入成绩」；计分本身按订单表认仓位号，
+    # 不看这里。前缀没配时一律当平台单。
+    # Whether the platform opened this position: a first pass on the comment prefix;
+    # mark_platform_rows corrects lost comments from the orders table before the push.
+    # Display only, for the "placed in MT5 · not scored" tag; scoring uses the orders table.
     prefix = (settings.GATEWAY_COMMENT_PREFIX or "").strip().upper()
     rows = []
     for p in positions:
@@ -197,6 +199,79 @@ def position_rows(login: str, positions, err: str) -> tuple[list[dict], bool]:
             row["swap"] = swap
         rows.append(row)
     return rows, True
+
+
+# 「查过订单表，不是平台单」的结论保留多久。是平台单的结论不会变，一直留着。
+# How long a "not ours" lookup is kept; an "ours" answer never changes and is kept.
+PLATFORM_MISS_TTL = 60.0
+_PLATFORM_CACHE_MAX = 20000
+# (user_id, login, ticket) -> 到期时刻；None = 是平台单 / expiry, or None when ours
+_platform_cache: dict[tuple[str, str, int], float | None] = {}
+
+
+def _platform_order_tickets(user_id: str, keys: list[tuple[str, int]]) -> set[tuple[str, int]]:
+    """订单表里属于该用户的平台仓位 (账号, 仓位号)，判据与计分、自动仓管相同：
+    OPENED_POSITION，且只认 mt5_position（mt5_ticket 可能是成交号，会撞号）。
+    Positions this user opened through the platform, by the same rule as scoring and
+    auto-management. Only mt5_position counts: mt5_ticket may be a deal number."""
+    from app.core.database import SessionLocal
+    from app.models import Order
+    from app.services.order_payload import OPENED_POSITION
+
+    db = SessionLocal()
+    try:
+        found = (
+            db.query(Order.mt5_login, Order.mt5_position)
+            .filter(
+                Order.user_id == user_id,
+                OPENED_POSITION,
+                Order.mt5_login.in_({lg for lg, _ in keys}),
+                Order.mt5_position.in_({t for _, t in keys}),
+            )
+            .all()
+        )
+        return {(str(lg), int(t)) for lg, t in found} & set(keys)
+    finally:
+        db.close()
+
+
+async def mark_platform_rows(user_id: str, rows: list[dict]) -> None:
+    """备注认不出来的仓位，再按订单表认一次，是平台单就把 platform 改成 True（原地改）。
+
+    备注会丢：旧网关改挂单时没带上原备注，券商就把它清空，挂单触发后的仓位备注是空的，
+    于是平台单被标成「MT5 下单」（2026-12-29，踩坑 #433）。推 POSITIONS 之前调用。
+    备注正常的仓位不查库；查不到库就维持原判，不影响推送。
+
+    Re-check positions whose comment isn't ours against the orders table, fixing `platform`
+    in place. Comments get lost: older gateways dropped them when modifying a pending order.
+    Call before pushing POSITIONS. Rows with a good comment never hit the database, and a
+    failed lookup leaves the rows as they were."""
+    now = time.monotonic()
+    todo: dict[tuple[str, int], list[dict]] = {}
+    for r in rows:
+        if r.get("platform") is not False:
+            continue
+        key = (str(r.get("login") or ""), int(r.get("ticket") or 0))
+        cached = _platform_cache.get((user_id, *key), 0.0)
+        if cached is None:
+            r["platform"] = True
+        elif cached <= now:
+            todo.setdefault(key, []).append(r)
+    if not todo:
+        return
+    try:
+        ours = await asyncio.to_thread(_platform_order_tickets, user_id, list(todo))
+    except Exception:  # noqa: BLE001 — 只影响标签，不能拖住持仓推送 / label only
+        logger.warning("按订单表核对平台仓位失败 user=%s", user_id, exc_info=True)
+        return
+    if len(_platform_cache) + len(todo) > _PLATFORM_CACHE_MAX:
+        _platform_cache.clear()
+    for key, items in todo.items():
+        mine = key in ours
+        _platform_cache[(user_id, *key)] = None if mine else now + PLATFORM_MISS_TTL
+        if mine:
+            for r in items:
+                r["platform"] = True
 
 
 def rows_are_stale(rows: list[dict]) -> bool:
@@ -378,6 +453,7 @@ async def push_positions_now(
                 rows_by_login[lg] = res[0]
                 data.extend(res[0])
             if complete:
+                await mark_platform_rows(user_id, data)
                 funds_rows: dict[str, list[dict]] | None = rows_by_login
                 if await asyncio.to_thread(positions_pushed_after, user_id, check_from):
                     # 等资金的这段时间里别的路已经推过一帧：手里这份不推（见上面的说明）。

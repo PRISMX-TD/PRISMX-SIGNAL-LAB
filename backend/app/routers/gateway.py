@@ -58,6 +58,7 @@ from app.services.settings_store import get_account_type_settings
 from app.services.user_lock import lock_user
 from app.services import gateway_missing, shared_state
 from app.services.gateway_snapshot import (
+    mark_platform_rows,
     position_rows,
     rows_are_stale,
     claim_periodic_push,
@@ -2222,6 +2223,7 @@ async def gateway_positions_loop() -> None:
                 known_flat.add(lg)
             data.extend(rows)
 
+        await mark_platform_rows(user_id, data)
         # 先记时间戳再推（见 gateway_snapshot.push_positions_now）。/ Stamp before pushing.
         await asyncio.to_thread(record_priority_read, user_id, started)
         await manager.push_positions(user_id, data, source="gateway")
@@ -2399,6 +2401,7 @@ async def gateway_positions_loop() -> None:
     async def _push_tick_positions(user_id: str, data: list[dict], read_wall: float) -> None:
         """推这一拍的完整持仓快照 / push this tick's full positions snapshot."""
         await _note_positions_ok(user_id)
+        await mark_platform_rows(user_id, data)
 
         # 与 /bridge/positions 走同一个方法：缓存快照 + 附带按 login 汇总的
         # 浮动盈亏 + 跳过重复推送。gateway 的资金刷新是 15 秒一次，光靠它
