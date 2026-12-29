@@ -250,7 +250,7 @@ def test_deposit_without_previous_mark_falls_back_one_interval(db_session):
     at = NOW + timedelta(hours=3)
     assert reconcile_deposits(db_session, PK, now=at) == 1
     row = db_session.query(PeriodBaseline).first()
-    (stamp, amount), = _json.loads(row.flows)
+    (stamp, amount, _meta), = _json.loads(row.flows)
     assert datetime.fromisoformat(stamp) == at - timedelta(hours=1) and abs(amount - 200.0) < 1e-6
     # 基线刚拍（taken_at 晚于 now − 1h）时不早于拍照时刻
     row.adjust, row.flows = 0.0, None
@@ -258,5 +258,5 @@ def test_deposit_without_previous_mark_falls_back_one_interval(db_session):
     from app.services.gamification import boards as _boards
     _boards.deposits.shared_state.kv_delete(_boards._reconcile_mark_key(PK))
     assert reconcile_deposits(db_session, PK, now=NOW + timedelta(minutes=5)) == 1
-    (stamp, _), = _json.loads(db_session.query(PeriodBaseline).first().flows)
+    (stamp, _, _meta), = _json.loads(db_session.query(PeriodBaseline).first().flows)
     assert datetime.fromisoformat(stamp) == NOW

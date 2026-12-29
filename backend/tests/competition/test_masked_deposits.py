@@ -18,6 +18,7 @@ from app.services.gamification.boards import (
     capital_at, compute_board_rows, ensure_baselines, reconcile_deposits,
 )
 from app.services.gamification.boards import broker_ops
+from app.services.gamification.boards.baselines import WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC
 from app.services.gamification.boards.broker_ops import record_balance_ops
 from app.services.gamification.competitions import comp_period_key, competition_integrity
 
@@ -100,7 +101,7 @@ def test_rescan_on_a_standby_backend_does_not_book_it_twice(acct):
 
 
 def test_rescan_does_not_rebook_a_deposit_already_in_the_balance(acct):
-    """入金早按余额差记过；换后端时那条流水的元数据还没来得及写回，也不能再补一对。"""
+    """入金早按余额差记过；换后端时也不能再补一对。"""
     db, u = acct
     _balance(db, 6000.0)
     record_balance_ops(u.id, LOGIN, [(1, _at(minutes=6), 5000.0)], now=_at(minutes=6))
@@ -301,3 +302,105 @@ def test_unmatched_withdrawal_does_not_use_up_the_real_exit(acct):
     reconcile_deposits(db, PK, now=_at(hours=3, minutes=1))
     assert sorted(_flows(db)) == [(_at(minutes=6), 5000.0), (_at(minutes=8), -5000.0), (_at(hours=2), -300.0)]
     assert capital_at(_row(db), _at(minutes=9)) == 1000.0
+
+
+def test_deposit_after_a_long_gap_uses_the_brokers_time(acct):
+    """停机四小时：入金在第三小时，之前平掉的单不能按入金后的本金算。"""
+    db, u = acct
+    _balance(db, 6000.0)
+    record_balance_ops(u.id, LOGIN, [(1, _at(hours=3), 5000.0)], now=_at(hours=4))
+    reconcile_deposits(db, PK, now=_at(hours=4, minutes=1))
+    b = _row(db)
+    assert capital_at(b, _at(hours=2, minutes=58)) == 1000.0 and capital_at(b, _at(hours=3)) == 6000.0
+
+
+def test_ticketed_pair_next_to_a_plain_deposit_is_not_rebooked_on_a_rescan(acct):
+    """补记的小额和按余额差记的大额挨在一起：整体回扫时大额不能占掉小额的额度，再被补记一次。"""
+    db, u = acct
+    early = [(1, _at(minutes=6), 550.0), (2, _at(minutes=7), -550.0)]
+    record_balance_ops(u.id, LOGIN, early, now=_at(minutes=8))
+    reconcile_deposits(db, PK, now=_at(minutes=10))
+    _balance(db, 10000.0)
+    later = [(3, _at(minutes=11), 9000.0)]
+    record_balance_ops(u.id, LOGIN, later, now=_at(minutes=11))
+    shared_state.kv_set("gami:reconciled_at:" + PK, _at(minutes=5).isoformat(), 3600)     # 标记旧一轮
+    reconcile_deposits(db, PK, now=_at(minutes=14))
+    assert sorted(x for _t, x in _flows(db)) == [-550.0, 550.0, 9000.0]
+    _lose_shared_state()
+    record_balance_ops(u.id, LOGIN, early + later, now=_at(hours=5))
+    reconcile_deposits(db, PK, now=_at(hours=5, minutes=1))
+    assert sorted(x for _t, x in _flows(db)) == [-550.0, 550.0, 9000.0]
+
+
+# ---- 切换后端、随机模拟 / failover, random histories ----
+
+def test_stale_check_mark_on_a_standby_does_not_backdate_a_deposit(acct):
+    """备用后端的 Redis 里还留着几天前的「上次对账」：切过去后的新入金不能记到几天前。"""
+    db, u = acct
+    key = "gami:reconciled_at:" + PK
+    stale = shared_state.kv_get(key)
+    _balance(db, 1200.0)
+    record_balance_ops(u.id, LOGIN, [(1, _at(hours=47, minutes=57), 200.0)], now=_at(hours=47, minutes=58))
+    reconcile_deposits(db, PK, now=_at(hours=48))              # 主后端最后几轮 / last passes on the primary
+    reconcile_deposits(db, PK, now=_at(hours=48, minutes=5))
+    _lose_shared_state()
+    shared_state.kv_set(key, stale, 3600)
+    _balance(db, 6200.0)
+    reconcile_deposits(db, PK, now=_at(hours=48, minutes=10))
+    b = _row(db)
+    assert b.adjust == 5200.0
+    assert capital_at(b, _at(hours=47)) <= 1200.0
+
+
+@pytest.mark.parametrize("seed", [*range(60), 1315, 1911, 2568])
+def test_random_histories_never_double_book(acct, seed):
+    """随机的出入金、随机晚到的券商记录、随机换后端：余额与本金始终对得上，任何一笔都不会记两遍。"""
+    import random
+    rnd = random.Random(seed)
+    db, u = acct
+    ops, bal, t = [], 1000.0, 7
+    for i in range(1, 26):
+        t += rnd.choice([1, 2, 3, 9, 25, 70])
+        amount = float(rnd.choice([60, 150, 400, 2500, 9000]))
+        if rnd.random() < 0.5:
+            amount = -min(amount, bal - 100.0)
+        if amount > -60 and amount < 60:
+            continue
+        bal += amount
+        at = _at(minutes=t, seconds=rnd.randint(0, 50))
+        ops.append((i, at, amount, at + timedelta(minutes=rnd.choice([0, 0, 0, 2, 45, 400]))))
+    top = max([1000.0] + [1000.0 + sum(x[2] for x in ops[:k + 1]) for k in range(len(ops))])
+    slack = 0.02 + 2 * max(WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC * top)   # 够不到门槛的小额出金本来就不记
+    true = lambda when: 1000.0 + sum(a for _i, at, a, _s in ops if at <= when)
+    saved, minute, switched = None, 5, False
+    while minute < t + 420:
+        minute += 5
+        now = _at(minutes=minute)
+        if seed % 2 and rnd.random() < 0.04:                                # 换到空的 / 带旧数据的 Redis
+            keep = {k: shared_state.kv_get(k) for k in ("gami:reconciled_at:" + PK,)}
+            _lose_shared_state()
+            if saved:
+                for k, v in saved.items():
+                    shared_state.kv_set(k, v, 10 ** 6)
+            saved, switched = keep, True
+        seen = [(i, at, a) for i, at, a, s in ops if s <= now]
+        record_balance_ops(u.id, LOGIN, seen, now=now)
+        _balance(db, true(now))
+        reconcile_deposits(db, PK, now=now)
+        b = _row(db)
+        flows = json.loads(b.flows or "[]")
+        assert abs(b.adjust - (true(now) - 1000.0)) < slack
+        assert abs(sum(f[1] for f in flows) - b.adjust) < 0.02
+    booked = sum(f[1] for f in flows if f[1] > 0)
+    assert booked <= sum(a for _i, _at_, a, _s in ops if a > 0) + 0.02
+    per = {}
+    for f in flows:
+        if len(f) > 2 and f[1] > 0 and "op" in f[2]:
+            per[f[2]["op"]] = per.get(f[2]["op"], 0.0) + f[1]
+    assert all(v <= {str(i): a for i, _a, a, _s in ops}[k] + 0.02 for k, v in per.items())
+    # 离最近一笔出入金 11 分钟以上时本金必须准；换过后端的，入金最多记早（摊薄），不能记晚（放大收益率）。
+    for m in range(5, minute, 3):
+        when = _at(minutes=m)
+        if all(abs((at - when).total_seconds()) > 660 for _i, at, _a, _s in ops):
+            gap = capital_at(b, when) - true(when)
+            assert gap > -slack and (switched or gap < slack), when

@@ -73,6 +73,26 @@ def _mark_reconciled(period_key: str, now: datetime) -> None:
         log.warning("reconcile mark not saved for %s", period_key, exc_info=True)
 
 
+def _last_check(mark: datetime | None, rows, now: datetime) -> datetime:
+    """上一次对账的时刻：Redis 里的标记与数据库流水里最近一次记账时刻，取较晚的。
+    每台后端的 Redis 是各自的：切到备用机、再切回来时，标记可能停在几天前（2026-12-29），新入金
+    会被记到几天前、那几天的单全被摊薄。流水的记账时刻（元数据 at）在数据库里，两台都看得到。
+    标记完全没有时仍以一小时为限（见 DEPOSIT_FALLBACK_LOOKBACK）。
+    Later of the Redis mark and the newest recording time found in the flows. Each backend has its own
+    Redis, so after a failover the mark can be days old and would backdate new deposits; recording
+    times live in the shared database. With no mark at all the one-hour fallback still applies."""
+    seen = [mark if mark is not None else now - DEPOSIT_FALLBACK_LOOKBACK]
+    for row in rows:
+        for _t, _a, meta in _flow_items(row):
+            try:
+                at = _aware(datetime.fromisoformat(meta["at"])) if meta and meta.get("at") else None
+            except (TypeError, ValueError):
+                continue
+            if at is not None and at < now:
+                seen.append(at)
+    return max(seen)
+
+
 def _deposit_at(row, prev_check: datetime | None, now: datetime) -> datetime:
     """入金流水的记账时刻：上一次对账（取不到则 now − 一个周期），不早于基线拍照、不晚于 now。"""
     at = prev_check if prev_check is not None else now - DEPOSIT_FALLBACK_LOOKBACK
@@ -205,64 +225,10 @@ def _reverse_flows(row, delta: float, legs=(), now: datetime | None = None,
     return -sign * done
 
 
-# 新流水的元数据先暂存在 shared_state，下一轮对账开头再并进那条流水（第三个元素）。
-# 不当场写进去，是因为周期榜的流水在记账那一轮仍保持 [时刻, 金额] 两元素的形状（既有
-# 测试与排查脚本按这个形状读）；冲回最早也发生在下一轮，那时元数据已经并进去了。
-# 暂存丢了（没配 Redis 又恰好重启）→ 这条流水按「不可冲回」处理，只会多记一条反向流水，
-# 不会放大收益率。
-# A new flow's metadata waits in shared_state and is folded into the entry (third
-# element) at the start of the next reconcile, keeping the recording round's two-element
-# shape. Reversal can only happen from the next round on, by which time it is folded.
-# Lost (no Redis + restart) → the flow is not reversible: an extra opposite flow at worst.
-def _pending_meta_key(period_key: str) -> str:
-    return f"gami:flowmeta:{period_key}"
-
-
-def _row_tag(row) -> str:
-    return f"{row.user_id}:{row.mt5_login}"
-
-
-def _flow_tag(at: datetime, amount: float) -> str:
-    return f"{_aware(at).isoformat()}|{float(amount)!r}"
-
-
-def _load_pending_meta(period_key: str) -> dict:
-    """整个周期一次读回暂存的元数据：{行: {流水: 元数据}}（每轮一次读，不是每行一次）。"""
-    try:
-        pending = shared_state.kv_get_json(_pending_meta_key(period_key))
-    except Exception:
-        log.warning("flow metadata unreadable for %s", period_key, exc_info=True)
-        return {}
-    return pending if isinstance(pending, dict) else {}
-
-
-def _save_pending_meta(period_key: str, pending: dict) -> None:
-    try:
-        if pending:
-            shared_state.kv_set_json(_pending_meta_key(period_key), pending,
-                                     RECONCILE_MARK_TTL_SECONDS)
-        else:
-            shared_state.kv_delete(_pending_meta_key(period_key))
-    except Exception:
-        log.warning("flow metadata not saved for %s", period_key, exc_info=True)
-
-
-def _fold_pending_meta(row, pending_for_row) -> bool:
-    """把暂存的元数据并进对应流水；返回是否改了 row.flows。"""
-    if not isinstance(pending_for_row, dict) or not pending_for_row:
-        return False
-    items = _flow_items(row)
-    changed = False
-    for i, (t, a, m) in enumerate(items):
-        meta = pending_for_row.get(_flow_tag(t, a))
-        if m is None and isinstance(meta, dict):
-            items[i] = (t, a, meta)
-            changed = True
-    if changed:
-        row.flows = _dump_flow_items(items)
-    return changed
-
-
+# 流水的元数据和流水一起当场写进数据库。以前先在 Redis 里暂存一轮，恰好那几分钟换后端就丢了：
+# 不知道这笔是哪一轮记的，回扫时对不上券商记录，又补记一遍（2026-12-29）。
+# Metadata is written with the flow itself. It used to wait a round in Redis; a failover in those
+# minutes lost it, the flow no longer matched the broker's record, and a rescan booked it again.
 def _flow_meta(legs, at: datetime, window_start: datetime, amount: float) -> dict:
     """新流水的对账元数据（见 _flow_items / _reversible）：记账时刻、那一刻平仓时刻不晚于
     它的已实现盈亏、这一轮的起点（w，对券商出入金记录用）、以及这一轮里新平掉的单子能解释的
@@ -328,14 +294,17 @@ def _match_ops(items, ops, sign: float) -> tuple[dict[str, float], list[float]]:
     left = {op.ticket: abs(op.amount) for op in side}
     confirmed = [0.0] * len(items)
     spare: list[tuple[datetime, float]] = []
+    # 带成交号的先扣：否则时间段相邻的普通流水会先占掉它们的额度，自己那笔反而像没记过。
+    # Ticketed legs first, or a neighbouring plain flow uses up their amount and leaves its own
+    # operation looking unbooked.
+    for _at, amount, meta in items:
+        ticket = _op_ticket(meta)
+        if amount * sign > 0 and ticket in left:
+            left[ticket] = max(0.0, left[ticket] - abs(amount))
     for i, (at, amount, meta) in enumerate(items):
-        if amount * sign <= 0:
+        if amount * sign <= 0 or _op_ticket(meta) is not None:
             continue
-        ticket, rest = _op_ticket(meta), abs(amount)
-        if ticket is not None:
-            if ticket in left:
-                left[ticket] = max(0.0, left[ticket] - rest)
-            continue
+        rest = abs(amount)
         # 2026-12-29 以前补记的入金没有成交号，但时刻与券商那笔完全相同，金额可能合并了后面几笔。
         # Pairs booked before 2026-12-29 carry no ticket, but share the operation's exact time; the
         # amount may merge several later deposits.
@@ -366,22 +335,34 @@ def _match_ops(items, ops, sign: float) -> tuple[dict[str, float], list[float]]:
     return left, confirmed
 
 
-def _masked_pairs(row, ops, prev_check: datetime, now: datetime, end: datetime,
-                  pending: dict | None = None) -> list[tuple]:
+def _broker_deposit_at(row, ops, start: datetime, now: datetime, delta: float) -> datetime:
+    """两次对账隔得久（停机、换后端）时，入金改用券商记录的时刻（提前 OP_CLOCK_SLACK 留余地）。
+    平时间隔 5 分钟，记在上一次对账就够准；隔几个小时还那样记，中间的单全被摊薄。券商记录盖不住
+    这笔差额（还没扫到、或是平台外盈利）就照旧。
+    After a long gap between checks (outage, failover) use the broker's own time for the deposit,
+    minus the clock slack. Falls back to `start` when the records don't cover the amount."""
+    if now - start <= MASKED_HOLD:
+        return start
+    left, _ = _match_ops(_flow_items(row), ops, 1.0)
+    hit = [op for op in ops if op.amount > 0 and start < op.at <= now and left[op.ticket] > RECONCILE_TOLERANCE]
+    if sum(left[op.ticket] for op in hit) < delta - RECONCILE_TOLERANCE:
+        return start
+    return max(start, hit[0].at - OP_CLOCK_SLACK)
+
+
+def _masked_pairs(row, ops, prev_check: datetime, now: datetime, end: datetime) -> list[tuple]:
     """余额差看不出来的入金，每笔给出 (入金时刻, 出金时刻, 金额, 入金成交号, 出金成交号)。
-    在这一轮的余额差记完之后调用；pending 是这一轮新流水还没写回的元数据。只看这一轮新看到的
-    入金；相隔不超过 MASKED_HOLD 的合在一起比门槛，够不到的忽略（拆成小笔躲不掉，隔很久的
+    在这一轮的余额差记完之后调用。只看这一轮新看到的入金；相隔不超过 MASKED_HOLD 的合在一起比门槛，够不到的忽略（拆成小笔躲不掉，隔很久的
     零头也不会在回扫时凑成一笔）。
     Deposits the balance never showed, each as (in, out, amount, deposit ticket, withdrawal ticket).
-    Called after this round's delta is booked; pending holds the new flows' unfolded metadata. Fresh
-    deposits only; those within MASKED_HOLD of each other are weighed against the threshold together,
+    Called after this round's delta is booked. Fresh deposits only; those within MASKED_HOLD of each other are weighed against the threshold together,
     so splitting doesn't help and scattered leftovers don't add up on a rescan."""
     lower = _aware(row.taken_at) if row.taken_at is not None else None
     ops = [op for op in ops if lower is None or op.at >= lower]
     fresh = [op for op in ops if op.fresh and op.amount > 0 and op.at < end]
     if not fresh:
         return []
-    items = [(t, a, m if m is not None else (pending or {}).get(_flow_tag(t, a))) for t, a, m in _flow_items(row)]
+    items = _flow_items(row)
     unbooked, _ = _match_ops(items, ops, 1.0)
     floor = max(WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC * (row.baseline + (row.adjust or 0.0)))
     groups: list[list] = []
@@ -399,18 +380,25 @@ def _masked_pairs(row, ops, prev_check: datetime, now: datetime, end: datetime,
     pairs = []
     for op in due:
         rest = unbooked[op.ticket]
-        for w in ops:
+        # 先找紧跟着的出金，再找紧挨在前面的（同一轮里先出后入、抵成了一个差额，这种本金没多过，
+        # 出金记在入金那一刻），最后才是隔得久的。
+        # The withdrawals right after it first, then the ones just before it (netted into one delta in
+        # the same round: capital never rose, so the pair is instantaneous), and distant ones last.
+        outs = [w for w in ops if w.amount < 0]
+        near = [w for w in outs if op.at <= w.at and (op.at > prev_check or w.at <= op.at + MASKED_HOLD)]
+        before = [w for w in outs if op.at - MASKED_HOLD <= w.at < op.at]
+        far = [w for w in outs if w.at > op.at + MASKED_HOLD and w not in near]
+        for w in near + before[::-1] + far:
             if rest <= RECONCILE_TOLERANCE:
                 break
-            if w.amount >= 0 or w.at < op.at or gone[w.ticket] <= RECONCILE_TOLERANCE:
-                continue
             # 隔得久的出金，一笔盖得住剩下的全部才认；否则多半是别的钱。
             # A much later withdrawal counts only if it covers all that's left; else it's other money.
-            if op.at > prev_check or w.at <= op.at + MASKED_HOLD or gone[w.ticket] >= rest - RECONCILE_TOLERANCE:
-                take = min(rest, gone[w.ticket])
-                gone[w.ticket] -= take
-                rest -= take
-                pairs.append((min(op.at, now), min(w.at, now), take, op.ticket, w.ticket))
+            if gone[w.ticket] <= RECONCILE_TOLERANCE or (w in far and gone[w.ticket] < rest - RECONCILE_TOLERANCE):
+                continue
+            take = min(rest, gone[w.ticket])
+            gone[w.ticket] -= take
+            rest -= take
+            pairs.append((min(op.at, now), min(max(w.at, op.at), now), take, op.ticket, w.ticket))
         if rest > RECONCILE_TOLERANCE:
             out_at = now if op.at > prev_check else min(now, op.at + MASKED_HOLD)
             pairs.append((min(op.at, now), out_at, rest, op.ticket, None))
@@ -461,22 +449,23 @@ def reconcile_deposits(db, period_key: str, now: datetime = None,
                     db.query(MT5Account.user_id, MT5Account.login, MT5Account.balance,
                              MT5Account.source, MT5Account.revoked_reason)).items()
                 if not is_removed(a) and a.balance is not None and math.isfinite(a.balance)}
-    prev_check = _last_reconciled_at(period_key)
+    mark = _last_reconciled_at(period_key)
     # 比赛的资金进出只靠标黄把关，拖久了才冲回的流水留作证据（见 _reverse_flows）。
     # Competitions rely on the cash-flow flag, so late reversals are kept as evidence.
     keep_evidence = period_key.startswith("comp:")
     adjusted = 0
-    folded = False
-    pending = _load_pending_meta(period_key)
     all_rows = db.query(PeriodBaseline).filter(PeriodBaseline.period_key == period_key).all()
     baseline_rows = [r for r in all_rows if acct_map.get((r.user_id, r.mt5_login)) is not None]
     # 一次查询，不再每条基线一次。结束后算到现在：余额也是现在的。
     # One query. Past the end, realized runs up to now, matching the current balance.
     legs_by_acct = _realized_legs_bulk(db, baseline_rows, None if closing else end)
-    since = prev_check or now - DEPOSIT_FALLBACK_LOOKBACK
+    prev_check = _last_check(mark, all_rows, now)
+    # 「新看到的」仍按本机的标记算：宁可多看几笔，重复的由流水里的成交号挡住。
+    # Freshness still follows this backend's own mark: seeing extra operations is safe, the tickets
+    # in the flows stop repeats.
+    since = mark or now - DEPOSIT_FALLBACK_LOOKBACK
     ops_by_acct = load_balance_ops(since, now)
     for row in baseline_rows:
-        folded = _fold_pending_meta(row, pending.pop(_row_tag(row), None)) or folded
         balance = acct_map[(row.user_id, row.mt5_login)]      # 解绑/无余额的基线已滤掉：冻结不动
         legs = legs_by_acct[(row.user_id, row.mt5_login)]
         ops = ops_by_acct.get((row.user_id, row.mt5_login), ())
@@ -491,29 +480,23 @@ def reconcile_deposits(db, period_key: str, now: datetime = None,
                 changed = True
         denom = row.baseline + row.adjust
         window_start = _deposit_at(row, prev_check, now)
+        if delta > RECONCILE_TOLERANCE:
+            window_start = _broker_deposit_at(row, ops, window_start, now, delta)
         if delta > RECONCILE_TOLERANCE and window_start < end:
             row.adjust += delta                          # 入金：记在上一次对账时刻（见上方说明）
-            _append_flow(row, window_start, delta)
-            pending.setdefault(_row_tag(row), {})[_flow_tag(window_start, delta)] =                 _flow_meta(legs, now, window_start, delta)
+            _append_flow(row, window_start, delta, _flow_meta(legs, now, window_start, delta))
             changed = True
         elif not closing and delta < 0 and -delta >= max(WITHDRAWAL_MIN_ABS, WITHDRAWAL_MIN_FRAC * denom):
             row.adjust += delta                          # 出金：此后仓位的本金减少
-            _append_flow(row, now, delta)
-            pending.setdefault(_row_tag(row), {})[_flow_tag(now, delta)] =                 _flow_meta(legs, now, window_start, delta)
+            _append_flow(row, now, delta, _flow_meta(legs, now, window_start, delta))
             changed = True
         # 一进一出成对记，净额不变（见 _masked_pairs）/ booked as an in / out pair; the net stays put
-        for in_at, out_at, amount, in_op, out_op in _masked_pairs(
-                row, ops, since, now, end, pending.get(_row_tag(row))):
+        for in_at, out_at, amount, in_op, out_op in _masked_pairs(row, ops, prev_check, now, end):
             _append_flow(row, in_at, amount, {"op": in_op})
             _append_flow(row, out_at, -amount, {"op": out_op or in_op})
             changed = True
         adjusted += changed
-    if adjusted or folded:
+    if adjusted:
         db.commit()
-    # 剩下的 = 这一轮新记的 + 这一轮没轮到的行（余额暂时读不到）的旧暂存；基线行已不在的丢掉。
-    # What's left: this round's new flows plus entries for rows skipped this round;
-    # entries for rows no longer in the period are dropped.
-    live = {_row_tag(r) for r in all_rows}
-    _save_pending_meta(period_key, {k: v for k, v in pending.items() if k in live})
     _mark_reconciled(period_key, now)
     return adjusted
