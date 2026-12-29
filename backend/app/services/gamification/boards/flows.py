@@ -42,6 +42,7 @@ def _flow_items(b) -> list[tuple[datetime, float, dict | None]]:
     _reverse_flows 判断「这笔能不能原地冲回」用的，见那里的说明：
       at  记账的那一轮对账时刻；r 那一刻已入库、平仓时刻不晚于 at 的已实现盈亏；
       e   记账那一轮里由平仓行先到、余额没跟上解释得了的金额；
+      w   那一轮的起点；op 补记的「一进一出」对应的券商成交号（只有这一项，不能冲回）；
       late（只有比赛）拖过 FLOW_ARTIFACT_WINDOW 才被冲回的金额——留作资金进出的证据。
     Flow entries with their reconcile metadata, oldest first; bad JSON reads as none.
     Each is [time, amount] or [time, amount, meta]; see _reverse_flows for the meta."""

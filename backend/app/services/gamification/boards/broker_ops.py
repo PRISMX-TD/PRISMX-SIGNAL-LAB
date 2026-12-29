@@ -9,6 +9,7 @@ import logging
 import math
 import threading
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 
 from app.services import shared_state
 
@@ -68,24 +69,38 @@ def record_balance_ops(user_id: str, login: str, ops, now: datetime | None = Non
     return added
 
 
-def load_balance_ops(seen_after: datetime, seen_upto: datetime) -> dict[tuple[str, str], list[tuple[datetime, float]]]:
-    """(seen_after, seen_upto] 之间新看到的出入金：{(user_id, login): [(时刻, 金额)]}。
-    按「看到的时刻」取，成交记录晚到的也不会漏，每条在一个周期里只取到一次。
-    Operations first seen in that window. Keyed on when they were seen, so late deals aren't missed
-    and each is returned once per period."""
+class BalanceOp(NamedTuple):
+    """券商记的一笔出入金；fresh = 这一轮对账才第一次看到。
+    One broker balance operation; fresh = first seen in this reconcile round."""
+    ticket: str
+    at: datetime
+    amount: float
+    fresh: bool
+
+
+def load_balance_ops(seen_after: datetime, seen_upto: datetime) -> dict[tuple[str, str], list[BalanceOp]]:
+    """seen_upto 之前看到的全部出入金，按发生时刻升序：{(user_id, login): [BalanceOp]}。
+    (seen_after, seen_upto] 之间才看到的标 fresh：按「看到的时刻」判断，成交记录晚到的也不会漏。
+    旧的也一起给，对账要拿它判断哪些入金已经记过。
+    Every operation seen by then, oldest first. Those first seen inside the window are fresh — keyed
+    on when they were seen, so late deals aren't missed. Older ones are included because the
+    reconcile needs them to tell what is already booked."""
     try:
         data = shared_state.kv_get_json(_KEY)
     except Exception:  # noqa: BLE001
         log.warning("balance ops unreadable", exc_info=True)
         return {}
-    out: dict[tuple[str, str], list[tuple[datetime, float]]] = {}
+    out: dict[tuple[str, str], list[BalanceOp]] = {}
     for tag, items in (data.items() if isinstance(data, dict) else ()):
         uid, _, login = tag.rpartition(":")
-        for at, amount, seen in items.values():
+        for ticket, (at, amount, seen) in items.items():
             try:
-                if seen_after < datetime.fromisoformat(seen) <= seen_upto:
-                    out.setdefault((uid, login), []).append((datetime.fromisoformat(at), float(amount)))
+                seen_at = datetime.fromisoformat(seen)
+                if seen_at <= seen_upto:
+                    out.setdefault((uid, login), []).append(BalanceOp(
+                        str(ticket), datetime.fromisoformat(at), float(amount), seen_at > seen_after))
             except (TypeError, ValueError):
                 continue
+    for ops in out.values():
+        ops.sort(key=lambda op: op.at)
     return out
-
