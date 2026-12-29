@@ -37,7 +37,16 @@ describe('CashflowRules capital floor', () => {
     expect(html).not.toContain('{{')
   })
 
-  it('competition variant has no floor examples', () => {
+  it('board variant explains trades still open at period end', () => {
+    const zh = render('zh', 'board')
+    for (const s of ['到期时还没平的单', '−100 USD', '−50 USD', '+130 USD', '−40 USD', '5 个半小时']) expect(zh).toContain(s)
+    const en = render('en', 'board')
+    expect(en).toContain('Trades still open at period end')
+    expect(en).not.toContain('cashflowRules.')
+  })
+
+  it('competition variant has no floor or period-end examples', () => {
     expect(render('zh', 'competition')).not.toContain('本金门槛')
+    expect(render('zh', 'competition')).not.toContain('到期时还没平的单')
   })
 })

@@ -3234,7 +3234,9 @@
       "deposits": "Vốn = số dư đầu kỳ + nạp − rút · mỗi lệnh lấy mức lớn hơn lúc mở và lúc đóng",
       "identity": "Theo từng tài khoản · biệt danh công khai · ẩn hai ký tự giữa của số tài khoản",
       "minTradesWinrate": "≥{{n}} lệnh trong kỳ",
-      "positive": "Cần lãi/lỗ dương để được xếp hạng"
+      "positive": "Cần lãi/lỗ dương để được xếp hạng",
+      "openAtEndReturn": "Lệnh còn mở khi hết kỳ được tính vào kỳ này nếu cộng lại là lỗ ròng; nếu lãi ròng thì tính khi đóng",
+      "openAtEndWinrate": "Nếu các lệnh còn mở khi hết kỳ cộng lại là lỗ ròng, lệnh lỗ bị tính sẽ là lệnh thua"
     },
     "admin": {
       "preview": "Xem trước bảng xếp hạng",
@@ -3589,15 +3591,50 @@
         "t": "Lệnh qua tuần hoặc qua tháng",
         "s": "Mở tuần trước, đóng tuần này",
         "r": "Tính tuần này",
-        "w": "Lệnh thuộc về kỳ mà nó được đóng và dùng vốn của kỳ đó, gồm cả lãi lỗ thả nổi chuyển sang."
+        "w": "Lệnh thuộc về kỳ mà nó được đóng, dùng mức vốn lớn hơn giữa lúc mở và lúc đóng. Khoản lỗ đã trừ ở kỳ trước không bị trừ lại."
       }
     },
     "noteWinRate": "Bảng tỷ lệ thắng không bị ảnh hưởng bởi nạp rút: chỉ đếm số lệnh thắng và thua.",
     "noteSealedBoard": "Khi kỳ kết thúc, kết quả được chốt; mọi khoản nạp, rút hay lệnh sau đó không thể thay đổi thứ hạng đã chốt.",
     "noteSealedComp": "Khi cuộc thi kết thúc, kết quả tổng kết là cuối cùng; nạp, rút và lệnh sau đó không còn ảnh hưởng.",
     "flowsTitle": "Nạp và rút",
-    "noteOpenAtEnd": "Lệnh lỗ còn mở khi kỳ kết thúc được tính vào kỳ đó theo mức lỗ thả nổi lúc ấy, nên giữ lệnh không đóng cũng không tránh được việc tính điểm. Kỳ bạn đóng lệnh chỉ tính phần chênh lệch, không trừ hai lần. Lệnh lãi còn mở được tính vào kỳ đóng lệnh.",
-    "noteNewPeriod": "Mỗi kỳ bắt đầu tính lại vốn theo số dư lúc đó, nên tiền lãi kỳ trước được tính là vốn từ kỳ này."
+    "noteNewPeriod": "Mỗi kỳ bắt đầu tính lại vốn theo số dư lúc đó, nên tiền lãi kỳ trước được tính là vốn từ kỳ này.",
+    "openEnd": {
+      "title": "Lệnh còn mở khi hết kỳ",
+      "case1": {
+        "t": "Còn mở và đang lỗ",
+        "s": "Lỗ thả nổi 100 khi hết tuần 1",
+        "r": "−100 USD",
+        "w": "Tính vào tuần 1 trong vài phút sau khi hết kỳ, nên giữ lệnh không đóng cũng không tránh được."
+      },
+      "case2": {
+        "t": "Tuần sau đóng lỗ",
+        "s": "Tuần trước đã tính −100, tuần này đóng lỗ 150",
+        "r": "−50 USD",
+        "w": "Chỉ tính thêm phần lỗ tăng 50, không trừ hai lần cùng một khoản lỗ."
+      },
+      "case3": {
+        "t": "Tuần sau đóng lãi",
+        "s": "Tuần trước đã tính −100, tuần này đóng lãi 30",
+        "r": "+130 USD",
+        "w": "Hoàn lại 100 đã trừ tuần trước, cộng thêm 30 tiền lãi. Hai tuần cộng lại đúng bằng +30."
+      },
+      "case4": {
+        "t": "Còn mở và đang lãi",
+        "s": "Lãi thả nổi 100 khi hết tuần 1",
+        "r": "Chưa tính",
+        "w": "Lãi chưa đóng vẫn có thể thay đổi, nên được tính vào kỳ bạn đóng lệnh."
+      },
+      "case5": {
+        "t": "Có cả lệnh lãi và lỗ còn mở",
+        "s": "Một lệnh lãi 60, một lệnh lỗ 100",
+        "r": "−40 USD",
+        "w": "Bù trừ cho nhau trước, chỉ trừ phần lỗ ròng. Nếu cộng lại là lãi thì không trừ."
+      },
+      "noteLive": "Bảng tuần và bảng tháng tính riêng. Khi kỳ chưa kết thúc, bảng chỉ tính lệnh đã đóng; lỗ của lệnh còn mở được tính sau khi hết kỳ, nên thứ hạng cuối cùng có thể thay đổi.",
+      "noteWinRate": "Bảng tỷ lệ thắng: lệnh lỗ bị tính khi hết kỳ là một lệnh thua. Sau đó đóng lỗ thì không tính thêm; đóng lãi thì tính thêm một lệnh thắng.",
+      "noteUnlinked": "Nếu tài khoản không kết nối khi hết kỳ (đã hủy liên kết hoặc đổi mật khẩu), hệ thống không thấy lệnh đang mở. Nếu không kết nối lại trong khoảng 5,5 giờ, tài khoản sẽ không được xếp hạng kỳ đó."
+    }
   },
   "festival": {
     "settings": {

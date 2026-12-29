@@ -450,9 +450,9 @@ function Rules({ c }: { c: BoardCtx }) {
   const { board, gates } = c
   const ret = board === 'return_pct'
   const items = ret
-    ? [t('leaderboard.gates.minTradesReturn', { n: gates.minTradesReturn }), t('leaderboard.gates.minBaseline', { usd: fmtUsd(gates.minBaselineUsd) }), t('leaderboard.gates.deposits'), t('leaderboard.gates.identity')]
+    ? [t('leaderboard.gates.minTradesReturn', { n: gates.minTradesReturn }), t('leaderboard.gates.minBaseline', { usd: fmtUsd(gates.minBaselineUsd) }), t('leaderboard.gates.deposits'), t('leaderboard.gates.openAtEndReturn'), t('leaderboard.gates.identity')]
     // 盈亏正闸可配（默认关），关着时这条不成立 / the profit gate is configurable; when off the rule isn't true
-    : [t('leaderboard.gates.minTradesWinrate', { n: gates.minTradesWinrate }), ...(gates.winrateRequireProfit ? [t('leaderboard.gates.positive')] : []), t('leaderboard.gates.identity')]
+    : [t('leaderboard.gates.minTradesWinrate', { n: gates.minTradesWinrate }), ...(gates.winrateRequireProfit ? [t('leaderboard.gates.positive')] : []), t('leaderboard.gates.openAtEndWinrate'), t('leaderboard.gates.identity')]
   return (
     <section className="dsh-lbx-r" aria-label={t('leaderboard.rulesTitle')}>
       <div className="dsh-lbx-g">

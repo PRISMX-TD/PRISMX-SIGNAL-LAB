@@ -45,6 +45,9 @@ const CASES = [1, 2, 3, 4, 5] as const
 // case6（计入之后提款到门槛以下，2026-11-19）紧跟 case4「计入之后亏了」，跨期那条留在最后。
 // case6 (withdrawing below the floor after qualifying, 2026-11-19) sits next to case4.
 const FLOOR_CASES = [1, 2, 3, 4, 6, 5] as const
+// 到期时还没平的单（2026-12-29）：规则在后端 boards/open_losses.py，改了那边这里的例子要跟着改。
+// Trades still open at period end; mirrors boards/open_losses.py, keep the examples in step.
+const OPEN_CASES = [1, 2, 3, 4, 5] as const
 
 export default function CashflowRules({
   minBaselineUsd,
@@ -155,6 +158,20 @@ export default function CashflowRules({
           ))}
         </ol>
 
+        <h4 className="cf-sub">{t('cashflowRules.openEnd.title')}</h4>
+        <ol className="cf-cases">
+          {OPEN_CASES.map((n) => (
+            <li key={n}>
+              <span className="cf-case-head">
+                <span className="cf-case-t">{t(`cashflowRules.openEnd.case${n}.t`)}</span>
+                <span className={`cf-case-r num${n === 4 ? ' is-off' : n === 3 ? '' : ' is-loss'}`}><bdi dir={n === 4 ? undefined : 'ltr'}>{t(`cashflowRules.openEnd.case${n}.r`)}</bdi></span>
+              </span>
+              <span className="cf-case-s">{t(`cashflowRules.openEnd.case${n}.s`)}</span>
+              <span className="cf-case-w">{t(`cashflowRules.openEnd.case${n}.w`)}</span>
+            </li>
+          ))}
+        </ol>
+
         <h4 className="cf-sub">{t('cashflowRules.flowsTitle')}</h4>
         <ol className="cf-cases">
           {CASES.map((n) => (
@@ -173,7 +190,9 @@ export default function CashflowRules({
 
         <ul className="cf-notes">
           <li>{t('cashflowRules.noteNewPeriod')}</li>
-          <li>{t('cashflowRules.noteOpenAtEnd')}</li>
+          <li>{t('cashflowRules.openEnd.noteLive')}</li>
+          <li>{t('cashflowRules.openEnd.noteWinRate')}</li>
+          <li>{t('cashflowRules.openEnd.noteUnlinked')}</li>
           <li>{t('cashflowRules.noteSmall')}</li>
           <li>{t('cashflowRules.noteWinRate')}</li>
           <li>{t('cashflowRules.noteSealedBoard')}</li>

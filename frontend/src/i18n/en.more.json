@@ -3337,7 +3337,9 @@
       "deposits": "Capital = starting balance + deposits − withdrawals · larger of open and close per trade",
       "identity": "Per account · nickname public · middle two characters of the account number masked",
       "minTradesWinrate": "≥{{n}} trades this period",
-      "positive": "Positive P/L required to rank"
+      "positive": "Positive P/L required to rank",
+      "openAtEndReturn": "Trades still open at period end count if they add up to a net loss; a net gain waits until you close",
+      "openAtEndWinrate": "If trades still open at period end add up to a net loss, the losing ones count as losses"
     },
     "admin": {
       "preview": "Leaderboard preview",
@@ -3692,15 +3694,50 @@
         "t": "Trades across weeks or months",
         "s": "Opened last week, closed this week",
         "r": "This week",
-        "w": "A trade belongs to the period it closes in and uses that period's capital, including any floating profit or loss carried over."
+        "w": "A trade belongs to the period it closes in, on the larger capital of its open and close moments. A loss already charged last period isn't charged again."
       }
     },
     "noteWinRate": "The win-rate board is unaffected by cash flows: it only counts how many trades you won and lost.",
     "noteSealedBoard": "Once a period ends its results are sealed; no later deposit, withdrawal or trade can change a finished ranking.",
     "noteSealedComp": "Once a competition ends, the settled result is final; later deposits, withdrawals and trades no longer move it.",
     "flowsTitle": "Deposits and withdrawals",
-    "noteOpenAtEnd": "Losing trades still open when a period ends count toward that period at their floating loss, so holding one open doesn't keep it off your score. The period you close it in only counts the difference; nothing is charged twice. Open winning trades count when you close them.",
-    "noteNewPeriod": "Each period starts by taking capital from the balance at that moment, so last period's profit counts as capital from this period on."
+    "noteNewPeriod": "Each period starts by taking capital from the balance at that moment, so last period's profit counts as capital from this period on.",
+    "openEnd": {
+      "title": "Trades still open at period end",
+      "case1": {
+        "t": "Open at a loss",
+        "s": "Floating loss of 100 when week 1 ends",
+        "r": "−100 USD",
+        "w": "Counted toward week 1 within minutes of its end, so holding it open doesn't keep it off your score."
+      },
+      "case2": {
+        "t": "Closed at a loss the next week",
+        "s": "−100 already counted, closed this week at a loss of 150",
+        "r": "−50 USD",
+        "w": "Only the extra 50 is added; the same loss is never charged twice."
+      },
+      "case3": {
+        "t": "Closed in profit the next week",
+        "s": "−100 already counted, closed this week for +30",
+        "r": "+130 USD",
+        "w": "Last week's 100 comes back, plus the 30 earned. The two weeks add up to exactly +30."
+      },
+      "case4": {
+        "t": "Open in profit",
+        "s": "Floating profit of 100 when week 1 ends",
+        "r": "Not yet",
+        "w": "Open profit can still change, so it counts in the period you close the trade."
+      },
+      "case5": {
+        "t": "Winners and losers both open",
+        "s": "One at +60, one at −100",
+        "r": "−40 USD",
+        "w": "They offset each other first and only the net loss is charged. A net gain means no charge."
+      },
+      "noteLive": "Weekly and monthly boards are scored separately. While a period is running the board shows closed trades only; open losses are added after it ends, so final ranks can change.",
+      "noteWinRate": "Win-rate board: an open loser charged at period end counts as one loss. Closing it later at a loss adds nothing more; closing it in profit adds one win.",
+      "noteUnlinked": "If your account isn't connected at period end (unlinked or password changed), we can't see its open trades. If it isn't back within about 5.5 hours, it isn't ranked for that period."
+    }
   },
   "festival": {
     "settings": {

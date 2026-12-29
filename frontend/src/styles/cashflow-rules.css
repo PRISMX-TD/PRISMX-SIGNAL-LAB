@@ -143,6 +143,10 @@
 .cf-case-r.is-off {
   color: var(--text-3);
 }
+/* 到期时没平的单里，扣掉的金额用亏损色 / amounts charged in the period-end examples */
+.cf-case-r.is-loss {
+  color: var(--down);
+}
 
 .cf-notes {
   margin: 18px 0 0;
