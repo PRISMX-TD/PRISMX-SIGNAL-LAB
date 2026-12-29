@@ -41,7 +41,7 @@ import logging
 import threading
 from datetime import datetime, timezone
 
-from sqlalchemy import or_
+from sqlalchemy import case, or_
 
 from app.models import MT5Account
 from app.services import activity_log
@@ -98,6 +98,13 @@ def not_removed():
     Filter clause excluding soft-removed rows; every "current accounts" query takes it."""
     return or_(MT5Account.revoked_reason.is_(None),
                MT5Account.revoked_reason != REASON_USER_REMOVED)
+
+
+def gateway_first():
+    """排序条件：同一个号有几条记录时直连行排最前。按 login 取一条（.first()）又没限定 source 的查询
+    都要带上，否则拿到哪条全看数据库心情（2026-12-29：后台把券商已核实的实盘标成「自报」）。
+    ORDER BY clause putting the gateway row first; any single-row lookup by login needs it."""
+    return case((MT5Account.source == "gateway", 0), else_=1)
 
 
 def prefer_gateway(rows) -> dict[tuple[str, str], object]:

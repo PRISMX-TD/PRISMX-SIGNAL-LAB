@@ -41,7 +41,7 @@ from app.services.deps import (get_current_user, is_account_online,
 from app.services.symbol_aliases import is_volume_on_step, lot_step, min_lot, symbol_match_set
 from app.services import bridge_wake, close_all
 from app.services.closed_trade_store import _base_symbol
-from app.services.gateway_binding import not_removed
+from app.services.gateway_binding import gateway_first, not_removed
 # 网关执行与订单载荷都搬到了 services（2026-09-06）：自动仓管与 routers/bridge 现在
 # 直接 import 服务模块，不再反向 import 本路由。这里的下划线别名只供本文件内部用。
 # Gateway execution and order payload helpers live in services now; auto-manage
@@ -148,7 +148,9 @@ def place_order(
     online_accounts = [acc for acc in accounts if is_account_online(acc)]
     target_acc = None
     if req.mt5Login:
-        target_acc = next((acc for acc in accounts if acc.login == req.mt5Login), None)
+        same = [acc for acc in accounts if acc.login == req.mt5Login]
+        # 同号两条记录时直连优先 / the gateway row wins over a bridge twin
+        target_acc = next((acc for acc in same if acc.source == "gateway"), same[0] if same else None)
         if target_acc is None:
             raise HTTPException(status_code=404, detail="账号不存在或不属于当前用户 / Account not found")
     elif len(online_accounts) == 1:
@@ -1315,6 +1317,7 @@ def _assert_account_owned(
     acc = (
         db.query(MT5Account)
         .filter(MT5Account.user_id == user_id, MT5Account.login == mt5_login, not_removed())
+        .order_by(gateway_first())
         .first()
     )
     if acc is None:

@@ -13,6 +13,7 @@ from app.services.gamification.boards import (
     return_score,
 )
 from app.services.gamification.finite import finite_board
+from app.services.gateway_binding import prefer_gateway
 from app.services.settings_store import get_gamification_settings
 from .common import LEADERBOARD_BOARDS, _BOARD_CACHE_SECONDS, _PERIOD_KEY_RE, resolve_period_key
 
@@ -321,8 +322,10 @@ def _board_base(db: Session, board: str, period_key: str, reveal: bool) -> dict:
             # 后台规则核实（trade_mode_source=self）——抽查就靠这个标记。
             # Admins need to see which ranked accounts are only self-reported real
             # (trade_mode_source=self) so they can spot-check them.
-            for a in db.query(MT5Account).filter(MT5Account.user_id.in_(ids)):
-                source_by_acct.setdefault((a.user_id, a.login), a.trade_mode_source)
+            # 同号有直连行就只认直连行：留着的旧桥接行会把券商已核实的账户标成「自报」。
+            # The gateway row speaks for the login; a leftover bridge row would mislabel it.
+            accts = prefer_gateway(db.query(MT5Account).filter(MT5Account.user_id.in_(ids)))
+            source_by_acct = {key: a.trade_mode_source for key, a in accts.items()}
 
     # 佩戴勋章的档位随行下发：只有 id 画不出金银铜。
     # The equipped badge's tier travels with the row: the id alone can't tell gold from bronze.

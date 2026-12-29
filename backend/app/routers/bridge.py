@@ -39,7 +39,8 @@ from app.services.closed_trade_store import (
 )
 from app.services.deps import ONLINE_WINDOW, disabled_account_error, get_current_user, is_account_online
 from app.services.gateway_binding import (
-    bind_event_data, gateway_logins_ever, is_removed, is_revoked, log_unbind, mark_removed, not_removed, restore_removed,
+    bind_event_data, gateway_first, gateway_logins_ever, is_removed, is_revoked, log_unbind, mark_removed, not_removed,
+    restore_removed,
 )
 from app.services.open_account import agent_open_account_url
 from app.services.plans import max_mt5_accounts, plan_slot_rows, shown_account_limit
@@ -2625,7 +2626,8 @@ def set_account_suffix(
     """为指定账号设置品种后缀 / set symbol suffix for a specific account."""
     row = (
         db.query(MT5Account)
-        .filter(MT5Account.user_id == user.id, MT5Account.login == req.login)
+        .filter(MT5Account.user_id == user.id, MT5Account.login == req.login, not_removed())
+        .order_by(gateway_first())
         .first()
     )
     if not row:

@@ -201,7 +201,8 @@ def admin_support_conversions(
         same = accts.get((c.user_id, login), []) if c.kind == conversions.KIND_MT5_REAL and login else []
         if same:
             beats = [a.last_heartbeat for a in same if a.last_heartbeat]
-            main = max(same, key=lambda a: (a.balance is not None, a.last_heartbeat or datetime.min))
+            # 直连行的余额是券商那边读到的，优先 / the gateway row's balance comes from the broker
+            main = max(same, key=lambda a: (a.source == "gateway", a.balance is not None, a.last_heartbeat or datetime.min))
             v["account"] = {
                 "channels": sorted({a.source or "bridge" for a in same}),
                 "balance": main.balance,

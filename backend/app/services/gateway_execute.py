@@ -75,11 +75,12 @@ def gateway_account(db: Session, mt5_login: str | None, user_id: str) -> MT5Acco
         return None
     acc = (
         db.query(MT5Account)
-        .filter(MT5Account.login == mt5_login, MT5Account.user_id == user_id)
+        .filter(MT5Account.login == mt5_login, MT5Account.user_id == user_id,
+                # 同号可能还留着一条旧的桥接记录，不限定就可能拿到它、当成不是直连
+                # A leftover bridge row for the same login must not hide the gateway one
+                MT5Account.source == "gateway")
         .first()
     )
-    if acc is None or acc.source != "gateway":
-        return None
     return acc
 
 

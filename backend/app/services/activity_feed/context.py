@@ -258,14 +258,14 @@ class _Ctx:
         return {"id": uid, "nickname": u.nickname if u else None, "email": u.email if u else None}
 
     def account_row(self, uid: str | None, login: str | None) -> MT5Account | None:
-        """同一账号可能有多行（不同用户 / 服务器）：先挑这个用户自己的、没解绑的。
-        A login may have several rows; prefer this user's, not removed."""
+        """同一账号可能有多行（不同用户 / 服务器）：先挑这个用户自己的、没解绑的、直连的。
+        A login may have several rows; prefer this user's, not removed, gateway."""
         rows = self.accounts.get(login or "", [])
         if not rows:
             return None
 
         def rank(a: MT5Account) -> tuple:
-            return (a.user_id != uid, is_removed(a))
+            return (a.user_id != uid, is_removed(a), a.source != "gateway")
 
         return sorted(rows, key=rank)[0]
 
